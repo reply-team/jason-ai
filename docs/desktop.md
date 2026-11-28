@@ -926,7 +926,12 @@ Claude Code.
   `exec --json --sandbox read-only` and asks for nothing, so no card and no rule of the desktop applies to it. What holds,
   and what is not known: the turn runs in Codex's read-only sandbox; the `jason` it runs carries `JASON_CONFINED` and
   refuses your own acts and the installation's; whether a `jason` verb outside those reaches the runtime depends on that
-  sandbox's network, which has not been seen on macOS and Linux; and on Windows the sandbox hides the run file. It reads the chat folder, the folders added to it and its
+  sandbox's network, which has not been seen on macOS and Linux; and on Windows the sandbox hides the run file. The chat
+  runs no `reply` command on Claude Code outside Full access (below), but on Codex nothing of the desktop refuses one: a
+  `reply` command that only reads this computer, such as `reply auth status`, runs there with no card, as any command
+  does, and answers as a terminal's `reply` would; only the chat's instructions keep the AI from it, by telling it to take
+  what it says of a Reply account from Jason. Codex's own rules that refuse a command are read only from your own Codex
+  folder or a project's folder Codex trusts, which this turn does not read. It reads the chat folder, the folders added to it and its
   skills in `.agents/skills`, and answers. It searches the web through its cached index. Its sandbox may keep `jason` from the runtime's
   loopback address, and, being read-only, it can read any file you can read, with no card: wider than the chat folder. In Jason's data directory that is the settings file,
   `config/settings.json`, and, in an installation that keeps what a person sets up in `setup/`, the roles, the plugins
@@ -1294,8 +1299,9 @@ the check before each tool use in front of both (above). The list is Ask first's
 than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.322 on (above) differ, it says so.
 
 - **Runs without asking.** The skills, web search (Codex searches an index its vendor keeps, never the live web),
-  the documentation of the hosts and of Reply (below), subagents and the task list; no `reply` command; and one rule for
-  each `jason` verb in [chat-allow-list.txt](../desktop/chat-allow-list.txt),
+  the documentation of the hosts and of Reply (below), subagents and the task list; no `reply` command (on Codex outside
+  Full access, where nothing of the desktop refuses a command, one that only reads this computer runs, as the Codex
+  bullet above says); and one rule for each `jason` verb in [chat-allow-list.txt](../desktop/chat-allow-list.txt),
   which is the CLI's verbs less the deny list and less `jason doctor`, which writes its bundle to any path and so asks
   every time, held to the real tree by a test; for each noun with a verb on that list, its help, exactly
   `jason <noun> --help`, which prints and changes nothing; and outside Plan only, these as well: `approval approve`,
@@ -1339,7 +1345,12 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   chat's own permission requests, which only you answer; a command an allow rule would run with no card among them from
   Claude Code 2.1.322 on. In every mode but Full access, refused as well: any `reply` command, which answers as a
   terminal's `reply` would and not as an agent's routes act, so the refusal points to the **Accounts** card and
-  `jason sender list`; a command too long
+  `jason sender list`: `reply` (or its package, `reply-cli`) where a program stands, after the shell's reserved words
+  (`if … then`, `do`, `!`, `coproc`), after a program that runs another (a shell, `env`, `sudo`, `xargs`, `npx`,
+  `bunx`, `eval`, `script -c`, find's `-exec` and their kind), and as the shell passes the words on, a quote inside the
+  name hiding nothing (`"re"ply`). Any other spelling of it (an escape, a name the shell builds, a variable, the
+  package's script by its path, a `reply` an interpreter's own code starts) is a card each time, never remembered for
+  the chat. Refused as well: a command too long
   for a card to show whole, and a write by the agent to the chat's own instruction files, to the `.claude`, `.agents`
   and `.codex` folders of the turn's folder and to its `.mcp.json`. In Full access the turn's folder is its own, and Jason
   puts its own files back before the next turn.

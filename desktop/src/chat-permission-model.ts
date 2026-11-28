@@ -2724,26 +2724,67 @@ function isReply(platform: Platform, token: string): boolean {
     return program === 'reply' || /^reply-cli(@.*)?$/i.test(program);
 }
 
+/** The shell's reserved words, after which a program stands as at the start of a command (`if true; then reply ...`). */
+const reservedWords: ReadonlySet<string> = new Set(['if', 'then', 'else', 'elif', 'while', 'until', 'do', '!', 'coproc']);
+/**
+ * Programs read as running the command their words give, where reply is looked for, beside `runsAnotherProgram`: `eval`,
+ * `bunx`, and `script`, whose `-c` takes a command. They stay out of that wider set, which decides more than this refusal.
+ */
+const replyRunners: ReadonlySet<string> = new Set(['eval', 'bunx', 'script']);
+/** find's options after which a program stands, the command it runs for each file. */
+const findRuns: ReadonlySet<string> = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+
 /**
  * True when any command inside the text, in any part, form or nesting, runs reply, with whatever words. reply is read as a
- * program only where a program stands: the first token of a
- * part after any `NAME=value` assignments, or a later token of a part in which an earlier token runs another program (a
- * shell, an exec wrapper, a package runner). A quoted word is one token, and one given to such a program is read as a
- * command of its own. So a draft, a message, a search pattern or a folder's name that holds the word is not reply.
+ * program only where a program stands: the first token of a part after any `NAME=value` assignments and the shell's
+ * reserved words (`reservedWords`), a later token of a part in which an earlier token runs another program (a shell, an
+ * exec wrapper, a package runner, `eval`, `bunx`, `script`), or the token after find's `-exec` and its kind. A quoted
+ * word is one token, and one given to such a program is read as a command of its own. So a draft, a message, a search
+ * pattern or a folder's name that holds the word is not reply.
  */
 function replyRefused(command: string, scope: ChatScope): boolean {
     for (const part of command.split(/&&|\|\||\$\(|[;|&`\n\r<>(){}]/)) {
         const tokens = (part.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(unquoted).filter((token) => token !== '');
-        const first = tokens.findIndex((token) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
-        let runner = false;
-        for (const [at, token] of tokens.entries()) {
-            if (runner && /\s/.test(token) && replyRefused(token, scope)) return true;
-            if (at !== first && !runner) continue;
-            if (isReply(scope.platform, token)) return true;
-            if (runsAnotherProgram(programOf(scope.platform, token))) runner = true;
-        }
+        if (replyInWords(tokens, scope)) return true;
     }
     return false;
+}
+
+/** True when one command's words run reply where a program stands (`replyRefused`). */
+function replyInWords(tokens: readonly string[], scope: ChatScope): boolean {
+    let stands = true;
+    let runner = false;
+    let finding = false;
+    for (const token of tokens) {
+        if (runner && /\s/.test(token) && replyRefused(token, scope)) return true;
+        if (stands && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(token) || reservedWords.has(token))) continue;
+        const here = stands || runner;
+        stands = false;
+        if (finding && findRuns.has(token)) {
+            stands = true;
+            continue;
+        }
+        if (!here) continue;
+        if (isReply(scope.platform, token)) return true;
+        const program = programOf(scope.platform, token);
+        if (runsAnotherProgram(program) || replyRunners.has(program.toLowerCase())) runner = true;
+        if (program.toLowerCase() === 'find') finding = true;
+    }
+    return false;
+}
+
+/**
+ * True when the command, read as its shell would pass each command's words on (`readLiteral`), runs reply: a quote or an
+ * escape inside the program's name (`"re"ply`, `r\eply`) hides nothing. A command the literal reading holds is a card, as
+ * any other spelling the reading cannot settle.
+ */
+function literalReplyRefused(tool: string, command: string, scope: ChatScope): boolean {
+    try {
+        const reading = readLiteral(tool, command, { platform: scope.platform, home: shellHomeOf(scope) });
+        return !reading.held && reading.commands.some(({ words }) => replyInWords(words, scope));
+    } catch {
+        return false;
+    }
 }
 
 /** A text as paths in it are compared: one slash for any run of slashes or backslashes, case folded where the platform folds it. */
@@ -3110,7 +3151,7 @@ function judgeCommand(tool: string, command: string, scope: ChatScope): Judgemen
     if (respelled !== null) return { verdict: 'deny', message: respelled };
     const own = chatsOwnPlace(places, scope);
     if (own !== null) return { verdict: 'deny', message: own };
-    if (replyRefused(command, scope)) return { verdict: 'deny', message: replyRefusal };
+    if (replyRefused(command, scope) || literalReplyRefused(tool, command, scope)) return { verdict: 'deny', message: replyRefusal };
     // Where the hook rides the turn no read is blocked: a command that reads what no word of it shows is refused, as the
     // hook refuses it (`unseenReadRefusal`), and one that may walk a folder that holds the data directory without naming
     // it, which the hook refuses too, is the person's to answer each time, never covered by a grant (`walksRoot`).

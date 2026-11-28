@@ -492,6 +492,27 @@ test('the chat runs no reply command: every one is refused, the two read forms a
     }
     // Inside a compound command it is refused all the same.
     assert.ok(refused(run(mac(), 'reply auth status && ls')));
+    // Where a program stands after the shell's reserved words, after eval, bunx, script -c and find's -exec, and as the
+    // shell would pass the words on, a quote or an escape inside the name hiding nothing: refused, the hook riding or not.
+    for (const scope of [windows(), mac(), { ...mac(), hooked: true }]) {
+        for (const command of ['eval reply auth status', "eval 'reply auth status'", 'if true; then reply auth status; fi',
+            'for i in 1; do reply auth status; done', 'while false; do :; done; until true; do reply auth status; done', '! reply auth status',
+            'coproc reply auth status', 'bunx reply-cli auth status', 'find . -maxdepth 0 -exec reply auth status \\;',
+            'find . -execdir reply auth status {} +', 'script -c "reply auth status" /dev/null', '"re"ply auth status', 're""ply auth status',
+            "re''ply auth status"]) {
+            assert.ok(refused(run(scope, command)), `${scope.platform}${scope.hooked === true ? ' hooked' : ''}: ${command}`);
+        }
+        // Any other spelling is a card each time, never remembered for the chat: an escape the literal reading holds, a word
+        // the shell builds, a variable, a path to the package's script, or a reply an interpreter's own code starts.
+        for (const command of ['r\\eply auth status', 're\\ply auth status', '$(echo reply) auth status', 'r=reply; $r auth status',
+            'node /usr/lib/node_modules/reply-cli/dist/index.js auth status',
+            'python3 -c "import os; os.system(\'reply auth status\')"']) {
+            const judged = run(scope, command);
+            assert.ok(judged.verdict === 'ask' ? judged.remember === null : judged.verdict === 'deny', `${scope.platform}: ${command}: ${JSON.stringify(judged)}`);
+        }
+    }
+    // A find that runs nothing, a script that types a log: reply is no word of theirs, and nothing is refused for it.
+    assert.equal(run(mac(), 'find . -name reply.md').verdict, 'ask');
 });
 
 test('a command holding reply as a whole word is never remembered for the chat, so an always given to it never covers a reply command', () => {
@@ -1069,8 +1090,11 @@ test('the shell operators that make a command compound are each recognised', () 
     assert.ok(!isCompound('git status --short'));
 });
 
-test('PowerShell commands are judged as shell commands, and never allowed without a card', () => {
+test('PowerShell commands are judged as shell commands, and never allowed without a card; reply is refused there as in Bash', () => {
     assert.equal(judge('PowerShell', { command: 'jason approval approve apr_A' }, windows()).verdict, 'deny');
+    for (const command of ['reply auth status', 'reply account list', 'reply.cmd auth status --json']) {
+        assert.equal(judge('PowerShell', { command }, windows()).verdict, 'deny', command);
+    }
     for (const command of ['jason campaign list', 'Get-ChildItem', 'git status']) {
         const card = judge('PowerShell', { command }, windows());
         assert.equal(card.verdict, 'ask', command);
