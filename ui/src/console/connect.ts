@@ -111,8 +111,8 @@ const cap = (text: string): string => {
 // route to Jason's Reply plugin names, the default first. A desktop of an earlier version sends none, and its one Reply
 // state is drawn as one account whose name it cannot give, with the acts of its version, which name no account.
 
-/** One Reply account as the page draws it, from either desktop. */
-interface AccountView {
+/** One Reply account as the page draws it, from either desktop; the chat's accounts card draws it in the same words. */
+export interface AccountView {
     /** How the page names it to the desktop; null for an earlier desktop's one account, whose name it cannot give. */
     ref: DesktopAccountRef | null;
     isDefault: boolean;
@@ -150,13 +150,13 @@ interface AccountView {
 const listOf = <T>(value: readonly T[] | undefined): readonly T[] => (Array.isArray(value) ? value : []);
 
 /** Whether the desktop sent the accounts at all, which a desktop of an earlier version does not. */
-const accountsSent = (state: DesktopSetup): boolean => Array.isArray(state.accounts?.accounts);
+export const accountsSent = (state: DesktopSetup): boolean => Array.isArray(state.accounts?.accounts);
 
 /**
  * The accounts the page draws: the desktop's, in its order; or, from a desktop of an earlier version, its one Reply state
  * as one account, where its Reply CLI was found.
  */
-function accountViews(state: DesktopSetup): AccountView[] {
+export function accountViews(state: DesktopSetup): AccountView[] {
     if (accountsSent(state))
         return state.accounts!.accounts.map((each) => ({
             ref: { type: each.type, name: each.name },
@@ -265,7 +265,7 @@ const named = (view: AccountView): [] | [DesktopAccountRef] => (view.ref === nul
  * brackets, by its name, where Reply named one; never by an id. Null where Reply gives the team no name, or its name was not
  * read: no team is named then, nor its organization.
  */
-function teamWords(team: DesktopBoundTeam): Html | null {
+export function teamWords(team: DesktopBoundTeam): Html | null {
     if (team.name === null || team.name === '') return null;
     const org = team.org === undefined || team.org === null || team.org.name === '' ? null : team.org.name;
     return html`<b>${team.name}</b>${org === null ? null : html` (<b>${org}</b>)`}`;
@@ -282,9 +282,18 @@ function teamOnLine(team: DesktopBoundTeam): Html | null {
 }
 
 /** A sign-in as the card says it: the login, and the team it is bound to where the card can name it. */
-function signInWords(signIn: DesktopReplySignIn): Html {
+export function signInWords(signIn: DesktopReplySignIn): Html {
     const team = teamWords(signIn.team);
     return html`<b>${signIn.user}</b>${team === null ? null : html` in ${team}`}`;
+}
+
+/** An account's sign-in line: not signed in, or signed in, as its login where it is known, in the team it is bound to. */
+export function signInLine(view: AccountView): Html {
+    const team = view.team === null ? null : teamOnLine(view.team);
+    if (!view.signedIn) return html`Not signed in`;
+    return view.user === null
+        ? html`Signed in${team === null ? null : html`, in ${team}`}`
+        : html`Signed in as <b>${view.user}</b>${team === null ? null : html` in ${team}`}`;
 }
 
 /** What a notice says of a change, by the kind the desktop gave it, each a sentence of the account as it was and as it is. */
@@ -1539,7 +1548,7 @@ const channelWords = (channel: string): string => (channel === 'linkedin' ? 'Lin
  * The mark of a global route other than the default: "Default for LinkedIn" or "Default for email" for a channel's sends,
  * else the work's name as Jason has it, with its channel where the route is one channel's.
  */
-function defaultForWords(mark: DesktopDefaultFor): string {
+export function defaultForWords(mark: DesktopDefaultFor): string {
     if (mark.kind !== 'channel') return `Default for ${cap(mark.operation)}`;
     if (mark.operation === 'message.send') return `Default for ${channelWords(mark.channel)}`;
     return `Default for ${cap(mark.operation)} on ${channelWords(mark.channel)}`;
@@ -1554,11 +1563,19 @@ function accountHead(state: DesktopSetup, view: AccountView, place: Place, real:
     if (view.ref === null) return null;
     const offered = state.accounts?.noDefault === true && makesDefault();
     return html`<div class="acct-head">
-        <span class="acct-type">Reply</span> <b class="acct-name">${view.ref.name}</b>${elsewhereMark(view)}
-        ${view.isDefault ? html`<span class="pillc green acct-default">Default</span>` : null}
-        ${view.defaultFor.map((mark) => html` <span class="pillc green acct-default">${defaultForWords(mark)}</span>`)}
+        ${accountName(view.ref, view)}
         ${offered ? html`<button class="btn sm" type="button" ${real} ${act('connect.makeDefault', place)}>Make default</button>` : null}
     </div>`;
+}
+
+/**
+ * An account as its head names it: Reply and its name exactly as the Reply CLI has it, the mark of another Reply than
+ * production, the default mark and a mark for each other global route that names it.
+ */
+export function accountName(ref: DesktopAccountRef, view: AccountView): Html {
+    return html`<span class="acct-type">Reply</span> <b class="acct-name">${ref.name}</b>${elsewhereMark(view)}
+        ${view.isDefault ? html`<span class="pillc green acct-default">Default</span>` : null}
+        ${view.defaultFor.map((mark) => html` <span class="pillc green acct-default">${defaultForWords(mark)}</span>`)}`;
 }
 
 /**
@@ -1604,7 +1621,6 @@ function accountBody(reply: DesktopSetup['reply'], view: AccountView, busy: Html
     // Below the Reply CLI the acts need, the card offers no act: only a desktop of an earlier version draws an account then.
     // While a change of its sign-in is not answered, nothing is done in the account: no act on a sender, no connect.
     const offering = view.signedIn && usableCli(reply) && view.change === null;
-    const team = view.team === null ? null : teamOnLine(view.team);
     // A sign-in in several teams, its profile pinning none: the teams to choose from, in place of its senders and acts.
     const choosing = view.signedIn && view.teams !== null && choosesTeam();
     // Every act is off while one is being asked for.
@@ -1618,15 +1634,7 @@ function accountBody(reply: DesktopSetup['reply'], view: AccountView, busy: Html
                 view.authUnread
                     ? html`<div class="grow">The Reply sign-in could not be read.</div>
                           <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>`
-                    : html`<div class="grow">
-                          ${
-                              !view.signedIn
-                                  ? 'Not signed in'
-                                  : view.user === null
-                                    ? html`Signed in${team === null ? null : html`, in ${team}`}`
-                                    : html`Signed in as <b>${view.user}</b>${team === null ? null : html` in ${team}`}`
-                          }
-                      </div>`
+                    : html`<div class="grow">${signInLine(view)}</div>`
             }
         </div>
         ${noteView(view, place, asks)}

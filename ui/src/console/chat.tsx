@@ -1063,7 +1063,7 @@ function cardView(
                     return planView(chat, index, reading.card, last, asks);
                 }
                 case 'accounts':
-                    return accountsCard(chat, index, last, cardHeaders.accounts);
+                    return accountsCard(chat, index, reading.card, last, cardHeaders.accounts);
                 case 'ai_setup':
                 case 'reply_setup':
                     // It only leads to a place, and reads nothing.

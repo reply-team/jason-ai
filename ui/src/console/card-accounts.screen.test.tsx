@@ -1,13 +1,22 @@
 import { act as flush, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
-import type { DesktopConversationRecord, DesktopKeptEntry, DesktopSetup } from '../platform/desktop';
+import type { DesktopAccount, DesktopConversationRecord, DesktopKeptEntry, DesktopSetup } from '../platform/desktop';
 import { mode } from '../platform/mode';
 import { activatePlugins } from '../platform/plugin';
 import { browserPlugins } from '../plugins';
 import { route } from '../router';
 import * as classicCampaigns from '../screens/campaigns/store';
-import { journalLine, setupFound, stubDesktop, stubStream, type StubDesktop, type StubStream } from '../test/desktop';
+import {
+    journalLine,
+    replyAccount,
+    setupFound,
+    stubDesktop,
+    stubStream,
+    withReplyAccounts,
+    type StubDesktop,
+    type StubStream,
+} from '../test/desktop';
 import { callsBeyondStart, FakeApi, watch } from '../test/fake-api';
 import { agentHeads } from '../test/agent-head';
 import { nothingWaitsInChats } from '../test/waiting';
@@ -21,10 +30,12 @@ import { chats, conversations, feedId, feedUnseen } from './state';
 import { forgetWaiting } from './waiting';
 
 // The accounts card the chat's AI asks for, as a person meets it: under its header, when it was read and a Refresh, the
-// provider's part as the desktop reads Reply now (the sign-in, the accounts with Reply's own words for their state, the
-// channels Reply did not list and why) and, under "On record now", the plugin the runtime routes sends to and its state
-// as the runtime answers it. It reads once when drawn and again only on its Refresh, never on a journal line or a change
-// the desktop reports; it acts on nothing.
+// provider's part as the desktop reads Reply now, one section for each Reply account it shows (the accounts the AI named,
+// or the conversation's own: the ones its agent's sends go through, or the default), each headed and signed in as the
+// Accounts page says it, with its mailboxes and LinkedIn accounts in Reply's own words for their state, and the channels
+// Reply did not list and why; and, under "On record now", the plugin the runtime routes the conversation's sends to and
+// its state as the runtime answers it. It reads once when drawn and again only on its Refresh, never on a journal line or
+// a change the desktop reports; it acts on nothing.
 
 const setupChat = 'conv_01JDACCOUNTS00000000000000S';
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -35,6 +46,23 @@ const asking = (text = `Here is where your accounts stand.\n\n${fenced({ kind: '
 });
 const setUp = (entries: DesktopKeptEntry[]) => ({ id: setupChat, campaignId: null, title: 'Sending', entries });
 const turn = (): DesktopKeptEntry[] => [{ kind: 'user', text: 'Which accounts can send?' }, asking()];
+/** A turn that ends in the card naming these Reply accounts, in this order. */
+const naming = (...names: string[]): DesktopKeptEntry[] => [
+    { kind: 'user', text: 'Show me these.' },
+    asking(
+        `Here they are.\n\n${fenced({ kind: 'accounts', accounts: names.map((name) => ({ type: 'reply', name })) })}`,
+    ),
+];
+/**
+ * An agent's chat, by the campaign the fixtures of the accounts-by-route story number, under the name the console's own
+ * list of agents gives it.
+ */
+const agentChat = (campaignId: string, title: string, entries: DesktopKeptEntry[] = turn()) => ({
+    id: `conv_01JDACCOUNTS00000000000000${campaignId.slice(-1)}`,
+    campaignId,
+    title,
+    entries,
+});
 
 /** Reply as the desktop reads it: signed in and used by Jason, with an account in each of Reply's words for a state. */
 const everyState: DesktopSetup = {
@@ -55,6 +83,45 @@ const everyState: DesktopSetup = {
         ],
     },
 };
+
+/** The team the default Reply account is bound to, and the organization it belongs to, as Reply named them. */
+const ownTeam = { id: '2001', name: 'Default Team', org: { id: '7', name: 'Example Org' } };
+
+/**
+ * A desktop of this version with four Reply accounts: `outbound`, the default, signed in and bound to its team, with an
+ * account in each of Reply's words for a state; `social`, the default for LinkedIn, in a team outside any organization;
+ * `default`, signed out, last signed in elsewhere; `staging`, on another Reply than production, in a team with no name.
+ */
+const accountsState: DesktopSetup = withReplyAccounts(setupFound, [
+    replyAccount('outbound', {
+        default: true,
+        signedIn: true,
+        user: 'owner@example.test',
+        team: ownTeam,
+        senders: everyState.reply.accounts,
+    }),
+    replyAccount('social', {
+        defaultFor: [{ kind: 'channel', operation: 'message.send', channel: 'linkedin' }],
+        signedIn: true,
+        user: 'social@example.test',
+        team: { id: '2003', name: 'Social Team', org: null },
+        senders: [{ id: 'b1', channel: 'linkedin', name: 'Social Seat', address: 'social-li', status: 'enabled' }],
+    }),
+    replyAccount('default', { lastSignIn: { user: 'old@example.test', team: { id: '2009', name: 'Old Team' } } }),
+    replyAccount('staging', {
+        signedIn: true,
+        user: 'dev@example.test',
+        team: { id: '9', name: '' },
+        nonProductionApi: 'https://api.staging.example.test',
+    }),
+]);
+/** The same desktop with one account changed. */
+const changed = (name: string, over: Partial<DesktopAccount>, state: DesktopSetup = accountsState): DesktopSetup =>
+    withReplyAccounts(
+        setupFound,
+        state.accounts!.accounts.map((each) => (each.name === name ? { ...each, ...over } : each)),
+        { notRead: state.accounts!.notRead, noDefault: state.accounts!.noDefault },
+    );
 
 function renderConsole(
     records: (Partial<DesktopConversationRecord> & { id: string })[],
@@ -124,6 +191,16 @@ const count = (desktop: StubDesktop, name: string) => desktop.calls.filter((each
 const asked = (fake: FakeApi, operation: string) => callsBeyondStart(fake, operation).length;
 const rows = (shown: HTMLElement) =>
     [...shown.querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('td')].map((cell) => words(cell)));
+/** The sections of Reply's part, one per Reply account shown. */
+const sections = (part: HTMLElement) => [...part.querySelectorAll<HTMLElement>('.card-acct')];
+/** Each section's head: Reply, the account's name and its marks, as the Accounts page heads its card. */
+const heads = (part: HTMLElement) => sections(part).map((each) => words(each.querySelector('.acct-head')!));
+const signIns = (part: HTMLElement) => [...part.querySelectorAll('.card-signin')].map(words);
+/** The plain lines a part says, and its warnings: what could not be read, or waits on Accounts. */
+const notes = (part: HTMLElement) => [...part.querySelectorAll('.card-note')].map(words);
+const warned = (part: HTMLElement) => [...part.querySelectorAll('.ask-w')].map(words);
+/** A bare "account" in what a person reads: only a Reply account and a LinkedIn account are said. */
+const bareAccount = /(?<!(Reply|LinkedIn) )\baccounts?\b/;
 
 beforeEach(() => {
     chats.value = {};
@@ -156,8 +233,8 @@ async function openFeed(): Promise<HTMLElement> {
 }
 
 describe('the accounts card', () => {
-    it('draws Reply as the desktop read it now, each state in Reply’s own word, and the route the runtime holds', async () => {
-        renderConsole([setUp(turn())]);
+    it('in a chat about no campaign shows the default Reply account as the Accounts page heads and signs in its card, its mailboxes and LinkedIn accounts each in Reply’s own word, and the route the runtime holds', async () => {
+        renderConsole([setUp(turn())], stubDesktop(accountsState));
         const pane = await openChat('Sending');
         const shown = await read(pane);
         expect(words(shown).startsWith('Accounts')).toBe(true);
@@ -166,11 +243,15 @@ describe('the accounts card', () => {
         expect(within(pane).getByText('Here is where your accounts stand.')).toBeTruthy();
         expect(shown.querySelector('.who')).toBeNull();
         const provider = fromReply(shown);
-        expect(words(provider)).toContain('Signed in to Reply as owner@example.test');
-        expect(words(provider)).toContain('The runtime’s Reply plugin uses this sign-in');
-        expect(words(provider)).toContain('9 accounts');
+        // The default alone, never the other accounts; its team named with its organization, never by a number.
+        expect(heads(provider)).toEqual(['Reply outbound Default']);
+        expect(signIns(provider)).toEqual(['Signed in as owner@example.test in Default Team (Example Org)']);
+        expect(words(provider)).not.toContain('2001');
+        // Whether the runtime's plugin uses the sign-in is not the card's to say: the account is there as the default.
+        expect(words(provider)).not.toMatch(/uses this sign-in|does not use/);
+        expect(words(provider)).not.toMatch(bareAccount);
         expect([...provider.querySelectorAll('th')].map((each) => words(each))).toEqual([
-            'Account at Reply',
+            'Mailbox or LinkedIn account',
             'Channel',
             'Status at Reply',
         ]);
@@ -223,7 +304,7 @@ describe('the accounts card', () => {
         }
     });
 
-    it('says when Reply is not signed in, or that the sign-in or the plugin’s use of it could not be read, and nothing of either without the Reply CLI; no count where no list was asked', async () => {
+    it('from a desktop of an earlier version, which sends no Reply accounts, shows its one Reply state as one section with no name: signed out, or its sign-in not read, and nothing of it without the Reply CLI; never whether the runtime’s plugin uses the sign-in', async () => {
         const out: DesktopSetup = {
             ...setupFound,
             reply: { ...setupFound.reply, signedIn: false, user: null, wired: false, accounts: [] },
@@ -232,14 +313,11 @@ describe('the accounts card', () => {
         renderConsole([setUp(turn())], desktop);
         const pane = await openChat('Sending');
         const provider = fromReply(await read(pane));
-        const facts = (part: HTMLElement) => [...part.querySelectorAll('.card-line > *')].map(words);
-        const warned = (part: HTMLElement) => [...part.querySelectorAll('.ask-w')].map(words);
-        // Signed out, no list was asked: no count, not even "No accounts".
-        expect(facts(provider)).toEqual([
-            'Not signed in to Reply',
-            'The runtime’s Reply plugin does not use a Reply sign-in yet',
-        ]);
+        // One section, headed Reply alone: this desktop cannot name its account.
+        expect(heads(provider)).toEqual(['Reply']);
+        expect(signIns(provider)).toEqual(['Not signed in']);
         expect(provider.querySelector('table')).toBeNull();
+        expect(words(provider)).not.toMatch(/plugin/);
 
         // Each answer below is read on Refresh, as the card reads again, until it says what that answer alone says.
         const again = async (reply: DesktopSetup['reply'], says: string) => {
@@ -251,36 +329,29 @@ describe('the accounts card', () => {
                 return part;
             });
         };
-        // A sign-in that could not be read: said in the card's voice, never as "Not signed in to Reply", and nothing of the
-        // plugin's use of it, as on Connect; no count.
+        // A sign-in that could not be read: said in the card's voice, never as not signed in.
         const authUnread = await again({ ...out.reply, notRead: ['auth'] }, 'The Reply sign-in could not be read.');
-        expect(facts(authUnread)).toEqual([]);
+        expect(signIns(authUnread)).toEqual([]);
         expect(warned(authUnread)).toEqual(['The Reply sign-in could not be read.']);
-        // Signed in, the lists asked and empty, and whether the plugin uses the sign-in not read: said so, never as "does
-        // not use"; "No accounts" stays, an answer that was read.
+        // Whether the runtime's plugin uses the sign-in, read or not, is said nowhere: signed in, and the lists empty.
         const routeUnread = await again(
             { ...setupFound.reply, user: 'owner@example.test', wired: false, accounts: [], notRead: ['route'] },
-            'Whether',
+            'Signed in as owner@example.test',
         );
-        expect(facts(routeUnread)).toEqual(['Signed in to Reply as owner@example.test', 'No accounts']);
-        expect(warned(routeUnread)).toEqual([
-            'Whether the runtime’s Reply plugin uses this sign-in could not be read.',
-        ]);
+        expect(signIns(routeUnread)).toEqual(['Signed in as owner@example.test']);
+        expect([...warned(routeUnread), ...notes(routeUnread)]).toEqual([]);
         // Without the Reply CLI nothing was asked: it says only that.
         const missing = await again(
             { ...out.reply, cli: { found: false, version: null, install: 'reply' } },
             'not found',
         );
-        expect(facts(missing)).toEqual(['The Reply CLI was not found.']);
-        expect(warned(missing)).toEqual([]);
-        // A desktop of an earlier version sends no such word: signed out is said as it was, with no count.
+        expect(notes(missing)).toEqual(['The Reply CLI was not found.']);
+        expect([...sections(missing), ...warned(missing)]).toEqual([]);
+        // A desktop older still sends no such word: signed out is said as it was.
         const older: Partial<DesktopSetup['reply']> = { ...out.reply };
         delete older.notRead;
-        const said = await again(older as DesktopSetup['reply'], 'Not signed in to Reply');
-        expect(facts(said)).toEqual([
-            'Not signed in to Reply',
-            'The runtime’s Reply plugin does not use a Reply sign-in yet',
-        ]);
+        const said = await again(older as DesktopSetup['reply'], 'Not signed in');
+        expect(signIns(said)).toEqual(['Not signed in']);
     });
 
     it('says which channels Reply did not list, and why; and why it asked for no list: a Reply CLI below the minimum in the desktop’s own sentence, one whose version could not be read in its own', async () => {
@@ -299,12 +370,9 @@ describe('the accounts card', () => {
         renderConsole([setUp(turn())], desktop);
         const pane = await openChat('Sending');
         const provider = fromReply(await read(pane));
-        expect(
-            within(provider).getByText('LinkedIn is not in this Reply account’s plan or role, so Reply lists none.'),
-        ).toBeTruthy();
-        expect(within(provider).getByText('Email accounts could not be read from Reply.')).toBeTruthy();
-        // The count is of what Reply listed, and says which channel was not read.
-        expect(words(provider)).toContain('1 account listed; Email not read');
+        expect(notes(provider)).toEqual(['LinkedIn is not in this Reply account’s plan or role, so Reply lists none.']);
+        expect(warned(provider)).toEqual(['Mailboxes could not be read from Reply.']);
+        expect(rows(provider)).toEqual([['Owner Example owner-li', 'LinkedIn', 'enabled']]);
 
         const below = 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.';
         const belowState: DesktopSetup = {
@@ -316,9 +384,7 @@ describe('the accounts card', () => {
                 belowMinimum: below,
             },
         };
-        const facts = (part: HTMLElement) => [...part.querySelectorAll('.card-line > *')].map(words);
-        const warned = (part: HTMLElement) => [...part.querySelectorAll('.ask-w')].map(words);
-        // Below the minimum, the lists were not asked: the desktop's sentence stands where the count would, as text.
+        // Below the minimum, the lists were not asked: the desktop's sentence, as text, before the sign-in it read.
         desktop.setup.status = () => Promise.resolve(belowState);
         fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
         const asked = await waitFor(() => {
@@ -326,15 +392,12 @@ describe('the accounts card', () => {
             expect(words(part)).toContain(below);
             return part;
         });
-        expect(facts(asked)).toEqual([
-            'Signed in to Reply as person@example.test',
-            'The runtime’s Reply plugin uses this sign-in',
-            below,
-        ]);
+        expect(notes(asked)).toEqual([below]);
+        expect(signIns(asked)).toEqual(['Signed in as person@example.test']);
         expect(warned(asked)).toEqual([]);
         expect(asked.querySelectorAll('button')).toHaveLength(0);
 
-        // A version that could not be read: said in the card's voice, never as below the minimum; no count.
+        // A version that could not be read: said in the card's voice, never as below the minimum.
         desktop.setup.status = () =>
             Promise.resolve({
                 ...belowState,
@@ -350,10 +413,7 @@ describe('the accounts card', () => {
             expect(warned(part)).toEqual(['The Reply CLI’s version could not be read.']);
             return part;
         });
-        expect(facts(unread)).toEqual([
-            'Signed in to Reply as person@example.test',
-            'The runtime’s Reply plugin uses this sign-in',
-        ]);
+        expect(signIns(unread)).toEqual(['Signed in as person@example.test']);
         expect(words(unread)).not.toContain('or later');
     });
 
@@ -484,14 +544,25 @@ describe('the accounts card', () => {
 
     it('is drawn in an agent’s chat as in a set-up chat, its turn’s words after it named as the speaker’s', async () => {
         const after = `${fenced({ kind: 'accounts' })}\n\nThe first one sends.`;
-        renderConsole([
-            {
-                id: 'conv_01JDACCOUNTS00000000000000A',
-                campaignId: 'cmp_1',
-                title: 'Spring',
-                entries: [{ kind: 'user', text: 'Which accounts can send?' }, asking(after)],
-            },
-        ]);
+        const fake = new FakeApi()
+            .answer(
+                'route.resolve',
+                'route.resolve/card-accounts-spring-email',
+                'route.resolve/card-accounts-spring-linkedin',
+            )
+            .answer('plugin.list', 'plugin.list/card-accounts-routes');
+        renderConsole(
+            [
+                {
+                    id: 'conv_01JDACCOUNTS00000000000000A',
+                    campaignId: 'cmp_1',
+                    title: 'Spring',
+                    entries: [{ kind: 'user', text: 'Which accounts can send?' }, asking(after)],
+                },
+            ],
+            stubDesktop(everyState),
+            fake,
+        );
         const pane = await openChat('Spring');
         const shown = await read(pane);
         expect(within(shown).getByText('sales@example.test')).toBeTruthy();
@@ -611,5 +682,228 @@ describe('the accounts card', () => {
         expect(words(fromReply(again))).toContain('Reply could not be read: The Reply CLI did not answer.');
         expect(within(again).queryByText('sales@example.test')).toBeNull();
         expect(words(onRecord(again))).toContain('Plugin that sends messages by default Reply (reply)');
+    });
+});
+
+describe('which Reply accounts the card shows', () => {
+    it('in a chat about no campaign and in the Feed with no default shows none, and says that no Reply account is the default yet, that which one is could not be read, or that the accounts could not be read', async () => {
+        const none = withReplyAccounts(setupFound, [replyAccount('default'), replyAccount('outbound')], {
+            noDefault: true,
+        });
+        const desktop = stubDesktop(none);
+        renderConsole([setUp(turn())], desktop);
+        const pane = await openChat('Sending');
+        const provider = fromReply(await read(pane));
+        expect(sections(provider)).toEqual([]);
+        expect(notes(provider)).toEqual(['No Reply account is the default yet.']);
+        const again = async (state: DesktopSetup, says: string) => {
+            desktop.setup.status = () => Promise.resolve(state);
+            fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
+            return waitFor(() => {
+                const part = fromReply(card(pane));
+                expect(words(part)).toContain(says);
+                return part;
+            });
+        };
+        // The routes not read: which is the default is not known, and is said as that, never as none.
+        const routes = await again(
+            withReplyAccounts(setupFound, none.accounts!.accounts, { notRead: ['routes'] }),
+            'could not be read',
+        );
+        expect(warned(routes)).toEqual(['Which Reply account is the default could not be read.']);
+        expect(notes(routes)).toEqual([]);
+        // A default route to another plugin: no Reply account is the default, and nothing is unread.
+        const elsewhere = await again(withReplyAccounts(setupFound, none.accounts!.accounts), 'another plugin');
+        expect(notes(elsewhere)).toEqual([
+            'No Reply account is the default: the default route sends through another plugin.',
+        ]);
+        // The profiles not read: no account at all, said as that.
+        const profiles = await again(withReplyAccounts(setupFound, [], { notRead: ['profiles'] }), 'could not be read');
+        expect(warned(profiles)).toEqual(['The Reply accounts could not be read.']);
+        expect(sections(profiles)).toEqual([]);
+    });
+
+    it('with a list shows exactly the Reply accounts named, in the list’s order, each as the Accounts page heads and signs in its card, and says a name that is no account in its place', async () => {
+        renderConsole([setUp(naming('social', 'nobody', 'default', 'staging'))], stubDesktop(accountsState));
+        const pane = await openChat('Sending');
+        const provider = fromReply(await read(pane));
+        // In the list's order, the name that is no account among them; the default, not named, is not shown.
+        const shown = [...provider.querySelectorAll('.card-acct, .card-unknown')].map((each) =>
+            each.classList.contains('card-acct') ? words(each.querySelector('.acct-head')!) : words(each),
+        );
+        expect(shown).toEqual([
+            'Reply social Default for LinkedIn',
+            'No Reply account named “nobody”.',
+            'Reply default',
+            'Reply staging Not Reply’s production: https://api.staging.example.test',
+        ]);
+        // A team outside an organization is named alone; a team Reply gives no name is not named, nor its number.
+        expect(signIns(provider)).toEqual([
+            'Signed in as social@example.test in Social Team',
+            'Not signed in',
+            'Signed in as dev@example.test',
+        ]);
+        expect(words(provider)).not.toMatch(/\b9\b/);
+        // A Reply account signed out says who it was last signed in as, as its card on the Accounts page does.
+        expect(notes(provider)).toEqual(['Last signed in as old@example.test in Old Team.']);
+        expect(rows(provider)).toEqual([['Social Seat social-li', 'LinkedIn', 'enabled']]);
+        expect(words(provider)).not.toMatch(bareAccount);
+    });
+
+    it('in an agent’s chat with no list shows the Reply accounts its sends go through, one section each, saying which channel it sends; and under On record now the plugin those sends go to', async () => {
+        const fake = new FakeApi()
+            .answer(
+                'route.resolve',
+                'route.resolve/card-accounts-spring-email',
+                'route.resolve/card-accounts-spring-linkedin',
+            )
+            .answer('plugin.list', 'plugin.list/card-accounts-routes');
+        renderConsole([agentChat('cmp_1', 'Spring')], stubDesktop(accountsState), fake);
+        const pane = await openChat('Spring');
+        const shown = await read(pane);
+        const provider = fromReply(shown);
+        // Email by the campaign's own default route, LinkedIn by its channel's route: two accounts, the routes' order.
+        expect(heads(provider)).toEqual(['Reply outbound Default', 'Reply social Default for LinkedIn']);
+        expect(sections(provider).map(notes)).toEqual([
+            ['This agent sends email through this Reply account.'],
+            ['This agent sends LinkedIn messages through this Reply account.'],
+        ]);
+        expect(signIns(provider)).toEqual([
+            'Signed in as owner@example.test in Default Team (Example Org)',
+            'Signed in as social@example.test in Social Team',
+        ]);
+        // The runtime's part follows the same conversation: the plugin this agent's sends go to, not the global routes.
+        expect(words(onRecord(shown))).toBe(
+            'On record now Plugin that sends messages for this agent Reply (reply) Its state: valid Open Accounts',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect([asked(fake, 'route.resolve'), asked(fake, 'route.list'), asked(fake, 'plugin.list')]).toEqual([
+            2, 0, 1,
+        ]);
+        expect(
+            callsBeyondStart(fake, 'route.resolve').map((call) => (call.body as { channel?: string }).channel),
+        ).toEqual(['email', 'linkedin']);
+    });
+
+    it('says an agent’s own route where it is unusual: one that names no profile follows the Reply CLI’s current profile, named; one that names a team sends in it', async () => {
+        const fake = new FakeApi()
+            .answer(
+                'route.resolve',
+                'route.resolve/card-accounts-autumn-email',
+                'route.resolve/card-accounts-autumn-linkedin',
+            )
+            .answer('plugin.list', 'plugin.list/card-accounts-routes');
+        // The Reply CLI is set to outbound: the account a route that names no profile follows.
+        const desktop = stubDesktop(changed('outbound', { followed: true }));
+        renderConsole([agentChat('cmp_2', 'Autumn')], desktop, fake);
+        const pane = await openChat('Autumn');
+        const provider = fromReply(await read(pane));
+        // Both channels go through one account: one section, each unusual route one plain line, no error and no act.
+        expect(heads(provider)).toEqual(['Reply outbound Default']);
+        expect(notes(provider)).toEqual([
+            'This agent sends email and LinkedIn messages through this Reply account.',
+            'This agent’s route for email names no Reply account, so it follows the Reply CLI’s current profile, “outbound”.',
+            'This agent’s route for LinkedIn messages names a Reply team of its own: it sends in that team, not in the one this Reply account is bound to.',
+        ]);
+        expect(warned(provider)).toEqual([]);
+        expect(provider.querySelectorAll('button')).toHaveLength(0);
+        // Bound to the very team the route names, the line says so.
+        desktop.setup.status = () =>
+            Promise.resolve(changed('outbound', { followed: true, team: { id: '2002', name: 'Second Team' } }));
+        fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
+        await waitFor(() =>
+            expect(notes(fromReply(card(pane)))).toContain(
+                'This agent’s route for LinkedIn messages names a Reply team, the one this Reply account is bound to.',
+            ),
+        );
+    });
+
+    it('says a channel an agent sends through another plugin, and one no route sends, in Reply’s part and in the runtime’s', async () => {
+        const fake = new FakeApi()
+            .answer(
+                'route.resolve',
+                'route.resolve/card-accounts-winter-email',
+                'route.resolve/card-accounts-winter-linkedin',
+            )
+            .answer('plugin.list', 'plugin.list/card-accounts-routes');
+        renderConsole([agentChat('cmp_3', 'Summer referrals')], stubDesktop(accountsState), fake);
+        const pane = await openChat('Summer referrals');
+        const shown = await read(pane);
+        const provider = fromReply(shown);
+        expect(sections(provider)).toEqual([]);
+        expect(notes(provider)).toEqual([
+            'This agent sends email through another plugin, other-tool.',
+            'No route sends this agent’s LinkedIn messages.',
+        ]);
+        expect(words(onRecord(shown))).toBe(
+            'On record now Plugin that sends messages for this agent on Email other-tool Its state: valid No route sends this agent’s messages on LinkedIn: the runtime routes no plugin to send them. Open Accounts',
+        );
+    });
+
+    it('says a Reply account whose sign-in changed, or that waits for a team, in one line that points to Accounts, and lists what the page lists for it then', async () => {
+        const state = withReplyAccounts(setupFound, [
+            replyAccount('outbound', {
+                default: true,
+                signedIn: true,
+                user: 'new@example.test',
+                change: 'login',
+                lastSignIn: { user: 'owner@example.test', team: ownTeam },
+            }),
+            replyAccount('social', {
+                signedIn: true,
+                user: 'social@example.test',
+                team: { id: '2004', name: 'Other Team' },
+                change: 'team',
+                lastSignIn: { user: 'social@example.test', team: { id: '2003', name: 'Social Team' } },
+                senders: [
+                    { id: 'b1', channel: 'linkedin', name: 'Social Seat', address: 'social-li', status: 'enabled' },
+                ],
+            }),
+            replyAccount('picker', {
+                signedIn: true,
+                user: 'pick@example.test',
+                teams: [
+                    { id: '31', name: 'North' },
+                    { id: '32', name: 'South' },
+                ],
+                unread: ['email', 'linkedin'],
+            }),
+        ]);
+        renderConsole([setUp(naming('outbound', 'social', 'picker'))], stubDesktop(state));
+        const pane = await openChat('Sending');
+        const shown = await read(pane);
+        const provider = fromReply(shown);
+        expect(sections(provider).map(warned)).toEqual([
+            [
+                'This Reply account’s sign-in has changed since it was noted: the Accounts page says how, and asks whether to keep it.',
+            ],
+            [
+                'This Reply account’s sign-in has changed since it was noted: the Accounts page says how, and asks whether to keep it.',
+            ],
+            [
+                'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.',
+            ],
+        ]);
+        // Another login lists nothing until it is answered; another team lists its own; a choice to make lists nothing.
+        expect(sections(provider).map((each) => each.querySelector('table') !== null)).toEqual([false, true, false]);
+        expect(rows(provider)).toEqual([['Social Seat social-li', 'LinkedIn', 'enabled']]);
+        // The card acts on none of it: Keep it, Sign out and Choose are the Accounts page's.
+        expect(
+            within(shown)
+                .getAllByRole('button')
+                .map((each) => words(each)),
+        ).toEqual(['Refresh', 'Open Accounts']);
+    });
+
+    it('from a desktop of an earlier version says of a list that this version cannot tell the Reply accounts apart, and shows its one Reply state', async () => {
+        renderConsole([setUp(naming('outbound', 'social'))]);
+        const pane = await openChat('Sending');
+        const provider = fromReply(await read(pane));
+        expect(warned(provider)).toEqual([
+            'This version of Jason Desktop cannot tell the Reply accounts apart: this is the one Reply sign-in it reads.',
+        ]);
+        expect(heads(provider)).toEqual(['Reply']);
+        expect(signIns(provider)).toEqual(['Signed in as owner@example.test']);
+        expect(words(provider)).not.toContain('No Reply account named');
     });
 });

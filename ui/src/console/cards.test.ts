@@ -392,6 +392,45 @@ describe('what a block reads as', () => {
         ['the card that opens Accounts naming a campaign', { kind: 'reply_setup', campaign: 'cmp_1' }],
     ])('says schema for %s', (_, value) => expect(failure(object(value))).toMatch(/ schema$/));
 
+    it('reads an accounts card’s list, each account a type and a name in the list’s order, and a card with no list as before', () => {
+        expect(object({ kind: 'accounts' })).toEqual({ state: 'card', card: { kind: 'accounts' } });
+        const two = [
+            { type: 'reply', name: 'outbound' },
+            { type: 'reply', name: 'default' },
+        ];
+        expect(object({ kind: 'accounts', accounts: two })).toEqual({
+            state: 'card',
+            card: { kind: 'accounts', accounts: two },
+        });
+        // A name of 64 characters, any letter or mark a person may give a profile, stands.
+        const long = [{ type: 'reply', name: `Équipe ${'x'.repeat(57)}` }];
+        expect(object({ kind: 'accounts', accounts: long }, agent)).toEqual({
+            state: 'card',
+            card: { kind: 'accounts', accounts: long },
+        });
+        for (const [why, accounts] of [
+            ['an empty list', []],
+            [
+                'more accounts than a card holds',
+                Array.from({ length: 21 }, (_, n) => ({ type: 'reply', name: `a${n}` })),
+            ],
+            ['a type that is not reply', [{ type: 'hubspot', name: 'outbound' }]],
+            ['no type', [{ name: 'outbound' }]],
+            ['no name', [{ type: 'reply' }]],
+            ['an empty name', [{ type: 'reply', name: ' ' }]],
+            ['a name of 65 characters', [{ type: 'reply', name: 'x'.repeat(65) }]],
+            ['a name that breaks a line', [{ type: 'reply', name: 'out\nbound' }]],
+            ['a name with a character that draws as nothing', [{ type: 'reply', name: 'out​bound' }]],
+            ['a name that is no string', [{ type: 'reply', name: 5 }]],
+            ['a team beside the name', [{ type: 'reply', name: 'outbound', team: '2002' }]],
+            ['an account that is no object', ['outbound']],
+            ['the same account twice', [two[0], two[0]]],
+            ['a list that is no list', { type: 'reply', name: 'outbound' }],
+        ] as const) {
+            expect(failure(object({ kind: 'accounts', accounts })), why).toBe(schema('accounts'));
+        }
+    });
+
     it('refuses __proto__, which JSON.parse makes an own key', () => {
         expect(failure(read('{"kind":"accounts","__proto__":{"x":1}}'))).toBe(schema('accounts'));
         expect(failure(read('{"kind":"ai_setup","__proto__":{"x":1}}'))).toBe(schema('ai_setup'));

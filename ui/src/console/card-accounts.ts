@@ -1,19 +1,24 @@
-import type { Plugin, Routes } from '../api/types';
+import type { Plugin, RouteResolution, Routes } from '../api/types';
 import { pluginLabel } from './unavailable-model';
-import type { DesktopReply, DesktopReplyChannel, DesktopReplySender, DesktopSetup } from '../platform/desktop';
+import type { DesktopReplyChannel, DesktopReplySender, DesktopSetup } from '../platform/desktop';
 import { act, define } from './actions';
 import { cardAt, cardHead, drawn, frame, type Said, saidOf, saidView, startRead } from './card-frame';
+import { placeOf, planChannels, type AccountsCard, type PlanChannel } from './cards';
 import type { Chat } from './chat-model';
+import { accountName, accountsSent, accountViews, signInLine, signInWords, type AccountView } from './connect';
 import { html, type Html } from './html';
 import { svg } from './icons';
 import { here } from './state';
 
-// The accounts card the chat's AI asks for. It holds no member, so nothing on it is the AI's: what it shows is read by
-// the shared frame's rule (when it is the conversation's last card that reads, and again on its Refresh), from two
-// readers, each in its own part. Reply's part is the desktop's read of the provider now (`setup.status()`, the read the
-// Connect card paints), with each account's state in the word Reply wrote. The runtime's part, under "On record
-// now", is the plugin the global routes name for messages and its state as `plugin.list` answers it. The card follows
-// neither the journal nor the desktop's changes, and acts on nothing: its buttons are Refresh and Open Accounts.
+// The accounts card the chat's AI asks for. Its one member is the AI's list of the Reply accounts to show, by type and
+// name; everything it shows is read by the shared frame's rule (when it is the conversation's last card that reads, and
+// again on its Refresh), from two readers, each in its own part. Reply's part is the desktop's read of the accounts now
+// (`setup.status()`, the read the Accounts page draws), one section for each account shown, in the Accounts page's words:
+// the accounts named, in their order; with none named, the conversation's own, the accounts its agent's sends go through
+// on each channel as the runtime resolves them, or the default account where it is about no agent. The runtime's part,
+// under "On record now", is the plugin those sends go to (the global routes' where there is no agent) and its state as
+// `plugin.list` answers it. The card follows neither the journal nor the desktop's changes, and acts on nothing: its
+// buttons are Refresh and Open Accounts.
 
 /** What one reader answered: its value, or what it said when it did not. */
 type Part<T> = { ok: true; value: T } | { ok: false; said: Said };
@@ -21,10 +26,19 @@ type Part<T> = { ok: true; value: T } | { ok: false; said: Said };
 /** A plugin as the card names it: its id, the name its manifest gives (null when none), and its state. */
 type Listed = Plugin & { name?: string | null };
 
-/** The card's read: Reply as the desktop read it, and the runtime's two. */
+/** Where an agent's sends on one channel go: the route the runtime resolves, or null where no route sends them. */
+interface Sending {
+    channel: PlanChannel;
+    route: Part<RouteResolution | null>;
+}
+
+/** The card's read: the desktop's, and the runtime's, of the agent's sends on each channel or of the global routes. */
 interface AccountsRead {
-    reply: Part<DesktopReply>;
-    routes: Part<Routes>;
+    setup: Part<DesktopSetup>;
+    /** In an agent's chat, each channel's sends; null in any other. */
+    sending: Sending[] | null;
+    /** In any other chat, the global routes; null in an agent's. */
+    routes: Part<Routes> | null;
     plugins: Part<Listed[]>;
 }
 
@@ -37,24 +51,41 @@ function listed(answer: unknown): Listed[] {
     return Array.isArray(list) ? (list as Listed[]) : [];
 }
 
-/** The card's three reads, together; a refusal is said in its part and nothing throws. */
-async function readAccounts(): Promise<AccountsRead> {
+/** Where a send on `channel` goes for the agent, as the claim reads it; a route nowhere is an answer, not a failure. */
+const resolveSending = (campaignId: string, channel: PlanChannel): Promise<Sending> =>
+    here()
+        .api.call<RouteResolution>('route.resolve', { campaign_id: campaignId, operation: 'message.send', channel })
+        .then(
+            (route): Sending => ({ channel, route: answered(route) }),
+            (error: unknown): Sending => {
+                const said = saidOf(error);
+                return { channel, route: said.code === 'no_route' ? answered(null) : { ok: false, said } };
+            },
+        );
+
+/** The card's reads, together, for the agent the chat is about or none; a refusal is said in its part and nothing throws. */
+async function readAccounts(campaignId: string | null): Promise<AccountsRead> {
     const { api, desktop } = here();
     // A desktop that throws rather than refuses is a read that failed, like one that refuses.
-    const reply: Promise<Part<DesktopReply>> = new Promise<DesktopSetup>((resolve) =>
+    const setup: Promise<Part<DesktopSetup>> = new Promise<DesktopSetup>((resolve) =>
         resolve(desktop.setup.status()),
-    ).then((status) => answered(status.reply), failed);
-    const [replyPart, routes, plugins] = await Promise.all([
-        reply,
-        api.call<Routes>('route.list').then(answered, failed),
+    ).then(answered, failed);
+    const [setupPart, sending, routes, plugins] = await Promise.all([
+        setup,
+        campaignId === null ? null : Promise.all(planChannels.map((channel) => resolveSending(campaignId, channel))),
+        campaignId === null ? api.call<Routes>('route.list').then(answered, failed) : null,
         api.call<unknown>('plugin.list').then((answer) => answered(listed(answer)), failed),
     ]);
-    return { reply: replyPart, routes, plugins };
+    return { setup: setupPart, sending, routes, plugins };
 }
+
+/** The agent a card in this chat is about: the chat's own in an agent's chat, else none. */
+const agentOf = (chat: Pick<Chat, 'main' | 'campaignId'>): string | null =>
+    placeOf(chat) === 'agent' ? chat.campaignId : null;
 
 define('card.accounts', ([chatId, index]) => {
     const at = cardAt(chatId, index, 'accounts');
-    if (at !== null) startRead(at.chat.id, index as number, at.now, readAccounts);
+    if (at !== null) startRead(at.chat.id, index as number, at.now, () => readAccounts(agentOf(at.chat)));
 });
 
 define('card.accounts.open', () => {
@@ -65,7 +96,9 @@ const channelWords: Readonly<Record<DesktopReplyChannel, string>> = { email: 'Em
 const channelOf = (channel: string): string =>
     Object.hasOwn(channelWords, channel) ? channelWords[channel as DesktopReplyChannel] : channel;
 
-const accountsWord = (n: number): string => (n === 0 ? 'No accounts' : n === 1 ? '1 account' : `${n} accounts`);
+/** What an agent sends on a channel, as a sentence of the card names it: its email, its LinkedIn messages. */
+const sendsWords: Readonly<Record<PlanChannel, string>> = { email: 'email', linkedin: 'LinkedIn messages' };
+const sendsOf = (channels: readonly PlanChannel[]): string => channels.map((each) => sendsWords[each]).join(' and ');
 
 /** The statuses Reply gives a sender that mean it can be used; any other word is shown as given, with no tone. */
 const readyStatus: ReadonlySet<string> = new Set(['connected', 'enabled']);
@@ -88,92 +121,246 @@ function senderRow(sender: DesktopReplySender): Html {
     </tr>`;
 }
 
-/** Reply's sign-in, how many accounts it listed, each one, and the channels it did not list, and why. */
-function replyFacts(part: Part<DesktopReply>): Html {
-    if (!part.ok) return html`<div class="ask-w">Reply could not be read: ${part.said.message}</div>`;
-    const reply = part.value;
-    const accounts = Array.isArray(reply.accounts) ? reply.accounts : [];
-    const absent = Array.isArray(reply.absent) ? reply.absent : [];
-    const unread = Array.isArray(reply.unread) ? reply.unread : [];
-    // Without the Reply CLI nothing was asked of Reply: that is all it says.
-    if (!reply.cli.found) return html`<div class="card-line"><span>The Reply CLI was not found.</span></div>`;
-    const below = typeof reply.belowMinimum === 'string' ? reply.belowMinimum : null;
-    // What the desktop asked and could not read; a desktop of an earlier version sends no such word.
-    const notRead = Array.isArray(reply.notRead) ? reply.notRead : [];
-    // The desktop asks for the lists only of a Reply CLI that is signed in and at the minimum; elsewhere no count.
-    const listed = reply.signedIn && below === null;
-    return html`<div class="card-line">
-            ${
-                notRead.includes('auth')
-                    ? null
-                    : html`<span
-                          >${reply.signedIn ? html`Signed in to Reply as <b>${reply.user ?? ''}</b>` : 'Not signed in to Reply'}</span
-                      >`
-            }
-            ${
-                notRead.includes('route') || notRead.includes('auth')
-                    ? null
-                    : html`<span class="meta"
-                          >${
-                              reply.wired
-                                  ? 'The runtime’s Reply plugin uses this sign-in'
-                                  : 'The runtime’s Reply plugin does not use a Reply sign-in yet'
-                          }</span
-                      >`
-            }
-            ${
-                listed
-                    ? html`<span class="meta"
-                          >${
-                              unread.length === 0
-                                  ? accountsWord(accounts.length)
-                                  : `${accountsWord(accounts.length)} listed; ${unread.map(channelOf).join(' and ')} not read`
-                          }</span
-                      >`
-                    : below !== null && !notRead.includes('version')
-                      ? html`<span class="meta">${below}</span>`
-                      : null
-            }
+const note = (words: Html | string): Html => html`<div class="meta card-note">${words}</div>`;
+const warning = (words: Html | string): Html => html`<div class="ask-w">${words}</div>`;
+
+/** What a section of an agent's sends adds: each channel it sends, and each of the agent's own routes that is unusual. */
+interface Routed {
+    channels: PlanChannel[];
+    /** The channels whose route is the agent's own and names no profile: it follows the Reply CLI's current profile. */
+    unnamed: PlanChannel[];
+    /** The channels whose route is the agent's own and names a team, by the team's id. */
+    teams: { channel: PlanChannel; team: string }[];
+}
+
+/** A team the route names, said against the team the account is bound to; never by its number. */
+function teamLine(view: AccountView, channels: readonly PlanChannel[], team: string): Html {
+    const route = `This agent’s route for ${sendsOf(channels)}`;
+    if (view.team?.id === team) return note(`${route} names a Reply team, the one this Reply account is bound to.`);
+    return note(
+        view.team === null
+            ? `${route} names a Reply team of its own: it sends in that team.`
+            : `${route} names a Reply team of its own: it sends in that team, not in the one this Reply account is bound to.`,
+    );
+}
+
+/** The lines of an agent's sends through one account: the channels it sends, then each unusual route of the agent's own. */
+function routedLines(view: AccountView, routed: Routed): Html[] {
+    const name = view.ref === null ? null : view.ref.name;
+    const teams = [...new Set(routed.teams.map((each) => each.team))].map((team) => ({
+        team,
+        channels: routed.teams.filter((each) => each.team === team).map((each) => each.channel),
+    }));
+    return [
+        note(`This agent sends ${sendsOf(routed.channels)} through this Reply account.`),
+        ...(routed.unnamed.length === 0
+            ? []
+            : [
+                  note(
+                      `This agent’s route for ${sendsOf(routed.unnamed)} names no Reply account, so it follows the Reply CLI’s current profile${name === null ? '.' : `, “${name}”.`}`,
+                  ),
+              ]),
+        ...teams.map(({ team, channels }) => teamLine(view, channels, team)),
+    ];
+}
+
+/**
+ * The lines for what of an account the desktop did not wholly read, or what Reply does not list for it: the teams or the
+ * login of its sign-in that could not be read, the channels the CLI says are not in its plan or role, the channels that
+ * could not be read. A channel read and empty has none: an error is said, an empty state is not.
+ */
+function unlistedLines(view: AccountView): Html[] {
+    return [
+        ...(view.signedIn && view.teamsUnread ? [warning('The teams of this sign-in could not be read.')] : []),
+        ...(view.signedIn && view.loginUnread ? [warning('The login of this sign-in could not be read.')] : []),
+        ...view.absent.map((channel) =>
+            note(`${channelOf(channel)} is not in this Reply account’s plan or role, so Reply lists none.`),
+        ),
+        ...view.unread.map((channel) =>
+            warning(`${channel === 'linkedin' ? 'LinkedIn accounts' : 'Mailboxes'} could not be read from Reply.`),
+        ),
+    ];
+}
+
+/**
+ * One account's section: its head as the Accounts page heads its card (none for an earlier desktop's one account, which has
+ * no name), what the agent sends through it, its sign-in line or that it could not be read, who it was last signed in as,
+ * a change of its sign-in or a team to choose said in one line that points to Accounts, its mailboxes and LinkedIn accounts,
+ * and what of them could not be read.
+ */
+function section(view: AccountView, routed: Routed | null): Html {
+    // A change not answered yet, or a team to choose, is the Accounts page's to answer: one line, and no act here.
+    const pointer =
+        view.change !== null
+            ? warning(
+                  'This Reply account’s sign-in has changed since it was noted: the Accounts page says how, and asks whether to keep it.',
+              )
+            : view.signedIn && view.teams !== null
+              ? warning(
+                    'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.',
+                )
+              : null;
+    const choosing = view.change === null && view.signedIn && view.teams !== null;
+    const last = view.lastSignIn !== null && !view.signedIn && !view.authUnread ? view.lastSignIn : null;
+    return html`<div class="card-acct">
+        <div class="acct-head">
+            ${view.ref === null ? html`<span class="acct-type">Reply</span>` : accountName(view.ref, view)}
         </div>
-        ${notRead.includes('version') ? html`<div class="ask-w">The Reply CLI’s version could not be read.</div>` : null}
-        ${notRead.includes('auth') ? html`<div class="ask-w">The Reply sign-in could not be read.</div>` : null}
+        ${routed === null ? null : routedLines(view, routed)}
         ${
-            notRead.includes('route')
-                ? html`<div class="ask-w">Whether the runtime’s Reply plugin uses this sign-in could not be read.</div>`
-                : null
+            view.authUnread
+                ? warning('The Reply sign-in could not be read.')
+                : html`<div class="card-line card-signin">${signInLine(view)}</div>`
         }
+        ${last === null ? null : note(html`Last signed in as ${signInWords(last)}.`)} ${pointer}
         ${
-            accounts.length === 0
+            view.senders.length === 0 || choosing
                 ? null
                 : html`<table class="card-tbl">
                       <thead>
                           <tr>
-                              <th>Account at Reply</th>
+                              <th>Mailbox or LinkedIn account</th>
                               <th>Channel</th>
                               <th>Status at Reply</th>
                           </tr>
                       </thead>
                       <tbody>
-                          ${accounts.map(senderRow)}
+                          ${view.senders.map(senderRow)}
                       </tbody>
                   </table>`
         }
-        ${absent.map(
-            (channel) =>
-                html`<div class="ask-w">
-                    ${channelOf(channel)} is not in this Reply account’s plan or role, so Reply lists none.
-                </div>`,
-        )}
-        ${unread.map(
-            (channel) => html`<div class="ask-w">${channelOf(channel)} accounts could not be read from Reply.</div>`,
-        )}`;
+        ${choosing ? null : unlistedLines(view)}
+    </div>`;
+}
+
+const unknownName = (name: string): Html =>
+    html`<div class="ask-w card-unknown">No Reply account named “${name}”.</div>`;
+
+/** The Reply account a route to Jason's Reply plugin names: its binding's profile, else the one the Reply CLI is set to. */
+function routedName(route: RouteResolution, views: readonly AccountView[]): string | null {
+    const profile = route.binding?.['profile'];
+    if (typeof profile === 'string' && profile !== '') return profile;
+    return views.find((each) => each.followed)?.ref?.name ?? null;
+}
+
+/** Whether a route is the agent's own, not a global one it falls back to. */
+const ownRoute = (route: RouteResolution): boolean =>
+    typeof route.scope === 'string' && route.scope.startsWith('campaign_');
+
+/**
+ * An agent's sends, by account: one section for each distinct Reply account a channel's route names, in the channels'
+ * order, then a line for each channel that goes through another plugin, that no route sends, or whose route could not be
+ * read.
+ */
+function agentSections(sending: readonly Sending[], views: readonly AccountView[], plugins: Part<Listed[]>): Html[] {
+    const byName = new Map<string, Routed>();
+    const elsewhere: Html[] = [];
+    for (const { channel, route } of sending) {
+        if (!route.ok) {
+            elsewhere.push(warning(`Where this agent sends ${sendsWords[channel]} could not be read.`));
+            continue;
+        }
+        const resolved = route.value;
+        if (resolved === null || resolved.plugin_id === null) {
+            elsewhere.push(note(`No route sends this agent’s ${sendsWords[channel]}.`));
+            continue;
+        }
+        if (resolved.plugin_id !== 'reply') {
+            const plugin = plugins.ok ? plugins.value.find((each) => each.id === resolved.plugin_id) : undefined;
+            elsewhere.push(
+                note(
+                    `This agent sends ${sendsWords[channel]} through another plugin, ${pluginLabel(resolved.plugin_id, plugin?.name)}.`,
+                ),
+            );
+            continue;
+        }
+        const name = routedName(resolved, views);
+        if (name === null) {
+            elsewhere.push(
+                note(
+                    `This agent’s route for ${sendsWords[channel]} names no Reply account, so it follows the Reply CLI’s current profile.`,
+                ),
+            );
+            continue;
+        }
+        const routed = byName.get(name) ?? { channels: [], unnamed: [], teams: [] };
+        routed.channels.push(channel);
+        if (ownRoute(resolved)) {
+            const profile = resolved.binding?.['profile'];
+            const team = resolved.binding?.['team_id'];
+            if (typeof profile !== 'string' || profile === '') routed.unnamed.push(channel);
+            if (typeof team === 'string' && team !== '') routed.teams.push({ channel, team });
+        }
+        byName.set(name, routed);
+    }
+    return [
+        ...[...byName].map(([name, routed]) => {
+            const view = views.find((each) => each.ref?.name === name);
+            return view === undefined ? unknownName(name) : section(view, routed);
+        }),
+        ...elsewhere,
+    ];
+}
+
+/** The default account's section; where none is, that no Reply account is the default, or which is could not be read. */
+function defaultSection(state: DesktopSetup, views: readonly AccountView[]): Html {
+    const shown = views.find((each) => each.isDefault);
+    if (shown !== undefined) return section(shown, null);
+    if (state.accounts!.notRead.includes('routes'))
+        return warning('Which Reply account is the default could not be read.');
+    return note(
+        state.accounts!.noDefault
+            ? 'No Reply account is the default yet.'
+            : 'No Reply account is the default: the default route sends through another plugin.',
+    );
+}
+
+/**
+ * The Reply CLI's state where there is something to say: not found, a version not read, below the minimum, in the
+ * desktop's own sentence. A Reply CLI that is not usable leaves no account to show.
+ */
+function cliLines(reply: DesktopSetup['reply']): Html[] {
+    if (!reply.cli.found) return [note('The Reply CLI was not found.')];
+    const notRead = Array.isArray(reply.notRead) ? reply.notRead : [];
+    if (notRead.includes('version')) return [warning('The Reply CLI’s version could not be read.')];
+    return typeof reply.belowMinimum === 'string' ? [note(reply.belowMinimum)] : [];
+}
+
+/** Reply's part: the accounts the card shows, as the desktop read them now, and what could not be read. */
+function replyFacts(card: AccountsCard, read: AccountsRead): Html {
+    if (!read.setup.ok) return warning(`Reply could not be read: ${read.setup.said.message}`);
+    const state = read.setup.value;
+    const lines = cliLines(state.reply);
+    if (!state.reply.cli.found) return html`${lines}`;
+    const views = accountViews(state);
+    // A desktop of an earlier version reads one Reply state, whose account it cannot name.
+    if (!accountsSent(state))
+        return html`${lines}
+        ${
+            card.accounts === undefined
+                ? null
+                : warning(
+                      'This version of Jason Desktop cannot tell the Reply accounts apart: this is the one Reply sign-in it reads.',
+                  )
+        }
+        ${views.map((view) => section(view, null))}`;
+    // A Reply CLI that is not usable has no account at all, so no name is said to be none.
+    if (lines.length > 0) return html`${lines}`;
+    if (state.accounts!.notRead.includes('profiles')) return warning('The Reply accounts could not be read.');
+    if (card.accounts !== undefined)
+        return html`${card.accounts.map((named) => {
+            const view = views.find((each) => each.ref?.type === named.type && each.ref.name === named.name);
+            return view === undefined ? unknownName(named.name) : section(view, null);
+        })}`;
+    if (read.sending !== null) return html`${agentSections(read.sending, views, read.plugins)}`;
+    return defaultSection(state, views);
 }
 
 /** Reply's part, under its own label above the runtime's facts. */
-function outside(read: AccountsRead): Html {
+function outside(card: AccountsCard, read: AccountsRead): Html {
     return html`<div class="card-facts card-provider">
         <div class="card-rec">Read from Reply now</div>
-        ${replyFacts(read.reply)}
+        ${replyFacts(card, read)}
     </div>`;
 }
 
@@ -201,31 +388,67 @@ function routed(where: string, pluginId: string, plugins: readonly Listed[]): Ht
     </div>`;
 }
 
-/**
- * The runtime's facts: the plugin the global routes name for messages, an operation's own route over the default, and
- * any route of a channel beside it; each read that failed is said.
- */
+/** The runtime's facts, for the conversation's agent or for every one, and the card's way to the Accounts page. */
 function runtimeFacts(read: AccountsRead): Html {
-    return html`${routeFacts(read)}
+    return html`${read.sending === null ? routeFacts(read) : agentFacts(read.sending, read.plugins)}
         <div class="ask-a">
             <button class="btn sm" type="button" ${act('card.accounts.open')}>Open Accounts</button>
         </div>`;
 }
 
+const pluginsUnread = (plugins: Part<Listed[]>): Html | null =>
+    plugins.ok
+        ? null
+        : html`<div class="ask-w">The runtime’s plugins could not be read:</div>
+              ${saidView(plugins.said)}`;
+
+/**
+ * An agent's facts: the plugin each of its channels' sends go to, the channels that share one said once; a channel no
+ * route sends; a channel whose route could not be read, with what the runtime said.
+ */
+function agentFacts(sending: readonly Sending[], plugins: Part<Listed[]>): Html {
+    if (!plugins.ok) return html`${pluginsUnread(plugins)}`;
+    const byPlugin = new Map<string, PlanChannel[]>();
+    for (const { channel, route } of sending) {
+        if (route.ok && route.value !== null && route.value.plugin_id !== null)
+            byPlugin.set(route.value.plugin_id, [...(byPlugin.get(route.value.plugin_id) ?? []), channel]);
+    }
+    return html`${[...byPlugin].map(([pluginId, channels]) =>
+        routed(
+            channels.length === sending.length
+                ? 'for this agent'
+                : `for this agent on ${channels.map(channelOf).join(' and ')}`,
+            pluginId,
+            plugins.value,
+        ),
+    )}
+    ${sending.map(({ channel, route }) =>
+        !route.ok
+            ? html`<div class="ask-w">Where this agent’s messages on ${channelOf(channel)} go could not be read:</div>
+                  ${saidView(route.said)}`
+            : route.value === null || route.value.plugin_id === null
+              ? html`<div class="ask-w">
+                    No route sends this agent’s messages on ${channelOf(channel)}: the runtime routes no plugin to send
+                    them.
+                </div>`
+              : null,
+    )}`;
+}
+
+/**
+ * The runtime's facts with no agent: the plugin the global routes name for messages, an operation's own route over the
+ * default, and any route of a channel beside it; each read that failed is said.
+ */
 function routeFacts(read: AccountsRead): Html {
     const { routes, plugins } = read;
+    if (routes === null) return html``;
     if (!routes.ok || !plugins.ok)
         return html`${
             routes.ok
                 ? null
                 : html`<div class="ask-w">The runtime’s routes could not be read:</div>
                       ${saidView(routes.said)}`
-        }${
-            plugins.ok
-                ? null
-                : html`<div class="ask-w">The runtime’s plugins could not be read:</div>
-                      ${saidView(plugins.said)}`
-        }`;
+        }${pluginsUnread(plugins)}`;
     const global = routes.value.global;
     const sends = global.operations['message.send'] ?? global.default;
     const byChannel = Object.entries(global.channels['message.send'] ?? {});
@@ -238,16 +461,17 @@ function routeFacts(read: AccountsRead): Html {
 }
 
 /** The accounts card, read when it is drawn as the conversation's last card that reads, and on its Refresh. */
-export function accountsCard(chat: Chat, index: number, last: number | null, header: string): Html {
-    const { held, stub } = drawn(chat, index, last, readAccounts);
+export function accountsCard(chat: Chat, index: number, card: AccountsCard, last: number | null, header: string): Html {
+    const { held, stub } = drawn(chat, index, last, () => readAccounts(agentOf(chat)));
     return frame<AccountsRead>({
         chatId: chat.id,
         index,
         head: cardHead(header),
         action: 'card.accounts',
+        kind: 'chat-accounts',
         held,
         stub,
-        outside,
+        outside: (read) => outside(card, read),
         facts: runtimeFacts,
     });
 }

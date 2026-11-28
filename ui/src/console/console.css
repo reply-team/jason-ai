@@ -292,7 +292,8 @@
 }
 /* An account's head: Reply and the profile's name, and the Default mark or Make default, on one line that
    wraps; on the one card outside the Accounts page it stands under the CLI's lines. */
-.jc-console .reply-card .acct-head {
+.jc-console .reply-card .acct-head,
+.jc-console .chat-accounts .acct-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -302,20 +303,23 @@
 .jc-console .reply-card .bd > .acct-head {
     padding: 10px 0 2px;
 }
-.jc-console .reply-card .acct-head .acct-name {
+.jc-console .reply-card .acct-head .acct-name,
+.jc-console .chat-accounts .acct-head .acct-name {
     font-family: var(--m);
     font-size: 14px;
     font-weight: 650;
 }
 /* The mark of a profile that points at another Reply than production: a small icon whose hint gives the address. */
-.jc-console .reply-card .acct-head .acct-elsewhere {
+.jc-console .reply-card .acct-head .acct-elsewhere,
+.jc-console .chat-accounts .acct-head .acct-elsewhere {
     position: relative;
     display: inline-flex;
     color: #e3a03a;
     border-radius: 50%;
 }
 /* Its hint, words of the page under the mark, shown alike under the pointer and under the keyboard's focus. */
-.jc-console .reply-card .acct-head .acct-elsewhere-hint {
+.jc-console .reply-card .acct-head .acct-elsewhere-hint,
+.jc-console .chat-accounts .acct-head .acct-elsewhere-hint {
     display: none;
     position: absolute;
     top: calc(100% + 6px);
@@ -334,7 +338,9 @@
     overflow-wrap: anywhere;
 }
 .jc-console .reply-card .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
-.jc-console .reply-card .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint {
+.jc-console .reply-card .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint,
+.jc-console .chat-accounts .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
+.jc-console .chat-accounts .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint {
     display: block;
 }
 .jc-console .grow {

@@ -453,8 +453,23 @@
     text-decoration: underline;
 }
 
-/* The accounts card: Reply's part under its own label above the runtime's facts, its accounts as a table of what Reply
-   wrote, the runtime's facts as label and value. */
+/* The accounts card: Reply's part under its own label above the runtime's facts, one section for each Reply account,
+   headed as the Accounts page heads its card, its mailboxes and LinkedIn accounts as a table of what Reply wrote; the
+   runtime's facts as label and value. */
+.jc-console .chat-accounts .card-acct + .card-acct,
+.jc-console .chat-accounts .card-provider > .ask-w + .card-acct,
+.jc-console .chat-accounts .card-provider > .card-note + .card-acct {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+.jc-console .chat-accounts .card-acct .acct-head {
+    margin-bottom: 4px;
+}
+.jc-console .chat-accounts .card-note,
+.jc-console .chat-accounts .card-acct .ask-w {
+    margin-top: 4px;
+}
 .jc-console .chat-data .card-line,
 .jc-console .chat-data .card-fact {
     display: flex;
