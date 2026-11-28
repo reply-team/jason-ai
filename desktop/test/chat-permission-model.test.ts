@@ -521,10 +521,12 @@ test('the chat runs no reply command: every one is refused, the two read forms a
 
 test('a command holding reply as a whole word is never remembered for the chat, so an always given to it never covers a reply command', () => {
     for (const scope of [windows(), mac()]) {
-        // A program the chat does not know as a runner, with reply after it: a card, and no "Allow for this chat".
+        // A program the chat does not know as a runner, with reply after it, and reply after an assignment the chat cannot
+        // read, a quoted value with a space: a card, and no "Allow for this chat".
         for (const command of ['caffeinate reply auth status', 'caffeinate reply contacts delete', 'grep -i reply notes.md', 'grep reply notes.md',
             'cat reply', 'caffeinate reply-cli contacts list', 'caffeinate reply-cli@0.19.0 contacts list', 'caffeinate /usr/local/bin/reply contacts list',
-            'caffeinate REPLY.EXE contacts list']) {
+            'caffeinate REPLY.EXE contacts list', 'ionice reply auth status', 'ssh localhost reply auth status', 'A="x y" reply auth status',
+            "A='x y' reply auth status"]) {
             assert.equal(commandPrefix(command), null, command);
             const judged = run(scope, command);
             assert.ok(judged.verdict === 'ask' && judged.remember === null && !('covers' in judged), `${scope.platform} ${command}`);
