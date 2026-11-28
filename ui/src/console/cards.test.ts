@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    accountsLimit,
     blockLimit,
     cardKinds,
     cardLayout,
@@ -965,20 +966,22 @@ describe('the chat’s instructions', () => {
         return found;
     }
 
-    it('teaches only the kinds this window draws, a choice, four cards of data, two that lead to a place, a plan and a list, and each example reads as one', () => {
+    it('teaches only the kinds this window draws, a choice, four cards of data, the accounts card in its two forms, two that lead to a place, a plan and a list, and each example reads as one', () => {
         const shown = examples(instructions);
-        expect(shown.map((each) => (JSON.parse(each) as { kind: string }).kind)).toEqual([
+        const kinds = shown.map((each) => (JSON.parse(each) as { kind: string }).kind);
+        expect(kinds).toEqual([
             'choice',
             'people_list',
             'agent_status',
             'needs',
+            'accounts',
             'accounts',
             'ai_setup',
             'reply_setup',
             'plan',
             'own_list',
         ]);
-        expect(shown.map((each) => (JSON.parse(each) as { kind: string }).kind)).toEqual([...cardKinds]);
+        expect([...new Set(kinds)]).toEqual([...cardKinds]);
         // A list stands in an agent's own chat alone, so its example is read there.
         for (const example of shown)
             expect(read(example, example.includes('"own_list"') ? agent : setup).state, example).toBe('card');
@@ -989,6 +992,21 @@ describe('the chat’s instructions', () => {
         expect(rule).toContain('at most 100 rows');
         expect(rule).toContain('Add to this agent');
         for (const key of reservedCustomKeys) expect(rule).toContain(`custom:${key}`);
+    });
+
+    it('teaches the accounts card’s two forms and when each fits, its list’s bounds, and that a fact about an account in the AI’s own words is Jason’s, never the Reply CLI’s', () => {
+        const rule = instructions.split('\n').find((line) => line.startsWith('15. ')) ?? '';
+        expect(rule).toContain(
+            '{"kind":"accounts"} shows the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
+        );
+        expect(rule).toContain('{"kind":"accounts","accounts":[{"type":"reply","name":"outbound"}]} shows exactly the Reply accounts it names');
+        expect(rule).toContain('with no list when the person asks which account a campaign sends from or which accounts can send');
+        expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
+        expect(rule).toContain(`at most ${accountsLimit} on a card`);
+        expect(rule).toContain('`jason route resolve`');
+        expect(rule).toContain('`jason sender list`');
+        expect(rule).toContain('never from a `reply` command');
+        expect(instructions).not.toMatch(/reply auth status|reply account list/);
     });
 
     it('tells the AI never to ask in the chat for a key, a password or a sign-in', () => {
