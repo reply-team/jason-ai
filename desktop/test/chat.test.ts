@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { Chat, type ChatEvent, type ChatOptions, type TurnEnded } from '../src/chat.ts';
 import { readConversations } from '../src/chat-conversations.ts';
 import { instructionsFile, readFence } from '../src/chat-deny.ts';
-import { header, turnInput, type TurnStart } from '../src/chat-header.ts';
+import { header, turnInput, type AccountsLook, type TurnStart } from '../src/chat-header.ts';
 import type { Decided } from '../src/chat-permission-broker.ts';
 import { codexFloor, codexFloorSentence, floorSentence, versionLimitMs } from '../src/host-version.ts';
 import { codexWindowsSandbox, rulePath } from '../src/chat-hosts.ts';
@@ -196,6 +196,22 @@ test('a turn with nothing to ask starts Claude Code in the conversation\'s own f
     assert.equal(r.ended.length, 1);
     assert.equal(r.ended[0]?.exit, 0);
     assert.equal(r.ended[0]?.requests, 0);
+});
+
+test('every turn\'s first paragraph names the Reply accounts the desktop\'s last look gave, as they stand at that turn', async (t) => {
+    let look: AccountsLook | null = null;
+    const r = rig(t, { chat: { replyAccounts: () => look } });
+    const start: TurnStart = { mode: 'ask_first', program: 'claude', sealed: true, fullAccess: true };
+    await r.turn('c1', words, { host: 'claude' });
+    assert.equal(r.hosts()[0]?.stdin, turnInput(header({ campaign: null }, undefined, start, null), null, words), 'before a look, the paragraph says so');
+    look = {
+        cli: 'usable',
+        accounts: { accounts: [{ type: 'reply', name: 'outbound', default: true, signedIn: true, user: 'owner@example.test', team: { id: '2001', name: 'Default Team' }, notRead: [], change: null }], notRead: [], noDefault: false },
+    };
+    await r.turn('c1', words, { host: 'claude' });
+    const second = r.hosts()[1]?.stdin ?? '';
+    assert.ok(second.startsWith(header({ campaign: null }, undefined, start, look)), second);
+    assert.ok(second.includes('`reply/outbound`, the default, signed in as `owner@example.test` in the team "Default Team".'));
 });
 
 test('the host is started with the bundle first on its PATH and the data directory, and never the plugins configuration or backgrounding', async (t) => {

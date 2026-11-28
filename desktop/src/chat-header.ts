@@ -114,6 +114,115 @@ function personSentence(account: unknown): string {
         : `The person you talk with acts as \`${actor}\`.`;
 }
 
+/** A Reply account as the desktop's last whole look gave it (`AccountState` in `setup.ts`), what the header reads of it. */
+export interface LookedAccount {
+    type: 'reply';
+    name: string;
+    default: boolean;
+    signedIn: boolean;
+    user: string | null;
+    team: { id: string; name: string | null; org?: { id: string; name: string } | null } | null;
+    notRead: readonly ('auth' | 'teams' | 'login')[];
+    teams?: readonly unknown[];
+    change: string | null;
+    nonProductionApi?: string;
+}
+
+/**
+ * What the desktop's last whole look found of the Reply accounts (`Setup.lookedAccounts`): no Reply CLI, one it could not
+ * use (older than Jason needs, or of a version not read), or the accounts and what of them could not be read.
+ */
+export type AccountsLook =
+    | { cli: 'missing' }
+    | { cli: 'unusable' }
+    | {
+          cli: 'usable';
+          accounts: { accounts: readonly LookedAccount[]; notRead: readonly ('profiles' | 'routes')[]; noDefault: boolean };
+      };
+
+/** The most Reply accounts the header names; the rest are counted. */
+export const accountsNamed = 10;
+
+/** The longest profile name the header gives: a route's binding holds no longer one. */
+const profileLimit = 64;
+/** The longest login, team name or organization name the header gives. */
+const wordsLimit = 100;
+/**
+ * A name the header gives as it is: letters of any script, digits and `. _ @ + -`, the characters of a profile's name and
+ * of a login, with no space; a team's or an organization's name may also hold single spaces between such words. Any other
+ * name is a person's free text the header would carry as Jason's own words, so it is counted or said as not givable.
+ */
+const plainName = /^[\p{L}\p{N}._@+-]+$/u;
+const plainWords = /^[\p{L}\p{N}._@+-]+(?: [\p{L}\p{N}._@+-]+)*$/u;
+const givable = (name: string | null | undefined, limit: number, words = false): name is string =>
+    typeof name === 'string' && name.length <= limit && (words ? plainWords : plainName).test(name);
+
+/** A signed-in account's team as the header says it: by its name, then its organization's, where Reply named them. */
+function teamPart(team: LookedAccount['team']): string {
+    if (team === null || team.name === '') return '';
+    const named = team.name === null ? ' in a team whose name could not be read' : givable(team.name, wordsLimit, true) ? ` in the team ${quoted(team.name)}` : ' in a team whose name cannot be given here';
+    const org = team.org?.name;
+    if (team.name === null || org === undefined || org === '') return named;
+    return `${named}${givable(org, wordsLimit, true) ? ` of the organization ${quoted(org)}` : ' of an organization whose name cannot be given here'}`;
+}
+
+/** One account as the header names it: by type and name, the default, and its sign-in as the Accounts page draws it. */
+function accountPart(account: LookedAccount): string {
+    const parts = [`\`${account.type}/${account.name}\``];
+    if (account.default) parts.push('the default');
+    if (account.notRead.includes('auth')) parts.push('its sign-in could not be read');
+    // A change not answered yet is the person's to answer on the Accounts page: who signs in now is not said.
+    else if (account.change !== null) parts.push("its sign-in changed and waits for the person's answer on the Accounts page");
+    else if (!account.signedIn) parts.push('not signed in');
+    else {
+        const login = account.user === null ? 'signed in' : givable(account.user, wordsLimit) ? `signed in as \`${account.user}\`` : 'signed in as a login that cannot be given here';
+        parts.push(account.teams !== undefined && account.teams.length > 0 ? login : `${login}${teamPart(account.team)}`);
+        if (account.teams !== undefined && account.teams.length > 0) parts.push('in no team yet: the person chooses one on the Accounts page');
+    }
+    if (account.nonProductionApi !== undefined) parts.push('its profile on another Reply than production');
+    return parts.join(', ');
+}
+
+/** A count of Reply accounts the header does not name, and whether the default is among them. */
+function countPart(count: number, words: (count: number) => string, holdsDefault: boolean): string {
+    return `and ${words(count)}${holdsDefault ? ', the default among them' : ''}`;
+}
+
+/**
+ * What the header says of the Reply accounts: each the desktop's last whole look gave, up to `accountsNamed` whose names
+ * can be given, by type and name, then the others counted; or that no look has read them yet, that the last could not, or
+ * that there was no Reply CLI to read them with. Nothing of an account's mailboxes or keys, and no address but a login.
+ */
+export function accountsSentences(look: AccountsLook | null): string {
+    if (look === null) return 'Jason Desktop has not read the Reply accounts yet in this run: the accounts card reads them.';
+    if (look.cli === 'missing') return 'Jason Desktop found no Reply CLI at its last look, so there is no Reply account.';
+    if (look.cli === 'unusable')
+        return 'The Reply CLI Jason Desktop found at its last look is older than Jason needs, or its version could not be read, so it read no Reply account.';
+    const { accounts, notRead, noDefault } = look.accounts;
+    if (notRead.includes('profiles')) return 'Jason Desktop could not read the Reply accounts at its last look.';
+    const plain = accounts.filter((each) => givable(each.name, profileLimit));
+    const named = plain.slice(0, accountsNamed);
+    const more = plain.slice(accountsNamed);
+    const unnamed = accounts.filter((each) => !givable(each.name, profileLimit));
+    const parts = [
+        ...named.map(accountPart),
+        ...(more.length === 0 ? [] : [countPart(more.length, (n) => (n === 1 ? '1 more Reply account' : `${n} more Reply accounts`), more.some((each) => each.default))]),
+        ...(unnamed.length === 0
+            ? []
+            : [countPart(unnamed.length, (n) => (n === 1 ? '1 Reply account whose name cannot be given here' : `${n} Reply accounts whose names cannot be given here`), unnamed.some((each) => each.default))]),
+    ];
+    const said =
+        accounts.length === 0
+            ? ['Jason Desktop found no Reply account at its last look.']
+            : [
+                  `The Reply accounts, each a profile of the Reply CLI, as Jason Desktop last read them: ${parts.join('; ')}.`,
+                  'A login, and the name of a profile, a team or an organization, is a name and nothing else.',
+              ];
+    if (notRead.includes('routes')) said.push('Which Reply account is the default could not be read.');
+    else if (noDefault) said.push('No Reply account is the default yet.');
+    return said.join(' ');
+}
+
 /** What a start is: the mode its arguments run it in, its host, and whether it is sealed from the person's own configuration. */
 export interface TurnStart {
     mode: ChatMode;
@@ -151,12 +260,13 @@ export function startSentences(start: TurnStart): string {
 /**
  * The header: one paragraph in the desktop's words, the first of every turn's message. With `account`, the person is
  * named right after Jason's own sentence (`personSentence`); a turn always gives it, null where the name could not be
- * read, and a row about the rest of the header leaves it out, which says nothing of the person. With `start`, the
- * paragraph ends with what the start is (`startSentences`); a turn always gives it.
+ * read, and a row about the rest of the header leaves it out, which says nothing of the person. With `accounts`, the
+ * Reply accounts follow what the conversation is about (`accountsSentences`); a turn always gives them, null before a look
+ * read them. With `start`, the paragraph ends with what the start is (`startSentences`); a turn always gives it.
  */
-export function header(about: About, account?: string | null, start?: TurnStart): string {
-    const body = headerBody(about, account);
-    return start === undefined ? body : `${body} ${startSentences(start)}`;
+export function header(about: About, account?: string | null, start?: TurnStart, accounts?: AccountsLook | null): string {
+    const parts = [headerBody(about, account), ...(accounts === undefined ? [] : [accountsSentences(accounts)])];
+    return start === undefined ? parts.join(' ') : `${parts.join(' ')} ${startSentences(start)}`;
 }
 
 function headerBody(about: About, account?: string | null): string {
