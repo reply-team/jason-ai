@@ -765,16 +765,21 @@ describe('which Reply accounts the card shows', () => {
             notRead: ['teams', 'login'],
         });
         const state = withReplyAccounts(setupFound, [...accountsState.accounts!.accounts, unread]);
-        renderConsole([setUp(naming('social', 'nobody', 'default', 'staging', 'unread'))], stubDesktop(state));
+        renderConsole(
+            [setUp(naming('social', 'nobody', 'Social', 'default', 'staging', 'unread'))],
+            stubDesktop(state),
+        );
         const pane = await openChat('Sending');
         const provider = fromReply(await read(pane));
-        // In the list's order, the name that is no account among them; the default, not named, is not shown.
+        // In the list's order, the names that are no account among them, one that differs from an account's only in letter
+        // case too, since the card shows exactly the account named; the default, not named, is not shown.
         const shown = [...provider.querySelectorAll('.card-acct, .card-unknown')].map((each) =>
             each.classList.contains('card-acct') ? words(each.querySelector('.acct-head')!) : words(each),
         );
         expect(shown).toEqual([
             'Reply social Default for LinkedIn',
             'No Reply account named “nobody”.',
+            'No Reply account named “Social”.',
             'Reply default',
             'Reply staging Not Reply’s production: https://api.staging.example.test',
             'Reply unread',
