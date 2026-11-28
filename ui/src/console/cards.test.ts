@@ -999,8 +999,12 @@ describe('the chat’s instructions', () => {
         expect(rule).toContain(
             '{"kind":"accounts"} shows the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
         );
-        expect(rule).toContain('{"kind":"accounts","accounts":[{"type":"reply","name":"outbound"}]} shows exactly the Reply accounts it names');
-        expect(rule).toContain('with no list when the person asks which account a campaign sends from or which accounts can send');
+        expect(rule).toContain(
+            '{"kind":"accounts","accounts":[{"type":"reply","name":"outbound"}]} shows exactly the Reply accounts it names',
+        );
+        expect(rule).toContain(
+            'with no list when the person asks which account a campaign sends from or which accounts can send',
+        );
         expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
         expect(rule).toContain(`at most ${accountsLimit} on a card`);
         expect(rule).toContain('`jason route resolve`');
