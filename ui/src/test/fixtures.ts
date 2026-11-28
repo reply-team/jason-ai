@@ -371,6 +371,7 @@ import campaignGetCardPlanChannels from '../../../docs/api/fixtures/campaign.get
 import campaignSummaryCardPlanChannels from '../../../docs/api/fixtures/campaign.summary/card-plan-channels.json';
 import routeResolveOnAChannel from '../../../docs/api/fixtures/route.resolve/on-a-channel.json';
 import routeListCardAccounts from '../../../docs/api/fixtures/route.list/card-accounts.json';
+import pluginListCardAccounts from '../../../docs/api/fixtures/plugin.list/card-accounts.json';
 import routeListCardPlanGlobalChannels from '../../../docs/api/fixtures/route.list/card-plan-global-channels.json';
 import systemInfoSendModesSet from '../../../docs/api/fixtures/system.info/send-modes-set.json';
 // What the chat's data cards read: an agent's status, its people and what waits, in the cards' story.
@@ -403,6 +404,15 @@ import approvalGetCardNeedsDecided from '../../../docs/api/fixtures/approval.get
 import decisionGetCardNeedsQuestion from '../../../docs/api/fixtures/decision.get/card-needs-question.json';
 // What the accounts card reads of the runtime: the official Reply package as it lists it, and the global route to it.
 import pluginListCardAccountsReply from '../../../docs/api/fixtures/plugin.list/card-accounts-reply.json';
+// What the accounts card reads in an agent's chat, in the accounts-by-route story: where each channel's sends go, by the
+// Reply account its routes name, and the plugins beside the official Reply package.
+import pluginListCardAccountsRoutes from '../../../docs/api/fixtures/plugin.list/card-accounts-routes.json';
+import routeResolveCardAccountsSpringEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-spring-email.json';
+import routeResolveCardAccountsSpringLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-spring-linkedin.json';
+import routeResolveCardAccountsAutumnEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-email.json';
+import routeResolveCardAccountsAutumnLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-linkedin.json';
+import routeResolveCardAccountsWinterEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-email.json';
+import routeResolveCardAccountsWinterLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-linkedin.json';
 import pluginListNone from '../../../docs/api/fixtures/plugin.list/none.json';
 import pluginListReplyUnavailable from '../../../docs/api/fixtures/plugin.list/reply-unavailable.json';
 import replyCountArchivedNamed from '../../../docs/api/fixtures/reply.count/archived-named.json';
@@ -413,13 +423,6 @@ import replyCountUntilBeforeSince from '../../../docs/api/fixtures/reply.count/u
 import roleListAll from '../../../docs/api/fixtures/role.list/all.json';
 import routeListChannelRoutes from '../../../docs/api/fixtures/route.list/channel-routes.json';
 import routeListCardAccountsReply from '../../../docs/api/fixtures/route.list/card-accounts-reply.json';
-import pluginListCardAccountsRoutes from '../../../docs/api/fixtures/plugin.list/card-accounts-routes.json';
-import routeResolveCardAccountsSpringEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-spring-email.json';
-import routeResolveCardAccountsSpringLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-spring-linkedin.json';
-import routeResolveCardAccountsAutumnEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-email.json';
-import routeResolveCardAccountsAutumnLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-linkedin.json';
-import routeResolveCardAccountsWinterEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-email.json';
-import routeResolveCardAccountsWinterLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-linkedin.json';
 import routeListEmpty from '../../../docs/api/fixtures/route.list/empty.json';
 import routeResolveElsewhere from '../../../docs/api/fixtures/route.resolve/elsewhere.json';
 import routeResolveElsewhereFirst from '../../../docs/api/fixtures/route.resolve/elsewhere-first.json';
@@ -1465,6 +1468,7 @@ export const fixtures = {
     'route.resolve/on-a-channel': routeResolveOnAChannel satisfies Exchange<RouteResolveRequest, RouteResolution>,
     'route.list/card-plan-global-channels': routeListCardPlanGlobalChannels satisfies Exchange<object, Routes>,
     'route.list/card-accounts': routeListCardAccounts satisfies Exchange<object, Routes>,
+    'plugin.list/card-accounts': pluginListCardAccounts satisfies Exchange<object, object>,
     'system.info/send-modes-set': systemInfoSendModesSet satisfies Exchange<object, SystemInfo>,
     'campaign.get/card-status': campaignGetCardStatus satisfies Exchange<{ campaign_id: string }, Campaign>,
     'campaign.get/card-status-draft': campaignGetCardStatusDraft satisfies Exchange<{ campaign_id: string }, Campaign>,
@@ -1563,16 +1567,6 @@ export const fixtures = {
         Decision
     >,
     'plugin.list/card-accounts-reply': pluginListCardAccountsReply satisfies Exchange<object, object>,
-    'plugin.list/none': pluginListNone satisfies Exchange<object, object>,
-    'plugin.list/reply-unavailable': pluginListReplyUnavailable satisfies Exchange<object, object>,
-    'reply.count/archived-named': replyCountArchivedNamed satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
-    'reply.count/every-campaign': replyCountEveryCampaign satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
-    'reply.count/period-none': replyCountPeriodNone satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
-    'reply.count/period-spring': replyCountPeriodSpring satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
-    'reply.count/until-before-since': replyCountUntilBeforeSince satisfies Exchange<ReplyCountRequest, ErrorEnvelope>,
-    'role.list/all': roleListAll satisfies Exchange<object, Page<Role>>,
-    'route.list/channel-routes': routeListChannelRoutes satisfies Exchange<object, Routes>,
-    'route.list/card-accounts-reply': routeListCardAccountsReply satisfies Exchange<object, Routes>,
     'plugin.list/card-accounts-routes': pluginListCardAccountsRoutes satisfies Exchange<object, object>,
     'route.resolve/card-accounts-spring-email': routeResolveCardAccountsSpringEmail satisfies Exchange<
         RouteResolveRequest,
@@ -1598,6 +1592,16 @@ export const fixtures = {
         RouteResolveRequest,
         ErrorEnvelope
     >,
+    'plugin.list/none': pluginListNone satisfies Exchange<object, object>,
+    'plugin.list/reply-unavailable': pluginListReplyUnavailable satisfies Exchange<object, object>,
+    'reply.count/archived-named': replyCountArchivedNamed satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
+    'reply.count/every-campaign': replyCountEveryCampaign satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
+    'reply.count/period-none': replyCountPeriodNone satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
+    'reply.count/period-spring': replyCountPeriodSpring satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
+    'reply.count/until-before-since': replyCountUntilBeforeSince satisfies Exchange<ReplyCountRequest, ErrorEnvelope>,
+    'role.list/all': roleListAll satisfies Exchange<object, Page<Role>>,
+    'route.list/channel-routes': routeListChannelRoutes satisfies Exchange<object, Routes>,
+    'route.list/card-accounts-reply': routeListCardAccountsReply satisfies Exchange<object, Routes>,
     'route.list/empty': routeListEmpty satisfies Exchange<object, Routes>,
     'route.resolve/elsewhere': routeResolveElsewhere satisfies Exchange<RouteResolveRequest, RouteResolution>,
     'route.resolve/elsewhere-first': routeResolveElsewhereFirst satisfies Exchange<
