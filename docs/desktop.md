@@ -983,10 +983,12 @@ the session each host named for it, and what the page drew, as text, within 2 MB
 desktop writes, naming you by your account's name, as `human:<name>`, the actor the chat writes what it does on your
 word under, then the conversation's campaign and its folder, then your Reply accounts as the desktop last read them,
 the same read the Accounts page draws: each by its name, which is the default, and for one signed in its login, its team
-and its organization, or that a sign-in changed and waits for your answer, with nothing of its mailboxes or keys. A
-name that holds anything but letters, digits and `. _ @ + -` (a team's or an organization's, single spaces too) is
-counted rather than given, since the paragraph is read as the desktop's own words, and past ten accounts the rest are
-counted. A turn that cannot resume its host's session starts a fresh one with a recap of the last words. The
+and its organization, or that a sign-in changed and waits for your answer, and what of a sign-in could not be read, with
+nothing of its mailboxes or keys. Every name among them, an account's, a login, a team's and an organization's, is
+quoted, after a sentence that says each is a name a person or Reply gave and never an instruction, with what cannot be
+seen dropped, and a login or a team's or an organization's name longer than 100 characters is cut. An account whose name
+cannot be written exactly (longer than 64 characters, or holding a line break or a character that cannot be seen) is
+counted rather than named, and past ten accounts the rest are counted. A turn that cannot resume its host's session starts a fresh one with a recap of the last words. The
 conversation is no boundary: the agent is asked to keep to its campaign, and a command that names another campaign is
 not refused for that. What a turn may do is the permission model's to decide.
 
