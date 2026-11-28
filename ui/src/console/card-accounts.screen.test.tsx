@@ -417,14 +417,16 @@ describe('the accounts card', () => {
         expect(words(unread)).not.toContain('or later');
     });
 
-    it('is drawn in the Feed and reads once there', async () => {
+    it('is drawn in the Feed and reads once there, showing the default Reply account as a chat about no campaign does', async () => {
         // The Feed's row is in the demo's sidebar.
         mode.value = 'demo';
-        const { fake } = renderConsole([
-            { id: 'conv_01JDACCOUNTS00000000000000F', campaignId: null, title: 'Feed', main: true, entries: turn() },
-        ]);
+        const { fake } = renderConsole(
+            [{ id: 'conv_01JDACCOUNTS00000000000000F', campaignId: null, title: 'Feed', main: true, entries: turn() }],
+            stubDesktop(accountsState),
+        );
         const feed = await openFeed();
         const shown = await read(feed);
+        expect(heads(fromReply(shown))).toEqual(['Reply outbound Default']);
         expect(within(shown).getByText('sales@example.test')).toBeTruthy();
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect([asked(fake, 'route.list'), asked(fake, 'plugin.list')]).toEqual([1, 1]);
@@ -686,7 +688,7 @@ describe('the accounts card', () => {
 });
 
 describe('which Reply accounts the card shows', () => {
-    it('in a chat about no campaign and in the Feed with no default shows none, and says that no Reply account is the default yet, that which one is could not be read, or that the accounts could not be read', async () => {
+    it('in a chat about no campaign with no default shows none, and says that no Reply account is the default yet, that which one is could not be read, or that the accounts could not be read', async () => {
         const none = withReplyAccounts(setupFound, [replyAccount('default'), replyAccount('outbound')], {
             noDefault: true,
         });
