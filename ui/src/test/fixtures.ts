@@ -413,6 +413,13 @@ import replyCountUntilBeforeSince from '../../../docs/api/fixtures/reply.count/u
 import roleListAll from '../../../docs/api/fixtures/role.list/all.json';
 import routeListChannelRoutes from '../../../docs/api/fixtures/route.list/channel-routes.json';
 import routeListCardAccountsReply from '../../../docs/api/fixtures/route.list/card-accounts-reply.json';
+import pluginListCardAccountsRoutes from '../../../docs/api/fixtures/plugin.list/card-accounts-routes.json';
+import routeResolveCardAccountsSpringEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-spring-email.json';
+import routeResolveCardAccountsSpringLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-spring-linkedin.json';
+import routeResolveCardAccountsAutumnEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-email.json';
+import routeResolveCardAccountsAutumnLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-linkedin.json';
+import routeResolveCardAccountsWinterEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-email.json';
+import routeResolveCardAccountsWinterLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-linkedin.json';
 import routeListEmpty from '../../../docs/api/fixtures/route.list/empty.json';
 import routeResolveElsewhere from '../../../docs/api/fixtures/route.resolve/elsewhere.json';
 import routeResolveElsewhereFirst from '../../../docs/api/fixtures/route.resolve/elsewhere-first.json';
@@ -1566,6 +1573,31 @@ export const fixtures = {
     'role.list/all': roleListAll satisfies Exchange<object, Page<Role>>,
     'route.list/channel-routes': routeListChannelRoutes satisfies Exchange<object, Routes>,
     'route.list/card-accounts-reply': routeListCardAccountsReply satisfies Exchange<object, Routes>,
+    'plugin.list/card-accounts-routes': pluginListCardAccountsRoutes satisfies Exchange<object, object>,
+    'route.resolve/card-accounts-spring-email': routeResolveCardAccountsSpringEmail satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
+    'route.resolve/card-accounts-spring-linkedin': routeResolveCardAccountsSpringLinkedin satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
+    'route.resolve/card-accounts-autumn-email': routeResolveCardAccountsAutumnEmail satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
+    'route.resolve/card-accounts-autumn-linkedin': routeResolveCardAccountsAutumnLinkedin satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
+    'route.resolve/card-accounts-winter-email': routeResolveCardAccountsWinterEmail satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
+    'route.resolve/card-accounts-winter-linkedin': routeResolveCardAccountsWinterLinkedin satisfies Exchange<
+        RouteResolveRequest,
+        ErrorEnvelope
+    >,
     'route.list/empty': routeListEmpty satisfies Exchange<object, Routes>,
     'route.resolve/elsewhere': routeResolveElsewhere satisfies Exchange<RouteResolveRequest, RouteResolution>,
     'route.resolve/elsewhere-first': routeResolveElsewhereFirst satisfies Exchange<

@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Runtime.Routing;
+using Jason.Runtime.Tests.Plugins;
 using Jason.Runtime.Tests.Plugins.Reply;
 using Jason.Runtime.Tests.Routing;
 
@@ -41,6 +43,66 @@ public class CardAccountsReplyExchangesTests
             Operations.SenderList, "card-accounts-reply", new { campaign_id = campaign, owners = "team", sender_channel = "email", limit = 100 }, Ct);
         Assert.Equal(["12", "13"], senders.Items.Select(item => (string?)item!["external_id"]));
     }
+
+    /// <summary>
+    /// Where each channel's sends of three campaigns go, as the Accounts card in a campaign's chat asks it, with no global
+    /// route: the first sends email through one Reply account by its default route and LinkedIn through another by a
+    /// channel's route; the second has a route that names no profile and one that names a team; the third sends email
+    /// through another plugin and LinkedIn nowhere. Resolving a route reads the active snapshot alone: no plugin runs.
+    /// </summary>
+    [Fact]
+    public async Task The_routes_of_a_campaign_name_the_reply_accounts_each_channel_sends_through()
+    {
+        using var account = new ReplyAccount();
+        using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
+        await using var api = await ReplyPlugins.StartAsync(Ct, prepare: paths => TestPlugins.Write(paths, "other-tool", OtherSender, "export function invoke() {}"), clock: new FixedClock(new DateTimeOffset(2026, 10, 16, 9, 0, 0, TimeSpan.Zero)));
+
+        var spring = (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Spring launch" }, Ct)).Id;
+        var autumn = (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Autumn" }, Ct)).Id;
+        var winter = (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Winter" }, Ct)).Id;
+        await TestRoutes.SetCampaignAsync(api, spring, operation: null, ReplyPlugins.PluginId, new JsonObject { ["profile"] = "outbound" }, Ct);
+        await api.PostOkAsync<RoutesDto>(Operations.RouteSet, new { campaign_id = spring, operation = "message.send", channel = "linkedin", plugin = ReplyPlugins.PluginId, binding = new { profile = "social" } }, Ct);
+        await api.PostOkAsync<RoutesDto>(Operations.RouteSet, new { campaign_id = autumn, operation = "message.send", channel = "email", plugin = ReplyPlugins.PluginId }, Ct);
+        await api.PostOkAsync<RoutesDto>(Operations.RouteSet, new { campaign_id = autumn, operation = "message.send", channel = "linkedin", plugin = ReplyPlugins.PluginId, binding = new { profile = "outbound", team_id = "2002" } }, Ct);
+        await api.PostOkAsync<RoutesDto>(Operations.RouteSet, new { campaign_id = winter, operation = "message.send", channel = "email", plugin = "other-tool" }, Ct);
+
+        var plugins = await api.RecordAsync<JsonObject>(Operations.PluginList, "card-accounts-routes", new { }, Ct);
+        Assert.Equal(["other-tool", ReplyPlugins.PluginId], plugins["plugins"]!.AsArray().Select(each => (string?)each!["id"]).Order());
+
+        async Task<RouteResolutionDto> Sends(string campaign, string @case, string channel) =>
+            await api.RecordAsync<RouteResolutionDto>(Operations.RouteResolve, @case, new { campaign_id = campaign, operation = "message.send", channel }, Ct);
+
+        var springEmail = await Sends(spring, "card-accounts-spring-email", "email");
+        var springLinkedIn = await Sends(spring, "card-accounts-spring-linkedin", "linkedin");
+        Assert.Equal((RouteScope.CampaignDefault, "outbound"), (springEmail.Scope, (string?)springEmail.Binding!["profile"]));
+        Assert.Equal((RouteScope.CampaignChannel, "social"), (springLinkedIn.Scope, (string?)springLinkedIn.Binding!["profile"]));
+
+        var autumnEmail = await Sends(autumn, "card-accounts-autumn-email", "email");
+        var autumnLinkedIn = await Sends(autumn, "card-accounts-autumn-linkedin", "linkedin");
+        Assert.Equal(ReplyPlugins.PluginId, autumnEmail.PluginId);
+        Assert.Null(autumnEmail.Binding);
+        Assert.Equal("2002", (string?)autumnLinkedIn.Binding!["team_id"]);
+
+        var winterEmail = await Sends(winter, "card-accounts-winter-email", "email");
+        Assert.Equal("other-tool", winterEmail.PluginId);
+        var nowhere = await api.RecordErrorAsync(Operations.RouteResolve, "card-accounts-winter-linkedin", new { campaign_id = winter, operation = "message.send", channel = "linkedin" }, System.Net.HttpStatusCode.NotFound, Ct);
+        Assert.Equal("no_route", nowhere.Code);
+    }
+
+    /// <summary>A bare package that sends messages and reads its accounts' events, as a channel's route needs.</summary>
+    private const string OtherSender =
+        """
+        manifest_version: 1
+        id: other-tool
+        version: 1.0.0
+        kind: provider
+        contracts:
+          protocol: [1]
+          operations: [1]
+          events: [1]
+        operations: [message.send]
+
+        """;
 
     /// <summary>
     /// The Reply package held back by a Reply CLI older than its manifest asks for: listed <c>unavailable</c> with the
