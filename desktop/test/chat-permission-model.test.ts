@@ -515,7 +515,7 @@ test('the chat runs no reply command: every one is refused, the two read forms a
             assert.ok(judged.verdict === 'ask' ? judged.remember === null : judged.verdict === 'deny', `${scope.platform}: ${command}: ${JSON.stringify(judged)}`);
         }
     }
-    // A find that runs nothing, a script that types a log: reply is no word of theirs, and nothing is refused for it.
+    // A find that runs nothing, only naming a file reply.md: no program stands there, and nothing is refused for it.
     assert.equal(run(mac(), 'find . -name reply.md').verdict, 'ask');
 });
 
