@@ -1347,12 +1347,12 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   chat's own permission requests, which only you answer; a command an allow rule would run with no card among them from
   Claude Code 2.1.322 on. In every mode but Full access, refused as well: any `reply` command, which answers as a
   terminal's `reply` would and not as an agent's routes act, so the refusal points to the **Accounts** card and
-  `jason sender list`: `reply` (or its package, `reply-cli`) where a program stands, after the shell's reserved words
-  (`if … then`, `do`, `!`, `coproc`), after a program that runs another (a shell, `env`, `sudo`, `xargs`, `npx`,
-  `bunx`, `eval`, `script -c`, find's `-exec` and their kind), and as the shell passes the words on, a quote inside the
-  name hiding nothing (`"re"ply`). Any other spelling of it (an escape, a name the shell builds, a variable, the
-  package's script by its path, a `reply` an interpreter's own code starts) is a card each time, never remembered for
-  the chat. In every mode but Full access, refused as well: a command too long for a card to show whole, and a write by the agent to the chat's own instruction files, to the `.claude`, `.agents`
+  `jason sender list`: `reply` (or its package, `reply-cli`) where a program stands, after the shell's reserved words,
+  bash's and zsh's (`if … then`, `else`, `do`, `!`, `coproc`, `repeat 3`, `noglob` and the rest), after a program that
+  runs another (a shell, `env`, `sudo`, `xargs`, `npx`, `bunx`, `eval`, `script -c`, find's `-exec` and their kind), and
+  as the shell passes the words on, a quote inside the name hiding nothing (`"re"ply`). Any other spelling of it (an
+  escape, a name the shell builds, a variable, the package's script by its path, a `reply` an interpreter's own code
+  starts) is a card each time, never remembered for the chat. In every mode but Full access, refused as well: a command too long for a card to show whole, and a write by the agent to the chat's own instruction files, to the `.claude`, `.agents`
   and `.codex` folders of the turn's folder and to its `.mcp.json`. In Full access the turn's folder is its own, and Jason
   puts its own files back before the next turn.
 - **A card asks you.** Every other command, `jason doctor` and the `jason` commands no allowed verb begins included on

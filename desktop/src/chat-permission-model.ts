@@ -5,7 +5,7 @@
 import { posix, win32 } from 'node:path';
 import { fileCommandsOf, fileGrammars } from './chat-auto-edit.ts';
 import { askingCardedForms, cliCommandTree } from './chat-deny.ts';
-import { followsLinksIn, heldByWhatRuns, linkOperands, programName, readLiteral, systemLaunchers, type LiteralCommand } from './chat-literal.ts';
+import { followsLinksIn, heldByWhatRuns, linkOperands, programName, readLiteral, reservedWords, systemLaunchers, type LiteralCommand } from './chat-literal.ts';
 import { isOwnTool } from './chat-permission-endpoint.ts';
 
 export type Platform = 'win32' | 'darwin' | 'linux';
@@ -2724,8 +2724,6 @@ function isReply(platform: Platform, token: string): boolean {
     return program === 'reply' || /^reply-cli(@.*)?$/i.test(program);
 }
 
-/** The shell's reserved words, after which a program stands as at the start of a command (`if true; then reply ...`). */
-const reservedWords: ReadonlySet<string> = new Set(['if', 'then', 'else', 'elif', 'while', 'until', 'do', '!', 'coproc']);
 /**
  * Programs read as running the command their words give, where reply is looked for, beside `runsAnotherProgram`: `eval`,
  * `bunx`, and `script`, whose `-c` takes a command. They stay out of that wider set, which decides more than this refusal.
@@ -2737,10 +2735,11 @@ const findRuns: ReadonlySet<string> = new Set(['-exec', '-execdir', '-ok', '-okd
 /**
  * True when any command inside the text, in any part, form or nesting, runs reply, with whatever words. reply is read as a
  * program only where a program stands: the first token of a part after any `NAME=value` assignments and the shell's
- * reserved words (`reservedWords`), a later token of a part in which an earlier token runs another program (a shell, an
- * exec wrapper, a package runner, `eval`, `bunx`, `script`), or the token after find's `-exec` and its kind. A quoted
- * word is one token, and one given to such a program is read as a command of its own. So a draft, a message, a search
- * pattern or a folder's name that holds the word is not reply.
+ * reserved words, bash's and zsh's, each where it puts the program (`reservedWords`: `repeat`'s count skipped, `time`
+ * read as a runner, since its options come first), a later token of a part in which an earlier token runs another
+ * program (a shell, an exec wrapper, a package runner, `eval`, `bunx`, `script`), or the token after find's `-exec` and
+ * its kind. A quoted word is one token, and one given to such a program is read as a command of its own. So a draft, a
+ * message, a search pattern, a folder's name or a loop's name that holds the word is not reply.
  */
 function replyRefused(command: string, scope: ChatScope): boolean {
     for (const part of command.split(/&&|\|\||\$\(|[;|&`\n\r<>(){}]/)) {
@@ -2755,9 +2754,24 @@ function replyInWords(tokens: readonly string[], scope: ChatScope): boolean {
     let stands = true;
     let runner = false;
     let finding = false;
+    let skipped = 0;
     for (const token of tokens) {
         if (runner && /\s/.test(token) && replyRefused(token, scope)) return true;
-        if (stands && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(token) || reservedWords.has(token))) continue;
+        if (skipped > 0) {
+            skipped--;
+            continue;
+        }
+        const reserved = stands ? reservedWords.get(token) : undefined;
+        if (stands && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(token) || reserved === 'next')) continue;
+        if (reserved === 'after_one') {
+            skipped = 1;
+            continue;
+        }
+        if (reserved === 'after_options') {
+            stands = false;
+            runner = true;
+            continue;
+        }
         const here = stands || runner;
         stands = false;
         if (finding && findRuns.has(token)) {

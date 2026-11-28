@@ -229,11 +229,18 @@ const assignment = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 
 /**
  * The words that are not a program in first position: bash's reserved words, and zsh's reserved words and precommand
- * modifiers, since the Bash tool's shell may be zsh. `builtin` and `command` are runners (`runners`).
+ * modifiers, since the Bash tool's shell may be zsh. `builtin` and `command` are runners (`runners`). A literal reading
+ * holds a bare `!` as history before it reaches this list. Each word says where a program stands after it, for a
+ * reading that looks for one there: at the next word (`then reply`), after one word of its own (`repeat 3 reply`), after
+ * its own options (`time -p reply`), or nowhere in that command, where a name, words or nothing follow (`for reply in`,
+ * `fi`).
  */
-const reservedWords: ReadonlySet<string> = new Set(
-    'if then elif else fi do done case esac while until for select function coproc time in - noglob nocorrect repeat foreach'.split(' '),
-);
+export const reservedWords: ReadonlyMap<string, 'next' | 'after_one' | 'after_options' | 'none'> = new Map([
+    ...'if then elif else do while until ! coproc - noglob nocorrect'.split(' ').map((word) => [word, 'next'] as const),
+    ['repeat', 'after_one'],
+    ['time', 'after_options'],
+    ...'fi done case esac for select function in foreach'.split(' ').map((word) => [word, 'none'] as const),
+]);
 
 function asciiOnly(text: string): void {
     for (const character of text) {

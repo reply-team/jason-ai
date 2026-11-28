@@ -481,9 +481,10 @@ test('the chat runs no reply command: every one is refused, the two read forms a
             assert.ok(refused(run(scope, command)), command);
             assert.ok(refused(judge('PowerShell', { command }, scope)), `PowerShell: ${command}`);
         }
-        // reply is read as a program only where a program stands: not in a draft, a message, a pattern or a folder's name.
+        // reply is read as a program only where a program stands: not in a draft, a message, a pattern, a folder's name or
+        // the name a loop gives its words.
         for (const command of ['cat > draft.md <<\'EOF\'\nWe will reply within a day\nEOF', 'git commit -m "Draft the reply"', 'grep -i reply notes.md',
-            'ls C:/work/reply']) {
+            'ls C:/work/reply', 'for reply in a b; do echo x; done']) {
             assert.equal(run(scope, command).verdict, 'ask', `${scope.platform} ${command}`);
         }
     }
@@ -492,12 +493,15 @@ test('the chat runs no reply command: every one is refused, the two read forms a
     }
     // Inside a compound command it is refused all the same.
     assert.ok(refused(run(mac(), 'reply auth status && ls')));
-    // Where a program stands after the shell's reserved words, after eval, bunx, script -c and find's -exec, and as the
-    // shell would pass the words on, a quote or an escape inside the name hiding nothing: refused, the hook riding or not.
+    // Where a program stands after the shell's reserved words, bash's and zsh's, after eval, bunx, script -c and find's
+    // -exec, and as the shell would pass the words on, a quote or an escape inside the name hiding nothing: refused, the
+    // hook riding or not.
     for (const scope of [windows(), mac(), { ...mac(), hooked: true }]) {
         for (const command of ['eval reply auth status', "eval 'reply auth status'", 'if true; then reply auth status; fi',
+            'if false; then :; else reply auth status; fi', 'if false; then :; elif reply auth status; then :; fi',
             'for i in 1; do reply auth status; done', 'while false; do :; done; until true; do reply auth status; done', '! reply auth status',
-            'coproc reply auth status', 'bunx reply-cli auth status', 'find . -maxdepth 0 -exec reply auth status \\;',
+            'coproc reply auth status', 'repeat 1 reply auth status', 'noglob reply auth status', 'nocorrect reply auth status',
+            'time -p reply auth status', 'bunx reply-cli auth status', 'find . -maxdepth 0 -exec reply auth status \\;',
             'find . -execdir reply auth status {} +', 'script -c "reply auth status" /dev/null', '"re"ply auth status', 're""ply auth status',
             "re''ply auth status"]) {
             assert.ok(refused(run(scope, command)), `${scope.platform}${scope.hooked === true ? ' hooked' : ''}: ${command}`);
