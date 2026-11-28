@@ -466,6 +466,10 @@
 .jc-console .chat-accounts .card-acct .acct-head {
     margin-bottom: 4px;
 }
+/* The sign-in line reads as one sentence, its login and team set bold within it, as on the Accounts page. */
+.jc-console .chat-accounts .card-signin {
+    margin-top: 4px;
+}
 .jc-console .chat-accounts .card-note,
 .jc-console .chat-accounts .card-acct .ask-w {
     margin-top: 4px;

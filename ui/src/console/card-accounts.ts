@@ -210,7 +210,7 @@ function section(view: AccountView, routed: Routed | null): Html {
         ${
             view.authUnread
                 ? warning('The Reply sign-in could not be read.')
-                : html`<div class="card-line card-signin">${signInLine(view)}</div>`
+                : html`<div class="card-signin">${signInLine(view)}</div>`
         }
         ${last === null ? null : note(html`Last signed in as ${signInWords(last)}.`)} ${pointer}
         ${
