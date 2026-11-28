@@ -265,7 +265,7 @@ const named = (view: AccountView): [] | [DesktopAccountRef] => (view.ref === nul
  * brackets, by its name, where Reply named one; never by an id. Null where Reply gives the team no name, or its name was not
  * read: no team is named then, nor its organization.
  */
-export function teamWords(team: DesktopBoundTeam): Html | null {
+function teamWords(team: DesktopBoundTeam): Html | null {
     if (team.name === null || team.name === '') return null;
     const org = team.org === undefined || team.org === null || team.org.name === '' ? null : team.org.name;
     return html`<b>${team.name}</b>${org === null ? null : html` (<b>${org}</b>)`}`;
@@ -1548,7 +1548,7 @@ const channelWords = (channel: string): string => (channel === 'linkedin' ? 'Lin
  * The mark of a global route other than the default: "Default for LinkedIn" or "Default for email" for a channel's sends,
  * else the work's name as Jason has it, with its channel where the route is one channel's.
  */
-export function defaultForWords(mark: DesktopDefaultFor): string {
+function defaultForWords(mark: DesktopDefaultFor): string {
     if (mark.kind !== 'channel') return `Default for ${cap(mark.operation)}`;
     if (mark.operation === 'message.send') return `Default for ${channelWords(mark.channel)}`;
     return `Default for ${cap(mark.operation)} on ${channelWords(mark.channel)}`;
