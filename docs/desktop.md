@@ -930,9 +930,9 @@ Claude Code.
   Code outside Full access the chat runs no `reply` command without your own click on its card (below), but on Codex
   nothing of the desktop refuses one: a `reply` command that only reads this computer, such as `reply auth status`, runs
   there with no card, as any command does, and answers as a terminal's `reply` would; only the chat's instructions keep
-  the AI from it, by telling it to take what it says of a Reply account from Jason. Codex's own rules that refuse a
-  command are read only from your own Codex folder or a project's folder Codex trusts, which this turn does not read.
-  It reads the chat folder, the folders added to it and its
+  the AI from it, by telling it to take what it says of a Reply account from Jason. Such a turn leaves your Codex
+  `config.toml` unread; whether Codex's own rules that refuse a command apply to it is not known, since it has not been
+  seen on a real machine. It reads the chat folder, the folders added to it and its
   skills in `.agents/skills`, and answers. It searches the web through its cached index. Its sandbox may keep `jason` from the runtime's
   loopback address, and, being read-only, it can read any file you can read, with no card: wider than the chat folder. In Jason's data directory that is the settings file,
   `config/settings.json`, and, in an installation that keeps what a person sets up in `setup/`, the roles, the plugins
