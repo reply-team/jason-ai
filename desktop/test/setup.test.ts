@@ -2409,7 +2409,7 @@ test('each account is read under its own profile’s name alone, a profile only 
     assert.deepEqual(await marked(), ['outbound-nine']);
 });
 
-test('a listing asked while one is read is answered by that read, and one asked after a change ended is read afresh, whatever the change', async (t) => {
+test('a listing asked while one is read is answered by that read, and one asked after a change ended is read afresh, whatever the change; acts and a chat’s turn go by the read that began last', async (t) => {
     const b = replyBench(t, twoSignIns, {
         STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'routed-only' })]),
         STUB_REPLY_ACCOUNT_LIMITS: JSON.stringify({ print: printed.limitsEmail }),
@@ -2476,6 +2476,8 @@ test('a listing asked while one is read is answered by that read, and one asked 
     release();
     assert.equal((await older).accounts?.accounts.some((each) => each.name === 'later'), false, 'the older read answers its own asker');
     assert.deepEqual(await ordered.removeAccount({ type: 'reply', name: 'later' }), no('Nothing was done.'), 'an act on an account the later read listed');
+    const looked = ordered.lookedAccounts();
+    assert.ok(looked !== null && looked.cli === 'usable' && looked.accounts.accounts.some((each) => each.name === 'later'), 'a chat’s turn is handed the accounts of the read that began last');
     // A window's start: its first listing goes while, in the setup's queue, the start puts the agents' roles on the AI
     // the chat runs on and finds nothing to do there (no host found), then looks at the Reply CLI, finds it at the
     // minimum and runs nothing; told that the check ended, the window asks again, as it does over the seam, a moment
