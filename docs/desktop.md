@@ -1388,8 +1388,7 @@ Under the chat, these things differ from a terminal:
   modes what the chat runs is the mode's to say, above.
 - **On macOS and Windows, in Ask first, Auto-edit and Plan only, a credential in an environment variable does not reach
   the commands the agent runs.** There every Claude Code turn of those modes sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`,
-  which strips what looks like a credential, by name or by value, from the commands the host runs. `reply` signed in
-  through its own store is unaffected.
+  which strips what looks like a credential, by name or by value, from the commands the host runs.
 - **In Full access it does, on every system.** No Full access turn sets that variable, and one the desktop inherited is
   not passed on: while it is set, Claude Code starts in its default mode whatever mode it is asked for, its bypass
   included, and says so ("Permission mode forced to default"), so a Full access turn would never run in Full access. In
