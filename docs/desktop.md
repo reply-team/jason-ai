@@ -980,10 +980,14 @@ A conversation is a record under `<data>/desktop/conversations/`, readable by yo
 modes: the campaign, a title,
 the session each host named for it, and what the page drew, as text, within 2 MB. Every turn begins with a paragraph the
 desktop writes, naming you by your account's name, as `human:<name>`, the actor the chat writes what it does on your
-word under, then the conversation's campaign and its folder, and a turn that cannot resume its host's session starts a
-fresh one with a recap of the last words. The conversation is no boundary: the agent is asked to keep to its
-campaign, and a command that names another campaign is not refused for that. What a turn may do is the permission
-model's to decide.
+word under, then the conversation's campaign and its folder, then your Reply accounts as the desktop last read them,
+the same read the Accounts page draws: each by its name, which is the default, and for one signed in its login, its team
+and its organization, or that a sign-in changed and waits for your answer, with nothing of its mailboxes or keys. A
+name that holds anything but letters, digits and `. _ @ + -` (a team's or an organization's, single spaces too) is
+counted rather than given, since the paragraph is read as the desktop's own words, and past ten accounts the rest are
+counted. A turn that cannot resume its host's session starts a fresh one with a recap of the last words. The
+conversation is no boundary: the agent is asked to keep to its campaign, and a command that names another campaign is
+not refused for that. What a turn may do is the permission model's to decide.
 
 ### Your memory files in the chat
 
@@ -1052,8 +1056,15 @@ a card that does not hold what its kind needs is drawn as one line saying so, an
 - **Agent**: how one agent is doing, its counts now and over the last thirty days.
 - **Waiting for your decision**: how many approvals and questions wait for you, in one agent or in all of them; a read
   that finds nothing waiting is headed **Your decisions** instead.
-- **Accounts**: the mailboxes and LinkedIn accounts of the default Reply account, or of the profile `default` where no
-  Reply account is the default, and the plugin the runtime sends messages through.
+- **Accounts**: Reply accounts, each headed and signed in as its card on the Accounts page, with its mailboxes and
+  LinkedIn accounts, and under **On record now** the plugin the conversation's messages go to. The agent names the
+  accounts to show, or names none: then the card shows the conversation's own, in an agent's chat the Reply account each
+  channel's messages go through, as the agent's routes resolve, and elsewhere the default one, or says that no Reply
+  account is the default yet. A name that is no Reply account is said as that. An agent's route that names no profile,
+  and so follows the Reply CLI's current one, and one that names a Reply team, are said in a line each; a channel sent
+  through another plugin or by no route is said as that; a Reply account whose sign-in changed and is not answered yet,
+  or that waits for a team to be chosen, says so and points to Accounts, where that is answered. A desktop of an earlier
+  version draws its one Reply state, with no name.
 - **AI**, the card that opens Connect: it only leads there, where the AI hosts and the model keys are, with **Open
   Connect**.
 - **Reply**, the card that opens Accounts: it only leads to the Accounts page, where Reply's sign-in and its accounts
