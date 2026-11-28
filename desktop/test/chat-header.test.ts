@@ -272,7 +272,7 @@ test('the header names the Reply accounts as the desktop last read them, after t
     assert.ok(header({ campaign: null }, 'ada', start, usable([looked('default')], { noDefault: true })).includes(' No Reply account is the default yet.'));
 });
 
-test('every name a person or Reply gave is written quoted, after the sentence that frames it: an ordinary punctuated name and an instruction-shaped one alike, what cannot be seen dropped, a login, a team and an organization cut at their bound, and said as not givable where nothing shows; an account whose name cannot be written exactly is counted, and the accounts past the bound are counted', () => {
+test('every name a person or Reply gave is written quoted, after the sentence that frames it: an ordinary punctuated name and an instruction-shaped one alike, what cannot be seen dropped, a login, a team and an organization cut at their bound, and said as not givable where nothing shows; an account whose name cannot be written exactly is counted, and the accounts past the bound are counted, with no quoted name framed where none is left', () => {
     const counted = ['a\nb', 'a‮b', 'x'.repeat(65), '​'];
     const said = header({ campaign: null }, 'ada', start, usable([
         looked('outbound', { signedIn: true, user: 'owner@example.test', team: { id: '1', name: 'AT&T Sales (EMEA) #1', org: { id: '2', name: "L'Oréal, Inc." } } }),
@@ -306,6 +306,19 @@ test('every name a person or Reply gave is written quoted, after the sentence th
     assert.ok(past.includes(`reply/"p${accountsNamed - 1}", not signed in; and 3 more Reply accounts, the default among them.`), past);
     assert.ok(!past.includes(`reply/"p${accountsNamed}"`));
     assert.ok(header({ campaign: null }, 'ada', start, usable([...many.slice(0, accountsNamed), looked('a\nb')])).includes('; and 1 Reply account whose name cannot be given here.'));
+    // One counted account is the default itself, never one among them.
+    const oneMore = header({ campaign: null }, 'ada', start, usable([...many.slice(0, accountsNamed), looked('last', { default: true }), looked('a  b')]));
+    assert.ok(oneMore.includes(`reply/"p${accountsNamed - 1}", not signed in; and 1 more Reply account, the default; and 1 Reply account whose name cannot be given here.`), oneMore);
+    // Where no account can be named, no quoted name is framed: the accounts are counted in a sentence of their own.
+    for (const [accounts, sentence] of [
+        [[looked('x'.repeat(65), { default: true })], 'Jason Desktop found 1 Reply account at its last look, a profile of the Reply CLI whose name cannot be given here, the default.'],
+        [[looked(' padded'), looked('a\tb', { default: true }), looked('\u200b')], 'Jason Desktop found 3 Reply accounts at its last look, profiles of the Reply CLI whose names cannot be given here, the default among them.'],
+        [[looked('a\nb')], 'Jason Desktop found 1 Reply account at its last look, a profile of the Reply CLI whose name cannot be given here.'],
+    ] as const) {
+        const unnamed = header({ campaign: null }, 'ada', start, usable([...accounts]));
+        assert.ok(unnamed.includes(` ${sentence} This turn runs in`), unnamed);
+        assert.ok(!unnamed.includes('The Reply accounts follow'), unnamed);
+    }
 });
 
 test('the header says when no look has read the Reply accounts yet in this run, when the last could not read them, and when there is no usable Reply CLI to read them', () => {
