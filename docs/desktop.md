@@ -1280,8 +1280,8 @@ the check before each tool use in front of both (above). The list is Ask first's
 than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.322 on (above) differ, it says so.
 
 - **Runs without asking.** The skills, web search (Codex searches an index its vendor keeps, never the live web),
-  the documentation of the hosts and of Reply (below), subagents and the task list; of `reply` exactly `reply auth status`
-  and `reply account list`; and one rule for each `jason` verb in [chat-allow-list.txt](../desktop/chat-allow-list.txt),
+  the documentation of the hosts and of Reply (below), subagents and the task list; no `reply` command; and one rule for
+  each `jason` verb in [chat-allow-list.txt](../desktop/chat-allow-list.txt),
   which is the CLI's verbs less the deny list and less `jason doctor`, which writes its bundle to any path and so asks
   every time, held to the real tree by a test; for each noun with a verb on that list, its help, exactly
   `jason <noun> --help`, which prints and changes nothing; and outside Plan only, these as well: `approval approve`,
@@ -1323,7 +1323,9 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   or `JASON_CHAT_TURN`, which Jason alone sets, a command that names `JASON_ATTEMPT_ID` (a chat is never a role's run),
   a command that changes where the shell finds a program (`PATH`, `PATHEXT`), and a use of the tool that answers the
   chat's own permission requests, which only you answer; a command an allow rule would run with no card among them from
-  Claude Code 2.1.322 on. In every mode but Full access, refused as well: any `reply` command but the two above, a command too long
+  Claude Code 2.1.322 on. In every mode but Full access, refused as well: any `reply` command, which answers as a
+  terminal's `reply` would and not as an agent's routes act, so the refusal points to the **Accounts** card and
+  `jason sender list`; a command too long
   for a card to show whole, and a write by the agent to the chat's own instruction files, to the `.claude`, `.agents`
   and `.codex` folders of the turn's folder and to its `.mcp.json`. In Full access the turn's folder is its own, and Jason
   puts its own files back before the next turn.

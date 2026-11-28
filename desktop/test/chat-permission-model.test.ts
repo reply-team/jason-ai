@@ -458,12 +458,13 @@ test('a jason command with a word that begins with @ is refused, since it would 
     }
 });
 
-test('reply auth status and reply account list are allowed without a card, and any other reply command is refused', () => {
-    assert.deepEqual(run(windows(), 'reply auth status --json'), { verdict: 'allow' });
-    assert.deepEqual(run(mac(), 'reply account list'), { verdict: 'allow' });
-    const refused = (judged: ReturnType<typeof judge>) => judged.verdict === 'deny' && /goes through jason/.test(judged.message) && /Connect card/.test(judged.message);
+test('the chat runs no reply command: every one is refused, the two read forms an earlier version ran among them, in a sentence that says where the answer is', () => {
+    const refused = (judged: ReturnType<typeof judge>) =>
+        judged.verdict === 'deny' &&
+        judged.message === 'The chat runs no reply command: the accounts card shows the Reply accounts and their sign-ins, `jason sender list` a campaign\'s mailboxes and LinkedIn accounts, and provider work goes through jason. Nothing was run.';
     for (const scope of [windows(), mac()]) {
-        for (const command of ['reply auth login', 'reply schedule list', 'reply --version', 'reply', 'reply auth', 'reply account', 'reply auth logout',
+        for (const command of ['reply auth status', 'reply auth status --json', 'reply account list', 'reply account list --channel email --json', 'reply auth whoami --json',
+            'reply auth login', 'reply schedule list', 'reply --version', 'reply', 'reply auth', 'reply account', 'reply auth logout',
             'reply account list && reply sequences delete 5', 'npx reply prospects list', "bash -c 'reply contacts create --email a@example.com'",
             'echo $(reply campaigns list)', 'X=1 reply people list', '/usr/local/bin/reply sequences list', 'reply auth status; reply auth login',
             'reply contacts delete', 'env reply contacts delete', 'echo x | xargs reply contacts delete', 'true && reply contacts delete',
@@ -489,8 +490,8 @@ test('reply auth status and reply account list are allowed without a card, and a
     for (const command of ['reply.cmd sequences list', 'REPLY.EXE auth login', '"C:\\Program Files\\nodejs\\reply.cmd" contacts list']) {
         assert.ok(refused(run(windows(), command)), command);
     }
-    // One of the two inside a compound command is not refused, and is still not allowed without a card.
-    assert.equal(run(mac(), 'reply auth status && ls').verdict, 'ask');
+    // Inside a compound command it is refused all the same.
+    assert.ok(refused(run(mac(), 'reply auth status && ls')));
 });
 
 test('a command holding reply as a whole word is never remembered for the chat, so an always given to it never covers a reply command', () => {
@@ -505,9 +506,9 @@ test('a command holding reply as a whole word is never remembered for the chat, 
             const again = run(scope, command);
             assert.ok(again.verdict === 'ask' && again.remember === null, `a card each time: ${command}`);
         }
-        // The two reply commands the chat runs still run without a card.
-        assert.deepEqual(run(scope, 'reply auth status'), { verdict: 'allow' });
-        assert.deepEqual(run(scope, 'reply account list'), { verdict: 'allow' });
+        // No reply command runs without a card: the two read forms an earlier version ran are refused too.
+        assert.equal(run(scope, 'reply auth status').verdict, 'deny');
+        assert.equal(run(scope, 'reply account list').verdict, 'deny');
     }
     // A word that only holds the letters is not reply.
     for (const [command, prefix] of [['grep replying notes.md', 'grep replying'], ['cat replies.md', 'cat replies.md'], ['git log reply-later', 'git log']] as const) {
@@ -904,7 +905,7 @@ test('In Plan only: a command that names a denied operation is refused, the runt
 test('a compound command is never allowed without a card and never remembered, even of allowed parts', () => {
     for (const command of ['jason campaign list && jason contact list', 'jason campaign list || true', 'jason campaign list; ls',
         'jason campaign list | more', 'jason campaign list > out.txt', 'jason campaign list < in.txt', 'echo `date`',
-        'echo $(date)', 'jason campaign list\njason contact list', 'reply auth status & sleep 1']) {
+        'echo $(date)', 'jason campaign list\njason contact list', 'jason campaign list & sleep 1']) {
         for (const scope of [windows(), mac()]) {
             const judged = run(scope, command);
             assert.equal(judged.verdict, 'ask', command);
@@ -1070,7 +1071,7 @@ test('the shell operators that make a command compound are each recognised', () 
 
 test('PowerShell commands are judged as shell commands, and never allowed without a card', () => {
     assert.equal(judge('PowerShell', { command: 'jason approval approve apr_A' }, windows()).verdict, 'deny');
-    for (const command of ['jason campaign list', 'Get-ChildItem', 'reply auth status', 'reply account list', 'git status']) {
+    for (const command of ['jason campaign list', 'Get-ChildItem', 'git status']) {
         const card = judge('PowerShell', { command }, windows());
         assert.equal(card.verdict, 'ask', command);
         assert.ok(card.verdict === 'ask' && card.remember === null, command);
