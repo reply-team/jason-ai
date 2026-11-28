@@ -91,6 +91,7 @@ const ownTeam = { id: '2001', name: 'Default Team', org: { id: '7', name: 'Examp
  * A desktop of this version with four Reply accounts: `outbound`, the default, signed in and bound to its team, with an
  * account in each of Reply's words for a state; `social`, the default for LinkedIn, in a team outside any organization;
  * `default`, signed out, last signed in elsewhere; `staging`, on another Reply than production, in a team with no name.
+ * `social` is noted as last signed in too, which its card says nothing of while it is signed in.
  */
 const accountsState: DesktopSetup = withReplyAccounts(setupFound, [
     replyAccount('outbound', {
@@ -106,6 +107,7 @@ const accountsState: DesktopSetup = withReplyAccounts(setupFound, [
         user: 'social@example.test',
         team: { id: '2003', name: 'Social Team', org: null },
         senders: [{ id: 'b1', channel: 'linkedin', name: 'Social Seat', address: 'social-li', status: 'enabled' }],
+        lastSignIn: { user: 'social@example.test', team: { id: '2003', name: 'Social Team', org: null } },
     }),
     replyAccount('default', { lastSignIn: { user: 'old@example.test', team: { id: '2009', name: 'Old Team' } } }),
     replyAccount('staging', {
@@ -199,6 +201,9 @@ const signIns = (part: HTMLElement) => [...part.querySelectorAll('.card-signin')
 /** The plain lines a part says, and its warnings: what could not be read, or waits on Accounts. */
 const notes = (part: HTMLElement) => [...part.querySelectorAll('.card-note')].map(words);
 const warned = (part: HTMLElement) => [...part.querySelectorAll('.ask-w')].map(words);
+/** What Reply's part says first where the desktop's look could not read Jason's routes. */
+const routesUnread =
+    'Jason’s routes could not be read: which Reply account is the default is not known, and a Reply account only a route names is not shown.';
 /** A bare "account" in what a person reads: only a Reply account and a LinkedIn account are said. */
 const bareAccount = /(?<!(Reply|LinkedIn) )\baccounts?\b/;
 
@@ -712,8 +717,35 @@ describe('which Reply accounts the card shows', () => {
             withReplyAccounts(setupFound, none.accounts!.accounts, { notRead: ['routes'] }),
             'could not be read',
         );
-        expect(warned(routes)).toEqual(['Which Reply account is the default could not be read.']);
+        expect(warned(routes)).toEqual([routesUnread]);
         expect(notes(routes)).toEqual([]);
+        // A Reply CLI below the minimum, or of a version not read: no account at all, and so no word of a default.
+        const below = 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.';
+        const old: DesktopSetup = {
+            ...setupFound,
+            reply: {
+                ...setupFound.reply,
+                cli: { found: true, version: '0.22.0', install: 'reply' },
+                belowMinimum: below,
+            },
+        };
+        const belowMinimum = await again(withReplyAccounts(old, []), below);
+        expect([...notes(belowMinimum), ...warned(belowMinimum)]).toEqual([below]);
+        const none2 = withReplyAccounts(old, []);
+        const unreadVersion = await again(
+            {
+                ...none2,
+                reply: {
+                    ...none2.reply,
+                    cli: { found: true, version: null, install: 'reply' },
+                    notRead: ['version', 'auth'],
+                },
+            },
+            'version',
+        );
+        expect([...notes(unreadVersion), ...warned(unreadVersion)]).toEqual([
+            'The Reply CLI’s version could not be read.',
+        ]);
         // A default route to another plugin: no Reply account is the default, and nothing is unread.
         const elsewhere = await again(withReplyAccounts(setupFound, none.accounts!.accounts), 'another plugin');
         expect(notes(elsewhere)).toEqual([
@@ -726,7 +758,14 @@ describe('which Reply accounts the card shows', () => {
     });
 
     it('with a list shows exactly the Reply accounts named, in the list’s order, each as the Accounts page heads and signs in its card, and says a name that is no account in its place', async () => {
-        renderConsole([setUp(naming('social', 'nobody', 'default', 'staging'))], stubDesktop(accountsState));
+        // One more account, whose team's name, teams and login could not be read: each said as that.
+        const unread = replyAccount('unread', {
+            signedIn: true,
+            team: { id: '5', name: null },
+            notRead: ['teams', 'login'],
+        });
+        const state = withReplyAccounts(setupFound, [...accountsState.accounts!.accounts, unread]);
+        renderConsole([setUp(naming('social', 'nobody', 'default', 'staging', 'unread'))], stubDesktop(state));
         const pane = await openChat('Sending');
         const provider = fromReply(await read(pane));
         // In the list's order, the name that is no account among them; the default, not named, is not shown.
@@ -738,15 +777,22 @@ describe('which Reply accounts the card shows', () => {
             'No Reply account named “nobody”.',
             'Reply default',
             'Reply staging Not Reply’s production: https://api.staging.example.test',
+            'Reply unread',
         ]);
         // A team outside an organization is named alone; a team Reply gives no name is not named, nor its number.
         expect(signIns(provider)).toEqual([
             'Signed in as social@example.test in Social Team',
             'Not signed in',
             'Signed in as dev@example.test',
+            'Signed in, in a team whose name could not be read',
+        ]);
+        expect(warned(sections(provider)[3]!)).toEqual([
+            'The teams of this sign-in could not be read.',
+            'The login of this sign-in could not be read.',
         ]);
         expect(words(provider)).not.toMatch(/\b9\b/);
         // A Reply account signed out says who it was last signed in as, as its card on the Accounts page does.
+        // Who it was last signed in as is said only while it is not signed in: social, signed in, says none.
         expect(notes(provider)).toEqual(['Last signed in as old@example.test in Old Team.']);
         expect(rows(provider)).toEqual([['Social Seat social-li', 'LinkedIn', 'enabled']]);
         expect(words(provider)).not.toMatch(bareAccount);
@@ -818,9 +864,30 @@ describe('which Reply accounts the card shows', () => {
                 'This agent’s route for LinkedIn messages names a Reply team, the one this Reply account is bound to.',
             ),
         );
+        // No account marked as the Reply CLI's current one: the route that names none is said without a name.
+        desktop.setup.status = () => Promise.resolve(accountsState);
+        fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
+        await waitFor(() =>
+            expect(notes(fromReply(card(pane)))).toContain(
+                'This agent’s route for email names no Reply account, so it follows the Reply CLI’s current profile.',
+            ),
+        );
     });
 
-    it('says a channel an agent sends through another plugin, and one no route sends, in Reply’s part and in the runtime’s', async () => {
+    it('says nothing unusual of a global route an agent falls back to, whatever it names: only the agent’s own routes are its side', async () => {
+        // The draft agent of the plan's story has no route of its own: both channels go by the global default, which
+        // names no profile, so they follow the Reply CLI's current profile, outbound here.
+        const fake = new FakeApi()
+            .answer('route.resolve', 'route.resolve/card-plan-email', 'route.resolve/card-plan-linkedin')
+            .answer('plugin.list', 'plugin.list/card-accounts');
+        renderConsole([agentChat('cmp_5', 'Winter plan')], stubDesktop(changed('outbound', { followed: true })), fake);
+        const pane = await openChat('Winter plan');
+        const provider = fromReply(await read(pane));
+        expect(heads(provider)).toEqual(['Reply outbound Default']);
+        expect(notes(provider)).toEqual(['This agent sends email and LinkedIn messages through this Reply account.']);
+    });
+
+    it('says a channel an agent sends through another plugin in Reply’s part and in the runtime’s, and one no route sends in the runtime’s alone', async () => {
         const fake = new FakeApi()
             .answer(
                 'route.resolve',
@@ -833,12 +900,61 @@ describe('which Reply accounts the card shows', () => {
         const shown = await read(pane);
         const provider = fromReply(shown);
         expect(sections(provider)).toEqual([]);
-        expect(notes(provider)).toEqual([
-            'This agent sends email through another plugin, other-tool.',
-            'No route sends this agent’s LinkedIn messages.',
-        ]);
+        // An agent that sends no LinkedIn messages is at no fault for having no route for them: Reply's part says nothing.
+        expect(notes(provider)).toEqual(['This agent sends email through another plugin, other-tool.']);
+        expect(warned(provider)).toEqual([]);
         expect(words(onRecord(shown))).toBe(
             'On record now Plugin that sends messages for this agent on Email other-tool Its state: valid No route sends this agent’s messages on LinkedIn: the runtime routes no plugin to send them. Open Accounts',
+        );
+    });
+
+    it('where the desktop could not read Jason’s routes, says so, and says a name it did not list as not known, never as no Reply account; in an agent’s chat, still what the agent sends through it', async () => {
+        const unreadRoutes = withReplyAccounts(setupFound, [replyAccount('default')], { notRead: ['routes'] });
+        renderConsole([setUp(naming('outbound', 'default'))], stubDesktop(unreadRoutes));
+        const pane = await openChat('Sending');
+        const provider = fromReply(await read(pane));
+        expect(warned(provider)).toEqual([routesUnread, 'Whether “outbound” is a Reply account is not known.']);
+        expect(heads(provider)).toEqual(['Reply default']);
+        expect(words(provider)).not.toContain('No Reply account named');
+    });
+
+    it('in an agent’s chat whose routes the desktop could not read, says what the agent sends through each Reply account it did not list', async () => {
+        const fake = new FakeApi()
+            .answer(
+                'route.resolve',
+                'route.resolve/card-accounts-spring-email',
+                'route.resolve/card-accounts-spring-linkedin',
+            )
+            .answer('plugin.list', 'plugin.list/card-accounts-routes');
+        const unreadRoutes = withReplyAccounts(setupFound, [replyAccount('default')], { notRead: ['routes'] });
+        renderConsole([agentChat('cmp_1', 'Spring')], stubDesktop(unreadRoutes), fake);
+        const pane = await openChat('Spring');
+        const provider = fromReply(await read(pane));
+        expect(warned(provider)).toEqual([
+            routesUnread,
+            'This agent sends email through the Reply account “outbound”, which was not read.',
+            'This agent sends LinkedIn messages through the Reply account “social”, which was not read.',
+        ]);
+        expect(words(provider)).not.toContain('No Reply account named');
+    });
+
+    it('says in Reply’s part a channel whose route could not be read, and in the runtime’s part what the runtime said', async () => {
+        const fake = new FakeApi()
+            .answer(
+                'route.resolve',
+                'route.resolve/card-accounts-spring-email',
+                'route.resolve/card-accounts-spring-linkedin',
+            )
+            .answer('plugin.list', 'plugin.list/card-accounts-routes');
+        fake.unreachable('route.resolve', (body) => (body as { channel?: string }).channel === 'linkedin');
+        renderConsole([agentChat('cmp_1', 'Spring')], stubDesktop(accountsState), fake);
+        const pane = await openChat('Spring');
+        const shown = await read(pane);
+        const provider = fromReply(shown);
+        expect(heads(provider)).toEqual(['Reply outbound Default']);
+        expect(warned(provider)).toEqual(['Where this agent sends LinkedIn messages could not be read.']);
+        expect(words(onRecord(shown))).toContain(
+            'Where this agent’s messages on LinkedIn go could not be read: Failed to fetch',
         );
     });
 

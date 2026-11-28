@@ -233,8 +233,26 @@ function section(view: AccountView, routed: Routed | null): Html {
     </div>`;
 }
 
-const unknownName = (name: string): Html =>
-    html`<div class="ask-w card-unknown">No Reply account named “${name}”.</div>`;
+/**
+ * A name the AI gave that the desktop did not list: no Reply account, where the routes were read; where they were not, a
+ * name not known, since a Reply account only a route names is listed from them.
+ */
+const unknownName = (name: string, routesRead: boolean): Html =>
+    html`<div class="ask-w card-unknown">
+        ${routesRead ? html`No Reply account named “${name}”.` : html`Whether “${name}” is a Reply account is not known.`}
+    </div>`;
+
+/** A Reply account an agent's route names that the desktop did not list: what the agent sends through it, and that. */
+const unlistedRouted = (name: string, routed: Routed): Html =>
+    html`<div class="ask-w card-unknown">
+        This agent sends ${sendsOf(routed.channels)} through the Reply account “${name}”, which was not read.
+    </div>`;
+
+/** Said first where the desktop's look could not read Jason's routes, which name the default and some accounts. */
+const routesUnread = (): Html =>
+    warning(
+        'Jason’s routes could not be read: which Reply account is the default is not known, and a Reply account only a route names is not shown.',
+    );
 
 /** The Reply account a route to Jason's Reply plugin names: its binding's profile, else the one the Reply CLI is set to. */
 function routedName(route: RouteResolution, views: readonly AccountView[]): string | null {
@@ -249,8 +267,8 @@ const ownRoute = (route: RouteResolution): boolean =>
 
 /**
  * An agent's sends, by account: one section for each distinct Reply account a channel's route names, in the channels'
- * order, then a line for each channel that goes through another plugin, that no route sends, or whose route could not be
- * read.
+ * order, then a line for each channel that goes through another plugin or whose route could not be read. A channel no
+ * route sends is said under "On record now" alone: an agent that sends nothing on it is at no fault.
  */
 function agentSections(sending: readonly Sending[], views: readonly AccountView[], plugins: Part<Listed[]>): Html[] {
     const byName = new Map<string, Routed>();
@@ -261,10 +279,7 @@ function agentSections(sending: readonly Sending[], views: readonly AccountView[
             continue;
         }
         const resolved = route.value;
-        if (resolved === null || resolved.plugin_id === null) {
-            elsewhere.push(note(`No route sends this agent’s ${sendsWords[channel]}.`));
-            continue;
-        }
+        if (resolved === null || resolved.plugin_id === null) continue;
         if (resolved.plugin_id !== 'reply') {
             const plugin = plugins.ok ? plugins.value.find((each) => each.id === resolved.plugin_id) : undefined;
             elsewhere.push(
@@ -296,18 +311,20 @@ function agentSections(sending: readonly Sending[], views: readonly AccountView[
     return [
         ...[...byName].map(([name, routed]) => {
             const view = views.find((each) => each.ref?.name === name);
-            return view === undefined ? unknownName(name) : section(view, routed);
+            return view === undefined ? unlistedRouted(name, routed) : section(view, routed);
         }),
         ...elsewhere,
     ];
 }
 
-/** The default account's section; where none is, that no Reply account is the default, or which is could not be read. */
-function defaultSection(state: DesktopSetup, views: readonly AccountView[]): Html {
+/**
+ * The default account's section; where none is, that no Reply account is the default. Where the routes were not read, which
+ * is the default is not known, which the part's first line says.
+ */
+function defaultSection(state: DesktopSetup, views: readonly AccountView[]): Html | null {
     const shown = views.find((each) => each.isDefault);
     if (shown !== undefined) return section(shown, null);
-    if (state.accounts!.notRead.includes('routes'))
-        return warning('Which Reply account is the default could not be read.');
+    if (state.accounts!.notRead.includes('routes')) return null;
     return note(
         state.accounts!.noDefault
             ? 'No Reply account is the default yet.'
@@ -347,13 +364,16 @@ function replyFacts(card: AccountsCard, read: AccountsRead): Html {
     // A Reply CLI that is not usable has no account at all, so no name is said to be none.
     if (lines.length > 0) return html`${lines}`;
     if (state.accounts!.notRead.includes('profiles')) return warning('The Reply accounts could not be read.');
+    const routesRead = !state.accounts!.notRead.includes('routes');
+    const first = routesRead ? null : routesUnread();
     if (card.accounts !== undefined)
-        return html`${card.accounts.map((named) => {
+        return html`${first}
+        ${card.accounts.map((named) => {
             const view = views.find((each) => each.ref?.type === named.type && each.ref.name === named.name);
-            return view === undefined ? unknownName(named.name) : section(view, null);
+            return view === undefined ? unknownName(named.name, routesRead) : section(view, null);
         })}`;
-    if (read.sending !== null) return html`${agentSections(read.sending, views, read.plugins)}`;
-    return defaultSection(state, views);
+    if (read.sending !== null) return html`${first} ${agentSections(read.sending, views, read.plugins)}`;
+    return html`${first} ${defaultSection(state, views)}`;
 }
 
 /** Reply's part, under its own label above the runtime's facts. */
