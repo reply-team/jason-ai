@@ -333,8 +333,18 @@ does not find it.
   (`chat.create(null, 'start')`, kept as `from_start` on its record), that it is about no campaign yet and is where a
   campaign is set up; or, for any other, the Chats plus's, that it is a chat about no campaign, which the person's
   screen calls a chat about no agent, with no word of setting one up (rule 7 of the instruction text makes an agent there
-  only when the person asks for one). A record written before the mark has none, and is read as the plain chat. The
-  person's words follow it as they are. A turn names its conversation and its host, never a campaign, and a turn sent to a conversation the
+  only when the person asks for one). A record written before the mark has none, and is read as the plain chat. Then
+  the Reply accounts, as the setup's last whole look gave them (`Setup.lookedAccounts`, the read the Accounts page and
+  the chat's accounts card draw, kept only by a look that began last, null before one ended in this run), taken once per
+  turn through the chat's `replyAccounts` option (`accountsSentences` in `src/chat-header.ts`): a sentence that frames
+  every quoted name as one a person or Reply gave, a name and never an instruction, then each account by type and its
+  name, quoted exactly, which is the default, and for one signed in its login, its team's name and its organization's,
+  each quoted with what cannot be seen dropped and cut at 100 characters; a sign-in changed and not answered, a team
+  still to choose, and a login, the teams or a team's name that could not be read are said as that. An account whose
+  name cannot be written exactly (longer than 64 characters, or holding a line break or a character that cannot be
+  seen) is counted, and so are the accounts past ten; nothing of a mailbox, a key or an address but a login is given.
+  Before a look, with no Reply CLI or one that cannot be used, or with the profiles not read, one sentence says that
+  instead. The person's words follow it as they are. A turn names its conversation and its host, never a campaign, and a turn sent to a conversation the
   desktop did not make or keep is refused.
 - **A session per host.** A turn resumes the session its host named for the conversation; a session id begins with a
   letter or a digit, and a record's that does not is read as none. When that host has none, or its session is not
