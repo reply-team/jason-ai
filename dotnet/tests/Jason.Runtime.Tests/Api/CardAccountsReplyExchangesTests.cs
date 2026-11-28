@@ -48,7 +48,8 @@ public class CardAccountsReplyExchangesTests
     /// Where each channel's sends of three campaigns go, as the Accounts card in a campaign's chat asks it, with no global
     /// route: the first sends email through one Reply account by its default route and LinkedIn through another by a
     /// channel's route; the second has a route that names no profile and one that names a team; the third sends email
-    /// through another plugin and LinkedIn nowhere. Resolving a route reads the active snapshot alone: no plugin runs.
+    /// through another plugin and LinkedIn nowhere. The campaigns and their routes are made through the runtime's own
+    /// operations, and each channel's sends are asked of <c>route.resolve</c>.
     /// </summary>
     [Fact]
     public async Task The_routes_of_a_campaign_name_the_reply_accounts_each_channel_sends_through()
