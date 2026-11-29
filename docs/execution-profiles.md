@@ -261,6 +261,10 @@ it has no business running inside a work item's attempt. `--strict-mcp-config` d
 launched session has none. Measured on one machine, the same brief ran with 79 tools, 87 skills, 123 slash
 commands and three MCP servers when those flags were absent, and with 27 built-in tools, 19 skills — the
 built-ins plus the role's own, which still loads — 54 commands and no MCP server when they were present.
+Claude Code's plugin `jason`, which a deployment registers for the person's account (§12), is one of those plugins and
+does not arrive either: it is registered at user scope, which `--setting-sources project` does not read, and its server,
+should a host load it anyway, lists no tool in a launched run's environment, which carries `JASON_ATTEMPT_ID`. A test
+holds both halves against the launch Jason composes; the measurement above was made before the plugin existed.
 
 Settings, but not the operator's own memory: their user-level `~/.claude/CLAUDE.md` reached every launched
 session in spite of `--setting-sources project`, and the roles answered in the language it asks for. So the work
@@ -565,7 +569,9 @@ and the other hosts are refused with `host_cannot_resume`; the session is the pe
 to it ([ui.md](ui.md#open-an-ai-session)).
 
 A host's skills root is found by a marker under the home directory — a folder or a file the host keeps there, and only
-a path of that kind detects it — and `jason skills install --host <host>` deploys into that host's root alone. Each harness folder carries, beside its
+a path of that kind detects it — and `jason skills install --host <host>` deploys into that host's root alone. For
+Claude Code alone, a deployment of the runtime pack into its root also places and registers Claude Code's plugin `jason`,
+which draws Jason's cards in its conversation ([INSTALL.md](INSTALL.md#4-teach-it) §4); no other host is given a plugin. Each harness folder carries, beside its
 `AGENTS.md`, a one-line import file for every host that reads a file of another name. Jason holds no key for any host:
 each runs under the person's own plan, signed in by them. On Windows npm's shim is read for a scoped package, such as
 `@openai/codex`, as for an unscoped one, whether it starts a script through node or an executable the package ships, and

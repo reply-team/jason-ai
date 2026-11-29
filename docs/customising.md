@@ -102,6 +102,9 @@ refuses. `jason route list` shows what is in force. [Routing](routing.md) is the
   earlier release's with the release's own.
 - Your settings file, with the grants, routes and plugin configuration in it, and your database stay: an update touches
   neither. A setting a release renames stays in the file under its old name until you carry it over.
+- Claude Code's plugin `jason` is Jason's, not yours to edit: its folder in the data directory, `claude-code/`, is written
+  whole at every deployment, and an edit there is written over. One you took off with Claude Code's own command stays
+  off: no update registers it again, and `jason skills install` does.
 
 ## What is never touched
 
@@ -111,6 +114,9 @@ The skill tells your AI never to open or change:
 - the settings file, while that file is where plugins' secrets are kept (`jason status` says whether it is);
 - any other file of Jason's outside the role skills folder and the plugins folder: routes and grants are changed with
   Jason's own commands, which are the ones above.
+
+Claude Code's plugin `jason` and its folder are Jason's as well: Jason places and registers it, and an edit there is
+written over at the next deployment.
 
 A secret is yours to type, and the skill tells your AI never to ask you for one. The desktop's chat has skills of its own that
 belong to the desktop and are not meant to be edited.

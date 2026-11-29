@@ -101,6 +101,10 @@ switches them off, since the turn's settings set it to `false` to keep Jason's c
 there only where their own `allowedHttpHookUrls` names its address, since the turn's list, merged with theirs, is never
 empty. A hook or a rule a Full access
 turn leaves in the person's Claude Code configuration acts in every later Full access turn and in their own terminal.
+Claude Code's plugin `jason`, which a deployment registers for the person's account, arrives with that configuration,
+and its two halves stand down there: its server lists no tool and its hooks module registers none where
+`JASON_CHAT_TURN` is set, which every turn's `env` sets, so the chat gets no second set of cards and no second road to a
+decision beside its own `decide` tool.
 The settings file of every turn the hook rides sets, as `env`, what the desktop decides of the turn's environment
 (`pinnedEnvironment`): PATH, the data directory, `JASON_CHAT_TURN`, the folder and background variables, the label for
 reply-cli, and empty values for what it withholds, a session's markers among them: every name `hostEnvironment` sets or

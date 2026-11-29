@@ -523,6 +523,15 @@ jason skills install --dry-run
 jason skills install
 ```
 
+Where those packs go into Claude Code's own root, the same verb also places and registers **Claude Code's plugin
+`jason`**, a plugin of Claude Code's and not one of Jason's (`jason plugin list` never shows it): the server that
+draws Jason's cards in Claude Code's conversation, and the buttons under them. Its folder is written in the data
+directory, `<data>/claude-code/`, naming this installation's `jason` and its data directory; then Claude Code's own
+program registers it for your account, each line printed in full before it runs, and `--dry-run` runs none.
+Every session of the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude`
+program is not found nothing is registered and the skills are deployed all the same. `--roles-only`, `--root`, a
+`--host` naming another host and a `--pack` naming the business pack register nothing.
+
 **From a working tree.**
 A build from source knows no published tag. Its version names the release it is on its way to, so the repair
 `jason status` prints for `role_skills` — `jason skills install --roles-only`, with no `--source` — asks for a
@@ -548,6 +557,9 @@ installation taught with `--roles-only` stays that way, and a harness installed 
 from another. A deployment made at the tag of the build that installed it moves to the tag this build carries. One
 made with `--ref` stays at its ref, a directory is read where it stands, and a development build keeps the ref the
 record names, because the tag its own version names is not published yet.
+Claude Code's plugin is written and registered again only where a record says a deployment placed it, or once where
+the runtime skills are recorded in Claude Code's root; one you took off with Claude Code's own command stays off, and
+only a typed `jason skills install` registers it again.
 
 From 0.20.0, Jason's own installation on 0.18.x or earlier updates through 0.19.0: `jason update apply --version 0.19.0`,
 then `jason update apply`. Its own `jason update check` names 0.19.0 as `install_first` and its apply as
@@ -829,7 +841,10 @@ Linux for the deb just after its package, so a password not given leaves it in p
 stop — or is running and does not answer — nothing after that is removed; then, on Windows, the notification
 registration — the AppUserModelID key the toast was shown under, the two entries Windows made for it at the
 first toast, and the `jason:` link where its command names this executable — after the runtime, so its next toast
-cannot write them back; then the recorded skills; then the
+cannot write them back; then the recorded skills, and Claude Code's plugin `jason` where its registration names this
+installation, taken off through Claude Code's own program and then its folder in the data directory (where the `claude`
+program is not found the folder goes, and the two lines that take the registration off are named:
+`claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`); then the
 PATH entry, only where the installer wrote it; then the executable, its two notice files, its install directory,
 and the native libraries a release unpacks the first time it runs — under the temporary directory on Windows, under
 `~/.net` on macOS and Linux. On Windows what every other build of Jason unpacked beside them goes too: the versions
@@ -988,7 +1003,8 @@ folders, and the runtime refuses to link a folder that is present elsewhere (`ha
 written), when the runtime did not start (the files are in place; start it with `jason runtime start`), or when a
 project folder was not linked (everything is placed and the whole answer is still printed; `link_refused` names each
 one, and `next` carries the line that links it), and 2 on a usage error. Three things are left to you, in this order:
-`jason skills install`, `jason runtime autostart enable` if the runtime should start at logon here and the import did
+`jason skills install`, which also registers Claude Code's plugin `jason` here (no archive carries its folder, which names
+the other machine's paths), `jason runtime autostart enable` if the runtime should start at logon here and the import did
 not register it, and `jason status`. A turn-off made with `jason runtime autostart disable` does not travel: the archive
 leaves `data/autostart/` out, and an import is a new machine, where the default holds.
 
