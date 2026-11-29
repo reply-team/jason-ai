@@ -830,19 +830,42 @@ public sealed class NeedsCardTests
     public async Task A_linkedin_message_is_marked_only_where_its_follows_is_drawn(string? workItem, bool marked)
     {
         using var runtime = new CardsRuntime();
-        runtime.Answer("approval.get", Letter("linkedin-message", letter => letter["preview"]!["highlights"]!["/follows"] = new JsonObject
+        // The current runtime's read of a letter (the scratch installation's), put on LinkedIn with the /follows the
+        // runtime composes there.
+        var letter = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cards", "MarkReads", "approval-get-ines.json")))!;
+        var highlights = letter["preview"]!["highlights"]!;
+        highlights["/contacts/0/channels/0/value"] = "https://example.test/in/ines";
+        highlights["/args/channel"] = "linkedin";
+        highlights["/args/message"] = new JsonObject { ["format"] = "linkedin_message", ["body"] = "Hi Ines, thanks for your reply." };
+        highlights["/follows"] = new JsonObject
         {
             ["work_item"] = workItem,
             ["operation"] = workItem is null ? null : "message.send",
             ["reference"] = workItem is null ? null : "m_9",
             ["because"] = workItem is null ? "not_offered" : "line_root",
-        }));
+        };
+        runtime.Answer("approval.get", letter.ToJsonString());
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_2\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"" + letter["id"]!.GetValue<string>() + "\"}");
 
         Assert.Equal(marked, card["opened"]!["whole"]!.GetValue<bool>());
         Assert.Equal(marked, card["opened"]!["mark"] is not null);
         Assert.Equal(marked ? 1 : 0, card["decide"]!["items"]!.AsArray().Count);
+    }
+
+    /// <summary>A letter the current runtime parked, following an earlier one by email, opens whole with its mark.</summary>
+    [Fact]
+    public async Task A_follow_up_the_current_runtime_parked_is_drawn_whole()
+    {
+        using var runtime = new CardsRuntime();
+        var letter = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cards", "MarkReads", "approval-get-ines.json"));
+        runtime.Answer("approval.get", letter);
+        runtime.Answer("workitem.get", CopyPromptTests.Fixture("workitem.get", "card-follow-letter"));
+
+        var card = await CardAsync(runtime, "{\"item_id\":\"" + JsonNode.Parse(letter)!["id"]!.GetValue<string>() + "\"}");
+
+        Assert.True(card["opened"]!["whole"]!.GetValue<bool>());
+        Assert.Equal(ItemMark.Of(JsonNode.Parse(letter)), card["opened"]!["mark"]!.GetValue<string>());
     }
 
     /// <summary>The drawn highlights are one list, the file both the server and the page's tests read.</summary>

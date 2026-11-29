@@ -19,15 +19,38 @@ const listed = readFileSync(
 /** A new letter on a channel whose plugin offers no follow-up, as the runtime composes `/follows` for every message. */
 const newLetter = { work_item: null, operation: null, reference: null, because: 'not_offered' };
 
-const message = (channel: string): Record<string, unknown> => ({
-    '/contacts/0/channels/0/value': channel === 'email' ? 'ines@example.test' : 'https://example.test/in/ines',
-    '/args/channel': channel,
-    '/args/sender': { external_id: 's_12', address: 'robin@example.test' },
-    '/args/message': { format: channel === 'email' ? 'email' : 'linkedin_message', subject: 'Hello', body: 'Hi Ines.' },
-    '/args/message/compose': null,
-    '/args/send_after': null,
+/**
+ * A letter as the current runtime parks it: the scratch installation's `approval get` of an email that follows an earlier
+ * letter, kept as fixed test data beside the server's tests (a .json under ui/ is not allowed).
+ */
+const read = JSON.parse(
+    readFileSync(
+        join(
+            import.meta.dirname,
+            '..',
+            '..',
+            '..',
+            'dotnet',
+            'tests',
+            'Jason.Cli.Tests',
+            'Cards',
+            'MarkReads',
+            'approval-get-ines.json',
+        ),
+        'utf8',
+    ),
+) as { operation: string; preview: { highlights: Record<string, unknown> } };
+
+const email: Record<string, unknown> = read.preview.highlights;
+
+/** The same letter on LinkedIn, with the /follows the runtime composes where the plugin offers no follow-up there. */
+const linkedin: Record<string, unknown> = {
+    ...email,
+    '/contacts/0/channels/0/value': 'https://example.test/in/ines',
+    '/args/channel': 'linkedin',
+    '/args/message': { format: 'linkedin_message', body: 'Hi Ines, thanks for your reply.' },
     '/follows': newLetter,
-});
+};
 
 const reply = (channel: string): Record<string, unknown> => ({
     '/contacts/0/channels/0/value': channel === 'email' ? 'kai@example.test' : 'https://example.test/in/kai',
@@ -38,8 +61,8 @@ const reply = (channel: string): Record<string, unknown> => ({
 });
 
 const shapes: [string, string, Record<string, unknown>][] = [
-    ['an email message', 'message.send', message('email')],
-    ['a LinkedIn message', 'message.send', message('linkedin')],
+    ['an email message', read.operation, email],
+    ['a LinkedIn message', read.operation, linkedin],
     ['an email reply', 'conversation.reply', reply('email')],
     ['a LinkedIn reply', 'conversation.reply', reply('linkedin')],
 ];
@@ -93,6 +116,17 @@ function drawn(operation: string, highlights: Record<string, unknown>): string {
 }
 
 describe('every highlight the server counts as drawn', () => {
+    it('is changed in at least one shape of letter, so none is listed without a test of its drawing', () => {
+        const untested = listed.filter((path) => !shapes.some(([, , highlights]) => Object.hasOwn(highlights, path)));
+        expect(untested).toEqual([]);
+    });
+
+    it('starts from a letter the current runtime parked, its follows filled in', () => {
+        expect(read.operation).toBe('message.send');
+        expect(email['/follows']).toMatchObject({ because: 'line_root' });
+        expect(typeof (email['/follows'] as { work_item: unknown }).work_item).toBe('string');
+    });
+
     it('is listed in the shared file', () => {
         expect(listed).toContain('/args/thread');
         expect(Object.keys(changed).sort()).toEqual([...listed].sort());

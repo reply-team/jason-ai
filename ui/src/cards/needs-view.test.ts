@@ -212,6 +212,25 @@ describe('the Needs you card', () => {
         expect(drawn).toContain('data-action="cards.more" data-args="[&quot;cmp_1&quot;,&quot;Autumn&quot;]"');
     });
 
+    it('says why a LinkedIn message is a new letter, in Desktop words for its because', () => {
+        const drawn = page({
+            ...letter,
+            preview: {
+                ...letter.preview,
+                highlights: {
+                    ...letter.preview.highlights,
+                    '/contacts/0/channels/0/value': 'https://example.test/in/ines',
+                    '/args/channel': 'linkedin',
+                    '/args/message': { format: 'linkedin_message', body: 'Hi Ines.' },
+                    '/follows': { work_item: null, operation: null, reference: null, because: 'not_offered' },
+                },
+            },
+        });
+        expect(drawn).toContain(
+            '<b>Follows</b> <span>A new letter: this provider&#39;s plugin does not offer a reply in a thread on this channel.</span>',
+        );
+    });
+
     it('says what became of an item that no longer waits', () => {
         const drawn = page(
             null,
