@@ -17,6 +17,11 @@ namespace Jason.Cli.Cards;
 /// what happened, never a line it was handed or a word a person or a letter holds. It is a client of the Runtime API as a
 /// verb is, through the descriptor of the data directory its environment names, and it starts nothing: with no runtime a
 /// tool says so. It reads until its input ends, then exits 0.
+/// <para>
+/// Limits, named and not mended: a line is read whole whatever its length, and a runtime's response too, both writers
+/// being local and trusted; and it answers one request at a time, so a ping or a cancel sent during a call waits for that
+/// call, which a runtime that does not answer can hold for its reads' own time budgets.
+/// </para>
 /// </remarks>
 public static class McpServer
 {
@@ -132,8 +137,25 @@ public static class McpServer
             return Error(null, InvalidRequest, "A message is one JSON object.");
         }
 
+        // The id as far as it was read: a member named twice, or any other surprise in reading the message, refuses that
+        // message alone and never the server, and what stderr says holds no text of it.
+        JsonNode? id = null;
+        try
+        {
+            return await AnswerAsync(request, tools, error, readId => id = readId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception unforeseen) when (unforeseen is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            error.WriteLine("mcp-server: a message that could not be read was refused.");
+            return Error(id, InvalidRequest, "The message could not be read.");
+        }
+    }
+
+    private static async Task<JsonObject?> AnswerAsync(JsonObject request, CardTools tools, TextWriter error, Action<JsonNode?> readId, CancellationToken cancellationToken)
+    {
         var hasId = request.TryGetPropertyValue("id", out var idNode);
         var id = idNode is JsonValue value && value.GetValueKind() is JsonValueKind.String or JsonValueKind.Number ? idNode.DeepClone() : null;
+        readId(id?.DeepClone());
         if (Text(request["method"]) is not { } method)
         {
             // A response to a request this server never sends is not answered; anything else without a method is refused.
@@ -167,7 +189,20 @@ public static class McpServer
                     return Error(id, InvalidParams, "Unknown tool.");
                 }
 
-                return Result(id, await tools.CallAsync(name, parameters["arguments"] as JsonObject ?? [], cancellationToken).ConfigureAwait(false));
+                // Arguments are one object of the members the tool's schema lists: anything else is refused, never read as none.
+                var given = parameters["arguments"];
+                if (given is not null and not JsonObject)
+                {
+                    return Error(id, InvalidParams, "The arguments are one JSON object.");
+                }
+
+                var arguments = given as JsonObject ?? [];
+                if (!CardTools.TakesAll(name, arguments))
+                {
+                    return Error(id, InvalidParams, "An argument the tool does not take.");
+                }
+
+                return Result(id, await tools.CallAsync(name, arguments, cancellationToken).ConfigureAwait(false));
             case "resources/list":
                 return Result(id, new JsonObject { ["resources"] = new JsonArray(CardsPage.Listed()) });
             case "resources/templates/list":

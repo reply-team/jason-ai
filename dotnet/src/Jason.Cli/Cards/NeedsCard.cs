@@ -15,12 +15,11 @@ internal static class NeedsCard
     /// <summary>How many rows the card lists; the rest are counted.</summary>
     public const int Rows = 50;
 
+    /// <summary>How many rows, at most, are read to find the first that still waits when no item is named.</summary>
+    private const int WalkRows = 5;
+
     public static async Task<CardAnswer> BuildAsync(CardReads reads, string? campaignId, string? itemId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (itemId is not null && !itemId.StartsWith("apr_", StringComparison.Ordinal) && !itemId.StartsWith("dec_", StringComparison.Ordinal))
-        {
-            return CardAnswer.Refused("item_id names an approval (apr_...) or a question (dec_...).");
-        }
 
         JsonObject? campaign = null;
         if (campaignId is not null)
@@ -33,7 +32,7 @@ internal static class NeedsCard
 
             campaign = new JsonObject
             {
-                ["id"] = campaignId,
+                ["id"] = CardFacts.Text(read.Body?["id"]),
                 ["name"] = CardFacts.Text(read.Body?["name"]),
                 ["status"] = CardFacts.Text(read.Body?["status"]),
             };
@@ -57,7 +56,7 @@ internal static class NeedsCard
             if (campaignId is not null && CardFacts.Text(whole["campaign_id"]) != campaignId)
             {
                 // A card asked for one agent shows only that agent's items.
-                note = string.Create(CultureInfo.InvariantCulture, $" {itemId} is not in this agent, so it is not opened; show_needs without campaign_id opens it.");
+                note = string.Create(CultureInfo.InvariantCulture, $" {CardFacts.Text(whole["id"]) ?? "The item"} is not in this agent, so it is not opened; show_needs without campaign_id opens it.");
             }
             else if (CardFacts.Text(whole["status"]) != "pending")
             {
@@ -69,7 +68,7 @@ internal static class NeedsCard
                     ["status"] = CardFacts.Text(whole["status"]),
                     ["by"] = (whole["decided_by"] ?? whole["answered_by"])?.DeepClone(),
                 };
-                note = string.Create(CultureInfo.InvariantCulture, $" {itemId} no longer waits: it is {CardFacts.Text(whole["status"])}.");
+                note = string.Create(CultureInfo.InvariantCulture, $" {CardFacts.Text(whole["id"]) ?? "The item"} no longer waits: it is {CardFacts.Text(whole["status"])}.");
             }
             else
             {
@@ -79,9 +78,18 @@ internal static class NeedsCard
         else
         {
             // With no item named, the first row that still waits is opened; one decided meanwhile is passed over, silently.
-            foreach (var id in rows.Select(row => CardFacts.Text(row["id"])).OfType<string>())
+            // The walk reads the first few rows at most, and a read the runtime took and did not answer ends it: a runtime
+            // that answers slowly must never hold the call for the length of the lists.
+            var timedOut = false;
+            foreach (var id in rows.Select(row => CardFacts.Text(row["id"])).OfType<string>().Take(WalkRows))
             {
                 var read = await ReadItemAsync(reads, id, cancellationToken).ConfigureAwait(false);
+                if (read.Code == CliErrors.RequestTimedOut)
+                {
+                    timedOut = true;
+                    break;
+                }
+
                 if (read.Body is JsonObject whole && CardFacts.Text(whole["status"]) == "pending")
                 {
                     opened = await OpenAsync(reads, whole, cancellationToken).ConfigureAwait(false);
@@ -91,11 +99,14 @@ internal static class NeedsCard
 
             if (opened is null && rows.Count > 0)
             {
-                note = " None of the items listed still waits: each was decided meanwhile, or could not be read.";
+                note = timedOut
+                    ? " The first item listed could not be read: the runtime did not answer in time."
+                    : " None of the first items listed still waits: each was decided meanwhile, or could not be read.";
             }
         }
 
-        var where = campaign is null ? string.Empty : $" in {CardFacts.Text(campaign["name"]) ?? campaignId}";
+        // The agent by its id: its name is free text, a member of the object where it reads as data.
+        var where = campaign is null ? string.Empty : $" in the agent {CardFacts.Text(campaign["id"]) ?? "whose id was not read"}";
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
         summary += note;
         if (opened is not null)
@@ -166,7 +177,7 @@ internal static class NeedsCard
     /// What the card does not draw of an approval: each highlight holding a value it has no drawing for, a composed template,
     /// a format it does not draw, or the operation itself when it is not a letter. Empty when the card draws it whole.
     /// </summary>
-    public static List<string> NotDrawn(JsonObject whole)
+    public static List<string> NotDrawn(JsonObject whole, JsonObject? followed = null)
     {
         ArgumentNullException.ThrowIfNull(whole);
         var operation = CardFacts.Text(whole["operation"]);
@@ -204,6 +215,28 @@ internal static class NeedsCard
             missing.Add("/args/message/format");
         }
 
+        // An email that follows an earlier letter goes under that letter's subject: where the letter could not be read, or
+        // holds no subject, the card cannot show what the person's letter goes under.
+        if (highlights["/follows"] is JsonObject follow && CardFacts.Text(highlights["/args/channel"]) == "email"
+            && CardFacts.Text(follow["work_item"]) is not null && CardFacts.Text(followed?["subject"]) is null)
+        {
+            missing.Add("/follows");
+        }
+
+        // The page draws the contact's address where the preview gives one: it must be the address the subject reaches.
+        var preview = whole["preview"] as JsonObject;
+        if (CardFacts.Text(preview?["contact"]?["value"]) is { } shown && shown != CardFacts.Text(highlights["/contacts/0/channels/0/value"]))
+        {
+            missing.Add("/contacts/0/channels/0/value");
+        }
+
+        // The page draws a doubt only of its shape, an object with a source and a code as text: any other is not drawn.
+        if (preview?["doubts"] is { } doubts && (doubts is not JsonArray list
+            || list.Any(doubt => doubt is not JsonObject one || CardFacts.Text(one["source"]) is null || CardFacts.Text(one["code"]) is null)))
+        {
+            missing.Add("doubts");
+        }
+
         return missing;
     }
 
@@ -216,8 +249,10 @@ internal static class NeedsCard
     {
         var preview = whole["preview"]?.DeepClone() as JsonObject ?? [];
         preview.Remove("subject");
+        // The contract's summary sentence repeats the letter whole; the mark is computed from the read, never from this.
+        preview.Remove("summary");
         var pending = CardFacts.Text(whole["status"]) == "pending";
-        var notDrawn = NotDrawn(whole);
+        var notDrawn = NotDrawn(whole, followed);
 
         return new JsonObject
         {

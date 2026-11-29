@@ -75,7 +75,9 @@ internal static class AgentCard
         var replied = CardFacts.Int(counts?["replied"]);
         var judged = await replies.ConfigureAwait(false);
         var (approvals, questions) = await waiting.ConfigureAwait(false);
-        var name = CardFacts.Text(campaign.Body?["name"]) ?? campaignId;
+        var name = CardFacts.Text(campaign.Body?["name"]);
+        // The agent as the runtime answered it: the argument only names it.
+        var id = CardFacts.Text(campaign.Body?["id"]);
         var status = CardFacts.Text(campaign.Body?["status"]);
 
         var waitingFacts = CardFacts.Waiting(approvals, questions, Rows);
@@ -84,7 +86,9 @@ internal static class AgentCard
         waitingFacts["approvals_more"] = CardFacts.More(approvals);
         waitingFacts["questions_more"] = CardFacts.More(questions);
 
-        var said = new List<string> { status is null ? $"{name}." : $"{name} is {status}." };
+        // The summary names the agent by its id: its name is free text, a member of the object where it reads as data.
+        var named = id ?? "whose id was not read";
+        var said = new List<string> { status is null ? $"The agent {named}." : $"The agent {named} is {status}." };
         if (standing?["people"] is { } people)
         {
             said.Add(string.Create(CultureInfo.InvariantCulture, $"{CardFacts.Count(people.GetValue<int>(), "person", "people")}, {standing["waiting"]} waiting on you."));
@@ -106,7 +110,7 @@ internal static class AgentCard
             ["summary"] = string.Join(' ', said),
             ["as_of"] = CardReads.Moment(now),
             ["zone"] = zoneName,
-            ["campaign"] = new JsonObject { ["id"] = campaignId, ["name"] = name, ["status"] = status },
+            ["campaign"] = new JsonObject { ["id"] = id, ["name"] = name, ["status"] = status },
             ["send_modes"] = Modes(campaign.Body?["send_modes_in_force"] as JsonObject),
             ["now"] = standing,
             ["last_30_days"] = new JsonObject

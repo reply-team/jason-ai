@@ -32,6 +32,14 @@ const underTheCard = 'Decide with the buttons right under this card.';
 /** In the pane the card stands apart from the conversation, where the strip stays under the card's own row. */
 const underTheRow = "Decide with the buttons under this card's row in the conversation.";
 const pointer = (wide: boolean): string => (wide ? underTheRow : underTheCard);
+/**
+ * Where the host names a height and the card is taller, the person is told to read the item whole before deciding: the
+ * page scrolls, but a host may clip it.
+ */
+const pointerTall = (what: 'letter' | 'question', wide: boolean): string =>
+    `The card is taller than the conversation shows it: expand it and read the ${what} whole, then ${pointer(wide)
+        .charAt(0)
+        .toLowerCase()}${pointer(wide).slice(1)}`;
 const elsewhere = 'The card does not show all of this one, so it is decided in Jason Desktop, or in words.';
 
 /** An opened letter in words: what each part of the page draws, a value the preview does not carry being null. */
@@ -60,7 +68,13 @@ const record = (value: unknown): Record<string, unknown> | null =>
     value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
-export function openedLetter(opened: OpenedApproval, now: number, zone: string, wide = false): LetterWords {
+export function openedLetter(
+    opened: OpenedApproval,
+    now: number,
+    zone: string,
+    wide = false,
+    tall = false,
+): LetterWords {
     const preview = { ...opened.preview };
     const operation = opened.operation ?? '';
     // Desktop's own row of the list, made from what the card was given, so its title and person are Desktop's.
@@ -122,7 +136,7 @@ export function openedLetter(opened: OpenedApproval, now: number, zone: string, 
         body: detail.body,
         intent: detail.subject === null && detail.body === null ? detail.intent : null,
         facts: detail.facts,
-        decide: opened.whole && opened.mark !== null ? pointer(wide) : elsewhere,
+        decide: opened.whole && opened.mark !== null ? (tall ? pointerTall('letter', wide) : pointer(wide)) : elsewhere,
     };
 }
 
@@ -133,14 +147,14 @@ export interface QuestionWords {
     decide: string;
 }
 
-export function openedQuestion(opened: OpenedQuestion, now: number, wide = false): QuestionWords {
+export function openedQuestion(opened: OpenedQuestion, now: number, wide = false, tall = false): QuestionWords {
     return {
         question: opened.question ?? opened.id,
         meta: [opened.to, opened.campaign?.name ?? null, opened.since ? ageOf(opened.since, now) : null].filter(
             (part): part is string => part !== null && part !== '',
         ),
         options: opened.options,
-        decide: opened.mark !== null ? pointer(wide) : elsewhere,
+        decide: opened.mark !== null ? (tall ? pointerTall('question', wide) : pointer(wide)) : elsewhere,
     };
 }
 

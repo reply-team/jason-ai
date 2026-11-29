@@ -26,10 +26,10 @@ function needs(opened: Record<string, unknown> | null, over: Record<string, unkn
 const letter = (preview: Record<string, unknown>, over: Record<string, unknown> = {}) =>
     needs({
         kind: 'approval',
-        id: 'apr_1',
+        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
         operation: 'message.send',
         reason: 'approval_required',
-        campaign: { id: 'cmp_1', name: 'Autumn outreach' },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn outreach' },
         since: '2026-11-29T09:20:00Z',
         to: 'Ines Duarte',
         preview,
@@ -191,7 +191,7 @@ describe('the sentence under an opened item, by where the card stands', () => {
     it('holds for a question too', () => {
         const opened = needs({
             kind: 'question',
-            id: 'dec_1',
+            id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
             question: 'Keep Friday?',
             options: [{ label: 'Keep Friday', detail: null }],
             mark: '5ab9ac37e9704973',
@@ -208,8 +208,8 @@ describe('an opened question', () => {
     it('says its sentence and each option with its detail', () => {
         const opened = needs({
             kind: 'question',
-            id: 'dec_1',
-            campaign: { id: 'cmp_1', name: 'Autumn outreach' },
+            id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn outreach' },
             since: '2026-11-29T08:00:00Z',
             to: 'Kai Lindt',
             question: 'Keep the follow-up for Friday?',
@@ -234,7 +234,12 @@ describe('an opened question', () => {
 describe('an item that no longer waits', () => {
     it('says what became of it and who settled it', () => {
         const facts = needs(null, {
-            settled: { kind: 'approval', id: 'apr_1', status: 'approved', by: { type: 'human', id: 'ada' } },
+            settled: {
+                kind: 'approval',
+                id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                status: 'approved',
+                by: { type: 'human', id: 'ada' },
+            },
         });
         expect(settledLine(facts)).toBe('This approval no longer waits: it was approved by ada.');
         expect(settledLine(needs(null))).toBeNull();
