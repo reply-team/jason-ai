@@ -49,7 +49,7 @@ const INPUT_SCHEMA = {
   required: ['items'],
 } as const
 
-type Engine = Pick<EngineInterface, 'env' | 'process'>
+type Engine = Pick<EngineInterface, 'env' | 'process' | 'plugin'>
 
 // Each variable by its literal name, so `claude plugin validate` lists every one the module reads.
 async function environment($: Engine): Promise<Environment> {
@@ -61,7 +61,8 @@ async function environment($: Engine): Promise<Environment> {
 }
 
 const processRun = ($: Engine): ProcessRun => async (argv, init) => {
-  const ran = await $.process.run(argv, init)
+  // In the plugin's own folder, never the project the session stands in.
+  const ran = await $.process.run(argv, { ...init, cwd: $.plugin.root })
   // A cut answer is no answer: it then reads as something that is not the item, and nothing is decided.
   const stdout = ran.isStdoutTruncated ? '' : ran.stdout
   return { exitCode: ran.exitCode, stdout, stderr: ran.stderr } satisfies RunResult
