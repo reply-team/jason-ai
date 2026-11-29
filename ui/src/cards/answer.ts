@@ -35,14 +35,21 @@ export interface WaitingRow {
     since: string | null;
 }
 
+/** A count over the window with its 24-hour trend, and no series. */
+export interface Total {
+    total: number;
+    trend: { last24h: number; prior24h: number } | null;
+}
+
 export interface TodayFacts {
-    needs: { approvals: number; questions: number } | null;
+    /** What waits; `more` when a list has a further page, so the count is a floor ("1000+"). */
+    needs: { approvals: number; questions: number; more: boolean } | null;
     contacted: Series | null;
     replied: Series | null;
-    /** The reply rate as the server wrote it ("12%"); computed from the two totals where it wrote none. */
+    /** The reply rate as the server computed it, written as Desktop writes one ("27.3%"); null when nobody was contacted. */
     rate: string | null;
-    interested: number | null;
-    meetingsBooked: number | null;
+    interested: Total | null;
+    meetingsBooked: Total | null;
     bounced: number | null;
     waiting: WaitingRow[];
     /** The waiting items the answer did not list. */
@@ -72,23 +79,32 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 const count = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 
-function seriesOf(value: unknown): Series | null {
-    const read = bag(value);
-    const total = count(read?.['total']);
-    if (read === null || total === null) return null;
-    const points = Array.isArray(read['series']) ? read['series'] : [];
-    const trend = bag(read['trend']);
+function trendOf(value: unknown): Total['trend'] {
+    const trend = bag(value);
     const last = count(trend?.['last_24h']);
     const prior = count(trend?.['prior_24h']);
+    return last === null || prior === null ? null : { last24h: last, prior24h: prior };
+}
+
+function totalOf(value: unknown): Total | null {
+    const read = bag(value);
+    const total = count(read?.['total']);
+    return read === null || total === null ? null : { total, trend: trendOf(read['trend']) };
+}
+
+function seriesOf(value: unknown): Series | null {
+    const read = bag(value);
+    const total = totalOf(value);
+    if (read === null || total === null) return null;
+    const points = Array.isArray(read['series']) ? read['series'] : [];
     return {
-        total,
+        ...total,
         series: points.flatMap((each): Point[] => {
             const point = bag(each);
             const start = text(point?.['start']);
             const value = count(point?.['value']);
             return start === null || value === null ? [] : [{ start, value }];
         }),
-        trend: last === null || prior === null ? null : { last24h: last, prior24h: prior },
     };
 }
 
@@ -116,19 +132,20 @@ function todayOf(read: Bag): TodayFacts {
     const needs = bag(read['needs']);
     const approvals = count(needs?.['approvals']);
     const questions = count(needs?.['questions']);
-    const replied = bag(read['replied']);
+    const rate = count(bag(read['replied'])?.['reply_rate']);
     const waiting = bag(read['waiting']);
     const rows = Array.isArray(waiting?.['rows']) ? (waiting['rows'] as unknown[]) : [];
     return {
-        needs: approvals === null || questions === null ? null : { approvals, questions },
+        needs:
+            approvals === null || questions === null ? null : { approvals, questions, more: needs?.['more'] === true },
         contacted: seriesOf(read['contacted']),
-        replied: seriesOf(replied),
-        rate: text(replied?.['rate']),
-        interested: count(read['interested']),
-        meetingsBooked: count(read['meetings_booked']),
-        bounced: count(read['bounced']),
+        replied: seriesOf(read['replied']),
+        rate: rate === null ? null : `${rate}%`,
+        interested: totalOf(read['interested']),
+        meetingsBooked: totalOf(read['meetings_booked']),
+        bounced: totalOf(read['bounced'])?.total ?? null,
         waiting: rows.flatMap(rowOf),
-        waitingMore: count(waiting?.['more']) ?? 0,
+        waitingMore: count(waiting?.['not_shown']) ?? 0,
     };
 }
 

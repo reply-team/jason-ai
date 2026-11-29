@@ -8,7 +8,7 @@ const today = (over: Record<string, unknown> = {}) =>
         card: 'today',
         summary: 'One question waits.',
         as_of: '2026-11-29T09:41:00Z',
-        needs: { approvals: 0, questions: 1 },
+        needs: { approvals: 0, questions: 1, more: false },
         contacted: { total: 4, series: [], trend: null },
         replied: { total: 1, series: [], trend: null },
         waiting: {

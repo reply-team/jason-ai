@@ -75,7 +75,7 @@ classes and tokens are the console's own (`card-model.ts`, `dashboard-model.ts`,
 its markup goes through the console's `html` tag and `paint`, so the templates guard holds it.
 
 `npm run cards` builds it into one self-contained file, with its script, its styles, Jason's mark and the Latin part of
-Inter inside it (other scripts fall back to the system's font), and writes it to `dotnet/src/Jason.Cli/Mcp/cards.html`,
+Inter inside it (other scripts fall back to the system's font), and writes it to `dotnet/src/Jason.Cli/Cards/cards.html`,
 which the executable embeds. The build is the same bytes on Windows and Linux, so the committed file is held to a
 rebuild. Its logic is unit-tested in Node; its look is checked by hand in a host.
 

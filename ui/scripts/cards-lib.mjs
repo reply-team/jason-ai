@@ -9,7 +9,7 @@ import { build } from 'vite';
 const ui = join(import.meta.dirname, '..');
 
 /** Where the built page is committed: beside the server that serves it, embedded in the executable. */
-export const cardsPage = join(ui, '..', 'dotnet', 'src', 'Jason.Cli', 'Mcp', 'cards.html');
+export const cardsPage = join(ui, '..', 'dotnet', 'src', 'Jason.Cli', 'Cards', 'cards.html');
 
 /** Inter's Latin face, as the font package writes it, with its file inlined: other scripts fall to the system font. */
 function latinInter() {

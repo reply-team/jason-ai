@@ -6,7 +6,7 @@ const days = (values: number[]) =>
     values.map((value, at) => ({ start: new Date(Date.UTC(2026, 10, 16 + at)).toISOString(), value }));
 
 const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
-    needs: { approvals: 2, questions: 1 },
+    needs: { approvals: 2, questions: 1, more: false },
     contacted: {
         total: 25,
         series: days([0, 1, 2, 0, 3, 1, 2, 4, 2, 1, 3, 2, 1, 3]),
@@ -14,8 +14,8 @@ const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
     },
     replied: { total: 3, series: days([0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]), trend: { last24h: 0, prior24h: 2 } },
     rate: null,
-    interested: 2,
-    meetingsBooked: 1,
+    interested: { total: 2, trend: { last24h: 1, prior24h: 0 } },
+    meetingsBooked: { total: 1, trend: null },
     bounced: 1,
     waiting: [],
     waitingMore: 0,
@@ -98,6 +98,22 @@ describe('the tiles of Today', () => {
     });
 });
 
+describe('a count with a further page', () => {
+    it('is a floor, as the Dashboard writes one', () => {
+        const more = facts({ needs: { approvals: 997, questions: 3, more: true } });
+        expect(todayTiles(more, false)[0]).toMatchObject({ value: '1000+', sub: '997+ approvals · 3+ questions' });
+        expect(headline(more)).toBe('997 or more approvals and 3 or more questions waiting for your decision.');
+    });
+});
+
+describe('the trends of the counts with no series', () => {
+    it('are drawn in the pane', () => {
+        const tiles = todayTiles(facts(), true);
+        expect(tiles[3]!.trend?.text).toBe('+1');
+        expect(tiles[4]!.trend).toBeNull();
+    });
+});
+
 describe('the sparkline', () => {
     it('spans the box from the first day to the last, the highest day at the top', () => {
         expect(sparkline([0, 2, 4], 64, 24)).toBe('1.5,22.5 32,12 62.5,1.5');
@@ -116,7 +132,7 @@ describe('the headline', () => {
     });
 
     it('says nothing waits when nothing does, and nothing at all where the count was not read', () => {
-        expect(headline(facts({ needs: { approvals: 0, questions: 0 } }))).toBe('Nothing waits for you.');
+        expect(headline(facts({ needs: { approvals: 0, questions: 0, more: false } }))).toBe('Nothing waits for you.');
         expect(headline(facts({ needs: null }))).toBeNull();
     });
 });
@@ -181,10 +197,10 @@ describe('the answer', () => {
                 series: [{ start: '2026-11-16T00:00:00Z', value: 1 }],
                 trend: { last_24h: 4, prior_24h: 1 },
             },
-            replied: { total: 3, series: [], trend: { last_24h: 0, prior_24h: 2 }, rate: '12%' },
-            interested: 2,
-            meetings_booked: 1,
-            bounced: 0,
+            replied: { total: 3, series: [], trend: { last_24h: 0, prior_24h: 2 }, reply_rate: 27.3 },
+            interested: { total: 1, trend: { last_24h: 0, prior_24h: 0 } },
+            meetings_booked: { total: 0, trend: { last_24h: 0, prior_24h: 0 } },
+            bounced: { total: 2 },
             waiting: {
                 rows: [
                     {
@@ -196,7 +212,7 @@ describe('the answer', () => {
                     },
                     { kind: 'nonsense', id: 'x' },
                 ],
-                more: 3,
+                not_shown: 3,
             },
         });
         expect(answer).toMatchObject({
@@ -205,15 +221,16 @@ describe('the answer', () => {
             asOf: '2026-11-29T09:41:00Z',
             error: null,
             today: {
-                needs: { approvals: 2, questions: 1 },
+                needs: { approvals: 2, questions: 1, more: false },
                 contacted: {
                     total: 25,
                     series: [{ start: '2026-11-16T00:00:00Z', value: 1 }],
                     trend: { last24h: 4, prior24h: 1 },
                 },
-                rate: '12%',
-                meetingsBooked: 1,
-                bounced: 0,
+                rate: '27.3%',
+                interested: { total: 1, trend: { last24h: 0, prior24h: 0 } },
+                meetingsBooked: { total: 0, trend: { last24h: 0, prior24h: 0 } },
+                bounced: 2,
                 waitingMore: 3,
             },
         });

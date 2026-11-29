@@ -14,13 +14,13 @@ import {
 import { capped } from '../console/card-model';
 import { ageOf } from '../console/live';
 import { t } from '../platform/i18n';
-import type { Series, TodayFacts, WaitingRow } from './answer';
+import type { Series, Total, TodayFacts, WaitingRow } from './answer';
 
 /** A tile as the card draws it: Desktop's tile, and the daily counts behind its sparkline where it has one. */
 export type TodayTile = Tile & { series: number[] | null };
 
-const trendOfSeries = (series: Series | null): Trend | null =>
-    series?.trend ? trendOf(series.trend.last24h, series.trend.prior24h) : null;
+const trendOfTotal = (count: Total | null): Trend | null =>
+    count?.trend ? trendOf(count.trend.last24h, count.trend.prior24h) : null;
 
 /**
  * The tiles of Today: inline, Needs you, Contacted, Replied and Meetings booked; in the pane, the Dashboard's six. A fact
@@ -33,22 +33,26 @@ export function todayTiles(facts: TodayFacts, wide: boolean): TodayTile[] {
             ? { contacted: contacted.total, replied: replied.total, bounced: facts.bounced ?? 0 }
             : null;
     const categories = [
-        ...(facts.interested === null ? [] : [{ category: interestedWord, replies: 0, threads: facts.interested }]),
+        ...(facts.interested === null
+            ? []
+            : [{ category: interestedWord, replies: 0, threads: facts.interested.total }]),
         ...(facts.meetingsBooked === null
             ? []
-            : [{ category: meetingBookedWord, replies: 0, threads: facts.meetingsBooked }]),
+            : [{ category: meetingBookedWord, replies: 0, threads: facts.meetingsBooked.total }]),
     ];
     const tiles = tilesOf({
-        approvals: facts.needs?.approvals ?? 0,
-        questions: facts.needs?.questions ?? 0,
+        // A list with a further page counts as a floor, "1000+", as the Dashboard writes it.
+        approvals: { n: facts.needs?.approvals ?? 0, more: facts.needs?.more ?? false },
+        questions: { n: facts.needs?.questions ?? 0, more: facts.needs?.more ?? false },
+        ...(facts.needs?.more ? { waiting: `${facts.needs.approvals + facts.needs.questions}+` } : {}),
         waitingKnown: facts.needs !== null,
         activity,
         replies: { total: { replies: 0, threads: 0, categories } },
         trends: {
-            contacted: trendOfSeries(contacted),
-            replied: trendOfSeries(replied),
-            interested: null,
-            meetings: null,
+            contacted: trendOfTotal(contacted),
+            replied: trendOfTotal(replied),
+            interested: trendOfTotal(facts.interested),
+            meetings: trendOfTotal(facts.meetingsBooked),
         },
     });
     const [needs, contactedTile, repliedTile, interested, meetings, bounce] = tiles as [
@@ -104,9 +108,9 @@ export function sparkline(values: readonly number[], width: number, height: numb
 /** The card's first line: what waits, in the needs card's count line; null where the count was not read. */
 export function headline(facts: TodayFacts): string | null {
     if (facts.needs === null) return null;
-    const { approvals, questions } = facts.needs;
+    const { approvals, questions, more } = facts.needs;
     if (approvals + questions === 0) return t('dash.decide.none');
-    return `${needsLine({ count: approvals, more: false }, { count: questions, more: false })}.`;
+    return `${needsLine({ count: approvals, more }, { count: questions, more })}.`;
 }
 
 /** One row of "Waiting for your decision", as Desktop's needs card lists it. */
