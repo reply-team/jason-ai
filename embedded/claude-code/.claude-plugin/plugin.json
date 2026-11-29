@@ -1,0 +1,7 @@
+{
+  "name": "jason",
+  "version": "0.0.0",
+  "description": "Jason's cards in a Claude Code conversation: what needs you, decided by your own press, and the first steps.",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
