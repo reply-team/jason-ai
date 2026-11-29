@@ -68,10 +68,13 @@ export interface AccountNote extends AccountRef {
 
 /**
  * Whether two sign-ins are one login, a person's Reply sign-in: the same address, whatever the team and the id, since Reply
- * gives a login one user id in each of its teams; or, under another address, the same id of Reply's, the same seat whose
- * address the person changed at Reply. Another address and another id is another login.
+ * gives a login one user id in each of its teams, and whatever its letter case, as Reply reads an address; or, under
+ * another address, the same id of Reply's, the same seat whose address the person changed at Reply. Another address and
+ * another id is another login. Only this comparison sets letter case aside: what is shown and noted is the address as
+ * Reply gives it.
  */
-export const sameUser = (a: Login, b: Login): boolean => a.user === b.user || (a.id != null && b.id != null && a.id === b.id);
+export const sameUser = (a: Login, b: Login): boolean =>
+    a.user.toLowerCase() === b.user.toLowerCase() || (a.id != null && b.id != null && a.id === b.id);
 
 /** Whether two sign-ins are one: the same user in the same team, whatever the address and the team's name are now. */
 export const sameSignIn = (a: SignIn & Login, b: SignIn & Login): boolean => sameUser(a, b) && a.team.id === b.team.id;
