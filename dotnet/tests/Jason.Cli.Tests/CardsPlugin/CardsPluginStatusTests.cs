@@ -78,7 +78,20 @@ public class CardsPluginStatusTests
         Assert.Equal(CheckState.Absent, notFound.State);
         Assert.Equal("Claude Code's program was not found at the last deployment, so Claude Code's plugin jason is not registered.", notFound.Fact);
         Assert.Equal(CheckState.Absent, off.State);
-        Assert.Equal("Claude Code's plugin jason was taken off with Claude Code's own command, and no update registers it again.", off.Fact);
+        Assert.Equal("Claude Code no longer lists the plugin this installation registered (taken off there, or replaced by another installation and removed with it), so it stays off: 'jason skills install' registers it again.", off.Fact);
+    }
+
+    /// <summary>The check stands where the help lists it: after notifications, before the UI.</summary>
+    [Fact]
+    public async Task The_check_stands_where_the_help_lists_it_after_notifications_and_before_the_ui()
+    {
+        using var dir = new TempPaths();
+        var (env, _, _) = CardsPluginSkillsTests.Machine(dir, new StandInClaudeCode());
+
+        var names = (await StatusChecks.ComposeAsync(env, null, Ct)).Checks.Select(check => check.Name).ToList();
+
+        Assert.Equal(names.IndexOf("notifications") + 1, names.IndexOf("claude_code_plugin"));
+        Assert.Equal(names.IndexOf("claude_code_plugin") + 1, names.IndexOf("ui_module"));
     }
 
     private static async Task<StatusCheck> CheckAsync(CliEnvironment env)

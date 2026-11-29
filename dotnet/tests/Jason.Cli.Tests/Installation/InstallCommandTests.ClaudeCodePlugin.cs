@@ -60,6 +60,32 @@ public sealed partial class InstallCommandTests
         Assert.Equal(report.GetProperty("completed").GetBoolean() ? ExitCodes.Success : ExitCodes.ApiError, exit);
     }
 
+    /// <summary>
+    /// Where a new terminal does not find this jason and the only name it has is an AppImage's copy under the data directory,
+    /// which the next version's start replaces, nothing is registered naming it, and the reason is said under left.
+    /// </summary>
+    [Fact]
+    public async Task A_jason_named_only_by_a_copy_kept_for_one_version_registers_nothing_and_says_so_under_left()
+    {
+        PlantHosts(claude: true, codex: false);
+        PlantInstallation();
+        var claude = new StandInClaudeCode();
+        var copy = Carried(under: Path.Combine(_data.Paths.Root, "desktop", "bundle", "0.52.0"), linux: "appimage");
+
+        // The terminal command's place holds a file of the person's own, so no wrapper is written there, and a new terminal,
+        // whose PATH holds nothing else, finds no jason.
+        Directory.CreateDirectory(Path.Combine(Home, ".local", "bin"));
+        File.WriteAllText(Path.Combine(Home, ".local", "bin", "jason"), "a program of the person's own");
+        var (env, output) = Environment(LinuxPlaces(), copy);
+
+        await InstallCommand.RunAsync(env with { ClaudeCode = claude }, new InstallOptions(false, false, null, TerminalPath: ""), Ct);
+
+        var report = Report(output);
+        Assert.Equal("not_named", report.GetProperty("claude_code_plugin").GetString());
+        Assert.Empty(claude.Ran);
+        Assert.Contains(report.GetProperty("left").EnumerateArray(), said => said.GetString()!.StartsWith($"Claude Code's plugin jason was not registered: a new terminal does not find this jason, and the only name it has is {copy}", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task One_taken_off_is_left_off_by_every_later_set_up()
     {

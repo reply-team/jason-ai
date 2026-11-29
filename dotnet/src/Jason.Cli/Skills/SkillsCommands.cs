@@ -40,24 +40,38 @@ public static class SkillsCommands
         Claude Code's plugin, jason: a plugin of Claude Code's, not one of Jason's (jason plugin list never shows it). It
         carries the server that draws Jason's cards in Claude Code's conversation, and the buttons under them.
 
-        Written:        its folder in the data directory, <data>/claude-code, whole at every deployment: nothing in it
-                        is yours to edit, and an edit there is written over. It names this installation: the jason a
-                        new terminal runs, by its full path, and this data directory, always.
+        Written:        its folder in the data directory, <data>/claude-code, brought at every deployment to this
+                        build's files: what differs is written and what is no longer carried goes; nothing in it is
+                        yours to edit, and an edit there is written over. A folder of that name that holds neither
+                        Jason's marketplace file nor its record is not Jason's: nothing is written into it, and the
+                        deployment refuses. It names this installation: the installed jason a new terminal runs, by
+                        its full path, and this data directory, always. A jason run from no installed file (through
+                        dotnet, or a build's own launcher), or known only by a copy kept for one version, registers
+                        nothing, and the line says why; a data directory on a network share is refused.
         Run:            Claude Code's own program, each line printed in full before it runs:
-                          claude plugin list --json, which reads what stands and changes nothing
+                          claude plugin list --json, which reads what stands
                           claude plugin marketplace add <data>/claude-code --json
                           claude plugin install jason@jason-cards -s user --json
-                        and, where one applies, claude plugin update, enable or uninstall of jason@jason-cards and
-                        claude plugin marketplace remove jason-cards, each of these alone.
-                        Jason edits no file of Claude Code's: what these write, and where, is Claude Code's.
+                          claude plugin list --json again, which must then name this installation's folder
+                        and, where one applies, claude plugin enable jason@jason-cards --json or claude plugin
+                        update jason@jason-cards -s user --json for this installation's registration turned off
+                        or at another version, claude plugin uninstall jason@jason-cards -s user --json for
+                        another installation's, and claude plugin marketplace list --json to name one whose
+                        folder Claude Code could not read.
+                        Jason edits no file of Claude Code's: what these write, and where, is Claude Code's. An
+                        answer not in the shape Claude Code's program answers in is a refusal.
         Where:          only with the runtime pack into Claude Code's own root, as detection finds it. Not with
                         --roles-only, not with --root, not with --host naming another host, not with --pack naming
                         the business pack.
         Not found:      where the claude program is not found nothing is registered, the line says so, and the
                         skills are deployed all the same. A line that fails is a problem and exits 1, with the
                         skills deployed.
-        One an account: Claude Code holds one registration of it for this account. Where another installation's
-                        stands, this one takes its place, and the line names the executable it named.
+        In a run:       in a chat turn (JASON_CHAT_TURN) or a launched run (JASON_ATTEMPT_ID) nothing is registered
+                        or taken off, and the line says so; the skills are deployed as ever.
+        One an account: Claude Code holds one registration of it for this account. One Claude Code lists reading
+                        from another folder, or from none it could read, is another installation's: this one takes
+                        its place, and the line names whose it was. A marketplace jason-cards left standing is
+                        pointed at this folder by the add, as Claude Code's program does with a second add.
         Never touched:  any other plugin, marketplace, server, hook or setting of Claude Code's.
         """;
 
@@ -87,10 +101,10 @@ public static class SkillsCommands
         {
             Description = "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another."
                 + Environment.NewLine + Environment.NewLine
-                + "Claude Code's plugin is written and registered again only where a record says a deployment placed it, and one you took off with Claude Code's own command stays off: `jason skills install` registers it again.",
+                + "Claude Code's plugin is written and registered again only where this installation's own record says a deployment placed it, or once where this update redeploys the runtime skills into Claude Code's root for this installation: the account's own installation (its data directory ~/.jason), whose own role skills the same deployment carries. One Claude Code no longer lists, or lists turned off, since this installation registered it stays off: `jason skills install` registers it again.",
         };
 
-        var root = new Option<string?>("--root") { Description = "Update this directory as a harness root, instead of detection." };
+        var root = new Option<string?>("--root") { Description = "Update this directory as a harness root, instead of detection. Claude Code's plugin is not carried then: its registration is the account's, and a directory named here is not." };
         var host = new Option<string?>("--host") { Description = "Update only this host's skills root: one of " + AgentHosts.Vocabulary + "." };
         var pack = new Option<string?>("--pack") { Description = "Update only this pack." };
         var dryRun = new Option<bool>("--dry-run") { Description = DryRunHelp };
@@ -236,13 +250,14 @@ public static class SkillsCommands
             exit = exit == ExitCodes.Success ? deployed : exit;
         }
 
-        // Claude Code's plugin, after the packs: where a record says a deployment placed it, or once where the runtime skills
-        // are recorded in Claude Code's root, and never one the person took off. An environment with no program of Claude
-        // Code's has none to carry it with, and an update there says nothing of it.
+        // Claude Code's plugin, after the packs: carried where this installation's own record of it exists, placed for the first
+        // time only where this run redeployed the runtime skills into Claude Code's root for this installation, and never one
+        // the person took off. An environment with no program of Claude Code's has none to carry it with, and an update there
+        // says nothing of it.
         CardsPluginOutcome? cards = null;
-        if (env.ClaudeCode is not null && PlacesCardsPlugin(options, harnesses) && (File.Exists(CardsPluginRecord.PathOf(env.Paths)) || RuntimeRecordedForClaudeCode(harnesses)))
+        if (env.ClaudeCode is not null && PlacesCardsPlugin(options, harnesses) && (File.Exists(CardsPluginRecord.PathOf(env.Paths)) || PlacesFirst(env, carried, harnesses, roleRoot)))
         {
-            cards = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Update, CardsPluginDelivery.ExecutableFor(env, null), null, options.DryRun, cardsSaid, cancellationToken).ConfigureAwait(false);
+            cards = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Update, null, null, options.DryRun, cardsSaid, cancellationToken).ConfigureAwait(false);
             (cards.Refused ? env.Error : env.Out).WriteLine(cards.Line);
         }
 
@@ -398,9 +413,28 @@ public static class SkillsCommands
             return deployed;
         }
 
-        var placed = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Typed, CardsPluginDelivery.ExecutableFor(env, null), null, options.DryRun, env.Out, cancellationToken).ConfigureAwait(false);
+        var placed = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Typed, null, null, options.DryRun, env.Out, cancellationToken).ConfigureAwait(false);
         (placed.Refused ? env.Error : env.Out).WriteLine(placed.Line);
         return placed.Refused ? ExitCodes.ApiError : ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// Whether an update places Claude Code's plugin for the first time: only where this run redeployed the runtime pack into
+    /// Claude Code's root for this installation. The skills records are the account's and name no installation, so a record
+    /// another installation left in the account's root counts only as far as the records can tie it to this one: the root is
+    /// this account's own installation's (this data directory is the one the account's home names, <c>~/.jason</c>), and the
+    /// group the run redeployed into Claude Code's root carried this installation's own role skills with it, one deployment
+    /// from one source at one ref. An installation whose own deployment is <c>--roles-only</c> from a source of its own, or
+    /// whose data directory is another, places nothing.
+    /// </summary>
+    private static bool PlacesFirst(CliEnvironment env, IReadOnlyList<SkillsUpdateGroup> carried, IReadOnlyList<HarnessRoot> harnesses, string roleRoot)
+    {
+        var claudeCode = harnesses.Where(root => root.Hosts.Contains(AgentHostKind.ClaudeCode)).Select(root => root.Directory).ToList();
+        return CardsPluginDelivery.AccountsOwn(env) && carried.Any(group =>
+            string.Equals(group.Pack, SkillPacks.Runtime, StringComparison.Ordinal)
+            && group.Exit == ExitCodes.Success
+            && group.Roots.Contains(roleRoot, HarnessLocators.SamePath)
+            && group.Roots.Any(root => claudeCode.Contains(root, HarnessLocators.SamePath)));
     }
 
     /// <summary>
@@ -408,20 +442,6 @@ public static class SkillsCommands
     /// detection finds it. Never with <c>--roles-only</c> or <c>--root</c>, whose registration would be the account's and not
     /// the directory's; never with <c>--host</c> naming another host or <c>--pack</c> another pack.
     /// </summary>
-    /// <summary>Whether a record in a root Claude Code reads names the runtime pack: where an update places the plugin once.</summary>
-    private static bool RuntimeRecordedForClaudeCode(IReadOnlyList<HarnessRoot> harnesses) =>
-        harnesses.Where(root => root.Hosts.Contains(AgentHostKind.ClaudeCode)).Any(root =>
-        {
-            try
-            {
-                return SkillsRecord.Read(root.Directory)?.Packs.Any(pack => string.Equals(pack.Pack, SkillPacks.Runtime, StringComparison.Ordinal)) == true;
-            }
-            catch (SkillsRecordUnreadable)
-            {
-                return false;
-            }
-        });
-
     private static bool PlacesCardsPlugin(InstallOptions options, IReadOnlyList<HarnessRoot> harnesses) =>
         options is { RolesOnly: false, Root: null }
         && (options.Host is null || AgentHosts.Parse(options.Host) == AgentHostKind.ClaudeCode)

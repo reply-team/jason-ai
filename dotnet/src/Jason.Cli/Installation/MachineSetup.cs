@@ -97,9 +97,11 @@ public sealed record InstallRetired(string Executable, string? Aside, IReadOnlyL
 /// </param>
 /// <param name="ClaudeCodePlugin">
 /// What became of Claude Code's plugin jason (<see cref="CardsPlugin.CardsPluginStates"/>): <c>registered</c>, <c>already</c>,
-/// <c>taken_over</c> from another installation, <c>off</c> where the person took it off with Claude Code's own command,
-/// <c>not_found</c> where Claude Code's program is not, <c>no_installation</c> where the data directory holds none yet, and
-/// <c>refused</c> where a line of the program failed; null where no skills went into Claude Code's root. Never a problem.
+/// <c>taken_over</c> from another installation, <c>off</c> where Claude Code no longer lists or has turned off the plugin
+/// this installation registered, <c>not_found</c> where Claude Code's program is not, <c>no_installation</c> where the data
+/// directory holds none yet, <c>not_named</c> where no jason a new terminal runs could be named for it, <c>stood_down</c> in a
+/// chat turn or a launched run, and <c>refused</c> where a line of the program failed or the delivery refused; null where no
+/// skills went into Claude Code's root. Never a problem.
 /// </param>
 public sealed record InstallReport(
     string Version,

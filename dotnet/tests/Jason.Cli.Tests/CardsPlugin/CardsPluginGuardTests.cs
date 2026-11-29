@@ -61,22 +61,18 @@ public class CardsPluginGuardTests
     }
 
     /// <summary>
-    /// The real environment is the one place Claude Code's real program is named: an environment a test makes names none
-    /// unless it hands in a stand-in, and a deployment with none registers nothing (<see cref="CardsPluginSkillsTests"/>).
+    /// The real environment is the one place in the product that names Claude Code's real program, and an environment a test
+    /// makes names none unless it hands in a stand-in: a deployment with none registers nothing
+    /// (<see cref="CardsPluginSkillsTests"/>). What keeps a test from reaching the real environment with a verb that would
+    /// register is the pair rule (<see cref="NothingHereRegistersClaudeCodesPluginTests"/>).
     /// </summary>
     [Fact]
-    public void Only_the_real_environment_names_Claude_Codes_real_program_and_no_test_names_it()
+    public void Only_the_real_environment_names_Claude_Codes_real_program_and_a_test_s_environment_names_none()
     {
         const string Machine = "ClaudeCodePrograms.ForThisMachine";
-        var root = RepositoryRoot();
-        var production = Sources(Path.Combine(root, "dotnet", "src")).Where(file => File.ReadAllText(file).Contains(Machine, StringComparison.Ordinal)).Select(Path.GetFileName);
-        var tests = Sources(Path.Combine(root, "dotnet", "tests"))
-            .Where(file => !string.Equals(Path.GetFileName(file), "CardsPluginGuardTests.cs", StringComparison.Ordinal))
-            .Where(file => File.ReadAllText(file).Contains(Machine, StringComparison.Ordinal))
-            .Select(Path.GetFileName);
+        var production = Sources(Path.Combine(RepositoryRoot(), "dotnet", "src")).Where(file => File.ReadAllText(file).Contains(Machine, StringComparison.Ordinal)).Select(Path.GetFileName);
 
         Assert.Equal(["CliEnvironment.cs"], production);
-        Assert.Empty(tests);
         Assert.Null(new CliEnvironment(TextWriter.Null, TextWriter.Null, new Contracts.Discovery.JasonPaths(Path.GetTempPath(), 1)).ClaudeCode);
     }
 

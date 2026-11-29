@@ -109,9 +109,11 @@ public static class InstallCommand
              named; one whose files equal this jason's, byte for byte, is one an earlier deployment wrote
              before its record, and is adopted. Where Claude Code is one of the two, Claude Code's plugin
              jason is registered too, as `jason skills install` registers it and by its rules, only where the
-             data directory holds an installation or the run is --roles. Once per installation: where you have
-             taken it off with Claude Code's own command, no later run registers it again. A program that is
-             not found, or that refuses, is said under left, never a problem.
+             data directory holds an installation or the run is --roles. Once per installation: where Claude
+             Code no longer lists the plugin this installation registered, or lists it turned off, no later
+             run registers it again. A program that is not found, or that refuses, is said under left, never
+             a problem, and so is a jason a new terminal does not find whose only name is a copy kept for one
+             version, which registers nothing.
           5. With --roles, the role skills into the data directory, as `jason skills install --roles-only`.
           6. The runtime's start at logon, registered naming this jason and this data directory, as
              `jason runtime autostart enable` from it registers it: where the data directory holds an installation
@@ -150,7 +152,7 @@ public static class InstallCommand
         removed, reregistered} or null; runtime (not_running, running, stopped, would_not_stop); done, left,
         problems (sentences); completed; logon (registered, already, off, left, no_installation, refused,
         unsupported: what became of the start at logon); claude_code_plugin (registered, already, taken_over,
-        off, not_found, no_installation, refused: what became of Claude Code's plugin).
+        off, not_found, no_installation, not_named, stood_down, refused: what became of Claude Code's plugin).
 
         One at a time with an update: where the data directory has an update folder, the setup holds the
         update's lock, <data>/update/update.lock, while it runs, and names itself beside it. While an update,

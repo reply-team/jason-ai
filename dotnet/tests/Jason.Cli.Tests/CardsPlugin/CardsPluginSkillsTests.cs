@@ -27,7 +27,7 @@ public class CardsPluginSkillsTests
         Assert.True(exit == ExitCodes.Success, error.ToString());
         var folder = CardsPluginFolder.Of(dir.Paths);
         Assert.Equal(
-            ["plugin list --json", $"plugin marketplace add {folder} --json", "plugin install jason@jason-cards -s user --json"],
+            ["plugin list --json", $"plugin marketplace add {folder} --json", "plugin install jason@jason-cards -s user --json", "plugin list --json"],
             claude.Shown);
         var said = output.ToString();
         Assert.Contains($"Running: claude plugin marketplace add {folder} --json", said, StringComparison.Ordinal);
@@ -142,13 +142,13 @@ public class CardsPluginSkillsTests
             [
                 "plugin list --json",
                 "plugin uninstall jason@jason-cards -s user --json",
-                "plugin marketplace remove jason-cards --json",
                 $"plugin marketplace add {folder} --json",
                 "plugin install jason@jason-cards -s user --json",
+                "plugin list --json",
             ],
             claude.Shown);
-        Assert.Contains($"in the place of another installation's, which named {otherExecutable}.", output.ToString(), StringComparison.Ordinal);
-        Assert.Equal(CardsPluginFolder.PluginOf(folder), claude.Plugins[CardsPluginFolder.PluginId].Folder);
+        Assert.Contains($"in the place of another installation's registration, which named {otherExecutable}, with the data directory {other}.", output.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CardsPluginFolder.PluginOf(folder), claude.FolderOf(CardsPluginFolder.PluginId));
         Assert.Equal(CardsPluginStates.TakenOver, CardsPluginRecord.Read(dir.Paths)!.State);
     }
 
@@ -184,7 +184,7 @@ public class CardsPluginSkillsTests
 
         Assert.Equal(ExitCodes.Success, updated);
         Assert.Equal(["plugin list --json"], claude.Shown);
-        Assert.Contains("was taken off with Claude Code's own command since it was registered, and stays off", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Claude Code no longer lists the plugin this installation registered (taken off there, or replaced by another installation and removed with it), so it stays off", output.ToString(), StringComparison.Ordinal);
         Assert.Equal(CardsPluginStates.Off, CardsPluginRecord.Read(dir.Paths)!.State);
 
         // A later update asks the program nothing: the record says off.
@@ -197,23 +197,6 @@ public class CardsPluginSkillsTests
         var installed = await CliApp.RunAsync(["skills", "install", "--source", Source(dir)], env, Ct);
 
         Assert.Equal(ExitCodes.Success, installed);
-        Assert.True(claude.Plugins.ContainsKey(CardsPluginFolder.PluginId));
-        Assert.Equal(CardsPluginStates.Registered, CardsPluginRecord.Read(dir.Paths)!.State);
-    }
-
-    [Fact]
-    public async Task An_update_places_it_once_where_the_runtime_skills_are_recorded_in_Claude_Codes_root()
-    {
-        using var dir = new TempPaths();
-        var (before, _, _) = Machine(dir, claude: null);
-        await CliApp.RunAsync(["skills", "install", "--source", Source(dir)], before, Ct);
-        Assert.Null(CardsPluginRecord.Read(dir.Paths));
-
-        var claude = new StandInClaudeCode();
-        var (env, _, error) = Machine(dir, claude);
-        var exit = await CliApp.RunAsync(["skills", "update"], env, Ct);
-
-        Assert.True(exit == ExitCodes.Success, error.ToString());
         Assert.True(claude.Plugins.ContainsKey(CardsPluginFolder.PluginId));
         Assert.Equal(CardsPluginStates.Registered, CardsPluginRecord.Read(dir.Paths)!.State);
     }

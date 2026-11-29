@@ -68,4 +68,24 @@ public class ClaudeCodeProgramTests
         Assert.False(result.NotStarted, result.StandardError);
         Assert.Equal(0, result.ExitCode);
     }
+
+    /// <summary>
+    /// A line that never ends is stopped at its bound, its tree with it, and answered as timed out, which the delivery calls
+    /// refused: the set-up the Windows installer runs silently waits on another program no longer than the bound. The program
+    /// here is a system one that waits on its own clock for ten minutes and reaches no network but the machine's own.
+    /// </summary>
+    [Fact]
+    public async Task A_line_that_never_ends_is_stopped_at_its_bound()
+    {
+        var (waits, arguments) = OperatingSystem.IsWindows()
+            ? (Path.Combine(Environment.SystemDirectory, "ping.exe"), new[] { "-n", "600", "127.0.0.1" })
+            : ("/bin/sleep", new[] { "600" });
+        Assert.SkipUnless(File.Exists(waits), $"{waits} is not on this machine.");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var result = await ClaudeCodePrograms.RunFoundAsync(new ClaudeCodeFound(waits, [], waits), arguments, TimeSpan.FromSeconds(2), Ct);
+
+        Assert.True(result.TimedOut, $"the line ended by itself: exit {result.ExitCode}");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"the wait lasted {watch.Elapsed}, past its bound");
+    }
 }

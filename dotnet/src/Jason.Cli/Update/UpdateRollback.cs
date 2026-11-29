@@ -132,7 +132,7 @@ public sealed class UpdateRollback(CliEnvironment env, UpdatePaths update, TimeP
         if (!CardsPlugin.CardsPluginRemoval.HasCards(ledger.FromVersion) && CardsPlugin.CardsPluginRemoval.Read(env.Paths) is { } cards)
         {
             var (done, kept, problems) = (new List<string>(), new List<string>(), new List<string>());
-            await CardsPlugin.CardsPluginRemoval.RemoveAsync(env, cards, done, kept, problems, cancellationToken).ConfigureAwait(false);
+            await CardsPlugin.CardsPluginRemoval.RemoveAsync(env, cards, done, kept, problems, cancellationToken, keepTheirWord: true).ConfigureAwait(false);
             foreach (var line in done.Concat(kept).Concat(problems))
             {
                 Say($"{ledger.FromVersion} has no cards: {line}");

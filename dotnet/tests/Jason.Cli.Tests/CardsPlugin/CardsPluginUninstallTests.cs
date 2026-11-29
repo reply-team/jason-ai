@@ -24,11 +24,12 @@ public class CardsPluginUninstallTests
         var (exit, report, _) = await UninstallAsync(dir, claude);
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Equal(["plugin list --json", "plugin uninstall jason@jason-cards -s user --json", "plugin marketplace remove jason-cards --json"], claude.Shown);
+        Assert.Equal(["plugin list --json", "plugin uninstall jason@jason-cards -s user --json", "plugin marketplace list --json", "plugin marketplace remove jason-cards --json"], claude.Shown);
         Assert.Empty(claude.Plugins);
         Assert.Empty(claude.Marketplaces);
         Assert.False(Directory.Exists(CardsPluginFolder.Of(dir.Paths)));
-        Assert.Contains("Took Claude Code's plugin jason off through Claude Code's own program, and its marketplace with it.", report.Done);
+        Assert.Contains("Took Claude Code's plugin jason off through Claude Code's own program.", report.Done);
+        Assert.Contains("Took the marketplace jason-cards off through Claude Code's own program.", report.Done);
         Assert.True(Directory.Exists(dir.Paths.Root), "the data directory is kept");
     }
 
@@ -55,14 +56,16 @@ public class CardsPluginUninstallTests
         using var dir = new TempPaths();
         var claude = await DeployedAsync(dir);
         var otherExecutable = Path.Combine(dir.Paths.Root, "other", "jason.exe");
-        claude.RegisteredBy(Directory.CreateDirectory(Path.Combine(dir.Paths.Root, "other-data")).FullName, otherExecutable);
+        var other = Directory.CreateDirectory(Path.Combine(dir.Paths.Root, "other-data")).FullName;
+        claude.RegisteredBy(other, otherExecutable);
 
         var (exit, report, _) = await UninstallAsync(dir, claude);
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Equal(["plugin list --json"], claude.Shown);
+        Assert.Equal(["plugin list --json", "plugin marketplace list --json"], claude.Shown);
         Assert.True(claude.Plugins.ContainsKey(CardsPluginFolder.PluginId));
-        Assert.Contains($"Kept the registration of Claude Code's plugin jason that names {otherExecutable}: it may be another installation's.", report.Kept);
+        Assert.True(claude.Marketplaces.ContainsKey(CardsPluginFolder.Marketplace));
+        Assert.Contains($"Kept the registration of Claude Code's plugin jason that names {otherExecutable}, with the data directory {other}: it may be another installation's.", report.Kept);
         Assert.False(Directory.Exists(CardsPluginFolder.Of(dir.Paths)));
     }
 
@@ -91,7 +94,7 @@ public class CardsPluginUninstallTests
         Assert.Equal(ExitCodes.Success, exit);
         Assert.Empty(claude.Ran);
         Assert.Contains(
-            $"  Claude Code's plugin jason, where its registration names this installation, through Claude Code's own program (claude plugin uninstall jason@jason-cards -s user, then claude plugin marketplace remove jason-cards), then its folder {CardsPluginFolder.Of(dir.Paths)}",
+            $"  Claude Code's plugin jason, where Claude Code's program lists it reading from this installation's folder, through Claude Code's own program (claude plugin uninstall jason@jason-cards -s user, then claude plugin marketplace remove jason-cards), then its folder {CardsPluginFolder.Of(dir.Paths)}",
             output,
             StringComparison.Ordinal);
         Assert.True(Directory.Exists(CardsPluginFolder.Of(dir.Paths)));
@@ -107,12 +110,19 @@ public class CardsPluginUninstallTests
         return claude;
     }
 
-    private static async Task<(int Exit, UninstallReport Report, string Output)> UninstallAsync(TempPaths dir, StandInClaudeCode claude, bool human = false, bool dryRun = false)
+    /// <param name="installedElsewhere">
+    /// Where the executable is installed for a purge, which refuses a data directory that holds the installation itself.
+    /// </param>
+    private static async Task<(int Exit, UninstallReport Report, string Output)> UninstallAsync(TempPaths dir, StandInClaudeCode claude, bool human = false, bool dryRun = false, bool purgeData = false, TempPaths? installedElsewhere = null)
     {
         var (machine, output, _) = CardsPluginSkillsTests.Machine(dir, claude);
         var env = machine with { Removes = new RecordingRemover { ReallyRemoves = true } };
+        if (installedElsewhere is not null)
+        {
+            env = env with { InstallPath = Path.Combine(installedElsewhere.Paths.Root, "jason.exe") };
+        }
 
-        var exit = await UninstallCommand.RunAsync(env, new UninstallOptions(Human: human, DryRun: dryRun, PurgeData: false, Yes: true, Force: false), Ct);
+        var exit = await UninstallCommand.RunAsync(env, new UninstallOptions(Human: human, DryRun: dryRun, PurgeData: purgeData, Yes: true, Force: false), Ct);
 
         var said = output.ToString();
         return (exit, human ? null! : JsonSerializer.Deserialize<UninstallReport>(said, JasonJson.Options)!, said);

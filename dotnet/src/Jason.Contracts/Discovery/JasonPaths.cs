@@ -230,4 +230,7 @@ public sealed class JasonPaths
     /// path this product composes under the data directory and holds each to a name on this list.
     /// </remarks>
     public static IReadOnlyList<string> OwnEntries { get; } = ["state", "config", "plugins", "run", "logs", "work", "skills", "update", "autostart", "ui", "desktop", LayoutStamp.FileName, SetupFolder];
+
+    /// <summary>The folder of Claude Code's plugin jason in the data directory: its local marketplace, the plugin, Jason's record.</summary>
+    public const string ClaudeCodePluginFolder = "claude-code";
 }

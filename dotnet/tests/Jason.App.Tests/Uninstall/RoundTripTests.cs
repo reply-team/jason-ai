@@ -283,14 +283,14 @@ public class RoundTripTests
             Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
                 .ToDictionary(path => path, Digest, StringComparer.Ordinal);
 
-        /// <summary>The deployment, from this repository where it stands, into the scratch harness root.</summary>
+        /// <summary>
+        /// The deployment, from this repository where it stands, into the scratch harness root, through this tree's own
+        /// environment: typed by a file that reaches no real environment, by the pair rule.
+        /// </summary>
         public async Task InstallSkillsAsync()
         {
             var error = new StringWriter();
-            var exit = await CliApp.RunAsync(
-                ["skills", "install", "--source", RepositoryRoot(), "--root", Harness],
-                Machine(error),
-                Ct);
+            var exit = await RoundTripDeployment.InstallSkillsAsync(Machine(error), RepositoryRoot(), Harness, Ct);
 
             Assert.True(exit == 0, $"the deployment this round trip is about did not happen: {error}");
         }

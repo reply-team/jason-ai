@@ -310,8 +310,8 @@ internal static partial class StatusChecks
             checks.Add(AgentHostsCheck(env.Harnesses?.Detect(), profiles.Profiles, profileNames, profiles.Unread));
             checks.Add(RolesLaunchableCheck(profiles.Profiles, profiles.Unread, env.Paths.UserSettingsFile, DefaultProfileOf(env), profileNames));
             checks.Add(Autostart(env));
-            checks.Add(ClaudeCodePlugin(env));
             checks.Add(Notifications(info, env.ToastSetting));
+            checks.Add(ClaudeCodePlugin(env));
             checks.Add(UiModule(info, SkillsSource.BuildVersion(env), DesktopStartOwed(env)));
             checks.Add(HarnessRoot(info));
             checks.Add(SendModes(info));
@@ -2519,8 +2519,8 @@ internal static partial class StatusChecks
     /// <summary>
     /// <c>claude_code_plugin</c>: what the last deployment left of Claude Code's plugin jason, read from Jason's own record and
     /// never from a file of Claude Code's, and with no program started. Optional: cards are one way to see what waits and
-    /// never the only one. A plugin taken off in Claude Code since the last deployment is not known here; the next deployment
-    /// finds it and says so.
+    /// never the only one. A take-off or a take-over made in Claude Code since the last deployment is not known here; the
+    /// next deployment finds it and says so.
     /// </summary>
     private static StatusCheck ClaudeCodePlugin(CliEnvironment env)
     {
@@ -2535,23 +2535,29 @@ internal static partial class StatusChecks
             return new StatusCheck(Name, false, CheckState.Unknown, unreadable.Message, Repair.ClaudeCodePlugin);
         }
 
-        switch (record?.State)
+        switch (record)
         {
             case null:
                 return new StatusCheck(Name, false, CheckState.Absent, "No deployment placed Claude Code's plugin jason for this installation.", null);
-            case CardsPlugin.CardsPluginStates.Off:
-                return new StatusCheck(Name, false, CheckState.Absent, "Claude Code's plugin jason was taken off with Claude Code's own command, and no update registers it again.", Repair.ClaudeCodePlugin);
-            case CardsPlugin.CardsPluginStates.NotFound:
+            case { Off: true }:
+                return new StatusCheck(Name, false, CheckState.Absent, record.Registered ? CardsPlugin.CardsPluginDelivery.TurnedOff : CardsPlugin.CardsPluginDelivery.NoLongerListed, Repair.ClaudeCodePlugin);
+            case { State: CardsPlugin.CardsPluginStates.NotFound, Registered: false }:
                 return new StatusCheck(Name, false, CheckState.Absent, "Claude Code's program was not found at the last deployment, so Claude Code's plugin jason is not registered.", Repair.ClaudeCodePlugin);
-            case CardsPlugin.CardsPluginStates.Refused:
+            case { State: CardsPlugin.CardsPluginStates.NotFound }:
+                return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's program was not found at the last deployment, so the registration this installation made before it, naming {record.Executable}, was not brought to this build.", Repair.ClaudeCodePlugin);
+            case { State: CardsPlugin.CardsPluginStates.Refused, Registered: true }:
+                return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's program refused the last deployment of Claude Code's plugin jason; the registration this installation made before it stands as it was, naming {record.Executable}.", Repair.ClaudeCodePlugin);
+            case { State: CardsPlugin.CardsPluginStates.Refused }:
                 return new StatusCheck(Name, false, CheckState.Failed, "Claude Code's program refused the last registration of Claude Code's plugin jason.", Repair.ClaudeCodePlugin);
+            case { Registered: false }:
+                return new StatusCheck(Name, false, CheckState.Absent, "Claude Code holds no registration of Claude Code's plugin jason that this installation made.", Repair.ClaudeCodePlugin);
         }
 
-        var executable = CardsPlugin.CardsPluginDelivery.ExecutableFor(env, null);
+        var (executable, _) = CardsPlugin.CardsPluginDelivery.ExecutableFor(env, null);
         var version = CardsPlugin.CardsPluginFolder.VersionOf(SkillsSource.BuildVersion(env));
-        if (!HarnessLocators.SamePath.Equals(record.Executable, executable) && !CardsPlugin.CardsPluginDelivery.NamesThis(env, record.Executable))
+        if ((executable is null || !HarnessLocators.SamePath.Equals(record.Executable, executable)) && !CardsPlugin.CardsPluginDelivery.NamesThis(env, record.Executable))
         {
-            return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's plugin jason names {record.Executable}; this installation runs {executable}.", Repair.ClaudeCodePlugin);
+            return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's plugin jason names {record.Executable}; this installation runs {executable ?? "from no installed file"}.", Repair.ClaudeCodePlugin);
         }
 
         if (!HarnessLocators.SamePath.Equals(System.IO.Path.GetFullPath(record.DataDir), System.IO.Path.GetFullPath(env.Paths.Root)))

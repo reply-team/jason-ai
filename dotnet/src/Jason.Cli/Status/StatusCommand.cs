@@ -90,12 +90,14 @@ public static class StatusCommand
         runtime's own start removes, and any stop through jason runtime stop; its repair is jason runtime start.
 
         The cards check reads the record a deployment left of Claude Code's plugin: Jason's own record, never a file
-        of Claude Code's, and it starts no program. Absent where no deployment placed it, where you took it off and
-        where the claude program was not found, each said as itself. It fails where the record names another
-        executable or another data directory than this installation's, or another version than this build's, and its
-        repair, 'jason skills install', is yours to run. A plugin taken off in Claude Code since the last deployment is
-        not known here: the next deployment finds it and says so. Cards are one way to see what waits and never the
-        only one, so the check never decides readiness.
+        of Claude Code's, and it starts no program. Absent where no deployment placed it, where Claude Code no longer
+        lists the plugin this installation registered or lists it turned off, and where the claude program was not
+        found before this installation ever registered it, each said as itself. It fails where the last deployment
+        was refused, or found no program after this installation had registered the plugin, and where the record
+        names another executable or another data directory than this installation's, or another version than this
+        build's; its repair, 'jason skills install', is yours to run. A take-off or a take-over made in Claude Code
+        since the last deployment is not known here: the next deployment finds it and says so. Cards are one way to
+        see what waits and never the only one, so the check never decides readiness.
 
         The roles check reads the same profiles, and Roles:DefaultExecutionProfile as the runtime would:
         JASON_Roles__DefaultExecutionProfile over the settings file, the value as written, with nothing trimmed;
