@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
+using Jason.Cli.CardsPlugin;
 using Jason.Cli.Commands;
 using Jason.Cli.Discovery;
 using Jason.Cli.Http;
@@ -66,11 +67,18 @@ public static class SkillsCommands
             update.Options.Add(option);
         }
 
-        update.SetAction(async (parse, cancellationToken) => (await UpdateAsync(
-            env,
-            new InstallOptions(null, null, parse.GetValue(root), parse.GetValue(host), parse.GetValue(pack), parse.GetValue(dryRun), parse.GetValue(force), RolesOnly: false, Feed: Feed(parse.GetValue(feed))),
-            null,
-            cancellationToken).ConfigureAwait(false)).Exit);
+        update.SetAction(async (parse, cancellationToken) =>
+        {
+            var outcome = await UpdateAsync(
+                env,
+                new InstallOptions(null, null, parse.GetValue(root), parse.GetValue(host), parse.GetValue(pack), parse.GetValue(dryRun), parse.GetValue(force), RolesOnly: false, Feed: Feed(parse.GetValue(feed))),
+                null,
+                env.Out,
+                cancellationToken).ConfigureAwait(false);
+
+            // A refusal of Claude Code's program is a problem of the typed verb, beside whatever the packs came to.
+            return outcome.Exit == ExitCodes.Success && outcome.CardsPlugin is { Refused: true } ? ExitCodes.ApiError : outcome.Exit;
+        });
 
         return update;
     }
@@ -90,13 +98,16 @@ public static class SkillsCommands
     /// <c>--feed</c> reads it, so an update from CI's feed asks nothing of the network. Null for the published feed, where
     /// the default source is read from GitHub as an install reads it.
     /// </param>
-    internal static Task<SkillsUpdateOutcome> UpdateRecordedAsync(CliEnvironment env, SkillsUpdateProgress? progress, CancellationToken cancellationToken, Uri? feed = null) =>
-        UpdateAsync(env, new InstallOptions(null, null, null, null, null, DryRun: false, Force: false, RolesOnly: false, Feed: feed?.AbsoluteUri), progress, cancellationToken);
+    /// <param name="cardsSaid">
+    /// Where the lines of Claude Code's program are printed before each runs: the verb's own output where null.
+    /// </param>
+    internal static Task<SkillsUpdateOutcome> UpdateRecordedAsync(CliEnvironment env, SkillsUpdateProgress? progress, CancellationToken cancellationToken, Uri? feed = null, TextWriter? cardsSaid = null) =>
+        UpdateAsync(env, new InstallOptions(null, null, null, null, null, DryRun: false, Force: false, RolesOnly: false, Feed: feed?.AbsoluteUri), progress, cardsSaid ?? env.Out, cancellationToken);
 
     /// <summary>A feed as <c>--feed</c> names one, parsed as <c>jason plugin install</c> parses it; null where none was named.</summary>
     private static string? Feed(string? named) => named is null ? null : UpdateCommands.Address(named).AbsoluteUri;
 
-    private static async Task<SkillsUpdateOutcome> UpdateAsync(CliEnvironment env, InstallOptions options, SkillsUpdateProgress? progress, CancellationToken cancellationToken)
+    private static async Task<SkillsUpdateOutcome> UpdateAsync(CliEnvironment env, InstallOptions options, SkillsUpdateProgress? progress, TextWriter cardsSaid, CancellationToken cancellationToken)
     {
         IReadOnlyList<HarnessRoot> harnesses;
         try
@@ -190,7 +201,16 @@ public static class SkillsCommands
             exit = exit == ExitCodes.Success ? deployed : exit;
         }
 
-        return new SkillsUpdateOutcome(exit, [.. carried], NothingRecorded: false);
+        // Claude Code's plugin, after the packs: where a record says a deployment placed it, or once where the runtime skills
+        // are recorded in Claude Code's root, and never one the person took off.
+        CardsPluginOutcome? cards = null;
+        if (PlacesCardsPlugin(options, harnesses) && (File.Exists(CardsPluginRecord.PathOf(env.Paths)) || RuntimeRecordedForClaudeCode(harnesses)))
+        {
+            cards = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Update, CardsPluginDelivery.ExecutableFor(env, null), null, options.DryRun, cardsSaid, cancellationToken).ConfigureAwait(false);
+            (cards.Refused ? env.Error : env.Out).WriteLine(cards.Line);
+        }
+
+        return new SkillsUpdateOutcome(exit, [.. carried], NothingRecorded: false, cards);
     }
 
     /// <summary>
@@ -329,8 +349,44 @@ public static class SkillsCommands
             return ExitCodes.ApiError;
         }
 
-        return (await DeployAsync(env, options, harnesses, cancellationToken).ConfigureAwait(false)).Exit;
+        var deployed = (await DeployAsync(env, options, harnesses, cancellationToken).ConfigureAwait(false)).Exit;
+
+        // Claude Code's plugin, after the skills and only where they went: a refusal of its program fails the typed verb and
+        // undoes no skill.
+        if (deployed != ExitCodes.Success || !PlacesCardsPlugin(options, harnesses))
+        {
+            return deployed;
+        }
+
+        var placed = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Typed, CardsPluginDelivery.ExecutableFor(env, null), null, options.DryRun, env.Out, cancellationToken).ConfigureAwait(false);
+        (placed.Refused ? env.Error : env.Out).WriteLine(placed.Line);
+        return placed.Refused ? ExitCodes.ApiError : ExitCodes.Success;
     }
+
+    /// <summary>
+    /// Whether a deployment places Claude Code's plugin: only where the runtime pack goes into Claude Code's own root as
+    /// detection finds it. Never with <c>--roles-only</c> or <c>--root</c>, whose registration would be the account's and not
+    /// the directory's; never with <c>--host</c> naming another host or <c>--pack</c> another pack.
+    /// </summary>
+    /// <summary>Whether a record in a root Claude Code reads names the runtime pack: where an update places the plugin once.</summary>
+    private static bool RuntimeRecordedForClaudeCode(IReadOnlyList<HarnessRoot> harnesses) =>
+        harnesses.Where(root => root.Hosts.Contains(AgentHostKind.ClaudeCode)).Any(root =>
+        {
+            try
+            {
+                return SkillsRecord.Read(root.Directory)?.Packs.Any(pack => string.Equals(pack.Pack, SkillPacks.Runtime, StringComparison.Ordinal)) == true;
+            }
+            catch (SkillsRecordUnreadable)
+            {
+                return false;
+            }
+        });
+
+    private static bool PlacesCardsPlugin(InstallOptions options, IReadOnlyList<HarnessRoot> harnesses) =>
+        options is { RolesOnly: false, Root: null }
+        && (options.Host is null || AgentHosts.Parse(options.Host) == AgentHostKind.ClaudeCode)
+        && (options.Pack is null || string.Equals(options.Pack, SkillPacks.Runtime, StringComparison.OrdinalIgnoreCase))
+        && harnesses.Any(root => root.Hosts.Contains(AgentHostKind.ClaudeCode));
 
     /// <summary>
     /// The deployment itself: into the runtime's own directory, and into exactly the harnesses it is handed —
@@ -524,7 +580,8 @@ public sealed class SkillsRefused(string message) : Exception(message);
 /// Whether no root here records a deployment at all — the verb's "nothing here was installed", which is a refusal
 /// for somebody who typed it and nothing to do for an update.
 /// </param>
-internal sealed record SkillsUpdateOutcome(int Exit, IReadOnlyList<SkillsUpdateGroup> Carried, bool NothingRecorded);
+/// <param name="CardsPlugin">What became of Claude Code's plugin, where the update reached it; null where it did not.</param>
+internal sealed record SkillsUpdateOutcome(int Exit, IReadOnlyList<SkillsUpdateGroup> Carried, bool NothingRecorded, CardsPluginOutcome? CardsPlugin = null);
 
 /// <summary>
 /// How far one run of <c>jason skills update</c> has got, kept by the verb as it goes, for a caller whose call may throw
