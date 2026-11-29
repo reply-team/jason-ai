@@ -26,6 +26,7 @@ export type JasonBlock =
 /** How a press ended, as its block is drawn after it. */
 export type JasonOutcome =
   | { readonly kind: 'decided'; readonly line: string; readonly note?: string }
+  | { readonly kind: 'gone'; readonly line: string; readonly note?: string }
   | { readonly kind: 'changed'; readonly note: string }
   | { readonly kind: 'held'; readonly note: string }
 

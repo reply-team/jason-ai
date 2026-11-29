@@ -70,6 +70,12 @@ export const decidingSurfaces: readonly string[] = ['desktop']
 
 export const isDecidingSurface = (surface: string): boolean => decidingSurfaces.includes(surface)
 
+/** What a row of this session whose call did not go through (it errored, or was refused or stopped) says. */
+export const NOT_THROUGH = 'This call did not go through, so it has no buttons: decide in words, or ask for the Needs you card again.'
+
+/** What a row says whose call this session never recorded: it was drawn in an earlier session. */
+export const EARLIER_SESSION = 'These buttons belonged to an earlier session: ask for the Needs you card again.'
+
 /** What a block says in place of its buttons on a surface that draws none. */
 export const IN_WORDS = 'Decide these in words in the conversation: no buttons are drawn here.'
 
@@ -154,7 +160,12 @@ export function saidBy(ran: RunResult): Said {
   }
   const error = record(record(body)?.['error'])
   const message = text(error?.['message'])
-  if (error !== null && message !== null) return { ok: false, code: text(error['code']), sentence: message }
+  if (error !== null && message !== null) {
+    // A refusal that names a field says why in its first detail; Desktop appends that detail, and so does the strip.
+    const details = error['details']
+    const why = Array.isArray(details) ? text(record(details[0])?.['message']) : null
+    return { ok: false, code: text(error['code']), sentence: why ? `${message} ${why}` : message }
+  }
   const line = firstLine(ran.stderr) || firstLine(ran.stdout)
   return { ok: false, code: null, sentence: line || `The command ended with exit code ${ran.exitCode}.` }
 }
@@ -250,7 +261,17 @@ export const CHANGED_SENTENCE =
 
 // --- The decided line ------------------------------------------------------------------------------------------
 
-const who = (actor: Json | undefined): string => text(record(actor ?? null)?.['id']) ?? 'someone'
+/** An actor as the runtime names it, its type first (`human:ada`), so a person is never mistaken for a role. */
+const who = (actor: Json | undefined): string => {
+  const type = text(record(actor ?? null)?.['type'])
+  const id = text(record(actor ?? null)?.['id'])
+  return type !== null && id !== null ? `${type}:${id}` : id ?? type ?? 'someone'
+}
+
+const decidedStatuses: readonly unknown[] = ['approved', 'rejected', 'answered']
+
+/** Whether an item that no longer waits was decided by someone, rather than gone for another reason. */
+const isDecided = (item: Item): boolean => decidedStatuses.includes(item['status'])
 
 /** What a block says once the item no longer waits, from the runtime's own answer: who decided it, never "you". */
 export function decidedLine(item: Item): string {
@@ -387,9 +408,18 @@ export function answerSentence(blocks: readonly Block[], gate: Gate): string {
 
 // --- One press -------------------------------------------------------------------------------------------------
 
-/** How a press ended, as the block is drawn after it: `decided` (who decided, the buttons go), `changed` (not what
- * the card showed, nothing decided, the buttons go) or `held` (nothing decided, the item still waits). */
+/**
+ * How a press ended, as the block is drawn after it: `decided` (who decided it, the buttons go), `gone` (it no longer
+ * waits for another reason, superseded say, and nobody decided it: the buttons go), `changed` (not what the card
+ * showed, nothing decided, the buttons go) or `held` (nothing decided, the item still waits).
+ */
 export type Outcome = JasonOutcome
+
+/** The outcome of a read that no longer waits: decided, with who decided it, or gone. */
+const ended = (item: Item, note?: string): Outcome => {
+  const kind = isDecided(item) ? 'decided' : 'gone'
+  return note === undefined ? { kind, line: decidedLine(item) } : { kind, line: decidedLine(item), note }
+}
 
 /**
  * What a press answers: its outcome, or `busy` when it may not start: another press of the item is under way, its
@@ -410,7 +440,8 @@ export const noPresses: Presses = { busy: {}, settled: {}, rejecting: {} }
 export const slotOf = (call: string, id: string): string => `${call} ${id}`
 
 /** An outcome after which the block draws no buttons for the item. */
-export const isFinal = (outcome: Outcome | undefined): boolean => outcome?.kind === 'decided' || outcome?.kind === 'changed'
+export const isFinal = (outcome: Outcome | undefined): boolean =>
+  outcome?.kind === 'decided' || outcome?.kind === 'gone' || outcome?.kind === 'changed'
 
 /** Whether a press may start: no command of the item is in flight, and its block has not ended for it. */
 export const isFree = (presses: Presses, id: string, slot: string): boolean =>
@@ -494,11 +525,11 @@ const unread = (said: Extract<Said, { ok: false }>): Outcome =>
  * fresh read that shows who decided the item or that it still waits.
  */
 async function after(decided: Said, reread: () => Promise<Said>): Promise<Outcome> {
-  if (decided.ok && !isWaiting(decided.item)) return { kind: 'decided', line: decidedLine(decided.item) }
+  if (decided.ok && !isWaiting(decided.item)) return ended(decided.item)
   const refusal = decided.ok ? 'The command answered, and the item still waits.' : `Refused: ${refusalSentence(decided)}`
   const fresh = await reread()
   if (!fresh.ok) return { kind: 'held', note: `${refusal} It could not be read again: ${refusalSentence(fresh)}` }
-  if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item), note: refusal }
+  if (!isWaiting(fresh.item)) return ended(fresh.item, refusal)
   return { kind: 'held', note: `${refusal} It still waits.` }
 }
 
@@ -517,7 +548,7 @@ export function pressApproval(run: Run, change: Change, { call, block, account }
     const fresh = await readApproval(run, id)
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
-    if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item) }
+    if (!isWaiting(fresh.item)) return ended(fresh.item)
     // A letter alone, as at the call: a block of anything else is never opened, and one made otherwise decides nothing.
     if (!isMessage(fresh.item['operation'])) return { kind: 'changed', note: NOT_A_LETTER }
     if ((await markOf(fresh.item)) !== block.mark || !approvalAsDrawn(block.drawn, fresh.item)) {
@@ -543,7 +574,7 @@ export function pressDecision(run: Run, change: Change, { call, block, account }
     const fresh = await readDecision(run, id)
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
-    if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item) }
+    if (!isWaiting(fresh.item)) return ended(fresh.item)
     if ((await markOf(fresh.item)) !== block.mark || !decisionAsDrawn(block.drawn, fresh.item)) {
       return { kind: 'changed', note: CHANGED_SENTENCE }
     }

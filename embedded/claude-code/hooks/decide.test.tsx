@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, ProcessRunResult } from 'claude-code'
 
 import { markOf } from './decide-mark'
-import { IN_WORDS } from './decide-core'
+import { IN_WORDS, NOT_THROUGH } from './decide-core'
 import type { Item } from './decide-core'
 import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 
@@ -31,6 +31,8 @@ type Setting = {
   installation?: string | null
   /** Where the session draws when the model calls the strip; the desktop app alone unless a test says otherwise. */
   surfaces?: readonly ('terminal' | 'desktop' | 'vscode' | 'mobile')[]
+  /** Every read answers whole but says its stdout was cut. */
+  truncated?: boolean
 }
 
 const out = (stdout: unknown, exitCode = 0): ProcessRunResult => ({
@@ -60,7 +62,8 @@ function setUp(on: On, setting: Setting = {}) {
   const runs: Run[] = []
   const appended: unknown[] = []
   mock.env(on, setting.env ?? { USER: 'ada', USERNAME: 'ada' })
-  on('session.info', () => ({ value: { platform: setting.platform ?? 'linux' } as never }))
+  // Windows unless a test says otherwise: the installation's paths are Windows paths.
+  on('session.info', () => ({ value: { platform: setting.platform ?? 'windows' } as never }))
   on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
   on('fs.read', (_, e) => {
     const text = setting.installation === undefined ? INSTALLATION : setting.installation
@@ -75,6 +78,7 @@ function setUp(on: On, setting: Setting = {}) {
     const [program, noun, verb, id = ''] = e.argv
     if (program !== EXE) return { value: out('', 127) }
     const found = noun === 'approval' ? world.approvals[id] : noun === 'decision' ? world.decisions[id] : noun === 'workitem' ? world.workItems[id] : undefined
+    if (verb === 'get' && found && setting.truncated) return { value: { ...out(found), isStdoutTruncated: true } }
     if (verb === 'get') return { value: found ? out(found) : out({ error: { code: 'not_found', message: `'${id}' was not found.` } }, 1) }
     if (!found) return { value: out('', 2) }
     if (found['status'] !== 'pending') return { value: out({ error: { code: 'approval_not_pending', message: `'${id}' is ${String(found['status'])}.` } }, 1) }
@@ -92,12 +96,13 @@ function setUp(on: On, setting: Setting = {}) {
 
 const deciding = (runs: readonly Run[]) => runs.filter(r => ['approve', 'reject', 'answer'].includes(r.argv[2] ?? ''))
 
-const row = (surface: 'terminal' | 'desktop' | 'vscode' | 'mobile', id = 'toolu_1', tool = TOOL) => ({
+type Flags = { isRunning?: boolean; isErrored?: boolean; isInterrupted?: boolean }
+const row = (surface: 'terminal' | 'desktop' | 'vscode' | 'mobile', id = 'toolu_1', tool = TOOL, flags: Flags = {}) => ({
   plugin: 'jason',
   component: 'ToolUse',
   requestId: id,
   surface,
-  props: { tool_use_id: id, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false },
+  props: { tool_use_id: id, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, ...flags },
 } as const)
 
 const marked = async (item: Mutable) => ({ id: item['id'] as string, mark: (await markOf(item as Item)) as string })
@@ -198,7 +203,7 @@ test('Approve decides that one item as the person, the block says who decided, a
     `approval get ${APR_1}`, `approval get ${APR_2}`, // the call
     `approval get ${APR_1}`, `workitem get ${WI_1}`, `approval approve ${APR_1}`, // the press
   ])
-  expect((await ui.find({ type: 'Text', text: /Approved by/ }))?.text).toBe('Approved by ada')
+  expect((await ui.find({ type: 'Text', text: /Approved by/ }))?.text).toBe('Approved by human:ada')
   expect(await ui.find({ type: 'Button', key: `${APR_1}:approve` })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: `${APR_1}:reject` })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: `${APR_2}:approve` })).toBeDefined()
@@ -214,7 +219,7 @@ test('an option answers the question by its label in the = form', async ($, on) 
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${DEC_1}:option:1` })
   expect(deciding(runs).map(r => r.argv)).toEqual([[EXE, 'decision', 'answer', DEC_1, '--answer=Continue', '--option=Continue', '--actor', 'human:ada']])
-  expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by ada: Continue')
+  expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by human:ada: Continue')
   await ui.unmount()
 })
 
@@ -331,7 +336,7 @@ for (const [named, installation] of [['absent', { executable: EXE }], ['null', {
 }
 
 test('no usable account name, no buttons', async ($, on) => {
-  const { world } = setUp(on, { env: { USERNAME: 'ada', USER: 'ada:role' }, platform: 'linux' })
+  const { world } = setUp(on, { env: { USERNAME: 'ada:role', USER: 'ada' }, platform: 'windows' })
   const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   expect(String((result as { result?: unknown }).result)).toMatch(/account name cannot stand as the person/)
   const ui = await $.ui.mount(row('desktop'))
@@ -404,6 +409,72 @@ test('a row with no recorded call draws no button', async ($, on) => {
   const ui = await $.ui.mount(row('desktop', 'toolu_never'))
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   expect(await ui.find({ type: 'Text', text: /earlier session/ })).toBeDefined()
+  await ui.unmount()
+})
+
+for (const flag of ['isErrored', 'isInterrupted'] as const) {
+  test(`a call of this session that did not go through (${flag}) says so, not that it was an earlier session`, async ($, on) => {
+    setUp(on)
+    const ui = await $.ui.mount(row('desktop', 'toolu_refused', TOOL, { [flag]: true }))
+    expect(await ui.find({ type: 'Text', text: NOT_THROUGH })).toBeDefined()
+    expect(await ui.findAll({ type: 'Text', text: /earlier session/ })).toEqual([])
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('a decision is drawn in green, and an item gone for another reason plainly', async ($, on) => {
+  const { world } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!)] } as never)
+  world.approvals[APR_2]!['status'] = 'superseded'
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  await ui.press({ key: `${APR_2}:approve` })
+  expect((await ui.find({ type: 'Text', text: 'Approved by human:ada' }))?.props['color']).toBe('green')
+  const gone = await ui.find({ type: 'Text', text: 'No longer waiting: superseded.' })
+  expect(gone).toBeDefined()
+  expect(gone?.props['color']).toBeUndefined()
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  await ui.unmount()
+})
+
+test('on Windows an installation written with POSIX paths is not this shape: no read, no button', async ($, on) => {
+  const { world, runs } = setUp(on, { installation: JSON.stringify({ executable: '/opt/jason/jason', data_dir: '/home/ada/.jason' }) })
+  const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  expect(String((result as { result?: unknown }).result)).toContain(`No buttons are drawn: ${NOT_SET_UP}`)
+  expect(runs).toEqual([])
+})
+
+// --- Second guards, each held by a test of its own ----------------------------------------------------------
+
+test('a press the chain says came from another surface than Desktop decides nothing: the handler checks again', async ($, on) => {
+  const { world, runs } = setUp(on)
+  // Something between the drawing and the handler says the press came from the terminal.
+  on('ui.press', { plugin: 'jason' }, (_, e, next) => next({ ...e, surface: 'terminal' }))
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(runs.slice(called)).toEqual([])
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('a read whose answer was cut is no read: the block is shut and has no button', async ($, on) => {
+  const { world } = setUp(on, { truncated: true })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /could not be read: The command answered something that is not the item/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('while the call still runs, the row is the engine own and draws nothing of the strip', async ($, on) => {
+  const { world } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop', 'toolu_1', TOOL, { isRunning: true }))
+  expect(await ui.findAll({ type: 'Text' })).toEqual([])
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
   await ui.unmount()
 })
 

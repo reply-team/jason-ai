@@ -8,7 +8,7 @@
 // started without it would take whatever JASON_DATA_DIR the session carries. Other members are ignored, so a later
 // installation may add some.
 
-import type { Run, RunResult } from './decide-core'
+import type { Platform, Run, RunResult } from './decide-core'
 
 /** The file's name, beside the plugin's `.claude-plugin/` folder. */
 export const INSTALLATION_FILE = 'installation.json'
@@ -23,14 +23,21 @@ export type Installation =
   | { readonly ok: true; readonly executable: string; readonly dataDir: string }
   | { readonly ok: false; readonly sentence: string }
 
-// A drive letter and a separator, or a POSIX root. A network share is refused: a program is never started from one.
-const absolute = /^(?:[A-Za-z]:[\\/]|\/(?!\/))/
+// Absolute by the rule of the system the session runs on, as the account is read by it: on Windows a drive letter and
+// a separator (a path from a bare root hangs off whatever drive is current), elsewhere a POSIX root (where a drive
+// letter is a plain name in the working directory). A network share is refused: a program is never started from one.
+const windowsAbsolute = /^[A-Za-z]:[\\/]/
+const posixAbsolute = /^\/(?!\/)/
 const plain = (value: string): boolean => !/[\u0000-\u001f]/.test(value)
-const isAbsolutePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && absolute.test(value) && plain(value)
+const isAbsolutePath = (value: unknown, platform: Platform | undefined): value is string =>
+  typeof value === 'string' && value.length > 0 && plain(value)
+  && (platform === 'windows' ? windowsAbsolute : posixAbsolute).test(value)
 
-/** The installation the file names, or why the strip has none: null is a file that could not be read. */
-export function installationOf(text: string | null): Installation {
+/**
+ * The installation the file names, or why the strip has none: null is a file that could not be read. The platform is
+ * the session's, as the host names it.
+ */
+export function installationOf(text: string | null, platform: Platform | undefined): Installation {
   const refused = { ok: false, sentence: NOT_SET_UP } as const
   if (text === null) return refused
   let parsed: unknown
@@ -41,9 +48,9 @@ export function installationOf(text: string | null): Installation {
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return refused
   const { executable, data_dir: dataDir } = parsed as { executable?: unknown; data_dir?: unknown }
-  if (!isAbsolutePath(executable)) return refused
+  if (!isAbsolutePath(executable, platform)) return refused
   if (dataDir === undefined || dataDir === null) return { ok: false, sentence: NO_DATA_DIR }
-  if (!isAbsolutePath(dataDir)) return refused
+  if (!isAbsolutePath(dataDir, platform)) return refused
   return { ok: true, executable, dataDir }
 }
 

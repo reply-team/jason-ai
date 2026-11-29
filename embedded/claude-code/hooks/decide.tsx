@@ -3,8 +3,9 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonDecideCall } from '../types'
 import {
-  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, IN_WORDS, isDecidingSurface, isFinal, isItemId,
-  isLaunchedRun, noPresses, NOT_AN_ID, pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, slotOf,
+  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, EARLIER_SESSION, IN_WORDS, isDecidingSurface,
+  isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision, REJECT_QUESTION,
+  rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -84,7 +85,7 @@ export const registerDecide = (on: On): void => {
     const [{ platform }, surfaces] = await Promise.all([$.session.info(), $.session.surfaces()])
     const account = accountOf(platform as Platform | undefined, env)
     const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
-    const installation = installationOf(text)
+    const installation = installationOf(text, platform as Platform | undefined)
     const blocks: Block[] = []
     for (const item of asked) {
       // The id's shape first, whatever else stands in the way: words the model passed are never drawn as a name.
@@ -110,10 +111,13 @@ export const registerDecide = (on: On): void => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const call = await read($, memberOf(calls, e))
     if (call === null) {
+      // No call is recorded for the row: one of this session that errored, was refused or stopped says so; any other
+      // is a row of an earlier session, whose state this session never held.
+      const why = e.props.isErrored || e.props.isInterrupted ? NOT_THROUGH : EARLIER_SESSION
       return (
         <Box flexDirection="column">
           {row}
-          <Text dimColor>These buttons belonged to an earlier session: ask for the Needs you card again.</Text>
+          <Text dimColor>{why}</Text>
         </Box>
       )
     }
@@ -186,6 +190,7 @@ export const registerDecide = (on: On): void => {
         <Box key={`block:${place}`} flexDirection="column">
           <Text bold>{block.line}</Text>
           {outcome?.kind === 'decided' ? <Text color="green">{outcome.line}</Text> : null}
+          {outcome?.kind === 'gone' ? <Text>{outcome.line}</Text> : null}
           {outcome !== undefined && 'note' in outcome && outcome.note !== undefined ? <Text dimColor>{outcome.note}</Text> : null}
           {isFinal(outcome) ? null : buttons(block)}
         </Box>
