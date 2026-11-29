@@ -36,8 +36,8 @@ a look before 0.52.0.
   you: the approvals and questions waiting for you, with one opened whole, a letter with its sender, recipient, channel,
   thread, subject, body and the reviewers' doubts, or a question with its options. Start: the agent's proposal for a
   first campaign, which provider each channel sends through, the accounts Jason can send from, and what is on record.
-  Each card can move into the pane beside the chat for more room. A letter taller than the conversation shows scrolls,
-  says so above it and ends with "End of the letter."; Expand shows it whole.
+  Each card can move into the pane beside the chat for more room. A letter taller than the conversation shows scrolls
+  inside the card and ends with "End of the letter."; Expand shows it whole.
 - **Where they are drawn.** In the Code tab of the Claude desktop app. Claude Code in a terminal draws no card: the same
   tools answer there in a sentence, and the agent goes on in text, as Jason's skills teach. No other agent host has
   cards, and Jason Desktop's own chat keeps the cards it has.
