@@ -612,16 +612,16 @@ irm https://get.jasonharness.ai/releases/latest/download/install.ps1 | iex
 
 Each script works out the platform and verifies the download's SHA-256 before it places anything. On macOS and
 Windows it installs Jason Desktop, its signature checked too, opens nothing, and has the `jason` the application
-carries put `jason` in the terminal, give Claude Code and Codex Jason's skills where each is found, retire an older command-line
-install and deploy the role skills; it ends non-zero, saying which act failed, when `jason` is not in the terminal,
+carries put `jason` in the terminal, give Claude Code and Codex Jason's skills where each is found, register Claude
+Code's plugin jason where Claude Code is found, retire an older command-line install and deploy the role skills; it ends non-zero, saying which act failed, when `jason` is not in the terminal,
 and its last line is the full path of `jason`, which a shell already open, yours included, calls it by. On Linux it
 does the same with the deb, where there is apt, or the AppImage: the deb asks for an administrator's password once, by
 `sudo` in a terminal and otherwise by the desktop's own dialog, and the line refuses where you run it confined to its
 sandbox, which cannot install software, saying to run it in the person's own terminal or outside its sandbox; nothing else needs
 administrator rights. A person who installs Jason Desktop on macOS or Windows by hand, from its
 disk image or its installer, gets the same: the application's first start of each version runs the `jason install` it
-carries, which puts `jason` in the terminal and gives Claude Code and Codex Jason's skills, and its Command Line item
-says what that placed; so does the deb or the AppImage on Linux. Any other agent host gets Jason's skills with
+carries, which puts `jason` in the terminal, gives Claude Code and Codex Jason's skills and, once the data directory
+holds an installation, registers Claude Code's plugin jason, and its Command Line item says what that placed; so does the deb or the AppImage on Linux. Any other agent host gets Jason's skills with
 `jason skills install --host <host>`, an act the install page marks "Ask first" unless it is the host of the agent the install prompt's
 three lines were given to.
 

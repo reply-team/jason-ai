@@ -638,5 +638,10 @@ public partial class InteractiveSkillTests
         Assert.Contains("`jason uninstall` takes it off where its registration names this installation", skill, StringComparison.Ordinal);
         Assert.Contains("`jason status` names its state in the optional check `claude_code_plugin`", skill, StringComparison.Ordinal);
         Assert.Contains("`claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`", skill, StringComparison.Ordinal);
+
+        // What an install places includes it: the scripts' `jason install --roles` registers it where Claude Code is found,
+        // and the application's first start, a `jason install` with no flags, once the data directory holds an installation.
+        Assert.Contains("give Claude Code and Codex Jason's skills where each is found, register Claude Code's plugin jason where Claude Code is found, retire an older command-line install and deploy the role skills;", skill, StringComparison.Ordinal);
+        Assert.Contains("which puts `jason` in the terminal, gives Claude Code and Codex Jason's skills and, once the data directory holds an installation, registers Claude Code's plugin jason, and its Command Line item says what that placed;", skill, StringComparison.Ordinal);
     }
 }
