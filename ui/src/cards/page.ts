@@ -82,11 +82,11 @@ function tileView(tile: TodayTile): Html {
 
 function waiting(facts: TodayFacts, now: number, canSend: boolean): Html | null {
     const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now);
-    return waitingList(shown, rest, canSend);
+    return waitingList(shown, rest, canSend, true);
 }
 
 /** "Waiting for your decision": the rows as Desktop's needs card lists them, each opened by asking for it. */
-function waitingList(shown: readonly WaitingLine[], rest: number, canSend: boolean): Html | null {
+function waitingList(shown: readonly WaitingLine[], rest: number, canSend: boolean, more: boolean): Html | null {
     if (shown.length === 0 && rest === 0) return null;
     return html`<div class="card-lab">Waiting for your decision</div>
         <ul class="card-rows card-needs" aria-label="Waiting for your decision">
@@ -110,7 +110,7 @@ function waitingList(shown: readonly WaitingLine[], rest: number, canSend: boole
                     </li>`,
             )}
         </ul>
-        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
+        ${rest > 0 && canSend && more ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
 }
 
 function today(facts: TodayFacts, view: View): Html {
@@ -176,7 +176,7 @@ function agent(facts: AgentFacts, view: View): Html {
         ${
             report.needs === null
                 ? null
-                : html`<ul class="card-rows card-needs" aria-label="Waiting for your decision">
+                : html`<ul class="card-rows card-needs jcards-waits">
                       <li class="card-item">
                           <span class="card-name">${report.needs}</span>
                           ${
@@ -193,7 +193,10 @@ function agent(facts: AgentFacts, view: View): Html {
                       </li>
                   </ul>`
         }
-        ${view.wide ? waitingList(report.rows, report.rest, view.canSend) : null}`;
+        ${
+            // Review asks for this agent's items already; Today's More would ask for every agent's.
+            view.wide ? waitingList(report.rows, report.rest, view.canSend, false) : null
+        }`;
 }
 
 /** A refusal, as Desktop's cards say one: the runtime's code, then its words. */

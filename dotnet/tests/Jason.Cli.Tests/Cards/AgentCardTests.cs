@@ -88,6 +88,29 @@ public sealed class AgentCardTests
         });
         Assert.Equal("2026-09-17T00:00:00.000Z", runtime.Bodies("campaign.activity")[0]["since"]!.GetValue<string>());
         Assert.All(runtime.Bodies("approval.list"), body => Assert.Equal("cmp_1", body["campaign_id"]!.GetValue<string>()));
+
+        // As the status card and the Results tab ask: people of archived campaigns left out of the counts of people, and
+        // the replies judged over the same window with no such flag.
+        Assert.True(runtime.Bodies("campaign.summary")[0]["exclude_archived_contacts"]!.GetValue<bool>());
+        Assert.True(runtime.Bodies("campaign.activity")[0]["exclude_archived_contacts"]!.GetValue<bool>());
+        var judged = Assert.Single(runtime.Bodies("reply.count"));
+        Assert.Equal("2026-09-17T00:00:00.000Z", judged["since"]!.GetValue<string>());
+        Assert.Equal("2026-10-16T09:00:00.000Z", judged["until"]!.GetValue<string>());
+        Assert.Null(judged["exclude_archived_contacts"]);
+    }
+
+    /// <summary>A zone with summer time: the 30 days start at the zone's own midnight, and the series is cut in that zone.</summary>
+    [Fact]
+    public async Task The_30_days_are_counted_in_the_machines_zone()
+    {
+        using var runtime = new CardsRuntime(zone: TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles"), now: "2026-11-05T12:00:00Z");
+
+        var card = (await runtime.TranscriptAsync(Agent))[0]["result"]!["structuredContent"]!;
+
+        // 29 days before 5 November is 7 October, on summer time: its midnight is 07:00 UTC.
+        Assert.Equal("2026-10-07T07:00:00.000Z", card["last_30_days"]!["since"]!.GetValue<string>());
+        Assert.Equal("America/Los_Angeles", card["zone"]!.GetValue<string>());
+        Assert.All(runtime.Bodies("campaign.activity_by_period"), body => Assert.Equal("America/Los_Angeles", body["zone"]!.GetValue<string>()));
     }
 
     /// <summary>A read that failed leaves its part null: the card draws a dash there and keeps the rest.</summary>

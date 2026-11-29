@@ -83,7 +83,22 @@ describe('the Agent report', () => {
         expect(report.month[1]!.series?.[12]).toBe(1);
         expect(report.month[2]!.series).toBeNull();
         expect(report.rate).toBe('13.6% reply rate');
-        expect(report.bounce).toBe('Bounce rate 4.5% · 1 bounced');
+        // The count is drawn under Bounced already: the line carries the rate alone.
+        expect(report.bounce).toBe('Bounce rate 4.5%');
+    });
+
+    it('says bounces with no rate in the Dashboard words', () => {
+        const report = agentReport(facts({ month: { contacted: 0, replied: 0, bounced: 2, optedOut: 0 } }), now);
+        expect(report.bounce).toBe('Bounce rate: no rate for this period');
+        expect(report.rate).toBeNull();
+        expect(
+            agentReport(facts({ month: { contacted: 0, replied: 0, bounced: 0, optedOut: 0 } }), now).bounce,
+        ).toBeNull();
+    });
+
+    it('draws a status named like an object member as the runtime gave it, gray', () => {
+        const report = agentReport(facts({ campaign: { id: 'cmp_1', name: 'X', status: 'constructor' } }), now);
+        expect(report.pill).toEqual({ state: 'constructor', tone: 'gray' });
     });
 
     it('draws a dash for a count that was not read, never a zero', () => {

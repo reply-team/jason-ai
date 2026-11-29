@@ -82,7 +82,8 @@ describe('the Agent report card', () => {
         expect(page).toContain('data-count="contacted"');
         expect(page).toContain('Meetings booked');
         expect(page).toContain('27.3% reply rate');
-        expect(page).toContain('Bounce rate 18.2% · 2 bounced');
+        expect(page).toContain('Bounce rate 18.2%');
+        expect(page).not.toContain('2 bounced');
         expect(page).toContain('How messages go');
     });
 
@@ -108,6 +109,23 @@ describe('the Agent report card', () => {
         });
         expect(view({ answer: none })).toContain('Nothing waits for you.');
         expect(view({ answer: none })).not.toContain('cards.review');
+    });
+
+    it('in the pane, asks for more of this agent items by Review alone, never for every agent', () => {
+        const many = agent({
+            waiting: {
+                rows: [{ kind: 'question', id: 'dec_1', title: 'Go?', campaign: { id: 'cmp_1', name: 'Q1 meta' } }],
+                not_shown: 4,
+                approvals: 0,
+                questions: 5,
+            },
+        });
+        const wide = view({ answer: many, wide: true });
+        expect(wide).toContain('data-action="cards.review"');
+        expect(wide).not.toContain('cards.more');
+        // One list called Waiting for your decision, and no row names the agent the card is about.
+        expect(wide.match(/aria-label="Waiting for your decision"/g)).toHaveLength(1);
+        expect(wide).not.toContain('Q1 meta');
     });
 
     it('lists what waits, escaped, only in the pane', () => {

@@ -72,15 +72,18 @@ export function agentReport(facts: AgentFacts, now: number): AgentReport {
     ];
     const rate = month === null ? null : rateOf(month.replied, month.contacted);
     const tile = month === null ? null : bounceTile(month);
+    // The rate alone: the count is drawn already, under Desktop's word. Bounces with no rate say so in the Dashboard's words.
     const bounce =
-        tile === null || (tile.value === null && tile.sub === null)
+        tile === null
             ? null
-            : [tile.value === null ? null : `${tile.label} ${tile.value}`, tile.sub]
-                  .filter((part): part is string => part !== null)
-                  .join(' · ');
+            : tile.value !== null
+              ? `${tile.label} ${tile.value}`
+              : tile.none !== undefined
+                ? `${tile.label}: ${tile.none}`
+                : null;
     const needs = facts.needs;
     const waiting = needs === null ? 0 : needs.approvals + needs.questions;
-    const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now);
+    const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now, false);
     return {
         pill: facts.campaign.status === null ? null : statusPill(facts.campaign.status),
         sentence: facts.campaign.status === null ? null : statusSentence(facts.campaign.status),
