@@ -25,7 +25,8 @@ const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPress
 
 const DESCRIPTION = [
   'Call this right after show_needs drew the Needs you card, with the items that card showed and the mark it gave',
-  'each one, so the person\'s own Approve, Reject and option buttons stand right under the card.',
+  'each one. In Claude Code\'s desktop app the person\'s own Approve, Reject and option buttons then stand right under',
+  'the card, for a letter or a question; anywhere else, and for any other approval, the person decides in words.',
   'It decides nothing and is read-only: only the person\'s press decides, and you are never told of a press;',
   'read the items again later to learn what was decided. An item passed without its mark, or whose text changed',
   'since the card, gets no button. Do not call it for items the card did not show.',
@@ -134,8 +135,10 @@ export const registerDecide = (on: On): void => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
         const slot = slotOf(e.requestId, block.id)
         // The first Reject and Cancel run nothing: they only move the block to Desktop's question and back.
-        if (act === 'ask') return void (await change(now => askedToReject(now, block.id, slot)))
-        if (act === 'cancel') return void (await change(now => rejectCancelled(now, slot)))
+        if (act === 'ask' || act === 'cancel') {
+          await change(now => act === 'ask' ? askedToReject(now, block.id, slot) : rejectCancelled(now, slot))
+          return
+        }
         const run = runnerFor({ ok: true, ...call.installation }, processRun($))
         const one = { call: e.requestId, block, account: call.account }
         if (act === 'approve' || act === 'reject') await pressApproval(run, change, one, act)

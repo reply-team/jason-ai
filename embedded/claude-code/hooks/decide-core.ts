@@ -400,9 +400,10 @@ export function answerSentence(blocks: readonly Block[], gate: Gate): string {
   if (gate.account === null) return `No buttons are drawn: this session's account name cannot stand as the person. ${words} ${never}`
   if (!gate.desktop) return `No buttons are drawn: this session is not open in Claude Code's desktop app. ${words} ${never}`
   const open = blocks.filter(block => block.kind === 'open').length
-  if (open === 0) return `None of these has a button: each was decided, changed since the card or not shown whole; call show_needs again for what waits. ${never}`
+  const why = 'decided, changed since the card, not shown whole, or decided in Jason Desktop or in words'
+  if (open === 0) return `None of these has a button (${why}); call show_needs again for what waits. ${never}`
   const rest = blocks.length - open
-  const shut = rest === 0 ? '' : ` ${rest} of them ha${rest === 1 ? 's' : 've'} none (decided, changed since the card or not shown whole).`
+  const shut = rest === 0 ? '' : ` ${rest} of them ha${rest === 1 ? 's' : 've'} none (${why}).`
   return `The person's buttons for ${open === 1 ? 'this item are' : `${open} items are`} under this call, in Claude Code's desktop app.${shut} ${never}`
 }
 
