@@ -3,6 +3,7 @@
 // rest. Both are drawn only where the host takes a message. Markup only from the console's tag.
 import { act } from '../console/actions';
 import { html, type Html } from '../console/html';
+import { isId } from './press';
 import type { WaitingLine } from './today-model';
 
 export function rowsView(
@@ -22,7 +23,8 @@ export function rowsView(
                         ${row.question === null ? null : html`<span class="card-question">${row.question}</span>`}
                         ${row.meta.length === 0 ? null : html`<span class="meta card-meta">${row.meta.join(' · ')}</span>`}
                         ${
-                            canSend
+                            // Open asks for an item by its id: only an id of the runtime's shape makes a sentence.
+                            canSend && isId(row.kind, row.id)
                                 ? html`<button
                                       class="btn sm card-open"
                                       type="button"
@@ -35,5 +37,16 @@ export function rowsView(
                     </li>`,
             )}
         </ul>
-        ${rest > 0 && canSend && more ? html`<button class="card-more" type="button" ${campaign === null ? act('cards.more') : act('cards.more', campaign.id, campaign.name)}>More in Needs you</button>` : null}`;
+        ${
+            // On a card of one agent, More asks for that agent by its id alone: its name never reaches the composer.
+            rest > 0 && canSend && more && (campaign === null || isId('campaign', campaign.id))
+                ? html`<button
+                      class="card-more"
+                      type="button"
+                      ${campaign === null ? act('cards.more') : act('cards.more', campaign.id)}
+                  >
+                      More in Needs you
+                  </button>`
+                : null
+        }`;
 }

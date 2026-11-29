@@ -15,7 +15,7 @@ const withCode = (fact: string): Html[] =>
     fact.split('`').map((part, at) => (at % 2 === 1 ? html`<code>${part}</code>` : html`${part}`));
 
 function letterView(opened: OpenedApproval, view: View): Html {
-    const words = openedLetter(opened, view.now, view.zone, view.wide);
+    const words = openedLetter(opened, view.now, view.zone, view.wide, view.tall === true);
     const doubts = words.doubts;
     const text = words.lines.length > 0 || words.subject !== null || words.body !== null || words.intent !== null;
     return html`<div
@@ -55,7 +55,12 @@ function letterView(opened: OpenedApproval, view: View): Html {
                       )}
                       ${words.subjectNotSent ? html`<div class="meta waiting-not-sent">${t('follows.subject.not_sent')}</div>` : null}
                       ${words.subject === null ? null : html`<div class="ask-s">${words.subject}</div>`}
-                      ${words.body === null ? null : html`<div class="said waiting-body jcards-body">${words.body}</div>`}
+                      ${
+                          words.body === null
+                              ? null
+                              : html`<div class="said waiting-body jcards-body">${words.body}</div>
+                                    <div class="meta jcards-end">End of the letter.</div>`
+                      }
                       ${words.intent === null ? null : html`<div class="waiting-intent">${words.intent}</div>`}
                   </div>`
                 : null
@@ -72,7 +77,7 @@ function letterView(opened: OpenedApproval, view: View): Html {
 }
 
 function questionView(opened: OpenedQuestion, view: View): Html {
-    const words = openedQuestion(opened, view.now, view.wide);
+    const words = openedQuestion(opened, view.now, view.wide, view.tall === true);
     return html`<div class="ask q waiting-card jcards-item" data-id="${opened.id}" role="group" aria-label="Question">
         <div class="ask-h">
             <span class="b violet">Question</span>

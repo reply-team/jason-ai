@@ -77,6 +77,8 @@ export interface StartSaid {
     retryable: boolean | null;
     /** The failure's class, where the operation's own contract declares its code: transient, permanent, validation, ambiguous or blocked. */
     class: string | null;
+    /** What the class means, in the server's own words: what a plugin's read carries in its words' place. */
+    meaning: string | null;
 }
 
 /** A plugin as the Start card names it: its id, the name its manifest gives (null for none), its state. */
@@ -507,6 +509,7 @@ function saidOf(value: unknown): StartSaid | null {
               message: text(said['message']),
               retryable: flag(said['retryable']),
               class: text(said['class']),
+              meaning: text(said['meaning']),
           };
 }
 

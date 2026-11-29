@@ -88,7 +88,8 @@ public sealed class ServerWordsTests
         var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
 
         var said = card["accounts"]![0]!["said"]!.AsObject();
-        Assert.Equal(["code", "retryable", "class"], said.Select(pair => pair.Key));
+        Assert.Equal(["code", "retryable", "class", "meaning"], said.Select(pair => pair.Key));
+        Assert.Equal("asking again later may work", said["meaning"]!.GetValue<string>());
         Assert.DoesNotContain("SENTINEL", card.ToJsonString(), StringComparison.Ordinal);
     }
 

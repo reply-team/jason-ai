@@ -22,7 +22,7 @@ const sendingEmail = (over: Record<string, unknown> = {}) => ({
 describe('the Start card read from its answer', () => {
     it("reads the plan, the channels, where each sends and each channel's accounts", () => {
         const start = startOf({
-            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             plan: { who: 'Heads of sales', offer: 'A pilot', written_as: 'Ada', channels: 'Email' },
             channels: ['email'],
             sending: [sendingEmail()],
@@ -45,7 +45,11 @@ describe('the Start card read from its answer', () => {
                 },
             ],
         });
-        expect(start.campaign).toEqual({ id: 'cmp_1', name: 'Spring launch', status: 'draft' });
+        expect(start.campaign).toEqual({
+            id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            name: 'Spring launch',
+            status: 'draft',
+        });
         expect(start.plan.writtenAs).toBe('Ada');
         expect(start.sending[0]?.plugin?.name).toBe('Reply');
         expect(start.accounts?.[0]?.items[0]?.vendorStatus).toBe('connected');
@@ -81,7 +85,12 @@ describe('the words of the Start card', () => {
         expect(
             sendingView(
                 startOf({
-                    campaign: { id: 'cmp_1', name: 'Spring launch', status: 'active', said: null },
+                    campaign: {
+                        id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        name: 'Spring launch',
+                        status: 'active',
+                        said: null,
+                    },
                     sending: [sendingEmail({ plugin: acme }), sendingEmail({ channel: 'linkedin', plugin: acme })],
                 }),
             ).through,
@@ -89,7 +98,7 @@ describe('the words of the Start card', () => {
     });
 
     it("the sending lines: Desktop's words, and the problems the claim would name", () => {
-        const campaign = { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null };
+        const campaign = { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null };
         const connected = { provider: { connected: true, name: 'Reply' }, account: true, draft: true };
         // What is left before Go names the provider already: Sending does not name it again.
         expect(sendingView(startOf({ campaign, ready: connected, sending: [sendingEmail()] }))).toEqual({
@@ -147,7 +156,7 @@ describe('the words of the Start card', () => {
 
     it('says there are more accounts than it lists where the provider holds more, as Desktop counts with a plus', () => {
         const start = startOf({
-            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             sending: [sendingEmail()],
             accounts: [
                 {
@@ -164,7 +173,7 @@ describe('the words of the Start card', () => {
 
     it("the accounts: Jason's four status words, active alone in the ready tone, the provider's word only off active", () => {
         const start = startOf({
-            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             sending: [sendingEmail()],
             accounts: [
                 {
@@ -193,7 +202,7 @@ describe('the words of the Start card', () => {
 
     it('no account and a channel not included: each its own line, never a failure', () => {
         const start = startOf({
-            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             sending: [sendingEmail(), sendingEmail({ channel: 'linkedin' })],
             accounts: [
                 { channel: 'email', state: 'listed', items: [], has_more: false, said: null },
@@ -210,7 +219,7 @@ describe('the words of the Start card', () => {
 
     it('failures that differ are each drawn, in the runtime sentence and code alone', () => {
         const failed = startOf({
-            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             accounts: [
                 {
                     channel: 'email',
@@ -238,7 +247,16 @@ describe('the words of the Start card', () => {
 
     it("on record now: the draft's status in Desktop's sentence, or that no agent is created yet", () => {
         expect(
-            recordLines(startOf({ campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null } })),
+            recordLines(
+                startOf({
+                    campaign: {
+                        id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        name: 'Spring launch',
+                        status: 'draft',
+                        said: null,
+                    },
+                }),
+            ),
         ).toEqual(['It is a draft: none of its work starts until it is started.']);
         expect(recordLines(startOf({}))).toEqual(['No agent is created yet.']);
     });

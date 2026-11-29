@@ -12,7 +12,9 @@ body,
 }
 html,
 body {
-    overflow: hidden;
+    /* Where the host gives less height than the card needs, the page scrolls: no line of a letter is ever unreachable. */
+    overflow-x: hidden;
+    overflow-y: auto;
     background: transparent;
 }
 :root[data-mode='fullscreen'],

@@ -38,7 +38,7 @@ const answerOf = (over: Record<string, unknown>) =>
         card: 'start',
         summary: 'Start.',
         as_of: '2026-11-29T09:41:00Z',
-        campaign: { id: 'cmp_1', name: 'Payments ops heads', status: 'draft', said: null },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Payments ops heads', status: 'draft', said: null },
         plan,
         channels: ['email', 'linkedin'],
         send_modes: everyMessage,
@@ -147,9 +147,15 @@ describe('2. what is left before Go', () => {
 });
 
 describe('3. Go only where it is true', () => {
-    it('a draft that can start: Go names the agent', () => {
-        expect(goOf(startOf({}))).toEqual({ sentence: 'Go: start Payments ops heads.', missing: null });
-        expect(page({})).toContain('data-action="cards.go"');
+    it('a draft that can start: Go names the agent by its id alone, never its name', () => {
+        expect(goOf(startOf({}))).toEqual({
+            sentence: 'Go: start the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01.',
+            missing: null,
+        });
+        expect(page({})).toContain(
+            'data-action="cards.go" data-args="[&quot;start&quot;,&quot;cmp_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"',
+        );
+        expect(page({})).not.toContain('Go: start Payments');
     });
 
     it("no agent yet with a proposal: the proposal's sentence", () => {
@@ -178,9 +184,25 @@ describe('3. Go only where it is true', () => {
     });
 
     it('an agent already active: no button and no proposal', () => {
-        const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status: 'active', said: null } });
+        const drawn = page({
+            campaign: {
+                id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                name: 'Payments ops heads',
+                status: 'active',
+                said: null,
+            },
+        });
         expect(
-            goOf(startOf({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status: 'active', said: null } })),
+            goOf(
+                startOf({
+                    campaign: {
+                        id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        name: 'Payments ops heads',
+                        status: 'active',
+                        said: null,
+                    },
+                }),
+            ),
         ).toEqual({ sentence: null, missing: null });
         expect(drawn).not.toContain('cards.go');
         expect(drawn).not.toContain('Jason’s proposal');
@@ -191,9 +213,20 @@ describe('3. Go only where it is true', () => {
 describe('3b. Go and Before Go belong to two states alone: no agent yet, and a draft', () => {
     for (const status of ['paused', 'archived', 'some_status_added_later']) {
         it(`a ${status} agent draws no Go, no Before Go and no proposal, and Desktop's own sentence for its status`, () => {
-            const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status, said: null } });
+            const drawn = page({
+                campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Payments ops heads', status, said: null },
+            });
             expect(
-                goOf(startOf({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status, said: null } })),
+                goOf(
+                    startOf({
+                        campaign: {
+                            id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                            name: 'Payments ops heads',
+                            status,
+                            said: null,
+                        },
+                    }),
+                ),
             ).toEqual({
                 sentence: null,
                 missing: null,
@@ -224,7 +257,9 @@ describe('3b. Go and Before Go belong to two states alone: no agent yet, and a d
 describe('S1. a running agent: On record now first', () => {
     for (const status of ['active', 'paused']) {
         it(`a ${status} agent draws On record now, then the accounts, Sending and How messages go`, () => {
-            const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status, said: null } });
+            const drawn = page({
+                campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Payments ops heads', status, said: null },
+            });
             const order = [
                 'On record now',
                 '<div class="card-lab">Accounts</div>',
@@ -333,7 +368,14 @@ describe('6. the provider named once', () => {
     });
 
     it('an agent already running names it once, under Sending, for every channel it sends', () => {
-        const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status: 'active', said: null } });
+        const drawn = page({
+            campaign: {
+                id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                name: 'Payments ops heads',
+                status: 'active',
+                said: null,
+            },
+        });
         expect(drawn.split('Reply').length - 1).toBe(1);
         expect(drawn).toContain('Plugin that sends email and LinkedIn messages: Reply (reply)');
     });

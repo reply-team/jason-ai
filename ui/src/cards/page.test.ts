@@ -16,9 +16,9 @@ const today = (over: Record<string, unknown> = {}) =>
             rows: [
                 {
                     kind: 'question',
-                    id: 'dec_1',
+                    id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
                     title: 'Send <img src=x onerror=alert(1)> now?',
-                    campaign: { id: 'cmp_1', name: 'Q1 "pipeline"' },
+                    campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Q1 "pipeline"' },
                     since: '2026-11-29T09:00:00Z',
                 },
             ],
@@ -62,11 +62,15 @@ describe('the page', () => {
     });
 
     it('opens a row by asking for it, with the row kind and id as its arguments', () => {
-        expect(view({})).toContain('data-action="cards.open" data-args="[&quot;question&quot;,&quot;dec_1&quot;]"');
+        expect(view({})).toContain(
+            'data-action="cards.open" data-args="[&quot;question&quot;,&quot;dec_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"',
+        );
     });
 
     it('draws no button that only puts a sentence into the composer where the host takes no message', () => {
-        const more = today({ waiting: { rows: [{ kind: 'question', id: 'dec_1', title: 'Go?' }], not_shown: 4 } });
+        const more = today({
+            waiting: { rows: [{ kind: 'question', id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01', title: 'Go?' }], not_shown: 4 },
+        });
         expect(view({ answer: more })).toContain('cards.more');
         const page = view({ answer: more, canSend: false });
         expect(page).toContain('Go?');
@@ -94,7 +98,9 @@ describe('the page', () => {
             },
         });
         await starting;
-        const more = today({ waiting: { rows: [{ kind: 'question', id: 'dec_1', title: 'Go?' }], not_shown: 4 } });
+        const more = today({
+            waiting: { rows: [{ kind: 'question', id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01', title: 'Go?' }], not_shown: 4 },
+        });
         const page = view({ answer: more, canSend: bridge.takesMessages() });
         expect(page).toContain('cards.open');
         expect(page).toContain('cards.more');
@@ -125,7 +131,7 @@ describe('the page', () => {
                 id: 'jrn_1',
                 ts: '2026-11-29T09:00:00Z',
                 kind: 'approval_requested',
-                campaign_id: 'cmp_1',
+                campaign_id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
                 campaign_name: 'Q1 <b>x</b>',
                 work_item_id: 'wi_1',
                 work_item_operation: null,
@@ -143,7 +149,7 @@ describe('the page', () => {
             answer: readAnswer({
                 card: 'start',
                 summary: 'Start.',
-                campaign: { id: 'cmp_1', name: 'Spring', status: 'draft', said: null },
+                campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring', status: 'draft', said: null },
                 accounts: [
                     {
                         channel: 'email',
@@ -164,7 +170,7 @@ describe('the page', () => {
                 id: 'jrn_1',
                 ts: '2026-11-29T09:00:00Z',
                 kind: 'decision_raised',
-                campaign_id: 'cmp_1',
+                campaign_id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
                 campaign_name: 'Q1',
                 work_item_id: 'wi_1',
                 work_item_operation: null,

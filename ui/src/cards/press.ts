@@ -1,0 +1,122 @@
+// Pure: what the page's buttons do, and from whom the page takes a message. A press puts a sentence into the composer
+// for the person to send as their own words, so a sentence is made of closed words and ids of the runtime's shape alone:
+// no name, no title, no text any answer carries can reach it, and a value of another shape makes no sentence at all.
+// The window and the bridge are handed in, so a Node test drives every press and the port.
+import type { Port } from './bridge';
+import { reviewSentence } from './agent-model';
+import { moreSentence, openSentence } from './today-model';
+
+/** A ULID as the runtime writes one: 26 characters of Crockford's base 32, in capitals. */
+const ulid = '[0-9A-HJKMNP-TV-Z]{26}';
+
+const shapes = {
+    approval: new RegExp(`^apr_${ulid}$`),
+    question: new RegExp(`^dec_${ulid}$`),
+    campaign: new RegExp(`^cmp_${ulid}$`),
+} as const;
+
+export type IdKind = keyof typeof shapes;
+
+/** Whether a value is an id of the runtime's shape for its kind: its prefix and a ULID, nothing before or after. */
+export const isId = (kind: IdKind, value: unknown): value is string =>
+    typeof value === 'string' && shapes[kind].test(value);
+
+/** The cards Refresh asks for again, each by its own fixed sentence. */
+const refreshed: Readonly<Record<string, { alone: string | null; agent: ((id: string) => string) | null }>> = {
+    today: { alone: 'Show the Today card again.', agent: null },
+    agent: { alone: null, agent: (id) => `Show the Agent report of the agent ${id} again.` },
+    needs: {
+        alone: 'Show the Needs you card again.',
+        agent: (id) => `Show the Needs you card for the agent ${id} again.`,
+    },
+    start: { alone: 'Show the Start card again.', agent: (id) => `Show the Start card for the agent ${id} again.` },
+};
+
+/** The sentence a press of `action` with these arguments puts into the composer; null where there is none to make. */
+export function sentenceOf(action: string, args: readonly unknown[]): string | null {
+    const [first, second] = args;
+    switch (action) {
+        case 'cards.open':
+            return (first === 'approval' || first === 'question') && isId(first, second)
+                ? openSentence({ kind: first, id: second })
+                : null;
+        case 'cards.review':
+            return isId('campaign', first) ? reviewSentence(first) : null;
+        case 'cards.more':
+            if (args.length === 0) return moreSentence();
+            return args.length === 1 && isId('campaign', first) ? moreSentence(first) : null;
+        case 'cards.go':
+            if (first === 'create' && args.length === 1) return 'Go: create this agent as proposed.';
+            return first === 'start' && isId('campaign', second) ? `Go: start the agent ${second}.` : null;
+        case 'cards.refresh': {
+            const card = typeof first === 'string' && Object.hasOwn(refreshed, first) ? refreshed[first]! : null;
+            if (card === null) return null;
+            if (args.length === 1) return card.alone;
+            return args.length === 2 && isId('campaign', second) && card.agent !== null ? card.agent(second) : null;
+        }
+        default:
+            return null;
+    }
+}
+
+/** What the presses need of the host: the two requests the page makes. */
+export interface Host {
+    sendMessage(text: string): Promise<unknown>;
+    requestDisplayMode(mode: 'inline' | 'fullscreen'): Promise<string | null>;
+}
+
+/** What the page is told of a press's outcome, to draw it. */
+export interface Outcomes {
+    /** The host refused a sentence, or answered it as an error: nothing was put into the composer. */
+    refused(): void;
+    /** The host moved the page to this mode. */
+    expanded(mode: string): void;
+    /** The host refused the pane: Expand is taken away. */
+    expandRefused(): void;
+}
+
+const sentenceActions = ['cards.open', 'cards.review', 'cards.more', 'cards.go', 'cards.refresh'] as const;
+
+/** The page's presses by their action's name: a sentence where one can be made, the pane on Expand. */
+export function pressesOf(host: Host, said: Outcomes): Readonly<Record<string, (args: readonly unknown[]) => void>> {
+    const send = (action: string) => (args: readonly unknown[]) => {
+        const sentence = sentenceOf(action, args);
+        if (sentence === null) return;
+        void host.sendMessage(sentence).then(
+            (result) => {
+                if (typeof result === 'object' && result !== null && (result as { isError?: unknown }).isError === true)
+                    said.refused();
+            },
+            () => said.refused(),
+        );
+    };
+    return {
+        ...Object.fromEntries(sentenceActions.map((action) => [action, send(action)])),
+        'cards.expand': () => {
+            void host.requestDisplayMode('fullscreen').then(
+                (mode) => (mode === 'fullscreen' ? said.expanded(mode) : said.expandRefused()),
+                () => said.expandRefused(),
+            );
+        },
+    };
+}
+
+/** A window as the port reads it: its parent, and where a message arrives. */
+export interface Framed {
+    parent: unknown;
+    addEventListener(type: 'message', listener: (event: { source: unknown; data: unknown }) => void): void;
+}
+
+/**
+ * The page's port: messages go to the host with `post`, and a message is taken only where its source is the parent
+ * window, the host's frame. The origin is not read: only that window can be the parent.
+ */
+export function portOf(view: Framed, post: (message: unknown) => void): Port {
+    return {
+        post,
+        listen: (receive) =>
+            view.addEventListener('message', (event) => {
+                if (event.source === view.parent) receive(event.data);
+            }),
+    };
+}

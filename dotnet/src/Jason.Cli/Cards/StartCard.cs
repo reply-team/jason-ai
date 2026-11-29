@@ -191,6 +191,12 @@ internal static class StartCard
 
         said["retryable"] = error?["retryable"] is JsonValue retryable && retryable.TryGetValue<bool>(out var again) ? again : null;
         said["class"] = declared is null ? null : ClassWord(declared.Class);
+        if (operation is not null && PluginReads.Contains(operation))
+        {
+            // In the plugin's words' place, what the class means, in the server's own.
+            said["meaning"] = declared is null ? null : ClassMeaning(ClassWord(declared.Class));
+        }
+
         return said;
     }
 

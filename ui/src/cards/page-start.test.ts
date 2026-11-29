@@ -10,7 +10,7 @@ const start = (over: Record<string, unknown> = {}) =>
         card: 'start',
         summary: 'Start.',
         as_of: '2026-11-29T09:41:00Z',
-        campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
         plan: { who: 'Heads of <b>sales</b>', offer: 'A pilot', written_as: 'Ada', channels: 'Email' },
         channels: ['email'],
         sending: [{ channel: 'email', plugin: reply, usable: true, problems: [], said: null }],

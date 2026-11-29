@@ -8,17 +8,21 @@ import { define, listen } from '../console/actions';
 import { paint } from '../console/html';
 import { startLocale } from '../platform/i18n';
 import { readAnswer, type Answer, type Refusal } from './answer';
-import { Bridge, type HostContext, type Port, type ToolResult } from './bridge';
+import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
-import { reviewSentence } from './agent-model';
-import { goOf } from './start-model';
-import { moreSentence, openSentence } from './today-model';
+import { portOf, pressesOf } from './press';
 
 const root = document.getElementById('card')!;
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 let answer: Answer | null = null;
 let failure: Refusal | null = null;
+/** The host refused the last press: one muted line says so until the next answer. */
+let refused = false;
+/** The host refused the pane: Expand is not drawn again. */
+let expandRefused = false;
+/** The card is taller than the height the host names. */
+let tall = false;
 
 /** The text blocks of a result, joined: what a host that reads text would show. */
 function textOf(result: ToolResult): string {
@@ -33,18 +37,13 @@ function textOf(result: ToolResult): string {
         .join('\n');
 }
 
-const port: Port = {
-    post: (message) => window.parent.postMessage(message, '*'),
-    listen: (receive) =>
-        window.addEventListener('message', (event) => {
-            if (event.source === window.parent) receive(event.data);
-        }),
-};
+const port = portOf(window, (message) => window.parent.postMessage(message, '*'));
 
 const bridge = new Bridge(port, {
     toolResult: (result) => {
         answer = readAnswer(result.structuredContent);
         failure = answer === null ? { code: null, message: textOf(result) || 'The tool answered with no card.' } : null;
+        refused = false;
         draw();
     },
     toolCancelled: (reason) => {
@@ -73,12 +72,23 @@ function draw(): void {
             answer,
             failure,
             wide,
-            canExpand: bridge.offers('fullscreen'),
+            canExpand: !expandRefused && bridge.offers('fullscreen'),
             canSend: bridge.takesMessages(),
             now: Date.now(),
             zone: typeof context['timeZone'] === 'string' ? context['timeZone'] : zone,
+            refused,
+            tall,
         }),
     );
+}
+
+/** The height the host names for the frame, its limit or its size; null where it names none. */
+function heightLimit(): number | null {
+    const dimensions = bridge.hostContext['containerDimensions'];
+    if (typeof dimensions !== 'object' || dimensions === null) return null;
+    const { maxHeight, height } = dimensions as { maxHeight?: unknown; height?: unknown };
+    const limit = typeof maxHeight === 'number' ? maxHeight : typeof height === 'number' ? height : null;
+    return limit !== null && limit > 0 ? limit : null;
 }
 
 /** Says the page's height whenever it changes, so the host fits the frame to the card and nothing scrolls inside it. */
@@ -88,6 +98,13 @@ function follow(): void {
         // The card's own box, not the document's: a document is never shorter than its frame, so it could never shrink.
         const box = root.getBoundingClientRect();
         const size = { width: Math.ceil(box.width), height: Math.ceil(box.height) };
+        // Where the host names a height and the card is taller, the line under an opened item says to read it whole.
+        const limit = heightLimit();
+        const over = limit !== null && size.height > limit && bridge.hostContext.displayMode !== 'fullscreen';
+        if (over !== tall) {
+            tall = over;
+            draw();
+        }
         const now = `${size.width}x${size.height}`;
         if (now === said) return;
         said = now;
@@ -95,35 +112,23 @@ function follow(): void {
     }).observe(root);
 }
 
-define('cards.expand', () => {
-    void bridge.requestDisplayMode('fullscreen').then(
-        (mode) => {
-            if (mode !== null) {
-                bridge.hostContext.displayMode = mode;
-                theme(bridge.hostContext);
-                draw();
-            }
-        },
-        () => {},
-    );
+// Every press goes through the pure presses: a sentence of closed words and ids of the runtime's shape, or the pane.
+const presses = pressesOf(bridge, {
+    refused: () => {
+        refused = true;
+        draw();
+    },
+    expanded: (mode) => {
+        bridge.hostContext.displayMode = mode;
+        theme(bridge.hostContext);
+        draw();
+    },
+    expandRefused: () => {
+        expandRefused = true;
+        draw();
+    },
 });
-define('cards.open', ([kind, id]) => {
-    if ((kind === 'approval' || kind === 'question') && typeof id === 'string')
-        void bridge.sendMessage(openSentence({ kind, id })).catch(() => {});
-});
-define('cards.review', ([campaignId]) => {
-    if (typeof campaignId === 'string') void bridge.sendMessage(reviewSentence(campaignId)).catch(() => {});
-});
-define('cards.more', ([id, name]) => {
-    // A card asked for one agent asks for the rest of that agent's items, never every agent's.
-    const campaign = typeof id === 'string' ? { id, name: typeof name === 'string' ? name : id } : null;
-    void bridge.sendMessage(moreSentence(campaign)).catch(() => {});
-});
-define('cards.go', () => {
-    // Go is drawn only where it is true; its sentence is read again from the same answer.
-    const sentence = answer?.card === 'start' ? goOf(answer.start).sentence : null;
-    if (sentence !== null) void bridge.sendMessage(sentence).catch(() => {});
-});
+for (const [name, press] of Object.entries(presses)) define(name, (args) => press(args));
 
 startLocale();
 theme({});
