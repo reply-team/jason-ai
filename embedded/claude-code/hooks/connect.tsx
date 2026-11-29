@@ -164,11 +164,13 @@ export const registerConnect = (on: On): void => {
         await update($, member, held => (held === null ? held : { ...held, line: null }))
         const done = await perform(await toolsOn($, platform as Platform | undefined), press)
         await update($, member, held => (held === null ? held : { ...held, facts: done.facts ?? held.facts, line: done.line, naming: false }))
+        // Check again alone is told only when its sentence differs from the last one told: four presses that find the
+        // same are one turn, not four. Any other act that ran (a sign-in, an add that made a link) clears the mark, so
+        // the first Check again after it is always told, even where the count it says is the same.
+        if (press.act !== 'check') await update($, told, () => null)
         if (done.tell !== null) {
-          // A sentence the model was told last is not told again: four presses of Check again that find the same are
-          // one turn, not four.
-          let fresh = false
-          await update($, told, last => { fresh = last !== done.tell; return done.tell })
+          let fresh = press.act !== 'check'
+          await update($, told, last => { fresh = fresh || last !== done.tell; return done.tell })
           if (fresh) await $.prompt.submit({ text: done.tell })
         }
       } finally {

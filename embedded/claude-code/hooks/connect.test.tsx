@@ -792,7 +792,7 @@ test('F27: Check again tells the model only a sentence that differs from the las
   const { prompts } = setUp(on, replies)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
-  for (let n = 0; n < 3; n++) await ui.press({ key: 'connect:check' })
+  for (let n = 0; n < 4; n++) await ui.press({ key: 'connect:check' })
   expect(prompts).toHaveLength(1)
   replies.current = { ...signedIn, 'account pending --channel email --json': { exitCode: 0, stdout: json({ items: [] }) } }
   await ui.press({ key: 'connect:check' })
@@ -947,4 +947,48 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
     'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
     'signs in or checks again; call show_start again then to read the accounts.',
   ].join(' '))
+})
+
+test('F27: an act clears the told mark, so the first Check again after it is always told', async ($, on) => {
+  const replies = { current: signedIn }
+  const { prompts } = setUp(on, replies)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  replies.current = {
+    ...signedIn,
+    'account connect --channel email --provider gmail --json': connected(LINK),
+    'account connect --channel email --provider office365 --json': connected(LINK),
+  }
+  await ui.press({ key: 'connect:add-gmail' })
+  await ui.press({ key: 'connect:check' })
+  await ui.press({ key: 'connect:add-outlook' })
+  await ui.press({ key: 'connect:check' })
+  expect(prompts).toEqual([
+    'Checked Reply again: signed in, and 1 connection is waiting to be finished.',
+    'Checked Reply again: signed in, and 1 connection is waiting to be finished.',
+  ])
+  await ui.unmount()
+})
+
+test('M08: a second press while an act runs is refused by the handler: one connect, one link, one tab', async ($, on) => {
+  const replies = { current: signedIn }
+  let release: () => void = () => {}
+  const until = new Promise<void>(resolve => { release = resolve })
+  let reached: () => void = () => {}
+  const running = new Promise<void>(resolve => { reached = resolve })
+  const { runs } = setUp(on, replies, { hold: { args: 'account connect --channel email --provider gmail --json', until, reached } })
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  replies.current = { ...signedIn, 'account connect --channel email --provider gmail --json': connected(LINK) }
+  runs.length = 0
+  // A double click: both presses reach the handler before the row is drawn again.
+  const first = ui.press({ key: 'connect:add-gmail' })
+  const second = ui.press({ key: 'connect:add-gmail' })
+  await running
+  release()
+  await Promise.all([first, second])
+  const connects = runs.filter(run => run.argv.slice(1).join(' ') === 'account connect --channel email --provider gmail --json')
+  expect(connects).toHaveLength(1)
+  expect(runs.filter(run => run.argv[0] === XDG_OPEN)).toHaveLength(1)
+  await ui.unmount()
 })
