@@ -689,4 +689,40 @@ public partial class InteractiveSkillTests
         Assert.Contains(RoleSkillTests.PlannerLine, skill, StringComparison.Ordinal);
         Assert.Contains(RoleSkillTests.PlannerCeiling, skill, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Without it the quick start's plan is a paragraph beside a card that says it better, the accounts are counted twice
+    /// and may disagree, no strip gives the person a sign-in to press, or the agent says the card connected an account or
+    /// took the go that only the person's own message gives.
+    /// </summary>
+    [Fact]
+    public void The_quick_start_shows_its_plan_on_the_start_card_and_its_connect_strip_where_the_host_draws_them()
+    {
+        var skill = Flattened("quick-start");
+        Assert.Contains("Where the tool `show_start` is there (in Claude Code, `mcp__plugin_jason_jason__show_start`), the plan message is its Start card:", skill, StringComparison.Ordinal);
+        Assert.Contains("right after it call `connect` (in Claude Code, `mcp__jason__connect`), which takes nothing.", skill, StringComparison.Ordinal);
+        Assert.Contains("Neither the card nor the strip signs in, connects or starts anything:", skill, StringComparison.Ordinal);
+        Assert.Contains("Where the tools are absent, or answer in text only, step 3 stands as written.", skill, StringComparison.Ordinal);
+
+        // The card belongs to the plan's one message, after the reads it draws from.
+        var raw = File.ReadAllText(SkillPack.Find("quick-start").File).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var plan = raw.IndexOf("## 3. One message, one stop", StringComparison.Ordinal);
+        var card = raw.IndexOf("`show_start`", StringComparison.Ordinal);
+        var sample = raw.IndexOf("## 4. A sample only on request", StringComparison.Ordinal);
+        Assert.True(plan >= 0 && card > plan && card < sample, $"The Start card is named at offset {card}; it belongs in step 3, between offsets {plan} and {sample}.");
+    }
+
+    /// <summary>
+    /// Without it the planner proposes a direction in a paragraph where the card would show it, or treats the card's Go
+    /// as the person's agreement, which is their own words sent.
+    /// </summary>
+    [Fact]
+    public void The_planner_may_show_its_proposal_on_the_start_card_and_agrees_nothing_by_it()
+    {
+        var skill = Flattened("planner-in-session");
+        Assert.Contains("`show_start`, which Claude Code names `mcp__plugin_jason_jason__show_start`", skill, StringComparison.Ordinal);
+        Assert.Contains("the strip tool `connect`, `mcp__jason__connect` in Claude Code", skill, StringComparison.Ordinal);
+        Assert.Contains("it records nothing and agrees nothing for anybody.", skill, StringComparison.Ordinal);
+        Assert.Contains("the direction is agreed when they send their own words.", skill, StringComparison.Ordinal);
+    }
 }

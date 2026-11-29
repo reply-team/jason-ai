@@ -1588,4 +1588,18 @@ public partial class InteractiveSkillTests
         Assert.Contains("`wait_on` naming the work item of the letter it follows", planner, StringComparison.Ordinal);
         Assert.DoesNotContain("never planned ahead", planner, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Without it the managed path reads a campaign's numbers out in text beside the Agent report or the Today card, or
+    /// follows a card that has no act with a strip.
+    /// </summary>
+    [Fact]
+    public void The_managed_path_shows_how_a_campaign_is_doing_on_the_agent_report_and_the_today_card()
+    {
+        var skill = Flattened("managed-campaign-work");
+        Assert.Contains("With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id", skill, StringComparison.Ordinal);
+        Assert.Contains("With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing,", skill, StringComparison.Ordinal);
+        Assert.Contains("Neither card has an act on it, so no strip follows them;", skill, StringComparison.Ordinal);
+        Assert.Contains("Where neither tool is there, or it answers in text only, the reads above are the answer.", skill, StringComparison.Ordinal);
+    }
 }
