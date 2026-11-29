@@ -220,8 +220,9 @@ public sealed class JasonPaths
     /// <summary>
     /// The name of every entry this product ever puts directly in the data directory: the runtime's layout, the
     /// skills it deploys, what an update keeps, the document a Windows logon registration is made from, the desktop
-    /// application's own folder, the layout stamp and the folder layout 2 keeps a person's parts in — named in every
-    /// layout, so that a purge removes a folder a later build made and a fence knows it before it exists.
+    /// application's own folder, the layout stamp, the folder layout 2 keeps a person's parts in, and the folder of Claude
+    /// Code's plugin, which names the program a press of its buttons starts — named in every layout, so that a purge
+    /// removes a folder a later build made and a fence knows it before it exists.
     /// </summary>
     /// <remarks>
     /// What <c>jason uninstall --purge-data</c> removes, and nothing else. <c>JASON_DATA_DIR</c> may name any
@@ -229,7 +230,7 @@ public sealed class JasonPaths
     /// that deleted the directory it names with everything in it would delete those as well. A test reads every
     /// path this product composes under the data directory and holds each to a name on this list.
     /// </remarks>
-    public static IReadOnlyList<string> OwnEntries { get; } = ["state", "config", "plugins", "run", "logs", "work", "skills", "update", "autostart", "ui", "desktop", LayoutStamp.FileName, SetupFolder];
+    public static IReadOnlyList<string> OwnEntries { get; } = ["state", "config", "plugins", "run", "logs", "work", "skills", "update", "autostart", "ui", "desktop", LayoutStamp.FileName, SetupFolder, ClaudeCodePluginFolder];
 
     /// <summary>The folder of Claude Code's plugin jason in the data directory: its local marketplace, the plugin, Jason's record.</summary>
     public const string ClaudeCodePluginFolder = "claude-code";

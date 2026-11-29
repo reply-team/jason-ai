@@ -100,6 +100,48 @@ public class CardsPluginUninstallTests
         Assert.True(Directory.Exists(CardsPluginFolder.Of(dir.Paths)));
     }
 
+    /// <summary>
+    /// The plugin's folder is one of the data directory's own entries, so a purge knows it; one of that name that is not
+    /// Jason's is the person's, and the purge keeps it and names it as it keeps anything else of theirs.
+    /// </summary>
+    [Fact]
+    public async Task A_purge_takes_Jasons_folder_and_keeps_one_of_the_name_that_is_not_Jasons()
+    {
+        using var ours = new TempPaths();
+        var claude = await DeployedAsync(ours);
+        using var elsewhere = new TempPaths();
+        var (oursExit, _, oursSaid) = await UninstallAsync(ours, claude, purgeData: true, installedElsewhere: elsewhere);
+
+        Assert.True(oursExit == ExitCodes.Success, oursSaid);
+        Assert.Contains("claude-code", Contracts.Discovery.JasonPaths.OwnEntries);
+        Assert.False(Directory.Exists(CardsPluginFolder.Of(ours.Paths)));
+
+        using var theirs = new TempPaths();
+        var folder = Directory.CreateDirectory(CardsPluginFolder.Of(theirs.Paths)).FullName;
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "a person's own");
+        var (theirsExit, report, theirsSaid) = await UninstallAsync(theirs, new StandInClaudeCode(), purgeData: true, installedElsewhere: elsewhere);
+
+        Assert.True(theirsExit == ExitCodes.Success, theirsSaid);
+        Assert.True(File.Exists(Path.Combine(folder, "notes.txt")), "the purge removed a folder of the name that is not Jason's");
+        Assert.Contains(report.Kept, line => line.Contains("'claude-code'", StringComparison.Ordinal));
+    }
+
+    /// <summary>A take-off the program refuses keeps the folder the registration reads from, through a purge as well.</summary>
+    [Fact]
+    public async Task A_refused_take_off_keeps_the_folder_through_a_purge()
+    {
+        using var dir = new TempPaths();
+        var claude = await DeployedAsync(dir);
+        claude.Refuses = "plugin uninstall";
+
+        using var elsewhere = new TempPaths();
+        var (exit, report, said) = await UninstallAsync(dir, claude, purgeData: true, installedElsewhere: elsewhere);
+
+        Assert.True(exit == ExitCodes.ApiError, said);
+        Assert.True(Directory.Exists(CardsPluginFolder.Of(dir.Paths)), "the purge removed the folder a registration still reads from");
+        Assert.Contains(report.Kept, line => line.Contains("Claude Code's registration of its plugin still reads from that folder", StringComparison.Ordinal));
+    }
+
     private static async Task<StandInClaudeCode> DeployedAsync(TempPaths dir)
     {
         var claude = new StandInClaudeCode();
