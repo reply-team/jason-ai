@@ -15,6 +15,7 @@ import {
 } from '../console/sending-words';
 import { pluginLabel } from '../console/unavailable-model';
 import type { StartFacts, StartPlugin, StartProblem } from './answer';
+import { isId } from './press';
 
 /** The plan's rows, in Desktop's labels and order; a row only where the model gave words. */
 export function planRows(facts: StartFacts): [string, string][] {
@@ -84,7 +85,11 @@ export function goOf(facts: StartFacts): Go {
         return { sentence: planRows(facts).length > 0 ? 'Go: create this agent as proposed.' : null, missing: null };
     const { provider, account } = facts.ready;
     if (provider && account === true)
-        return { sentence: `Go: start ${facts.campaign.name ?? facts.campaign.id}.`, missing: null };
+        // The agent by its id alone, and only an id of the runtime's shape: its name is free text, which the person would
+        // send as their own words.
+        return isId('campaign', facts.campaign.id)
+            ? { sentence: `Go: start the agent ${facts.campaign.id}.`, missing: null }
+            : { sentence: null, missing: null };
     const wanting = [provider ? null : 'a connected provider', account === true ? null : 'an account that can send'];
     return { sentence: null, missing: `Go waits for ${wanting.filter((each) => each !== null).join(' and ')}.` };
 }
@@ -206,7 +211,15 @@ export function accountsView(facts: StartFacts): AccountsView {
     for (const each of facts.accounts) {
         const heading = channelOf(each.channel);
         if (each.said !== null) {
-            const failure = { code: each.said.code, message: each.said.message ?? 'The accounts could not be read.' };
+            // A plugin's read carries no words of the plugin's: its class's meaning stands in their place, in the server's words.
+            const failure = {
+                code: each.said.code,
+                message:
+                    each.said.message ??
+                    (each.said.meaning === null
+                        ? 'The accounts could not be read.'
+                        : `The accounts could not be read: ${each.said.meaning}.`),
+            };
             // The one read serves every channel: a failure they share is drawn once.
             if (!view.failures.some((had) => had.code === failure.code && had.message === failure.message))
                 view.failures.push(failure);

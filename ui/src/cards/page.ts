@@ -34,6 +34,7 @@ import {
     type TodayTile,
     type WaitingLine,
 } from './today-model';
+import { isId } from './press';
 
 /** What the page draws from: the answer once it came, or what stands in for it, and where it is drawn. */
 export interface View {
@@ -48,6 +49,10 @@ export interface View {
     canSend: boolean;
     now: number;
     zone: string;
+    /** The host refused the last press, or answered it as an error: nothing was put into the composer. */
+    refused?: boolean;
+    /** The host names a height limit and the card is taller: the line under an opened item says to read it whole. */
+    tall?: boolean;
 }
 
 /** Each card's header, in the words of Desktop's own card of that kind. */
@@ -284,7 +289,13 @@ function start(facts: StartFacts, view: View): Html {
         ${
             go.sentence !== null && view.canSend
                 ? html`<div class="ask-a">
-                      <button class="btn sm p" type="button" ${act('cards.go')}>Go</button>
+                      <button
+                          class="btn sm p"
+                          type="button"
+                          ${facts.campaign === null ? act('cards.go', 'create') : act('cards.go', 'start', facts.campaign.id)}
+                      >
+                          Go
+                      </button>
                   </div>`
                 : null
         }
@@ -348,7 +359,7 @@ function agent(facts: AgentFacts, view: View): Html {
                       <li class="card-item">
                           <span class="card-name">${report.needs}</span>
                           ${
-                              report.review && view.canSend
+                              report.review && view.canSend && isId('campaign', facts.campaign.id)
                                   ? html`<button
                                         class="btn sm card-open"
                                         type="button"
@@ -400,6 +411,14 @@ export function pageView(view: View): Html {
         view.canExpand && !view.wide && failure === null && answer !== null && answer.error === null
             ? html`<button class="btn sm ghost card-read" type="button" ${act('cards.expand')}>Expand</button>`
             : null;
+    // Refresh asks for the same card again by a fixed sentence, with the card's own id where it has one.
+    const again = answer === null || !view.canSend ? null : refreshArgs(answer);
+    const refresh =
+        again === null
+            ? null
+            : html`<button class="btn sm ghost card-read" type="button" ${act('cards.refresh', ...again)}>
+                  Refresh
+              </button>`;
     // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
     const kind = answer?.card === 'start' ? ' chat-proposal' : '';
     return html`<div class="ask chat-card chat-data jcards-card${kind}" role="group" aria-label="${head}">
@@ -407,7 +426,12 @@ export function pageView(view: View): Html {
             <span class="jcards-mark" aria-hidden="true"></span>
             <span class="card-head">${head}</span>
             ${pill === null ? null : html`<span class="pillc card-state ${pill.tone}">${pill.state}</span>`}
-            ${Number.isNaN(at) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`} ${expand}
+            ${Number.isNaN(at) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`}
+            ${
+                // Refresh and Expand are one group: at the right end of the title's line where it fits, else whole on
+                // a line of its own, right-aligned.
+                refresh === null && expand === null ? null : html`<span class="jcards-acts">${refresh} ${expand}</span>`
+            }
         </div>
         ${
             failure !== null
@@ -416,5 +440,28 @@ export function pageView(view: View): Html {
                   ? html`<div class="card-reading" role="status">Reading...</div>`
                   : body(answer, view)
         }
+        ${
+            view.refused === true
+                ? html`<div class="meta jcards-refused" role="status">
+                      That did not go through: nothing was added to your message.
+                  </div>`
+                : null
+        }
     </div>`;
+}
+
+/** What Refresh asks for: the card's name, and its agent's id where it is one agent's; null where that id is not of the runtime's shape. */
+function refreshArgs(answer: Answer): [string] | [string, string] | null {
+    const agentOf = (card: string, id: string | null | undefined): [string, string] | null =>
+        isId('campaign', id) ? [card, id] : null;
+    switch (answer.card) {
+        case 'today':
+            return ['today'];
+        case 'agent':
+            return answer.error === null ? agentOf('agent', answer.agent.campaign.id) : null;
+        case 'needs':
+            return answer.needs.campaign === null ? ['needs'] : agentOf('needs', answer.needs.campaign.id);
+        case 'start':
+            return answer.start.campaign === null ? ['start'] : agentOf('start', answer.start.campaign.id);
+    }
 }

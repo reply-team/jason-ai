@@ -14,7 +14,7 @@ const agent = (over: Record<string, unknown> = {}) =>
         card: 'agent',
         summary: 'Q1 "pipeline" is active.',
         as_of: '2026-11-29T09:41:00Z',
-        campaign: { id: 'cmp_1', name: 'Q1 <b>pipeline</b>', status: 'active' },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Q1 <b>pipeline</b>', status: 'active' },
         send_modes: {
             cold: { mode: 'every_message', source: 'default' },
             warm: { mode: 'every_message', source: 'default' },
@@ -41,7 +41,12 @@ const agent = (over: Record<string, unknown> = {}) =>
         },
         waiting: {
             rows: [
-                { kind: 'question', id: 'dec_1', title: 'Keep <i>Friday</i>?', campaign: { id: 'cmp_1', name: 'Q1' } },
+                {
+                    kind: 'question',
+                    id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                    title: 'Keep <i>Friday</i>?',
+                    campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Q1' },
+                },
             ],
             not_shown: 0,
             approvals: 0,
@@ -108,7 +113,7 @@ describe('the Agent report card', () => {
     it('offers Review on what waits, asking for it with the agent id, only where the host takes a message', () => {
         const page = view({});
         expect(page).toContain('1 question waiting for your decision.');
-        expect(page).toContain('data-action="cards.review" data-args="[&quot;cmp_1&quot;]"');
+        expect(page).toContain('data-action="cards.review" data-args="[&quot;cmp_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"');
         expect(view({ canSend: false })).not.toContain('cards.review');
         const none = agent({
             waiting: { rows: [], not_shown: 0, approvals: 0, questions: 0 },
@@ -120,7 +125,14 @@ describe('the Agent report card', () => {
     it('in the pane, asks for more of this agent items by Review alone, never for every agent', () => {
         const many = agent({
             waiting: {
-                rows: [{ kind: 'question', id: 'dec_1', title: 'Go?', campaign: { id: 'cmp_1', name: 'Q1 meta' } }],
+                rows: [
+                    {
+                        kind: 'question',
+                        id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        title: 'Go?',
+                        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Q1 meta' },
+                    },
+                ],
                 not_shown: 4,
                 approvals: 0,
                 questions: 5,

@@ -88,9 +88,13 @@ export class Bridge {
         return this.capabilities === null || this.capabilities['message'] !== undefined;
     }
 
-    /** Whether the host lets the page move to a display mode; an unnamed mode is never assumed. */
+    /**
+     * Whether the page may ask for a display mode: where the host's context names its modes, only those; where it names
+     * none, the page offers it and learns from the host's answer (a refused request takes the button away).
+     */
     offers(mode: string): boolean {
-        return (this.context.availableDisplayModes ?? []).includes(mode);
+        const named = this.context.availableDisplayModes;
+        return named === undefined ? true : named.includes(mode);
     }
 
     /** The handshake: `ui/initialize`, the host's answer kept, then `ui/notifications/initialized`. */

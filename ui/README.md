@@ -74,6 +74,12 @@ host offers one. It performs no act: a button puts a sentence into the composer 
 classes and tokens are the console's own (`card-model.ts`, `dashboard-model.ts`, `console.css`, `chat-cards.css`), and
 its markup goes through the console's `html` tag and `paint`, so the templates guard holds it.
 
+The server that serves it (`dotnet/src/Jason.Cli/Cards/McpServer.cs`) has three limits, named and not mended:
+
+- It reads a line whole, whatever its length, and a runtime's response too. Both writers are local and trusted.
+- It answers one request at a time.
+- A ping or a cancel sent during a call waits for that call.
+
 `npm run cards` builds it into one self-contained file, with its script, its styles, Jason's mark and the Latin part of
 Inter inside it (other scripts fall back to the system's font), and writes it to `dotnet/src/Jason.Cli/Cards/cards.html`,
 which the executable embeds. The build is the same bytes on Windows and Linux, so the committed file is held to a

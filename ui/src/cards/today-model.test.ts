@@ -27,11 +27,11 @@ const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
 
 const row = (over: Partial<WaitingRow>): WaitingRow => ({
     kind: 'approval',
-    id: 'apr_1',
+    id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
     title: null,
     operation: null,
     to: null,
-    campaign: { id: 'cmp_1', name: 'Fintech CFOs' },
+    campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Fintech CFOs' },
     since: '2026-11-29T09:00:00Z',
     ...over,
 });
@@ -178,9 +178,9 @@ describe('the rows waiting for a decision', () => {
     it('lists questions first, then approvals, each in the order given', () => {
         const rows = waitingRows(
             [
-                row({ id: 'apr_1', operation: 'message.send', to: 'Dana Ruiz' }),
+                row({ id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01', operation: 'message.send', to: 'Dana Ruiz' }),
                 row({ kind: 'question', id: 'q_1', title: 'Which offer goes to fintech accounts?', to: 'Kai Lee' }),
-                row({ id: 'apr_2', operation: 'conversation.reply', to: 'Omar Haddad' }),
+                row({ id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F02', operation: 'conversation.reply', to: 'Omar Haddad' }),
                 row({ kind: 'question', id: 'q_2', title: 'Pause the agent?', campaign: null, since: null }),
             ],
             0,
@@ -189,8 +189,8 @@ describe('the rows waiting for a decision', () => {
         expect(rows.shown.map((each) => [each.id, each.name, each.question, each.meta])).toEqual([
             ['q_1', 'Question', 'Which offer goes to fintech accounts?', ['Kai Lee', 'Fintech CFOs', '40 min']],
             ['q_2', 'Question', 'Pause the agent?', []],
-            ['apr_1', 'Message', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
-            ['apr_2', 'Reply', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
+            ['apr_01ARZ3NDEKTSV4RRFFQ69G5F01', 'Message', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
+            ['apr_01ARZ3NDEKTSV4RRFFQ69G5F02', 'Reply', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
         ]);
         expect(rows.rest).toBe(0);
     });
@@ -210,18 +210,19 @@ describe('the rows waiting for a decision', () => {
 
 describe('the sentences the page puts into the composer', () => {
     it('asks the agent to open one item in the Needs you card', () => {
-        expect(openSentence({ kind: 'question', id: 'dec_01' })).toBe(
-            'Show the question dec_01 in the Needs you card.',
+        expect(openSentence({ kind: 'question', id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01' })).toBe(
+            'Show the question dec_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
         );
-        expect(openSentence({ kind: 'approval', id: 'apr_01' })).toBe(
-            'Show the approval apr_01 in the Needs you card.',
+        expect(openSentence({ kind: 'approval', id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01' })).toBe(
+            'Show the approval apr_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
         );
     });
 
     it('asks for the Needs you card whole', () => {
         expect(moreSentence()).toBe('Show the Needs you card.');
-        expect(moreSentence({ id: 'cmp_1', name: 'Autumn' })).toBe(
-            'Show the Needs you card for the agent Autumn (cmp_1).',
+        // On a card of one agent, the agent by its id alone: its name never reaches the composer.
+        expect(moreSentence('cmp_01ARZ3NDEKTSV4RRFFQ69G5F01')).toBe(
+            'Show the Needs you card for the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01.',
         );
     });
 });
@@ -246,12 +247,17 @@ describe('the answer', () => {
                 rows: [
                     {
                         kind: 'question',
-                        id: 'dec_1',
+                        id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
                         title: 'Which offer?',
-                        campaign: { id: 'cmp_1', name: 'Q1' },
+                        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Q1' },
                         since: '2026-11-29T09:00:00Z',
                     },
-                    { kind: 'approval', id: 'apr_1', operation: 'message.send', to: 'Ines Duarte' },
+                    {
+                        kind: 'approval',
+                        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        operation: 'message.send',
+                        to: 'Ines Duarte',
+                    },
                     { kind: 'nonsense', id: 'x' },
                 ],
                 not_shown: 3,
@@ -276,8 +282,8 @@ describe('the answer', () => {
             },
         });
         expect(answer?.card === 'today' ? answer.today.waiting.map((each) => each.id) : null).toEqual([
-            'dec_1',
-            'apr_1',
+            'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
         ]);
         expect(answer?.card === 'today' ? answer.today.waiting[1] : null).toMatchObject({
             operation: 'message.send',
@@ -304,7 +310,7 @@ describe('the recent activity of the pane', () => {
         id: 'jrn_1',
         ts: '2026-11-29T09:00:00Z',
         kind: 'approval_requested',
-        campaign_id: 'cmp_1',
+        campaign_id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
         campaign_name: 'Autumn',
         work_item_id: 'wi_1',
         work_item_operation: null,

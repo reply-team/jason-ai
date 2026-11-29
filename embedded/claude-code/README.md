@@ -75,36 +75,57 @@ yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers t
 connects nothing.
 
 Under the call's row: one line of the program's state ("Reply: signed in as ...", "Reply: not signed in.", or why the
-program cannot be used), each connection waiting to be finished with Desktop's words (never its link), a line for a
-channel the account's plan lacks, then the buttons:
+program cannot be used), each connection waiting to be finished with Desktop's words (never its link; ten drawn and the
+rest counted, twenty kept, each name cut to a hundred characters), a line for a channel the account's plan lacks, then
+the buttons:
 
 - "Sign in with Reply" (`reply auth login`, which opens the browser itself) while signed out; "Add Gmail", "Add
   Outlook" and "Add LinkedIn" while signed in, for each channel the account has (Add LinkedIn asks the account's name
   first, held to Desktop's rule, and passes it as one `--name=` argument); "Check again" for both;
 - drawn on the `desktop` surface alone, as the decide strip's; every other surface says to sign in and add accounts in
   Jason Desktop;
-- none at all where the program is missing, cannot be run or does not answer in time, is older than 0.23.0 (the
-  minimum Jason Desktop holds), or is a batch file npm did not write; there the line alone says so, and the model is
-  told how the program is installed;
+- drawn only for a person at the computer the session runs on, since a press opens that computer's browser: "desktop"
+  names the application that draws, not the machine. At the call and again at every press the strip reads the
+  session's facts and draws no button where the session is hosted (`isHosted`), where the environment carries an SSH
+  session's marks (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`), or where the platform is one the strip cannot open a
+  browser on (WSL, or one it does not know). Under its buttons the strip says that a link opens in the browser of the
+  computer the session runs on;
+- none at all where the program is missing, is older than 0.23.0 (the minimum Jason Desktop holds), or is a batch file
+  npm did not write; there the line alone says so, and the model is told how the program is installed. A program that
+  cannot be run, or does not answer in time, says so and keeps Check again;
 - none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
-  button is drawn while one runs.
+  button is drawn while one runs. The busy mark is the moment the act began, read as free past the longest act, so a
+  press that never reached its end cannot hold the strip;
+- a press reads again where it came from, inert, `installation.json` and the session's facts, and runs nothing where
+  any of them no longer holds.
 
-The program is found as Jason Desktop finds it: on Windows the `PATH` and `PATHEXT` are read, an executable starts as
-it is, and npm's `.cmd` shim is read for the script it hands to Node, which is then started with Node directly; any
-other batch file is refused, never run. Elsewhere `reply` is started by its name. Every program is started by argv,
-never through a shell.
+The program is found as Jason Desktop finds it, with two rules of the strip's own: the `PATH` is walked in the module
+on every system (with `PATHEXT` on Windows, both read in either spelling Windows writes them in), and an entry of the
+`PATH` that is not an absolute folder (`.`, `node_modules\.bin`, an empty one) is skipped, since a Claude Code session
+stands in a project folder whose files must never become the program. On Windows an executable image (`.exe`, `.com`)
+starts as it is, and npm's `.cmd` shim is read for the script it hands to Node, which is then started with Node
+directly: the `node.exe` beside the shim, else the first `node` on the `PATH`, and only where that is an executable
+image too. No batch file is ever started: another batch file as the program, or a `node.cmd` as Node, is refused with a
+sentence of its own. Every program is started by argv, never through a shell, and in the plugin's own folder, never the
+project the session stands in; the decide strip's commands too.
 
 A connect's link is checked as Desktop's `isOpenableLink` checks it (https, a host name, no user, password or port,
-printable ASCII) and handed to the system's opener by argv (`rundll32.exe url.dll,FileProtocolHandler` from the system
-folder on Windows, `open` on macOS, `xdg-open` elsewhere). It is never drawn, never kept in the strip's state, never
-put in a line and never told the model.
+printable ASCII), refused past 2,048 characters, and handed to the system's opener by argv as parsed
+(`new URL(link).href`), never as printed. Desktop opens a link with Electron's `shell.openExternal`; the strip has no
+such road, so it names the opener: `rundll32.exe` with `url.dll,FileProtocolHandler`, both by their full paths in the
+system folder, on Windows; `/usr/bin/open` on macOS; on Linux the `xdg-open` the `PATH` finds (none found, the link is
+opened nowhere and the strip says so). The link is never drawn, never kept in the strip's state, never put in a line and
+never told the model.
 
 A press tells the model one plain sentence where Desktop's card would have moved on: "Signed in to Reply." once Reply
 confirms the sign-in, and after Check again the state as it now reads ("Checked Reply again: signed in, and no
-connection is waiting to be finished."). An add tells nothing: it is finished in the browser, and Check again says what
-became of it. A refusal is shown in Desktop's own sentence for its code and tells the model nothing.
+connection is waiting to be finished."), only where it differs from the last sentence told. The model is told that the
+person is signed in, never as whom. An add tells nothing: it is finished in the browser, and Check again says what
+became of it. A connect's refusal is shown in Desktop's own sentence for its code; a failed sign-in shows the program's
+last line, cut to 300 characters, with its control characters dropped and anything shaped like a link said as
+"(a link)". A press's line is drawn only where the buttons are; it tells the model nothing.
 
 ## The mark
 
@@ -215,8 +236,13 @@ Named here, not mended:
   the connect strip's link travels in the opener's argv through the engine's process runner, where such a hook can
   read it.
 - Whoever sets the session's environment chooses the programs the connect strip starts: `PATH` (and `PATHEXT`) finds
-  `reply`, and on Windows `SystemRoot`, when it is a plain drive path, names the folder whose `rundll32.exe` opens a
-  link.
+  `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
+  plain drive path, names the folder whose `rundll32.exe` and `url.dll` open a link. Every child gets the session's
+  whole environment; the link stands in the opener's argument list while it runs.
+- "Desktop only" is not "this machine only": the strip reads the session's facts (hosted, an SSH session's marks, the
+  platform), and a session reached by any other means (a remote desktop, a tunnel the environment does not mark) is
+  beyond what it can know. A link then opens in the browser of the computer the session runs on, as the strip's line
+  says.
 - Whoever can write the plugin's `installation.json` chooses the program a press starts.
 - The person's name is the session's account name as the environment gives it, and other code in the session can set
   the environment.
