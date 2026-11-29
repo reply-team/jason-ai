@@ -691,16 +691,23 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
-    /// Without it the quick start's plan is a paragraph beside a card that says it better, the accounts are counted twice
-    /// and may disagree, no strip gives the person a sign-in to press, or the agent says the card connected an account or
-    /// took the go that only the person's own message gives.
+    /// Without it the quick start's plan is a paragraph beside a card that says it better; the agent says again what the
+    /// card and the strip show, or looks for the provider's sign-in on the card, which shows only Jason's own facts, when
+    /// it is the strip under it that shows it; no strip gives the person a sign-in to press; or the agent says the card
+    /// connected an account or took the go that only the person's own message gives.
     /// </summary>
+    /// <remarks>
+    /// The quick start's pins live in this file because there is no quick-start test file, and a new one would move the
+    /// count of test files the README states.
+    /// </remarks>
     [Fact]
     public void The_quick_start_shows_its_plan_on_the_start_card_and_its_connect_strip_where_the_host_draws_them()
     {
         var skill = Flattened("quick-start");
         Assert.Contains("Where the tool `show_start` is there (in Claude Code, `mcp__plugin_jason_jason__show_start`), the plan message is its Start card:", skill, StringComparison.Ordinal);
         Assert.Contains("right after it call `connect` (in Claude Code, `mcp__jason__connect`), which takes nothing.", skill, StringComparison.Ordinal);
+        Assert.Contains("The card draws the plan, the accounts Jason's route can send from on each channel, what is on record and how messages go; the strip under it shows whether the provider is signed in and the accounts' own state, so write none of either again;", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("The card draws Reply's sign-in", skill, StringComparison.Ordinal);
         Assert.Contains("Neither the card nor the strip signs in, connects or starts anything:", skill, StringComparison.Ordinal);
         Assert.Contains("Where the tools are absent, or answer in text only, step 3 stands as written.", skill, StringComparison.Ordinal);
 

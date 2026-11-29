@@ -114,8 +114,9 @@ question tool, with the recommended choice first.
 **Where your host draws Jason's cards.** Where the tool `show_start` is there (in Claude Code,
 `mcp__plugin_jason_jason__show_start`), the plan message is its Start card: after the reads of step 2, call it with the
 campaign's id and the plan in four parts, `who`, `offer`, `written_as` and `channels`, and right after it call `connect`
-(in Claude Code, `mcp__jason__connect`), which takes nothing. The card draws Reply's sign-in, each channel's accounts as
-Jason reads them, what is on record and how messages go, so write none of its numbers or states again; your words
+(in Claude Code, `mcp__jason__connect`), which takes nothing. The card draws the plan, the accounts Jason's route can send
+from on each channel, what is on record and how messages go; the strip under it shows whether the provider is signed
+in and the accounts' own state, so write none of either again; your words
 beside it are one sentence on what was made, the project and the campaign as drafts whose names are the person's to
 change, then exactly "Say what to change, or say go." Neither the card nor the strip signs in, connects or starts
 anything: a sign-in and an added account are the person's own presses on the strip, and their go is still their word,

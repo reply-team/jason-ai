@@ -355,16 +355,19 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
-    /// Without it an agent with the Needs you card still lists what waits in text, calls no strip, so the person has no
-    /// button to decide by, or calls one with ids it made up; or it tells the person the card approved what only their
-    /// press or their word decides, or records a second time what a press recorded.
+    /// Without it an agent with the Needs you card still lists what waits in text, or calls no strip, so the person has no
+    /// button to decide by; or it hands the strip every row, which carries no mark and so gets no button, or makes a mark
+    /// up; or it tells the person the card approved what only their press or their word decides, or records a second time
+    /// what a press recorded.
     /// </summary>
     [Fact]
     public void The_approvals_skill_answers_with_the_needs_you_card_and_its_strip_where_the_host_draws_them()
     {
         var skill = Flattened("approvals-and-questions");
         Assert.Contains("Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it instead of the two lists:", skill, StringComparison.Ordinal);
-        Assert.Contains("Right after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the items exactly as `show_needs` returned them, each id with its mark, and say one sentence;", skill, StringComparison.Ordinal);
+        Assert.Contains("Right after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the one item `show_needs` opened, its id with the mark its answer gives, one item per strip, and say one sentence;", skill, StringComparison.Ordinal);
+        Assert.Contains("The rows carry no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its Open.", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("each id with its mark", skill, StringComparison.Ordinal);
         Assert.Contains("\"Show the approval apr_… in the Needs you card.\"", skill, StringComparison.Ordinal);
         Assert.Contains("The card is not an act, and the strip does not decide either:", skill, StringComparison.Ordinal);
         Assert.Contains("never say that the card or the strip approved, rejected or answered anything", skill, StringComparison.Ordinal);

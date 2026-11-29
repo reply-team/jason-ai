@@ -1599,6 +1599,7 @@ public partial class InteractiveSkillTests
         var skill = Flattened("managed-campaign-work");
         Assert.Contains("With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id", skill, StringComparison.Ordinal);
         Assert.Contains("With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing,", skill, StringComparison.Ordinal);
+        Assert.Contains("Then say one sentence, and write none of the card's numbers again.", skill, StringComparison.Ordinal);
         Assert.Contains("Neither card has an act on it, so no strip follows them;", skill, StringComparison.Ordinal);
         Assert.Contains("Where neither tool is there, or it answers in text only, the reads above are the answer.", skill, StringComparison.Ordinal);
     }
