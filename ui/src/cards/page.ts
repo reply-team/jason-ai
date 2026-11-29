@@ -16,6 +16,7 @@ import {
     accountsView,
     createsNothing,
     goOf,
+    isStartable,
     modesOf,
     planRows,
     readyFacts,
@@ -198,6 +199,8 @@ function accountsBlock(facts: StartFacts): Html | null {
     const view = accountsView(facts);
     // With no agent the three facts already say that accounts are read for an agent: the line stands once.
     if (facts.campaign === null) return null;
+    // Where sends go could not be read, Sending says so once and the accounts have nothing of their own to draw.
+    if (view.line === null && view.rows.length + view.notes.length + view.failures.length === 0) return null;
     if (view.line !== null)
         return html`<div class="card-lab">Accounts</div>
             <div class="card-line meta">${view.line}</div>`;
@@ -268,12 +271,16 @@ function sendingBlock(facts: StartFacts): Html | null {
 
 function start(facts: StartFacts, view: View): Html {
     const go = goOf(facts);
-    return html`${readyView(facts)} ${proposal(facts)} ${accountsBlock(facts)}
-        <div class="card-facts">
-            <div class="card-lab">On record now</div>
-            ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)} ${sendingBlock(facts)}
-        </div>
-        ${modesBlock(facts)}
+    const record = html`<div class="card-lab">On record now</div>
+        ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)}`;
+    // Before Go: what is left, the proposal, the accounts, then what is on record with Sending. An agent past its draft
+    // has no first steps: what is on record comes first, then its accounts, Sending and how messages go.
+    const body = isStartable(facts)
+        ? html`${readyView(facts)} ${proposal(facts)} ${accountsBlock(facts)}
+              <div class="card-facts">${record} ${sendingBlock(facts)}</div>`
+        : html`<div class="card-facts">${record}</div>
+              ${accountsBlock(facts)} ${sendingBlock(facts)}`;
+    return html`${body} ${modesBlock(facts)}
         ${
             go.sentence !== null && view.canSend
                 ? html`<div class="ask-a">

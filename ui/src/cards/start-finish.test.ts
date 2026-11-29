@@ -221,6 +221,51 @@ describe('3b. Go and Before Go belong to two states alone: no agent yet, and a d
     });
 });
 
+describe('S1. a running agent: On record now first', () => {
+    for (const status of ['active', 'paused']) {
+        it(`a ${status} agent draws On record now, then the accounts, Sending and How messages go`, () => {
+            const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status, said: null } });
+            const order = [
+                'On record now',
+                '<div class="card-lab">Accounts</div>',
+                '<div class="card-lab">Sending</div>',
+                'How messages go',
+            ].map((mark) => drawn.indexOf(mark));
+            expect(order.every((at) => at >= 0)).toBe(true);
+            expect([...order].sort((a, b) => a - b)).toEqual(order);
+        });
+    }
+
+    it('a draft keeps what is left before Go, the proposal and the accounts above On record now', () => {
+        const drawn = page({});
+        expect(drawn.indexOf('<div class="card-lab">Accounts</div>')).toBeLessThan(drawn.indexOf('On record now'));
+    });
+});
+
+describe('S2. a route that could not be read is a real failure', () => {
+    const failed = { code: 'internal_error', message: 'The routes could not be read.', retryable: true, class: null };
+    const unread = {
+        sending: ['email', 'linkedin'].map((channel) => ({
+            channel,
+            plugin: null,
+            usable: null,
+            problems: [],
+            said: failed,
+        })),
+        ready: { provider: { connected: false, name: null }, account: false, draft: true },
+        accounts: null,
+        accounts_unread: 'route_unread',
+    };
+
+    it('draws its sentence once with its code small, and no line asking to connect a provider', () => {
+        const drawn = page(unread);
+        expect(drawn.split('The routes could not be read.').length - 1).toBe(1);
+        expect(drawn).toContain('<code>internal_error</code>');
+        expect(drawn).not.toContain('connect one with the buttons');
+        expect(drawn).not.toContain('<div class="card-lab">Accounts</div>');
+    });
+});
+
 describe('4. the proposal only where plan words were passed', () => {
     it('no plan words: no dashed box; the foot line once, outside the box', () => {
         const drawn = page({ plan: noPlan });

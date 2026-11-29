@@ -35,7 +35,7 @@ const named = (plugin: StartPlugin): string => pluginLabel(plugin.id, plugin.nam
  * status (active, paused, archived, or one the runtime adds later) gets no Before Go, no proposal and no button: resuming
  * is the person's own word, which the card neither offers nor words.
  */
-const isStartable = (facts: StartFacts): boolean => facts.campaign === null || facts.campaign.status === 'draft';
+export const isStartable = (facts: StartFacts): boolean => facts.campaign === null || facts.campaign.status === 'draft';
 
 /** Whether the card draws the proposal: plan words were passed, and the agent is not already running. */
 export const showsProposal = (facts: StartFacts): boolean => isStartable(facts) && planRows(facts).length > 0;
@@ -127,19 +127,18 @@ export function sendingView(facts: StartFacts): SendingView {
     const through = [...byPlugin.values()].map(
         ({ plugin, channels }) => `${pluginLinePrefix(channels.join(' and '))} ${named(plugin)}`,
     );
+    const drawn: StartProblem[] = [];
     const lines = facts.sending.flatMap((each): SendingLine[] => {
         const what = sendWordsOf(each.channel);
         if (each.plugin === null) {
             const failed = each.said;
-            return [
-                {
-                    text: noPluginLine(what, whose),
-                    problems:
-                        failed !== null && failed.code !== 'no_route'
-                            ? [{ code: failed.code, message: failed.message }]
-                            : [],
-                },
-            ];
+            // A route read that failed is a real failure: its sentence is said once, however many channels it failed.
+            const fresh =
+                failed !== null &&
+                failed.code !== 'no_route' &&
+                !drawn.some((had) => had.code === failed.code && had.message === failed.message);
+            if (fresh) drawn.push({ code: failed.code, message: failed.message });
+            return [{ text: noPluginLine(what, whose), problems: fresh ? [drawn[drawn.length - 1]!] : [] }];
         }
         if (facts.campaign !== null)
             return each.usable === null
@@ -201,6 +200,8 @@ const vendorWord = (word: string | null, status: string | null): string | null =
 export function accountsView(facts: StartFacts): AccountsView {
     const view: AccountsView = { rows: [], notes: [], failures: [], line: null };
     if (facts.campaign === null) return { ...view, line: accountsLater };
+    // Where sends go could not be read, that failure is Sending's to say, once: the accounts draw nothing of their own.
+    if (facts.accountsUnread === 'route_unread') return view;
     if (facts.accountsUnread === 'no_provider' || facts.accounts === null) return { ...view, line: noProviderYet };
     for (const each of facts.accounts) {
         const heading = channelOf(each.channel);

@@ -86,9 +86,16 @@ internal static class StartCard
         string? unread = null;
         if (campaignId is not null)
         {
-            if (sending.OfType<JsonObject>().All(each => each["plugin"] is null))
+            var unrouted = sending.OfType<JsonObject>().Where(each => each["plugin"] is null).ToList();
+            if (unrouted.Count == sending.Count && unrouted.All(each => CardFacts.Text(each["said"]?["code"]) == "no_route"))
             {
                 unread = "no_provider";
+            }
+            else if (unrouted.Count == sending.Count)
+            {
+                // Where the sends go could not be read: a real failure, not the state before set-up. No account is asked
+                // for, since nothing says which plugin would answer.
+                unread = "route_unread";
             }
             else
             {
@@ -380,7 +387,11 @@ internal static class StartCard
                 account switch { true => "an account can send", false => "no account can send", null => "the accounts are read once there is a draft agent" },
                 draft ? "the draft is on record." : "no draft is on record yet.",
             }));
-            said.Add(!connected
+            var failed = sending.OfType<JsonObject>().Select(each => each["said"]).OfType<JsonObject>()
+                .Select(each => CardFacts.Text(each["code"])).FirstOrDefault(code => code is not null && code != "no_route");
+            said.Add(failed is not null && !connected
+                ? $"Next: where sends go could not be read ({failed}); call show_start again, and `jason status` checks the installation."
+                : !connected
                 ? "Next: the person signs in to the provider with the buttons under the card (call mcp__jason__connect), then you wire its plugin, the plugin's grant and its route."
                 : !draft
                     ? "Next: create the draft agent from the proposal, once the person says Go."

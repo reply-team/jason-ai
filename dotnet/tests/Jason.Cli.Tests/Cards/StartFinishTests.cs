@@ -170,6 +170,23 @@ public sealed class StartFinishTests
         Assert.DoesNotContain("Next:", summary, StringComparison.Ordinal);
     }
 
+    /// <summary>A route that could not be read is a real failure, not "no provider yet": no set-up step, and no account asked for.</summary>
+    [Fact]
+    public async Task A_failed_route_read_is_no_provider_state_and_no_set_up_step()
+    {
+        using var runtime = new StartRuntime();
+        Draft(runtime);
+        runtime.Answer("route.resolve", (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"The routes could not be read.\",\"retryable\":true}}"));
+
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+
+        Assert.Empty(runtime.Bodies("sender.list"));
+        Assert.Equal("route_unread", card["accounts_unread"]!.GetValue<string>());
+        var summary = card["summary"]!.GetValue<string>();
+        Assert.DoesNotContain("signs in to the provider", summary, StringComparison.Ordinal);
+        Assert.Contains("Next: where sends go could not be read (internal_error); call show_start again", summary, StringComparison.Ordinal);
+    }
+
     /// <summary>A count read in part keeps its plus in the summary, as the card keeps it.</summary>
     [Fact]
     public async Task A_count_read_in_part_keeps_its_plus()
