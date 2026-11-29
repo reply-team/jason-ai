@@ -312,8 +312,59 @@ test('on Windows the person is USERNAME', async ($, on) => {
   const { world, runs } = setUp(on, { env: { USERNAME: 'Ada Lovelace', USER: 'bob' }, platform: 'windows' })
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   const ui = await $.ui.mount(row('desktop'))
-  await ui.press({ key: `${APR_1}:reject` })
+  await ui.press({ key: `${APR_1}:approve` })
   expect(deciding(runs).map(r => r.argv.slice(-2))).toEqual([['--actor', 'human:Ada Lovelace']])
+  await ui.unmount()
+})
+
+// --- Reject takes Desktop's second step: a rejection ends the work, and nothing in the runtime takes it back ---
+
+const noFocusOfItsOwn = (button: { props: Record<string, unknown> }) => {
+  expect(button.props['hotkey']).toBeUndefined()
+  expect(button.props['autoFocus']).toBeUndefined()
+  expect(button.props['action']).toBeUndefined()
+}
+
+test('one press of Reject records nothing: the block asks Desktop question, with Cancel and Reject keyed by the id', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  expect(runs.slice(called)).toEqual([])
+  expect(await ui.find({ type: 'Text', text: 'Reject this? It ends the work, and a rejection cannot be taken back.' })).toBeDefined()
+  const buttons = await ui.findAll({ type: 'Button' })
+  expect(buttons.map(b => [b.key, b.text])).toEqual([[`${APR_1}:reject:cancel`, 'Cancel'], [`${APR_1}:reject:confirm`, 'Reject']])
+  buttons.forEach(noFocusOfItsOwn)
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('Cancel puts the two buttons back and records nothing', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  await ui.press({ key: `${APR_1}:reject:cancel` })
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`])
+  expect(await ui.findAll({ type: 'Text', text: /Reject this\?/ })).toEqual([])
+  expect(runs.slice(called)).toEqual([])
+  await ui.unmount()
+})
+
+test('the second Reject runs approval reject for that id alone, after the same read as before', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  await ui.press({ key: `${APR_1}:reject:confirm` })
+  expect(runs.slice(called).map(r => r.argv.slice(1, 4).join(' '))).toEqual([`approval get ${APR_1}`, `workitem get ${WI_1}`, `approval reject ${APR_1}`])
+  expect(deciding(runs)).toEqual([{ argv: [EXE, 'approval', 'reject', APR_1, '--actor', 'human:ada'], env: { JASON_DATA_DIR: DATA } }])
+  expect(world.approvals[APR_1]!['status']).toBe('rejected')
+  expect(world.approvals[APR_2]!['status']).toBe('pending')
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_2}:approve`, `${APR_2}:reject`])
   await ui.unmount()
 })
 

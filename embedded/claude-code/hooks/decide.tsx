@@ -3,8 +3,8 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonDecideCall } from '../types'
 import {
-  accountOf, answerSentence, askedOf, askedLimit, blockOf, IN_WORDS, isDecidingSurface, isFinal, isItemId,
-  isLaunchedRun, noPresses, NOT_AN_ID, pressApproval, pressDecision, slotOf,
+  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, IN_WORDS, isDecidingSurface, isFinal, isItemId,
+  isLaunchedRun, noPresses, NOT_AN_ID, pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -20,7 +20,7 @@ export const DECIDE_TOOL = 'mcp__jason__decide'
 
 // A call stored by an earlier shape of the strip (one with no data directory, say) reads as no call: no button.
 const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-2' })
-const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-1' })
+const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-2' })
 
 const DESCRIPTION = [
   'Call this right after show_needs drew the Needs you card, with the items that card showed and the mark it gave',
@@ -121,13 +121,20 @@ export const registerDecide = (on: On): void => {
     const deciding = isDecidingSurface(e.surface) && call.account !== null && call.installation !== null
     const change: Change = fn => update($, presses, fn)
 
-    // A handler acts on the id its block was fixed for, and on nothing the drawing holds since.
-    const handler = (block: Extract<Block, { kind: 'open' }>, act: { verdict: 'approve' | 'reject' } | { index: number }) =>
+    // A handler acts on the id its block was fixed for, and on nothing the drawing holds since. It is built at each
+    // draw from the call read at the draw, which is sound only because a call's blocks never change once fixed;
+    // whatever moves between presses (in flight, settled, the question) the core reads afresh through `change`.
+    type Act = 'approve' | 'ask' | 'cancel' | 'reject' | { readonly index: number }
+    const handler = (block: Extract<Block, { kind: 'open' }>, act: Act) =>
       async (press: UiPressArgument): Promise<void> => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
+        const slot = slotOf(e.requestId, block.id)
+        // The first Reject and Cancel run nothing: they only move the block to Desktop's question and back.
+        if (act === 'ask') return void (await change(now => askedToReject(now, block.id, slot)))
+        if (act === 'cancel') return void (await change(now => rejectCancelled(now, slot)))
         const run = runnerFor({ ok: true, ...call.installation }, processRun($))
         const one = { call: e.requestId, block, account: call.account }
-        if ('verdict' in act) await pressApproval(run, change, one, act.verdict)
+        if (act === 'approve' || act === 'reject') await pressApproval(run, change, one, act)
         else await pressDecision(run, change, one, act.index)
       }
 
@@ -136,10 +143,22 @@ export const registerDecide = (on: On): void => {
       if (held.busy[block.id] === true) return <Text dimColor>Recording…</Text>
       // No hotkey, no autoFocus and no action on a deciding button: only a click or the person's own Enter presses it.
       if (block.id.startsWith('apr_')) {
+        if (held.rejecting[slotOf(e.requestId, block.id)] === true) {
+          // Desktop's second step, its words and its order: a rejection ends the work and cannot be taken back.
+          return (
+            <Box flexDirection="column">
+              <Text>{REJECT_QUESTION}</Text>
+              <Box flexDirection="row" gap={1}>
+                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>Cancel</Button>
+                <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>Reject</Button>
+              </Box>
+            </Box>
+          )
+        }
         return (
           <Box flexDirection="row" gap={1}>
-            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, { verdict: 'approve' })}>Approve</Button>
-            <Button key={`${block.id}:reject`} onPress={handler(block, { verdict: 'reject' })}>Reject</Button>
+            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'approve')}>Approve</Button>
+            <Button key={`${block.id}:reject`} onPress={handler(block, 'ask')}>Reject</Button>
           </Box>
         )
       }

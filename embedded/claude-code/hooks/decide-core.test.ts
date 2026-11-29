@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  accountOf, answerArgv, answerSentence, approvalAsDrawn, askedOf, blockOf, CHANGED_SENTENCE, decidedLine,
+  accountOf, answerArgv, answerSentence, approvalAsDrawn, askedOf, askedToReject, blockOf, CHANGED_SENTENCE, decidedLine,
+  REJECT_QUESTION, rejectCancelled,
   isApprovalId, isDecidingArgv, isDecidingSurface, isDecisionId, isLaunchedRun, messageMoved, nameLine, noPresses,
   NOT_A_LETTER, NOT_AN_ID, pressApproval, pressDecision, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount,
   verdictArgv,
@@ -131,6 +132,12 @@ const pressOf = (block: Open, call = 'toolu_1') => ({ call, block, account: 'ada
 function presses(): { change: Change; now: () => Presses } {
   let held: Presses = noPresses
   return { change: async fn => (held = fn(held)), now: () => held }
+}
+
+/** A verdict as a person gives it: Reject is asked first, as Desktop asks, then pressed again; Approve is one press. */
+async function verdictOf(run: Run, change: Change, press: ReturnType<typeof pressOf>, verdict: 'approve' | 'reject') {
+  if (verdict === 'reject') await change(held => askedToReject(held, press.block.id, slotOf(press.call, press.block.id)))
+  return pressApproval(run, change, press, verdict)
 }
 
 const deciding = (runs: readonly string[][]) => runs.filter(isDecidingArgv)
@@ -339,15 +346,55 @@ test('Approve reads the approval and its work item again, then approves, drawn f
     ['jason', 'workitem', 'get', WI_1],
     ['jason', 'approval', 'approve', APR_1, '--actor', 'human:ada'],
   ])
-  expect(p.now()).toEqual({ busy: {}, settled: { [slotOf('toolu_1', APR_1)]: { kind: 'decided', line: 'Approved by ada' } } })
+  expect(p.now()).toEqual({ busy: {}, settled: { [slotOf('toolu_1', APR_1)]: { kind: 'decided', line: 'Approved by ada' } }, rejecting: {} })
 })
 
 test('Reject reads again too, and rejects as the person', async () => {
   const w = world()
   const block = await opened(w, APR_1)
   const { run, runs } = fakeJason(w)
-  expect(await pressApproval(run, presses().change, pressOf(block), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
+  expect(await verdictOf(run, presses().change, pressOf(block), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
   expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'workitem get', 'approval reject'])
+})
+
+test('a first press of Reject runs nothing: the block asks Desktop question, and Cancel takes the question back', async () => {
+  expect(REJECT_QUESTION).toBe('Reject this? It ends the work, and a rejection cannot be taken back.')
+  const slot = slotOf('toolu_1', APR_1)
+  const asked = askedToReject(noPresses, APR_1, slot)
+  expect(asked).toEqual({ ...noPresses, rejecting: { [slot]: true } })
+  expect(rejectCancelled(asked, slot)).toEqual(noPresses)
+  // Not while a command of the item is in flight, nor once its block ended.
+  const busy = { ...noPresses, busy: { [APR_1]: true as const } }
+  expect(askedToReject(busy, APR_1, slot)).toEqual(busy)
+  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', line: 'Approved by ada' })
+  expect(askedToReject(ended, APR_1, slot)).toEqual(ended)
+})
+
+test('Reject decides nothing unless its own block asked first, and Approve decides nothing while the question stands', async () => {
+  const w = world()
+  const block = await opened(w, APR_1)
+  const { run, runs } = fakeJason(w)
+  const p = presses()
+  expect(await pressApproval(run, p.change, pressOf(block), 'reject')).toEqual({ kind: 'busy' })
+  expect(runs).toEqual([])
+  await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1)))
+  expect(await pressApproval(run, p.change, pressOf(block), 'approve')).toEqual({ kind: 'busy' })
+  expect(await pressApproval(run, p.change, pressOf(block, 'toolu_2'), 'reject')).toEqual({ kind: 'busy' })
+  expect(runs).toEqual([])
+  expect(await pressApproval(run, p.change, pressOf(block), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
+  expect(deciding(runs)).toEqual([['jason', 'approval', 'reject', APR_1, '--actor', 'human:ada']])
+  expect(p.now().rejecting).toEqual({})
+})
+
+test('a Reject the runtime refused puts the two buttons back: the question went with the press', async () => {
+  const w = world()
+  const block = await opened(w, APR_1)
+  w.refuse = { code: 'approval_not_human', message: 'Only a person can approve this.' }
+  const { run } = fakeJason(w)
+  const p = presses()
+  expect((await verdictOf(run, p.change, pressOf(block), 'reject')).kind).toBe('held')
+  expect(p.now().rejecting).toEqual({})
+  expect(p.now().busy).toEqual({})
 })
 
 // The card shows a letter whole and nothing else whole: every other approval is decided in Desktop or in words.
@@ -376,7 +423,7 @@ test('a press of a block that holds an approval that is no letter decides nothin
   const block: Open = { kind: 'open', id: APR_1, mark: (await markOf(item)) as string, line: 'Find people', drawn: item, options: [] }
   const { run, runs } = fakeJason(w)
   for (const verdict of ['approve', 'reject'] as const) {
-    expect(await pressApproval(run, presses().change, pressOf(block), verdict)).toEqual({ kind: 'changed', note: NOT_A_LETTER })
+    expect(await verdictOf(run, presses().change, pressOf(block), verdict)).toEqual({ kind: 'changed', note: NOT_A_LETTER })
   }
   expect(deciding(runs)).toEqual([])
 })
@@ -404,11 +451,11 @@ test('Approve then Reject, at once or one after the other, runs one deciding com
   const { run, runs } = fakeJason(w)
   const p = presses()
   const approve = pressApproval(run, p.change, pressOf(block), 'approve')
-  const reject = pressApproval(run, p.change, pressOf(block), 'reject')
+  const reject = verdictOf(run, p.change, pressOf(block), 'reject')
   expect(await reject).toEqual({ kind: 'busy' })
   release()
   expect(await approve).toEqual({ kind: 'decided', line: 'Approved by ada' })
-  expect(await pressApproval(run, p.change, pressOf(block), 'reject')).toEqual({ kind: 'busy' })
+  expect(await verdictOf(run, p.change, pressOf(block), 'reject')).toEqual({ kind: 'busy' })
   expect(deciding(runs)).toEqual([['jason', 'approval', 'approve', APR_1, '--actor', 'human:ada']])
   expect(p.now().settled[slotOf('toolu_1', APR_1)]).toEqual({ kind: 'decided', line: 'Approved by ada' })
 })
@@ -421,11 +468,11 @@ test('one command in flight per item, whichever strip the presses come from', as
   const { run, runs } = fakeJason(w)
   const p = presses()
   const first = pressApproval(run, p.change, pressOf(block, 'toolu_1'), 'approve')
-  expect(await pressApproval(run, p.change, pressOf(block, 'toolu_2'), 'reject')).toEqual({ kind: 'busy' })
+  expect(await verdictOf(run, p.change, pressOf(block, 'toolu_2'), 'reject')).toEqual({ kind: 'busy' })
   release()
   await first
   // The other strip's press, after the first ended, reads the item again and decides nothing more.
-  expect(await pressApproval(run, p.change, pressOf(block, 'toolu_2'), 'reject')).toEqual({ kind: 'decided', line: 'Approved by ada' })
+  expect(await verdictOf(run, p.change, pressOf(block, 'toolu_2'), 'reject')).toEqual({ kind: 'decided', line: 'Approved by ada' })
   expect(deciding(runs)).toHaveLength(1)
 })
 
@@ -436,7 +483,7 @@ test('a press of one item leaves another free', async () => {
   const { run, runs } = fakeJason(w)
   const p = presses()
   await pressApproval(run, p.change, pressOf(one), 'approve')
-  expect(await pressApproval(run, p.change, pressOf(two), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
+  expect(await verdictOf(run, p.change, pressOf(two), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
   expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1, APR_2])
 })
 
@@ -485,7 +532,7 @@ test('a doubt added after the card decides nothing', async () => {
   const block = await opened(w, APR_1)
   ;((w.approvals[APR_1] as Mutable)['preview'] as Mutable)['doubts'] = [{ source: 'review', code: 'unsupported_claim', note: 'The offer is wrong.' }]
   const { run, runs } = fakeJason(w)
-  expect((await pressApproval(run, presses().change, pressOf(block), 'reject')).kind).toBe('changed')
+  expect((await verdictOf(run, presses().change, pressOf(block), 'reject')).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
 })
 
@@ -522,7 +569,7 @@ for (const verdict of ['approve', 'reject'] as const) {
     const block = await opened(w, APR_1)
     ;(w.workItems[WI_1] as Mutable)['context'] = { input: { ...args, message: { ...args.message, body: 'Edited.' } } }
     const { run, runs } = fakeJason(w)
-    expect(await pressApproval(run, presses().change, pressOf(block), verdict)).toEqual({ kind: 'changed', note: STALE_SENTENCE })
+    expect(await verdictOf(run, presses().change, pressOf(block), verdict)).toEqual({ kind: 'changed', note: STALE_SENTENCE })
     expect(deciding(runs)).toEqual([])
   })
 }
@@ -570,7 +617,7 @@ test('approval_not_pending is shown with who decided the item', async () => {
   // Decided by somebody else between the read before the press and the command.
   w.before = () => Object.assign(w.approvals[APR_1] as Mutable, { status: 'approved', decided_by: { type: 'human', id: 'bob' } })
   const { run, runs } = fakeJason(w)
-  const pressed = await pressApproval(run, presses().change, pressOf(block), 'reject')
+  const pressed = await verdictOf(run, presses().change, pressOf(block), 'reject')
   expect(pressed).toEqual({ kind: 'decided', line: 'Approved by bob', note: `Refused: '${APR_1}' is approved. (approval_not_pending)` })
   expect(deciding(runs)).toHaveLength(1)
   expect(runs.at(-1)).toEqual(['jason', 'approval', 'get', APR_1])

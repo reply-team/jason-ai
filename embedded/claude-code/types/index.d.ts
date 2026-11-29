@@ -29,10 +29,14 @@ export type JasonOutcome =
   | { readonly kind: 'changed'; readonly note: string }
   | { readonly kind: 'held'; readonly note: string }
 
-/** The presses of the session: items with a command in flight, and each block's last outcome by its slot. */
+/**
+ * The presses of the session: items with a command in flight, each block's last outcome by its slot, and the blocks
+ * that stand at Desktop's question before a Reject, by slot.
+ */
 export type JasonPresses = {
   readonly busy: { readonly [id: string]: true }
   readonly settled: { readonly [slot: string]: JasonOutcome }
+  readonly rejecting: { readonly [slot: string]: true }
 }
 
 /** One call of the strip, fixed when the model made it. */
