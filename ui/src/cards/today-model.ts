@@ -16,7 +16,7 @@ import { toFeedLine, toFeedRow } from '../console/feed';
 import { ageOf, operationWords } from '../console/live';
 import { t } from '../platform/i18n';
 import type { JournalEntry } from '../api/types';
-import type { RecentLine, Series, Total, TodayFacts, WaitingRow } from './answer';
+import type { Series, Total, TodayFacts, WaitingRow } from './answer';
 
 /** A tile as the card draws it: Desktop's tile, and the daily counts behind its sparkline where it has one. */
 export type TodayTile = Tile & { series: number[] | null };
@@ -178,32 +178,15 @@ export const moreSentence = (campaign: { id: string; name: string } | null = nul
         ? 'Show the Needs you card.'
         : `Show the Needs you card for the agent ${campaign.name} (${campaign.id}).`;
 
-/** One line of the pane's recent activity, in the Dashboard's words: what happened, in which agent, when, and by whom. */
+/**
+ * One line of the pane's recent activity, in the words of Desktop's Feed: what happened, in which agent, and when. The Feed
+ * says no actor (a role shows only in the words of its own finished work), and neither does the card.
+ */
 export interface RecentRow {
     id: string;
     words: string;
     campaign: string;
     age: string;
-    /** Who acted, where the line says it in words: a role's name, or "A person"; null where there is nothing to say. */
-    who: string | null;
-}
-
-/**
- * Who acted on a line, in words the card can say: the role a role or an attempt acted in, a plugin's own id, or Desktop's
- * word for a person (never their name). An attempt's id, the runtime itself or a line that names no role says nothing.
- */
-function whoActed(line: RecentLine): string | null {
-    switch (line.actor.type) {
-        case 'human':
-            return t('modes.doubts.who.person');
-        case 'role':
-        case 'plugin':
-            return line.actor.id;
-        case 'attempt':
-            return line.actor_role;
-        default:
-            return null;
-    }
 }
 
 /** As many lines as the Dashboard's Recent activity shows. */
@@ -245,8 +228,7 @@ export function recentRows(facts: TodayFacts, now: number): RecentRow[] {
             new Map([[line.campaign_id, line.campaign_name ?? line.campaign_id]]),
             now,
         );
-        if (row !== null)
-            found.push({ id: row.id, words: row.words, campaign: row.campaign, age: row.age, who: whoActed(line) });
+        if (row !== null) found.push({ id: row.id, words: row.words, campaign: row.campaign, age: row.age });
     }
     return found;
 }

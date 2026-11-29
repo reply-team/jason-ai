@@ -330,30 +330,35 @@ describe('the recent activity of the pane', () => {
         if (answer?.card !== 'today') throw new Error('not today');
         const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
         expect(rows).toHaveLength(6);
-        expect(rows[0]).toMatchObject({ id: 'jrn_9', campaign: 'Autumn', age: '1 h', who: 'writer' });
+        expect(rows[0]).toEqual({
+            id: 'jrn_9',
+            words: 'A message was sent or scheduled',
+            campaign: 'Autumn',
+            age: '1 h',
+        });
         expect(rows.map((row) => row.id)).not.toContain('jrn_8');
         expect(rows[1]!.words).not.toBe('');
     });
 
-    it('names a person who acted with Desktop words for a person, never a name', () => {
-        const answer = readAnswer({ card: 'today', recent: [line({ actor: { type: 'human', id: null } })] });
-        if (answer?.card !== 'today') throw new Error('not today');
-        expect(recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'))[0]?.who).toBe('A person');
-    });
-
-    it('says who acted only where the line names a role, never an attempt id or the word system', () => {
+    it('says no actor, as the Feed says none: a role shows only in the words of its own finished work', () => {
         const answer = readAnswer({
             card: 'today',
             recent: [
                 line({ id: 'jrn_1', actor: { type: 'attempt', id: 'att_01ABC' }, actor_role: 'writer' }),
-                line({ id: 'jrn_2', actor: { type: 'attempt', id: 'att_01DEF' }, actor_role: null }),
+                line({ id: 'jrn_2', actor: { type: 'human', id: null } }),
                 line({ id: 'jrn_3', actor: { type: 'system', id: null } }),
-                line({ id: 'jrn_4', actor: { type: 'role', id: 'researcher' } }),
+                line({
+                    id: 'jrn_4',
+                    kind: 'workitem_succeeded',
+                    work_item_role: 'researcher',
+                    actor: { type: 'role', id: 'researcher' },
+                }),
             ],
         });
         if (answer?.card !== 'today') throw new Error('not today');
         const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
-        expect(rows.map((row) => row.who)).toEqual(['writer', null, null, 'researcher']);
+        expect(rows.map((row) => Object.keys(row))).toEqual(Array(4).fill(['id', 'words', 'campaign', 'age']));
+        expect(rows[3]!.words).toBe('Research finished');
     });
 
     it('is none where the read failed', () => {

@@ -170,11 +170,12 @@ describe('the page', () => {
                 work_item_operation: null,
                 work_item_role: null,
                 actor: { type: 'attempt', id: 'att_01XYZ' },
-                actor_role: null,
+                actor_role: 'writer',
             },
         ];
         const drawn = view({ answer: today({ recent }), wide: true });
         expect(drawn).not.toContain('att_01XYZ');
+        expect(drawn).not.toContain('writer');
         expect(drawn).not.toContain('system');
         expect(drawn).toMatch(/<div class="meta">41 min<\/div>/);
     });
