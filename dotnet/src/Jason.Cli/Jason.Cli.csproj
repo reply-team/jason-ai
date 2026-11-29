@@ -14,6 +14,11 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Jason.Cli.Tests" />
   </ItemGroup>
+  <!-- The page `jason mcp-server` serves as ui://jason/cards.html, embedded so the executable carries it and nothing more
+       ships beside it. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Cards/cards.html" LogicalName="Jason.Cli.Cards.cards.html" />
+  </ItemGroup>
   <!-- The plugins this repository ships, by their directories under plugins/, read from the tree at build time: a
        diagnostic bundle carries their ids by name and writes any other id as an alias. Read rather than typed, so the
        sources name no plugin and the list cannot drift from the directory. -->

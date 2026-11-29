@@ -1,0 +1,523 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Jason.Cli.Cards;
+using Jason.Cli.Tests.Human;
+using Jason.Contracts;
+using Jason.Contracts.Discovery;
+using Jason.Runtime.Tests;
+
+namespace Jason.Cli.Tests.Cards;
+
+/// <summary>
+/// <c>jason mcp-server</c> from the side of the agent host that starts it: JSON-RPC lines in, JSON-RPC lines out, against
+/// a stand-in runtime that answers with the exchanges the runtime's own tests recorded under <c>docs/api/fixtures/</c>.
+/// </summary>
+public sealed class McpServerTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private const string Initialize = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}";
+
+    private const string Initialized = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
+
+    [Fact]
+    public async Task Initialize_answers_the_clients_version_and_names_jason_with_tools_resources_and_the_apps_extension()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync(Initialize);
+
+        var result = Assert.Single(answers)["result"]!;
+        Assert.Equal(1, answers[0]["id"]!.GetValue<int>());
+        Assert.Equal("2025-06-18", result["protocolVersion"]!.GetValue<string>());
+        Assert.Equal("jason", result["serverInfo"]!["name"]!.GetValue<string>());
+        Assert.Equal("Jason", result["serverInfo"]!["title"]!.GetValue<string>());
+        Assert.Equal(JasonVersion.Current, result["serverInfo"]!["version"]!.GetValue<string>());
+        Assert.NotNull(result["capabilities"]!["tools"]);
+        Assert.NotNull(result["capabilities"]!["resources"]);
+        Assert.Equal("text/html;profile=mcp-app", result["capabilities"]!["extensions"]!["io.modelcontextprotocol/ui"]!["mimeTypes"]![0]!.GetValue<string>());
+        Assert.Empty(runtime.Requests);
+    }
+
+    /// <summary>A version the server does not speak is answered with the newest one it does, which the client may refuse.</summary>
+    [Fact]
+    public async Task Initialize_with_a_version_it_does_not_speak_answers_its_newest()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync(Initialize.Replace("2025-06-18", "1999-01-01", StringComparison.Ordinal));
+
+        Assert.Equal(McpServer.ProtocolVersions[0], answers[0]["result"]!["protocolVersion"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_notification_gets_no_answer_and_a_ping_an_empty_result()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync(Initialized, "{\"jsonrpc\":\"2.0\",\"id\":\"p\",\"method\":\"ping\"}");
+
+        var ping = Assert.Single(answers);
+        Assert.Equal("p", ping["id"]!.GetValue<string>());
+        Assert.Empty(ping["result"]!.AsObject());
+    }
+
+    /// <summary>The host sends <c>server/discover</c> before <c>initialize</c>; a method the server does not know is the JSON-RPC error, and it goes on.</summary>
+    [Theory]
+    [InlineData("server/discover")]
+    [InlineData("prompts/list")]
+    [InlineData("SENTINEL/unknown")]
+    public async Task A_method_it_does_not_know_is_method_not_found_and_the_server_goes_on(string method)
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{}}", "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"ping\"}");
+
+        Assert.Equal(2, answers.Count);
+        Assert.Equal(7, answers[0]["id"]!.GetValue<int>());
+        Assert.Equal(-32601, answers[0]["error"]!["code"]!.GetValue<int>());
+        Assert.DoesNotContain("SENTINEL", runtime.Error.ToString(), StringComparison.Ordinal);
+        Assert.NotNull(answers[1]["result"]);
+    }
+
+    /// <summary>A line that is not JSON is the parse error with no id, and is never repeated on stderr.</summary>
+    [Fact]
+    public async Task A_line_that_is_not_json_is_a_parse_error_never_repeated()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync("{SENTINEL not json", "[1,2]", "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\"}");
+
+        Assert.Equal(3, answers.Count);
+        Assert.Equal(-32700, answers[0]["error"]!["code"]!.GetValue<int>());
+        Assert.Null(answers[0]["id"]);
+        Assert.Equal(-32600, answers[1]["error"]!["code"]!.GetValue<int>());
+        Assert.Equal(3, answers[2]["id"]!.GetValue<int>());
+        Assert.DoesNotContain("SENTINEL", runtime.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Tools_list_names_four_read_only_tools_each_drawn_by_the_page()
+    {
+        using var runtime = new CardsRuntime();
+
+        var tools = (await runtime.TranscriptAsync(Initialize, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"))[1]["result"]!["tools"]!.AsArray();
+
+        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
+        foreach (var tool in tools)
+        {
+            Assert.Equal("ui://jason/cards.html", tool!["_meta"]!["ui"]!["resourceUri"]!.GetValue<string>());
+            Assert.Equal("ui://jason/cards.html", tool["_meta"]!["ui/resourceUri"]!.GetValue<string>());
+            Assert.Equal(["model", "app"], tool["_meta"]!["ui"]!["visibility"]!.AsArray().Select(each => each!.GetValue<string>()));
+            Assert.True(tool["annotations"]!["readOnlyHint"]!.GetValue<bool>());
+            Assert.Equal("object", tool["inputSchema"]!["type"]!.GetValue<string>());
+            Assert.False(string.IsNullOrWhiteSpace(tool["description"]!.GetValue<string>()));
+        }
+
+        Assert.Contains("mcp__jason__decide", tools[2]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("mcp__jason__connect", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(["campaign_id"], tools[1]!["inputSchema"]!["required"]!.AsArray().Select(each => each!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task The_page_is_listed_and_read_as_an_mcp_app_resource_that_reaches_nowhere()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/list\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\",\"params\":{\"uri\":\"ui://jason/cards.html\"}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/read\",\"params\":{\"uri\":\"ui://jason/other.html\"}}");
+
+        var listed = Assert.Single(answers[0]["result"]!["resources"]!.AsArray())!;
+        Assert.Equal("ui://jason/cards.html", listed["uri"]!.GetValue<string>());
+        Assert.Equal("text/html;profile=mcp-app", listed["mimeType"]!.GetValue<string>());
+        var page = Assert.Single(answers[1]["result"]!["contents"]!.AsArray())!;
+        Assert.Equal("text/html;profile=mcp-app", page["mimeType"]!.GetValue<string>());
+        Assert.Contains("ui/initialize", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("http://", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("https://", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Empty(page["_meta"]!["ui"]!["csp"]!.AsObject());
+        Assert.Equal(-32002, answers[2]["error"]!["code"]!.GetValue<int>());
+    }
+
+    /// <summary>Inside a run Jason launched, or a chat turn of Jason Desktop, the server offers no tool and calls none, and asks the runtime nothing.</summary>
+    [Theory]
+    [InlineData("JASON_CHAT_TURN")]
+    [InlineData("JASON_ATTEMPT_ID")]
+    [InlineData("JASON_CONFINED")]
+    public async Task Inside_a_run_or_a_chat_turn_it_lists_no_tool_and_refuses_every_call(string variable)
+    {
+        using var runtime = new CardsRuntime(variables: new Dictionary<string, string> { [variable] = "1" });
+
+        var answers = await runtime.TranscriptAsync(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+            Call(2, "show_today"),
+            Call(3, "show_needs"));
+
+        Assert.Empty(answers[0]["result"]!["tools"]!.AsArray());
+        Assert.True(answers[1]["result"]!["isError"]!.GetValue<bool>());
+        Assert.True(answers[2]["result"]!["isError"]!.GetValue<bool>());
+        Assert.Empty(runtime.Requests);
+    }
+
+    [Fact]
+    public async Task With_no_runtime_a_tool_says_plainly_that_it_is_not_running_and_how_to_start_it()
+    {
+        using var runtime = new CardsRuntime(descriptor: false);
+
+        var result = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!;
+
+        Assert.True(result["isError"]!.GetValue<bool>());
+        var text = result["content"]![0]!["text"]!.GetValue<string>();
+        Assert.Contains("not running", text, StringComparison.Ordinal);
+        Assert.Contains("jason runtime start", text, StringComparison.Ordinal);
+        Assert.Empty(runtime.Requests);
+    }
+
+    [Fact]
+    public async Task With_a_runtime_that_does_not_answer_a_tool_says_it_is_not_running()
+    {
+        using var runtime = new CardsRuntime(unreachable: true);
+
+        var result = (await runtime.TranscriptAsync(Call(1, "show_needs")))[0]["result"]!;
+
+        Assert.True(result["isError"]!.GetValue<bool>());
+        Assert.Contains("jason runtime start", result["content"]![0]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unknown_tool_is_invalid_params()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answer = (await runtime.TranscriptAsync(Call(1, "card_decide")))[0];
+
+        Assert.Equal(-32602, answer["error"]!["code"]!.GetValue<int>());
+    }
+
+    /// <summary>Every line on stdout is a JSON-RPC answer to a request that had an id, one each, in order; nothing else is written there.</summary>
+    [Fact]
+    public async Task Stdout_carries_only_protocol_lines_one_answer_per_request()
+    {
+        using var runtime = new CardsRuntime();
+
+        await runtime.TranscriptAsync(
+            "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"server/discover\"}",
+            Initialize,
+            Initialized,
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/list\"}",
+            Call(4, "show_today"),
+            Call(5, "show_needs"),
+            Call(6, "show_agent", "{\"campaign_id\":\"cmp_1\"}"),
+            Call(7, "show_start", "{\"campaign_id\":\"cmp_1\",\"who\":\"Heads of sales\"}"),
+            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":4}}");
+
+        var lines = runtime.Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(8, lines.Length);
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var answer = JsonNode.Parse(lines[index])!;
+            Assert.Equal("2.0", answer["jsonrpc"]!.GetValue<string>());
+            Assert.Equal(index, answer["id"]!.GetValue<int>());
+            Assert.True(answer["result"] is not null ^ answer["error"] is not null);
+        }
+    }
+
+    [Fact]
+    public async Task At_the_end_of_its_input_it_exits_0()
+    {
+        using var runtime = new CardsRuntime();
+
+        Assert.Equal(0, await McpServer.RunAsync(runtime.Environment, new StringReader(string.Empty), runtime.Output, Ct));
+    }
+
+    /// <summary>
+    /// Today: what waits, and the last 14 days by day, every number from an operation a verb has. The answer is one object
+    /// for the model and the page, the summary repeated as text.
+    /// </summary>
+    [Fact]
+    public async Task Show_today_counts_from_the_runtimes_reads()
+    {
+        using var runtime = new CardsRuntime();
+
+        var result = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!;
+
+        Assert.False(result["isError"]?.GetValue<bool>() ?? false);
+        var card = result["structuredContent"]!;
+        Assert.Equal("today", card["card"]!.GetValue<string>());
+        Assert.Equal(card["summary"]!.GetValue<string>(), result["content"]![0]!["text"]!.GetValue<string>());
+        Assert.Equal("2026-10-16T09:00:00.000Z", card["as_of"]!.GetValue<string>());
+        Assert.Equal("UTC", card["zone"]!.GetValue<string>());
+        Assert.Equal("2026-10-03T00:00:00.000Z", card["window"]!["since"]!.GetValue<string>());
+        Assert.Equal(14, card["window"]!["days"]!.GetValue<int>());
+
+        Assert.Equal(2, card["needs"]!["approvals"]!.GetValue<int>());
+        Assert.Equal(1, card["needs"]!["questions"]!.GetValue<int>());
+        Assert.False(card["needs"]!["more"]!.GetValue<bool>());
+
+        Assert.Equal(11, card["contacted"]!["total"]!.GetValue<int>());
+        Assert.Equal([0, 0, 2, 1, 1, 0, 0], card["contacted"]!["series"]!.AsArray().Select(bucket => bucket!["value"]!.GetValue<int>()));
+        Assert.Equal("2026-10-12T00:00:00.000Z", card["contacted"]!["series"]![2]!["start"]!.GetValue<string>());
+        Assert.Equal(3, card["replied"]!["total"]!.GetValue<int>());
+        Assert.Equal(27.3, card["replied"]!["reply_rate"]!.GetValue<double>());
+        Assert.Equal(2, card["bounced"]!["total"]!.GetValue<int>());
+        Assert.Equal(1, card["interested"]!["total"]!.GetValue<int>());
+        Assert.Equal(0, card["meetings_booked"]!["total"]!.GetValue<int>());
+
+        // The trend: the last 24 hours against the 24 before, as Desktop's chip counts them.
+        Assert.Equal(1, card["contacted"]!["trend"]!["last_24h"]!.GetValue<int>());
+        Assert.Equal(0, card["contacted"]!["trend"]!["prior_24h"]!.GetValue<int>());
+
+        var rows = card["waiting"]!["rows"]!.AsArray();
+        Assert.Equal(["question", "approval", "approval"], rows.Select(row => row!["kind"]!.GetValue<string>()));
+        Assert.Equal("dec_1", rows[0]!["id"]!.GetValue<string>());
+        Assert.Equal("Autumn outreach", rows[0]!["campaign"]!["name"]!.GetValue<string>());
+        Assert.Equal("Message", rows[1]!["title"]!.GetValue<string>());
+        Assert.Equal("Ines Duarte", rows[1]!["to"]!.GetValue<string>());
+        Assert.Equal(0, card["waiting"]!["not_shown"]!.GetValue<int>());
+        Assert.Contains("2 approvals and 1 question", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        // What it asked: the reads a verb makes, in the machine's zone, people of archived campaigns left out as Desktop does.
+        var series = runtime.Bodies("campaign.activity_by_period");
+        Assert.Equal(["contacted", "replied"], series.Select(body => body["count"]!.GetValue<string>()).Order());
+        Assert.All(series, body =>
+        {
+            Assert.Equal("day", body["period"]!.GetValue<string>());
+            Assert.Equal("UTC", body["zone"]!.GetValue<string>());
+            Assert.Equal("2026-10-03T00:00:00.000Z", body["since"]!.GetValue<string>());
+            Assert.True(body["exclude_archived_contacts"]!.GetValue<bool>());
+        });
+        Assert.Equal(3, runtime.Bodies("campaign.activity").Count);
+        Assert.Equal(3, runtime.Bodies("reply.count").Count);
+        Assert.All(runtime.Requests, request => Assert.DoesNotContain(request.Operation, new[] { "approval.get", "decision.get" }));
+    }
+
+    /// <summary>A read the runtime refuses leaves its number unknown, null, rather than failing the card.</summary>
+    [Fact]
+    public async Task Show_today_with_a_read_refused_leaves_that_number_null()
+    {
+        using var runtime = new CardsRuntime();
+        runtime.Refuse("reply.count");
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+
+        Assert.Null(card["interested"]!["total"]);
+        Assert.Null(card["meetings_booked"]!["trend"]);
+        Assert.Equal(11, card["contacted"]!["total"]!.GetValue<int>());
+    }
+
+    /// <summary>Needs you: every waiting item a row with no body, and the one the call opens whole, with its mark.</summary>
+    [Fact]
+    public async Task Show_needs_opens_the_named_letter_whole_with_its_mark()
+    {
+        using var runtime = new CardsRuntime();
+        runtime.Answer("approval.get", CopyPromptTests.Fixture("approval.get", "needs-reply"));
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"apr_2\"}")))[0]["result"]!["structuredContent"]!;
+
+        Assert.Equal("needs", card["card"]!.GetValue<string>());
+        Assert.Equal(3, card["rows"]!.AsArray().Count);
+        Assert.All(card["rows"]!.AsArray(), row => Assert.Null(row!["body"]));
+        var opened = card["opened"]!;
+        Assert.Equal("approval", opened["kind"]!.GetValue<string>());
+        Assert.Equal("apr_2", opened["id"]!.GetValue<string>());
+        Assert.Equal("Thanks Kai, Thursday at ten works for me.", opened["body"]!.GetValue<string>());
+        Assert.Equal("Kai Lindt, kai@example.test", opened["to"]!.GetValue<string>());
+        Assert.Equal("email", opened["channel"]!.GetValue<string>());
+        Assert.Equal("t_501", opened["thread"]!["external_id"]!.GetValue<string>());
+        Assert.Matches("^m1-[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
+        Assert.Equal(["apr_2"], runtime.Bodies("approval.get").Select(body => body["approval_id"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task The_mark_changes_when_the_text_changes_and_holds_when_it_does_not()
+    {
+        var letter = CopyPromptTests.Fixture("approval.get", "needs-reply");
+        var changed = letter.Replace("Thursday at ten works for me.", "Thursday at eleven works for me.", StringComparison.Ordinal);
+
+        var first = await MarkOf(letter);
+        var again = await MarkOf(letter);
+        var other = await MarkOf(changed);
+
+        Assert.Equal(first, again);
+        Assert.NotEqual(first, other);
+    }
+
+    [Fact]
+    public async Task Show_needs_opens_a_question_with_its_options()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"dec_1\"}")))[0]["result"]!["structuredContent"]!;
+
+        var opened = card["opened"]!;
+        Assert.Equal("question", opened["kind"]!.GetValue<string>());
+        Assert.Equal(["Keep Friday", "Move it to Monday"], opened["options"]!.AsArray().Select(option => option!["label"]!.GetValue<string>()));
+        Assert.Matches("^m1-[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Show_agent_reports_one_campaign()
+    {
+        using var runtime = new CardsRuntime();
+
+        var result = (await runtime.TranscriptAsync(Call(1, "show_agent", "{\"campaign_id\":\"cmp_1\"}")))[0]["result"]!;
+
+        var card = result["structuredContent"]!;
+        Assert.Equal("agent", card["card"]!.GetValue<string>());
+        Assert.Equal("cmp_1", card["campaign"]!["id"]!.GetValue<string>());
+        Assert.Equal(12, card["now"]!["people"]!.GetValue<int>());
+        Assert.Equal("cmp_1", runtime.Bodies("campaign.get")[0]["campaign_id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Show_agent_without_a_campaign_is_a_tool_error_that_asks_nothing()
+    {
+        using var runtime = new CardsRuntime();
+
+        var result = (await runtime.TranscriptAsync(Call(1, "show_agent")))[0]["result"]!;
+
+        Assert.True(result["isError"]!.GetValue<bool>());
+        Assert.Empty(runtime.Requests);
+    }
+
+    [Fact]
+    public async Task Show_start_repeats_the_plans_words()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_start", "{\"who\":\"Heads of sales\",\"offer\":\"A pilot\",\"written_as\":\"Ada\",\"channels\":\"Email\"}")))[0]["result"]!["structuredContent"]!;
+
+        Assert.Equal("start", card["card"]!.GetValue<string>());
+        Assert.Equal("Heads of sales", card["plan"]!["who"]!.GetValue<string>());
+        Assert.Equal("Email", card["plan"]!["channels"]!.GetValue<string>());
+    }
+
+    private static async Task<string> MarkOf(string letter)
+    {
+        using var runtime = new CardsRuntime();
+        runtime.Answer("approval.get", letter);
+        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"apr_2\"}")))[0]["result"]!["structuredContent"]!;
+        return card["opened"]!["mark"]!.GetValue<string>();
+    }
+
+    private static string Call(int id, string tool, string arguments = "{}") =>
+        "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool + "\",\"arguments\":" + arguments + "}}";
+}
+
+/// <summary>
+/// A runtime that is not there: a descriptor pointing at a handler that answers each operation with a recorded exchange's
+/// response, at a fixed moment in UTC, and records what was asked.
+/// </summary>
+internal sealed class CardsRuntime : IDisposable
+{
+    private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
+
+    private readonly TempPaths _paths = new();
+
+    private readonly Dictionary<string, string> _answers = new(StringComparer.Ordinal)
+    {
+        ["approval.list"] = CopyPromptTests.Fixture("approval.list", "needs-two"),
+        ["decision.list"] = CopyPromptTests.Fixture("decision.list", "needs-questions"),
+        ["decision.get"] = CopyPromptTests.Fixture("decision.get", "needs-question"),
+        ["approval.get"] = CopyPromptTests.Fixture("approval.get", "needs-reply"),
+        ["campaign.activity"] = CopyPromptTests.Fixture("campaign.activity", "all-30-days"),
+        ["reply.count"] = CopyPromptTests.Fixture("reply.count", "every-campaign"),
+        ["campaign.get"] = CopyPromptTests.Fixture("campaign.get", "card-status"),
+        ["campaign.summary"] = CopyPromptTests.Fixture("campaign.summary", "card-status"),
+        ["sender.list"] = CopyPromptTests.Fixture("sender.list", "card-accounts-reply"),
+    };
+
+    private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+
+    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null)
+    {
+        if (descriptor)
+        {
+            _paths.WriteDescriptor(Live);
+        }
+
+        var clock = new FixedClock(DateTimeOffset.Parse("2026-10-16T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        Environment = new CliEnvironment(
+            TextWriter.Null,
+            Error,
+            _paths.Paths,
+            new FakeHandler(request =>
+            {
+                if (unreachable)
+                {
+                    throw new HttpRequestException("Connection refused.");
+                }
+
+                var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
+                var body = JsonNode.Parse(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult())!.AsObject();
+                lock (Requests)
+                {
+                    Requests.Add((operation, body));
+                }
+
+                return _refused.Contains(operation)
+                    ? new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("{\"error\":{\"code\":\"internal_error\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
+            }),
+            Variables: variables ?? new Dictionary<string, string>(),
+            Clock: clock);
+    }
+
+    public CliEnvironment Environment { get; }
+
+    public StringWriter Output { get; } = new();
+
+    public StringWriter Error { get; } = new();
+
+    public List<(string Operation, JsonObject Body)> Requests { get; } = [];
+
+    public void Answer(string operation, string response) => _answers[operation] = response;
+
+    public void Refuse(string operation) => _refused.Add(operation);
+
+    public List<JsonObject> Bodies(string operation)
+    {
+        lock (Requests)
+        {
+            return Requests.Where(request => request.Operation == operation).Select(request => request.Body).ToList();
+        }
+    }
+
+    /// <summary>Feeds the lines to the server as its standard input and gives back each line it wrote, parsed.</summary>
+    public async Task<List<JsonNode>> TranscriptAsync(params string[] lines)
+    {
+        Output.GetStringBuilder().Clear();
+        var exit = await McpServer.RunAsync(Environment, new StringReader(string.Join('\n', lines) + "\n"), Output, TestContext.Current.CancellationToken);
+        Assert.Equal(0, exit);
+        return Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => JsonNode.Parse(line)!).ToList();
+    }
+
+    public void Dispose() => _paths.Dispose();
+
+    /// <summary>
+    /// The recorded answers, with the two series and the two 24-hour windows told apart by what was asked: the series by its
+    /// count, a window of a day or less by whether it is the last one.
+    /// </summary>
+    private string AnswerFor(string operation, JsonObject body)
+    {
+        if (operation == "campaign.activity_by_period")
+        {
+            return CopyPromptTests.Fixture(operation, body["count"]?.GetValue<string>() == "replied" ? "replied-7-days" : "contacted-7-days");
+        }
+
+        if (operation == "campaign.activity" && body["since"] is { } since && body["until"] is { } until
+            && DateTimeOffset.Parse(until.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture) - DateTimeOffset.Parse(since.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture) <= TimeSpan.FromDays(1))
+        {
+            var last = until.GetValue<string>() == "2026-10-16T09:00:00.000Z";
+            return "{\"campaigns\":[],\"total\":{\"people\":1,\"added\":0,\"worked_on\":0,\"contacted\":" + (last ? 1 : 0) + ",\"replied\":0,\"bounced\":0,\"opted_out\":0,\"removed\":0}}";
+        }
+
+        return _answers.TryGetValue(operation, out var answer)
+            ? answer
+            : throw new InvalidOperationException($"The stand-in runtime holds no answer for {operation}.");
+    }
+}
