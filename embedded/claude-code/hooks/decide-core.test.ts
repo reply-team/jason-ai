@@ -650,10 +650,23 @@ test('the decided line names who decided, from the runtime answer, never "you"',
 
 test('the line that names an item: what, to whom, the subject; a question by its sentence', () => {
   expect(nameLine(anApproval() as Item)).toBe('Message to Ines Duarte · Notes from the meetup')
-  expect(nameLine({ ...anApproval(APR_1, 'social_invitation.send'), contact_name: null, subject: { input: { args: {} } } } as Item))
-    .toBe('LinkedIn invite to ines@example.test')
+  const unnamed = anApproval(APR_1, 'social_invitation.send')
+  Object.assign(unnamed, { subject: { input: { args: {} } }, preview: { contact: { name: null, channel: 'linkedin', value: 'ines@example.test' } } })
+  expect(nameLine(unnamed as Item)).toBe('LinkedIn invite to ines@example.test')
   expect(nameLine({ id: APR_1, operation: 'campaign.custom' })).toBe('campaign.custom')
   expect(nameLine(aDecision() as Item)).toBe('Question: Pause the sequence?')
+})
+
+test('the person is named by the fields the mark holds, never by the contact name read live', () => {
+  // The contact was renamed after the park: the frozen preview, which the mark binds, still names the recipient.
+  expect(nameLine({ ...anApproval(), contact_name: 'Somebody Else' } as Item)).toBe('Message to Ines Duarte · Notes from the meetup')
+  for (const name of [null, '']) {
+    const item = anApproval()
+    Object.assign(item, { contact_name: 'Somebody Else', preview: { contact: { name, channel: 'email', value: 'ines@example.test' } } })
+    expect(nameLine(item as Item)).toBe('Message to ines@example.test · Notes from the meetup')
+  }
+  const nobody = { ...anApproval(), contact_name: 'Somebody Else', preview: { contact: null } }
+  expect(nameLine(nobody as Item)).toBe('Message · Notes from the meetup')
 })
 
 test('what the CLI prints is read as the item, the refusal, or its first line', () => {

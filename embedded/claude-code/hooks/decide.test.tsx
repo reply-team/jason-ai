@@ -150,6 +150,16 @@ test('on Desktop every block draws its line and its own keyed buttons, with no h
   await ui.unmount()
 })
 
+test('a contact renamed after the park is named as the card named them, by the preview the mark holds', async ($, on) => {
+  const { world } = setUp(on)
+  world.approvals[APR_1]!['contact_name'] = 'Somebody Else'
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.find({ type: 'Text', text: 'Message to Ines Duarte · Notes from the meetup' })).toBeDefined()
+  expect(await ui.findAll({ type: 'Text', text: /Somebody Else/ })).toEqual([])
+  await ui.unmount()
+})
+
 test('on the terminal, as on every surface but Desktop, no button is drawn and no press decides: decide in words', async ($, on) => {
   const { world, runs } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)

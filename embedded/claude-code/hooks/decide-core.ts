@@ -291,14 +291,25 @@ const operations: Readonly<Record<string, string>> = {
   'audience.search': 'Find people',
 }
 
-/** The one line that names an item: what and to whom, with the subject for a letter; a question's sentence. */
+/** The text at `path`, read through objects only; null where the path meets anything else or an empty text. */
+const textAt = (item: Item, ...path: readonly string[]): string | null => {
+  let here: Json | undefined = item
+  for (const name of path) here = record(here ?? null)?.[name]
+  const found = text(here)
+  return found === '' ? null : found
+}
+
+/**
+ * The one line that names an item: what and to whom, with the subject for a letter; a question's sentence. Every part
+ * is a field the mark holds or the hashed subject: the person is the preview's contact, frozen at the park, never
+ * the contact's name as it reads now.
+ */
 export function nameLine(item: Item): string {
   if (isDecisionId(item['id'])) return `Question: ${text(item['question']) ?? item['id']}`
   const operation = text(item['operation']) ?? ''
   const what = Object.hasOwn(operations, operation) ? operations[operation]! : operation
-  const preview = record(item['preview'])
-  const to = text(item['contact_name']) ?? text(record(preview?.['contact'])?.['value'])
-  const subject = text(record(record(record(record(item['subject'])?.['input'])?.['args'])?.['message'])?.['subject'])
+  const to = textAt(item, 'preview', 'contact', 'name') ?? textAt(item, 'preview', 'contact', 'value')
+  const subject = textAt(item, 'subject', 'input', 'args', 'message', 'subject')
   return [to === null ? what : `${what} to ${to}`, subject].filter(part => part !== null && part !== '').join(' · ')
 }
 
