@@ -213,6 +213,22 @@ test('no mark, no button; a mark the text no longer has, no button', async ($, o
   expect(world.approvals[APR_1]!['status']).toBe('pending')
 })
 
+test('an audience.search approval with the right mark opens no button: it is decided in Desktop or in words', async ($, on) => {
+  const { world, runs } = setUp(on)
+  Object.assign(world.approvals[APR_1]!, {
+    operation: 'audience.search', subject: { input: { args: { count: 50, definition: { title: 'CFO' } } } },
+    preview: { summary: 'Search the provider for up to 50 people matching the definition below', contact: null },
+  })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.find({ type: 'Text', text: 'Find people' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'This one is decided in Jason Desktop or in words.' })).toBeDefined()
+  await ui.unmount()
+  expect(deciding(runs)).toEqual([])
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+})
+
 test('a letter changed between the call and the press decides nothing, says so, and its buttons go', async ($, on) => {
   const { world, runs } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)

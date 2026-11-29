@@ -2,8 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   accountOf, answerArgv, answerSentence, approvalAsDrawn, askedOf, blockOf, CHANGED_SENTENCE, decidedLine,
-  isDecidingArgv, isDecidingSurface, isLaunchedRun, messageMoved, nameLine, noPresses, pressApproval, pressDecision,
-  saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
+  isDecidingArgv, isDecidingSurface, isLaunchedRun, messageMoved, nameLine, noPresses, NOT_A_LETTER, pressApproval,
+  pressDecision, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
 } from './decide-core'
 import type { Block, Change, Item, Presses, Run, RunResult } from './decide-core'
 import { markOf } from './decide-mark'
@@ -314,13 +314,35 @@ test('Reject reads again too, and rejects as the person', async () => {
   expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'workitem get', 'approval reject'])
 })
 
-test('an approval that is no message is decided without a work item read', async () => {
+// The card shows a letter whole and nothing else whole: every other approval is decided in Desktop or in words.
+const notLetters = ['audience.search', 'campaign.activate', 'campaign.enroll', 'social_invitation.send', 'enrollment.stop', 'campaign.custom']
+
+test('an approval that is no letter is shut at the call with one fixed sentence, even with the right mark', async () => {
+  expect(NOT_A_LETTER).toBe('This one is decided in Jason Desktop or in words.')
+  for (const operation of notLetters) {
+    const w = world()
+    w.approvals[APR_1] = anApproval(APR_1, operation)
+    const block = await blockOf(fakeJason(w).run, { id: APR_1, mark: await markOf(w.approvals[APR_1] as Item) })
+    expect(block.kind === 'shut' && block.note).toBe(NOT_A_LETTER)
+  }
+  for (const operation of ['message.send', 'conversation.reply']) {
+    const w = world()
+    w.approvals[APR_1] = anApproval(APR_1, operation)
+    expect((await blockOf(fakeJason(w).run, { id: APR_1, mark: await markOf(w.approvals[APR_1] as Item) })).kind).toBe('open')
+  }
+})
+
+test('a press of a block that holds an approval that is no letter decides nothing', async () => {
   const w = world()
-  w.approvals[APR_1] = anApproval(APR_1, 'campaign.activate')
-  const block = await opened(w, APR_1)
+  w.approvals[APR_1] = anApproval(APR_1, 'audience.search')
+  const item = w.approvals[APR_1] as Item
+  // Such a block is never opened at the call; one made by hand still decides nothing.
+  const block: Open = { kind: 'open', id: APR_1, mark: (await markOf(item)) as string, line: 'Find people', drawn: item, options: [] }
   const { run, runs } = fakeJason(w)
-  expect(await pressApproval(run, presses().change, pressOf(block), 'approve')).toEqual({ kind: 'decided', line: 'Approved by ada' })
-  expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'approval approve'])
+  for (const verdict of ['approve', 'reject'] as const) {
+    expect(await pressApproval(run, presses().change, pressOf(block), verdict)).toEqual({ kind: 'changed', note: NOT_A_LETTER })
+  }
+  expect(deciding(runs)).toEqual([])
 })
 
 test('a double press runs one deciding command', async () => {

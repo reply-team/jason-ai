@@ -212,6 +212,9 @@ const SENDS = 'message.send'
 const REPLIES = 'conversation.reply'
 const isMessage = (operation: unknown): boolean => operation === SENDS || operation === REPLIES
 
+/** What the block of every approval but a letter says in place of buttons. */
+export const NOT_A_LETTER = 'This one is decided in Jason Desktop or in words.'
+
 /**
  * Whether the work item no longer holds what a message's approval was asked about: Desktop's check before it
  * approves (`isStale`). The arguments the approval carries and those the item holds are compared whole, and the
@@ -318,6 +321,9 @@ export async function blockOf(run: Run, asked: Asked): Promise<Block> {
   const line = nameLine(read.item)
   if (read.item['id'] !== id) return { kind: 'shut', id, line, note: 'The read answered another item.' }
   if (!isWaiting(read.item)) return { kind: 'shut', id, line, note: decidedLine(read.item) }
+  // The card shows a letter whole and no other approval: a search's size, a sequence's start, an invitation's note
+  // are drawn in Jason Desktop alone, so no button stands for them here, whatever mark the model passed.
+  if (isApprovalId(id) && !isMessage(read.item['operation'])) return { kind: 'shut', id, line, note: NOT_A_LETTER }
   if (asked.mark === null) return { kind: 'shut', id, line, note: NOT_WHOLE }
   if ((await markOf(read.item)) !== asked.mark) return { kind: 'shut', id, line, note: CHANGED_SENTENCE }
   const raw = read.item['options']
@@ -448,16 +454,16 @@ export function pressApproval(run: Run, change: Change, { call, block, account }
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
     if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item) }
+    // A letter alone, as at the call: a block of anything else is never opened, and one made otherwise decides nothing.
+    if (!isMessage(fresh.item['operation'])) return { kind: 'changed', note: NOT_A_LETTER }
     if ((await markOf(fresh.item)) !== block.mark || !approvalAsDrawn(block.drawn, fresh.item)) {
       return { kind: 'changed', note: CHANGED_SENTENCE }
     }
-    if (isMessage(fresh.item['operation'])) {
-      const workItem = await readWorkItem(run, text(fresh.item['work_item_id']) ?? '')
-      if (!workItem.ok) {
-        return { kind: 'held', note: `The message could not be checked against its work item, so nothing was decided: ${refusalSentence(workItem)}` }
-      }
-      if (messageMoved(fresh.item, workItem.item)) return { kind: 'changed', note: STALE_SENTENCE }
+    const workItem = await readWorkItem(run, text(fresh.item['work_item_id']) ?? '')
+    if (!workItem.ok) {
+      return { kind: 'held', note: `The message could not be checked against its work item, so nothing was decided: ${refusalSentence(workItem)}` }
     }
+    if (messageMoved(fresh.item, workItem.item)) return { kind: 'changed', note: STALE_SENTENCE }
     const decided = await said(run, verdictArgv(id, verdict, account))
     return after(decided, () => readApproval(run, id))
   })
