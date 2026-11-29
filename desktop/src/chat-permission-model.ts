@@ -259,7 +259,7 @@ const pathLimit = (platform: Platform) => (platform === 'win32' ? 32_767 : 4_096
  * The refusal of every `reply` command outside Full access: the Reply CLI answers as a terminal's would, not as a campaign's
  * route acts, so the chat's facts of an account come from Jason, and the sentence says where they are.
  */
-const replyRefusal = 'The chat runs no reply command: the accounts card shows the Reply accounts and their sign-ins, `jason sender list` a campaign\'s mailboxes and LinkedIn accounts, and provider work goes through jason. Nothing was run.';
+const replyRefusal = 'The chat runs no reply command: an accounts card shows each Reply account you name and its sign-in, `jason sender list` a campaign\'s mailboxes and LinkedIn accounts, and jason does provider work. Nothing was run.';
 export const commandRefusal = 'That command is a person\'s own act or changes the installation, so the chat never runs it: the person runs it themselves. Nothing was run.';
 /** A jason that starts with an option, or carries a word that begins with @: refused in every mode, by the form to use. */
 export const optionRefusal = 'That command starts jason with an option, or gives it a word that begins with @, which the chat never runs: write the verb first and its options after it, such as `jason approval approve <id> --actor human:<name>`. Nothing was run.';

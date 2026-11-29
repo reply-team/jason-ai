@@ -458,10 +458,10 @@ test('a jason command with a word that begins with @ is refused, since it would 
     }
 });
 
-test('the chat runs no reply command: every one is refused, the two read forms an earlier version ran among them, in a sentence that says where the answer is', () => {
+test('the chat runs no reply command: every one is refused, the two read forms an earlier version ran among them, in a sentence that says where the answer is, an accounts card showing each Reply account the AI names and never every one by itself', () => {
     const refused = (judged: ReturnType<typeof judge>) =>
         judged.verdict === 'deny' &&
-        judged.message === 'The chat runs no reply command: the accounts card shows the Reply accounts and their sign-ins, `jason sender list` a campaign\'s mailboxes and LinkedIn accounts, and provider work goes through jason. Nothing was run.';
+        judged.message === 'The chat runs no reply command: an accounts card shows each Reply account you name and its sign-in, `jason sender list` a campaign\'s mailboxes and LinkedIn accounts, and jason does provider work. Nothing was run.';
     for (const scope of [windows(), mac()]) {
         for (const command of ['reply auth status', 'reply auth status --json', 'reply account list', 'reply account list --channel email --json', 'reply auth whoami --json',
             'reply auth login', 'reply schedule list', 'reply --version', 'reply', 'reply auth', 'reply account', 'reply auth logout',
