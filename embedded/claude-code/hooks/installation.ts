@@ -1,10 +1,12 @@
 // Which Jason the strip runs: the program and the data directory of the installation that placed the plugin, as
-// that installation wrote them into `installation.json` beside `.claude-plugin/`. Never a `jason` found on the PATH
-// and never the session's working directory: the strip of one installation reaches no other runtime on the machine.
+// that installation wrote them into `installation.json` beside `.claude-plugin/`. Never a `jason` found on the PATH,
+// never the session's working directory, and never a data directory the session's environment names: the strip of
+// one installation reaches no other runtime on the machine.
 //
-// The file: {"executable": "<absolute path of the program>", "data_dir": "<absolute path>" | null | absent}.
-// Absent `data_dir` means the program's own default, as a terminal that runs it would have it; other members are
-// ignored, so a later installation may add some.
+// The file: {"executable": "<absolute path of the program>", "data_dir": "<absolute path>"}. Both are required: the
+// installation that places the plugin always writes its data directory, the default one included, since a child
+// started without it would take whatever JASON_DATA_DIR the session carries. Other members are ignored, so a later
+// installation may add some.
 
 import type { Run, RunResult } from './decide-core'
 
@@ -14,8 +16,11 @@ export const INSTALLATION_FILE = 'installation.json'
 /** What the strip says, and draws no button for, when the file is absent or not its shape. */
 export const NOT_SET_UP = 'Jason is not set up for this plugin: run jason skills install from the installation it belongs to.'
 
+/** What the strip says, and draws no button for, when the file names no data directory. */
+export const NO_DATA_DIR = 'This plugin\'s installation.json names no data directory, so a press could reach another Jason: run jason skills install from the installation it belongs to.'
+
 export type Installation =
-  | { readonly ok: true; readonly executable: string; readonly dataDir: string | null }
+  | { readonly ok: true; readonly executable: string; readonly dataDir: string }
   | { readonly ok: false; readonly sentence: string }
 
 // A drive letter and a separator, or a POSIX root. A network share is refused: a program is never started from one.
@@ -37,25 +42,25 @@ export function installationOf(text: string | null): Installation {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return refused
   const { executable, data_dir: dataDir } = parsed as { executable?: unknown; data_dir?: unknown }
   if (!isAbsolutePath(executable)) return refused
-  if (dataDir !== undefined && dataDir !== null && !isAbsolutePath(dataDir)) return refused
-  return { ok: true, executable, dataDir: dataDir ?? null }
+  if (dataDir === undefined || dataDir === null) return { ok: false, sentence: NO_DATA_DIR }
+  if (!isAbsolutePath(dataDir)) return refused
+  return { ok: true, executable, dataDir }
 }
 
 /** How long one command may take: past it the child is killed, and a deciding press reads the item again. */
 export const commandTimeoutMs = 60_000
 
 /** What the strip hands the engine's process runner: the argv, and the variables set over the session's own. */
-export type ProcessRun = (argv: readonly string[], init: { env?: Record<string, string>; timeoutMs: number }) => Promise<RunResult>
+export type ProcessRun = (argv: readonly string[], init: { env: Record<string, string>; timeoutMs: number }) => Promise<RunResult>
 
 /**
  * The runner of the core over the installation's program: the core's `jason` becomes the program's absolute path,
- * and the data directory, when the installation names one, reaches the child as JASON_DATA_DIR. Nothing but a
- * `jason` command is ever started.
+ * and the installation's data directory reaches every child as JASON_DATA_DIR, over whatever the session's
+ * environment says. Nothing but a `jason` command is ever started.
  */
 export function runnerFor(installation: Extract<Installation, { ok: true }>, process: ProcessRun): Run {
   return async argv => {
     if (argv[0] !== 'jason') throw new Error('The strip starts no program but Jason.')
-    const env = installation.dataDir === null ? undefined : { JASON_DATA_DIR: installation.dataDir }
-    return process([installation.executable, ...argv.slice(1)], { ...(env ? { env } : {}), timeoutMs: commandTimeoutMs })
+    return process([installation.executable, ...argv.slice(1)], { env: { JASON_DATA_DIR: installation.dataDir }, timeoutMs: commandTimeoutMs })
   }
 }

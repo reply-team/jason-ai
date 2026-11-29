@@ -18,7 +18,8 @@ import type { ProcessRun } from './installation'
 export const DECIDE = 'decide'
 export const DECIDE_TOOL = 'mcp__jason__decide'
 
-const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-1' })
+// A call stored by an earlier shape of the strip (one with no data directory, say) reads as no call: no button.
+const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-2' })
 const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-1' })
 
 const DESCRIPTION = [

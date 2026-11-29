@@ -4,7 +4,7 @@ import type { On, ProcessRunResult } from 'claude-code'
 import { markOf } from './decide-mark'
 import { IN_WORDS } from './decide-core'
 import type { Item } from './decide-core'
-import { NOT_SET_UP } from './installation'
+import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 
 // Ids of the runtime's own shape: a prefix and 26 uppercase Crockford characters.
 const APR_1 = 'apr_01JZ0000000000000000000001'
@@ -262,11 +262,18 @@ test('an installation file that is not its shape is no installation', async ($, 
   await ui.unmount()
 })
 
-test('with no data directory named, the program runs with the environment it inherits', async ($, on) => {
-  const { world, runs } = setUp(on, { installation: JSON.stringify({ executable: EXE }) })
-  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-  expect(runs).toEqual([{ argv: [EXE, 'approval', 'get', APR_1], env: undefined }])
-})
+for (const [named, installation] of [['absent', { executable: EXE }], ['null', { executable: EXE, data_dir: null }]] as const) {
+  test(`with the data directory ${named}, the strip reads nothing, draws no button and says why`, async ($, on) => {
+    const { world, runs } = setUp(on, { installation: JSON.stringify(installation) })
+    const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+    expect(String((result as { result?: unknown }).result)).toContain(`No buttons are drawn: ${NO_DATA_DIR}`)
+    expect(runs).toEqual([])
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await ui.find({ type: 'Text', text: NO_DATA_DIR })).toBeDefined()
+    await ui.unmount()
+  })
+}
 
 test('no usable account name, no buttons', async ($, on) => {
   const { world } = setUp(on, { env: { USERNAME: 'ada', USER: 'ada:role' }, platform: 'linux' })

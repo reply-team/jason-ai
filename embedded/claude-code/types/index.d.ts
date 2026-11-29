@@ -40,7 +40,7 @@ export type JasonDecideCall = {
   /** The account the presses decide as, or null when the session's account name cannot stand as a person. */
   readonly account: string | null
   /** The installation's program and data directory, or null when the plugin has none. */
-  readonly installation: { readonly executable: string; readonly dataDir: string | null } | null
+  readonly installation: { readonly executable: string; readonly dataDir: string } | null
   readonly blocks: readonly JasonBlock[]
 }
 // --- end of Decide strip ---
