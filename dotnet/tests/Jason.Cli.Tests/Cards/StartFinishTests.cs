@@ -79,7 +79,7 @@ public sealed class StartFinishTests
         Assert.True(ready["account"]!.GetValue<bool>());
         Assert.True(ready["draft"]!.GetValue<bool>());
         var summary = card["summary"]!.GetValue<string>();
-        Assert.Contains("Before Go: a provider is connected (Reply); an account can send; the draft is on record.", summary, StringComparison.Ordinal);
+        Assert.Contains("Before Go: a provider is connected (reply); an account can send; the draft is on record.", summary, StringComparison.Ordinal);
         Assert.Contains("Next: the person presses Go on the card.", summary, StringComparison.Ordinal);
     }
 

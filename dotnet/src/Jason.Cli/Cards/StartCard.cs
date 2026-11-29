@@ -43,7 +43,7 @@ internal static class StartCard
 
             campaign = new JsonObject
             {
-                ["id"] = campaignId,
+                ["id"] = CardFacts.Text(read.Body?["id"]),
                 ["name"] = CardFacts.Text(read.Body?["name"]),
                 ["status"] = CardFacts.Text(read.Body?["status"]),
                 ["said"] = Said(read),
@@ -144,6 +144,7 @@ internal static class StartCard
             ["provider"] = new JsonObject
             {
                 ["connected"] = usable.Count > 0,
+                ["id"] = first is null ? null : CardFacts.Text(first["id"]),
                 ["name"] = first is null ? null : CardFacts.Text(first["name"]) ?? CardFacts.Text(first["id"]),
             },
             ["account"] = account,
@@ -180,14 +181,21 @@ internal static class StartCard
         var declared = operation is null || read.Code is null
             ? null
             : OperationCatalog.Find(operation)?.FailureCodes.FirstOrDefault(each => string.Equals(each.Code, read.Code, StringComparison.Ordinal));
-        return new JsonObject
+        var said = new JsonObject { ["code"] = read.Code };
+        // A read a plugin performs answers with the plugin's own words, which may quote its provider: those never ride. The
+        // runtime's own operations keep their message.
+        if (operation is null || !PluginReads.Contains(operation))
         {
-            ["code"] = read.Code,
-            ["message"] = CardFacts.Text(error?["message"]),
-            ["retryable"] = error?["retryable"] is JsonValue retryable && retryable.TryGetValue<bool>(out var again) ? again : null,
-            ["class"] = declared is null ? null : ClassWord(declared.Class),
-        };
+            said["message"] = CardFacts.Text(error?["message"]);
+        }
+
+        said["retryable"] = error?["retryable"] is JsonValue retryable && retryable.TryGetValue<bool>(out var again) ? again : null;
+        said["class"] = declared is null ? null : ClassWord(declared.Class);
+        return said;
     }
+
+    /// <summary>The reads a plugin performs on request: their failure's words are the plugin's, not the runtime's.</summary>
+    private static readonly HashSet<string> PluginReads = new(StringComparer.Ordinal) { Operations.SenderList };
 
     /// <summary>A failure class in the contract's own word.</summary>
     private static string ClassWord(FailureClass failure) => failure switch
@@ -371,10 +379,11 @@ internal static class StartCard
         {
             campaign is null
                 ? "Start: no agent is created yet."
-                : $"Start: {CardFacts.Text(campaign["name"]) ?? CardFacts.Text(campaign["id"])} is {CardFacts.Text(campaign["status"]) ?? "not read"}.",
+                : $"Start: the agent {CardFacts.Text(campaign["id"]) ?? "whose id was not read"} is {CardFacts.Text(campaign["status"]) ?? "not read"}.",
         };
         var connected = Flag(ready["provider"]?["connected"]) == true;
-        var provider = CardFacts.Text(ready["provider"]?["name"]);
+        // The summary names a plugin by its id: its manifest's name is its author's text.
+        var provider = CardFacts.Text(ready["provider"]?["id"]);
         var account = Flag(ready["account"]);
         var draft = Flag(ready["draft"]) == true;
         // What is left before Go is said for two states alone, no agent yet and a draft: every other status, paused among
@@ -405,7 +414,7 @@ internal static class StartCard
             var channel = ChannelWord(CardFacts.Text(each["channel"]));
             if (each["plugin"] is JsonObject plugin)
             {
-                var name = CardFacts.Text(plugin["name"]) ?? CardFacts.Text(plugin["id"]);
+                var name = CardFacts.Text(plugin["id"]);
                 var problems = string.Join(", ", (each["problems"] as JsonArray ?? []).Select(problem => CardFacts.Text(problem?["code"])).OfType<string>());
                 var can = Flag(each["usable"]) switch
                 {
@@ -417,7 +426,8 @@ internal static class StartCard
             }
             else if (each["said"] is JsonObject refused && CardFacts.Text(refused["code"]) != "no_route")
             {
-                said.Add($"Where sends on {channel} go could not be read: {CardFacts.Text(refused["message"]) ?? CardFacts.Text(refused["code"]) ?? "the runtime gave no reason"}");
+                // A failure by its code alone: no free text stands beside the server's own instructions.
+                said.Add($"Where sends on {channel} go could not be read: {CardFacts.Text(refused["code"]) ?? "the runtime gave no code"}.");
             }
             else
             {

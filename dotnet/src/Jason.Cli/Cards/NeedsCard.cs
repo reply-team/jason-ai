@@ -36,7 +36,7 @@ internal static class NeedsCard
 
             campaign = new JsonObject
             {
-                ["id"] = campaignId,
+                ["id"] = CardFacts.Text(read.Body?["id"]),
                 ["name"] = CardFacts.Text(read.Body?["name"]),
                 ["status"] = CardFacts.Text(read.Body?["status"]),
             };
@@ -109,7 +109,8 @@ internal static class NeedsCard
             }
         }
 
-        var where = campaign is null ? string.Empty : $" in {CardFacts.Text(campaign["name"]) ?? campaignId}";
+        // The agent by its id: its name is free text, a member of the object where it reads as data.
+        var where = campaign is null ? string.Empty : $" in the agent {CardFacts.Text(campaign["id"]) ?? campaignId}";
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
         summary += note;
         if (opened is not null)
@@ -230,6 +231,8 @@ internal static class NeedsCard
     {
         var preview = whole["preview"]?.DeepClone() as JsonObject ?? [];
         preview.Remove("subject");
+        // The contract's summary sentence repeats the letter whole; the mark is computed from the read, never from this.
+        preview.Remove("summary");
         var pending = CardFacts.Text(whole["status"]) == "pending";
         var notDrawn = NotDrawn(whole);
 

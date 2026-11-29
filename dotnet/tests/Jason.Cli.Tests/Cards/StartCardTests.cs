@@ -56,7 +56,9 @@ public sealed class StartCardTests
         var card = (await runtime.CallAsync("{\"channels\":\"Email\"}"))["structuredContent"]!;
 
         Assert.Equal("Acme Mail", card["sending"]![0]!["plugin"]!["name"]!.GetValue<string>());
-        Assert.Contains("go through Acme Mail", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        // The summary names the plugin by its id: the manifest's name is its author's text, drawn on the card alone.
+        Assert.Contains("go through " + card["sending"]![0]!["plugin"]!["id"]!.GetValue<string>(), card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Acme Mail", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Single(card["sending"]!.AsArray());
     }
 
@@ -205,7 +207,7 @@ public sealed class StartCardTests
     }
 
     /// <summary>
-    /// Where sender.list fails, the card carries the failure's code, words and retryable as the runtime gave them, and the
+    /// Where sender.list fails, the card carries the failure's code and retryable as the runtime gave them (never the plugin's words), and the
     /// class the operation's own contract declares for that code: one case per class the card can meet.
     /// </summary>
     [Theory]
@@ -222,7 +224,8 @@ public sealed class StartCardTests
         var said = card["accounts"]![0]!["said"]!;
 
         Assert.Equal(code, said["code"]!.GetValue<string>());
-        Assert.Equal("The provider said no.", said["message"]!.GetValue<string>());
+        // A plugin's words may quote its provider: the code, retryable and class ride, and its message does not.
+        Assert.False(said.AsObject().ContainsKey("message"));
         Assert.Equal(retryable, said["retryable"]!.GetValue<bool>());
         Assert.Equal(failure, said["class"]!.GetValue<string>());
         Assert.Empty(card["accounts"]![0]!["items"]!.AsArray());
