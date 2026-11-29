@@ -50,16 +50,19 @@ C#) and by this plugin (in TypeScript) from the item as `jason approval get <id>
 it. Its status, who decided it and when are not in it. Version `jason-mark-1`.
 
 **Fields, in order.** A path is read through objects; a field is *absent* where the path meets null or a missing
-member. `A` is `subject.input.args`, `F` is `subject.input.follows`.
+member.
 
-- An approval (`id` starts `apr_`): `"jason-mark-1"`, `"approval"`, `id`, `operation`, `preview.summary`,
-  `A.channel`, `A.sender.external_id`, `A.sender.address`, `preview.contact.name`, `preview.contact.channel`,
-  `preview.contact.value`, `A.thread.external_id`, `F.work_item`, `F.reference`, `F.because`, `A.message.subject`,
-  `A.message.body`, `A.body` (a reply's text), `A.note` (an invitation's), then the number of `preview.doubts` in
-  decimal (`"0"` when absent), then for each doubt in order: `source`, `by.type`, `by.id`, `role`, `code`, `note`,
-  `line`.
+- An approval (`id` starts `apr_`): `"jason-mark-1"`, `"approval"`, `id`, `subject_hash`, `operation`,
+  `preview.summary`, `preview.contact.name`, `preview.contact.channel`, `preview.contact.value`, then the number of
+  `preview.doubts` in decimal (`"0"` when absent), then for each doubt in order: `source`, `by.type`, `by.id`, `role`,
+  `code`, `note`, `line`.
 - A question (`id` starts `dec_`): `"jason-mark-1"`, `"decision"`, `id`, `question`, then the number of `options` in
   decimal (`"0"` when absent), then for each option in order: `label`, `detail`.
+
+The letter itself (from, to, the channel, the thread it follows, the subject and the body) is in an approval's mark
+through `subject_hash`: the runtime's own canonical hash of the subject it parked, the one its claim compares. No list
+of the subject's members is taken instead, because such a list drifts the day an operation's contract gains a member,
+and the runtime's hash cannot.
 
 **Encoding.** Each field is a netstring over UTF-8: a string `s` is the decimal byte length of `s` in UTF-8, `:`, the
 bytes, `,`; an absent field is `-,`. The fields are concatenated with nothing between them, so no field's boundary can
@@ -67,27 +70,35 @@ shift into the next. The mark is the first 16 characters of the lowercase hexade
 
 **No mark.** An item has none, and the strip draws no deciding button for it, when it is not an object; its `id` is
 not a string or starts with neither prefix; a path meets anything but an object on the way, or anything but a string
-or null at its end; or `preview.doubts` or `options` is neither absent nor a list of objects.
+or null at its end; an approval's `subject_hash` is missing or not a string; or `preview.doubts` or `options` is
+neither absent nor a list of objects.
 
-**Worked examples.** Each input is exactly this JSON text.
+**Worked examples.** Each input is exactly this JSON text. The subject hashes in them are made up for the examples,
+not the runtime's own hashes of these subjects.
 
 1. A letter with a doubt, following another letter:
 
    ```json
-   {"id":"apr_01","operation":"message.send","status":"pending","subject":{"input":{"args":{"channel":"email","sender":{"external_id":"s_12","address":"robin@example.test"},"message":{"format":"email","subject":"Selo\u2019s month-end","body":"Hi Joana,\n\nWould Thursday work?\n\nRobin"}},"follows":{"work_item":"wi_07","operation":"message.send","reference":"m_501","because":"line_root"}}},"preview":{"summary":"Send joana@example.test a message by email","contact":{"id":"cnt_1","name":"Joana Matos","channel":"email","value":"joana@example.test"},"doubts":[{"source":"ask_person","by":{"type":"role","id":"writer"},"role":null,"code":"sensitive_topic","note":"She asked about the price.","line":null}]}}
+   {"id":"apr_01","operation":"message.send","status":"pending","subject_hash":"sha256:5d41402abc4b2a76b9719d911017c592ae16c5f8e7e1b3c5d2b4f6a8c0e2d4f6","subject":{"input":{"args":{"channel":"email","sender":{"external_id":"s_12","address":"robin@example.test"},"message":{"format":"email","subject":"Selo\u2019s month-end","body":"Hi Joana,\n\nWould Thursday work?\n\nRobin"}},"follows":{"work_item":"wi_07","operation":"message.send","reference":"m_501","because":"line_root"}}},"preview":{"summary":"Send joana@example.test a message by email","contact":{"id":"cnt_1","name":"Joana Matos","channel":"email","value":"joana@example.test"},"doubts":[{"source":"ask_person","by":{"type":"role","id":"writer"},"role":null,"code":"sensitive_topic","note":"She asked about the price.","line":null}]}}
    ```
 
-   mark `02b703f0e1a7497e`. The subject is 16 characters and 18 bytes. With one space added at the end of the body
-   the mark is `f5deaedbd73bf061`; with `status` `approved` it is unchanged; with a body of `7` there is no mark.
+   mark `73165c18fc829e9a`, over the bytes
+   `12:jason-mark-1,8:approval,6:apr_01,71:sha256:5d41…d4f6,12:message.send,42:Send joana@example.test a message by email,11:Joana Matos,5:email,18:joana@example.test,1:1,10:ask_person,4:role,6:writer,-,15:sensitive_topic,26:She asked about the price.,-,`
+   (the hash written whole). With a second channel on the contact (`subject.input.contacts[0].channels` gains
+   `{"channel":"email","value":"joana.m@example.test","primary":false}`), a member no list of fields would have named,
+   and the subject hash `sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35` the runtime then
+   gives, the mark is `4ab82051426432bf`. With one space added at the end of the body and the hash
+   `sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b` it is `2f0fe71c93227ece`. With `status`
+   `approved` it is unchanged; with no `subject_hash`, or one of `7`, there is no mark.
 
 2. A reply in a thread:
 
    ```json
-   {"id":"apr_02","operation":"conversation.reply","status":"pending","subject":{"input":{"args":{"channel":"email","thread":{"external_id":"t_501"},"body":"Thanks Kai, Thursday at ten works for me."},"follows":null}},"preview":{"summary":"Reply in thread t_501 by email","contact":{"id":"cnt_1","name":"Kai Lindt","channel":"email","value":"kai@example.test"},"doubts":null}}
+   {"id":"apr_02","operation":"conversation.reply","status":"pending","subject_hash":"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","subject":{"input":{"args":{"channel":"email","thread":{"external_id":"t_501"},"body":"Thanks Kai, Thursday at ten works for me."},"follows":null}},"preview":{"summary":"Reply in thread t_501 by email","contact":{"id":"cnt_1","name":"Kai Lindt","channel":"email","value":"kai@example.test"},"doubts":null}}
    ```
 
-   mark `e81d8c407d9a263d`, over the bytes
-   `12:jason-mark-1,8:approval,6:apr_02,18:conversation.reply,30:Reply in thread t_501 by email,5:email,-,-,9:Kai Lindt,5:email,16:kai@example.test,5:t_501,-,-,-,-,-,41:Thanks Kai, Thursday at ten works for me.,-,1:0,`.
+   mark `ec3f9745549faf87`, over the bytes
+   `12:jason-mark-1,8:approval,6:apr_02,71:sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08,18:conversation.reply,30:Reply in thread t_501 by email,9:Kai Lindt,5:email,16:kai@example.test,1:0,`.
 
 3. A question with two options:
 
@@ -99,7 +110,9 @@ or null at its end; or `preview.doubts` or `options` is neither absent nor a lis
    `12:jason-mark-1,8:decision,6:dec_03,49:Add LinkedIn for the twelve who have not replied?,1:2,17:Yes, add LinkedIn,45:An invitation with no note, then one message.,10:Não agora,-,`.
 
 The server gives a mark only for an item its card shows whole; the strip draws no deciding button for an item passed
-without one, or whose text no longer has it at the call or at the press.
+without one, or whose text no longer has it at the call or at the press. Beside the mark, a press also requires the
+item to hold what the strip read at its call, the whole subject included, so a change between the call and the press
+is caught even where the hash would not show it.
 
 ## installation.json
 

@@ -197,6 +197,7 @@ test('a letter changed between the call and the press decides nothing, says so, 
   const { world, runs } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
   ;((world.approvals['apr_1']!['subject'] as { input: { args: { message: Mutable } } }).input.args.message)['body'] = 'Other words.'
+  world.approvals['apr_1']!['subject_hash'] = 'sha256:2'
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: 'apr_1:approve' })
   expect(deciding(runs)).toEqual([])

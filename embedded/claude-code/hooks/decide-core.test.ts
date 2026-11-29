@@ -240,7 +240,9 @@ test('no mark, no button: an item passed without one is shut', async () => {
 test('an item whose text no longer has the card mark is shut at the call', async () => {
   const w = world()
   const mark = await markOf(w.approvals['apr_1'] as Item)
+  // The runtime hashes the subject anew with the letter: the mark the card gave no longer matches.
   ;((w.approvals['apr_1'] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
+  ;(w.approvals['apr_1'] as Mutable)['subject_hash'] = 'sha256:2'
   const block = await blockOf(fakeJason(w).run, { id: 'apr_1', mark })
   expect(block.kind === 'shut' && block.note).toBe(CHANGED_SENTENCE)
   const question = await blockOf(fakeJason(w).run, { id: 'dec_1', mark: '0000000000000000' })
@@ -382,11 +384,29 @@ test('a letter whose text changed after the card decides nothing, says so, and i
   const block = await opened(w, 'apr_1')
   const changed = w.approvals['apr_1'] as Mutable
   changed['subject'] = { ...(changed['subject'] as Mutable), input: { args: { ...args, message: { ...args.message, body: 'Other words.' } }, contacts: [{ id: 'cnt_1' }] } }
+  changed['subject_hash'] = 'sha256:2'
   const { run, runs } = fakeJason(w)
   const p = presses()
   expect(await pressApproval(run, p.change, pressOf(block), 'approve')).toEqual({ kind: 'changed', note: CHANGED_SENTENCE })
   expect(deciding(runs)).toEqual([])
   expect(await pressApproval(run, p.change, pressOf(block), 'approve')).toEqual({ kind: 'busy' })
+})
+
+test('a subject changed under an unchanged hash still decides nothing: the block holds its own read', async () => {
+  const w = world()
+  const block = await opened(w, 'apr_1')
+  ;((w.approvals['apr_1'] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
+  expect(await markOf(w.approvals['apr_1'] as Item)).toBe(block.mark)
+  const { run, runs } = fakeJason(w)
+  expect((await pressApproval(run, presses().change, pressOf(block), 'approve')).kind).toBe('changed')
+  expect(deciding(runs)).toEqual([])
+})
+
+test('an approval read with no subject hash has no mark and no button', async () => {
+  const w = world()
+  delete (w.approvals['apr_1'] as Mutable)['subject_hash']
+  const block = await blockOf(fakeJason(w).run, { id: 'apr_1', mark: '0123456789abcdef' })
+  expect(block.kind === 'shut' && block.note).toBe(CHANGED_SENTENCE)
 })
 
 test('a doubt added after the card decides nothing', async () => {

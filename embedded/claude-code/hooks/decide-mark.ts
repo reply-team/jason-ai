@@ -4,15 +4,14 @@
 // copy of the rule, and README.md beside the plugin is its definition, with the worked examples both sides test.
 //
 // Version jason-mark-1. The fields, in order:
-//   an approval (`apr_…`): "jason-mark-1", "approval", id, operation, preview.summary,
-//     A.channel, A.sender.external_id, A.sender.address,
+//   an approval (`apr_…`): "jason-mark-1", "approval", id, subject_hash, operation, preview.summary,
 //     preview.contact.name, preview.contact.channel, preview.contact.value,
-//     A.thread.external_id, F.work_item, F.reference, F.because,
-//     A.message.subject, A.message.body, A.body, A.note,
-//     the count of preview.doubts in decimal, then per doubt: source, by.type, by.id, role, code, note, line
-//     (A = subject.input.args, F = subject.input.follows);
+//     the count of preview.doubts in decimal, then per doubt: source, by.type, by.id, role, code, note, line;
 //   a question (`dec_…`): "jason-mark-1", "decision", id, question,
 //     the count of options in decimal, then per option: label, detail.
+// An approval's letter is in its mark through `subject_hash`, the runtime's own canonical hash of the parked subject
+// (the one its claim compares), never through a list of the subject's members: such a list would drift the day an
+// operation's contract gains one. A missing or non-string `subject_hash` leaves the approval with no mark.
 // Each field is a netstring over its UTF-8 bytes (`<byte length>:<bytes>,`), an absent or null field `-,`, all
 // concatenated; the mark is the first 16 lowercase hex characters of the SHA-256 of those bytes. A field that holds
 // anything but a string or null, a path through anything but an object, or a list that is not a list of objects,
@@ -56,17 +55,12 @@ function list(value: Json | undefined, path: readonly string[]): readonly Json[]
 }
 
 function approvalFields(item: Item, id: string): (string | null)[] {
-  const args = ['subject', 'input', 'args']
-  const follows = ['subject', 'input', 'follows']
+  const hash = item['subject_hash']
+  if (typeof hash !== 'string') throw new Unmarkable()
   const doubts = list(item, ['preview', 'doubts'])
   return [
-    MARK_VERSION, 'approval', id, field(item, ['operation']), field(item, ['preview', 'summary']),
-    field(item, [...args, 'channel']), field(item, [...args, 'sender', 'external_id']), field(item, [...args, 'sender', 'address']),
+    MARK_VERSION, 'approval', id, hash, field(item, ['operation']), field(item, ['preview', 'summary']),
     field(item, ['preview', 'contact', 'name']), field(item, ['preview', 'contact', 'channel']), field(item, ['preview', 'contact', 'value']),
-    field(item, [...args, 'thread', 'external_id']),
-    field(item, [...follows, 'work_item']), field(item, [...follows, 'reference']), field(item, [...follows, 'because']),
-    field(item, [...args, 'message', 'subject']), field(item, [...args, 'message', 'body']),
-    field(item, [...args, 'body']), field(item, [...args, 'note']),
     String(doubts.length),
     ...doubts.flatMap(doubt => [
       field(doubt, ['source']), field(doubt, ['by', 'type']), field(doubt, ['by', 'id']), field(doubt, ['role']),
