@@ -83,8 +83,9 @@ channel the account's plan lacks, then the buttons:
   first, held to Desktop's rule, and passes it as one `--name=` argument); "Check again" for both;
 - drawn on the `desktop` surface alone, as the decide strip's; every other surface says to sign in and add accounts in
   Jason Desktop;
-- none at all where the program is missing, older than 0.23.0 (the minimum Jason Desktop holds), or a batch file npm
-  did not write; there the line alone says so, and the model is told how the program is installed;
+- none at all where the program is missing, cannot be run or does not answer in time, is older than 0.23.0 (the
+  minimum Jason Desktop holds), or is a batch file npm did not write; there the line alone says so, and the model is
+  told how the program is installed;
 - none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
@@ -210,7 +211,12 @@ button and says that Jason is not set up for this plugin; with no data directory
 
 Named here, not mended:
 
-- Another plugin installed in the same Claude Code can hook this one's presses, its state and the programs it runs.
+- Another plugin installed in the same Claude Code can hook this one's presses, its state and the programs it runs;
+  the connect strip's link travels in the opener's argv through the engine's process runner, where such a hook can
+  read it.
+- Whoever sets the session's environment chooses the programs the connect strip starts: `PATH` (and `PATHEXT`) finds
+  `reply`, and on Windows `SystemRoot`, when it is a plain drive path, names the folder whose `rundll32.exe` opens a
+  link.
 - Whoever can write the plugin's `installation.json` chooses the program a press starts.
 - The person's name is the session's account name as the environment gives it, and other code in the session can set
   the environment.

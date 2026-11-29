@@ -66,10 +66,11 @@ export type JasonConnectPending = {
 /** What one read of the provider's program found. */
 export type JasonConnectFacts = {
   /**
-   * `current`: started and at or above the minimum; `missing`: not found; `refused`: found and never started (a batch
-   * file npm did not write, or no Node); `below`: older than the minimum, or its version could not be read.
+   * `current`: started and at or above the minimum; `missing`: not on the PATH; `unrun`: could not be run or did not
+   * answer in time, which the engine does not tell apart from a program that is not there; `refused`: found and never
+   * started (a batch file npm did not write, or no Node); `below`: older than the minimum, or its version unread.
    */
-  readonly program: 'current' | 'missing' | 'refused' | 'below'
+  readonly program: 'current' | 'missing' | 'unrun' | 'refused' | 'below'
   /** Why a program that was found was not started, in the strip's own sentence; null for every other state. */
   readonly refused: string | null
   readonly version: string | null

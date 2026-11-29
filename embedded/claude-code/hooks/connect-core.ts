@@ -210,8 +210,8 @@ export async function readFacts(tools: Tools): Promise<Facts> {
   if (launch.kind === 'missing') return { ...nothing, program: 'missing' }
   if (launch.kind === 'refused') return { ...nothing, program: 'refused', refused: launch.sentence }
   const said = await ran(tools, launch, ['--version'], versionLimitMs)
-  // Started by its name, a program that cannot be started is one that is not there.
-  if (said.exit === -1 && launch.prefix.length === 0 && launch.file === PROGRAM) return { ...nothing, program: 'missing' }
+  // A run that could not start and one that outlasted its limit end alike, so neither is said to be "not installed".
+  if (said.exit === -1) return { ...nothing, program: 'unrun' }
   const version = versionIn(said.stdout)
   const isCurrent = version !== null && versionAtLeast(version, replyMinimumVersion)
   const auth = parseAuth((await ran(tools, launch, ['auth', 'status', '--json'], replyActLimitMs)).stdout)
@@ -268,6 +268,9 @@ export const belowMinimumSentence = (minimum: string): string =>
 
 /** connect.ts:995-1007: a program that is not found. */
 export const notFoundSentence = 'The Reply CLI was not found.'
+
+/** A program started by its name that could not be run, or did not answer its version in time. */
+export const unrunSentence = 'The Reply CLI could not be run: it is not installed, or it did not answer in time.'
 
 /** setup-model.ts:382: how the program is installed. */
 export const installCommand = 'npm install -g reply-cli'
@@ -378,6 +381,7 @@ export function unlistedLines(facts: Facts): string[] {
 /** The strip's one line of the program's state. A program that is missing, refused or too old is this line and no button. */
 export function stateLine(facts: Facts): string {
   if (facts.program === 'missing') return notFoundSentence
+  if (facts.program === 'unrun') return unrunSentence
   if (facts.program === 'refused') return facts.refused ?? 'The Reply CLI was found and not started.'
   if (facts.program === 'below') return belowMinimumSentence(replyMinimumVersion)
   if (!facts.signedIn) return 'Reply: not signed in.'
@@ -426,6 +430,9 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   const never = 'You are told in a sentence when the person signs in or checks again; never run these steps yourself.'
   if (facts.program === 'missing') {
     return `The Reply CLI is not installed: install it with ${installCommand} (it needs Node.js and npm), then call this tool again.`
+  }
+  if (facts.program === 'unrun') {
+    return `${unrunSentence} If it is not installed, install it with ${installCommand} (it needs Node.js and npm); then call this tool again.`
   }
   if (facts.program === 'refused') return `${stateLine(facts)} No buttons are drawn.`
   if (facts.program === 'below') {

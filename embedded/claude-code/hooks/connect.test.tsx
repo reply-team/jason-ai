@@ -61,6 +61,8 @@ type Setting = {
   surfaces?: readonly Surface[]
   /** A run of `reply` with these arguments waits until the promise settles. */
   hold?: { readonly args: string; readonly until: Promise<void>; readonly reached: () => void }
+  /** The engine refuses to register the tool of this name. */
+  refuse?: string
 }
 
 /**
@@ -103,7 +105,11 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
     return { value: result }
   })
   on('prompt.submit', (_, e) => { prompts.push(e.text); return { text: e.text } as never })
-  on('tool.register', (_, e) => { registered.push(e); return { value: { tool: `mcp__jason__${e.name}` } as never } })
+  on('tool.register', (_, e) => {
+    if (e.name === setting.refuse) return { deny: 'refused' }
+    registered.push(e)
+    return { value: { tool: `mcp__jason__${e.name}` } as never }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   const replyArgs = () => runs.filter(run => run.argv[0] === reply || run.argv[1] === SCRIPT).map(run => run.argv.slice(run.argv[1] === SCRIPT ? 2 : 1).join(' '))
   const others = () => runs.filter(run => run.argv[0] !== reply && run.argv[1] !== SCRIPT).map(run => run.argv)
@@ -132,6 +138,14 @@ test('the tool is registered at the session start, not deferred', async ($, on) 
   const { registered } = setUp(on, { current: signedOut })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
   expect(registered).toContainEqual(expect.objectContaining({ name: 'connect', isDeferred: false }))
+})
+
+test('a strip whose tool cannot be registered leaves the other standing', async ($, on) => {
+  // The engine refuses the decide strip's registration: the connect strip's is still made.
+  const { registered } = setUp(on, { current: signedOut }, { refuse: 'decide' })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  expect(registered.map(each => (each as { name?: string }).name)).toContain('connect')
+  expect(registered.map(each => (each as { name?: string }).name)).not.toContain('decide')
 })
 
 for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
@@ -251,12 +265,24 @@ test('a Reply CLI below the minimum Desktop holds: one line, no button, nothing 
   await ui.unmount()
 })
 
-test('no Reply CLI: one line, no button, and the model is told how it is installed', async ($, on) => {
-  setUp(on, { current: {} })
+test('no Reply CLI on the PATH: one line, no button, and the model is told how it is installed', async ($, on) => {
+  const { runs } = setUp(on, { current: {} }, { platform: 'windows', files: {} })
   const said = await call($)
+  expect(runs).toEqual([])
   expect(said).toContain('The Reply CLI is not installed: install it with npm install -g reply-cli')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toContain('The Reply CLI was not found.')
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  await ui.unmount()
+})
+
+test('a Reply CLI started by its name that cannot be run, or does not answer, is never said to be not installed', async ($, on) => {
+  setUp(on, { current: {} })
+  const said = await call($)
+  expect(said).toContain('The Reply CLI could not be run: it is not installed, or it did not answer in time.')
+  expect(said).not.toContain('is not installed:')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain('The Reply CLI could not be run: it is not installed, or it did not answer in time.')
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   await ui.unmount()
 })
