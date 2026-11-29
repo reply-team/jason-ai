@@ -37,6 +37,7 @@ import {
 } from './cards';
 import type { Chat, Entry } from './chat-model';
 import { html, type Html } from './html';
+import { canSendLine, cannotSendLine, noPluginLine, pluginLinePrefix, sendWordsOf, whoseWords } from './sending-words';
 import { channelWords } from './live';
 import { chats, here } from './state';
 
@@ -245,9 +246,6 @@ function modesView(inForce: { cold: ModeInForce; warm: ModeInForce } | undefined
               </ul>`;
 }
 
-/** What a channel's sends are, as a line names the plugin that sends them. */
-const sendWords: Readonly<Record<PlanChannel, string>> = { email: 'email', linkedin: 'LinkedIn messages' };
-
 /**
  * Where each channel's messages go, one line for each: the plugin routed to send them, and for an agent whether it could
  * send them now, with each problem the claim would name; or that no plugin is routed to send them.
@@ -256,7 +254,7 @@ function sendingView(sending: readonly Sending<Sender | string | null>[], whose:
     const said = new Set<Said>();
     return html`<div class="card-lab">Sending</div>
         ${sending.map(({ channel, sender }) => {
-            const what = sendWords[channel];
+            const what = sendWordsOf(channel);
             if (!sender.ok) {
                 // One failed read of the routes serves every channel: it is said once for the card.
                 if (said.has(sender.said)) return null;
@@ -264,14 +262,14 @@ function sendingView(sending: readonly Sending<Sender | string | null>[], whose:
                 return saidView(sender.said);
             }
             const value = sender.value;
-            if (value === null) return html`<div class="card-line">No plugin is routed to send ${what} ${whose}.</div>`;
+            if (value === null) return html`<div class="card-line">${noPluginLine(what, whose)}</div>`;
             if (typeof value === 'string')
-                return html`<div class="card-line">Plugin that sends ${what}: <b>${value}</b></div>`;
-            return html`<div class="card-line">Plugin that sends ${what}: <b>${value.plugin}</b></div>
+                return html`<div class="card-line">${pluginLinePrefix(what)} <b>${value}</b></div>`;
+            return html`<div class="card-line">${pluginLinePrefix(what)} <b>${value.plugin}</b></div>
                 ${
                     value.usable
-                        ? html`<div class="card-line card-usable">It can send this agent’s ${what} now.</div>`
-                        : html`<div class="card-line card-usable">It cannot send this agent’s ${what} now:</div>
+                        ? html`<div class="card-line card-usable">${canSendLine(what)}</div>`
+                        : html`<div class="card-line card-usable">${cannotSendLine(what)}</div>
                               <ul class="card-problems">
                                   ${value.problems.map((each) => html`<li><code>${each.code}</code> ${each.message}</li>`)}
                               </ul>`
@@ -289,7 +287,7 @@ function factsView(facts: Facts): Html {
                     : html`<div class="card-lab">${t('modes.settings.heading')}</div>
                           ${saidView(facts.modes.said)}`
             }
-            ${sendingView(facts.sending, 'yet')}`;
+            ${sendingView(facts.sending, whoseWords.setup)}`;
     if (facts.state === 'gone') return html`<div class="card-line">This agent is not in this installation.</div>`;
     if (facts.state === 'failed') return saidView(facts.said);
     const count = facts.people;
@@ -303,7 +301,7 @@ function factsView(facts: Facts): Html {
                       ${count.value === null ? 'The runtime counted nothing.' : `${people(count.value)} in this agent`}
                   </div>`
         }
-        ${sendingView(facts.sending, 'for this agent')}`;
+        ${sendingView(facts.sending, whoseWords.agent)}`;
 }
 
 /** A row of the AI's own words under the desktop's label for it; nothing when the AI gave none. */

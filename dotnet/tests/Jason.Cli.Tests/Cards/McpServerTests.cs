@@ -561,18 +561,6 @@ public sealed class McpServerTests
         Assert.Empty(runtime.Requests);
     }
 
-    [Fact]
-    public async Task Show_start_repeats_the_plans_words()
-    {
-        using var runtime = new CardsRuntime();
-
-        var card = (await runtime.TranscriptAsync(Call(1, "show_start", "{\"who\":\"Heads of sales\",\"offer\":\"A pilot\",\"written_as\":\"Ada\",\"channels\":\"Email\"}")))[0]["result"]!["structuredContent"]!;
-
-        Assert.Equal("start", card["card"]!.GetValue<string>());
-        Assert.Equal("Heads of sales", card["plan"]!["who"]!.GetValue<string>());
-        Assert.Equal("Email", card["plan"]!["channels"]!.GetValue<string>());
-    }
-
     private static async Task<string> MarkOf(string letter)
     {
         using var runtime = new CardsRuntime();

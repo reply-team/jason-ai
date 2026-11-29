@@ -71,6 +71,65 @@ export interface TodayFacts {
     recent: RecentLine[] | null;
 }
 
+/** A refusal of one read as the runtime gave it: its code, its words, and whether it says asking again may work. */
+export interface StartSaid {
+    code: string | null;
+    message: string | null;
+    retryable: boolean | null;
+    /** The failure's class, where the operation's own contract declares its code: transient, permanent, validation, ambiguous or blocked. */
+    class: string | null;
+}
+
+/** A plugin as the Start card names it: its id, the name its manifest gives (null for none), its state. */
+export interface StartPlugin {
+    id: string;
+    name: string | null;
+    status: string | null;
+    listed: boolean;
+}
+
+/** A problem the runtime names: its code and its words. */
+export interface StartProblem {
+    code: string | null;
+    message: string | null;
+}
+
+/** Where one channel's sends go: the plugin and whether it can send now, or the route's own words where none is read. */
+export interface StartSending {
+    channel: string;
+    plugin: StartPlugin | null;
+    usable: boolean | null;
+    problems: StartProblem[];
+    said: StartSaid | null;
+}
+
+/** One account Jason reads for the campaign: Jason's status word (active, inactive, disconnected, other), the provider's own beside it. */
+export interface StartAccount {
+    name: string | null;
+    address: string | null;
+    status: string | null;
+    vendorStatus: string | null;
+}
+
+/** One channel's accounts as sender.list read them, or its failure. */
+export interface StartChannelAccounts {
+    channel: string;
+    /** listed, not_included or not_asked, as sender.list says what became of the channel. */
+    state: string | null;
+    items: StartAccount[];
+    hasMore: boolean;
+    said: StartSaid | null;
+}
+
+export interface StartFacts {
+    campaign: { id: string; name: string | null; status: string | null } | null;
+    /** The plan in the model's words. */
+    plan: { who: string | null; offer: string | null; writtenAs: string | null; channels: string | null };
+    sending: StartSending[];
+    /** Null where no campaign was named: accounts are read for a campaign. */
+    accounts: StartChannelAccounts[] | null;
+}
+
 /** Where an agent's people stand now: `campaign.summary`'s row, in the API's own shape, which Desktop's words take. */
 export type AgentNow = CampaignSummaryRow;
 
@@ -169,7 +228,7 @@ export type Answer =
     | (Common & { card: 'today'; today: TodayFacts })
     | (Common & { card: 'needs'; needs: NeedsFacts })
     | (Common & { card: 'agent'; agent: AgentFacts })
-    | (Common & { card: Exclude<CardName, 'today' | 'needs' | 'agent'> });
+    | (Common & { card: 'start'; start: StartFacts });
 
 type Bag = Readonly<Record<string, unknown>>;
 
@@ -433,6 +492,100 @@ function todayOf(read: Bag): TodayFacts {
     };
 }
 
+const flag = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+function saidOf(value: unknown): StartSaid | null {
+    const said = bag(value);
+    return said === null
+        ? null
+        : {
+              code: text(said['code']),
+              message: text(said['message']),
+              retryable: flag(said['retryable']),
+              class: text(said['class']),
+          };
+}
+
+function problemsOf(value: unknown): StartProblem[] {
+    return list(value).flatMap((each) => {
+        const problem = bag(each);
+        return problem === null ? [] : [{ code: text(problem['code']), message: text(problem['message']) }];
+    });
+}
+
+function sendingOf(value: unknown): StartSending[] {
+    const channel = text(bag(value)?.['channel']);
+    const read = bag(value);
+    if (read === null || channel === null) return [];
+    const plugin = bag(read['plugin']);
+    const pluginId = text(plugin?.['id']);
+    return [
+        {
+            channel,
+            plugin:
+                pluginId === null
+                    ? null
+                    : {
+                          id: pluginId,
+                          name: text(plugin?.['name']),
+                          status: text(plugin?.['status']),
+                          listed: plugin?.['listed'] !== false,
+                      },
+            usable: flag(read['usable']),
+            problems: problemsOf(read['problems']),
+            said: saidOf(read['said']),
+        },
+    ];
+}
+
+function channelAccountsOf(value: unknown): StartChannelAccounts[] {
+    const read = bag(value);
+    const channel = text(read?.['channel']);
+    if (read === null || channel === null) return [];
+    return [
+        {
+            channel,
+            state: text(read['state']),
+            items: list(read['items']).flatMap((each): StartAccount[] => {
+                const item = bag(each);
+                return item === null
+                    ? []
+                    : [
+                          {
+                              name: text(item['name']),
+                              address: text(item['address']),
+                              status: text(item['status']),
+                              vendorStatus: text(item['vendor_status']),
+                          },
+                      ];
+            }),
+            hasMore: read['has_more'] === true,
+            said: saidOf(read['said']),
+        },
+    ];
+}
+
+function startOf(read: Bag): StartFacts {
+    const campaign = bag(read['campaign']);
+    const campaignId = text(campaign?.['id']);
+    const plan = bag(read['plan']);
+    return {
+        campaign:
+            campaignId === null
+                ? null
+                : { id: campaignId, name: text(campaign?.['name']), status: text(campaign?.['status']) },
+        plan: {
+            who: text(plan?.['who']),
+            offer: text(plan?.['offer']),
+            writtenAs: text(plan?.['written_as']),
+            channels: text(plan?.['channels']),
+        },
+        sending: list(read['sending']).flatMap(sendingOf),
+        accounts: Array.isArray(read['accounts']) ? read['accounts'].flatMap(channelAccountsOf) : null,
+    };
+}
+
 /** The answer a tool's result carries, or null for one that names no card the page draws. */
 export function readAnswer(structured: unknown): Answer | null {
     const read = bag(structured);
@@ -450,5 +603,5 @@ export function readAnswer(structured: unknown): Answer | null {
     if (card === 'today') return { ...common, card, today: todayOf(read) };
     if (card === 'needs') return { ...common, card, needs: needsCardOf(read) };
     if (card === 'agent') return { ...common, card, agent: agentOf(read) };
-    return { ...common, card: card as Exclude<CardName, 'today' | 'needs' | 'agent'> };
+    return { ...common, card: 'start', start: startOf(read) };
 }
