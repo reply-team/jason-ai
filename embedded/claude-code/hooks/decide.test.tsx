@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On, ProcessRunResult } from 'claude-code'
 
+import { decideTool } from './decide'
 import { markOf } from './decide-mark'
 import { IN_WORDS, NOT_THROUGH } from './decide-core'
 import type { Item } from './decide-core'
@@ -111,10 +112,10 @@ test('the tool is registered at the session start, not deferred, and draws nothi
   const { registered } = setUp(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
-  // The module registers each strip's tool once: the decide strip's and the connect strip's.
-  expect(registered.filter(each => (each as { name?: string }).name === 'decide')).toEqual([expect.objectContaining({ name: 'decide', isDeferred: false })])
-  // The module's whole registration: these two, each once, neither deferred, and nothing else.
+  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's, neither deferred, and
+  // nothing else.
   expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false]])
+  expect(registered[0]).toEqual(decideTool)
 })
 
 for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
