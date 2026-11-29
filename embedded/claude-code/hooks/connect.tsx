@@ -3,11 +3,12 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonConnectCall } from '../types'
 import {
-  actsOf, actWords, answerSentence, linkedInNameProblem, NO_BUTTONS_HERE, NO_CALL, openLimitMs, pendingHint, pendingWords, perform, PROGRAM,
-  readFacts, sentences, stateLine, unlistedLines,
+  actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, morePending, NO_BUTTONS_HERE,
+  NO_CALL, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM, readFacts, sentences,
+  shownLine, stateLine, unlistedLines,
 } from './connect-core'
 import type { Act, Press, Tools } from './connect-core'
-import { launchOf, openerArgv } from './connect-launch'
+import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
 import { INSTALLATION_FILE, installationOf } from './installation'
@@ -15,26 +16,30 @@ import { INSTALLATION_FILE, installationOf } from './installation'
 // The connect strip: a tool the model calls right after the Start card, and under its row one line of the provider
 // program's state, the connections waiting to be finished, and the person's own buttons: Sign in with Reply, Add
 // Gmail, Add Outlook, Add LinkedIn, Check again. The tool only reads; a press runs in a Button's handler alone, by the
-// rules of connect-core.ts, and tells the model one plain sentence where Desktop's card would have moved on.
+// rules of connect-core.ts, and tells the model one plain sentence where Desktop's card would have moved on. The
+// buttons are for a person sitting at the computer the session runs on, since a press opens that computer's browser:
+// the desktop app alone draws them, and only where the session's facts say it runs there.
 
 /** The name the plugin registers; the model sees the tool as `mcp__jason__connect`. */
 export const CONNECT = 'connect'
 export const CONNECT_TOOL = 'mcp__jason__connect'
 
-const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-1' })
-const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, false, { shape: 'connect-busy-1' })
+const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-2' })
+const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, 0, { shape: 'connect-busy-2' })
+const told = atom({ plugin: 'jason', key: 'connectTold' } as const, null, { shape: 'connect-told-1' })
 
 const DESCRIPTION = [
-  'Call this right after show_start drew the Start card. It reads the Reply CLI on this machine: whether it is',
-  'installed and signed in, and the connections made and not finished yet. In Claude Code\'s desktop app the',
-  'person\'s own buttons then stand right under the card: Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn',
-  'and Check again. It is read-only and signs in or connects nothing itself; never run those steps yourself. You are',
-  'told in one sentence when the person signs in or checks again; call show_start again then to read the accounts.',
+  'Call this right after show_start drew the Start card. It reads the Reply CLI on the computer this session runs',
+  'on: whether it is installed and signed in, and the connections made and not finished yet. In Claude Code\'s',
+  'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
+  'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
+  'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
+  'signs in or checks again; call show_start again then to read the accounts.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
 
-type Engine = Pick<EngineInterface, 'env' | 'fs' | 'process' | 'session'>
+type Engine = Pick<EngineInterface, 'env' | 'fs' | 'process' | 'session' | 'plugin'>
 
 // Each variable by its literal name, so `claude plugin validate` lists every one the module reads.
 export async function inert($: Pick<EngineInterface, 'env'>): Promise<boolean> {
@@ -45,24 +50,50 @@ export async function inert($: Pick<EngineInterface, 'env'>): Promise<boolean> {
   return isLaunchedRun(Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) as Environment)
 }
 
-/** The core's tools over this machine: the PATH read through `$`, every program started by argv, never a shell. */
+/** Whether the session runs on the computer in front of the person, read afresh from the session's facts. */
+async function onThisMachine($: Engine): Promise<boolean> {
+  const [info, SSH_CONNECTION, SSH_CLIENT, SSH_TTY] = await Promise.all([
+    $.session.info(), $.env.get('SSH_CONNECTION'), $.env.get('SSH_CLIENT'), $.env.get('SSH_TTY'),
+  ])
+  return isThisMachine(info, SSH_CONNECTION !== undefined || SSH_CLIENT !== undefined || SSH_TTY !== undefined)
+}
+
+/** The installation the plugin's file names, read afresh. */
+async function installationIn($: Engine, platform: Platform | undefined) {
+  const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
+  return installationOf(text, platform)
+}
+
+/**
+ * The core's tools over this machine: the PATH read through `$`, every program started by argv, never a shell, and in
+ * the plugin's own folder, never the project the session stands in.
+ */
 async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools> {
-  const [PATH, PATHEXT, SystemRoot] = await Promise.all([$.env.get('PATH'), $.env.get('PATHEXT'), $.env.get('SystemRoot')])
+  // Windows writes these names in whatever case it likes (Path, PathExt), and Desktop reads them in any case; the engine
+  // reads a name by its literal spelling, so both spellings Windows uses are read, the upper-case one first.
+  const [PATH, Path, PATHEXT, PathExt, SystemRoot, SYSTEMROOT] = await Promise.all([
+    $.env.get('PATH'), $.env.get('Path'), $.env.get('PATHEXT'), $.env.get('PathExt'), $.env.get('SystemRoot'), $.env.get('SYSTEMROOT'),
+  ])
   const run: Tools['run'] = async (argv, timeoutMs) => {
-    const ran = await $.process.run(argv, { timeoutMs })
+    const ran = await $.process.run(argv, { timeoutMs, cwd: $.plugin.root })
     // A cut answer is no answer: it then reads as a print of no shape, and nothing is taken from it.
     return { exitCode: ran.exitCode, stdout: ran.isStdoutTruncated ? '' : ran.stdout, stderr: ran.stderr }
   }
+  const lookup = {
+    isWindows: platform === 'windows',
+    path: PATH ?? Path ?? '',
+    pathext: PATHEXT ?? PathExt,
+    isFile: (file: string) => $.fs.stat(file).then(stat => stat.kind === 'file', () => false),
+    readText: (file: string) => $.fs.read(file).then(text => text, () => null),
+  }
   return {
-    find: () => launchOf(PROGRAM, {
-      isWindows: platform === 'windows',
-      path: PATH ?? '',
-      pathext: PATHEXT,
-      isFile: file => $.fs.stat(file).then(stat => stat.kind === 'file', () => false),
-      readText: file => $.fs.read(file).then(text => text, () => null),
-    }),
+    find: () => launchOf(PROGRAM, lookup),
     run,
-    open: async link => (await run(openerArgv(platform, SystemRoot, link), openLimitMs)).exitCode === 0,
+    open: async link => {
+      const xdgOpen = platform === 'linux' ? await findOnPath('xdg-open', lookup) : null
+      const argv = openerArgv(platform, SystemRoot ?? SYSTEMROOT, link, xdgOpen)
+      return argv !== null && (await run(argv, openLimitMs)).exitCode === 0
+    },
   }
 }
 
@@ -73,14 +104,13 @@ export const registerConnect = (on: On): void => {
   // The model's call: the program read once, the facts kept for the row to draw. Reads only.
   on('tool.run', { tool: CONNECT_TOOL }, async ($, e) => {
     if (await inert($)) return { deny: 'The connect strip is not available in this session.' }
-    const [{ platform }, surfaces] = await Promise.all([$.session.info(), $.session.surfaces()])
-    const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
-    const installation = installationOf(text, platform as Platform | undefined)
+    const [{ platform }, surfaces, here] = await Promise.all([$.session.info(), $.session.surfaces(), onThisMachine($)])
+    const installation = await installationIn($, platform as Platform | undefined)
     const unset = installation.ok ? null : installation.sentence
     const facts = unset === null ? await readFacts(await toolsOn($, platform as Platform | undefined)) : null
-    const call: JasonConnectCall = { unset, facts, line: null, naming: false }
+    const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(facts, { unset, desktop: surfaces.some(isDecidingSurface) }) }
+    return { result: answerSentence(facts, { unset, desktop: surfaces.some(isDecidingSurface), here }) }
   }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and add accounts in Jason Desktop.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -101,32 +131,55 @@ export const registerConnect = (on: On): void => {
       )
     }
     const facts = call.facts
-    const isBusy = await read($, busy)
-    const drawsButtons = isDecidingSurface(e.surface)
+    const isBusy = isBusyAt(await read($, busy), Date.now())
+    const desktop = isDecidingSurface(e.surface)
+    const drawsButtons = desktop && call.here
+
+    // Everything a press stands on is read again at the press: where it came from, inert, the installation and the
+    // computer the session runs on. Any of them gone, it runs nothing.
+    const mayPress = async (surface: string): Promise<boolean> => {
+      if (!isDecidingSurface(surface) || (await inert($))) return false
+      const { platform } = await $.session.info()
+      const installation = await installationIn($, platform as Platform | undefined)
+      if (!installation.ok) {
+        await update($, member, now => (now === null ? now : { ...now, unset: installation.sentence }))
+        return false
+      }
+      return onThisMachine($)
+    }
 
     // One act at a time, whichever row it came from (setup.ts:770-781, `#acting`): a second press meanwhile is
-    // refused. Whatever the act does, the strip is handed back, so a press that failed never leaves it busy.
+    // refused. The mark is the moment the act began, read as free past the longest act, so a press that never reached
+    // its end cannot hold the strip; whatever the act does, the strip is handed back.
     const pressing = async (press: Press): Promise<void> => {
       let wasBusy = false
-      await update($, busy, now => { wasBusy = now; return true })
+      const now = Date.now()
+      await update($, busy, mark => { wasBusy = isBusyAt(mark, now); return wasBusy ? mark : now })
       if (wasBusy) {
-        await update($, member, now => (now === null ? now : { ...now, line: sentences.busy }))
+        await update($, member, held => (held === null ? held : { ...held, line: sentences.busy }))
         return
       }
       try {
         const { platform } = await $.session.info()
-        await update($, member, now => (now === null ? now : { ...now, line: null }))
+        await update($, member, held => (held === null ? held : { ...held, line: null }))
         const done = await perform(await toolsOn($, platform as Platform | undefined), press)
-        await update($, member, now => (now === null ? now : { ...now, facts: done.facts ?? now.facts, line: done.line, naming: false }))
-        if (done.tell !== null) await $.prompt.submit({ text: done.tell })
+        await update($, member, held => (held === null ? held : { ...held, facts: done.facts ?? held.facts, line: done.line, naming: false }))
+        // Check again alone is told only when its sentence differs from the last one told: four presses that find the
+        // same are one turn, not four. Any other act that ran (a sign-in, an add that made a link) clears the mark, so
+        // the first Check again after it is always told, even where the count it says is the same.
+        if (press.act !== 'check') await update($, told, () => null)
+        if (done.tell !== null) {
+          let fresh = press.act !== 'check'
+          await update($, told, last => { fresh = fresh || last !== done.tell; return done.tell })
+          if (fresh) await $.prompt.submit({ text: done.tell })
+        }
       } finally {
-        await update($, busy, () => false)
+        await update($, busy, () => 0)
       }
     }
 
-    // A handler checks where the press came from again: a press the chain says came from elsewhere runs nothing.
     const handler = (act: Act) => async (press: UiPressArgument): Promise<void> => {
-      if (!isDecidingSurface(press.surface)) return
+      if (!(await mayPress(press.surface))) return
       if (act === 'add-linkedin') {
         await update($, member, now => (now === null ? now : { ...now, naming: true, line: null }))
         return
@@ -135,7 +188,7 @@ export const registerConnect = (on: On): void => {
     }
 
     const named = async (value: string, input: { surface: string }): Promise<void> => {
-      if (!isDecidingSurface(input.surface)) return
+      if (!(await mayPress(input.surface))) return
       // The name is held to Desktop's rule before anything runs, and the field stays open to mend it.
       const problem = linkedInNameProblem(value)
       if (problem !== null) {
@@ -154,13 +207,16 @@ export const registerConnect = (on: On): void => {
           : <Button key={`connect:${act}`} onPress={handler(act)}>{actWords[act]}</Button>)}
       </Box>
     )
+    // A press's line is drawn where the buttons are; elsewhere the fixed line of where to act stands alone.
+    const line = drawsButtons ? shownLine(call.line, isBusy) : null
+    const more = morePending(facts)
 
     return (
       <Box flexDirection="column">
         {row}
         <Box flexDirection="column" paddingX={1}>
           <Text bold>{stateLine(facts)}</Text>
-          {facts.pending.map((each, place) => {
+          {facts.pending.slice(0, pendingShown).map((each, place) => {
             const shown = pendingWords(each)
             return (
               <Box key={`pending:${place}`} flexDirection="row" gap={1}>
@@ -170,15 +226,16 @@ export const registerConnect = (on: On): void => {
               </Box>
             )
           })}
+          {more === null ? null : <Text dimColor>{more}</Text>}
           {facts.pending.length > 0 ? <Text dimColor>{pendingHint}</Text> : null}
           {unlistedLines(facts).map((each, place) => <Text key={`unlisted:${place}`} dimColor>{each}</Text>)}
           {call.naming && drawsButtons && actsOf(facts).includes('add-linkedin') ? (
             <Input key="connect:linkedin-name" label="Name for the LinkedIn account" submitLabel="make the link" onSubmit={named} />
           ) : null}
           {isBusy ? <Text dimColor>Asking Reply…</Text> : null}
-          {call.line === null ? null : <Text>{call.line}</Text>}
+          {line === null ? null : <Text>{line}</Text>}
           {buttons}
-          {drawsButtons ? null : <Text dimColor>{NO_BUTTONS_HERE}</Text>}
+          {drawsButtons ? <Text dimColor>{HERE_LINE}</Text> : <Text dimColor>{desktop ? NOT_HERE : NO_BUTTONS_HERE}</Text>}
         </Box>
       </Box>
     )

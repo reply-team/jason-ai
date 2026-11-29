@@ -10,7 +10,7 @@ const start = (over: Record<string, unknown> = {}) =>
         card: 'start',
         summary: 'Start.',
         as_of: '2026-11-29T09:41:00Z',
-        campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
         plan: { who: 'Heads of <b>sales</b>', offer: 'A pilot', written_as: 'Ada', channels: 'Email' },
         channels: ['email'],
         sending: [{ channel: 'email', plugin: reply, usable: true, problems: [], said: null }],
@@ -60,23 +60,26 @@ describe('the Start card', () => {
         expect(page).not.toContain('Sends through');
         expect(page).toContain('<span class="acct-chip ready">active</span>');
         expect(page).toContain('<span class="acct-chip ">disconnected</span>');
-        expect(page).toContain('At Reply (reply): connected');
+        // The provider is named once, never on a row; its own word is drawn only beside a status that is not active.
+        expect(page).not.toContain('At Reply');
+        expect(page).not.toContain('· connected');
         expect(page).toContain('Ada &lt;x&gt;');
     });
 
-    it('under On record now: the draft status and the sending line, then the yes line and Go', () => {
+    it('under On record now: the draft status and the sending line; with no account ready, no Go', () => {
         const page = view({});
         expect(page).toContain('On record now');
         expect(page).toContain('It is a draft: none of its work starts until it is started.');
         expect(page).toContain('It can send this agent’s email now.');
-        expect(page).toContain('Every message waits for your yes.');
-        expect(page).toContain('data-action="cards.go"');
+        // The answer carries no ready facts, so nothing says the draft can start: no button, the line of what is missing.
+        expect(page).not.toContain('data-action="cards.go"');
+        expect(page).toContain('Go waits for');
     });
 
     it('hides Go where the host takes no message', () => {
-        const page = view({ canSend: false });
-        expect(page).toContain('Every message waits for your yes.');
-        expect(page).not.toContain('cards.go');
+        const ready = { provider: { connected: true, name: 'Reply' }, account: true, draft: true };
+        expect(view({ answer: start({ ready }) })).toContain('cards.go');
+        expect(view({ answer: start({ ready }), canSend: false })).not.toContain('cards.go');
     });
 
     it('draws a failed read of the accounts as its code and its words', () => {
@@ -96,20 +99,20 @@ describe('the Start card', () => {
                 ],
             }),
         });
-        expect(page).toContain(
-            '<code>provider_answer_lost</code> No answer. No answer arrived, and a read changes nothing, so asking again simply reads again.',
-        );
+        // The runtime's own sentence with its code small; the class stays in the answer for the model and is not drawn.
+        expect(page).toContain('No answer. <code>provider_answer_lost</code>');
+        expect(page).not.toContain('asking again');
         expect(page).not.toContain('final');
     });
 
     it('with no campaign says accounts are read for an agent, and that none is created yet', () => {
         const page = view({ answer: start({ campaign: null, accounts: null }) });
-        expect(page).toContain('Accounts are read for an agent');
+        expect(page).toContain('Accounts are read once there is a draft agent');
         expect(page).toContain('No agent is created yet.');
         expect(page).not.toContain('card-tbl');
     });
 
-    it('with no route says so, with the route own words', () => {
+    it('with no route says so in one line, and draws no refusal', () => {
         const page = view({
             answer: start({
                 sending: [
@@ -123,7 +126,8 @@ describe('the Start card', () => {
                 ],
             }),
         });
+        // No route is the normal state before set-up: the line stands alone, the refusal is not drawn.
         expect(page).toContain('No plugin is routed to send email for this agent.');
-        expect(page).toContain('<code>no_route</code> No route sends it.');
+        expect(page).not.toContain('no_route');
     });
 });

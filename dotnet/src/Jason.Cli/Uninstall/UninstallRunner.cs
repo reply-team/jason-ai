@@ -221,6 +221,15 @@ public static class UninstallRunner
             // 4. Everything a receipt names, and nothing else.
             Step3RemoveByReceipt(env, plan, options, done, kept, problems);
 
+            // And Claude Code's plugin jason, with the skills: its registration where Claude Code lists it reading from this
+            // installation's folder, then its folder; a folder a registration still reads from stays, a purge included.
+            string? standing = null;
+            if (plan.ClaudeCodePlugin is { } cards
+                && !await CardsPlugin.CardsPluginRemoval.RemoveAsync(env, cards, done, kept, problems, cancellationToken).ConfigureAwait(false))
+            {
+                standing = cards.Folder;
+            }
+
             // 5. The PATH entry, only where this installer wrote it; for the application's jason, the terminal command
             //    `jason install` placed and what an older command-line install left, then the application's other files.
             //    ShipIt installing an update by now keeps what it installs: its own state, and the application last.
@@ -274,7 +283,7 @@ public static class UninstallRunner
             SweepRetired(env, plan, done, problems);
 
             // 7. And the data directory, only on the explicit word, after everything else.
-            Step6Data(env, plan, purge, done, kept, problems);
+            Step6Data(env, plan, purge, done, kept, problems, standing);
 
             // 8. The application itself, last of all: everything above ran from the jason inside it.
             if (desktop is not null)
@@ -413,7 +422,8 @@ public static class UninstallRunner
         bool purge,
         List<string> done,
         List<string> kept,
-        List<string> problems)
+        List<string> problems,
+        string? standing = null)
     {
         if (!purge)
         {
@@ -424,7 +434,8 @@ public static class UninstallRunner
         }
 
         var remover = env.Removes!;
-        var (own, others) = Entries(plan.DataDirectory);
+        var (all, others) = Entries(plan.DataDirectory);
+        var own = all.Where(entry => standing is null || !Skills.HarnessLocators.SamePath.Equals(Path.GetFullPath(entry), Path.GetFullPath(standing))).ToList();
         var failed = false;
         foreach (var entry in own)
         {
@@ -455,14 +466,27 @@ public static class UninstallRunner
             }
         }
 
+        // The folder a registration of Claude Code's plugin still reads from stays, and so does the directory holding it.
+        var keptStanding = own.Count < all.Count;
+        if (keptStanding)
+        {
+            kept.Add($"Kept '{plan.DataDirectory}' with '{Path.GetFileName(standing)}' in it: Claude Code's registration of its plugin still reads from that folder.");
+        }
+
         if (others.Count > 0)
         {
             kept.Add(
                 $"Kept '{plan.DataDirectory}' and {string.Join(", ", others.Select(entry => $"'{Path.GetFileName(entry)}'"))} in it: "
                 + "Jason does not keep anything by that name in a data directory, so it is not Jason's to remove. "
-                + (own.Count == 0 ? "Nothing Jason keeps there was in it."
+                + (all.Count == 0 ? "Nothing Jason keeps there was in it."
                     : failed ? "Not everything Jason keeps there could be removed; what is left is named among the problems."
+                    : keptStanding ? "Everything else Jason keeps there is gone."
                     : "Everything Jason keeps there is gone."));
+            return;
+        }
+
+        if (keptStanding)
+        {
             return;
         }
 
@@ -555,6 +579,9 @@ public static class UninstallRunner
         var own = entries
             .Where(entry => Contracts.Discovery.JasonPaths.OwnEntries.Contains(Path.GetFileName(entry), StringComparer.Ordinal))
             .Where(entry => setupIsJasons || Path.GetFileName(entry) != Contracts.Discovery.JasonPaths.SetupFolder)
+
+            // A folder of the plugin's name is Jason's only where it holds the marketplace's own file or Jason's record.
+            .Where(entry => Path.GetFileName(entry) != Contracts.Discovery.JasonPaths.ClaudeCodePluginFolder || CardsPlugin.CardsPluginFolder.IsJasons(entry))
             .ToList();
         return (own, [.. entries.Except(own)]);
     }

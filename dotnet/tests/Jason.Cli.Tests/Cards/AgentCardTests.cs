@@ -9,7 +9,7 @@ namespace Jason.Cli.Tests.Cards;
 /// </summary>
 public sealed class AgentCardTests
 {
-    private const string Agent = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"cmp_1\"}}}";
+    private const string Agent = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}}}";
 
     /// <summary>Thirty days of one count, as the runtime cuts them by day in UTC from 17 September.</summary>
     private static string ThirtyDays()
@@ -79,7 +79,7 @@ public sealed class AgentCardTests
         Assert.Equal(["contacted", "replied"], series.Select(body => body["count"]!.GetValue<string>()).Order());
         Assert.All(series, body =>
         {
-            Assert.Equal(["cmp_1"], body["campaign_ids"]!.AsArray().Select(id => id!.GetValue<string>()));
+            Assert.Equal(["cmp_01ARZ3NDEKTSV4RRFFQ69G5F01"], body["campaign_ids"]!.AsArray().Select(id => id!.GetValue<string>()));
             Assert.Equal("day", body["period"]!.GetValue<string>());
             Assert.Equal("UTC", body["zone"]!.GetValue<string>());
             Assert.Equal("2026-09-17T00:00:00.000Z", body["since"]!.GetValue<string>());
@@ -87,7 +87,7 @@ public sealed class AgentCardTests
             Assert.True(body["exclude_archived_contacts"]!.GetValue<bool>());
         });
         Assert.Equal("2026-09-17T00:00:00.000Z", runtime.Bodies("campaign.activity")[0]["since"]!.GetValue<string>());
-        Assert.All(runtime.Bodies("approval.list"), body => Assert.Equal("cmp_1", body["campaign_id"]!.GetValue<string>()));
+        Assert.All(runtime.Bodies("approval.list"), body => Assert.Equal("cmp_01ARZ3NDEKTSV4RRFFQ69G5F01", body["campaign_id"]!.GetValue<string>()));
 
         // As the status card and the Results tab ask: people of archived campaigns left out of the counts of people, and
         // the replies judged over the same window with no such flag.

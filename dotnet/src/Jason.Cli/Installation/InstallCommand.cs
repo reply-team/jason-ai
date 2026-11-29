@@ -107,7 +107,13 @@ public static class InstallCommand
              `jason skills install --host <host>`. Each is recorded in .jason-skills.json. A skill folder
              there under a name Jason ships that no record of Jason's names is yours: left as it is, and
              named; one whose files equal this jason's, byte for byte, is one an earlier deployment wrote
-             before its record, and is adopted.
+             before its record, and is adopted. Where Claude Code is one of the two, Claude Code's plugin
+             jason is registered too, as `jason skills install` registers it and by its rules, only where the
+             data directory holds an installation or the run is --roles. Once per installation: where Claude
+             Code no longer lists the plugin this installation registered, or lists it turned off, no later
+             run registers it again. A program that is not found, or that refuses, is said under left, never
+             a problem, and so is a jason a new terminal does not find whose only name is a copy kept for one
+             version, which registers nothing.
           5. With --roles, the role skills into the data directory, as `jason skills install --roles-only`.
           6. The runtime's start at logon, registered naming this jason and this data directory, as
              `jason runtime autostart enable` from it registers it: where the data directory holds an installation
@@ -145,7 +151,8 @@ public static class InstallCommand
         hosts, written, unchanged, left_alone}]; roles (with --roles, else null); retired {executable, aside,
         removed, reregistered} or null; runtime (not_running, running, stopped, would_not_stop); done, left,
         problems (sentences); completed; logon (registered, already, off, left, no_installation, refused,
-        unsupported: what became of the start at logon).
+        unsupported: what became of the start at logon); claude_code_plugin (registered, already, taken_over,
+        off, not_found, no_installation, not_named, stood_down, refused: what became of Claude Code's plugin).
 
         One at a time with an update: where the data directory has an update folder, the setup holds the
         update's lock, <data>/update/update.lock, while it runs, and names itself beside it. While an update,
@@ -178,9 +185,9 @@ public static class InstallCommand
     {
         ArgumentNullException.ThrowIfNull(env);
 
-        var command = new Command("install", "Set this machine up for the jason Jason Desktop carries: the terminal command, the skills of Claude Code and Codex where each is found, and an older command-line install retired.")
+        var command = new Command("install", "Set this machine up for the jason Jason Desktop carries: the terminal command, the skills of Claude Code and Codex where each is found, Claude Code's plugin for Jason's cards, and an older command-line install retired.")
         {
-            Description = "Set this machine up for the jason Jason Desktop carries: the terminal command, the skills of Claude Code and Codex where each is found, and an older command-line install retired."
+            Description = "Set this machine up for the jason Jason Desktop carries: the terminal command, the skills of Claude Code and Codex where each is found, Claude Code's plugin for Jason's cards, and an older command-line install retired."
                 + Environment.NewLine + Environment.NewLine + Contract,
         };
 
@@ -337,7 +344,7 @@ public static class InstallCommand
         (platform is SetupSystem.Windows
             ? "This jason runs as an administrator, elevated above this account's ordinary rights, or as another account than the one signed in to this session"
             : "This jason runs as root")
-        + ", and the terminal command, the skills and a logon registration would be set up the same way or in another account's profile, so nothing was read or written. "
+        + ", and the terminal command, the skills, Claude Code's plugin and a logon registration would be set up the same way or in another account's profile, so nothing was read or written. "
         + (platform is SetupSystem.Windows
             ? "Run `jason install` again from an ordinary terminal of the account signed in here, not run as an administrator."
             : "Run `jason install` again from an ordinary terminal, without sudo.");

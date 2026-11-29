@@ -92,6 +92,10 @@ public sealed record UnknownRoot(string Root, string Reason);
 /// all: elsewhere than Windows, where the host was told to unpack somewhere else, or where this build's directory is not
 /// known or not shaped as the host unpacks.
 /// </param>
+/// <param name="ClaudeCodePlugin">
+/// Claude Code's plugin jason, where a folder of Jason's for it is here: its registration taken off through Claude Code's
+/// own program where the program lists it reading from this installation's folder, then the folder; null where there is none.
+/// </param>
 /// <param name="ExtractedLibrariesElsewhere">
 /// What builds of this program unpacked under the bases in <paramref name="ExtractedLibraryBases"/> other than this
 /// build's own, one directory each: named and left, never removed, since this removal takes only what stands under its
@@ -121,7 +125,8 @@ public sealed record UninstallPlan(
     string? LinkUnreadable = null,
     DesktopPlan? Desktop = null,
     IReadOnlyList<string>? ExtractedLibraryBases = null,
-    IReadOnlyList<string>? ExtractedLibrariesElsewhere = null)
+    IReadOnlyList<string>? ExtractedLibrariesElsewhere = null,
+    CardsPlugin.CardsPluginPlan? ClaudeCodePlugin = null)
 {
     /// <summary>How many files the receipts name that are still there and still ours.</summary>
     public int Removable => Roots.Sum(root => root.Files.Count(file => file.Present && !file.Edited));
