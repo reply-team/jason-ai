@@ -994,10 +994,10 @@ describe('the chat’s instructions', () => {
         for (const key of reservedCustomKeys) expect(rule).toContain(`custom:${key}`);
     });
 
-    it('teaches the accounts card’s two forms and when each fits, its list’s bounds, and that a fact about an account in the AI’s own words is Jason’s, never the Reply CLI’s', () => {
+    it('teaches the accounts card’s two forms and when each fits, that a card with no list shows only the conversation’s own, its list’s bounds, a name the first paragraph does not list as the person gave it, and that a fact about an account in the AI’s own words is Jason’s, a channel’s sends asked for that channel and a sender list never put down to them, never the Reply CLI’s', () => {
         const rule = instructions.split('\n').find((line) => line.startsWith('15. ')) ?? '';
         expect(rule).toContain(
-            '{"kind":"accounts"} shows the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
+            '{"kind":"accounts"} shows only the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
         );
         expect(rule).toContain(
             '{"kind":"accounts","accounts":[{"type":"reply","name":"outbound"}]} shows exactly the Reply accounts it names',
@@ -1007,9 +1007,31 @@ describe('the chat’s instructions', () => {
         );
         expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
         expect(rule).toContain(`at most ${accountsLimit} on a card`);
-        expect(rule).toContain('`jason route resolve`');
-        expect(rule).toContain('`jason sender list`');
+        // The first paragraph is the desktop's last read, and the card reads afresh: a name the person asks for that the
+        // paragraph does not list goes on the card as they gave it, and is never said to be no account.
+        expect(rule).toContain(
+            'a name the first paragraph quotes after reply/ as it stands there, and one the person asks for that it does not list as they gave it',
+        );
+        expect(rule).toContain("say that Jason Desktop's last read lists none, not that there is none.");
+        expect(rule).not.toContain('the quoted name after reply/');
         expect(rule).toContain('never from a `reply` command');
+        // A campaign's sends are routed per channel: each channel is asked by its own --channel, an answer asked with
+        // none is no channel's, and a global route answered for one channel is said of that channel alone.
+        expect(rule).toContain(
+            "`jason route resolve` with `--operation message.send` and `--channel email` or `--channel linkedin` the account that channel's sends go through",
+        );
+        expect(rule).toContain(
+            "an answer asked with no channel is no channel's, never where email or LinkedIn messages go from, and one from a global route holds for that channel alone",
+        );
+        expect(rule).not.toContain("which account a campaign's sends go through");
+        // A sender list is routed by sender.list, which may name another account than the sends: the account it came
+        // from is that route's, which the list itself does not print.
+        expect(rule).toContain(
+            '`jason sender list` the mailboxes and LinkedIn accounts Jason lists for the campaign, by a route of its own that may name another account, so never say a list comes from the account the sends go through',
+        );
+        expect(rule).toContain(
+            "`jason route resolve` with `--operation sender.list` and the list's `--channel`, if any, names the account it came from.",
+        );
         expect(instructions).not.toMatch(/reply auth status|reply account list/);
     });
 
