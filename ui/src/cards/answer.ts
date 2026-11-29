@@ -53,9 +53,6 @@ export interface RecentLine {
     work_item_id: string | null;
     work_item_operation: string | null;
     work_item_role: string | null;
-    actor: { type: string; id: string | null };
-    /** The role an attempt acted in, where the line is an attempt's. */
-    actor_role: string | null;
 }
 
 export interface TodayFacts {
@@ -450,7 +447,6 @@ function recentOf(value: unknown): RecentLine[] | null {
         const kind = text(line?.['kind']);
         const campaignId = text(line?.['campaign_id']);
         if (line === null || id === null || ts === null || kind === null || campaignId === null) return [];
-        const actor = bag(line['actor']);
         return [
             {
                 id,
@@ -461,8 +457,6 @@ function recentOf(value: unknown): RecentLine[] | null {
                 work_item_id: text(line['work_item_id']),
                 work_item_operation: text(line['work_item_operation']),
                 work_item_role: text(line['work_item_role']),
-                actor: { type: text(actor?.['type']) ?? 'runtime', id: text(actor?.['id']) },
-                actor_role: text(line['actor_role']),
             },
         ];
     });

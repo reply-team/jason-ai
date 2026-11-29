@@ -319,7 +319,7 @@ public sealed class McpServerTests
         var recent = card["recent"]!.AsArray();
         Assert.NotEmpty(recent);
         Assert.All(recent, line => Assert.Equal(
-            ["id", "ts", "kind", "campaign_id", "campaign_name", "work_item_id", "work_item_operation", "work_item_role", "actor", "actor_role"],
+            ["id", "ts", "kind", "campaign_id", "campaign_name", "work_item_id", "work_item_operation", "work_item_role"],
             line!.AsObject().Select(pair => pair.Key)));
         var asked = Assert.Single(runtime.Bodies("journal.list"));
         Assert.Equal("2026-10-03T00:00:00.000Z", asked["since"]!.GetValue<string>());
@@ -331,20 +331,24 @@ public sealed class McpServerTests
     }
 
     /// <summary>
-    /// A person's own name never reaches the card: a human actor of a journal line goes with its type alone. Only the ids
-    /// the runtime names itself (a role's, an attempt's, a plugin's) are carried.
+    /// No actor of any kind reaches the card: the page draws none, as Desktop's Feed names none, so neither a person's
+    /// name nor an attempt's id nor a role is sent, and the model is given less.
     /// </summary>
     [Fact]
-    public async Task Show_today_carries_no_human_actor_s_id()
+    public async Task Show_today_carries_no_actor_of_any_kind()
     {
         using var runtime = new CardsRuntime();
 
         var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
 
-        var actors = card["recent"]!.AsArray().Select(line => line!["actor"]!).ToList();
-        Assert.Contains(actors, actor => actor["type"]!.GetValue<string>() == "human");
-        Assert.All(actors.Where(actor => actor["type"]!.GetValue<string>() is not ("role" or "attempt" or "plugin")), actor => Assert.Null(actor["id"]));
+        Assert.NotEmpty(card["recent"]!.AsArray());
+        Assert.All(card["recent"]!.AsArray(), line =>
+        {
+            Assert.False(line!.AsObject().ContainsKey("actor"));
+            Assert.False(line.AsObject().ContainsKey("actor_role"));
+        });
         Assert.DoesNotContain("\"ada\"", card.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("dispatcher", card.ToJsonString(), StringComparison.Ordinal);
     }
 
     /// <summary>A read the runtime refuses leaves its number unknown, null, rather than failing the card.</summary>

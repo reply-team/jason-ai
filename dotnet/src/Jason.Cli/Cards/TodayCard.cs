@@ -130,9 +130,9 @@ internal static class TodayCard
     }
 
     /// <summary>
-    /// Each line of an agent, with only what Desktop's feed words it by: its id, moment and kind, the agent, the work's
-    /// operation or role, and who wrote it. Never what it says (old, new, reason) or the person it is about. Null where the
-    /// read failed.
+    /// Each line of an agent, with only what Desktop's feed words it by: its id, moment and kind, the agent, and the work's
+    /// operation or role. Never who acted (the feed names no actor), what the line says (old, new, reason) or the person it
+    /// is about. Null where the read failed.
     /// </summary>
     private static JsonArray? Recent(CardRead read)
     {
@@ -153,28 +153,8 @@ internal static class TodayCard
                 ["work_item_id"] = CardFacts.Text(line["work_item_id"]),
                 ["work_item_operation"] = CardFacts.Text(line["work_item_operation"]),
                 ["work_item_role"] = CardFacts.Text(line["work_item_role"]),
-                ["actor"] = Actor(line["actor"]),
-                // The role an attempt acted in: the one name the feed gives an attempt's line, never its id.
-                ["actor_role"] = CardFacts.Text(line["actor_role"]),
             })
             .ToArray());
-    }
-
-    /// <summary>The actor types whose ids the runtime names itself; any other actor, a person above all, goes with its type alone.</summary>
-    private static readonly HashSet<string> NamedByTheRuntime = new(StringComparer.Ordinal) { "role", "attempt", "plugin" };
-
-    /// <summary>
-    /// A line's actor: its type, and its id only where the runtime names it. A person's id is the name they gave, which
-    /// a diagnostic bundle withholds by default, so it never reaches a card.
-    /// </summary>
-    private static JsonObject Actor(JsonNode? actor)
-    {
-        var type = CardFacts.Text(actor?["type"]);
-        return new JsonObject
-        {
-            ["type"] = type,
-            ["id"] = type is not null && NamedByTheRuntime.Contains(type) ? CardFacts.Text(actor?["id"]) : null,
-        };
     }
 
     private static string Summary(CardRead approvals, CardRead questions, int? contacted, int? replied, double? rate)

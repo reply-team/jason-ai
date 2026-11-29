@@ -211,6 +211,8 @@ export function recentRows(facts: TodayFacts, now: number): RecentRow[] {
             contact_name: null,
             work_item_kind: null,
             actor_role: null,
+            // The feed reads no actor, and the card is given none.
+            actor: { type: 'system', id: null },
         };
         const handed = toFeedLine(entry);
         if (handed === null) continue;
