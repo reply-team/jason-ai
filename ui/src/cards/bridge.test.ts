@@ -102,7 +102,7 @@ describe('whether the host takes a message', () => {
         openLinks: {},
         serverResources: {},
         logging: {},
-        sandbox: { csp: {} },
+        sandbox: { csp: { connectDomains: [] } },
         updateModelContext: { text: {}, image: {} },
         message: { text: {} },
     };

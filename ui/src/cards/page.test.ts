@@ -86,7 +86,7 @@ describe('the page', () => {
                     openLinks: {},
                     serverResources: {},
                     logging: {},
-                    sandbox: { csp: {} },
+                    sandbox: { csp: { connectDomains: [] } },
                     updateModelContext: { text: {}, image: {} },
                     message: { text: {} },
                 },
