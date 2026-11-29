@@ -32,6 +32,7 @@ internal static class StartCard
         }
 
         JsonObject? campaign = null;
+        JsonObject? modes = null;
         if (campaignId is not null)
         {
             var read = await reads.ReadAsync(Operations.CampaignGet, RequestBody.Empty().Set("campaign_id", campaignId), cancellationToken).ConfigureAwait(false);
@@ -47,24 +48,28 @@ internal static class StartCard
                 ["status"] = CardFacts.Text(read.Body?["status"]),
                 ["said"] = Said(read),
             };
+            modes = AgentCard.Modes(read.Body?["send_modes_in_force"] as JsonObject);
         }
 
-        // The reads side by side: the plugins once, and per channel where its sends go and, for a campaign, its accounts.
-        // A read on request such as sender.list is waited for within its own time, as its verb waits.
+        // The reads side by side: the plugins once, and per channel where its sends go; with no agent, how messages go for
+        // every agent. A read on request such as sender.list is waited for within its own time, as its verb waits.
         var plugins = reads.ReadAsync(Operations.PluginList, RequestBody.Empty(), cancellationToken);
         var routes = campaignId is null ? reads.ReadAsync(Operations.RouteList, RequestBody.Empty(), cancellationToken) : null;
+        var system = campaignId is null ? reads.ReadAsync(Operations.SystemInfo, RequestBody.Empty(), cancellationToken) : null;
         var resolved = campaignId is null
             ? []
             : channels.Select(channel => reads.ReadAsync(
                 Operations.RouteResolve,
                 RequestBody.Empty().Set("campaign_id", campaignId).Set("operation", Sends).Set("channel", channel),
                 cancellationToken)).ToArray();
-        // One read of the accounts for every channel at once: a channel the provider account lacks then comes back under
-        // its channels as not_included, where naming that channel alone would be the failure feature_unavailable.
-        var senders = campaignId is null ? null : SendersAsync(reads, campaignId, cancellationToken);
 
         var pluginList = await plugins.ConfigureAwait(false);
         var routeList = routes is null ? null : await routes.ConfigureAwait(false);
+        if (system is not null)
+        {
+            modes = AgentCard.Modes((await system.ConfigureAwait(false)).Body?["send_modes"] as JsonObject);
+        }
+
         var sending = new JsonArray();
         for (var at = 0; at < channels.Count; at++)
         {
@@ -73,28 +78,77 @@ internal static class StartCard
                 : CampaignSending(channels[at], await resolved[at].ConfigureAwait(false), pluginList));
         }
 
+        // Where no route names a plugin for any of the plan's channels, no provider is connected for the agent yet: the
+        // normal state before set-up, not a failure, so its accounts are not asked for at all. Otherwise one read of the
+        // accounts for every channel at once: a channel the provider account lacks then comes back under its channels as
+        // not_included, where naming that channel alone would be the failure feature_unavailable.
         JsonArray? accounts = null;
-        if (senders is not null)
+        string? unread = null;
+        if (campaignId is not null)
         {
-            var (pages, failed) = await senders.ConfigureAwait(false);
-            accounts = [];
-            foreach (var channel in channels)
+            var unrouted = sending.OfType<JsonObject>().Where(each => each["plugin"] is null).ToList();
+            if (unrouted.Count == sending.Count && unrouted.All(each => CardFacts.Text(each["said"]?["code"]) == "no_route"))
             {
-                accounts.Add(AccountsOf(channel, pages, failed));
+                unread = "no_provider";
+            }
+            else if (unrouted.Count == sending.Count)
+            {
+                // Where the sends go could not be read: a real failure, not the state before set-up. No account is asked
+                // for, since nothing says which plugin would answer.
+                unread = "route_unread";
+            }
+            else
+            {
+                var (pages, failed) = await SendersAsync(reads, campaignId, cancellationToken).ConfigureAwait(false);
+                accounts = [];
+                foreach (var channel in channels)
+                {
+                    accounts.Add(AccountsOf(channel, pages, failed));
+                }
             }
         }
 
+        var ready = Ready(campaign, sending, accounts);
         return CardAnswer.Of(new JsonObject
         {
             ["card"] = "start",
-            ["summary"] = Summary(campaign, sending, accounts),
+            ["summary"] = Summary(campaign, sending, accounts, ready, modes),
             ["as_of"] = CardReads.Moment(now),
             ["campaign"] = campaign,
             ["plan"] = plan,
             ["channels"] = new JsonArray(channels.Select(channel => (JsonNode)channel).ToArray()),
+            ["ready"] = ready,
+            ["send_modes"] = modes,
             ["sending"] = sending,
             ["accounts"] = accounts,
+            ["accounts_unread"] = unread,
         });
+    }
+
+    /// <summary>
+    /// What is left before Go, as three facts from the reads above: a provider is connected (a usable plugin is routed for
+    /// a channel of the plan, named as its manifest names it); an account can send (an active account on such a channel;
+    /// null with no agent, whose accounts are not read); and the draft is on record.
+    /// </summary>
+    private static JsonObject Ready(JsonObject? campaign, JsonArray sending, JsonArray? accounts)
+    {
+        var usable = sending.OfType<JsonObject>().Where(each => each["plugin"] is JsonObject && Flag(each["usable"]) == true).ToList();
+        var first = usable.FirstOrDefault()?["plugin"];
+        var routed = usable.Select(each => CardFacts.Text(each["channel"])).ToHashSet(StringComparer.Ordinal);
+        bool? account = campaign is null
+            ? null
+            : (accounts ?? []).OfType<JsonObject>().Any(each => routed.Contains(CardFacts.Text(each["channel"]))
+                && (each["items"] as JsonArray ?? []).Any(item => CardFacts.Text(item?["status"]) == "active"));
+        return new JsonObject
+        {
+            ["provider"] = new JsonObject
+            {
+                ["connected"] = usable.Count > 0,
+                ["name"] = first is null ? null : CardFacts.Text(first["name"]) ?? CardFacts.Text(first["id"]),
+            },
+            ["account"] = account,
+            ["draft"] = campaign is not null,
+        };
     }
 
     /// <summary>The channels the plan's words name, in the card's order; every channel a send takes when they name none.</summary>
@@ -155,8 +209,11 @@ internal static class StartCard
         _ => "the provider refuses it until a person clears what it names",
     };
 
-    /// <summary>Pages of accounts the card reads at most, a hundred a page, as the contract allows.</summary>
-    private const int SenderPages = 10;
+    /// <summary>
+    /// Pages of accounts the card reads at most, a hundred a page. Each page is a run of the provider's program within its
+    /// own time budget, so the card reads three and says there are more where the provider still holds more.
+    /// </summary>
+    private const int SenderPages = 3;
 
     /// <summary>The person's own accounts on every channel, page after page while the provider says it holds more; the pages read, or the read that failed.</summary>
     private static async Task<(List<JsonObject> Pages, CardRead? Failed)> SendersAsync(CardReads reads, string campaignId, CancellationToken cancellationToken)
@@ -304,8 +361,11 @@ internal static class StartCard
 
     private static bool? Flag(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 
-    /// <summary>The one sentence for the model: the draft, where each channel's sends go, the accounts, and that every message waits.</summary>
-    private static string Summary(JsonObject? campaign, JsonArray sending, JsonArray? accounts)
+    /// <summary>
+    /// The one sentence for the model: the agent, what is left before Go and the next step, where each channel's sends go,
+    /// the accounts, and how messages go as the send modes say.
+    /// </summary>
+    private static string Summary(JsonObject? campaign, JsonArray sending, JsonArray? accounts, JsonObject ready, JsonObject? modes)
     {
         var said = new List<string>
         {
@@ -313,6 +373,33 @@ internal static class StartCard
                 ? "Start: no agent is created yet."
                 : $"Start: {CardFacts.Text(campaign["name"]) ?? CardFacts.Text(campaign["id"])} is {CardFacts.Text(campaign["status"]) ?? "not read"}.",
         };
+        var connected = Flag(ready["provider"]?["connected"]) == true;
+        var provider = CardFacts.Text(ready["provider"]?["name"]);
+        var account = Flag(ready["account"]);
+        var draft = Flag(ready["draft"]) == true;
+        // What is left before Go is said for two states alone, no agent yet and a draft: every other status, paused among
+        // them, is told no Go and no next step, since resuming is the person's own word.
+        if (campaign is null || CardFacts.Text(campaign["status"]) == "draft")
+        {
+            said.Add(string.Join("; ", new[]
+            {
+                connected ? $"Before Go: a provider is connected ({provider})" : "Before Go: no provider is connected",
+                account switch { true => "an account can send", false => "no account can send", null => "the accounts are read once there is a draft agent" },
+                draft ? "the draft is on record." : "no draft is on record yet.",
+            }));
+            var failed = sending.OfType<JsonObject>().Select(each => each["said"]).OfType<JsonObject>()
+                .Select(each => CardFacts.Text(each["code"])).FirstOrDefault(code => code is not null && code != "no_route");
+            said.Add(failed is not null && !connected
+                ? $"Next: where sends go could not be read ({failed}); call show_start again, and `jason status` checks the installation."
+                : !connected
+                ? "Next: the person signs in to the provider with the buttons under the card (call mcp__jason__connect), then you wire its plugin, the plugin's grant and its route."
+                : !draft
+                    ? "Next: create the draft agent from the proposal, once the person says Go."
+                    : account != true
+                        ? "Next: the person adds an account with the buttons under the card (call mcp__jason__connect), then call show_start again."
+                        : "Next: the person presses Go on the card.");
+        }
+
         foreach (var each in sending.OfType<JsonObject>())
         {
             var channel = ChannelWord(CardFacts.Text(each["channel"]));
@@ -328,21 +415,22 @@ internal static class StartCard
                 };
                 said.Add($"Sends on {channel} go through {name}, which {can}.");
             }
-            else if (each["said"] is JsonObject refused)
+            else if (each["said"] is JsonObject refused && CardFacts.Text(refused["code"]) != "no_route")
             {
                 said.Add($"Where sends on {channel} go could not be read: {CardFacts.Text(refused["message"]) ?? CardFacts.Text(refused["code"]) ?? "the runtime gave no reason"}");
             }
             else
             {
-                said.Add($"No plugin is routed to send {channel} yet.");
+                // No route names a plugin: the state before a provider is connected, not a failure.
+                said.Add(campaign is null ? $"No plugin is routed to send {channel} yet." : $"No plugin is routed to send {channel} for this agent yet.");
             }
         }
 
-        if (accounts is null)
+        if (campaign is null)
         {
             said.Add("Accounts are read for an agent: call show_start with its campaign_id once there is one.");
         }
-        else
+        else if (accounts is not null)
         {
             foreach (var each in accounts.OfType<JsonObject>())
             {
@@ -350,8 +438,37 @@ internal static class StartCard
             }
         }
 
-        said.Add("Every message waits for the person's yes.");
+        // How messages go is said only where the modes were read: never a guessed sentence.
+        if (ModesSentence(modes) is { } goes)
+        {
+            said.Add(goes);
+        }
+
         return string.Join(' ', said);
+    }
+
+    /// <summary>How messages go, as the send modes in force say: a first message, then one to someone who replied.</summary>
+    private static string? ModesSentence(JsonObject? modes)
+    {
+        var cold = CardFacts.Text(modes?["cold"]?["mode"]);
+        var warm = CardFacts.Text(modes?["warm"]?["mode"]);
+        if (cold is null || warm is null)
+        {
+            return null;
+        }
+
+        if (cold == "every_message" && warm == "every_message")
+        {
+            return "Every message waits for the person's yes.";
+        }
+
+        static string Goes(string mode) => mode switch
+        {
+            "every_message" => "waits for the person's yes",
+            "automatic" => "goes automatically",
+            _ => $"goes as its mode {mode} says",
+        };
+        return $"A first message {Goes(cold)}; a message to someone who replied {Goes(warm)}.";
     }
 
     private static string AccountsSentence(JsonObject each)
@@ -372,6 +489,12 @@ internal static class StartCard
 
         var items = (each["items"] as JsonArray ?? []).OfType<JsonObject>().ToList();
         var active = items.Count(item => CardFacts.Text(item["status"]) == "active");
+        if (Flag(each["has_more"]) == true)
+        {
+            // Read in part: the counts are floors, as the card writes them.
+            return string.Create(CultureInfo.InvariantCulture, $"{items.Count}+ {channel} accounts, {active}+ active; the provider holds more than the card read.");
+        }
+
         return items.Count == 0
             ? $"No {channel} account to send from."
             : string.Create(CultureInfo.InvariantCulture, $"{CardFacts.Count(items.Count, $"{channel} account", $"{channel} accounts")}, {active} active.");

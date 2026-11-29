@@ -165,6 +165,45 @@ describe('an opened letter', () => {
     });
 });
 
+describe('the sentence under an opened item, by where the card stands', () => {
+    it('inline, points at the buttons right under the card', () => {
+        const opened = letter(emailPreview);
+        if (opened?.kind !== 'approval') throw new Error('no letter');
+        expect(openedLetter(opened, now, 'UTC', false).decide).toBe('Decide with the buttons right under this card.');
+    });
+
+    it("in the pane, points at the buttons under the card's row in the conversation", () => {
+        const opened = letter(emailPreview);
+        if (opened?.kind !== 'approval') throw new Error('no letter');
+        expect(openedLetter(opened, now, 'UTC', true).decide).toBe(
+            "Decide with the buttons under this card's row in the conversation.",
+        );
+    });
+
+    it('with no mark, says it is decided elsewhere in either place', () => {
+        const opened = letter(emailPreview, { whole: false, mark: null });
+        if (opened?.kind !== 'approval') throw new Error('no letter');
+        const elsewhere = 'The card does not show all of this one, so it is decided in Jason Desktop, or in words.';
+        expect(openedLetter(opened, now, 'UTC', false).decide).toBe(elsewhere);
+        expect(openedLetter(opened, now, 'UTC', true).decide).toBe(elsewhere);
+    });
+
+    it('holds for a question too', () => {
+        const opened = needs({
+            kind: 'question',
+            id: 'dec_1',
+            question: 'Keep Friday?',
+            options: [{ label: 'Keep Friday', detail: null }],
+            mark: '5ab9ac37e9704973',
+        }).opened;
+        if (opened?.kind !== 'question') throw new Error('no question');
+        expect(openedQuestion(opened, now, false).decide).toBe('Decide with the buttons right under this card.');
+        expect(openedQuestion(opened, now, true).decide).toBe(
+            "Decide with the buttons under this card's row in the conversation.",
+        );
+    });
+});
+
 describe('an opened question', () => {
     it('says its sentence and each option with its detail', () => {
         const opened = needs({

@@ -136,7 +136,7 @@ internal static class AgentCard
     }
 
     /// <summary>How a send to each kind of person is decided now, the mode and where it comes from; null where the runtime did not say.</summary>
-    private static JsonObject? Modes(JsonObject? inForce)
+    internal static JsonObject? Modes(JsonObject? inForce)
     {
         if (inForce?["cold"] is not JsonObject cold || inForce["warm"] is not JsonObject warm)
         {

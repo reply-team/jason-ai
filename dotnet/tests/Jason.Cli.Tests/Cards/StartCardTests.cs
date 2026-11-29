@@ -188,6 +188,23 @@ public sealed class StartCardTests
     }
 
     /// <summary>
+    /// Each page is a provider program's run, so the card reads three at most: a provider that still says it holds more
+    /// after them leaves has_more set, and the card says there are more accounts than it lists.
+    /// </summary>
+    [Fact]
+    public async Task The_accounts_are_read_three_pages_at_most()
+    {
+        using var runtime = new StartRuntime();
+        runtime.Answer("sender.list", body => (HttpStatusCode.OK, Page(Account("email", "Page " + body["offset"]!.GetValue<int>(), "p@example.test", "active", null)).Replace("\"has_more\":false", "\"has_more\":true", StringComparison.Ordinal)));
+
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+
+        Assert.Equal([0, 1, 2], runtime.Bodies("sender.list").Select(body => body["offset"]!.GetValue<int>()));
+        Assert.Equal(3, card["accounts"]![0]!["items"]!.AsArray().Count);
+        Assert.True(card["accounts"]![0]!["has_more"]!.GetValue<bool>());
+    }
+
+    /// <summary>
     /// Where sender.list fails, the card carries the failure's code, words and retryable as the runtime gave them, and the
     /// class the operation's own contract declares for that code: one case per class the card can meet.
     /// </summary>
@@ -308,6 +325,7 @@ internal sealed class StartRuntime : IDisposable
         ["route.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("route.list", "card-accounts-reply")),
         ["route.resolve"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("route.resolve", "card-plan-email")),
         ["sender.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("sender.list", "card-accounts-reply")),
+        ["system.info"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("system.info", "without-ui")),
     };
 
     public StartRuntime()

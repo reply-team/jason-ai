@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type StartFacts } from './answer';
-import { accountsPart, goSentence, planRows, recordLines, sendingLines } from './start-model';
+import { accountsView, planRows, recordLines, sendingView } from './start-model';
 
 const reply = { id: 'reply', name: 'Reply', status: 'valid', listed: true };
 
@@ -76,35 +76,34 @@ describe('the words of the Start card', () => {
         ]);
     });
 
-    it("a sending line names the plugin by its manifest's name, else by its id", () => {
+    it("Sending names a plugin by its manifest's name, else by its id, once for every channel it sends", () => {
+        const acme = { id: 'acme', name: null, status: 'valid', listed: true };
         expect(
-            sendingLines(
+            sendingView(
                 startOf({
-                    sending: [sendingEmail({ plugin: { id: 'acme', name: null, status: 'valid', listed: true } })],
+                    campaign: { id: 'cmp_1', name: 'Spring launch', status: 'active', said: null },
+                    sending: [sendingEmail({ plugin: acme }), sendingEmail({ channel: 'linkedin', plugin: acme })],
                 }),
-            )[0]?.line,
-        ).toBe('Plugin that sends email: acme');
+            ).through,
+        ).toEqual(['Plugin that sends email and LinkedIn messages: acme']);
     });
 
     it("the sending lines: Desktop's words, and the problems the claim would name", () => {
         const campaign = { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null };
-        expect(sendingLines(startOf({ campaign, sending: [sendingEmail()] }))).toEqual([
-            {
-                line: 'Plugin that sends email: Reply (reply)',
-                usable: 'It can send this agent’s email now.',
-                problems: [],
-            },
-        ]);
+        const connected = { provider: { connected: true, name: 'Reply' }, account: true, draft: true };
+        // What is left before Go names the provider already: Sending does not name it again.
+        expect(sendingView(startOf({ campaign, ready: connected, sending: [sendingEmail()] }))).toEqual({
+            through: [],
+            lines: [{ text: 'It can send this agent’s email now.', problems: [] }],
+        });
         const problems = [{ code: 'plugin_operation_unsupported', message: 'It does not send.' }];
-        expect(sendingLines(startOf({ campaign, sending: [sendingEmail({ usable: false, problems })] }))).toEqual([
-            {
-                line: 'Plugin that sends email: Reply (reply)',
-                usable: 'It cannot send this agent’s email now:',
-                problems: [{ code: 'plugin_operation_unsupported', message: 'It does not send.' }],
-            },
-        ]);
+        expect(sendingView(startOf({ campaign, sending: [sendingEmail({ usable: false, problems })] }))).toEqual({
+            through: ['Plugin that sends email: Reply (reply)'],
+            lines: [{ text: 'It cannot send this agent’s email now:', problems }],
+        });
+        // No route is the state before set-up, not a failure: the line stands alone, with no bullet repeating it.
         expect(
-            sendingLines(
+            sendingView(
                 startOf({
                     campaign,
                     sending: [
@@ -118,25 +117,52 @@ describe('the words of the Start card', () => {
                         }),
                     ],
                 }),
-            ),
+            ).lines,
+        ).toEqual([{ text: 'No plugin is routed to send email for this agent.', problems: [] }]);
+        // A route read that failed for another reason is said in the runtime's own words.
+        expect(
+            sendingView(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({
+                            plugin: null,
+                            said: { code: 'internal_error', message: 'Refused.', retryable: true },
+                        }),
+                    ],
+                }),
+            ).lines,
         ).toEqual([
             {
-                line: 'No plugin is routed to send email for this agent.',
-                usable: null,
-                problems: [{ code: 'no_route', message: 'No route sends message.send on email.' }],
+                text: 'No plugin is routed to send email for this agent.',
+                problems: [{ code: 'internal_error', message: 'Refused.' }],
             },
         ]);
-        expect(sendingLines(startOf({ sending: [sendingEmail({ plugin: null, channel: 'linkedin' })] }))).toEqual([
-            { line: 'No plugin is routed to send LinkedIn messages yet.', usable: null, problems: [] },
-        ]);
         expect(
-            sendingLines(
+            sendingView(
                 startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, status: 'unavailable' } })] }),
-            )[0]?.usable,
-        ).toBe('Its state: unavailable.');
+            ).lines,
+        ).toEqual([{ text: 'Reply (reply): its state is unavailable.', problems: [] }]);
     });
 
-    it("the accounts: Jason's four status words, active alone in the ready tone, the provider's word beside", () => {
+    it('says there are more accounts than it lists where the provider holds more, as Desktop counts with a plus', () => {
+        const start = startOf({
+            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            sending: [sendingEmail()],
+            accounts: [
+                {
+                    channel: 'email',
+                    state: 'listed',
+                    items: [{ name: 'Box', address: 'box@example.test', status: 'active', vendor_status: null }],
+                    has_more: true,
+                    said: null,
+                },
+            ],
+        });
+        expect(accountsView(start).notes).toEqual(['Email: 1+ accounts; the provider holds more than the card lists.']);
+    });
+
+    it("the accounts: Jason's four status words, active alone in the ready tone, the provider's word only off active", () => {
         const start = startOf({
             campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
             sending: [sendingEmail()],
@@ -148,25 +174,24 @@ describe('the words of the Start card', () => {
                         name: at === 1 ? null : `Box ${at}`,
                         address: `box${at}@example.test`,
                         status,
-                        vendor_status: at === 3 ? 'dailyLimitReached' : null,
+                        vendor_status: at === 0 ? 'connected' : at === 3 ? 'daily_limit_reached' : null,
                     })),
                     has_more: false,
                     said: null,
                 },
             ],
         });
-        const [email] = accountsPart(start)!;
-        expect(email!.heading).toBe('Email');
-        expect(email!.rows.map((row) => [row.name, row.address, row.status, row.ready, row.vendor])).toEqual([
-            ['Box 0', 'box0@example.test', 'active', true, null],
-            [null, 'box1@example.test', 'inactive', false, null],
-            ['Box 2', 'box2@example.test', 'disconnected', false, null],
-            ['Box 3', 'box3@example.test', 'other', false, 'At Reply (reply): dailyLimitReached'],
+        expect(
+            accountsView(start).rows.map((row) => [row.channel, row.name, row.status, row.ready, row.vendor]),
+        ).toEqual([
+            ['Email', 'Box 0', 'active', true, null],
+            ['Email', null, 'inactive', false, null],
+            ['Email', 'Box 2', 'disconnected', false, null],
+            ['Email', 'Box 3', 'other', false, 'daily limit reached'],
         ]);
-        expect(email!.note).toBeNull();
     });
 
-    it('no account, a channel not included, and a failed read: each its own line, the failure in its code and class', () => {
+    it('no account and a channel not included: each its own line, never a failure', () => {
         const start = startOf({
             campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
             sending: [sendingEmail(), sendingEmail({ channel: 'linkedin' })],
@@ -175,10 +200,15 @@ describe('the words of the Start card', () => {
                 { channel: 'linkedin', state: 'not_included', items: [], has_more: false, said: null },
             ],
         });
-        expect(accountsPart(start)!.map((each) => [each.heading, each.note])).toEqual([
-            ['Email', 'No accounts'],
-            ['LinkedIn', 'LinkedIn is not in this Reply (reply) account’s plan or role, so it lists none.'],
+        const view = accountsView(start);
+        expect(view.notes).toEqual([
+            'Email: No accounts',
+            'LinkedIn is not in the provider account’s plan or role, so it lists none.',
         ]);
+        expect(view.failures).toEqual([]);
+    });
+
+    it('failures that differ are each drawn, in the runtime sentence and code alone', () => {
         const failed = startOf({
             campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
             accounts: [
@@ -190,41 +220,20 @@ describe('the words of the Start card', () => {
                 {
                     channel: 'linkedin',
                     items: [],
-                    said: { code: 'rate_limited', message: 'Later.', retryable: true, class: null },
+                    said: { code: 'rate_limited', message: 'Later.', retryable: true, class: 'transient' },
                 },
             ],
         });
-        expect(accountsPart(failed)!.map((each) => each.said)).toEqual([
-            { code: 'provider_read_failed', message: 'Not read. The runtime marks it not retryable.' },
-            { code: 'rate_limited', message: 'Later. The runtime marks it retryable.' },
+        expect(accountsView(failed).failures).toEqual([
+            { code: 'provider_read_failed', message: 'Not read.' },
+            { code: 'rate_limited', message: 'Later.' },
         ]);
     });
 
-    it("a failure's class, where the contract declares its code, is said in that class's own meaning", () => {
-        const failed = (code: string, cls: string, retryable: boolean) =>
-            accountsPart(
-                startOf({
-                    campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
-                    accounts: [
-                        { channel: 'email', items: [], said: { code, message: 'It failed.', retryable, class: cls } },
-                    ],
-                }),
-            )![0]!.said!.message;
-        expect(failed('provider_answer_lost', 'ambiguous', false)).toBe(
-            'It failed. No answer arrived, and a read changes nothing, so asking again simply reads again.',
-        );
-        expect(failed('provider_answer_lost', 'ambiguous', false)).not.toContain('final');
-        expect(failed('rate_limited', 'transient', true)).toBe('It failed. Asking again later may work.');
-        expect(failed('unauthorized', 'permanent', false)).toBe(
-            'It failed. Asking again gives the same answer until what it names changes.',
-        );
-        expect(failed('provider_blocked', 'blocked', false)).toBe(
-            'It failed. The provider refuses it until a person clears what it names.',
-        );
-    });
-
     it('with no campaign there are no account rows, one plain line instead', () => {
-        expect(accountsPart(startOf({ sending: [sendingEmail()] }))).toBeNull();
+        expect(accountsView(startOf({ sending: [sendingEmail()] })).line).toBe(
+            'Accounts are read for an agent: once a draft agent exists, its accounts show here.',
+        );
     });
 
     it("on record now: the draft's status in Desktop's sentence, or that no agent is created yet", () => {
@@ -232,12 +241,5 @@ describe('the words of the Start card', () => {
             recordLines(startOf({ campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null } })),
         ).toEqual(['It is a draft: none of its work starts until it is started.']);
         expect(recordLines(startOf({}))).toEqual(['No agent is created yet.']);
-    });
-
-    it('Go puts one sentence into the composer, naming the draft where there is one', () => {
-        expect(
-            goSentence(startOf({ campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null } })),
-        ).toBe('Go: start cmp_1 as planned.');
-        expect(goSentence(startOf({}))).toBe('Go: set up the agent as planned.');
     });
 });

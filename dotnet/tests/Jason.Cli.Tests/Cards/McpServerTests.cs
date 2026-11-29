@@ -304,6 +304,53 @@ public sealed class McpServerTests
         Assert.All(runtime.Requests, request => Assert.DoesNotContain(request.Operation, new[] { "approval.get", "decision.get" }));
     }
 
+    /// <summary>
+    /// The pane's recent activity: the journal's newest lines of the window, as `jason journal list` reads them, carrying
+    /// only what Desktop's feed words them by (the kind, the moment, the agent, the work's operation or role, who) and
+    /// never what a line says (its old and new values, its reason, its person).
+    /// </summary>
+    [Fact]
+    public async Task Show_today_carries_the_journal_s_newest_lines_without_what_they_say()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+
+        var recent = card["recent"]!.AsArray();
+        Assert.NotEmpty(recent);
+        Assert.All(recent, line => Assert.Equal(
+            ["id", "ts", "kind", "campaign_id", "campaign_name", "work_item_id", "work_item_operation", "work_item_role"],
+            line!.AsObject().Select(pair => pair.Key)));
+        var asked = Assert.Single(runtime.Bodies("journal.list"));
+        Assert.Equal("2026-10-03T00:00:00.000Z", asked["since"]!.GetValue<string>());
+        Assert.Equal(50, asked["limit"]!.GetValue<int>());
+        var kinds = File.ReadAllLines(Path.Combine(CopyPromptTests.RepositoryRoot(), "dotnet", "src", "Jason.Cli", "Cards", "recent-kinds.txt"))
+            .Select(line => line.Trim()).Where(line => line.Length > 0 && line[0] != '#');
+        Assert.Equal(kinds, asked["kinds"]!.AsArray().Select(kind => kind!.GetValue<string>()));
+        Assert.DoesNotContain("\"new\"", card["recent"]!.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// No actor of any kind reaches the card: the page draws none, as Desktop's Feed names none, so neither a person's
+    /// name nor an attempt's id nor a role is sent, and the model is given less.
+    /// </summary>
+    [Fact]
+    public async Task Show_today_carries_no_actor_of_any_kind()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+
+        Assert.NotEmpty(card["recent"]!.AsArray());
+        Assert.All(card["recent"]!.AsArray(), line =>
+        {
+            Assert.False(line!.AsObject().ContainsKey("actor"));
+            Assert.False(line.AsObject().ContainsKey("actor_role"));
+        });
+        Assert.DoesNotContain("\"ada\"", card.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("dispatcher", card.ToJsonString(), StringComparison.Ordinal);
+    }
+
     /// <summary>A read the runtime refuses leaves its number unknown, null, rather than failing the card.</summary>
     [Fact]
     public async Task Show_today_with_a_read_refused_leaves_that_number_null()
@@ -551,6 +598,7 @@ internal sealed class CardsRuntime : IDisposable
         ["campaign.get"] = CopyPromptTests.Fixture("campaign.get", "card-status"),
         ["campaign.summary"] = CopyPromptTests.Fixture("campaign.summary", "card-status"),
         ["sender.list"] = CopyPromptTests.Fixture("sender.list", "card-accounts-reply"),
+        ["journal.list"] = CopyPromptTests.Fixture("journal.list", "by-campaign"),
     };
 
     private readonly Dictionary<string, (HttpStatusCode Status, string Code)> _refused = new(StringComparer.Ordinal);

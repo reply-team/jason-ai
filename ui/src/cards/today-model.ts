@@ -12,8 +12,10 @@ import {
     type Trend,
 } from '../console/dashboard-model';
 import { capped } from '../console/card-model';
+import { toFeedLine, toFeedRow } from '../console/feed';
 import { ageOf, operationWords } from '../console/live';
 import { t } from '../platform/i18n';
+import type { JournalEntry } from '../api/types';
 import type { Series, Total, TodayFacts, WaitingRow } from './answer';
 
 /** A tile as the card draws it: Desktop's tile, and the daily counts behind its sparkline where it has one. */
@@ -175,3 +177,60 @@ export const moreSentence = (campaign: { id: string; name: string } | null = nul
     campaign === null
         ? 'Show the Needs you card.'
         : `Show the Needs you card for the agent ${campaign.name} (${campaign.id}).`;
+
+/**
+ * One line of the pane's recent activity, in the words of Desktop's Feed: what happened, in which agent, and when. The Feed
+ * says no actor (a role shows only in the words of its own finished work), and neither does the card.
+ */
+export interface RecentRow {
+    id: string;
+    words: string;
+    campaign: string;
+    age: string;
+}
+
+/** As many lines as the Dashboard's Recent activity shows. */
+const recentShown = 6;
+
+/**
+ * The pane's recent activity: the newest lines the Dashboard's feed has words for, six at most, worded by the feed's own
+ * pure functions exactly as the Dashboard words them; a line the feed does not know is passed over.
+ */
+export function recentRows(facts: TodayFacts, now: number): RecentRow[] {
+    const found: RecentRow[] = [];
+    for (const line of facts.recent ?? []) {
+        if (found.length === recentShown) break;
+        // The line as the API writes one; what the server left out is what the feed never reads.
+        const entry: JournalEntry = {
+            ...line,
+            key: null,
+            old: null,
+            new: null,
+            reason: null,
+            contact_id: null,
+            contact_name: null,
+            work_item_kind: null,
+            actor_role: null,
+            // The feed reads no actor, and the card is given none.
+            actor: { type: 'system', id: null },
+        };
+        const handed = toFeedLine(entry);
+        if (handed === null) continue;
+        const row = toFeedRow(
+            {
+                kind: 'line',
+                journal_kind: handed.kind,
+                journal_id: handed.id,
+                at: handed.ts,
+                campaign_id: handed.campaign_id,
+                count: 1,
+                ...(handed.work_item_operation ? { operation: handed.work_item_operation } : {}),
+                ...(handed.work_item_role ? { role: handed.work_item_role } : {}),
+            },
+            new Map([[line.campaign_id, line.campaign_name ?? line.campaign_id]]),
+            now,
+        );
+        if (row !== null) found.push({ id: row.id, words: row.words, campaign: row.campaign, age: row.age });
+    }
+    return found;
+}
