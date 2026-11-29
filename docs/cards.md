@@ -66,3 +66,8 @@ a decision a press recorded is not recorded a second time.
 - The name a decision is recorded under is the session's account name, as the environment gives it.
 - The strip cannot know that the host really drew the card, only that Jason's server served it.
 - An agent with a shell can still decide by the CLI, as it always could; the skills tell it not to.
+
+The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
+of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
+ping or a cancel sent during a call waits for that call, and a runtime that does not answer can hold it for as long as
+its reads are allowed to take.
