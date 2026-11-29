@@ -27,6 +27,15 @@ export const replyActLimitMs = 30_000
 export const versionLimitMs = 15_000
 /** How long the system's opener may take to take a link. */
 export const openLimitMs = 15_000
+/** How long the busy mark holds: the longest act and a margin. Past it a mark is read as free, so a press that never
+ * reached its end cannot hold the strip for the rest of the session. */
+export const busyLimitMs = signInLimitMs + 60_000
+/** The longest link handed to the opener. */
+export const linkLimit = 2_048
+/** The connections made and not finished yet that the state keeps, each name cut to a hundred characters. */
+export const pendingKept = 20
+/** The ones a row draws; the rest are counted in one line. */
+export const pendingShown = 10
 
 /** setup-model.ts:410: read one at a time, in the order the strip shows them. */
 export const channels: readonly Channel[] = ['email', 'linkedin']
@@ -71,11 +80,14 @@ export function versionAtLeast(found: string, wanted: string): boolean {
   return true
 }
 
+/** Text the program wrote, without its control characters: a line break or an escape is never drawn as it came. */
+export const plainText = (value: string): string => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/ {2,}/g, ' ').trim()
+
 /** setup-model.ts:438-446: `reply auth status --json`. */
 export function parseAuth(stdout: string): { signedIn: boolean; user: string | null } {
   try {
     const raw = JSON.parse(stdout) as { authenticated?: unknown; user?: { username?: unknown } }
-    const user = typeof raw.user?.username === 'string' && raw.user.username.length <= 200 ? raw.user.username : null
+    const user = typeof raw.user?.username === 'string' && raw.user.username.length <= 200 ? plainText(raw.user.username) || null : null
     return { signedIn: raw.authenticated === true, user }
   } catch {
     return { signedIn: false, user: null }
@@ -190,7 +202,8 @@ export function readPending(stdout: string): Pending[] | null {
     const kind = row['kind']
     rows.push({
       channel,
-      name: text(row['name']) ?? '',
+      // Bounded where it is kept: no control character, a hundred characters at most.
+      name: [...plainText(text(row['name']) ?? '')].slice(0, 100).join(''),
       kind: kind === 'connect' || kind === 'reconnect' ? kind : null,
       expiresAt: text(row['expires_at']),
       expired: row['expired'] === true,
@@ -199,7 +212,7 @@ export function readPending(stdout: string): Pending[] | null {
   return rows
 }
 
-const nothing: Omit<Facts, 'program'> = { refused: null, version: null, signedIn: false, user: null, absent: [], unread: [], pending: [] }
+const nothing: Omit<Facts, 'program'> = { refused: null, version: null, signedIn: false, user: null, absent: [], unread: [], pending: [], pendingMore: 0 }
 
 /**
  * One read of the program, as Desktop's Reply card reads it (setup.ts:701-747): its version, the sign-in, and for a
@@ -232,7 +245,8 @@ export async function readFacts(tools: Tools): Promise<Facts> {
     const rows = ending.kind === 'done' ? readPending(ending.stdout) : null
     pending.push(...(rows ?? []).filter(row => row.channel === channel))
   }
-  return { ...facts, absent, unread, pending }
+  // Bounded in number where it is kept: the first ones, and how many more there are.
+  return { ...facts, absent, unread, pending: pending.slice(0, pendingKept), pendingMore: Math.max(0, pending.length - pendingKept) }
 }
 
 // --- Desktop's sentences (reply-accounts.ts, connect.ts) --------------------------------------------------------------
@@ -334,10 +348,15 @@ export function isOpenableLink(value: unknown): value is string {
   return url.protocol === 'https:' && url.username === '' && url.password === '' && url.port === '' && isHostName(url.hostname)
 }
 
-/** setup.ts:365-367: a program's own words, else the sentence; one line, never long. */
-function words(result: Ran, otherwise: string): string {
+/**
+ * A program's own words, else the sentence: the last line it wrote, never long, with no control character, and with
+ * anything shaped like a link said as "(a link)", since a sign-in's words may carry its own address or code. Desktop
+ * shows the last 1,000 characters of the whole text (setup.ts:365-367); the strip keeps one line.
+ */
+export function words(result: { readonly stdout: string; readonly stderr: string }, otherwise: string): string {
   const said = (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/).map(line => line.trim()).filter(Boolean).pop()
-  return (said ?? otherwise).slice(0, 300)
+  const plain = plainText((said ?? '').replace(/\S+:\/\/\S+/g, '(a link)')).slice(0, 300)
+  return plain === '' ? otherwise : plain
 }
 
 /** connect.ts:92-95: text the strip did not write, cut to forty characters. */
@@ -397,6 +416,8 @@ export type Act = 'sign-in' | 'add-gmail' | 'add-outlook' | 'add-linkedin' | 'ch
  * one that is signed in.
  */
 export function actsOf(facts: Facts): readonly Act[] {
+  // A program that could not be run may answer later: the row keeps Check again.
+  if (facts.program === 'unrun') return ['check']
   if (facts.program !== 'current') return []
   if (!facts.signedIn) return ['sign-in', 'check']
   const acts: Act[] = []
@@ -421,11 +442,41 @@ export const finishInBrowser = 'Finish in your browser, then Check again.'
 /** What the strip says in place of its buttons on a surface that draws none. */
 export const NO_BUTTONS_HERE = 'No buttons are drawn here: sign in to Reply and add accounts in Jason Desktop.'
 
+/** What the strip says on the desktop app where the session does not run on the computer in front of the person. */
+export const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and add accounts in Jason Desktop.'
+
+/** What the strip says under its buttons: which computer's browser a link opens in. */
+export const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
+
+/** The platforms whose browser the module can open a link in. */
+export const openingPlatforms: readonly string[] = ['windows', 'macos', 'linux']
+
+/**
+ * Whether the person sits at the computer the session runs on, as far as the session's facts can say: not on the
+ * hosted server, not reached over SSH, and on a platform whose browser the module can open. What it cannot know (a
+ * session reached by other means) is a limit the README names.
+ */
+export function isThisMachine(info: { readonly platform?: string; readonly isHosted?: boolean }, ssh: boolean): boolean {
+  return info.isHosted !== true && !ssh && info.platform !== undefined && openingPlatforms.includes(info.platform)
+}
+
+/** Whether a busy mark, the moment an act began, still holds at `now`. */
+export const isBusyAt = (mark: number, now: number): boolean => mark > 0 && now - mark < busyLimitMs
+
+/** The last press's line as a row draws it: the "another act is going" line only while one is. */
+export const shownLine = (line: string | null, busy: boolean): string | null => (line === sentences.busy && !busy ? null : line)
+
+/** What a row says of the connections it does not draw. */
+export const morePending = (facts: Facts): string | null => {
+  const hidden = Math.max(0, facts.pending.length - pendingShown) + facts.pendingMore
+  return hidden === 0 ? null : `${hidden} more ${hidden === 1 ? 'is' : 'are'} not shown.`
+}
+
 /** What a row says whose call this session never recorded, or whose call did not go through. */
 export const NO_CALL = 'These buttons belonged to a call this session does not hold: ask for the Start card again.'
 
 /** The one sentence the model is answered with: the program's state, and where the person's buttons are. */
-export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean }): string {
+export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean; readonly here: boolean }): string {
   if (gate.unset !== null || facts === null) return `No buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
   const never = 'You are told in a sentence when the person signs in or checks again; never run these steps yourself.'
   if (facts.program === 'missing') {
@@ -438,10 +489,14 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   if (facts.program === 'below') {
     return `The Reply CLI ${facts.version ?? '(its version could not be read)'} is older than ${replyMinimumVersion}, the oldest Jason uses: update it with ${installCommand}, then call this tool again.`
   }
-  const waiting = facts.pending.length === 0 ? '' : ` ${facts.pending.length} connection${facts.pending.length === 1 ? '' : 's'} made and not finished yet.`
+  const total = facts.pending.length + facts.pendingMore
+  const waiting = total === 0 ? '' : ` ${total} connection${total === 1 ? '' : 's'} made and not finished yet.`
   const absent = facts.absent.map(channel => ` This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`).join('')
-  const state = `${stateLine(facts)}${waiting}${absent}`
+  // The model is told that the person is signed in, never as whom: the account's name stays in the drawing.
+  const said = facts.signedIn ? 'Reply: signed in.' : stateLine(facts)
+  const state = `${said}${waiting}${absent}`
   if (!gate.desktop) return `${state} No buttons are drawn: this session is not open in Claude Code's desktop app, so the person signs in and adds accounts in Jason Desktop.`
+  if (!gate.here) return `${state} No buttons are drawn: this session does not run on the computer in front of the person, so a link would open elsewhere; the person signs in and adds accounts in Jason Desktop.`
   const what = facts.signedIn ? 'adding a Gmail, Outlook or LinkedIn account and checking again' : 'signing in to Reply'
   return `${state} The person's own buttons, ${what}, are under this call in Claude Code's desktop app. ${never}`
 }
@@ -456,8 +511,9 @@ export const SIGNED_IN = 'Signed in to Reply.'
 
 /** The sentence the model is told after Check again: the state as it now reads, and never a link. */
 export const checkedSentence = (facts: Facts): string => {
-  const waiting = facts.pending.length === 0 ? 'no connection is waiting to be finished'
-    : `${facts.pending.length} connection${facts.pending.length === 1 ? ' is' : 's are'} waiting to be finished`
+  const total = facts.pending.length + facts.pendingMore
+  const waiting = total === 0 ? 'no connection is waiting to be finished'
+    : `${total} connection${total === 1 ? ' is' : 's are'} waiting to be finished`
   return facts.program === 'current' && facts.signedIn
     ? `Checked Reply again: signed in, and ${waiting}.`
     : `Checked Reply again: ${stateLine(facts).replace(/^Reply: /, '')}`
@@ -468,7 +524,10 @@ async function actingLaunch(tools: Tools): Promise<Extract<Launch, { kind: 'foun
   const launch = await tools.find()
   if (launch.kind === 'missing') return { kind: 'line', line: notFoundSentence }
   if (launch.kind === 'refused') return { kind: 'line', line: launch.sentence }
-  const version = versionIn((await ran(tools, launch, ['--version'], versionLimitMs)).stdout)
+  const said = await ran(tools, launch, ['--version'], versionLimitMs)
+  // A program that could not be run, or did not answer its version in time, is said to be that, never "too old".
+  if (said.exit === -1) return { kind: 'line', line: unrunSentence }
+  const version = versionIn(said.stdout)
   if (version === null || !versionAtLeast(version, replyMinimumVersion)) return { kind: 'line', line: belowMinimumSentence(replyMinimumVersion) }
   return launch
 }
@@ -499,10 +558,11 @@ async function connect(tools: Tools, request: ConnectRequest): Promise<Step> {
   }
   const link = readLink(ending.stdout)
   if (link === null) return { line: sentences.outcomeUnknown, reread: true }
-  if (!isOpenableLink(link)) return { line: sentences.badLink, reread: true }
+  if (link.length > linkLimit || !isOpenableLink(link)) return { line: sentences.badLink, reread: true }
   let opened = false
   try {
-    opened = await tools.open(link)
+    // The opener is handed the link as parsed, never as printed: the address the check read, with no quote in it.
+    opened = await tools.open(new URL(link).href)
   } catch {
     opened = false
   }
