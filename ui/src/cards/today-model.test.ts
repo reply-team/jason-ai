@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest';
+import { readAnswer, type TodayFacts, type WaitingRow } from './answer';
+import { headline, moreSentence, openSentence, sparkline, todayTiles, waitingRows } from './today-model';
+
+const days = (values: number[]) =>
+    values.map((value, at) => ({ start: new Date(Date.UTC(2026, 10, 16 + at)).toISOString(), value }));
+
+const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
+    needs: { approvals: 2, questions: 1, approvalsMore: false, questionsMore: false },
+    contacted: {
+        total: 25,
+        series: days([0, 1, 2, 0, 3, 1, 2, 4, 2, 1, 3, 2, 1, 3]),
+        trend: { last24h: 4, prior24h: 1 },
+    },
+    replied: { total: 3, series: days([0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]), trend: { last24h: 0, prior24h: 2 } },
+    interested: { total: 2, trend: { last24h: 1, prior24h: 0 } },
+    meetingsBooked: { total: 1, trend: null },
+    bounced: 1,
+    waiting: [],
+    waitingMore: 0,
+    ...over,
+});
+
+const row = (over: Partial<WaitingRow>): WaitingRow => ({
+    kind: 'approval',
+    id: 'apr_1',
+    title: null,
+    operation: null,
+    to: null,
+    campaign: { id: 'cmp_1', name: 'Fintech CFOs' },
+    since: '2026-11-29T09:00:00Z',
+    ...over,
+});
+
+const now = Date.parse('2026-11-29T09:40:00Z');
+
+describe('the tiles of Today', () => {
+    it('inline: Needs you, Contacted and Replied with their trends and lines, then Meetings booked', () => {
+        const tiles = todayTiles(facts(), false);
+        expect(tiles.map((tile) => [tile.label, tile.value, tile.sub, tile.trend?.text ?? null])).toEqual([
+            ['Needs you', 3, '2 approvals · 1 question', null],
+            ['Contacted', 25, null, '+3'],
+            ['Replied', 3, '12% reply rate', '−2'],
+            ['Meetings booked', 1, null, null],
+        ]);
+        expect(tiles[1]!.series).toHaveLength(14);
+        expect(tiles[2]!.series).toHaveLength(14);
+        expect(tiles[0]!.series).toBeNull();
+    });
+
+    it('in the pane: the six tiles of the Dashboard', () => {
+        const tiles = todayTiles(facts(), true);
+        expect(tiles.map((tile) => [tile.label, tile.value, tile.sub])).toEqual([
+            ['Needs you', 3, '2 approvals · 1 question'],
+            ['Contacted', 25, null],
+            ['Replied', 3, '12% reply rate'],
+            ['Interested', 2, null],
+            ['Meetings booked', 1, null],
+            ['Bounce rate', '4%', '1 bounced'],
+        ]);
+    });
+
+    it('says ±0 where nothing changed, and no trend where the server gave none', () => {
+        const tiles = todayTiles(
+            facts({
+                contacted: { total: 4, series: [], trend: { last24h: 2, prior24h: 2 } },
+                replied: { total: 0, series: [], trend: null },
+            }),
+            false,
+        );
+        expect(tiles[1]!.trend?.text).toBe('±0');
+        expect(tiles[2]!.trend).toBeNull();
+    });
+
+    it('computes the reply rate with Desktop rateOf, so it rounds as the Dashboard does', () => {
+        const rated = facts({
+            contacted: { total: 400, series: [], trend: null },
+            replied: { total: 201, series: [], trend: null },
+        });
+        expect(todayTiles(rated, false)[2]!.sub).toBe('50.2% reply rate');
+    });
+
+    it('draws a dash for Interested and Meetings booked where the server sends no count', () => {
+        const tiles = todayTiles(facts({ interested: null, meetingsBooked: null }), true);
+        expect(tiles.map((tile) => [tile.label, tile.value, tile.trend ?? null])).toContainEqual([
+            'Interested',
+            null,
+            null,
+        ]);
+        expect(tiles.map((tile) => [tile.label, tile.value, tile.trend ?? null])).toContainEqual([
+            'Meetings booked',
+            null,
+            null,
+        ]);
+    });
+
+    it('draws a dash where a fact is missing, never a zero', () => {
+        const tiles = todayTiles(
+            facts({
+                needs: null,
+                contacted: null,
+                replied: null,
+                interested: null,
+                meetingsBooked: null,
+                bounced: null,
+            }),
+            true,
+        );
+        expect(tiles.map((tile) => tile.value)).toEqual([null, null, null, null, null, null]);
+        expect(tiles.every((tile) => tile.series === null)).toBe(true);
+    });
+
+    it('keeps the bounce rate out where the bounces were not read', () => {
+        expect(todayTiles(facts({ bounced: null }), true)[5]).toMatchObject({ label: 'Bounce rate', value: null });
+    });
+});
+
+describe('a count with a further page', () => {
+    it('is a floor, as the Dashboard writes one', () => {
+        const more = facts({ needs: { approvals: 1000, questions: 2, approvalsMore: true, questionsMore: false } });
+        expect(todayTiles(more, false)[0]).toMatchObject({ value: '1002+', sub: '1000+ approvals · 2 questions' });
+        expect(headline(more)).toBe('1000 or more approvals and 2 questions waiting for your decision.');
+        const none = facts({ needs: { approvals: 1000, questions: 0, approvalsMore: true, questionsMore: false } });
+        expect(todayTiles(none, false)[0]).toMatchObject({ value: '1000+', sub: '1000+ approvals' });
+        expect(headline(none)).toBe('1000 or more approvals and 0 questions waiting for your decision.');
+    });
+});
+
+describe('the trends of the counts with no series', () => {
+    it('are drawn in the pane', () => {
+        const tiles = todayTiles(facts(), true);
+        expect(tiles[3]!.trend?.text).toBe('+1');
+        expect(tiles[4]!.trend).toBeNull();
+    });
+});
+
+describe('the sparkline', () => {
+    it('spans the box from the first day to the last, the highest day at the top', () => {
+        expect(sparkline([0, 2, 4], 64, 24)).toBe('1.5,22.5 32,12 62.5,1.5');
+    });
+
+    it('lies flat on the floor when every day is zero, and is nothing with fewer than two days', () => {
+        expect(sparkline([0, 0, 0], 64, 24)).toBe('1.5,22.5 32,22.5 62.5,22.5');
+        expect(sparkline([5], 64, 24)).toBeNull();
+        expect(sparkline([], 64, 24)).toBeNull();
+    });
+});
+
+describe('the headline', () => {
+    it('counts what waits in the words of the needs card', () => {
+        expect(headline(facts())).toBe('2 approvals and 1 question waiting for your decision.');
+    });
+
+    it('says nothing waits when nothing does, and nothing at all where the count was not read', () => {
+        expect(
+            headline(facts({ needs: { approvals: 0, questions: 0, approvalsMore: false, questionsMore: false } })),
+        ).toBe('Nothing waits for you.');
+        expect(headline(facts({ needs: null }))).toBeNull();
+    });
+});
+
+describe('the rows waiting for a decision', () => {
+    it('lists questions first, then approvals, each in the order given', () => {
+        const rows = waitingRows(
+            [
+                row({ id: 'apr_1', operation: 'message.send', to: 'Dana Ruiz' }),
+                row({ kind: 'question', id: 'q_1', title: 'Which offer goes to fintech accounts?', to: 'Kai Lee' }),
+                row({ id: 'apr_2', operation: 'conversation.reply', to: 'Omar Haddad' }),
+                row({ kind: 'question', id: 'q_2', title: 'Pause the agent?', campaign: null, since: null }),
+            ],
+            0,
+            now,
+        );
+        expect(rows.shown.map((each) => [each.id, each.name, each.question, each.meta])).toEqual([
+            ['q_1', 'Question', 'Which offer goes to fintech accounts?', ['Kai Lee', 'Fintech CFOs', '40 min']],
+            ['q_2', 'Question', 'Pause the agent?', []],
+            ['apr_1', 'Message', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
+            ['apr_2', 'Reply', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
+        ]);
+        expect(rows.rest).toBe(0);
+    });
+
+    it('shows ten at most and counts the rest with those the answer did not list', () => {
+        const many = Array.from({ length: 12 }, (_, at) => row({ id: `apr_${at}`, operation: 'message.send' }));
+        const rows = waitingRows(many, 5, now);
+        expect(rows.shown).toHaveLength(10);
+        expect(rows.rest).toBe(7);
+    });
+
+    it('names an operation Desktop has no words for as given, and an approval with none by its kind', () => {
+        expect(waitingRows([row({ operation: 'crm.note' })], 0, now).shown[0]!.name).toBe('crm.note');
+        expect(waitingRows([row({})], 0, now).shown[0]!.name).toBe('Approval');
+    });
+});
+
+describe('the sentences the page puts into the composer', () => {
+    it('asks the agent to open one item in the Needs you card', () => {
+        expect(openSentence({ kind: 'question', id: 'dec_01' })).toBe(
+            'Show the question dec_01 in the Needs you card.',
+        );
+        expect(openSentence({ kind: 'approval', id: 'apr_01' })).toBe(
+            'Show the approval apr_01 in the Needs you card.',
+        );
+    });
+
+    it('asks for the Needs you card whole', () => {
+        expect(moreSentence()).toBe('Show the Needs you card.');
+    });
+});
+
+describe('the answer', () => {
+    it('reads the server shape', () => {
+        const answer = readAnswer({
+            card: 'today',
+            summary: 'Two letters and a question wait.',
+            as_of: '2026-11-29T09:41:00Z',
+            needs: { approvals: 2, questions: 1, approvals_more: true, questions_more: false },
+            contacted: {
+                total: 25,
+                series: [{ start: '2026-11-16T00:00:00Z', value: 1 }],
+                trend: { last_24h: 4, prior_24h: 1 },
+            },
+            replied: { total: 3, series: [], trend: { last_24h: 0, prior_24h: 2 }, reply_rate: 27.3 },
+            interested: { total: 1, trend: { last_24h: 0, prior_24h: 0 } },
+            meetings_booked: { total: 0, trend: { last_24h: 0, prior_24h: 0 } },
+            bounced: { total: 2 },
+            waiting: {
+                rows: [
+                    {
+                        kind: 'question',
+                        id: 'dec_1',
+                        title: 'Which offer?',
+                        campaign: { id: 'cmp_1', name: 'Q1' },
+                        since: '2026-11-29T09:00:00Z',
+                    },
+                    { kind: 'approval', id: 'apr_1', operation: 'message.send', to: 'Ines Duarte' },
+                    { kind: 'nonsense', id: 'x' },
+                ],
+                not_shown: 3,
+            },
+        });
+        expect(answer).toMatchObject({
+            card: 'today',
+            summary: 'Two letters and a question wait.',
+            asOf: '2026-11-29T09:41:00Z',
+            error: null,
+            today: {
+                needs: { approvals: 2, questions: 1, approvalsMore: true, questionsMore: false },
+                contacted: {
+                    total: 25,
+                    series: [{ start: '2026-11-16T00:00:00Z', value: 1 }],
+                    trend: { last24h: 4, prior24h: 1 },
+                },
+                interested: { total: 1, trend: { last24h: 0, prior24h: 0 } },
+                meetingsBooked: { total: 0, trend: { last24h: 0, prior24h: 0 } },
+                bounced: 2,
+                waitingMore: 3,
+            },
+        });
+        expect(answer?.card === 'today' ? answer.today.waiting.map((each) => each.id) : null).toEqual([
+            'dec_1',
+            'apr_1',
+        ]);
+        expect(answer?.card === 'today' ? answer.today.waiting[1] : null).toMatchObject({
+            operation: 'message.send',
+            title: null,
+            to: 'Ines Duarte',
+        });
+    });
+
+    it('reads a refusal as its code and words, and nothing that names no card', () => {
+        expect(
+            readAnswer({
+                card: 'needs',
+                summary: 'The runtime is not running.',
+                error: { code: 'runtime_unreachable', message: 'Start it.' },
+            }),
+        ).toMatchObject({ card: 'needs', error: { code: 'runtime_unreachable', message: 'Start it.' } });
+        expect(readAnswer({ card: 'dashboard' })).toBeNull();
+        expect(readAnswer('today')).toBeNull();
+    });
+});

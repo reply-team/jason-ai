@@ -9,6 +9,7 @@
     "dev": "vite build --watch",
     "build": "vite build",
     "package": "node scripts/package.mjs",
+    "cards": "node scripts/cards.mjs",
     "check": "tsc --noEmit && eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",

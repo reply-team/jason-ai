@@ -136,8 +136,10 @@ public sealed class McpServerTests
         var page = Assert.Single(answers[1]["result"]!["contents"]!.AsArray())!;
         Assert.Equal("text/html;profile=mcp-app", page["mimeType"]!.GetValue<string>());
         Assert.Contains("ui/initialize", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.DoesNotContain("http://", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.DoesNotContain("https://", page["text"]!.GetValue<string>(), StringComparison.Ordinal);
+        // The SVG namespace inside the mark's data URI names a namespace and is never fetched; no other address may stand.
+        var addresses = page["text"]!.GetValue<string>().Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal);
+        Assert.DoesNotContain("http://", addresses, StringComparison.Ordinal);
+        Assert.DoesNotContain("https://", addresses, StringComparison.Ordinal);
         Assert.Empty(page["_meta"]!["ui"]!["csp"]!.AsObject());
         Assert.Equal(-32002, answers[2]["error"]!["code"]!.GetValue<int>());
     }
