@@ -221,6 +221,12 @@ public static class UninstallRunner
             // 4. Everything a receipt names, and nothing else.
             Step3RemoveByReceipt(env, plan, options, done, kept, problems);
 
+            // And Claude Code's plugin jason, with the skills: its registration where it names this installation, then its folder.
+            if (plan.CardsPlugin is { } cards)
+            {
+                await CardsPlugin.CardsPluginRemoval.RemoveAsync(env, cards, done, kept, problems, cancellationToken).ConfigureAwait(false);
+            }
+
             // 5. The PATH entry, only where this installer wrote it; for the application's jason, the terminal command
             //    `jason install` placed and what an older command-line install left, then the application's other files.
             //    ShipIt installing an update by now keeps what it installs: its own state, and the application last.

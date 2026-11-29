@@ -253,13 +253,13 @@ internal static class CardsPluginDelivery
     }
 
     /// <summary>What <c>claude plugin list --json</c> said of the plugin, or why it could not be read.</summary>
-    private sealed record Listing(Listed? Jason, string? Refusal);
+    internal sealed record Listing(Listed? Jason, string? Refusal);
 
     /// <summary>The plugin as the program lists it: whether it is on, the folder it loads from, and its version.</summary>
-    private sealed record Listed(bool Enabled, string? Folder, string? Version);
+    internal sealed record Listed(bool Enabled, string? Folder, string? Version);
 
     /// <summary>The program's lines, each printed in full before it runs and judged by its exit and its one JSON line.</summary>
-    private sealed class Lines(IClaudeCodeProgram program, ClaudeCodeFound found, TextWriter said, CancellationToken cancellationToken)
+    internal sealed class Lines(IClaudeCodeProgram program, ClaudeCodeFound found, TextWriter said, CancellationToken cancellationToken)
     {
         private bool _named;
 
