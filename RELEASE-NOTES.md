@@ -36,18 +36,23 @@ a look before 0.52.0.
   you: the approvals and questions waiting for you, with one opened whole, a letter with its sender, recipient, channel,
   thread, subject, body and the reviewers' doubts, or a question with its options. Start: the agent's proposal for a
   first campaign, which provider each channel sends through, the accounts Jason can send from, and what is on record.
-  Each card can move into the pane beside the chat for more room.
+  Each card can move into the pane beside the chat for more room. A letter taller than the conversation shows scrolls,
+  says so above it and ends with "End of the letter."; Expand shows it whole.
 - **Where they are drawn.** In the Code tab of the Claude desktop app. Claude Code in a terminal draws no card: the same
   tools answer there in a sentence, and the agent goes on in text, as Jason's skills teach. No other agent host has
   cards, and Jason Desktop's own chat keeps the cards it has.
-- **A card is not an act.** Nothing on a card approves, rejects, answers, starts or connects anything. Buttons that only
-  steer the conversation, Open, Review and Go, put a sentence into your message box for you to send.
+- **A card is not an act.** Nothing on a card approves, rejects, answers, starts or connects anything. The buttons that
+  steer the conversation, Open, Review, More, Go and Refresh, each put a sentence of fixed words and ids into your
+  message box, never a name or any text of a letter, for you to send or not. Refresh asks for the same card again.
 - **You decide under the card.** Right under the Needs you card, the decide strip shows Approve and Reject for the
   letter or reply the card opened, or one button per option of a question. A press records your decision at once, under
   your name, with no model in between, through the same commands a terminal runs. Reject asks a second time. The
   strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
-- **Your first steps under the Start card.** The connect strip under it shows whether Reply is signed in and the state of
-  its accounts, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn and Check again.
+- **Your first steps under the Start card.** The connect strip under it reads the Reply CLI on the computer the session
+  runs on: whether Reply is signed in and the state of its accounts, with Sign in with Reply, Add Gmail, Add Outlook,
+  Add LinkedIn and Check again. Since a press opens a browser, its buttons are drawn only in the desktop app and only
+  for a person at the computer the session runs on, never in a hosted session or one reached over SSH; elsewhere a
+  line says to sign in and add accounts in Jason Desktop.
 - **The skills use the cards** where the host draws them, and keep their text road everywhere else.
   [What each card is, and what it never does](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 
@@ -55,13 +60,19 @@ a look before 0.52.0.
 
 - **This release registers a plugin in Claude Code.** Where Jason's skills go into Claude Code's own folder,
   `jason skills install`, `jason install` and the install scripts also place Claude Code's plugin `jason`: its folder
-  in Jason's data directory, `claude-code/`, and a registration for your account through Claude Code's own program, each
-  line printed before it runs. Jason edits no file of Claude Code's. It is a plugin of Claude Code's, not one of Jason's,
-  so `jason plugin list` never shows it, and `jason status` says where it stands in its `claude_code_plugin` check. A
-  Claude Code session started after the registration loads it.
+  in Jason's data directory, `claude-code/`, brought to the build's files at every deployment, and a registration for
+  your account through Claude Code's own program, each line printed in full before it runs. Jason edits no file of
+  Claude Code's, and no deployment runs `claude plugin uninstall`. It is a plugin of Claude Code's, not one of Jason's,
+  so `jason plugin list` never shows it. A Claude Code session started after the registration loads it.
+- **One registration an account.** Where another installation's stands, a deployment takes its place by adding its own
+  folder and then `claude plugin update jason@jason-cards -s user`, taking nothing off first, and says whose it was.
+- **Off stays off.** One you took off, or turned off, in Claude Code stays off at every update and set-up. A typed
+  `jason skills install` is your word to register: it registers it again, or turns it on again.
+- **Where it stands.** `jason status` says so in its `claude_code_plugin` check, read from Jason's own record: among its
+  states, a registration Claude Code answered every line of without its list then showing it is said to be
+  unconfirmed, whether it stands not known.
 - **Taking it off.** `jason uninstall` takes it off where its registration names this installation. By hand:
-  `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`. One you
-  took off stays off: no update registers it again, and `jason skills install` does.
+  `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`.
   [Where it is placed, kept and taken off](https://github.com/reply-team/jason-ai/blob/v{{version}}/skills/runtime/operating-the-installation/SKILL.md).
 
 ## Upgrading from 0.51.1
@@ -70,9 +81,12 @@ a look before 0.52.0.
   `jason update apply` in a terminal. On Linux, a deb takes it with the system's own updates, and an AppImage by its own
   update item or `jason update apply`. The first start of this version then sets Jason up again, as after any update.
 - **The update registers Claude Code's plugin `jason` too.** The version you update from hands its skills step to the
-  new executable, which places the plugin once where it redeploys Jason's skills into Claude Code's own folder.
-- **A command-line install updated from before 0.52** gets the plugin from Jason Desktop's finishing step, or from a
-  typed `jason skills install`.
+  new executable, which places the plugin once where that update redeploys Jason's runtime skills into Claude Code's
+  own folder together with this installation's role skills.
+- **An installation on another data directory** than `~/.jason` gets the plugin only from `jason install` or a typed
+  `jason skills install`, never from an update.
+- **A command-line install updated from before 0.52** that did not get it that way gets the plugin from Jason
+  Desktop's finishing step, or from a typed `jason skills install`.
 - **Going back to a version before 0.52** with `jason update rollback` takes the plugin off first.
 - **This version does not migrate the database.**
 
@@ -85,5 +99,10 @@ a look before 0.52.0.
 - The name a decision is recorded under is the session's account name, as the environment gives it.
 - The decide strip cannot know that Claude Code really drew the card, only that Jason's server served it.
 - An agent with a shell can still decide by the command line, as it always could; the skills tell it not to.
+- Claude Code holds one registration of the plugin for an account, so with two installations on one account the last
+  deployment owns the cards.
+- "Desktop app only" is not "this computer only": the connect strip reads what it can of the session (whether it is
+  hosted, an SSH session's marks, the platform), and a session reached any other way, a remote desktop or a tunnel the
+  environment does not mark, is beyond what it can know.
 - An item the Needs you card cannot draw whole, an operation that is not a letter or a format it has no drawing for, is
   shown as what it is and decided in Jason Desktop or in words.
