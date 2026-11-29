@@ -63,6 +63,18 @@ body {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 12px;
 }
+/* A pane wide enough for the six in a row gives Needs you the width of its line; a middle one takes them three by
+   three, so its line never wraps either. */
+@media (min-width: 700px) and (max-width: 1059px) {
+    .jc-console .jcards-tiles.wide {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (min-width: 1060px) {
+    .jc-console .jcards-tiles.wide {
+        grid-template-columns: max-content repeat(5, minmax(0, 1fr));
+    }
+}
 .jc-console .jcards-tiles .dash-tile {
     padding: 10px 12px;
 }

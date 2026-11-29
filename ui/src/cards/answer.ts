@@ -54,6 +54,8 @@ export interface RecentLine {
     work_item_operation: string | null;
     work_item_role: string | null;
     actor: { type: string; id: string | null };
+    /** The role an attempt acted in, where the line is an attempt's. */
+    actor_role: string | null;
 }
 
 export interface TodayFacts {
@@ -460,6 +462,7 @@ function recentOf(value: unknown): RecentLine[] | null {
                 work_item_operation: text(line['work_item_operation']),
                 work_item_role: text(line['work_item_role']),
                 actor: { type: text(actor?.['type']) ?? 'runtime', id: text(actor?.['id']) },
+                actor_role: text(line['actor_role']),
             },
         ];
     });

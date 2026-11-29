@@ -158,6 +158,27 @@ describe('the page', () => {
         expect(drawn).toContain('1+ accounts: the provider holds more accounts than the card lists.');
     });
 
+    it('draws a recent line with nothing to say of who acted as the event, the agent and the time alone', () => {
+        const recent = [
+            {
+                id: 'jrn_1',
+                ts: '2026-11-29T09:00:00Z',
+                kind: 'decision_raised',
+                campaign_id: 'cmp_1',
+                campaign_name: 'Q1',
+                work_item_id: 'wi_1',
+                work_item_operation: null,
+                work_item_role: null,
+                actor: { type: 'attempt', id: 'att_01XYZ' },
+                actor_role: null,
+            },
+        ];
+        const drawn = view({ answer: today({ recent }), wide: true });
+        expect(drawn).not.toContain('att_01XYZ');
+        expect(drawn).not.toContain('system');
+        expect(drawn).toMatch(/<div class="meta">41 min<\/div>/);
+    });
+
     it('reads until the result comes', () => {
         expect(view({ answer: null })).toContain('Reading...');
     });

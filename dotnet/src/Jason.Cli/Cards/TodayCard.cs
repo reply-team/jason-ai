@@ -154,6 +154,8 @@ internal static class TodayCard
                 ["work_item_operation"] = CardFacts.Text(line["work_item_operation"]),
                 ["work_item_role"] = CardFacts.Text(line["work_item_role"]),
                 ["actor"] = Actor(line["actor"]),
+                // The role an attempt acted in: the one name the feed gives an attempt's line, never its id.
+                ["actor_role"] = CardFacts.Text(line["actor_role"]),
             })
             .ToArray());
     }

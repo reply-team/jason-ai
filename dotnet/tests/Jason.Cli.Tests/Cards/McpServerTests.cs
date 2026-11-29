@@ -319,7 +319,7 @@ public sealed class McpServerTests
         var recent = card["recent"]!.AsArray();
         Assert.NotEmpty(recent);
         Assert.All(recent, line => Assert.Equal(
-            ["id", "ts", "kind", "campaign_id", "campaign_name", "work_item_id", "work_item_operation", "work_item_role", "actor"],
+            ["id", "ts", "kind", "campaign_id", "campaign_name", "work_item_id", "work_item_operation", "work_item_role", "actor", "actor_role"],
             line!.AsObject().Select(pair => pair.Key)));
         var asked = Assert.Single(runtime.Bodies("journal.list"));
         Assert.Equal("2026-10-03T00:00:00.000Z", asked["since"]!.GetValue<string>());

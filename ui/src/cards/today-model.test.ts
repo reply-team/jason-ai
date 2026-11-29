@@ -341,6 +341,21 @@ describe('the recent activity of the pane', () => {
         expect(recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'))[0]?.who).toBe('A person');
     });
 
+    it('says who acted only where the line names a role, never an attempt id or the word system', () => {
+        const answer = readAnswer({
+            card: 'today',
+            recent: [
+                line({ id: 'jrn_1', actor: { type: 'attempt', id: 'att_01ABC' }, actor_role: 'writer' }),
+                line({ id: 'jrn_2', actor: { type: 'attempt', id: 'att_01DEF' }, actor_role: null }),
+                line({ id: 'jrn_3', actor: { type: 'system', id: null } }),
+                line({ id: 'jrn_4', actor: { type: 'role', id: 'researcher' } }),
+            ],
+        });
+        if (answer?.card !== 'today') throw new Error('not today');
+        const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
+        expect(rows.map((row) => row.who)).toEqual(['writer', null, null, 'researcher']);
+    });
+
     it('is none where the read failed', () => {
         const answer = readAnswer({ card: 'today' });
         if (answer?.card !== 'today') throw new Error('not today');

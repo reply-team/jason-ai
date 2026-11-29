@@ -126,7 +126,7 @@ function recent(facts: TodayFacts, now: number): Html {
                           (row) =>
                               html`<div class="dash-line" data-id="${row.id}">
                                   <div><b>${row.words}</b> <span class="meta">${row.campaign}</span></div>
-                                  <div class="meta">${row.age} · ${row.who}</div>
+                                  <div class="meta">${row.who === null ? row.age : `${row.age} · ${row.who}`}</div>
                               </div>`,
                       )}
                   </div>`
