@@ -47,7 +47,11 @@ export async function inert($: Pick<EngineInterface, 'env'>): Promise<boolean> {
 
 /** The core's tools over this machine: the PATH read through `$`, every program started by argv, never a shell. */
 async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools> {
-  const [PATH, PATHEXT, SystemRoot] = await Promise.all([$.env.get('PATH'), $.env.get('PATHEXT'), $.env.get('SystemRoot')])
+  // Windows writes these names in whatever case it likes (Path, PathExt), and Desktop reads them in any case; the engine
+  // reads a name by its literal spelling, so both spellings Windows uses are read, the upper-case one first.
+  const [PATH, Path, PATHEXT, PathExt, SystemRoot, SYSTEMROOT] = await Promise.all([
+    $.env.get('PATH'), $.env.get('Path'), $.env.get('PATHEXT'), $.env.get('PathExt'), $.env.get('SystemRoot'), $.env.get('SYSTEMROOT'),
+  ])
   const run: Tools['run'] = async (argv, timeoutMs) => {
     const ran = await $.process.run(argv, { timeoutMs })
     // A cut answer is no answer: it then reads as a print of no shape, and nothing is taken from it.
@@ -56,13 +60,13 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
   return {
     find: () => launchOf(PROGRAM, {
       isWindows: platform === 'windows',
-      path: PATH ?? '',
-      pathext: PATHEXT,
+      path: PATH ?? Path ?? '',
+      pathext: PATHEXT ?? PathExt,
       isFile: file => $.fs.stat(file).then(stat => stat.kind === 'file', () => false),
       readText: file => $.fs.read(file).then(text => text, () => null),
     }),
     run,
-    open: async link => (await run(openerArgv(platform, SystemRoot, link), openLimitMs)).exitCode === 0,
+    open: async link => (await run(openerArgv(platform, SystemRoot ?? SYSTEMROOT, link), openLimitMs)).exitCode === 0,
   }
 }
 

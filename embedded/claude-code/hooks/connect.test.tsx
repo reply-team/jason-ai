@@ -345,6 +345,25 @@ test('Add Outlook on Windows: the connect names office365, and rundll32 from the
   await ui.unmount()
 })
 
+for (const [named, env] of [
+  ['Path and PathExt', { Path: 'C:\\tools', PathExt: '.EXE', SystemRoot: 'D:\\Win', USERNAME: 'robin' }],
+  ['PATH and PATHEXT', { PATH: 'C:\\tools', PATHEXT: '.EXE', SYSTEMROOT: 'D:\\Win', USERNAME: 'robin' }],
+] as const) {
+  test(`on Windows the PATH is read whatever case its name is written in, as Desktop reads it: ${named}`, async ($, on) => {
+    const replies = { current: signedIn }
+    const { runs } = setUp(on, replies, { platform: 'windows', env: { ...env } })
+    const said = await call($)
+    expect(said).toContain('Reply: signed in as robin@example.test.')
+    expect(runs[0]?.argv).toEqual([WINDOWS_REPLY, '--version'])
+    const ui = await $.ui.mount(row('desktop'))
+    replies.current = { ...signedIn, 'account connect --channel email --provider gmail --json': connected(LINK) }
+    runs.length = 0
+    await ui.press({ key: 'connect:add-gmail' })
+    expect(runs.at(-1)?.argv).toEqual(['D:\\Win\\System32\\rundll32.exe', 'url.dll,FileProtocolHandler', LINK])
+    await ui.unmount()
+  })
+}
+
 test('npm\'s batch file on Windows: its script is started with the Node beside it, never the batch file', async ($, on) => {
   const { runs } = setUp(on, { current: signedOut }, { platform: 'windows', files: { [`${NPM}\\reply.cmd`]: npmShim, [`${NPM}\\node.exe`]: '' } })
   await call($)
