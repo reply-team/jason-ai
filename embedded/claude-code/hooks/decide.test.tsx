@@ -10,6 +10,7 @@ import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 const APR_1 = 'apr_01JZ0000000000000000000001'
 const APR_2 = 'apr_01JZ0000000000000000000002'
 const DEC_1 = 'dec_01JZ0000000000000000000001'
+const DEC_2 = 'dec_01JZ0000000000000000000002'
 const WI_1 = 'wi_01JZ0000000000000000000001'
 const WI_2 = 'wi_01JZ0000000000000000000002'
 
@@ -53,7 +54,7 @@ const aDecision = (id: string): Mutable => ({
 function setUp(on: On, setting: Setting = {}) {
   const world = {
     approvals: { [APR_1]: anApproval(APR_1), [APR_2]: anApproval(APR_2) } as Record<string, Mutable>,
-    decisions: { [DEC_1]: aDecision(DEC_1) } as Record<string, Mutable>,
+    decisions: { [DEC_1]: aDecision(DEC_1), [DEC_2]: aDecision(DEC_2) } as Record<string, Mutable>,
     workItems: { [WI_1]: { id: WI_1, contact_id: 'cnt_1', context: { input: (anApproval('x')['subject'] as { input: { args: unknown } }).input.args } } } as Record<string, Mutable>,
   }
   const runs: Run[] = []
@@ -209,6 +210,31 @@ test('an option answers the question by its label in the = form', async ($, on) 
   await ui.press({ key: `${DEC_1}:option:1` })
   expect(deciding(runs).map(r => r.argv)).toEqual([[EXE, 'decision', 'answer', DEC_1, '--answer=Continue', '--option=Continue', '--actor', 'human:ada']])
   expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by ada: Continue')
+  await ui.unmount()
+})
+
+// --- A button stands for its own item and its own act: one press, one item, one command ---------------------
+
+test('with two letters open, the second one Approve decides the second alone, and the first still waits', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_2}:approve` })
+  expect(deciding(runs)).toEqual([{ argv: [EXE, 'approval', 'approve', APR_2, '--actor', 'human:ada'], env: { JASON_DATA_DIR: DATA } }])
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  expect(world.approvals[APR_2]!['status']).toBe('approved')
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`])
+  await ui.unmount()
+})
+
+test('with two questions open, the first option of the second answers the second alone, by that option', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.decisions[DEC_1]!), await marked(world.decisions[DEC_2]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${DEC_2}:option:0` })
+  expect(deciding(runs).map(r => r.argv)).toEqual([[EXE, 'decision', 'answer', DEC_2, '--answer=Pause', '--option=Pause', '--actor', 'human:ada']])
+  expect(world.decisions[DEC_1]!['status']).toBe('pending')
+  expect(world.decisions[DEC_2]!['status']).toBe('answered')
   await ui.unmount()
 })
 
