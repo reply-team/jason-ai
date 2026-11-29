@@ -328,7 +328,7 @@ public sealed class McpServerTests
         Assert.Equal("Kai Lindt, kai@example.test", opened["to"]!.GetValue<string>());
         Assert.Equal("email", opened["channel"]!.GetValue<string>());
         Assert.Equal("t_501", opened["thread"]!["external_id"]!.GetValue<string>());
-        Assert.Matches("^m1-[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
+        Assert.Matches("^[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
         Assert.Equal(["apr_2"], runtime.Bodies("approval.get").Select(body => body["approval_id"]!.GetValue<string>()));
     }
 
@@ -356,7 +356,7 @@ public sealed class McpServerTests
         var opened = card["opened"]!;
         Assert.Equal("question", opened["kind"]!.GetValue<string>());
         Assert.Equal(["Keep Friday", "Move it to Monday"], opened["options"]!.AsArray().Select(option => option!["label"]!.GetValue<string>()));
-        Assert.Matches("^m1-[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
+        Assert.Matches("^[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
     }
 
     [Fact]

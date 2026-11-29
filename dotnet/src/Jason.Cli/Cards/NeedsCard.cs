@@ -66,9 +66,11 @@ internal static class NeedsCard
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
         if (opened is not null)
         {
-            summary += opened["mark"] is null
+            summary += CardFacts.Text(opened["status"]) != "pending"
                 ? string.Create(CultureInfo.InvariantCulture, $" {open} is shown; it no longer waits.")
-                : string.Create(CultureInfo.InvariantCulture, $" {open} is shown whole; call mcp__jason__decide with its id and mark {CardFacts.Text(opened["mark"])}.");
+                : opened["mark"] is null
+                    ? string.Create(CultureInfo.InvariantCulture, $" {open} is shown, but it cannot be decided under the card; it can be decided in Jason Desktop.")
+                    : string.Create(CultureInfo.InvariantCulture, $" {open} is shown whole; call mcp__jason__decide with its id and mark {CardFacts.Text(opened["mark"])}.");
         }
 
         return CardAnswer.Of(new JsonObject
@@ -135,7 +137,7 @@ internal static class NeedsCard
             ["intent"] = subject is null && body is null ? CardFacts.Text(preview?["intent"]) : null,
             ["doubts"] = Doubts(preview?["doubts"] as JsonArray),
             ["decided_by"] = whole["decided_by"]?.DeepClone(),
-            ["mark"] = pending ? ItemMark.Of(from, to, channel, threadId, followsItem, subject, body) : null,
+            ["mark"] = pending ? ItemMark.Of(whole) : null,
         };
     }
 
@@ -147,12 +149,6 @@ internal static class NeedsCard
             .Select(option => new JsonObject { ["label"] = CardFacts.Text(option["label"]), ["detail"] = CardFacts.Text(option["detail"]) })
             .ToList();
         var pending = CardFacts.Text(whole["status"]) == "pending";
-        var marked = new List<string?> { question };
-        foreach (var option in options)
-        {
-            marked.Add(CardFacts.Text(option["label"]));
-            marked.Add(CardFacts.Text(option["detail"]));
-        }
 
         return new JsonObject
         {
@@ -165,7 +161,7 @@ internal static class NeedsCard
             ["question"] = question,
             ["options"] = new JsonArray(options.Select(option => (JsonNode)option).ToArray()),
             ["answered_by"] = whole["answered_by"]?.DeepClone(),
-            ["mark"] = pending ? ItemMark.Of([.. marked]) : null,
+            ["mark"] = pending ? ItemMark.Of(whole) : null,
         };
     }
 

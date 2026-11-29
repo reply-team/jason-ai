@@ -36,6 +36,8 @@
     <!-- What the repository teaches somebody to type, linked beside the tests that hand every printed command to the real parser. -->
     <None Include="../../../skills/**/SKILL.md" LinkBase="Skills" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../docs/golden-path.md" LinkBase="Documentation" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Items a scratch installation's approval get and decision get printed, with the marks the strip computes from them. -->
+    <None Include="Cards/MarkReads/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- The test platform's repeat of a failed test, which CI turns on: a failed test is run again, alone, at most twice. -->

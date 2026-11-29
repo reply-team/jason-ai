@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
@@ -156,28 +154,5 @@ internal static class CardFacts
 
         var verb = a + q == 1 && !More(approvals) && !More(questions) ? "waits" : "wait";
         return $"{string.Join(" and ", parts)} {verb} for your decision{where}.";
-    }
-}
-
-/// <summary>
-/// The mark of an item a card showed whole: what the person read, held so that a later press decides only that text.
-/// </summary>
-/// <remarks>
-/// Algorithm "m1": each field the card served, in a fixed order, is written as its length in UTF-16 code units, a colon
-/// and the field itself, or as "~" when it is absent; the fields are joined by a line feed; the mark is "m1-" and the
-/// first 16 lowercase hexadecimal digits of the SHA-256 of that text's UTF-8 bytes. JavaScript's <c>String.length</c>
-/// counts the same code units, so a reader in Node reproduces it from the same read. Not a secret and not a signature: a
-/// short fingerprint that changes when the text does.
-/// </remarks>
-internal static class ItemMark
-{
-    public const string Algorithm = "m1";
-
-    public static string Of(params string?[] fields)
-    {
-        ArgumentNullException.ThrowIfNull(fields);
-        var text = string.Join('\n', fields.Select(field => field is null ? "~" : string.Create(CultureInfo.InvariantCulture, $"{field.Length}:{field}")));
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
-        return Algorithm + "-" + Convert.ToHexStringLower(hash)[..16];
     }
 }
