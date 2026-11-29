@@ -575,6 +575,15 @@ or a week at a time:
 jason campaign activity-by-period --count replied --period day --since 2026-10-09T00:00:00Z --until now
 ```
 
+**Where your host draws Jason's cards**, a person who asks how a campaign is doing, or how things stand today, is shown
+it rather than read it. With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id
+and its Agent report card draws these same reads: where its people stand now, the last thirty days and how messages go.
+With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing, the Today card draws the last fourteen
+days across every campaign and what waits for the person. Then say one sentence, and write none of the card's numbers
+again. Neither card has an act on it, so no strip follows them; a row's Review or Open puts a sentence into the person's
+composer, and what waits is then opened on the Needs you card as `approvals-and-questions` says. Where neither tool is
+there, or it answers in text only, the reads above are the answer.
+
 ### Which host runs AI work, and what that means for work you create
 
 An `ai_role` item runs on an agent host the operator installed, named by an **execution profile**. You
