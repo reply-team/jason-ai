@@ -155,8 +155,11 @@ internal static class StartCard
         _ => "the provider refuses it until a person clears what it names",
     };
 
-    /// <summary>Pages of accounts the card reads at most, a hundred a page, as the contract allows.</summary>
-    private const int SenderPages = 10;
+    /// <summary>
+    /// Pages of accounts the card reads at most, a hundred a page. Each page is a run of the provider's program within its
+    /// own time budget, so the card reads three and says there are more where the provider still holds more.
+    /// </summary>
+    private const int SenderPages = 3;
 
     /// <summary>The person's own accounts on every channel, page after page while the provider says it holds more; the pages read, or the read that failed.</summary>
     private static async Task<(List<JsonObject> Pages, CardRead? Failed)> SendersAsync(CardReads reads, string campaignId, CancellationToken cancellationToken)

@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { feedKinds } from '../console/feed';
 import { readAnswer, type TodayFacts, type WaitingRow } from './answer';
-import { headline, moreSentence, openSentence, sparkline, todayTiles, waitingRows } from './today-model';
+import { headline, moreSentence, openSentence, recentRows, sparkline, todayTiles, waitingRows } from './today-model';
 
 const days = (values: number[]) =>
     values.map((value, at) => ({ start: new Date(Date.UTC(2026, 10, 16 + at)).toISOString(), value }));
@@ -18,6 +21,7 @@ const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
     bounced: 1,
     waiting: [],
     waitingMore: 0,
+    recent: null,
     ...over,
 });
 
@@ -292,5 +296,88 @@ describe('the answer', () => {
         ).toMatchObject({ card: 'needs', error: { code: 'runtime_unreachable', message: 'Start it.' } });
         expect(readAnswer({ card: 'dashboard' })).toBeNull();
         expect(readAnswer('today')).toBeNull();
+    });
+});
+
+describe('the recent activity of the pane', () => {
+    const line = (over: Record<string, unknown>) => ({
+        id: 'jrn_1',
+        ts: '2026-11-29T09:00:00Z',
+        kind: 'approval_requested',
+        campaign_id: 'cmp_1',
+        campaign_name: 'Autumn',
+        work_item_id: 'wi_1',
+        work_item_operation: null,
+        work_item_role: null,
+        actor: { type: 'runtime', id: null },
+        ...over,
+    });
+
+    it('words the lines the feed knows in Desktop words, six at most, newest first as given', () => {
+        const answer = readAnswer({
+            card: 'today',
+            recent: [
+                line({
+                    id: 'jrn_9',
+                    kind: 'workitem_succeeded',
+                    work_item_operation: 'message.send',
+                    actor: { type: 'role', id: 'writer' },
+                }),
+                line({ id: 'jrn_8', kind: 'some_kind_the_feed_does_not_know' }),
+                ...Array.from({ length: 8 }, (_, at) => line({ id: `jrn_${at}` })),
+            ],
+        });
+        if (answer?.card !== 'today') throw new Error('not today');
+        const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
+        expect(rows).toHaveLength(6);
+        expect(rows[0]).toEqual({
+            id: 'jrn_9',
+            words: 'A message was sent or scheduled',
+            campaign: 'Autumn',
+            age: '1 h',
+        });
+        expect(rows.map((row) => row.id)).not.toContain('jrn_8');
+        expect(rows[1]!.words).not.toBe('');
+    });
+
+    it('says no actor, as the Feed says none: a role shows only in the words of its own finished work', () => {
+        const answer = readAnswer({
+            card: 'today',
+            recent: [
+                line({ id: 'jrn_1', actor: { type: 'attempt', id: 'att_01ABC' }, actor_role: 'writer' }),
+                line({ id: 'jrn_2', actor: { type: 'human', id: null } }),
+                line({ id: 'jrn_3', actor: { type: 'system', id: null } }),
+                line({
+                    id: 'jrn_4',
+                    kind: 'workitem_succeeded',
+                    work_item_role: 'researcher',
+                    actor: { type: 'role', id: 'researcher' },
+                }),
+            ],
+        });
+        if (answer?.card !== 'today') throw new Error('not today');
+        const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
+        expect(rows.map((row) => Object.keys(row))).toEqual(Array(4).fill(['id', 'words', 'campaign', 'age']));
+        expect(rows[3]!.words).toBe('Research finished');
+    });
+
+    it('is none where the read failed', () => {
+        const answer = readAnswer({ card: 'today' });
+        if (answer?.card !== 'today') throw new Error('not today');
+        expect(answer.today.recent).toBeNull();
+        expect(recentRows(answer.today, 0)).toEqual([]);
+    });
+});
+
+describe('the kinds the server asks the journal for', () => {
+    it('are exactly the kinds the Desktop feed has words for, from the one shared file', () => {
+        const listed = readFileSync(
+            join(import.meta.dirname, '..', '..', '..', 'dotnet', 'src', 'Jason.Cli', 'Cards', 'recent-kinds.txt'),
+            'utf8',
+        )
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line !== '' && !line.startsWith('#'));
+        expect([...listed].sort()).toEqual([...feedKinds, 'workitem_succeeded'].sort());
     });
 });

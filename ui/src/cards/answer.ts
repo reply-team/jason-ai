@@ -43,6 +43,18 @@ export interface Total {
     trend: { last24h: number; prior24h: number } | null;
 }
 
+/** One of the journal's newest lines, as the server passes it: what Desktop's feed words it by, never what it says. */
+export interface RecentLine {
+    id: string;
+    ts: string;
+    kind: string;
+    campaign_id: string;
+    campaign_name: string | null;
+    work_item_id: string | null;
+    work_item_operation: string | null;
+    work_item_role: string | null;
+}
+
 export interface TodayFacts {
     /** What waits; a list's `more` when it has a further page, so its count is a floor ("1000+"). */
     needs: { approvals: number; questions: number; approvalsMore: boolean; questionsMore: boolean } | null;
@@ -54,6 +66,8 @@ export interface TodayFacts {
     waiting: WaitingRow[];
     /** The waiting items the answer did not list. */
     waitingMore: number;
+    /** The journal's newest lines of the window, newest first; null where the read failed. */
+    recent: RecentLine[] | null;
 }
 
 /** A refusal of one read as the runtime gave it: its code, its words, and whether it says asking again may work. */
@@ -424,6 +438,30 @@ function agentOf(read: Bag): AgentFacts {
     };
 }
 
+function recentOf(value: unknown): RecentLine[] | null {
+    if (!Array.isArray(value)) return null;
+    return value.flatMap((each): RecentLine[] => {
+        const line = bag(each);
+        const id = text(line?.['id']);
+        const ts = text(line?.['ts']);
+        const kind = text(line?.['kind']);
+        const campaignId = text(line?.['campaign_id']);
+        if (line === null || id === null || ts === null || kind === null || campaignId === null) return [];
+        return [
+            {
+                id,
+                ts,
+                kind,
+                campaign_id: campaignId,
+                campaign_name: text(line['campaign_name']),
+                work_item_id: text(line['work_item_id']),
+                work_item_operation: text(line['work_item_operation']),
+                work_item_role: text(line['work_item_role']),
+            },
+        ];
+    });
+}
+
 function todayOf(read: Bag): TodayFacts {
     const needs = bag(read['needs']);
     const approvals = count(needs?.['approvals']);
@@ -447,6 +485,7 @@ function todayOf(read: Bag): TodayFacts {
         bounced: totalOf(read['bounced'])?.total ?? null,
         waiting: rows.flatMap(rowOf),
         waitingMore: count(waiting?.['not_shown']) ?? 0,
+        recent: recentOf(read['recent']),
     };
 }
 

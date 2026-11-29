@@ -67,6 +67,12 @@ const view = (over: Partial<View>): string =>
     );
 
 describe('the Agent report card', () => {
+    it('stands the status pill on the title line, as the mockup has it', () => {
+        const top = view({}).split('class="ask-h card-top"')[1]!.split('</div>')[0]!;
+        expect(top).toContain('<span class="pillc card-state green">Active</span>');
+        expect(view({})).not.toContain('class="card-pills"');
+    });
+
     it('heads the card with the agent named, escaped', () => {
         const page = view({});
         expect(page).toContain('<span class="card-head">Agent: Q1 &lt;b&gt;pipeline&lt;/b&gt;</span>');
