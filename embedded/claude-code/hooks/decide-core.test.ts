@@ -186,10 +186,9 @@ test('no usable account, no account', () => {
   expect(accountOf(undefined, { USERNAME: 'ada' })).toBeNull()
 })
 
-test('deciding buttons are for Desktop and the terminal alone', () => {
+test('deciding buttons are for Desktop alone: the terminal draws no card page', () => {
   expect(isDecidingSurface('desktop')).toBe(true)
-  expect(isDecidingSurface('terminal')).toBe(true)
-  for (const surface of ['vscode', 'mobile', '']) expect(isDecidingSurface(surface)).toBe(false)
+  for (const surface of ['terminal', 'vscode', 'mobile', '']) expect(isDecidingSurface(surface)).toBe(false)
 })
 
 for (const mark of ['JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN'] as const) {
@@ -202,18 +201,21 @@ for (const mark of ['JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN'] as 
 test('the answer to the model names buttons only where they are drawn, and never a press', () => {
   const open = { kind: 'open', id: APR_1 } as Block
   const shut = { kind: 'shut', id: APR_2, line: 'x', note: 'y' } as Block
-  const able = { account: 'ada', installation: null }
-  expect(answerSentence([open], able)).toMatch(/buttons for this item are under this call/)
+  const able = { account: 'ada', installation: null, desktop: true }
+  expect(answerSentence([open], able)).toMatch(/buttons for this item are under this call, in Claude Code's desktop app\./)
   expect(answerSentence([open, open, shut], able)).toMatch(/2 items are under this call.* 1 of them has none/)
   expect(answerSentence([shut], able)).toMatch(/None of these has a button.*show_needs/)
-  expect(answerSentence([open], { account: null, installation: null })).toMatch(/No buttons are drawn.*in words/)
-  expect(answerSentence([open], { account: 'ada', installation: 'Jason is not set up for this plugin.' }))
+  expect(answerSentence([open], { account: null, installation: null, desktop: true })).toMatch(/No buttons are drawn.*in words/)
+  expect(answerSentence([open], { account: 'ada', installation: 'Jason is not set up for this plugin.', desktop: true }))
     .toMatch(/No buttons are drawn: Jason is not set up for this plugin\..*in words/)
+  // A session the desktop app does not draw has no buttons anywhere: the sentence never points at any.
+  expect(answerSentence([open], { account: 'ada', installation: null, desktop: false }))
+    .toMatch(/^No buttons are drawn: this session is not open in Claude Code's desktop app\..*in words/)
   for (const blocks of [[open], [shut], []]) {
-    for (const gate of [able, { account: null, installation: null }]) {
+    for (const gate of [able, { account: null, installation: null, desktop: true }, { ...able, desktop: false }]) {
       const sentence = answerSentence(blocks, gate)
       expect(sentence).toMatch(/You decide none of them/)
-      expect(sentence).not.toMatch(/approved|rejected|answered/i)
+      expect(sentence).not.toMatch(/approved|rejected|answered|terminal/i)
     }
   }
 })

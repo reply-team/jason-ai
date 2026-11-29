@@ -61,8 +61,12 @@ export function accountOf(platform: Platform | undefined, env: Environment): str
 export const isLaunchedRun = (env: Environment): boolean =>
   env.JASON_ATTEMPT_ID !== undefined || env.JASON_CONFINED !== undefined || env.JASON_CHAT_TURN !== undefined
 
-/** The surfaces deciding buttons are drawn on; every other surface gets a line saying to decide in words. */
-export const decidingSurfaces: readonly string[] = ['desktop', 'terminal']
+/**
+ * The surfaces deciding buttons are drawn on: the desktop app alone, the one surface that draws the card's page. The
+ * terminal draws none, so a button there would stand under a letter nobody was shown; every other surface gets a line
+ * saying to decide in words, and the text road stays whole.
+ */
+export const decidingSurfaces: readonly string[] = ['desktop']
 
 export const isDecidingSurface = (surface: string): boolean => decidingSurfaces.includes(surface)
 
@@ -326,8 +330,11 @@ export async function blockOf(run: Run, asked: Asked): Promise<Block> {
   return { kind: 'open', id, mark: asked.mark, line, drawn: read.item, options }
 }
 
-/** What stands in the way of every button of a call: no usable account, or no installation to run. */
-export type Gate = { readonly account: string | null; readonly installation: string | null }
+/**
+ * What stands in the way of every button of a call: no installation to run, no usable account, or a session the
+ * desktop app does not draw when the model calls.
+ */
+export type Gate = { readonly account: string | null; readonly installation: string | null; readonly desktop: boolean }
 
 /**
  * The tool's one answer to the model: where the person's buttons are, and nothing of any press. It never points at
@@ -338,11 +345,12 @@ export function answerSentence(blocks: readonly Block[], gate: Gate): string {
   const words = 'The person decides in words, as the approvals-and-questions skill says.'
   if (gate.installation !== null) return `No buttons are drawn: ${gate.installation} ${words} ${never}`
   if (gate.account === null) return `No buttons are drawn: this session's account name cannot stand as the person. ${words} ${never}`
+  if (!gate.desktop) return `No buttons are drawn: this session is not open in Claude Code's desktop app. ${words} ${never}`
   const open = blocks.filter(block => block.kind === 'open').length
   if (open === 0) return `None of these has a button: each was decided, changed since the card or not shown whole; call show_needs again for what waits. ${never}`
   const rest = blocks.length - open
   const shut = rest === 0 ? '' : ` ${rest} of them ha${rest === 1 ? 's' : 've'} none (decided, changed since the card or not shown whole).`
-  return `The person's buttons for ${open === 1 ? 'this item are' : `${open} items are`} under this call, in Claude Code's desktop app and terminal.${shut} ${never}`
+  return `The person's buttons for ${open === 1 ? 'this item are' : `${open} items are`} under this call, in Claude Code's desktop app.${shut} ${never}`
 }
 
 // --- One press -------------------------------------------------------------------------------------------------

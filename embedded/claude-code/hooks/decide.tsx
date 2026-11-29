@@ -80,7 +80,7 @@ export const registerDecide = (on: On): void => {
     const env = await environment($)
     if (isLaunchedRun(env)) return { deny: 'The decide strip is not available in this session.' }
     const asked = askedOf(e)
-    const { platform } = await $.session.info()
+    const [{ platform }, surfaces] = await Promise.all([$.session.info(), $.session.surfaces()])
     const account = accountOf(platform as Platform | undefined, env)
     const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
     const installation = installationOf(text)
@@ -97,7 +97,9 @@ export const registerDecide = (on: On): void => {
       blocks,
     }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence }) }
+    // Where the session draws as the model calls: the sentence names buttons only where the desktop app draws them.
+    const desktop = surfaces.some(isDecidingSurface)
+    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence, desktop }) }
   }).catch(() => ({ deny: 'The decide strip could not be drawn. The person decides in words, as the approvals-and-questions skill says.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, ProcessRunResult } from 'claude-code'
 
 import { markOf } from './decide-mark'
+import { IN_WORDS } from './decide-core'
 import type { Item } from './decide-core'
 import { NOT_SET_UP } from './installation'
 
@@ -27,6 +28,8 @@ type Setting = {
   platform?: 'windows' | 'linux' | 'macos'
   /** The text of installation.json, or null for no such file. */
   installation?: string | null
+  /** Where the session draws when the model calls the strip; the desktop app alone unless a test says otherwise. */
+  surfaces?: readonly ('terminal' | 'desktop' | 'vscode' | 'mobile')[]
 }
 
 const out = (stdout: unknown, exitCode = 0): ProcessRunResult => ({
@@ -57,6 +60,7 @@ function setUp(on: On, setting: Setting = {}) {
   const appended: unknown[] = []
   mock.env(on, setting.env ?? { USER: 'ada', USERNAME: 'ada' })
   on('session.info', () => ({ value: { platform: setting.platform ?? 'linux' } as never }))
+  on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
   on('fs.read', (_, e) => {
     const text = setting.installation === undefined ? INSTALLATION : setting.installation
     if (e.path.replaceAll('\\', '/').endsWith('/installation.json') && text !== null) return { value: text }
@@ -122,7 +126,7 @@ for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as 
 test('the call reads each item once through the installation program and fixes the blocks; it decides nothing', async ($, on) => {
   const { world, runs } = setUp(on)
   const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)
-  expect(String((result as { result?: unknown }).result)).toMatch(/buttons for 2 items are under this call/)
+  expect(String((result as { result?: unknown }).result)).toMatch(/buttons for 2 items are under this call, in Claude Code's desktop app\./)
   expect(runs).toEqual([
     { argv: [EXE, 'approval', 'get', APR_1], env: { JASON_DATA_DIR: DATA } },
     { argv: [EXE, 'decision', 'get', DEC_1], env: { JASON_DATA_DIR: DATA } },
@@ -130,33 +134,42 @@ test('the call reads each item once through the installation program and fixes t
   expect(deciding(runs)).toEqual([])
 })
 
-test('every block draws its line and its own keyed buttons on desktop and terminal, with no hotkey, autoFocus or action', async ($, on) => {
+test('on Desktop every block draws its line and its own keyed buttons, with no hotkey, autoFocus or action', async ($, on) => {
   const { world } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)
-  for (const surface of ['terminal', 'desktop'] as const) {
-    const ui = await $.ui.mount(row(surface))
-    expect(await ui.find({ type: 'Text', text: 'Message to Ines Duarte · Notes from the meetup' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Question: Pause the sequence?' })).toBeDefined()
-    const buttons = await ui.findAll({ type: 'Button' })
-    expect(buttons.map(b => b.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`, `${DEC_1}:option:0`, `${DEC_1}:option:1`])
-    for (const button of buttons) {
-      expect(button.props['hotkey']).toBeUndefined()
-      expect(button.props['autoFocus']).toBeUndefined()
-      expect(button.props['action']).toBeUndefined()
-    }
-    await ui.unmount()
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.find({ type: 'Text', text: 'Message to Ines Duarte · Notes from the meetup' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Question: Pause the sequence?' })).toBeDefined()
+  const buttons = await ui.findAll({ type: 'Button' })
+  expect(buttons.map(b => b.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`, `${DEC_1}:option:0`, `${DEC_1}:option:1`])
+  for (const button of buttons) {
+    expect(button.props['hotkey']).toBeUndefined()
+    expect(button.props['autoFocus']).toBeUndefined()
+    expect(button.props['action']).toBeUndefined()
   }
+  await ui.unmount()
 })
 
-test('on other surfaces no deciding button is drawn, and the strip says to decide in words', async ($, on) => {
-  const { world } = setUp(on)
-  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-  for (const surface of ['vscode', 'mobile'] as const) {
+test('on the terminal, as on every surface but Desktop, no button is drawn and no press decides: decide in words', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)
+  for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount(row(surface))
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
-    expect(await ui.find({ type: 'Text', text: /in words/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: IN_WORDS })).toBeDefined()
+    // No Button stands under these keys there, so a press has nothing to reach.
+    for (const key of [`${APR_1}:approve`, `${APR_1}:reject`, `${DEC_1}:option:0`]) await ui.press({ key }).catch(() => undefined)
     await ui.unmount()
   }
+  expect(deciding(runs)).toEqual([])
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  expect(world.decisions[DEC_1]!['status']).toBe('pending')
+})
+
+test('a session the desktop app does not draw is told that no buttons are drawn', async ($, on) => {
+  const { world } = setUp(on, { surfaces: ['terminal'] })
+  const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  expect(String((result as { result?: unknown }).result)).toMatch(/^No buttons are drawn: this session is not open in Claude Code's desktop app\./)
 })
 
 test('Approve decides that one item as the person, the block says who decided, and the model is told nothing', async ($, on) => {
@@ -182,7 +195,7 @@ test('Approve decides that one item as the person, the block says who decided, a
 test('an option answers the question by its label in the = form', async ($, on) => {
   const { world, runs } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.decisions[DEC_1]!)] } as never)
-  const ui = await $.ui.mount(row('terminal'))
+  const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${DEC_1}:option:1` })
   expect(deciding(runs).map(r => r.argv)).toEqual([[EXE, 'decision', 'answer', DEC_1, '--answer=Continue', '--option=Continue', '--actor', 'human:ada']])
   expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by ada: Continue')
@@ -228,7 +241,7 @@ test('an installation file that is not its shape is no installation', async ($, 
   const { world, runs } = setUp(on, { installation: '{"executable":"jason"}' })
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   expect(runs).toEqual([])
-  const ui = await $.ui.mount(row('terminal'))
+  const ui = await $.ui.mount(row('desktop'))
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   await ui.unmount()
 })
