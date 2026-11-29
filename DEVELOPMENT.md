@@ -90,7 +90,9 @@ To stop and remove it all: `jason runtime stop`, run as above, then delete the f
   `dotnet ef migrations add <Name> --project dotnet/src/Jason.Runtime --startup-project dotnet/src/Jason.Runtime --output-dir Persistence/Migrations`
 - Publish: `dotnet publish dotnet/src/Jason.App -c Release -r <rid> --self-contained -p:PublishSingleFile=true`
 - UI: from `ui/`, `npm ci`, `npm run check`, `npm test`, `npm run build`, `npm run package`, `npm run e2e` (the last
-  needs a Release build of `Jason.App`).
+  needs a Release build of `Jason.App`). After a change under `ui/src/cards/` or to what it draws from, `npm run cards`
+  writes the cards page the executable embeds (`dotnet/src/Jason.Cli/Mcp/cards.html`); commit it, since `npm test` fails
+  while the committed page is not what the build makes.
 - Desktop: from `desktop/`, `npm ci`, `npm run check`, `npm test`; `desktop/README.md` says how its bundle is prepared
   and the window started.
 

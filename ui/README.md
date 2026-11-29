@@ -64,6 +64,21 @@ classic screens in the area take their own stylesheet (`src/styles/`), scoped un
 The choice is told to the desktop, which keeps it so its window and starting page open in the same theme before the
 page loads, and never sent to the runtime. The document's `lang` is `en`. The console's own words are English in this release: the table serves the page's.
 
+## The cards page
+
+`src/cards/` is the page an agent host draws inside the conversation when the model calls a tool of `jason mcp-server`:
+one page for every card, which draws the card the tool's answer names (`src/cards/answer.ts` is the answer's one typed
+shape). It shakes hands with the host over the MCP Apps protocol by hand (`src/cards/bridge.ts`), follows the host's
+theme, says its height so nothing scrolls inside the conversation, and moves into the host's pane on Expand where the
+host offers one. It performs no act: a button puts a sentence into the composer for the person to send. Its words,
+classes and tokens are the console's own (`card-model.ts`, `dashboard-model.ts`, `console.css`, `chat-cards.css`), and
+its markup goes through the console's `html` tag and `paint`, so the templates guard holds it.
+
+`npm run cards` builds it into one self-contained file, with its script, its styles, Jason's mark and the Latin part of
+Inter inside it (other scripts fall back to the system's font), and writes it to `dotnet/src/Jason.Cli/Mcp/cards.html`,
+which the executable embeds. The build is the same bytes on Windows and Linux, so the committed file is held to a
+rebuild. Its logic is unit-tested in Node; its look is checked by hand in a host.
+
 ## Dev loop
 
 A scratch runtime (`JASON_DATA_DIR` set to a scratch directory, never `~/.jason`), `dist/` linked as that directory's
@@ -129,7 +144,8 @@ only through its painter, and carries no inline handler or style attribute in ma
 (`tests/guards/console-templates.test.ts`, which reads the source as TypeScript); the desktop seam's members are
 named once more in `tests/guards/desktop-seam.test.ts`, so a member added or dropped is a red build; only
 `tests/e2e/harness.ts` may start a process, and it gives each runtime a data directory and a harness root of its own;
-the CI job runs all of it on every push.
+the cards page committed under `dotnet/` is exactly what `npm run cards` builds from the sources now
+(`tests/guards/cards-page.test.ts`); the CI job runs all of it on every push.
 
 **The sealed probe.** `tests/e2e/probe/` puts a hostile page under `sealed/` of a build of one's own and opens it by
 itself; every way out it can name aims at a witness, a server of the test's own on the loopback, or at a file the
