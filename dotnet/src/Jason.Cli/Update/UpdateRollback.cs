@@ -126,6 +126,19 @@ public sealed class UpdateRollback(CliEnvironment env, UpdatePaths update, TimeP
 
         await StopAsync(cancellationToken).ConfigureAwait(false);
 
+        // A version with no cards knows nothing of Claude Code's plugin, and its executable has no mode the registration
+        // starts: the plugin is taken off before that executable is put back, and a typed `jason skills install` of a version
+        // that has cards registers it again.
+        if (!CardsPlugin.CardsPluginRemoval.HasCards(ledger.FromVersion) && CardsPlugin.CardsPluginRemoval.Read(env.Paths) is { } cards)
+        {
+            var (done, kept, problems) = (new List<string>(), new List<string>(), new List<string>());
+            await CardsPlugin.CardsPluginRemoval.RemoveAsync(env, cards, done, kept, problems, cancellationToken).ConfigureAwait(false);
+            foreach (var line in done.Concat(kept).Concat(problems))
+            {
+                Say($"{ledger.FromVersion} has no cards: {line}");
+            }
+        }
+
         if (Application is null)
         {
             // Before the first move: from then on the file at this process's own path may be another build, and the start

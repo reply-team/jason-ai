@@ -13,6 +13,13 @@ public sealed record CardsPluginPlan(string Folder, bool Registered);
 /// </summary>
 internal static class CardsPluginRemoval
 {
+    /// <summary>The first version whose executable has the mode the registration starts.</summary>
+    public static readonly Jason.Contracts.Update.SemanticVersion FirstWithCards = new(0, 52, 0, null);
+
+    /// <summary>Whether <paramref name="version"/> has cards: 0.52 or later, its candidates and development builds included.</summary>
+    public static bool HasCards(Jason.Contracts.Update.SemanticVersion version) =>
+        (version.Major, version.Minor) is var (major, minor) && (major > FirstWithCards.Major || (major == FirstWithCards.Major && minor >= FirstWithCards.Minor));
+
     /// <summary>The plan, or null where no deployment placed the plugin here.</summary>
     public static CardsPluginPlan? Read(JasonPaths paths)
     {

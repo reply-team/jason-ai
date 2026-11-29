@@ -29,7 +29,37 @@ public static class SkillsCommands
     /// has anything to show.
     /// </summary>
     private const string DryRunHelp =
-        "Print exactly what would be written where, and deploy nothing. A source not on this machine yet is fetched into Jason's staging directory first, so there is something to show.";
+        "Print exactly what would be written where, and deploy nothing. A source not on this machine yet is fetched into Jason's staging directory first, so there is something to show. It names each line of Claude Code's program it would run, and runs none.";
+
+    /// <summary>
+    /// What a deployment does with Claude Code's plugin jason, printed in the help of <c>jason skills install</c> in the manner
+    /// of <c>jason uninstall</c>'s boundaries: it is the one write Jason makes into a host's configuration.
+    /// </summary>
+    private const string CardsPluginHelp =
+        """
+        Claude Code's plugin, jason: a plugin of Claude Code's, not one of Jason's (jason plugin list never shows it). It
+        carries the server that draws Jason's cards in Claude Code's conversation, and the buttons under them.
+
+        Written:        its folder in the data directory, <data>/claude-code, whole at every deployment: nothing in it
+                        is yours to edit, and an edit there is written over. It names this installation: the jason a
+                        new terminal runs, by its full path, and this data directory, always.
+        Run:            Claude Code's own program, each line printed in full before it runs:
+                          claude plugin list --json, which reads what stands and changes nothing
+                          claude plugin marketplace add <data>/claude-code --json
+                          claude plugin install jason@jason-cards -s user --json
+                        and, where one applies, claude plugin update, enable or uninstall of jason@jason-cards and
+                        claude plugin marketplace remove jason-cards, each of these alone.
+                        Jason edits no file of Claude Code's: what these write, and where, is Claude Code's.
+        Where:          only with the runtime pack into Claude Code's own root, as detection finds it. Not with
+                        --roles-only, not with --root, not with --host naming another host, not with --pack naming
+                        the business pack.
+        Not found:      where the claude program is not found nothing is registered, the line says so, and the
+                        skills are deployed all the same. A line that fails is a problem and exits 1, with the
+                        skills deployed.
+        One an account: Claude Code holds one registration of it for this account. Where another installation's
+                        stands, this one takes its place, and the line names the executable it named.
+        Never touched:  any other plugin, marketplace, server, hook or setting of Claude Code's.
+        """;
 
     public static Command Build(CliEnvironment env)
     {
@@ -53,7 +83,12 @@ public static class SkillsCommands
     /// </remarks>
     private static Command Update(CliEnvironment env)
     {
-        var update = new Command("update", "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another.");
+        var update = new Command("update", "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another.")
+        {
+            Description = "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another."
+                + Environment.NewLine + Environment.NewLine
+                + "Claude Code's plugin is written and registered again only where a record says a deployment placed it, and one you took off with Claude Code's own command stays off: `jason skills install` registers it again.",
+        };
 
         var root = new Option<string?>("--root") { Description = "Update this directory as a harness root, instead of detection." };
         var host = new Option<string?>("--host") { Description = "Update only this host's skills root: one of " + AgentHosts.Vocabulary + "." };
@@ -254,17 +289,21 @@ public static class SkillsCommands
 
     private static Command Install(CliEnvironment env)
     {
-        var install = new Command("install", "Deploy the skill packs into this runtime and your agent harnesses.");
+        var install = new Command("install", "Deploy the skill packs into this runtime and your agent harnesses, and register Claude Code's plugin for Jason's cards where the packs go into Claude Code.")
+        {
+            Description = "Deploy the skill packs into this runtime and your agent harnesses, and register Claude Code's plugin for Jason's cards where the packs go into Claude Code."
+                + Environment.NewLine + Environment.NewLine + CardsPluginHelp,
+        };
 
         var source = new Option<string?>("--source") { Description = "Where the packs come from instead of a release: a directory on this machine, read where it stands, or a git repository, cloned at --ref. Default: the release this build was published as, from the public repository's releases on GitHub." };
         var reference = new Option<string?>("--ref") { Description = "Which ref to take: from a release, its tag, such as v1.2.3; from a git repository, any ref. Defaults to the tag this build carries." };
         var feed = new Option<string?>("--feed") { Description = "Read a different release feed: the https address of its manifest.json, or http on this machine. Recorded, so `jason skills update` reads it again. Default: the public repository's releases on GitHub." };
-        var root = new Option<string?>("--root") { Description = "Deploy into this directory as a harness root, instead of detection." };
+        var root = new Option<string?>("--root") { Description = "Deploy into this directory as a harness root, instead of detection. Claude Code's plugin is not registered then: its registration is the account's, and a directory named here is not." };
         var host = new Option<string?>("--host") { Description = "Deploy only into this host's skills root: one of " + AgentHosts.Vocabulary + ". With --root, the host that directory is for." };
         var pack = new Option<string?>("--pack") { Description = "Deploy only this pack." };
         var dryRun = new Option<bool>("--dry-run") { Description = DryRunHelp };
         var force = new Option<bool>("--force") { Description = "Overwrite files you have edited. Without it they are reported and kept, and everything else is written. A skill folder of your own under a name Jason ships is never written over, with it or without." };
-        var rolesOnly = new Option<bool>("--roles-only") { Description = "Deploy only the role skills, into this runtime's own directory, and nothing into any agent harness. The role half is the one a runtime cannot work without; the harness half is yours to choose." };
+        var rolesOnly = new Option<bool>("--roles-only") { Description = "Deploy only the role skills, into this runtime's own directory, and nothing into any agent harness, and no plugin is registered with Claude Code. The role half is the one a runtime cannot work without; the harness half is yours to choose." };
 
         foreach (var option in new Option[] { source, reference, root, host, pack, dryRun, force, rolesOnly, feed })
         {
