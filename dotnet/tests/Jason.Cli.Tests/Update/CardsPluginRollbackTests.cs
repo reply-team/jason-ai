@@ -79,6 +79,26 @@ public sealed class CardsPluginRollbackTests
         Assert.Equal(cards, CardsPluginRemoval.HasCards(SemanticVersion.Parse(version)));
 
     /// <summary>
+    /// The first version with cards and the version this tree builds cannot disagree silently. A rollback takes the plugin
+    /// off first only when it goes back to a version before <see cref="CardsPluginRemoval.FirstWithCards"/>, so the
+    /// executable this tree builds must be one that has cards: a constant set past the tree's version, or a candidate
+    /// numbered below it, would have a rollback to this build take the plugin off. And 0.51.2, the last release before
+    /// cards, must have none, or a rollback to it would leave a registration naming a mode its executable lacks. For the
+    /// release that introduces cards the two hold the constant to the tree's own major and minor.
+    /// </summary>
+    [Fact]
+    public void The_first_version_with_cards_is_never_past_the_version_this_tree_builds()
+    {
+        var tree = SemanticVersion.Parse(TreeVersion.Prefix());
+        Assert.True(
+            CardsPluginRemoval.HasCards(tree),
+            $"This tree builds {tree}, and CardsPluginRemoval.FirstWithCards is {CardsPluginRemoval.FirstWithCards}: a rollback to this build would take Claude Code's plugin off.");
+        Assert.False(
+            CardsPluginRemoval.HasCards(SemanticVersion.Parse("0.51.2")),
+            $"CardsPluginRemoval.FirstWithCards is {CardsPluginRemoval.FirstWithCards}: a rollback to 0.51.2, which has no cards, would leave Claude Code's plugin registered.");
+    }
+
+    /// <summary>
     /// The plugin as a deployment of this installation left it: its folder, the record (written as the file a build writes
     /// it, with every member either shape of the record has), and the account's registration in the stand-in, reading from
     /// that folder.
