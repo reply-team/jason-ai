@@ -204,6 +204,10 @@ operation, in `jason plugin list`'s JSON (`--human` shortens the list), or with
 - The settings file, while `settings_file_holds_secrets` is true in that section: plugins' secrets are kept in it. Never open it.
 - Any file of Jason's outside the role skills folder and the plugins folder: routes and grants are changed with Jason's own commands, as above.
 - A secret: it is the person's own to type. Never ask them to give one to you.
+- Claude Code's plugin jason and its folder, `<data>/claude-code`, are Jason's: the folder is written whole at every
+  deployment, so an edit there is written over. Claude Code's plugin jason is a plugin of Claude Code's, not one of
+  Jason's: `jason plugin list` never shows it. It is no package of the plugins folder and no route reaches it; what
+  places it, keeps it and takes it off is `operating-the-installation`'s.
 
 The chat's own skills belong to the desktop and are kept out of reach on purpose; nobody is meant to edit them, and
 changing a role or a plugin never needs to.

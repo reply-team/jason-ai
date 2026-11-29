@@ -642,6 +642,6 @@ public partial class InteractiveSkillTests
     {
         var skill = Flattened("troubleshooting-jason");
         Assert.Contains("read the `claude_code_plugin` check of `jason status --human`", skill, StringComparison.Ordinal);
-        Assert.Contains("The repair the check names, `jason skills install`, is a deployment and not a repair of work: it is `operating-the-installation`'s, run on the person's word.", skill, StringComparison.Ordinal);
+        Assert.Contains("The repair the check names is a deployment and not a repair of work: it is `operating-the-installation`'s, run on the person's word.", skill, StringComparison.Ordinal);
     }
 }

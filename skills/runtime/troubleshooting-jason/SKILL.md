@@ -435,6 +435,18 @@ that was already handled, and a subscriber causing an effect twice is the case t
 chain in flight for that kind and writes its own `subscription_cursor_rewound` line. Offer it with that consequence
 and wait for the person; never run it to see whether it helps.
 
+## When Jason's cards do not appear in Claude Code
+
+Jason's cards reach Claude Code's conversation through Claude Code's plugin jason. Claude Code's plugin jason is a plugin
+of Claude Code's, not one of Jason's: `jason plugin list` never shows it. A reload or a grant does nothing for it.
+Its folder, `<data>/claude-code`, is written whole at every deployment, so an edit there is written over: never mend it
+by hand. To learn what the last deployment left, read the `claude_code_plugin` check of `jason status --human`: `ok`
+says it is registered for this installation; any other state says why not. The repair the check names is a
+deployment and not a repair of work: it is `operating-the-installation`'s, run on the person's word. A session loads the plugin when it starts, so after a registration only a session started from then on
+has the cards. A plugin taken off in Claude Code since the last deployment is not in the check, and the next deployment
+says so. The cards are drawn in the Claude desktop app's Code tab; Claude Code in a terminal, and every other host,
+answers in text, and that is nothing to repair.
+
 ## The repairs that are safe
 
 Five. Nothing else on this list, and nothing off it.

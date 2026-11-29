@@ -428,6 +428,39 @@ Registering or editing a profile is an operator's act, and it names a program on
 Naming the default (`jason profile set-default <name>`) or taking it away (`jason profile unset-default`) changes this
 installation's settings for every role, and is the operator's act too: propose it, and run it only when they ask.
 
+## Claude Code's plugin jason
+
+Claude Code's plugin jason is a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it. It
+carries the server that draws Jason's cards in Claude Code's conversation and the buttons under them
+(`docs/cards.md`). Its folder is `<data>/claude-code`, Jason's own, written whole at every deployment, so an edit there is
+written over; it names this installation, the `jason` a new terminal runs by its full path and the data directory.
+Registering it is the one write Jason makes into a host's configuration, through Claude Code's own program, each line
+printed in full before it runs; Jason edits no file of Claude Code's.
+
+- **Placed.** `jason skills install` places and registers it, only with the runtime pack into Claude Code's own root:
+  never with `--roles-only`, `--root`, `--host` naming another host or `--pack` naming the business pack. Its lines are
+  `claude plugin list --json`, which changes nothing, then `claude plugin marketplace add <data>/claude-code --json` and
+  `claude plugin install jason@jason-cards -s user --json`; `--dry-run` names them and runs none. `jason install` places
+  it too, where the data directory holds an installation or with `--roles`. Where the `claude` program is not found,
+  nothing is registered, the line says so, and the skills are deployed all the same. Claude Code holds one registration
+  of it for this account: where another installation's stands, this one takes its place and names the executable it
+  named.
+- **Kept.** `jason skills update` and `jason update apply` keep it at the installed version, where a record says a
+  deployment placed it, or once where the runtime skills are recorded in Claude Code's root. One the person took off
+  with Claude Code's own command stays off: `jason skills install` registers it again.
+- **Taken off.** `jason uninstall` takes it off where its registration names this installation, then its folder, and
+  keeps one that names another installation; `jason update rollback` to a version that has no cards takes it off
+  first. By hand, the two lines are `claude plugin uninstall jason@jason-cards -s user`, then
+  `claude plugin marketplace remove jason-cards`.
+
+`jason status` names its state in the optional check `claude_code_plugin`, read from Jason's own record with no program
+started, and it never decides readiness: `ok` where it is registered for this installation at this build's version;
+`absent` where no deployment placed it, Claude Code's program was not found, or it was taken off; `failed` where Claude
+Code refused the registration, or it names another executable, another data directory or another version; `unknown`
+where the record cannot be read. Every state but `ok` and a never placed one names the repair `jason skills install`. A
+plugin taken off in Claude Code since the last deployment is not known to the check; the next deployment finds it and
+says so. Like any deployment, run it on the person's word.
+
 ## Keeping it current
 
 ```
