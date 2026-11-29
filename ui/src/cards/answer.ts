@@ -125,8 +125,14 @@ export interface StartFacts {
     /** The plan in the model's words. */
     plan: { who: string | null; offer: string | null; writtenAs: string | null; channels: string | null };
     sending: StartSending[];
-    /** Null where no campaign was named: accounts are read for a campaign. */
+    /** Null where no campaign was named, or where no provider is routed for it: accounts are read for a campaign. */
     accounts: StartChannelAccounts[] | null;
+    /** Why the accounts were not asked for: no_provider where no route names a plugin for the agent's sends. */
+    accountsUnread: string | null;
+    /** What is left before Go, as the server read it: each fact true, false, or null where it is not known yet. */
+    ready: { provider: boolean; providerName: string | null; account: boolean | null; draft: boolean };
+    /** How messages go now: the agent's modes in force, or with no agent the installation's. */
+    modes: { cold: ModeInForce; warm: ModeInForce } | null;
 }
 
 /** Where an agent's people stand now: `campaign.summary`'s row, in the API's own shape, which Desktop's words take. */
@@ -567,6 +573,10 @@ function startOf(read: Bag): StartFacts {
     const campaign = bag(read['campaign']);
     const campaignId = text(campaign?.['id']);
     const plan = bag(read['plan']);
+    const ready = bag(read['ready']);
+    const modes = bag(read['send_modes']);
+    const cold = modeOf(modes?.['cold']);
+    const warm = modeOf(modes?.['warm']);
     return {
         campaign:
             campaignId === null
@@ -580,6 +590,14 @@ function startOf(read: Bag): StartFacts {
         },
         sending: list(read['sending']).flatMap(sendingOf),
         accounts: Array.isArray(read['accounts']) ? read['accounts'].flatMap(channelAccountsOf) : null,
+        accountsUnread: text(read['accounts_unread']),
+        ready: {
+            provider: bag(ready?.['provider'])?.['connected'] === true,
+            providerName: text(bag(ready?.['provider'])?.['name']),
+            account: flag(ready?.['account']),
+            draft: ready?.['draft'] === true,
+        },
+        modes: cold === null || warm === null ? null : { cold, warm },
     };
 }
 

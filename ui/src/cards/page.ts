@@ -13,12 +13,15 @@ import { needsHead } from './needs-model';
 import { needsView } from './needs-view';
 import { rowsView } from './rows-view';
 import {
-    accountsLater,
-    accountsPart,
+    accountsView,
+    createsNothing,
+    goOf,
+    modesOf,
     planRows,
+    readyFacts,
     recordLines,
     sendingLines,
-    type AccountsPart,
+    showsProposal,
     type SendingLine,
 } from './start-model';
 import {
@@ -142,25 +145,36 @@ function today(facts: TodayFacts, view: View): Html {
         ${waiting(facts, view.now, view.canSend)} ${view.wide ? recent(facts, view.now) : null}`;
 }
 
-/** The model's words, in the dashed box of Desktop's plan card, under Desktop's labels. */
-function proposal(facts: StartFacts): Html {
-    const rows = planRows(facts);
+/** What is left before Go, at the top: three facts, each with a tick or a dash. */
+function readyView(facts: StartFacts): Html | null {
+    const ready = readyFacts(facts);
+    return ready.length === 0
+        ? null
+        : html`<div class="card-lab">Before Go</div>
+              <ul class="jcards-ready">
+                  ${ready.map(
+                      (fact) =>
+                          html`<li data-done="${fact.done ? 'true' : 'false'}">
+                              <span class="jcards-tick" aria-hidden="true">${fact.done ? '✓' : '–'}</span>${fact.text}
+                          </li>`,
+                  )}
+              </ul>`;
+}
+
+/** The model's words, in the dashed box of Desktop's plan card, under Desktop's labels; only where words were passed. */
+function proposal(facts: StartFacts): Html | null {
+    if (!showsProposal(facts)) return null;
     return html`<div class="card-lab">Jason’s proposal</div>
         <div class="card-ai">
-            <div class="proposal-none">This card creates and sends nothing.</div>
-            ${
-                rows.length === 0
-                    ? null
-                    : html`<dl class="proposal-rows">
-                          ${rows.map(
-                              ([label, value]) =>
-                                  html`<div class="proposal-row">
-                                      <dt>${label}</dt>
-                                      <dd>${value}</dd>
-                                  </div>`,
-                          )}
-                      </dl>`
-            }
+            <dl class="proposal-rows">
+                ${planRows(facts).map(
+                    ([label, value]) =>
+                        html`<div class="proposal-row">
+                            <dt>${label}</dt>
+                            <dd>${value}</dd>
+                        </div>`,
+                )}
+            </dl>
         </div>`;
 }
 
@@ -176,49 +190,72 @@ const problemsView = (problems: SendingLine['problems']): Html | null =>
               )}
           </ul>`;
 
-/** One channel's accounts, in the accounts card's table: the account, Jason's status chip, the provider's own word. */
-function accountsView(part: AccountsPart): Html {
-    const body =
-        part.said !== null
-            ? refusalView({ code: part.said.code, message: part.said.message })
-            : part.rows.length === 0
-              ? html`<div class="card-line">${part.note ?? ''}</div>`
-              : html`<table class="card-tbl">
-                    <tbody>
-                        ${part.rows.map(
-                            (row) =>
-                                html`<tr>
-                                    <td>
-                                        ${row.name === null ? null : html`<div class="acct-name">${row.name}</div>`}
-                                        ${
-                                            row.address === null
-                                                ? null
-                                                : html`<div class="${row.name === null ? 'acct-name' : 'acct-sub'}">
-                                                      ${row.address}
-                                                  </div>`
-                                        }
-                                    </td>
-                                    <td>
-                                        <span class="acct-chip ${row.ready ? 'ready' : ''}">${row.status}</span>
-                                        ${row.vendor === null ? null : html`<div class="acct-sub">${row.vendor}</div>`}
-                                    </td>
-                                </tr>`,
-                        )}
-                    </tbody>
-                </table>`;
-    // Where the provider holds more than the card read, its note stands under the rows it did list.
-    const more =
-        part.rows.length > 0 && part.note !== null ? html`<div class="card-line meta">${part.note}</div>` : null;
-    return html`<div class="card-lab">${part.heading}</div>
-        ${body} ${more}`;
+/**
+ * The accounts: one grid for every channel, so the columns line up, as the accounts card draws its table; a channel's
+ * own line under it; a real failure once, in the runtime's sentence with its code small; or the one calm line.
+ */
+function accountsBlock(facts: StartFacts): Html {
+    const view = accountsView(facts);
+    if (view.line !== null) return html`<div class="card-line meta">${view.line}</div>`;
+    return html`<div class="card-lab">Accounts</div>
+        ${view.failures.map(
+            (failure) =>
+                html`<div class="card-line jcards-failed">
+                    ${failure.message}${failure.code === null ? null : html` <code>${failure.code}</code>`}
+                </div>`,
+        )}
+        ${
+            view.rows.length === 0
+                ? null
+                : html`<table class="card-tbl jcards-accounts">
+                      <tbody>
+                          ${view.rows.map(
+                              (row) =>
+                                  html`<tr>
+                                      <td>
+                                          ${row.name === null ? null : html`<div class="acct-name">${row.name}</div>`}
+                                          ${
+                                              row.address === null
+                                                  ? null
+                                                  : html`<div class="${row.name === null ? 'acct-name' : 'acct-sub'}">
+                                                        ${row.address}
+                                                    </div>`
+                                          }
+                                      </td>
+                                      <td><span class="acct-chan">${row.channel}</span></td>
+                                      <td>
+                                          <span class="acct-chip ${row.ready ? 'ready' : ''}">${row.status}</span>${
+                                              row.vendor === null
+                                                  ? null
+                                                  : html`<span class="meta"> · ${row.vendor}</span>`
+                                          }
+                                      </td>
+                                  </tr>`,
+                          )}
+                      </tbody>
+                  </table>`
+        }
+        ${view.notes.map((note) => html`<div class="card-line meta">${note}</div>`)}`;
+}
+
+/** How messages go, as the Agent report draws it, from the send modes. */
+function modesBlock(facts: StartFacts): Html {
+    const modes = modesOf(facts);
+    return html`<div class="card-lab">${t('modes.settings.heading')}</div>
+        ${
+            modes.length === 0
+                ? html`<div class="card-line meta">${t('modes.settings.unreadable')}</div>`
+                : html`<ul class="card-modes">
+                      ${modes.map((each) => html`<li>${each.kind}: <b>${each.mode}</b></li>`)}
+                  </ul>`
+        }`;
 }
 
 function start(facts: StartFacts, view: View): Html {
-    const accounts = accountsPart(facts);
-    return html`${proposal(facts)}
-        ${accounts === null ? html`<div class="card-line meta">${accountsLater}</div>` : accounts.map(accountsView)}
+    const go = goOf(facts);
+    return html`${readyView(facts)} ${proposal(facts)} ${accountsBlock(facts)}
         <div class="card-facts">
-            <div class="card-rec">On record now</div>
+            <div class="card-lab">On record now</div>
             ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)}
             <div class="card-lab">Sending</div>
             ${sendingLines(facts).map(
@@ -228,14 +265,16 @@ function start(facts: StartFacts, view: View): Html {
                         ${problemsView(each.problems)}`,
             )}
         </div>
-        <p class="jcards-lead">Every message waits for your yes.</p>
+        ${modesBlock(facts)}
         ${
-            view.canSend
+            go.sentence !== null && view.canSend
                 ? html`<div class="ask-a">
                       <button class="btn sm p" type="button" ${act('cards.go')}>Go</button>
                   </div>`
                 : null
-        }`;
+        }
+        ${go.missing === null ? null : html`<div class="card-line meta">${go.missing}</div>`}
+        <div class="card-line meta jcards-foot">${createsNothing}</div>`;
 }
 
 /** A count as the status card draws one: the number, a dash where it was not read, and its word; a sparkline beside it. */

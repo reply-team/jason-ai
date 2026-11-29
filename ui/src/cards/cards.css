@@ -155,3 +155,37 @@ body {
 .jc-console .jcards-lines {
     margin: 6px 0 2px;
 }
+
+/* The Start card: what is left before Go, a tick or a dash before each fact; the accounts' one grid; the foot line. */
+.jc-console .jcards-ready {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+}
+.jc-console .jcards-ready li {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0;
+}
+.jc-console .jcards-ready li[data-done='false'] {
+    color: var(--mute);
+}
+.jc-console .jcards-tick {
+    flex: none;
+    width: 14px;
+    text-align: center;
+    font-weight: 600;
+}
+.jc-console .jcards-ready li[data-done='true'] .jcards-tick {
+    color: var(--teal);
+}
+.jc-console .jcards-accounts td:nth-child(2) {
+    white-space: nowrap;
+}
+.jc-console .jcards-failed code {
+    font-size: 11.5px;
+}
+.jc-console .jcards-foot {
+    margin-top: 12px;
+}
