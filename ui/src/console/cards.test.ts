@@ -994,7 +994,7 @@ describe('the chat’s instructions', () => {
         for (const key of reservedCustomKeys) expect(rule).toContain(`custom:${key}`);
     });
 
-    it('teaches the accounts card’s two forms and when each fits, that a card with no list shows only the conversation’s own, its list’s bounds, a name the first paragraph does not list as the person gave it, and that a fact about an account in the AI’s own words is Jason’s, a channel’s sends asked for that channel and a sender list never put down to them, never the Reply CLI’s', () => {
+    it('teaches the accounts card’s two forms and when each fits, that a card with no list shows only the conversation’s own, its list’s bounds, a name the first paragraph does not list as the person gave it, and that a fact about an account in the AI’s own words is Jason’s, a channel’s sends asked for that channel, a sender list’s account said only as its own route names it, and a route that names no profile as the Reply CLI’s current one, never the Reply CLI’s', () => {
         const rule = instructions.split('\n').find((line) => line.startsWith('15. ')) ?? '';
         expect(rule).toContain(
             '{"kind":"accounts"} shows only the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
@@ -1008,12 +1008,14 @@ describe('the chat’s instructions', () => {
         expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
         expect(rule).toContain(`at most ${accountsLimit} on a card`);
         // The first paragraph is the desktop's last read, and the card reads afresh: a name the person asks for that the
-        // paragraph does not list goes on the card as they gave it, and is never said to be no account.
+        // paragraph does not list goes on the card as they gave it, and is never said to be no account. The comma keeps
+        // "as they gave it" off "does not list", so a listed name in another letter case is not read as unlisted.
         expect(rule).toContain(
-            'a name the first paragraph quotes after reply/ as it stands there, and one the person asks for that it does not list as they gave it',
+            'never a team; write a name the first paragraph quotes after reply/ as it stands there, and one the person asks for that it does not list, as they gave it,',
         );
         expect(rule).toContain("say that Jason Desktop's last read lists none, not that there is none.");
         expect(rule).not.toContain('the quoted name after reply/');
+        expect(rule).not.toContain('does not list as they gave it');
         expect(rule).toContain('never from a `reply` command');
         // A campaign's sends are routed per channel: each channel is asked by its own --channel, an answer asked with
         // none is no channel's, and a global route answered for one channel is said of that channel alone.
@@ -1025,12 +1027,16 @@ describe('the chat’s instructions', () => {
         );
         expect(rule).not.toContain("which account a campaign's sends go through");
         // A sender list is routed by sender.list, which may name another account than the sends: the account it came
-        // from is that route's, which the list itself does not print.
+        // from is said only as that route names it, which the list itself does not print; where both routes name the
+        // same account, as one global default does, saying so is true.
         expect(rule).toContain(
-            '`jason sender list` the mailboxes and LinkedIn accounts Jason lists for the campaign, by a route of its own that may name another account, so never say a list comes from the account the sends go through',
+            "`jason sender list` the mailboxes and LinkedIn accounts Jason lists for the campaign, by a route of its own that may name another account, so say which account a list came from only as `jason route resolve` with `--operation sender.list` and the list's `--channel`, if any, names it.",
         );
+        expect(rule).not.toContain('never say a list comes from');
+        // A route whose binding names no profile (`"binding": null`, `Binding: -`) follows the Reply CLI's current
+        // profile, which no jason answer names: never guessed, never asked of reply.
         expect(rule).toContain(
-            "`jason route resolve` with `--operation sender.list` and the list's `--channel`, if any, names the account it came from.",
+            "Where an answer's binding names no profile, its route follows the Reply CLI's current profile, which an accounts card with no list names for the sends that follow it: never guess it or run `reply` for it.",
         );
         expect(instructions).not.toMatch(/reply auth status|reply account list/);
     });
