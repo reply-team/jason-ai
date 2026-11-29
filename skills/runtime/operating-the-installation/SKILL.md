@@ -456,7 +456,7 @@ run Jason launched, nothing is registered or taken off, and the line says so.
 - **Kept.** `jason skills update` and `jason update apply` keep it at the installed version where this installation's
   own record says a deployment placed it. Where no record of it is here, an update places it only for the account's
   own installation, whose data directory is `~/.jason`, where that update redeploys Jason's runtime skills in Claude
-  Code's root; an installation on another data directory gets it from `jason install` or a typed `jason skills
+  Code's root together with this installation's role skills; an installation on another data directory gets it from `jason install` or a typed `jason skills
   install`, never from an update. One that Claude Code no longer lists, or lists turned off, since this installation
   registered it stays off at every update and set-up, until Claude Code lists it turned on again or `jason skills
   install` registers it.

@@ -639,6 +639,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("`jason uninstall` takes it off where its registration names this installation", skill, StringComparison.Ordinal);
         Assert.Contains("`jason status` names its state in the optional check `claude_code_plugin`", skill, StringComparison.Ordinal);
         Assert.Contains("an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update.", skill, StringComparison.Ordinal);
+        Assert.Contains("where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills;", skill, StringComparison.Ordinal);
         Assert.Contains("\"No deployment runs claude plugin uninstall.\"", skill, StringComparison.Ordinal);
         Assert.Contains("where the last registration is unconfirmed,", skill, StringComparison.Ordinal);
         Assert.Contains("`claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`", skill, StringComparison.Ordinal);
