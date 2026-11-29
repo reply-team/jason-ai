@@ -13,39 +13,32 @@ namespace Jason.Cli.Cards;
 /// </summary>
 /// <remarks>
 /// The input is the item as <c>approval.get</c> or <c>decision.get</c> answers it, parsed: the mark is over the decoded
-/// strings, never the JSON text. Each field, in a fixed order, is a netstring over UTF-8 — its byte length in decimal, a
-/// colon, its bytes, a comma — or <c>-,</c> where its path meets null or a missing member; the mark is the first 16
-/// lowercase hexadecimal digits of the SHA-256 of the concatenation. An approval's fields: the name, the kind, its id,
-/// operation, <c>preview.summary</c>, then of <c>subject.input.args</c> (A) and <c>subject.input.follows</c> (F):
-/// A.channel, A.sender.external_id, A.sender.address, preview.contact.name, preview.contact.channel,
-/// preview.contact.value, A.thread.external_id, F.work_item, F.reference, F.because, A.message.subject, A.message.body,
-/// A.body, A.note, the number of doubts, and each doubt's source, by.type, by.id, role, code, note and line. A question's:
-/// the name, the kind, its id, question, the number of options, and each option's label and detail. Status and the
-/// moments are not in it: whether the item still waits is checked apart. An item whose field is neither text nor absent,
-/// or whose list is not a list of objects, has no mark, and so no deciding button.
+/// strings, never the JSON text. Each field, in a fixed order, is a netstring over UTF-8: its byte length in decimal, a
+/// colon, its bytes, a comma; or <c>-,</c> where its path meets null or a missing member. The mark is the first 16
+/// lowercase hexadecimal digits of the SHA-256 of the concatenation. An approval's fields: the name, the kind, its id, its
+/// <c>subject_hash</c> (the runtime's own hash of what is approved, so none of the subject's fields is listed here),
+/// operation, preview.summary, preview.contact.name, preview.contact.channel, preview.contact.value, the number of
+/// doubts, and each doubt's source, by.type, by.id, role, code, note and line. A question's: the name, the kind, its id,
+/// question, the number of options, and each option's label and detail. Status and the moments are not in it: whether
+/// the item still waits is checked apart. An approval with no subject_hash as text, an item whose field is neither text
+/// nor absent, or whose list is not a list of objects, has no mark, and so no deciding button.
 /// </remarks>
 internal static class ItemMark
 {
     public const string Name = "jason-mark-1";
 
+    /// <summary>
+    /// An approval's fields after its id. The subject itself is held by the runtime's own canonical hash of it, which cannot
+    /// drift from the operations' contracts as a list of the subject's fields would; a subject_hash that is not text gives no mark.
+    /// </summary>
     private static readonly string[][] ApprovalFields =
     [
+        ["subject_hash"],
         ["operation"],
         ["preview", "summary"],
-        ["subject", "input", "args", "channel"],
-        ["subject", "input", "args", "sender", "external_id"],
-        ["subject", "input", "args", "sender", "address"],
         ["preview", "contact", "name"],
         ["preview", "contact", "channel"],
         ["preview", "contact", "value"],
-        ["subject", "input", "args", "thread", "external_id"],
-        ["subject", "input", "follows", "work_item"],
-        ["subject", "input", "follows", "reference"],
-        ["subject", "input", "follows", "because"],
-        ["subject", "input", "args", "message", "subject"],
-        ["subject", "input", "args", "message", "body"],
-        ["subject", "input", "args", "body"],
-        ["subject", "input", "args", "note"],
     ];
 
     private static readonly string[][] DoubtFields = [["source"], ["by", "type"], ["by", "id"], ["role"], ["code"], ["note"], ["line"]];
@@ -70,7 +63,9 @@ internal static class ItemMark
         bool ok;
         if (approval)
         {
-            ok = TryAdd(fields, whole, ApprovalFields) && TryAddList(fields, Field(whole, ["preview", "doubts"]), DoubtFields);
+            ok = McpServer.Text(whole["subject_hash"]) is not null
+                && TryAdd(fields, whole, ApprovalFields)
+                && TryAddList(fields, Field(whole, ["preview", "doubts"]), DoubtFields);
         }
         else
         {
