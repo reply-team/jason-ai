@@ -1,0 +1,500 @@
+// How the decide strip decides: the one place a person's press becomes a deciding command. Nothing here is reached
+// from the tool the model calls but the reads that fix the blocks; the strip's Button handlers alone call
+// `pressApproval` and `pressDecision`.
+//
+// This file is the core and imports no engine and no drawing: it is handed the command runner and what the
+// environment says, so the rules are tested apart from any surface.
+
+import { isMark, markOf } from './decide-mark'
+
+/** What a command answered once it exited, any exit code. */
+export type RunResult = { readonly exitCode: number; readonly stdout: string; readonly stderr: string }
+/**
+ * Runs a Jason command by its argument vector, `argv[0]` always `jason`, never through a shell; the caller maps that
+ * word to the installation's own program. Rejects when the command cannot start or finish.
+ */
+export type Run = (argv: readonly string[]) => Promise<RunResult>
+
+/** The variables the rules read, and nothing else. */
+export type EnvName = 'USERNAME' | 'USER' | 'JASON_ATTEMPT_ID' | 'JASON_CONFINED' | 'JASON_CHAT_TURN'
+/** Reads one variable of the session's environment: undefined when it is unset. */
+export type ReadEnv = (name: EnvName) => Promise<string | undefined>
+/** What the environment says, read once. */
+export type Environment = { readonly [name in EnvName]?: string }
+
+/** Every variable the rules read. */
+export const envNames: readonly EnvName[] = ['USERNAME', 'USER', 'JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN']
+
+/** Reads the variables the rules take, through the reader the caller hands in. */
+export async function environmentOf(read: ReadEnv): Promise<Environment> {
+  const entries = await Promise.all(envNames.map(async name => [name, await read(name)] as const))
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined))
+}
+
+/** The operating system the session runs on, as the host names it. */
+export type Platform = 'windows' | 'macos' | 'linux' | 'wsl' | 'unknown'
+
+/** A JSON value as the CLI prints it. */
+export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json }
+/** An approval or a question as `jason approval get` or `jason decision get` prints it, whole. */
+export type Item = { readonly [key: string]: Json }
+
+// --- Who presses, and where ------------------------------------------------------------------------------------
+
+/** The longest account name the actor carries: the runtime's limit on an actor's id, as Jason Desktop holds it. */
+export const accountLimit = 100
+
+const nameCharacters = /^[\p{L}\p{N}._ -]+$/u
+
+/**
+ * Whether the system's account name can stand after `human:` exactly as the system gives it: the rule Jason Desktop
+ * names the person by (`usableAccount`). A name outside it is never changed to fit.
+ */
+export function usableAccount(account: unknown): account is string {
+  return typeof account === 'string' && account.length > 0 && account.length <= accountLimit
+    && account.trim() === account && nameCharacters.test(account)
+}
+
+/**
+ * The account the session runs as, `USERNAME` on Windows and `USER` elsewhere, or null when it cannot stand as an
+ * actor. A label, as every actor in Jason is: other code in the session can set the environment.
+ */
+export function accountOf(platform: Platform | undefined, env: Environment): string | null {
+  const name = platform === 'windows' ? env.USERNAME : env.USER
+  return usableAccount(name) ? name : null
+}
+
+/**
+ * Whether the session is one of Jason's own runs or a Desktop chat turn: there the plugin registers no tool and
+ * draws nothing, since the runtime refuses a person's verb from a run and a run is no place for a person's buttons.
+ */
+export const isLaunchedRun = (env: Environment): boolean =>
+  env.JASON_ATTEMPT_ID !== undefined || env.JASON_CONFINED !== undefined || env.JASON_CHAT_TURN !== undefined
+
+/** The surfaces deciding buttons are drawn on; every other surface gets a line saying to decide in words. */
+export const decidingSurfaces: readonly string[] = ['desktop', 'terminal']
+
+export const isDecidingSurface = (surface: string): boolean => decidingSurfaces.includes(surface)
+
+/** What a block says in place of its buttons on a surface that draws none. */
+export const IN_WORDS = 'Decide these in words in the conversation: no buttons are drawn here.'
+
+// --- The commands --------------------------------------------------------------------------------------------
+
+const approvalId = /^apr_[0-9A-Za-z]+$/
+const decisionId = /^dec_[0-9A-Za-z]+$/
+const workItemId = /^wi_[0-9A-Za-z]+$/
+
+export const isApprovalId = (id: unknown): id is string => typeof id === 'string' && approvalId.test(id)
+export const isDecisionId = (id: unknown): id is string => typeof id === 'string' && decisionId.test(id)
+
+const held = (pattern: RegExp, id: string): string => {
+  if (!pattern.test(id)) throw new Error(`Not an identifier this strip acts on: ${JSON.stringify(id)}`)
+  return id
+}
+
+/**
+ * The command Desktop's Approve or Reject stands for. Desktop sends no reason with Approve and only a reason the
+ * person typed with Reject; the strip has no field for one, so no `--reason` is ever sent.
+ */
+export function verdictArgv(id: string, verdict: 'approve' | 'reject', account: string): readonly string[] {
+  if (!usableAccount(account)) throw new Error('No usable account to decide as.')
+  return ['jason', 'approval', verdict, held(approvalId, id), '--actor', `human:${account}`]
+}
+
+/**
+ * The command Desktop's option button stands for: the option's label travels as the answer and as the option. The
+ * `=` form keeps a label that begins with a dash a value; the CLI reads no response files, so `@` is a letter too.
+ */
+export function answerArgv(id: string, label: string, account: string): readonly string[] {
+  if (!usableAccount(account)) throw new Error('No usable account to decide as.')
+  if (!decidableLabel(label)) throw new Error('An option with no label cannot be chosen by a button.')
+  return ['jason', 'decision', 'answer', held(decisionId, id), `--answer=${label}`, `--option=${label}`, '--actor', `human:${account}`]
+}
+
+/** An option a button can stand for: one with a label to send. One without is answered in words. */
+export const decidableLabel = (label: unknown): label is string => typeof label === 'string' && label.length > 0
+
+/** The verbs that decide: no argv the plugin runs outside a press begins with one of these. */
+export const isDecidingArgv = (argv: readonly string[]): boolean =>
+  argv[0] === 'jason' && ((argv[1] === 'approval' && (argv[2] === 'approve' || argv[2] === 'reject'))
+    || (argv[1] === 'decision' && argv[2] === 'answer'))
+
+// --- Reading what the CLI said ---------------------------------------------------------------------------------
+
+/** What one command answered: the item it printed, or the sentence of why not. */
+export type Said =
+  | { readonly ok: true; readonly item: Item }
+  | { readonly ok: false; readonly code: string | null; readonly sentence: string }
+
+const record = (value: unknown): { readonly [key: string]: Json } | null =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as { readonly [key: string]: Json }) : null
+const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+
+const parsed = (stdout: string): unknown => {
+  try {
+    return JSON.parse(stdout)
+  } catch {
+    return undefined
+  }
+}
+
+const firstLine = (value: string): string => (value.trim().split(/\r?\n/)[0] ?? '').slice(0, 300)
+
+/**
+ * The CLI prints the runtime's answer on stdout: the item on exit 0, `{"error":{"code","message"}}` on a refusal
+ * (exit 1) or when the runtime cannot be reached (exit 3); a usage error is a line on stderr (exit 2).
+ */
+export function saidBy(ran: RunResult): Said {
+  const body = parsed(ran.stdout)
+  if (ran.exitCode === 0) {
+    const item = record(body)
+    return item !== null && typeof item['id'] === 'string'
+      ? { ok: true, item }
+      : { ok: false, code: null, sentence: 'The command answered something that is not the item.' }
+  }
+  const error = record(record(body)?.['error'])
+  const message = text(error?.['message'])
+  if (error !== null && message !== null) return { ok: false, code: text(error['code']), sentence: message }
+  const line = firstLine(ran.stderr) || firstLine(ran.stdout)
+  return { ok: false, code: null, sentence: line || `The command ended with exit code ${ran.exitCode}.` }
+}
+
+async function said(run: Run, argv: readonly string[]): Promise<Said> {
+  try {
+    return saidBy(await run(argv))
+  } catch (error) {
+    return { ok: false, code: null, sentence: `The command did not finish: ${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+export const readApproval = (run: Run, id: string): Promise<Said> =>
+  said(run, ['jason', 'approval', 'get', held(approvalId, id)])
+export const readDecision = (run: Run, id: string): Promise<Said> =>
+  said(run, ['jason', 'decision', 'get', held(decisionId, id)])
+const readWorkItem = (run: Run, id: string): Promise<Said> => said(run, ['jason', 'workitem', 'get', held(workItemId, id)])
+
+/** A refusal as the strip shows it: the runtime's own sentence and its code, as they are. */
+export const refusalSentence = (said: Extract<Said, { ok: false }>): string =>
+  said.code === null ? said.sentence : `${said.sentence} (${said.code})`
+
+// --- What was drawn, and whether it still stands ---------------------------------------------------------------
+
+/** The same JSON value: objects by their members whatever the order of the keys, arrays by position. */
+export function sameDocument(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => sameDocument(x, b[i]))
+  }
+  const left = record(a)
+  const right = record(b)
+  if (!left || !right) return false
+  const keys = Object.keys(left)
+  return keys.length === Object.keys(right).length && keys.every(k => k in right && sameDocument(left[k], right[k]))
+}
+
+const pick = (item: Item, keys: readonly string[]): Record<string, Json> =>
+  Object.fromEntries(keys.map(key => [key, item[key] ?? null]))
+
+/** What a block of an approval stands on: everything of its whole read but when it was read and who decided it. */
+const approvalShown = ['id', 'operation', 'work_item_id', 'campaign_id', 'reason', 'subject_hash', 'subject', 'preview',
+  'plugin_id', 'campaign_name', 'contact_name', 'send_modes_unset'] as const
+/** What a block of a question stands on. */
+const decisionShown = ['id', 'work_item_id', 'campaign_id', 'question', 'options', 'references', 'thread',
+  'campaign_name', 'contact_name'] as const
+
+export const isWaiting = (item: Item): boolean => item['status'] === 'pending'
+
+/**
+ * Whether a fresh read still waits and holds what the block was fixed from at the strip's call. This is beside the
+ * mark, never instead of it: the mark holds the press to the card the person read, this to the block's own read.
+ */
+export const approvalAsDrawn = (drawn: Item, fresh: Item): boolean =>
+  isWaiting(fresh) && sameDocument(pick(drawn, approvalShown), pick(fresh, approvalShown))
+export const decisionAsDrawn = (drawn: Item, fresh: Item): boolean =>
+  isWaiting(fresh) && sameDocument(pick(drawn, decisionShown), pick(fresh, decisionShown))
+
+const SENDS = 'message.send'
+const REPLIES = 'conversation.reply'
+const isMessage = (operation: unknown): boolean => operation === SENDS || operation === REPLIES
+
+/**
+ * Whether the work item no longer holds what a message's approval was asked about: Desktop's check before it
+ * approves (`isStale`). The arguments the approval carries and those the item holds are compared whole, and the
+ * person by the item's contact.
+ */
+export function messageMoved(approval: Item, workItem: Item): boolean {
+  if (!isMessage(approval['operation'])) return false
+  const input = record(record(approval['subject'])?.['input'])
+  const asked = record(input?.['args'])
+  const holds = record(record(workItem['context'])?.['input'])
+  if (!sameDocument(asked ?? {}, holds ?? {})) return true
+  const contacts = input?.['contacts']
+  const contact = Array.isArray(contacts) ? text(record(contacts[0])?.['id']) : null
+  const now = workItem['contact_id']
+  return contact !== null && now !== undefined && now !== contact
+}
+
+/** Desktop's sentence for a message whose text moved since its approval was asked. */
+export const STALE_SENTENCE =
+  'The text of this message changed after this approval was asked, so Jason will ask again with the new text.'
+
+/** What a block says when the item no longer has the mark the card gave it: nothing is decided. */
+export const CHANGED_SENTENCE =
+  'This changed after the card showed it, so nothing was decided: ask for the card again and look at it as it stands now.'
+
+// --- The decided line ------------------------------------------------------------------------------------------
+
+const who = (actor: Json | undefined): string => text(record(actor ?? null)?.['id']) ?? 'someone'
+
+/** What a block says once the item no longer waits, from the runtime's own answer: who decided it, never "you". */
+export function decidedLine(item: Item): string {
+  const status = item['status']
+  if (status === 'approved') return `Approved by ${who(item['decided_by'])}`
+  if (status === 'rejected') return `Rejected by ${who(item['decided_by'])}`
+  if (status === 'answered') {
+    const chosen = text(item['chosen_option']) ?? text(item['answer']) ?? ''
+    return `Answered by ${who(item['answered_by'])}: ${chosen}`
+  }
+  return `No longer waiting: ${text(status) ?? 'its state is unknown'}.`
+}
+
+// --- The blocks, fixed at the call -----------------------------------------------------------------------------
+
+/** What the model passed for one item: its id and the mark the card gave it. */
+export type Asked = { readonly id: string; readonly mark: string | null }
+
+/** The most items one call of the strip reads: as many as the card lists at once. */
+export const askedLimit = 10
+
+/** The items of the tool's input, held to their shape: unknown members ignored, a repeated id kept once. */
+export function askedOf(input: unknown): readonly Asked[] {
+  const items = record(input)?.['items']
+  if (!Array.isArray(items)) return []
+  const seen = new Set<string>()
+  const asked: Asked[] = []
+  for (const entry of items) {
+    const id = text(record(entry)?.['id'])
+    if (id === null || seen.has(id)) continue
+    seen.add(id)
+    const mark = record(entry)?.['mark']
+    asked.push({ id, mark: isMark(mark) ? mark : null })
+    if (asked.length === askedLimit) break
+  }
+  return asked
+}
+
+const operations: Readonly<Record<string, string>> = {
+  'message.send': 'Message',
+  'conversation.reply': 'Reply',
+  'social_invitation.send': 'LinkedIn invite',
+  'campaign.activate': 'Start sequence',
+  'campaign.enroll': 'Add to sequence',
+  'enrollment.stop': 'Stop sequence',
+  'audience.search': 'Find people',
+}
+
+/** The one line that names an item: what and to whom, with the subject for a letter; a question's sentence. */
+export function nameLine(item: Item): string {
+  if (isDecisionId(item['id'])) return `Question: ${text(item['question']) ?? item['id']}`
+  const operation = text(item['operation']) ?? ''
+  const what = Object.hasOwn(operations, operation) ? operations[operation]! : operation
+  const preview = record(item['preview'])
+  const to = text(item['contact_name']) ?? text(record(preview?.['contact'])?.['value'])
+  const subject = text(record(record(record(record(item['subject'])?.['input'])?.['args'])?.['message'])?.['subject'])
+  return [to === null ? what : `${what} to ${to}`, subject].filter(part => part !== null && part !== '').join(' · ')
+}
+
+/** A block of the strip, fixed at its call: one that may draw buttons, or one that says why it draws none. */
+export type Block =
+  | { readonly kind: 'open'; readonly id: string; readonly mark: string; readonly line: string; readonly drawn: Item; readonly options: readonly (string | null)[] }
+  | { readonly kind: 'shut'; readonly id: string; readonly line: string; readonly note: string }
+
+const NOT_WHOLE = 'The card did not give this one a mark, so it has no button here: open it in the card first.'
+
+/**
+ * The block of one asked item, from one read made at the call. Only an item that waits, reads whole and still has
+ * the mark the card gave it opens; every other is shut with the reason, and nothing is decided either way.
+ */
+export async function blockOf(run: Run, asked: Asked): Promise<Block> {
+  const { id } = asked
+  if (!isApprovalId(id) && !isDecisionId(id)) {
+    return { kind: 'shut', id, line: JSON.stringify(id).slice(0, 80), note: 'Not an approval or a question this strip acts on.' }
+  }
+  const read = isApprovalId(id) ? await readApproval(run, id) : await readDecision(run, id)
+  if (!read.ok) return { kind: 'shut', id, line: id, note: `It could not be read: ${refusalSentence(read)}` }
+  const line = nameLine(read.item)
+  if (read.item['id'] !== id) return { kind: 'shut', id, line, note: 'The read answered another item.' }
+  if (!isWaiting(read.item)) return { kind: 'shut', id, line, note: decidedLine(read.item) }
+  if (asked.mark === null) return { kind: 'shut', id, line, note: NOT_WHOLE }
+  if ((await markOf(read.item)) !== asked.mark) return { kind: 'shut', id, line, note: CHANGED_SENTENCE }
+  const raw = read.item['options']
+  const options = isDecisionId(id) && Array.isArray(raw)
+    ? raw.map(option => { const label = record(option)?.['label']; return decidableLabel(label) ? label : null })
+    : []
+  if (isDecisionId(id) && !options.some(label => label !== null)) {
+    return { kind: 'shut', id, line, note: 'This question has no option to press: answer it in words.' }
+  }
+  return { kind: 'open', id, mark: asked.mark, line, drawn: read.item, options }
+}
+
+/** What stands in the way of every button of a call: no usable account, or no installation to run. */
+export type Gate = { readonly account: string | null; readonly installation: string | null }
+
+/**
+ * The tool's one answer to the model: where the person's buttons are, and nothing of any press. It never points at
+ * buttons that are not drawn.
+ */
+export function answerSentence(blocks: readonly Block[], gate: Gate): string {
+  const never = 'You decide none of them; read them again later to learn what was decided.'
+  const words = 'The person decides in words, as the approvals-and-questions skill says.'
+  if (gate.installation !== null) return `No buttons are drawn: ${gate.installation} ${words} ${never}`
+  if (gate.account === null) return `No buttons are drawn: this session's account name cannot stand as the person. ${words} ${never}`
+  const open = blocks.filter(block => block.kind === 'open').length
+  if (open === 0) return `None of these has a button: each was decided, changed since the card or not shown whole; call show_needs again for what waits. ${never}`
+  const rest = blocks.length - open
+  const shut = rest === 0 ? '' : ` ${rest} of them ha${rest === 1 ? 's' : 've'} none (decided, changed since the card or not shown whole).`
+  return `The person's buttons for ${open === 1 ? 'this item are' : `${open} items are`} under this call, in Claude Code's desktop app and terminal.${shut} ${never}`
+}
+
+// --- One press -------------------------------------------------------------------------------------------------
+
+/** How a press ended, as the block is drawn after it. */
+export type Outcome =
+  /** The item no longer waits: the line says who decided it, from the runtime's answer; the buttons go. */
+  | { readonly kind: 'decided'; readonly line: string; readonly note?: string }
+  /** The item is not what the card showed: nothing was decided, and the block's buttons go. */
+  | { readonly kind: 'changed'; readonly note: string }
+  /** Nothing was decided, and the item still waits as shown (or could not be read): the note says why. */
+  | { readonly kind: 'held'; readonly note: string }
+
+/** What a press answers: its outcome, or `busy` when another press of the item is under way or its block is done. */
+export type Pressed = Outcome | { readonly kind: 'busy' }
+
+/**
+ * The presses of the session: which items have a command in flight, whichever block the press came from, and how
+ * each block's last press of an item ended (`settled`, by the block's slot).
+ */
+export type Presses = {
+  readonly busy: { readonly [id: string]: true }
+  readonly settled: { readonly [slot: string]: Outcome }
+}
+
+export const noPresses: Presses = { busy: {}, settled: {} }
+
+/** The slot of one item in one block: the strip's call and the item. */
+export const slotOf = (call: string, id: string): string => `${call} ${id}`
+
+/** An outcome after which the block draws no buttons for the item. */
+export const isFinal = (outcome: Outcome | undefined): boolean => outcome?.kind === 'decided' || outcome?.kind === 'changed'
+
+/** Whether a press may start: no command of the item is in flight, and its block has not ended for it. */
+export const isFree = (presses: Presses, id: string, slot: string): boolean =>
+  presses.busy[id] !== true && !isFinal(presses.settled[slot])
+
+/** The item taken for one press, or the presses unchanged when it is not free. */
+export const claimed = (presses: Presses, id: string, slot: string): Presses =>
+  isFree(presses, id, slot) ? { ...presses, busy: { ...presses.busy, [id]: true } } : presses
+
+/** The press ended: the item is let go, and the outcome kept unless the block already ended for it. */
+export function settledWith(presses: Presses, id: string, slot: string, outcome: Outcome): Presses {
+  const { [id]: _done, ...busy } = presses.busy
+  const kept = isFinal(presses.settled[slot])
+  return { busy, settled: kept ? presses.settled : { ...presses.settled, [slot]: outcome } }
+}
+
+/**
+ * Where the strip keeps its presses: `change` applies a function to the stored value and resolves what it wrote, as
+ * `update($, atom, fn)` does (read, apply, write with `ifVersion`, again on a miss).
+ */
+export type Change = (fn: (presses: Presses) => Presses) => Promise<Presses>
+
+async function claim(change: Change, id: string, slot: string): Promise<boolean> {
+  let won = false
+  await change(presses => {
+    won = isFree(presses, id, slot)
+    return won ? claimed(presses, id, slot) : presses
+  })
+  return won
+}
+
+async function once(change: Change, id: string, slot: string, press: () => Promise<Outcome>): Promise<Pressed> {
+  if (!(await claim(change, id, slot))) return { kind: 'busy' }
+  let outcome: Outcome = { kind: 'held', note: 'The press did not finish, so nothing is known to be decided.' }
+  try {
+    outcome = await press()
+    return outcome
+  } finally {
+    await change(presses => settledWith(presses, id, slot, outcome))
+  }
+}
+
+const unread = (said: Extract<Said, { ok: false }>): Outcome =>
+  ({ kind: 'held', note: `It could not be read again, so nothing was decided: ${refusalSentence(said)}` })
+
+/**
+ * After a deciding command: the runtime's answer when it recorded the decision, else the refusal as it is, with a
+ * fresh read that shows who decided the item or that it still waits.
+ */
+async function after(decided: Said, reread: () => Promise<Said>): Promise<Outcome> {
+  if (decided.ok && !isWaiting(decided.item)) return { kind: 'decided', line: decidedLine(decided.item) }
+  const refusal = decided.ok ? 'The command answered, and the item still waits.' : `Refused: ${refusalSentence(decided)}`
+  const fresh = await reread()
+  if (!fresh.ok) return { kind: 'held', note: `${refusal} It could not be read again: ${refusalSentence(fresh)}` }
+  if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item), note: refusal }
+  return { kind: 'held', note: `${refusal} It still waits.` }
+}
+
+/** A press of one block: the block as fixed at the call, the call it belongs to and the account it decides as. */
+export type Press = { readonly call: string; readonly block: Extract<Block, { kind: 'open' }>; readonly account: string }
+
+/**
+ * One press of Approve or Reject: the approval is read again whole, and so is its work item for a message, and the
+ * deciding command runs only when it still waits, still has the card's mark and holds what the block was fixed
+ * from. One press per item at a time, and none once the block ended for it.
+ */
+export function pressApproval(run: Run, change: Change, { call, block, account }: Press, verdict: 'approve' | 'reject'): Promise<Pressed> {
+  const id = held(approvalId, block.id)
+  return once(change, id, slotOf(call, id), async () => {
+    const fresh = await readApproval(run, id)
+    if (!fresh.ok) return unread(fresh)
+    if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
+    if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item) }
+    if ((await markOf(fresh.item)) !== block.mark || !approvalAsDrawn(block.drawn, fresh.item)) {
+      return { kind: 'changed', note: CHANGED_SENTENCE }
+    }
+    if (isMessage(fresh.item['operation'])) {
+      const workItem = await readWorkItem(run, text(fresh.item['work_item_id']) ?? '')
+      if (!workItem.ok) {
+        return { kind: 'held', note: `The message could not be checked against its work item, so nothing was decided: ${refusalSentence(workItem)}` }
+      }
+      if (messageMoved(fresh.item, workItem.item)) return { kind: 'changed', note: STALE_SENTENCE }
+    }
+    const decided = await said(run, verdictArgv(id, verdict, account))
+    return after(decided, () => readApproval(run, id))
+  })
+}
+
+/**
+ * One press of an option: the question is read again, and the answer runs only when it still waits, still has the
+ * card's mark, holds what the block was fixed from, and the option at `index` is the one the button showed.
+ */
+export function pressDecision(run: Run, change: Change, { call, block, account }: Press, index: number): Promise<Pressed> {
+  const id = held(decisionId, block.id)
+  return once(change, id, slotOf(call, id), async () => {
+    const fresh = await readDecision(run, id)
+    if (!fresh.ok) return unread(fresh)
+    if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
+    if (!isWaiting(fresh.item)) return { kind: 'decided', line: decidedLine(fresh.item) }
+    if ((await markOf(fresh.item)) !== block.mark || !decisionAsDrawn(block.drawn, fresh.item)) {
+      return { kind: 'changed', note: CHANGED_SENTENCE }
+    }
+    const options = fresh.item['options']
+    const label = Array.isArray(options) ? record(options[index])?.['label'] : undefined
+    if (!decidableLabel(label) || label !== block.options[index]) {
+      return { kind: 'held', note: 'That option is not one this question offers, so nothing was decided.' }
+    }
+    const decided = await said(run, answerArgv(id, label, account))
+    return after(decided, () => readDecision(run, id))
+  })
+}
