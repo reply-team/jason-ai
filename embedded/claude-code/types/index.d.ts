@@ -80,7 +80,10 @@ export type JasonConnectFacts = {
   readonly absent: readonly JasonConnectChannel[]
   /** The channels whose accounts could not be read. */
   readonly unread: readonly JasonConnectChannel[]
+  /** The first connections made and not finished yet, at most twenty, each name cut to a hundred characters. */
   readonly pending: readonly JasonConnectPending[]
+  /** How many more there were than the ones kept. */
+  readonly pendingMore: number
 }
 
 /** One call of the strip: fixed when the model made it, its facts read again by Check again and after a press. */
@@ -93,6 +96,8 @@ export type JasonConnectCall = {
   readonly line: string | null
   /** The LinkedIn account's name field is open. */
   readonly naming: boolean
+  /** The session ran on the computer in front of the person at the call, as far as its facts could say. */
+  readonly here: boolean
 }
 // --- end of Connect strip ---
 
@@ -104,8 +109,10 @@ declare module 'claude-code' {
       decidePresses: Shaped<JasonPresses>
       /** One member per call of the connect strip, by the call's tool_use_id. */
       connectCalls: StateFamily<Shaped<JasonConnectCall | null>>
-      /** An act on the provider's accounts is under way: one at a time, whichever row it came from. */
-      connectBusy: Shaped<boolean>
+      /** The moment an act on the provider's accounts began, 0 for none: one at a time, whichever row it came from. */
+      connectBusy: Shaped<number>
+      /** The last sentence a press told the model, so a Check again that finds the same says nothing. */
+      connectTold: Shaped<string | null>
     }
   }
 }

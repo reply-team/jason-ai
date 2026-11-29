@@ -66,7 +66,10 @@ function setUp(on: On, setting: Setting = {}) {
   // Windows unless a test says otherwise: the installation's paths are Windows paths.
   on('session.info', () => ({ value: { platform: setting.platform ?? 'windows' } as never }))
   on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
+  let root: string | null = null
+  const cwds: (string | undefined)[] = []
   on('fs.read', (_, e) => {
+    if (e.path.replaceAll('\\', '/').endsWith('/installation.json')) root = e.path.slice(0, -'/installation.json'.length)
     const text = setting.installation === undefined ? INSTALLATION : setting.installation
     if (e.path.replaceAll('\\', '/').endsWith('/installation.json') && text !== null) return { value: text }
     return { deny: 'no such file' }
@@ -76,6 +79,7 @@ function setUp(on: On, setting: Setting = {}) {
   on('prompt.submit', (_, e, next) => { appended.push(e); return next(e) })
   on('process.run', (_, e) => {
     runs.push({ argv: [...e.argv], env: e.init?.env })
+    cwds.push(e.init?.cwd)
     const [program, noun, verb, id = ''] = e.argv
     if (program !== EXE) return { value: out('', 127) }
     const found = noun === 'approval' ? world.approvals[id] : noun === 'decision' ? world.decisions[id] : noun === 'workitem' ? world.workItems[id] : undefined
@@ -92,7 +96,7 @@ function setUp(on: On, setting: Setting = {}) {
   })
   const registered: unknown[] = []
   on('tool.register', (_, e) => { registered.push(e); return { value: { tool: `mcp__jason__${e.name}` } as never } })
-  return { world, runs, appended, rows: session.appended, registered }
+  return { world, runs, appended, rows: session.appended, registered, cwds, root: () => root }
 }
 
 const deciding = (runs: readonly Run[]) => runs.filter(r => ['approve', 'reject', 'answer'].includes(r.argv[2] ?? ''))
@@ -213,6 +217,17 @@ test('Approve decides that one item as the person, the block says who decided, a
   expect(appended).toEqual([])
   expect(rows()).toEqual([])
   expect(String((answered as { result?: unknown }).result)).not.toMatch(/Approved/)
+  await ui.unmount()
+})
+
+test('every command the strip starts runs in the plugin folder of its own, never the project the session stands in', async ($, on) => {
+  const { world, cwds, root } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(root()).not.toBeNull()
+  expect(cwds.length).toBeGreaterThan(2)
+  for (const cwd of cwds) expect(cwd).toBe(root())
   await ui.unmount()
 })
 

@@ -26,10 +26,10 @@ function needs(opened: Record<string, unknown> | null, over: Record<string, unkn
 const letter = (preview: Record<string, unknown>, over: Record<string, unknown> = {}) =>
     needs({
         kind: 'approval',
-        id: 'apr_1',
+        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
         operation: 'message.send',
         reason: 'approval_required',
-        campaign: { id: 'cmp_1', name: 'Autumn outreach' },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn outreach' },
         since: '2026-11-29T09:20:00Z',
         to: 'Ines Duarte',
         preview,
@@ -165,12 +165,51 @@ describe('an opened letter', () => {
     });
 });
 
+describe('the sentence under an opened item, by where the card stands', () => {
+    it('inline, points at the buttons right under the card', () => {
+        const opened = letter(emailPreview);
+        if (opened?.kind !== 'approval') throw new Error('no letter');
+        expect(openedLetter(opened, now, 'UTC', false).decide).toBe('Decide with the buttons right under this card.');
+    });
+
+    it("in the pane, points at the buttons under the card's row in the conversation", () => {
+        const opened = letter(emailPreview);
+        if (opened?.kind !== 'approval') throw new Error('no letter');
+        expect(openedLetter(opened, now, 'UTC', true).decide).toBe(
+            "Decide with the buttons under this card's row in the conversation.",
+        );
+    });
+
+    it('with no mark, says it is decided elsewhere in either place', () => {
+        const opened = letter(emailPreview, { whole: false, mark: null });
+        if (opened?.kind !== 'approval') throw new Error('no letter');
+        const elsewhere = 'The card does not show all of this one, so it is decided in Jason Desktop, or in words.';
+        expect(openedLetter(opened, now, 'UTC', false).decide).toBe(elsewhere);
+        expect(openedLetter(opened, now, 'UTC', true).decide).toBe(elsewhere);
+    });
+
+    it('holds for a question too', () => {
+        const opened = needs({
+            kind: 'question',
+            id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            question: 'Keep Friday?',
+            options: [{ label: 'Keep Friday', detail: null }],
+            mark: '5ab9ac37e9704973',
+        }).opened;
+        if (opened?.kind !== 'question') throw new Error('no question');
+        expect(openedQuestion(opened, now, false).decide).toBe('Decide with the buttons right under this card.');
+        expect(openedQuestion(opened, now, true).decide).toBe(
+            "Decide with the buttons under this card's row in the conversation.",
+        );
+    });
+});
+
 describe('an opened question', () => {
     it('says its sentence and each option with its detail', () => {
         const opened = needs({
             kind: 'question',
-            id: 'dec_1',
-            campaign: { id: 'cmp_1', name: 'Autumn outreach' },
+            id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn outreach' },
             since: '2026-11-29T08:00:00Z',
             to: 'Kai Lindt',
             question: 'Keep the follow-up for Friday?',
@@ -195,7 +234,12 @@ describe('an opened question', () => {
 describe('an item that no longer waits', () => {
     it('says what became of it and who settled it', () => {
         const facts = needs(null, {
-            settled: { kind: 'approval', id: 'apr_1', status: 'approved', by: { type: 'human', id: 'ada' } },
+            settled: {
+                kind: 'approval',
+                id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                status: 'approved',
+                by: { type: 'human', id: 'ada' },
+            },
         });
         expect(settledLine(facts)).toBe('This approval no longer waits: it was approved by ada.');
         expect(settledLine(needs(null))).toBeNull();

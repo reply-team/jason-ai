@@ -52,6 +52,10 @@ public class GuardRegistersNothingTests
 
         Assert.Null(machine.Harnesses);
         Assert.Null(machine.Programs);
+
+        // Nor Claude Code's program, which a deployment registers its plugin through: with it behind the guard a typed line
+        // would register the plugin in the Claude Code of whoever ran the suite.
+        Assert.Null(machine.ClaudeCode);
     }
 
     /// <summary>

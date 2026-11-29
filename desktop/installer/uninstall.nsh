@@ -260,7 +260,7 @@
 ; start runs it where its last run was for an older version. A run a person watches says so in a box, since a one-click
 ; installer shows no details; a silent run answers the box itself and shows nothing.
 !macro customInstall
-  DetailPrint "Setting this machine up for Jason: the jason command in the terminal and the skills of Claude Code and Codex where each is found."
+  DetailPrint "Setting this machine up for Jason: the jason command in the terminal, the skills of Claude Code and Codex where each is found, and Claude Code's plugin for Jason's cards where an installation is there."
   nsExec::Exec '"$INSTDIR\resources\bundle\jason.exe" install'
   Pop $R0
   ${if} $R0 S!= 0

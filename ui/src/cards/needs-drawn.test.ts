@@ -39,7 +39,7 @@ const read = JSON.parse(
         ),
         'utf8',
     ),
-) as { operation: string; preview: { highlights: Record<string, unknown> } };
+) as { operation: string; preview: Record<string, unknown> & { highlights: Record<string, unknown> } };
 
 const email: Record<string, unknown> = read.preview.highlights;
 
@@ -83,6 +83,28 @@ const changed: Readonly<Record<string, { value: unknown; shown?: string }>> = {
     '/args/body': { value: 'zz-reply-body', shown: 'zz-reply-body' },
 };
 
+/**
+ * The read's preview kept whole, as the server passes it (without the subject and the summary, which repeat the input),
+ * around these highlights.
+ */
+function previewOf(highlights: Record<string, unknown>): Record<string, unknown> {
+    const { subject: _subject, summary: _summary, ...kept } = read.preview;
+    void _subject;
+    void _summary;
+    // The runtime writes the preview's contact from the same reachable address the highlight holds, and the server gives
+    // no mark where the two differ (MarkLockTests): so a read the card may decide on holds them equal.
+    const contact = kept['contact'] as Record<string, unknown>;
+    return {
+        ...kept,
+        contact: {
+            ...contact,
+            value: highlights['/contacts/0/channels/0/value'],
+            channel: highlights['/args/channel'],
+        },
+        highlights,
+    };
+}
+
 function drawn(operation: string, highlights: Record<string, unknown>): string {
     const answer = readAnswer({
         card: 'needs',
@@ -92,11 +114,11 @@ function drawn(operation: string, highlights: Record<string, unknown>): string {
         rows: [],
         opened: {
             kind: 'approval',
-            id: 'apr_1',
+            id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
             operation,
             reason: 'approval_required',
             to: 'Someone',
-            preview: { highlights },
+            preview: previewOf(highlights),
             followed: null,
             whole: true,
             mark: '0123456789abcdef',

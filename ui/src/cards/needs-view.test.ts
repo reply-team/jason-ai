@@ -4,29 +4,35 @@ import { readAnswer } from './answer';
 import { pageView, type View } from './page';
 
 const rows = [
-    { kind: 'question', id: 'dec_1', title: 'Keep Friday?', to: null, campaign: { id: 'cmp_1', name: 'Autumn' } },
     {
-        kind: 'approval',
-        id: 'apr_1',
-        operation: 'message.send',
-        to: 'Ines Duarte',
-        campaign: { id: 'cmp_1', name: 'Autumn' },
+        kind: 'question',
+        id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+        title: 'Keep Friday?',
+        to: null,
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn' },
     },
     {
         kind: 'approval',
-        id: 'apr_2',
+        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
+        operation: 'message.send',
+        to: 'Ines Duarte',
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn' },
+    },
+    {
+        kind: 'approval',
+        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F02',
         operation: 'conversation.reply',
         to: 'Kai Lindt',
-        campaign: { id: 'cmp_1', name: 'Autumn' },
+        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn' },
     },
 ];
 
 const letter = {
     kind: 'approval',
-    id: 'apr_1',
+    id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
     operation: 'message.send',
     reason: 'approval_required',
-    campaign: { id: 'cmp_1', name: 'Autumn' },
+    campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn' },
     since: '2026-11-29T09:00:00Z',
     to: 'Ines Duarte',
     preview: {
@@ -93,9 +99,9 @@ describe('the Needs you card', () => {
 
     it('lists every other item as a row with Open, and never the opened one again', () => {
         const drawn = page(letter);
-        expect(drawn).toContain('data-args="[&quot;question&quot;,&quot;dec_1&quot;]"');
-        expect(drawn).toContain('data-args="[&quot;approval&quot;,&quot;apr_2&quot;]"');
-        expect(drawn).not.toContain('data-args="[&quot;approval&quot;,&quot;apr_1&quot;]"');
+        expect(drawn).toContain('data-args="[&quot;question&quot;,&quot;dec_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"');
+        expect(drawn).toContain('data-args="[&quot;approval&quot;,&quot;apr_01ARZ3NDEKTSV4RRFFQ69G5F02&quot;]"');
+        expect(drawn).not.toContain('data-args="[&quot;approval&quot;,&quot;apr_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"');
     });
 
     it('draws no button in the opened item: the person decides with the strip under the card', () => {
@@ -106,8 +112,8 @@ describe('the Needs you card', () => {
     it('opens a question with each option and its detail, read-only', () => {
         const drawn = page({
             kind: 'question',
-            id: 'dec_1',
-            campaign: { id: 'cmp_1', name: 'Autumn' },
+            id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn' },
             question: 'Keep Friday?',
             options: [{ label: 'Keep Friday', detail: 'It goes <i>Friday</i>.' }],
             mark: '5ab9ac37e9704973',
@@ -115,6 +121,12 @@ describe('the Needs you card', () => {
         expect(drawn).toContain('<b>Keep Friday</b>');
         expect(drawn).toContain('It goes &lt;i&gt;Friday&lt;/i&gt;.');
         expect(drawn).not.toContain('ui-opt');
+    });
+
+    it('in the pane points at the buttons under the card row, not under the card', () => {
+        const drawn = page(letter, { wide: true });
+        expect(drawn).toContain('Decide with the buttons under this card&#39;s row in the conversation.');
+        expect(drawn).not.toContain('right under this card');
     });
 
     it('says one that is not drawn whole is decided elsewhere', () => {
@@ -126,7 +138,7 @@ describe('the Needs you card', () => {
     it('in the pane lists every row it was given, inline ten at most', () => {
         const many = Array.from({ length: 14 }, (_, at) => ({
             kind: 'approval',
-            id: `apr_${at + 10}`,
+            id: `apr_01ARZ3NDEKTSV4RRFFQ69G5F${at + 10}`,
             operation: 'message.send',
             to: 'Someone',
         }));
@@ -201,15 +213,20 @@ describe('the Needs you card', () => {
         expect(drawn.split('class="needs-facts"')[1]).toMatch(/one|person/i);
     });
 
-    it('on a card asked for one agent, More asks for that agent', () => {
+    it('on a card asked for one agent, More asks for that agent by its id alone', () => {
         const many = Array.from({ length: 12 }, (_, at) => ({
             kind: 'approval',
-            id: `apr_${at + 10}`,
+            id: `apr_01ARZ3NDEKTSV4RRFFQ69G5F${at + 10}`,
             operation: 'message.send',
             to: 'Someone',
         }));
-        const drawn = page(null, {}, { rows: many, campaign: { id: 'cmp_1', name: 'Autumn', status: 'active' } });
-        expect(drawn).toContain('data-action="cards.more" data-args="[&quot;cmp_1&quot;,&quot;Autumn&quot;]"');
+        const drawn = page(
+            null,
+            {},
+            { rows: many, campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Autumn', status: 'active' } },
+        );
+        // The agent by its id alone: its name never travels with the press.
+        expect(drawn).toContain('data-action="cards.more" data-args="[&quot;cmp_01ARZ3NDEKTSV4RRFFQ69G5F01&quot;]"');
     });
 
     it('says why a LinkedIn message is a new letter, in Desktop words for its because', () => {
@@ -236,7 +253,12 @@ describe('the Needs you card', () => {
             null,
             {},
             {
-                settled: { kind: 'approval', id: 'apr_1', status: 'rejected', by: { type: 'human', id: 'ada' } },
+                settled: {
+                    kind: 'approval',
+                    id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                    status: 'rejected',
+                    by: { type: 'human', id: 'ada' },
+                },
             },
         );
         expect(drawn).toContain('This approval no longer waits: it was rejected by ada.');

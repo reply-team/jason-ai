@@ -20,6 +20,15 @@
     <EmbeddedResource Include="Cards/cards.html" LogicalName="Jason.Cli.Cards.cards.html" />
     <!-- The highlights the Needs you card draws, one list for the server and the page's tests. -->
     <EmbeddedResource Include="Cards/drawn-highlights.txt" LogicalName="Jason.Cli.Cards.drawn-highlights.txt" />
+    <!-- The journal kinds the Today card's recent activity asks for, held by the page's tests to Desktop's feed. -->
+    <EmbeddedResource Include="Cards/recent-kinds.txt" LogicalName="Jason.Cli.Cards.recent-kinds.txt" />
+  </ItemGroup>
+  <!-- Claude Code's plugin jason, the files of embedded/claude-code/ it needs at run time and never its tests, embedded so
+       a deployment writes them from the executable itself: nothing is fetched at a tag. Each is named by its path under
+       that folder, with forward slashes; a guard holds the set to the folder. -->
+  <ItemGroup>
+    <CardsPluginFile Include="$(MSBuildThisFileDirectory)../../../embedded/claude-code/**/*" Exclude="$(MSBuildThisFileDirectory)../../../embedded/claude-code/**/*.test.ts;$(MSBuildThisFileDirectory)../../../embedded/claude-code/**/*.test.tsx" />
+    <EmbeddedResource Include="@(CardsPluginFile)" LogicalName="Jason.Cli.CardsPlugin/$([System.String]::Copy('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))" />
   </ItemGroup>
   <!-- The plugins this repository ships, by their directories under plugins/, read from the tree at build time: a
        diagnostic bundle carries their ids by name and writes any other id as an alias. Read rather than typed, so the

@@ -24,4 +24,15 @@ public partial class InteractiveSkillTests
         Assert.Contains("the doubts the role that drafted it raises", flattened, StringComparison.Ordinal);
         Assert.Contains("the responder's judgement of a reply", flattened, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Without it the customising skill treats Claude Code's plugin jason as a package of the person's to change, and the
+    /// change is written over at the next deployment.
+    /// </summary>
+    [Fact]
+    public void The_customising_skill_says_the_folder_of_Claude_Codes_plugin_jason_is_Jasons()
+    {
+        var skill = Flattened("customising-jason");
+        Assert.Contains("Claude Code's plugin jason and its folder, `<data>/claude-code`, are Jason's:", skill, StringComparison.Ordinal);
+    }
 }

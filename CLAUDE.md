@@ -20,6 +20,8 @@ repository is for changing Jason.
   Windows installer, a disk image and an update archive for each Mac architecture, a deb and an AppImage for Linux on x64,
   the update feeds and the block maps; `desktop/README.md` says how it is built and tested, and `docs/desktop.md` is its
   page for a person.
+- `embedded/claude-code/` — Claude Code's plugin that Jason places itself: the registration of the cards' server and the
+  hooks module of the two strips, embedded into the executable; its `README.md` says how it is tested.
 - `get/` — the Cloudflare Worker that answers the short paths of `get.jasonharness.ai` (`/install`, `/desktop/*`,
   `/stats`); `get/README.md` says how it is tested and deployed.
 - `LICENSE` — MIT, for everything in the repository, the runtime included; every archive carries it as `LICENSE`, beside
@@ -204,12 +206,13 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   know, so no operation can stand behind it; `jason uninstall` takes this installation off the
   machine — a logon registration, an executable, a PATH entry, the files a deployment recorded — which
   the runtime neither performs nor is asked about; `jason install`, its other half, run by the jason the desktop
-  application carries, sets this machine up for it — the terminal command, the skills of Claude Code and Codex where each is found, an older
-  command-line install retired — and of the runtime asks only to drain and stop one running from the executable it
+  application carries, sets this machine up for it — the terminal command, the skills of Claude Code and Codex where each is found, Claude Code's
+  plugin for Jason's cards, an older command-line install retired — and of the runtime asks only to drain and stop one running from the executable it
   retires, and starts none; the `skills` and `update` nouns and the
   `jason ui install` and `jason plugin install` verbs change this installation's files — deploying skills,
-  replacing the executable and redeploying the recorded skills, placing the release's UI as the default
-  build, placing a plugin package the release publishes — rather than ask the runtime anything (each is the
+  replacing the executable and redeploying the recorded skills, registering Claude Code's plugin for Jason's cards
+  through Claude Code's own program, the one write Jason makes into a host's configuration and never by editing its
+  files, placing the release's UI as the default build, placing a plugin package the release publishes — rather than ask the runtime anything (each is the
   one such verb under a noun whose other verbs are operations, `plugin install` asks only the reload
   `plugin reload` asks and never starts a runtime, and the verb-map tests hold the `ui` group to its three
   operations, `install` and `open`, by what each verb sends, and the `plugin` group to its four and `install`);
@@ -242,7 +245,8 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   `doctor` exit 0 or 1 and **never 3** — `logs` never asks the runtime, and for the other two "I could
   not ask the runtime" is an answer rather than a reason there is none — and the body of `status`
   carries `ready` so an agent branches on the body, never on the code. `uninstall` removes skills only
-  by receipt and the rest of the installation by rule, and keeps the data directory unless
+  by receipt and the rest of the installation by rule, Claude Code's plugin only where its registration names this
+  installation, and keeps the data directory unless
   `--purge-data` says otherwise. `doctor` lists what it would write before it writes — `--dry-run`
   lists it and writes nothing — reaches no network and uploads nothing; only `--include-journal` adds
   what the journal entries say: campaign names and fields as they changed, project names as they changed, the folders a project link

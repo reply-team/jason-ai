@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { feedKinds } from '../console/feed';
 import { readAnswer, type TodayFacts, type WaitingRow } from './answer';
-import { headline, moreSentence, openSentence, sparkline, todayTiles, waitingRows } from './today-model';
+import { headline, moreSentence, openSentence, recentRows, sparkline, todayTiles, waitingRows } from './today-model';
 
 const days = (values: number[]) =>
     values.map((value, at) => ({ start: new Date(Date.UTC(2026, 10, 16 + at)).toISOString(), value }));
@@ -18,16 +21,17 @@ const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
     bounced: 1,
     waiting: [],
     waitingMore: 0,
+    recent: null,
     ...over,
 });
 
 const row = (over: Partial<WaitingRow>): WaitingRow => ({
     kind: 'approval',
-    id: 'apr_1',
+    id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
     title: null,
     operation: null,
     to: null,
-    campaign: { id: 'cmp_1', name: 'Fintech CFOs' },
+    campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Fintech CFOs' },
     since: '2026-11-29T09:00:00Z',
     ...over,
 });
@@ -174,9 +178,9 @@ describe('the rows waiting for a decision', () => {
     it('lists questions first, then approvals, each in the order given', () => {
         const rows = waitingRows(
             [
-                row({ id: 'apr_1', operation: 'message.send', to: 'Dana Ruiz' }),
+                row({ id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01', operation: 'message.send', to: 'Dana Ruiz' }),
                 row({ kind: 'question', id: 'q_1', title: 'Which offer goes to fintech accounts?', to: 'Kai Lee' }),
-                row({ id: 'apr_2', operation: 'conversation.reply', to: 'Omar Haddad' }),
+                row({ id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F02', operation: 'conversation.reply', to: 'Omar Haddad' }),
                 row({ kind: 'question', id: 'q_2', title: 'Pause the agent?', campaign: null, since: null }),
             ],
             0,
@@ -185,8 +189,8 @@ describe('the rows waiting for a decision', () => {
         expect(rows.shown.map((each) => [each.id, each.name, each.question, each.meta])).toEqual([
             ['q_1', 'Question', 'Which offer goes to fintech accounts?', ['Kai Lee', 'Fintech CFOs', '40 min']],
             ['q_2', 'Question', 'Pause the agent?', []],
-            ['apr_1', 'Message', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
-            ['apr_2', 'Reply', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
+            ['apr_01ARZ3NDEKTSV4RRFFQ69G5F01', 'Message', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
+            ['apr_01ARZ3NDEKTSV4RRFFQ69G5F02', 'Reply', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
         ]);
         expect(rows.rest).toBe(0);
     });
@@ -206,18 +210,19 @@ describe('the rows waiting for a decision', () => {
 
 describe('the sentences the page puts into the composer', () => {
     it('asks the agent to open one item in the Needs you card', () => {
-        expect(openSentence({ kind: 'question', id: 'dec_01' })).toBe(
-            'Show the question dec_01 in the Needs you card.',
+        expect(openSentence({ kind: 'question', id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01' })).toBe(
+            'Show the question dec_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
         );
-        expect(openSentence({ kind: 'approval', id: 'apr_01' })).toBe(
-            'Show the approval apr_01 in the Needs you card.',
+        expect(openSentence({ kind: 'approval', id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01' })).toBe(
+            'Show the approval apr_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
         );
     });
 
     it('asks for the Needs you card whole', () => {
         expect(moreSentence()).toBe('Show the Needs you card.');
-        expect(moreSentence({ id: 'cmp_1', name: 'Autumn' })).toBe(
-            'Show the Needs you card for the agent Autumn (cmp_1).',
+        // On a card of one agent, the agent by its id alone: its name never reaches the composer.
+        expect(moreSentence('cmp_01ARZ3NDEKTSV4RRFFQ69G5F01')).toBe(
+            'Show the Needs you card for the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01.',
         );
     });
 });
@@ -242,12 +247,17 @@ describe('the answer', () => {
                 rows: [
                     {
                         kind: 'question',
-                        id: 'dec_1',
+                        id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
                         title: 'Which offer?',
-                        campaign: { id: 'cmp_1', name: 'Q1' },
+                        campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Q1' },
                         since: '2026-11-29T09:00:00Z',
                     },
-                    { kind: 'approval', id: 'apr_1', operation: 'message.send', to: 'Ines Duarte' },
+                    {
+                        kind: 'approval',
+                        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        operation: 'message.send',
+                        to: 'Ines Duarte',
+                    },
                     { kind: 'nonsense', id: 'x' },
                 ],
                 not_shown: 3,
@@ -272,8 +282,8 @@ describe('the answer', () => {
             },
         });
         expect(answer?.card === 'today' ? answer.today.waiting.map((each) => each.id) : null).toEqual([
-            'dec_1',
-            'apr_1',
+            'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
+            'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
         ]);
         expect(answer?.card === 'today' ? answer.today.waiting[1] : null).toMatchObject({
             operation: 'message.send',
@@ -292,5 +302,88 @@ describe('the answer', () => {
         ).toMatchObject({ card: 'needs', error: { code: 'runtime_unreachable', message: 'Start it.' } });
         expect(readAnswer({ card: 'dashboard' })).toBeNull();
         expect(readAnswer('today')).toBeNull();
+    });
+});
+
+describe('the recent activity of the pane', () => {
+    const line = (over: Record<string, unknown>) => ({
+        id: 'jrn_1',
+        ts: '2026-11-29T09:00:00Z',
+        kind: 'approval_requested',
+        campaign_id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+        campaign_name: 'Autumn',
+        work_item_id: 'wi_1',
+        work_item_operation: null,
+        work_item_role: null,
+        actor: { type: 'runtime', id: null },
+        ...over,
+    });
+
+    it('words the lines the feed knows in Desktop words, six at most, newest first as given', () => {
+        const answer = readAnswer({
+            card: 'today',
+            recent: [
+                line({
+                    id: 'jrn_9',
+                    kind: 'workitem_succeeded',
+                    work_item_operation: 'message.send',
+                    actor: { type: 'role', id: 'writer' },
+                }),
+                line({ id: 'jrn_8', kind: 'some_kind_the_feed_does_not_know' }),
+                ...Array.from({ length: 8 }, (_, at) => line({ id: `jrn_${at}` })),
+            ],
+        });
+        if (answer?.card !== 'today') throw new Error('not today');
+        const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
+        expect(rows).toHaveLength(6);
+        expect(rows[0]).toEqual({
+            id: 'jrn_9',
+            words: 'A message was sent or scheduled',
+            campaign: 'Autumn',
+            age: '1 h',
+        });
+        expect(rows.map((row) => row.id)).not.toContain('jrn_8');
+        expect(rows[1]!.words).not.toBe('');
+    });
+
+    it('says no actor, as the Feed says none: a role shows only in the words of its own finished work', () => {
+        const answer = readAnswer({
+            card: 'today',
+            recent: [
+                line({ id: 'jrn_1', actor: { type: 'attempt', id: 'att_01ABC' }, actor_role: 'writer' }),
+                line({ id: 'jrn_2', actor: { type: 'human', id: null } }),
+                line({ id: 'jrn_3', actor: { type: 'system', id: null } }),
+                line({
+                    id: 'jrn_4',
+                    kind: 'workitem_succeeded',
+                    work_item_role: 'researcher',
+                    actor: { type: 'role', id: 'researcher' },
+                }),
+            ],
+        });
+        if (answer?.card !== 'today') throw new Error('not today');
+        const rows = recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'));
+        expect(rows.map((row) => Object.keys(row))).toEqual(Array(4).fill(['id', 'words', 'campaign', 'age']));
+        expect(rows[3]!.words).toBe('Research finished');
+    });
+
+    it('is none where the read failed', () => {
+        const answer = readAnswer({ card: 'today' });
+        if (answer?.card !== 'today') throw new Error('not today');
+        expect(answer.today.recent).toBeNull();
+        expect(recentRows(answer.today, 0)).toEqual([]);
+    });
+});
+
+describe('the kinds the server asks the journal for', () => {
+    it('are exactly the kinds the Desktop feed has words for, from the one shared file', () => {
+        const listed = readFileSync(
+            join(import.meta.dirname, '..', '..', '..', 'dotnet', 'src', 'Jason.Cli', 'Cards', 'recent-kinds.txt'),
+            'utf8',
+        )
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line !== '' && !line.startsWith('#'));
+        expect([...listed].sort()).toEqual([...feedKinds, 'workitem_succeeded'].sort());
     });
 });

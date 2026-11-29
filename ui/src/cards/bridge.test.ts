@@ -82,9 +82,11 @@ describe('the handshake', () => {
         expect(contexts).toEqual([{ theme: 'dark', availableDisplayModes: ['inline', 'fullscreen'] }]);
     });
 
-    it('offers no mode the host does not name', async () => {
-        const { bridge } = await started({}, { theme: 'light' });
-        expect(bridge.offers('fullscreen')).toBe(false);
+    it('follows the modes the host context names, and offers the pane where it names none', async () => {
+        const named = await started({}, { theme: 'light', availableDisplayModes: ['inline'] });
+        expect(named.bridge.offers('fullscreen')).toBe(false);
+        const unnamed = await started({}, { theme: 'light' });
+        expect(unnamed.bridge.offers('fullscreen')).toBe(true);
     });
 
     it('rejects when the host refuses it', async () => {
@@ -139,14 +141,14 @@ describe('what the host sends', () => {
         frame.say({
             jsonrpc: '2.0',
             method: 'ui/notifications/tool-input',
-            params: { arguments: { campaign: 'cmp_1' } },
+            params: { arguments: { campaign: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01' } },
         });
         frame.say({
             jsonrpc: '2.0',
             method: 'ui/notifications/tool-result',
             params: { content: [{ type: 'text', text: 'two wait' }], structuredContent: { card: 'today' } },
         });
-        expect(inputs).toEqual([{ campaign: 'cmp_1' }]);
+        expect(inputs).toEqual([{ campaign: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01' }]);
         expect(results).toEqual([
             { content: [{ type: 'text', text: 'two wait' }], structuredContent: { card: 'today' } },
         ]);

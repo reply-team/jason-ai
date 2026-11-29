@@ -8,9 +8,9 @@ const days = (values: number[]) =>
 const thirty = (each: (day: number) => number) => days(Array.from({ length: 30 }, (_, day) => each(day)));
 
 const facts = (over: Partial<AgentFacts> = {}): AgentFacts => ({
-    campaign: { id: 'cmp_1', name: 'Fintech CFOs', status: 'active' },
+    campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Fintech CFOs', status: 'active' },
     now: {
-        campaign_id: 'cmp_1',
+        campaign_id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
         people: 40,
         waiting: 2,
         failed: 1,
@@ -45,10 +45,14 @@ describe('the Agent report', () => {
         const report = agentReport(facts(), now);
         expect(report.pill).toEqual({ state: 'Active', tone: 'green' });
         expect(report.sentence).toBe('It is active.');
-        expect(agentReport(facts({ campaign: { id: 'cmp_1', name: 'X', status: 'draft' } }), now).sentence).toBe(
-            'It is a draft: none of its work starts until it is started.',
-        );
-        expect(agentReport(facts({ campaign: { id: 'cmp_1', name: 'X', status: 'odd' } }), now).pill).toEqual({
+        expect(
+            agentReport(facts({ campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'X', status: 'draft' } }), now)
+                .sentence,
+        ).toBe('It is a draft: none of its work starts until it is started.');
+        expect(
+            agentReport(facts({ campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'X', status: 'odd' } }), now)
+                .pill,
+        ).toEqual({
             state: 'odd',
             tone: 'gray',
         });
@@ -97,7 +101,10 @@ describe('the Agent report', () => {
     });
 
     it('draws a status named like an object member as the runtime gave it, gray', () => {
-        const report = agentReport(facts({ campaign: { id: 'cmp_1', name: 'X', status: 'constructor' } }), now);
+        const report = agentReport(
+            facts({ campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'X', status: 'constructor' } }),
+            now,
+        );
         expect(report.pill).toEqual({ state: 'constructor', tone: 'gray' });
     });
 
@@ -138,7 +145,7 @@ describe('the Agent report', () => {
                 waiting: [
                     {
                         kind: 'approval',
-                        id: 'apr_1',
+                        id: 'apr_01ARZ3NDEKTSV4RRFFQ69G5F01',
                         title: null,
                         operation: 'conversation.reply',
                         to: 'Ada',
@@ -147,7 +154,7 @@ describe('the Agent report', () => {
                     },
                     {
                         kind: 'question',
-                        id: 'dec_1',
+                        id: 'dec_01ARZ3NDEKTSV4RRFFQ69G5F01',
                         title: 'Keep Friday?',
                         operation: null,
                         to: null,
@@ -167,7 +174,9 @@ describe('the Agent report', () => {
     });
 
     it('asks the agent, on Review, to show what waits in this agent in the Needs you card', () => {
-        expect(reviewSentence('cmp_1')).toBe('Show what waits in the agent cmp_1 in the Needs you card.');
+        expect(reviewSentence('cmp_01ARZ3NDEKTSV4RRFFQ69G5F01')).toBe(
+            'Show what waits in the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5F01 in the Needs you card.',
+        );
     });
 });
 
@@ -177,7 +186,7 @@ describe('the agent answer', () => {
             card: 'agent',
             summary: 'Fintech CFOs is active.',
             as_of: '2026-11-29T09:40:00.000Z',
-            campaign: { id: 'cmp_1', name: 'Fintech CFOs', status: 'active' },
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Fintech CFOs', status: 'active' },
             send_modes: {
                 cold: { mode: 'every_message', source: 'default' },
                 warm: { mode: 'never', source: 'campaign' },
