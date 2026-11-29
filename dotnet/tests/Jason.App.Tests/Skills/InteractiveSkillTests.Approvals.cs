@@ -365,7 +365,8 @@ public partial class InteractiveSkillTests
     {
         var skill = Flattened("approvals-and-questions");
         Assert.Contains("Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it instead of the two lists:", skill, StringComparison.Ordinal);
-        Assert.Contains("Right after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the one item `show_needs` opened, its id with the mark its answer gives, one item per strip, and say one sentence;", skill, StringComparison.Ordinal);
+        Assert.Contains("Right after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the `decide` member of `show_needs`'s answer exactly as it is, `{\"items\":[{\"id\",\"mark\"}]}`, and only when it holds an item, and say one sentence;", skill, StringComparison.Ordinal);
+        Assert.Contains("It is empty when nothing is marked, and then no strip is called:", skill, StringComparison.Ordinal);
         Assert.Contains("The rows carry no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its Open.", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("each id with its mark", skill, StringComparison.Ordinal);
         Assert.Contains("\"Show the approval apr_… in the Needs you card.\"", skill, StringComparison.Ordinal);
