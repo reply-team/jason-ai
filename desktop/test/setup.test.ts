@@ -1293,6 +1293,7 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
     // record was) in place of those.
     const bea = 'bea@example.test';
     const beaNew = 'bea.new@example.test';
+    const beaCased = 'Bea@Example.test';
     const cy = 'cy@example.test';
     const dee = 'dee@example.test';
     const room: ReplyWorld = {
@@ -1390,6 +1391,11 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // A key of the same login pasted in a terminal, acting in another of its teams under the noted pin: not the noted
         // sign-in, from this desktop or one started again.
         ['the same login by a key of another of its teams, signed in in a terminal under the noted pin', { ...room, seats: { ...room.seats, [bea]: [5, 8] }, credentials: { web: { login: bea, key: 8 } } }, bea, none, null, [`${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`], { restart: true }],
+        // The same, noted under its address in another letter case, as Reply gave it before the person changed that at
+        // Reply: Reply, naming the key's seat under today's address, names the same login, as it reads an address in any
+        // letter case. The card, and after Keep it the note, take the address as Reply gives it; a change of its letter
+        // case at Reply after that, the same seat, is a rename, nothing said.
+        ['the same login by a key of another of its teams, signed in in a terminal, noted in another letter case', { ...room, seats: { ...room.seats, [bea]: [5, 8] }, credentials: { web: { login: bea, key: 8 } } }, { user: beaCased, id: '4205', record: { user: bea, id: '4205' } }, none, null, [`${bea} - [] unlisted left last ${beaCased} 5 pin 5`, `${bea} - [] unlisted left last ${beaCased} 5 pin 5`, `${bea} - [] unlisted left last ${beaCased} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${beaCased} 8 [56] same last ${beaCased} 8 pin 8 asks auth whoami`, `${beaCased} 8 [56] same last ${beaCased} 8 pin 8 asks -`, `noted ${beaCased} 4208 8 record ${bea} 4208`], { restart: true, then: (current) => ({ ...current, renamed: { [bea]: beaCased } }), note: true }],
         ['the same login, no longer in the noted team, by a browser', { ...room, seats: { ...room.seats, [bea]: [8] }, browser: bea }, bea, byBrowser, null, [`? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`]],
         // A key acts in its own team: another of its login's teams pinned in a terminal is not its team, and is put back.
         ['the same login by a key, another of its login’s teams pinned in a terminal', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: { login: bea, key: 5 } } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: { login: bea, key: 5 } } }), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`]],
