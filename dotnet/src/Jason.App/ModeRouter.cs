@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Jason.Cli;
+using Jason.Cli.Cards;
 using Jason.Cli.Link;
 using Jason.Contracts;
 using Jason.Contracts.Discovery;
@@ -19,6 +20,7 @@ public enum Mode
     PluginHost,
     ToastHost,
     HostHook,
+    McpServer,
     Link,
     Cli,
 }
@@ -42,6 +44,7 @@ public static class ModeRouter
             ["plugin-host", ..] => Mode.PluginHost,
             ["toast-host", ..] => Mode.ToastHost,
             ["host-hook", ..] => Mode.HostHook,
+            ["mcp-server", ..] => Mode.McpServer,
             [var first, ..] when first.StartsWith(LinkPrefix, StringComparison.OrdinalIgnoreCase) => Mode.Link,
             _ => Mode.Cli,
         };
@@ -54,6 +57,7 @@ public static class ModeRouter
         Mode.PluginHost => RunPluginHost(args, cancellationToken),
         Mode.ToastHost => RunToastHost(args, cancellationToken),
         Mode.HostHook => RunHostHook(args, cancellationToken),
+        Mode.McpServer => RunMcpServer(args, cancellationToken),
         Mode.Link => RunLink(args, cancellationToken),
         _ => RunCli(args, cancellationToken),
     };
@@ -176,6 +180,14 @@ public static class ModeRouter
 
     /// <summary>Where the hook reads its call: the process's standard input as bytes, never a console reader. A test swaps it.</summary>
     internal static Func<Stream> HostHookInput { get; set; } = Console.OpenStandardInput;
+
+    /// <summary>
+    /// The MCP server an agent host starts for Jason's cards: JSON-RPC on stdin and stdout, a client of the Runtime API as
+    /// a verb is. Its own mode, so it is never a verb and nothing it reads is parsed as one.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Task<int> RunMcpServer(string[] args, CancellationToken cancellationToken) =>
+        McpServer.RunAsync(args[1..], cancellationToken);
 
     /// <summary>
     /// A click on a <c>jason:</c> link: the shell starts this executable with the link as its one argument, and the CLI

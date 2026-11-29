@@ -23,6 +23,10 @@ public class ModeRouterTests
     // The agent host's hook is a mode of its own, chosen by its first word alone.
     [InlineData(new[] { "host-hook", "antigravity-cli", "e30" }, Mode.HostHook)]
     [InlineData(new[] { "host-hook" }, Mode.HostHook)]
+    // The cards' MCP server is a mode an agent host starts, chosen by its first word alone: never a verb.
+    [InlineData(new[] { "mcp-server" }, Mode.McpServer)]
+    [InlineData(new[] { "mcp-server", "--help" }, Mode.McpServer)]
+    [InlineData(new[] { "runtime", "mcp-server" }, Mode.Cli)]
     [InlineData(new[] { "runtime", "host-hook" }, Mode.Cli)]
     [InlineData(new[] { "runtime", "toast-host" }, Mode.Cli)]
     [InlineData(new[] { "runtime", "status" }, Mode.Cli)]
