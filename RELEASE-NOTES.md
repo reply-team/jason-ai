@@ -19,90 +19,71 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.51.1
+# Jason 0.52.0-rc.1
 
-Jason 0.51.1 is a small release. Where npm is on the computer, Jason Desktop now updates an older Reply CLI to the version
-Jason needs by itself when it starts, so an update of Jason need not leave the Reply plugin waiting for you to run npm. The
-handbook now lists what Jason asks of the network by itself.
+Jason 0.52.0 brings Jason's cards into Claude Code's desktop app: when you ask your agent what waits for you, how an
+agent is doing or how today went, it can answer with a card in the conversation instead of a list in text, and put your
+own decisions on buttons right under it. To draw them, this release registers a plugin in Claude Code, Claude Code's
+plugin `jason`, wherever Jason's skills go into Claude Code. This is a candidate: it is published as a pre-release for
+a look before 0.52.0.
 
-## What is new since 0.51.0
+## What is new since 0.51.1
 
-**The Reply CLI**
+**Jason's cards**
 
-- **Jason Desktop updates an older Reply CLI when it starts.** Where the Reply CLI installed on your computer is older than
-  Jason needs, the Reply plugin is unavailable and Connect asked you to update it. Jason Desktop now does that once by
-  itself, in the background of a start in Live, with the same npm line as the Update button. It runs nothing
-  where a plugin that runs the Reply CLI is loaded and valid, or where the runtime does not say. The Reply card says in one line what came of it. It tries once for each version Jason
-  comes to need; after that the button is yours. A missing Reply CLI is still installed only on your click, and
-  nothing of this happens in the Demo. `Update:CheckEnabled` set to `false`, in the settings file or in Jason Desktop's own
-  environment, turns it off.
-  [What it does and what turns it off](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
-- **The Reply card without npm says what to do.** Where neither the Reply CLI nor npm is found, the card says which program
-  to install, from where, and to open Jason again.
+- **Four cards in the conversation.** Today: what waits for your decision and the last 14 days of outreach across every
+  agent, by day. Agent report: one agent's status, where its people stand, its last 30 days and what waits in it. Needs
+  you: the approvals and questions waiting for you, with one opened whole, a letter with its sender, recipient, channel,
+  thread, subject, body and the reviewers' doubts, or a question with its options. Start: the agent's proposal for a
+  first campaign, which provider each channel sends through, the accounts Jason can send from, and what is on record.
+  Each card can move into the pane beside the chat for more room.
+- **Where they are drawn.** In the Code tab of the Claude desktop app. Claude Code in a terminal draws no card: the same
+  tools answer there in a sentence, and the agent goes on in text, as Jason's skills teach. No other agent host has
+  cards, and Jason Desktop's own chat keeps the cards it has.
+- **A card is not an act.** Nothing on a card approves, rejects, answers, starts or connects anything. Buttons that only
+  steer the conversation, Open, Review and Go, put a sentence into your message box for you to send.
+- **You decide under the card.** Right under the Needs you card, the decide strip shows Approve and Reject for the
+  letter or reply the card opened, or one button per option of a question. A press records your decision at once, under
+  your name, with no model in between, through the same commands a terminal runs. Reject asks a second time. The
+  strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
+- **Your first steps under the Start card.** The connect strip under it shows whether Reply is signed in and the state of
+  its accounts, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn and Check again.
+- **The skills use the cards** where the host draws them, and keep their text road everywhere else.
+  [What each card is, and what it never does](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 
-**The pages**
+**Claude Code's plugin `jason`**
 
-- **The handbook lists what Jason asks of the network by itself**: when, and what turns it off where something does. The
-  responsible-use page names the Reply CLI's update and an identifier that Jason Desktop's updater sends with each
-  check. Only the update above is new in what Jason does.
-  [The handbook](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/handbook.md).
-- **The README says first what Jason is and that it installs from a release,** with the walkthrough after Quick start,
-  answers to common questions, a [comparison page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/comparison.md)
-  and an `llms.txt` for assistants.
-- **The pages and the install script's help say that the Homebrew tap holds the cask alone,** and how an installation
-  that the older formula made moves to Jason Desktop.
+- **This release registers a plugin in Claude Code.** Where Jason's skills go into Claude Code's own folder,
+  `jason skills install`, `jason install` and the install scripts also place Claude Code's plugin `jason`: its folder
+  in Jason's data directory, `claude-code/`, and a registration for your account through Claude Code's own program, each
+  line printed before it runs. Jason edits no file of Claude Code's. It is a plugin of Claude Code's, not one of Jason's,
+  so `jason plugin list` never shows it, and `jason status` says where it stands in its `claude_code_plugin` check. A
+  Claude Code session started after the registration loads it.
+- **Taking it off.** `jason uninstall` takes it off where its registration names this installation. By hand:
+  `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`. One you
+  took off stays off: no update registers it again, and `jason skills install` does.
+  [Where it is placed, kept and taken off](https://github.com/reply-team/jason-ai/blob/v{{version}}/skills/runtime/operating-the-installation/SKILL.md).
 
-**Speed**
+## Upgrading from 0.51.1
 
-- **When Jason checks whether one letter held for later went or is overdue, it finds that letter by its own id,** instead
-  of reading through all the finished work of the installation.
-
-## Fixed since 0.51.0
-
-- **A click on Update now has the runtime read its plugins again.** The Reply plugin used to keep the CLI version it last
-  found, so the red line stayed after a successful update. Like any reload of plugins, this one also takes up what you
-  edited by hand since the last: routes, grants and packages.
-- **`jason status --human` names a failed check in its "To repair" block** even where the check has no command to run: the
-  line to read, in place of nothing.
-- **`jason runtime stop` says it holds until the next logon only where the logon starts this data directory.** With a
-  second data directory, the sentence was not true for the one you had stopped.
-
-## Upgrading from 0.51.0
-
-- **Updating from 0.51.0.** On macOS and Windows, Jason Desktop's update item takes this version, and so does
+- **Updating from 0.51.1.** On macOS and Windows, Jason Desktop's update item takes this version, and so does
   `jason update apply` in a terminal. On Linux, a deb takes it with the system's own updates, and an AppImage by its own
   update item or `jason update apply`. The first start of this version then sets Jason up again, as after any update.
-- **An older Reply CLI is updated at that start**, as said above, and the Reply card says what came of it. Without Jason
-  Desktop, or where npm could not, update it by hand with `npm install -g reply-cli`.
+- **The update registers Claude Code's plugin `jason` too.** The version you update from hands its skills step to the
+  new executable, which places the plugin once where it redeploys Jason's skills into Claude Code's own folder.
+- **A command-line install updated from before 0.52** gets the plugin from Jason Desktop's finishing step, or from a
+  typed `jason skills install`.
+- **Going back to a version before 0.52** with `jason update rollback` takes the plugin off first.
 - **This version does not migrate the database.**
 
 ## Known issues
 
-- A click on Update runs npm even where a plugin that runs the Reply CLI is loaded.
-- A quit or a switch of mode while Jason Desktop is updating the Reply CLI is not waited for: the Reply card then offers
-  Update. Where npm itself placed an older version, the card's line says the CLI was installed another way.
-- The daily ceiling of automatic sends still counts its day in UTC, while the daily limits of launches count your
-  installation's own day.
-- Your own Claude Code skills, hooks and MCP servers are not loaded in a chat that runs on a key set in Jason, nor in a
-  turn that runs in Ask first, Auto-edit or Plan only.
-- No screen lists the archived agents yet.
-- In a Codex chat in Full access none of Jason's own refusals apply, as in a terminal: the turn runs as Codex runs it.
-- An agent has one conversation: there is no second chat for the same agent yet.
-- On Windows, a `%NAME%` in the agent host's words may still be expanded by a Windows Terminal that is already
-  running, over its own environment.
-- On Windows, a dropped file's path whose name holds a single quote together with a `$` or a backtick, or a network
-  path whose name holds a single quote, is quoted as PowerShell reads it, and Git Bash reads it back wrong.
-- On GNOME, a link without the click's token does not bring a running Jason Desktop to the front. `jason ui open`, and on
-  Ubuntu 24.04 a notification's click, change the running window's page where it is; GNOME says Jason Desktop "is
-  ready", and a click on that brings it forward. On Hyprland the window keeps its place unless `misc:focus_on_activate`
-  is set.
-- On macOS, a click on Jason's notification opens nothing of Jason's; `jason ui open` opens Jason Desktop at what waits.
-- On Windows, with no Jason Desktop registered or its program gone, a click on Jason's notification opens nothing, and
-  nothing that stays on screen says why. `jason ui open` in a terminal refuses with `desktop_not_installed`.
-- On Linux, a click reaches Jason only while its notification waits. At most ten wait at once, a newer one ending the
-  oldest one's wait; the runtime ends every wait when it stops; and notify-send before 0.7.10, or gdbus where there is
-  no notify-send, shows a notification no click reaches.
-- Outside GNOME and KDE, a `jason ui open` that starts Jason Desktop ends after ten seconds, saying on stderr that it
-  handed the address on (`opener_timed_out`), and exits 0. The desktop opens all the same.
-- An AppImage in a folder whose path holds a space or a quote takes no links: `jason ui open` and a click refuse with
-  `desktop_links_elsewhere`.
+- Another plugin installed in the same Claude Code can hook the jason plugin's presses, its state and the programs it
+  runs.
+- Whoever can write the plugin's `installation.json`, in its folder in the data directory, chooses the program a press
+  starts.
+- The name a decision is recorded under is the session's account name, as the environment gives it.
+- The decide strip cannot know that Claude Code really drew the card, only that Jason's server served it.
+- An agent with a shell can still decide by the command line, as it always could; the skills tell it not to.
+- An item the Needs you card cannot draw whole, an operation that is not a letter or a format it has no drawing for, is
+  shown as what it is and decided in Jason Desktop or in words.
