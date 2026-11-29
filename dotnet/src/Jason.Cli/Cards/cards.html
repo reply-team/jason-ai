@@ -148,10 +148,10 @@
                       </tbody>
                   </table>`}
         ${t.notes.map(e=>o`<div class="card-line meta">${e}</div>`)}`:e.campaign===null?o`<div class="card-line meta">${t.line}</div>`:o`<div class="card-lab">Accounts</div>
-                  <div class="card-line meta">${t.line}</div>`}function Vn(e){let t=Dn(e);return o`<div class="card-lab">${v(`modes.settings.heading`)}</div>
-        ${t.length===0?o`<div class="card-line meta">${v(`modes.settings.unreadable`)}</div>`:o`<ul class="card-modes">
-                      ${t.map(e=>o`<li>${e.kind}: <b>${e.mode}</b></li>`)}
-                  </ul>`}`}function Hn(e){let t=yn(e);return t.through.length===0&&t.lines.length===0?null:o`<div class="card-lab">Sending</div>
+                  <div class="card-line meta">${t.line}</div>`}function Vn(e){let t=Dn(e);return t.length===0?null:o`<div class="card-lab">${v(`modes.settings.heading`)}</div>
+              <ul class="card-modes">
+                  ${t.map(e=>o`<li>${e.kind}: <b>${e.mode}</b></li>`)}
+              </ul>`}function Hn(e){let t=yn(e);return t.through.length===0&&t.lines.length===0?null:o`<div class="card-lab">Sending</div>
         ${t.through.map(e=>o`<div class="card-line">${e}</div>`)}
         ${t.lines.map(e=>o`<div class="card-line">${e.text}</div>
                     ${zn(e.problems)}`)}`}function Un(e,t){let n=vn(e);return o`${Ln(e)} ${Rn(e)} ${Bn(e)}
