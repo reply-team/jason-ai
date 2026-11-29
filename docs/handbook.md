@@ -199,7 +199,8 @@ that writes it; the CLI, a pure client of the runtime's loopback API; and the pl
 which a plugin's JavaScript runs, so that it never runs inside the long-lived runtime. What a person, an agent or a
 plugin author needs is here:
 [docs/philosophy.md](philosophy.md) for what Jason is and who it is for, [docs/INSTALL.md](INSTALL.md),
-[docs/plugins.md](plugins.md), [docs/ui.md](ui.md) for Jason Desktop's screens, the contracts under
+[docs/plugins.md](plugins.md), [docs/ui.md](ui.md) for Jason Desktop's screens, [docs/cards.md](cards.md) for Jason's
+cards in Claude Code's desktop app, the contracts under
 [docs/contracts/](contracts/README.md), and the skills under [`skills/`](../skills).
 
 ## Repository layout

@@ -66,11 +66,14 @@ what is still open, and both take `--campaign` and `--work-item` to narrow to on
 Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it
 instead of the two lists: it draws the Needs you card, every waiting item a row and at most one of them opened whole,
 the one whose id you give it, and that one rides whole in its answer for you to read as you read `approval get`. Right
-after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the one item `show_needs` opened, its id with
-the mark its answer gives, one item per strip, and say one sentence; do not list the rows again in text. The rows carry
-no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its Open. A row's Open puts "Show the approval
-apr_… in the Needs you card." (or the question) into the person's composer; when they send it, call `show_needs` with
-that item's id, and `decide` after it again. The card is not an act, and the strip does not decide either: its buttons
+after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the `decide` member of `show_needs`'s answer
+exactly as it is, `{"items":[{"id","mark"}]}`, and only when it holds an item, and say one sentence; do not list the
+rows again in text. That member holds the one item the card opened, where the card drew it whole. It is empty when
+nothing is marked, and then no strip is called: an opened item the card does not draw whole is decided in Jason Desktop
+or in words. The rows carry no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its
+Open. A row's Open puts "Show the approval apr_… in the Needs you card." (or the question) into the person's composer;
+when they send it, call `show_needs` with that item's id, and `decide` after it again where its `decide` member holds
+the item. The card is not an act, and the strip does not decide either: its buttons
 are the person's, and a press records their decision under their name at once, with no model in between. So never say
 that the card or the strip approved, rejected or answered anything, never call `decide` as a way of deciding, and never
 record a second time what a press recorded: read the item again instead. A person who tells you their decision in words

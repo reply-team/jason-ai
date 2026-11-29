@@ -83,6 +83,9 @@ without `--roles-only` registered it, then delete the folder.
 - Test everything: `dotnet test --solution dotnet/Jason.slnx`
 - Test one project: `dotnet test --project dotnet/tests/Jason.Runtime.Tests`
 - Test one method or class: append `-- --filter-method "*MethodName"` or `-- --filter-class "Namespace.ClassName"`
+- `Jason.Runtime.Tests`, `Jason.Cli.Tests` and `Jason.App.Tests` take every folder that holds a `claude` program off the
+  tests' PATH before any test runs, so a program that shares such a folder, npm's global folder for example, leaves the
+  tests' PATH too, and a test that relies on it fails locally.
 - Start a long pass (the whole suite, the install-script classes) from a terminal you keep open, or as a background task
   of that terminal, never through a hidden window or a detached launcher: started that way, whole passes have failed the
   install-script tests whose PowerShell 7 children hang for their full two-minute bound and print nothing, and the same
