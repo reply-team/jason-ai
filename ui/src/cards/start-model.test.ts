@@ -136,6 +136,25 @@ describe('the words of the Start card', () => {
         ).toBe('Its state: unavailable.');
     });
 
+    it('says there are more accounts than it lists where the provider holds more, as Desktop counts with a plus', () => {
+        const start = startOf({
+            campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+            sending: [sendingEmail()],
+            accounts: [
+                {
+                    channel: 'email',
+                    state: 'listed',
+                    items: [{ name: 'Box', address: 'box@example.test', status: 'active', vendor_status: null }],
+                    has_more: true,
+                    said: null,
+                },
+            ],
+        });
+        expect(accountsPart(start)![0]!.note).toBe(
+            '1+ accounts: the provider holds more accounts than the card lists.',
+        );
+    });
+
     it("the accounts: Jason's four status words, active alone in the ready tone, the provider's word beside", () => {
         const start = startOf({
             campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },

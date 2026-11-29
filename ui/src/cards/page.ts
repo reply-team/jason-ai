@@ -206,8 +206,11 @@ function accountsView(part: AccountsPart): Html {
                         )}
                     </tbody>
                 </table>`;
+    // Where the provider holds more than the card read, its note stands under the rows it did list.
+    const more =
+        part.rows.length > 0 && part.note !== null ? html`<div class="card-line meta">${part.note}</div>` : null;
     return html`<div class="card-lab">${part.heading}</div>
-        ${body}`;
+        ${body} ${more}`;
 }
 
 function start(facts: StartFacts, view: View): Html {

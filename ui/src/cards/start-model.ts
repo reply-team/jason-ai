@@ -160,7 +160,13 @@ export function accountsPart(facts: StartFacts): AccountsPart[] | null {
             ready: isReady(item.status ?? '', senderReadyStatus),
             vendor: item.vendorStatus === null ? null : `At ${provider}: ${item.vendorStatus}`,
         }));
-        return { channel: each.channel, heading, rows, note: rows.length === 0 ? accountsWord(0) : null, said: null };
+        // Where the provider holds more than the pages read, the count takes a plus, as Desktop writes a count it read in part.
+        const note = each.hasMore
+            ? `${rows.length}+ accounts: the provider holds more accounts than the card lists.`
+            : rows.length === 0
+              ? accountsWord(0)
+              : null;
+        return { channel: each.channel, heading, rows, note, said: null };
     });
 }
 

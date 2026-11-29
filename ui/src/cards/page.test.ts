@@ -138,6 +138,26 @@ describe('the page', () => {
         expect(view({ answer: today({ recent }), wide: false })).not.toContain('Recent activity');
     });
 
+    it('says under the accounts it lists that the provider holds more', () => {
+        const drawn = view({
+            answer: readAnswer({
+                card: 'start',
+                summary: 'Start.',
+                campaign: { id: 'cmp_1', name: 'Spring', status: 'draft', said: null },
+                accounts: [
+                    {
+                        channel: 'email',
+                        state: 'listed',
+                        items: [{ name: 'Box', address: 'box@example.test', status: 'active', vendor_status: null }],
+                        has_more: true,
+                        said: null,
+                    },
+                ],
+            }),
+        });
+        expect(drawn).toContain('1+ accounts: the provider holds more accounts than the card lists.');
+    });
+
     it('reads until the result comes', () => {
         expect(view({ answer: null })).toContain('Reading...');
     });
