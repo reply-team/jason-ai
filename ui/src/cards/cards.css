@@ -83,3 +83,15 @@ body {
 .jc-console .jcards-card .card-open {
     margin-left: auto;
 }
+
+/* The Agent report: the status card's counts, each of the last 30 days with its sparkline under the word. */
+.jc-console .jcards-month .card-count {
+    position: relative;
+}
+.jc-console .jcards-month .jcards-spark {
+    display: block;
+    margin-top: 4px;
+}
+.jc-console .jcards-lines {
+    margin: 6px 0 2px;
+}
