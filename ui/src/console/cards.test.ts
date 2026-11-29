@@ -994,7 +994,7 @@ describe('the chat’s instructions', () => {
         for (const key of reservedCustomKeys) expect(rule).toContain(`custom:${key}`);
     });
 
-    it('teaches the accounts card’s two forms and when each fits, that a card with no list shows only the conversation’s own, its list’s bounds, a name the first paragraph does not list as the person gave it, and that a fact about an account in the AI’s own words is Jason’s, a channel’s sends asked for that channel, a sender list’s account said only as its own route names it, and a route that names no profile as the Reply CLI’s current one, never the Reply CLI’s', () => {
+    it('teaches the accounts card’s two forms and when each fits, that a card with no list shows only the conversation’s own, its list’s bounds, a name the first paragraph does not list as the person gave it, and that a fact about an account in the AI’s own words is Jason’s, a channel’s sends asked for that channel, a sender list’s account said only as its own route names it and nothing of the sends said from it, a route that names no profile as the Reply CLI’s current one, and a route that names a team as sending in a team of its own, never the Reply CLI’s', () => {
         const rule = instructions.split('\n').find((line) => line.startsWith('15. ')) ?? '';
         expect(rule).toContain(
             '{"kind":"accounts"} shows only the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
@@ -1023,20 +1023,23 @@ describe('the chat’s instructions', () => {
             "`jason route resolve` with `--operation message.send` and `--channel email` or `--channel linkedin` the account that channel's sends go through",
         );
         expect(rule).toContain(
-            "an answer asked with no channel is no channel's, never where email or LinkedIn messages go from, and one from a global route holds for that channel alone",
+            "an answer asked with no channel is no channel's and never says where messages go from, and one from a global route holds for that channel alone",
         );
         expect(rule).not.toContain("which account a campaign's sends go through");
         // A sender list is routed by sender.list, which may name another account than the sends: the account it came
         // from is said only as that route names it, which the list itself does not print; where both routes name the
-        // same account, as one global default does, saying so is true.
+        // same account, as one global default does, saying so is true. What the list or that route answers is the
+        // list's alone: never which accounts the sends use, that one is unused, or what can go out.
         expect(rule).toContain(
-            "`jason sender list` the mailboxes and LinkedIn accounts Jason lists for the campaign, by a route of its own that may name another account, so say which account a list came from only as `jason route resolve` with `--operation sender.list` and the list's `--channel`, if any, names it.",
+            "`jason sender list` the mailboxes and LinkedIn accounts Jason lists for the campaign, by a route of its own that may name another account: say which account a list came from only as `jason route resolve` with `--operation sender.list` and the list's `--channel`, if any, names it, and never from the list or that route which accounts the sends use, that one is unused, or what can go out.",
         );
         expect(rule).not.toContain('never say a list comes from');
         // A route whose binding names no profile (`"binding": null`, `Binding: -`) follows the Reply CLI's current
-        // profile, which no jason answer names: never guessed, never asked of reply.
+        // profile, which no jason answer names: never guessed, never asked of reply. One whose binding names a team
+        // (`{"profile":"…","team_id":"…"}`) sends in that team, not the account's bound one, which the first paragraph
+        // names: the AI says so, and gives neither the account's team nor a team's number for those sends.
         expect(rule).toContain(
-            "Where an answer's binding names no profile, its route follows the Reply CLI's current profile, which an accounts card with no list names for the sends that follow it: never guess it or run `reply` for it.",
+            "Where an answer's binding names no profile, its route follows the Reply CLI's current profile, which an accounts card with no list names for sends that follow it: never guess it or run `reply` for it; where the binding names a team, its route sends in a Reply team of its own, not in the account's: say so, never the account's team or a number.",
         );
         expect(instructions).not.toMatch(/reply auth status|reply account list/);
     });
