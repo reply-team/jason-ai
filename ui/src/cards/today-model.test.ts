@@ -80,6 +80,17 @@ describe('the tiles of Today', () => {
         expect(todayTiles(rated, false)[2]!.sub).toBe('50.2% reply rate');
     });
 
+    it('keeps the trend of a count the server sends as null, as the Dashboard tile carries it', () => {
+        const answer = readAnswer({
+            card: 'today',
+            meetings_booked: { total: null, trend: { last_24h: 1, prior_24h: 0 } },
+        });
+        if (answer?.card !== 'today') throw new Error('not today');
+        expect(answer.today.meetingsBooked).toEqual({ total: null, trend: { last24h: 1, prior24h: 0 } });
+        const tile = todayTiles(answer.today, true).find((each) => each.label === 'Meetings booked');
+        expect(tile).toMatchObject({ value: null, trend: { text: '+1', tone: 'up' } });
+    });
+
     it('draws a dash for Interested and Meetings booked where the server sends no count', () => {
         const tiles = todayTiles(facts({ interested: null, meetingsBooked: null }), true);
         expect(tiles.map((tile) => [tile.label, tile.value, tile.trend ?? null])).toContainEqual([

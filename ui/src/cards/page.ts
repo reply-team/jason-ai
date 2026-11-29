@@ -8,6 +8,9 @@ import { asOf } from '../console/card-model';
 import { html, type Html } from '../console/html';
 import { t } from '../platform/i18n';
 import type { Answer, CardName, Refusal, TodayFacts } from './answer';
+import { needsHead } from './needs-model';
+import { needsView } from './needs-view';
+import { rowsView } from './rows-view';
 import { headline, sparkline, todayTiles, waitingRows, type TodayTile } from './today-model';
 
 /** What the page draws from: the answer once it came, or what stands in for it, and where it is drawn. */
@@ -77,31 +80,11 @@ function tileView(tile: TodayTile): Html {
 }
 
 function waiting(facts: TodayFacts, now: number, canSend: boolean): Html | null {
-    const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now);
-    if (shown.length === 0 && rest === 0) return null;
-    return html`<div class="card-lab">Waiting for your decision</div>
-        <ul class="card-rows card-needs" aria-label="Waiting for your decision">
-            ${shown.map(
-                (row) =>
-                    html`<li class="card-item" data-id="${row.id}">
-                        <span class="card-name">${row.name}</span>
-                        ${row.question === null ? null : html`<span class="card-question">${row.question}</span>`}
-                        ${row.meta.length === 0 ? null : html`<span class="meta card-meta">${row.meta.join(' · ')}</span>`}
-                        ${
-                            canSend
-                                ? html`<button
-                                      class="btn sm card-open"
-                                      type="button"
-                                      ${act('cards.open', row.kind, row.id)}
-                                  >
-                                      Open
-                                  </button>`
-                                : null
-                        }
-                    </li>`,
-            )}
-        </ul>
-        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
+    const rows = rowsView(waitingRows(facts.waiting, facts.waitingMore, now), canSend);
+    return rows === null
+        ? null
+        : html`<div class="card-lab">Waiting for your decision</div>
+              ${rows}`;
 }
 
 function today(facts: TodayFacts, view: View): Html {
@@ -121,14 +104,16 @@ export const refusalView = (said: Refusal): Html =>
 
 function body(answer: Answer, view: View): Html {
     if (answer.error !== null) return refusalView(answer.error);
+    if (answer.card === 'today') return today(answer.today, view);
+    if (answer.card === 'needs') return needsView(answer.needs, view);
     // The other cards are drawn by the units that build them; until then each shows its answer's summary.
-    return answer.card === 'today' ? today(answer.today, view) : html`<p class="jcards-lead">${answer.summary}</p>`;
+    return html`<p class="jcards-lead">${answer.summary}</p>`;
 }
 
 /** The whole page: the card's frame, with Jason's mark, its header, "As of" and "Expand", and its body. */
 export function pageView(view: View): Html {
     const { answer, failure } = view;
-    const head = answer === null ? 'Jason' : heads[answer.card];
+    const head = answer === null ? 'Jason' : answer.card === 'needs' ? needsHead(answer.needs) : heads[answer.card];
     const at = answer?.asOf ? Date.parse(answer.asOf) : Number.NaN;
     const expand =
         // Only a card with facts to spread out moves into the pane; a refusal or a read under way stays where it is.

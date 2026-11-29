@@ -33,10 +33,10 @@ export function todayTiles(facts: TodayFacts, wide: boolean): TodayTile[] {
             ? { contacted: contacted.total, replied: replied.total, bounced: facts.bounced ?? 0 }
             : null;
     const categories = [
-        ...(facts.interested === null
+        ...(facts.interested?.total == null
             ? []
             : [{ category: interestedWord, replies: 0, threads: facts.interested.total }]),
-        ...(facts.meetingsBooked === null
+        ...(facts.meetingsBooked?.total == null
             ? []
             : [{ category: meetingBookedWord, replies: 0, threads: facts.meetingsBooked.total }]),
     ];
@@ -133,6 +133,7 @@ export function waitingRows(
     rows: readonly WaitingRow[],
     unlisted: number,
     now: number,
+    all = false,
 ): { shown: WaitingLine[]; rest: number } {
     const ordered = [
         ...rows.filter((row) => row.kind === 'question'),
@@ -156,7 +157,8 @@ export function waitingRows(
                   meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
               },
     );
-    const { shown, rest } = capped(lines);
+    // In the pane every row given is listed; inline, ten at most, as Desktop's cards list them.
+    const { shown, rest } = all ? { shown: lines, rest: 0 } : capped(lines);
     return { shown, rest: rest + unlisted };
 }
 

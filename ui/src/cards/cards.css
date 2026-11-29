@@ -83,3 +83,43 @@ body {
 .jc-console .jcards-card .card-open {
     margin-left: auto;
 }
+
+/* Needs you: the one item opened whole, in the look of Desktop's waiting cards, its letter unclamped. */
+.jc-console .jcards-item {
+    margin: 10px 0 0;
+}
+.jc-console .jcards-letter {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    background: var(--panel-2);
+}
+.jc-console .jcards-line b {
+    font-weight: 500;
+    color: var(--ink);
+}
+.jc-console .jcards-letter .ask-s {
+    margin-top: 8px;
+}
+.jc-console .jcards-body {
+    margin-top: 6px;
+    font-size: 13.5px;
+    line-height: 1.55;
+}
+.jc-console .jcards-options {
+    margin: 8px 0 0;
+    padding-left: 18px;
+}
+.jc-console .jcards-options li {
+    margin: 3px 0;
+}
+.jc-console .jcards-options .meta {
+    margin-left: 6px;
+}
+.jc-console .jcards-decide {
+    margin-top: 10px;
+}
+.jc-console .jcards-card > .card-rows {
+    margin-top: 10px;
+}
