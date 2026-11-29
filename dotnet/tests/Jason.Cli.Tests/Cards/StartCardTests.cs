@@ -325,6 +325,7 @@ internal sealed class StartRuntime : IDisposable
         ["route.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("route.list", "card-accounts-reply")),
         ["route.resolve"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("route.resolve", "card-plan-email")),
         ["sender.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("sender.list", "card-accounts-reply")),
+        ["system.info"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("system.info", "without-ui")),
     };
 
     public StartRuntime()
