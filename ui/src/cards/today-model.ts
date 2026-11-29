@@ -226,14 +226,9 @@ export function recentRows(facts: TodayFacts, now: number): RecentRow[] {
             new Map([[line.campaign_id, line.campaign_name ?? line.campaign_id]]),
             now,
         );
-        if (row !== null)
-            found.push({
-                id: row.id,
-                words: row.words,
-                campaign: row.campaign,
-                age: row.age,
-                who: toActivity(entry, now).who,
-            });
+        // A person who acted is named in Desktop's word for one: the card is never given their name.
+        const who = line.actor.type === 'human' ? t('modes.doubts.who.person') : toActivity(entry, now).who;
+        if (row !== null) found.push({ id: row.id, words: row.words, campaign: row.campaign, age: row.age, who });
     }
     return found;
 }

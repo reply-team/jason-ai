@@ -330,6 +330,23 @@ public sealed class McpServerTests
         Assert.DoesNotContain("\"new\"", card["recent"]!.ToJsonString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A person's own name never reaches the card: a human actor of a journal line goes with its type alone. Only the ids
+    /// the runtime names itself (a role's, an attempt's, a plugin's) are carried.
+    /// </summary>
+    [Fact]
+    public async Task Show_today_carries_no_human_actor_s_id()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+
+        var actors = card["recent"]!.AsArray().Select(line => line!["actor"]!).ToList();
+        Assert.Contains(actors, actor => actor["type"]!.GetValue<string>() == "human");
+        Assert.All(actors.Where(actor => actor["type"]!.GetValue<string>() is not ("role" or "attempt" or "plugin")), actor => Assert.Null(actor["id"]));
+        Assert.DoesNotContain("\"ada\"", card.ToJsonString(), StringComparison.Ordinal);
+    }
+
     /// <summary>A read the runtime refuses leaves its number unknown, null, rather than failing the card.</summary>
     [Fact]
     public async Task Show_today_with_a_read_refused_leaves_that_number_null()

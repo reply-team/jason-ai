@@ -335,6 +335,12 @@ describe('the recent activity of the pane', () => {
         expect(rows[1]!.words).not.toBe('');
     });
 
+    it('names a person who acted with Desktop words for a person, never a name', () => {
+        const answer = readAnswer({ card: 'today', recent: [line({ actor: { type: 'human', id: null } })] });
+        if (answer?.card !== 'today') throw new Error('not today');
+        expect(recentRows(answer.today, Date.parse('2026-11-29T10:00:00Z'))[0]?.who).toBe('A person');
+    });
+
     it('is none where the read failed', () => {
         const answer = readAnswer({ card: 'today' });
         if (answer?.card !== 'today') throw new Error('not today');

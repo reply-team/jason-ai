@@ -153,9 +153,26 @@ internal static class TodayCard
                 ["work_item_id"] = CardFacts.Text(line["work_item_id"]),
                 ["work_item_operation"] = CardFacts.Text(line["work_item_operation"]),
                 ["work_item_role"] = CardFacts.Text(line["work_item_role"]),
-                ["actor"] = new JsonObject { ["type"] = CardFacts.Text(line["actor"]?["type"]), ["id"] = CardFacts.Text(line["actor"]?["id"]) },
+                ["actor"] = Actor(line["actor"]),
             })
             .ToArray());
+    }
+
+    /// <summary>The actor types whose ids the runtime names itself; any other actor, a person above all, goes with its type alone.</summary>
+    private static readonly HashSet<string> NamedByTheRuntime = new(StringComparer.Ordinal) { "role", "attempt", "plugin" };
+
+    /// <summary>
+    /// A line's actor: its type, and its id only where the runtime names it. A person's id is the name they gave, which
+    /// a diagnostic bundle withholds by default, so it never reaches a card.
+    /// </summary>
+    private static JsonObject Actor(JsonNode? actor)
+    {
+        var type = CardFacts.Text(actor?["type"]);
+        return new JsonObject
+        {
+            ["type"] = type,
+            ["id"] = type is not null && NamedByTheRuntime.Contains(type) ? CardFacts.Text(actor?["id"]) : null,
+        };
     }
 
     private static string Summary(CardRead approvals, CardRead questions, int? contacted, int? replied, double? rate)
