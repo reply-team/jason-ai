@@ -514,9 +514,11 @@ test('a subject changed under an unchanged hash still decides nothing: the block
   const w = world()
   const block = await opened(w, APR_1)
   ;((w.approvals[APR_1] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
+  // The work item holds the same new words, so Desktop's check passes: the block's own read is the one guard left.
+  ;(w.workItems[WI_1] as Mutable)['context'] = { input: { ...args, message: { ...args.message, body: 'Other words.' } } }
   expect(await markOf(w.approvals[APR_1] as Item)).toBe(block.mark)
   const { run, runs } = fakeJason(w)
-  expect((await pressApproval(run, presses().change, pressOf(block), 'approve')).kind).toBe('changed')
+  expect(await pressApproval(run, presses().change, pressOf(block), 'approve')).toEqual({ kind: 'changed', note: CHANGED_SENTENCE })
   expect(deciding(runs)).toEqual([])
 })
 
