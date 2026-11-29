@@ -5,9 +5,12 @@ using Jason.Contracts.Api;
 namespace Jason.Cli.Cards;
 
 /// <summary>
-/// The report card of one agent, <c>show_agent</c>: its status, where its people stand now (<c>campaign.summary</c>), the
-/// last <see cref="Days"/> days of activity (<c>campaign.activity</c>, <c>reply.count</c>) and what waits in it. A first
-/// cut: the counts and the rows; the card's series come later.
+/// The Agent report, <c>show_agent</c>: Jason Desktop's status card with numbers for one agent. Its status; where its
+/// people stand now (<c>campaign.summary</c>); the last <see cref="Days"/> days over the Results tab's own window
+/// (<c>campaign.activity</c> for the totals, <c>campaign.activity_by_period</c> for a daily point of Contacted and of
+/// Replied in the machine's zone, <c>reply.count</c> for the categories, counted as the Results tab counts them); how its
+/// sends are decided now (<c>campaign.get</c>'s modes in force); and what waits in it. A read that failed leaves its part
+/// null; the page draws a dash there.
 /// </summary>
 internal static class AgentCard
 {
@@ -26,16 +29,32 @@ internal static class AgentCard
             return CardAnswer.Refused("This agent is not in this installation; `jason campaign list` lists the agents.");
         }
 
+        var zoneName = CardReads.ZoneName(zone);
+
+        // A zone with no IANA name is asked for in UTC, so its window is cut in UTC too and the buckets begin where it does.
+        if (zoneName == "UTC")
+        {
+            zone = TimeZoneInfo.Utc;
+        }
+
         var since = CardReads.MidnightBefore(now, zone, Days - 1);
         JsonObject Named() => RequestBody.Empty().Set("campaign_ids", new JsonArray(campaignId));
+        JsonObject Window() => Named().Set("since", CardReads.Moment(since)).Set("until", CardReads.Moment(now));
+        JsonObject Series(string count) => Named()
+            .Set("count", count)
+            .Set("period", "day")
+            .Set("since", CardReads.Moment(since))
+            .Set("until", CardReads.Moment(now))
+            .Set("zone", zoneName)
+            .Set("exclude_archived_contacts", true);
+
         var summary = reads.ReadAsync(Operations.CampaignSummary, Named().Set("exclude_archived_contacts", true), cancellationToken);
-        var activity = reads.ReadAsync(
-            Operations.CampaignActivity,
-            Named().Set("since", CardReads.Moment(since)).Set("until", CardReads.Moment(now)).Set("exclude_archived_contacts", true),
-            cancellationToken);
-        var replies = reads.ReadAsync(Operations.ReplyCount, Named().Set("since", CardReads.Moment(since)).Set("until", CardReads.Moment(now)), cancellationToken);
+        var activity = reads.ReadAsync(Operations.CampaignActivity, Window().Set("exclude_archived_contacts", true), cancellationToken);
+        var contactedSeries = reads.ReadAsync(Operations.CampaignActivityByPeriod, Series("contacted"), cancellationToken);
+        var repliedSeries = reads.ReadAsync(Operations.CampaignActivityByPeriod, Series("replied"), cancellationToken);
+        var replies = reads.ReadAsync(Operations.ReplyCount, Window(), cancellationToken);
         var waiting = CardFacts.WaitingAsync(reads, campaignId, cancellationToken);
-        await Task.WhenAll(summary, activity, replies, waiting).ConfigureAwait(false);
+        await Task.WhenAll(summary, activity, contactedSeries, repliedSeries, replies, waiting).ConfigureAwait(false);
 
         var row = ((await summary.ConfigureAwait(false)).Body?["campaigns"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault();
         JsonObject? standing = null;
@@ -46,6 +65,9 @@ internal static class AgentCard
             {
                 standing[key] = CardFacts.Int(row[key]);
             }
+
+            // "In the sequence" counts nothing until a sequence is linked, so Desktop shows it only once one is.
+            standing["sequence_linked"] = row["sequence_linked"] is JsonValue linked && linked.GetValueKind() == System.Text.Json.JsonValueKind.True;
         }
 
         var counts = (await activity.ConfigureAwait(false)).Body?["total"];
@@ -73,27 +95,55 @@ internal static class AgentCard
             said.Add(string.Create(CultureInfo.InvariantCulture, $"In the last {Days} days {c} contacted and {r} replied."));
         }
 
+        if (CardFacts.NeedsSentence(approvals, questions) is { } needs)
+        {
+            said.Add(needs);
+        }
+
         return CardAnswer.Of(new JsonObject
         {
             ["card"] = "agent",
             ["summary"] = string.Join(' ', said),
             ["as_of"] = CardReads.Moment(now),
+            ["zone"] = zoneName,
             ["campaign"] = new JsonObject { ["id"] = campaignId, ["name"] = name, ["status"] = status },
+            ["send_modes"] = Modes(campaign.Body?["send_modes_in_force"] as JsonObject),
             ["now"] = standing,
             ["last_30_days"] = new JsonObject
             {
                 ["since"] = CardReads.Moment(since),
                 ["until"] = CardReads.Moment(now),
-                ["contacted"] = contacted,
-                ["replied"] = replied,
-                ["reply_rate"] = CardFacts.Rate(replied, contacted),
+                ["contacted"] = new JsonObject
+                {
+                    ["total"] = contacted,
+                    ["series"] = CardFacts.SeriesOf(await contactedSeries.ConfigureAwait(false)),
+                },
+                ["replied"] = new JsonObject
+                {
+                    ["total"] = replied,
+                    ["series"] = CardFacts.SeriesOf(await repliedSeries.ConfigureAwait(false)),
+                    ["reply_rate"] = CardFacts.Rate(replied, contacted),
+                },
                 ["bounced"] = CardFacts.Int(counts?["bounced"]),
                 ["opted_out"] = CardFacts.Int(counts?["opted_out"]),
+
                 // As the agent's Results tab counts them: a category no reply was judged as is none.
                 ["interested"] = CardFacts.Threads(judged, CardFacts.Interested, absent: 0),
                 ["meetings_booked"] = CardFacts.Threads(judged, CardFacts.MeetingBooked, absent: 0),
             },
             ["waiting"] = waitingFacts,
         });
+    }
+
+    /// <summary>How a send to each kind of person is decided now, the mode and where it comes from; null where the runtime did not say.</summary>
+    private static JsonObject? Modes(JsonObject? inForce)
+    {
+        if (inForce?["cold"] is not JsonObject cold || inForce["warm"] is not JsonObject warm)
+        {
+            return null;
+        }
+
+        JsonObject Mode(JsonObject mode) => new() { ["mode"] = CardFacts.Text(mode["mode"]), ["source"] = CardFacts.Text(mode["source"]) };
+        return new JsonObject { ["cold"] = Mode(cold), ["warm"] = Mode(warm) };
     }
 }

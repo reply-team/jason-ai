@@ -122,10 +122,4 @@ describe('the page', () => {
     it('reads until the result comes', () => {
         expect(view({ answer: null })).toContain('Reading...');
     });
-
-    it('shows the other cards summary until their units draw them', () => {
-        const page = view({ answer: readAnswer({ card: 'agent', summary: 'Q1 is active: 12 people.' }) });
-        expect(page).toContain('<span class="card-head">Agent</span>');
-        expect(page).toContain('Q1 is active: 12 people.');
-    });
 });

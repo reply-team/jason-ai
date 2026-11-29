@@ -24,6 +24,16 @@ const states: Readonly<Record<string, [string, Tone]>> = {
     draft: ['Draft', 'blue'],
 };
 
+/**
+ * The state as the agent list says it, the status card's pill: the runtime's own status in the list's word and tone; a
+ * status this page has no word for is shown as the runtime gave it, gray, never as another state.
+ */
+export function statusPill(status: string): { state: string; tone: Tone } {
+    if (!Object.hasOwn(states, status)) return { state: status, tone: 'gray' };
+    const [state, tone] = states[status]!;
+    return { state, tone };
+}
+
 export interface CampaignRow {
     id: string;
     name: string;

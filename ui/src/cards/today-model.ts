@@ -33,10 +33,10 @@ export function todayTiles(facts: TodayFacts, wide: boolean): TodayTile[] {
             ? { contacted: contacted.total, replied: replied.total, bounced: facts.bounced ?? 0 }
             : null;
     const categories = [
-        ...(facts.interested === null
+        ...(facts.interested?.total == null
             ? []
             : [{ category: interestedWord, replies: 0, threads: facts.interested.total }]),
-        ...(facts.meetingsBooked === null
+        ...(facts.meetingsBooked?.total == null
             ? []
             : [{ category: meetingBookedWord, replies: 0, threads: facts.meetingsBooked.total }]),
     ];
@@ -133,7 +133,12 @@ export function waitingRows(
     rows: readonly WaitingRow[],
     unlisted: number,
     now: number,
+    /** Whether a row names its agent: not on a card that is one agent's already. */
+    named = true,
+    /** In the pane every row given is listed; inline, ten at most. */
+    all = false,
 ): { shown: WaitingLine[]; rest: number } {
+    const campaign = (row: WaitingRow): string | null => (named ? (row.campaign?.name ?? null) : null);
     const ordered = [
         ...rows.filter((row) => row.kind === 'question'),
         ...rows.filter((row) => row.kind === 'approval'),
@@ -145,7 +150,7 @@ export function waitingRows(
                   id: row.id,
                   name: 'Question',
                   question: row.title ?? row.id,
-                  meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+                  meta: given([row.to, campaign(row), row.since === null ? null : ageOf(row.since, now)]),
               }
             : {
                   kind: row.kind,
@@ -153,10 +158,11 @@ export function waitingRows(
                   // Named as Desktop's Needs card names it, from the operation in Desktop's own words.
                   name: row.operation === null ? 'Approval' : operationWords(row.operation),
                   question: null,
-                  meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+                  meta: given([row.to, campaign(row), row.since === null ? null : ageOf(row.since, now)]),
               },
     );
-    const { shown, rest } = capped(lines);
+    // In the pane every row given is listed; inline, ten at most, as Desktop's cards list them.
+    const { shown, rest } = all ? { shown: lines, rest: 0 } : capped(lines);
     return { shown, rest: rest + unlisted };
 }
 
@@ -165,4 +171,7 @@ export const openSentence = (row: Pick<WaitingRow, 'kind' | 'id'>): string =>
     `Show the ${row.kind} ${row.id} in the Needs you card.`;
 
 /** What "More in Needs you" puts into the composer. */
-export const moreSentence = (): string => 'Show the Needs you card.';
+export const moreSentence = (campaign: { id: string; name: string } | null = null): string =>
+    campaign === null
+        ? 'Show the Needs you card.'
+        : `Show the Needs you card for the agent ${campaign.name} (${campaign.id}).`;
