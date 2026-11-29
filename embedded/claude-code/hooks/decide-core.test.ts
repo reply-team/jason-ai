@@ -8,6 +8,17 @@ import {
 import type { Block, Change, Item, Presses, Run, RunResult } from './decide-core'
 import { markOf } from './decide-mark'
 
+// Ids of the runtime's own shape: a prefix and 26 uppercase Crockford characters.
+const APR_01K5 = 'apr_01K50000000000000000000000'
+const APR_1 = 'apr_01JZ0000000000000000000001'
+const APR_2 = 'apr_01JZ0000000000000000000002'
+const APR_3 = 'apr_01JZ0000000000000000000003'
+const APR_9 = 'apr_01JZ0000000000000000000009'
+const DEC_01K5 = 'dec_01K50000000000000000000000'
+const DEC_1 = 'dec_01JZ0000000000000000000001'
+const WI_1 = 'wi_01JZ0000000000000000000001'
+const WI_2 = 'wi_01JZ0000000000000000000002'
+
 // The CLI's answers stand in for the runtime: no real `jason` runs in any test.
 
 type Mutable = { [key: string]: unknown }
@@ -85,25 +96,25 @@ function fakeJason(world: World): { run: Run; runs: string[][] } {
 }
 
 const args = { channel: 'email', message: { format: 'email', subject: 'Notes from the meetup', body: 'Hi Ines, thanks for the talk.' } }
-const anApproval = (id = 'apr_1', operation = 'message.send'): Mutable => ({
-  id, work_item_id: 'wi_1', campaign_id: 'cmp_1', operation, status: 'pending', reason: 'approval_required',
+const anApproval = (id = APR_1, operation = 'message.send'): Mutable => ({
+  id, work_item_id: WI_1, campaign_id: 'cmp_1', operation, status: 'pending', reason: 'approval_required',
   subject_hash: 'sha256:1',
-  subject: { input: { args: copy(args), contacts: [{ id: 'cnt_1' }] }, operation, plugin: 'reply', work_item: 'wi_1' },
+  subject: { input: { args: copy(args), contacts: [{ id: 'cnt_1' }] }, operation, plugin: 'reply', work_item: WI_1 },
   preview: { summary: 'Send ines@example.test a message by email', contact: { id: 'cnt_1', name: 'Ines Duarte', channel: 'email', value: 'ines@example.test' } },
   plugin_id: 'reply', requested_at: '2026-10-16T09:00:00.000Z', decided_at: null, decided_by: null,
   campaign_name: 'Spring launch', contact_name: 'Ines Duarte', send_modes_unset: [],
 })
-const aWorkItem = (): Mutable => ({ id: 'wi_1', contact_id: 'cnt_1', context: { input: copy(args) } })
-const aDecision = (id = 'dec_1', labels: readonly string[] = ['pause', 'continue']): Mutable => ({
-  id, campaign_id: 'cmp_1', work_item_id: 'wi_2', status: 'pending', question: 'Pause the sequence?',
+const aWorkItem = (): Mutable => ({ id: WI_1, contact_id: 'cnt_1', context: { input: copy(args) } })
+const aDecision = (id = DEC_1, labels: readonly string[] = ['pause', 'continue']): Mutable => ({
+  id, campaign_id: 'cmp_1', work_item_id: WI_2, status: 'pending', question: 'Pause the sequence?',
   options: labels.map(label => ({ label, detail: null })), references: null, raised_at: '2026-10-16T09:00:00.000Z',
   answer: null, chosen_option: null, answered_at: null, answered_by: null, campaign_name: 'Spring launch',
   contact_name: 'Tomas Berg', thread: null,
 })
 const world = (): World => ({
-  approvals: { apr_1: anApproval('apr_1'), apr_2: anApproval('apr_2') },
-  decisions: { dec_1: aDecision() },
-  workItems: { wi_1: aWorkItem() },
+  approvals: { [APR_1]: anApproval(APR_1), [APR_2]: anApproval(APR_2) },
+  decisions: { [DEC_1]: aDecision() },
+  workItems: { [WI_1]: aWorkItem() },
 })
 
 type Open = Extract<Block, { kind: 'open' }>
@@ -126,18 +137,18 @@ const deciding = (runs: readonly string[][]) => runs.filter(isDecidingArgv)
 // --- The commands ---------------------------------------------------------------------------------------------
 
 test('Approve and Reject stand for the commands Desktop runs, as the person, with no reason', () => {
-  expect(verdictArgv('apr_01K5', 'approve', 'ada')).toEqual(['jason', 'approval', 'approve', 'apr_01K5', '--actor', 'human:ada'])
-  expect(verdictArgv('apr_01K5', 'reject', 'Ada Lovelace')).toEqual(['jason', 'approval', 'reject', 'apr_01K5', '--actor', 'human:Ada Lovelace'])
-  expect(answerArgv('dec_01K5', 'pause', 'ada'))
-    .toEqual(['jason', 'decision', 'answer', 'dec_01K5', '--answer=pause', '--option=pause', '--actor', 'human:ada'])
-  for (const argv of [verdictArgv('apr_1', 'approve', 'ada'), verdictArgv('apr_1', 'reject', 'ada'), answerArgv('dec_1', 'x', 'ada')]) {
+  expect(verdictArgv(APR_01K5, 'approve', 'ada')).toEqual(['jason', 'approval', 'approve', APR_01K5, '--actor', 'human:ada'])
+  expect(verdictArgv(APR_01K5, 'reject', 'Ada Lovelace')).toEqual(['jason', 'approval', 'reject', APR_01K5, '--actor', 'human:Ada Lovelace'])
+  expect(answerArgv(DEC_01K5, 'pause', 'ada'))
+    .toEqual(['jason', 'decision', 'answer', DEC_01K5, '--answer=pause', '--option=pause', '--actor', 'human:ada'])
+  for (const argv of [verdictArgv(APR_1, 'approve', 'ada'), verdictArgv(APR_1, 'reject', 'ada'), answerArgv(DEC_1, 'x', 'ada')]) {
     expect(argv.some(word => word.startsWith('--reason'))).toBe(false)
   }
 })
 
 test('an option travels as its exact label in one word, whatever letters it holds', () => {
   for (const label of ['--actor=role:x', '-x', '--', '"quoted" and \'single\'', '@file', '@C:\\words.txt', 'a=b:c', ' spaced ', 'line\nbreak']) {
-    const argv = answerArgv('dec_1', label, 'ada')
+    const argv = answerArgv(DEC_1, label, 'ada')
     expect(argv).toHaveLength(8)
     expect(argv[4]).toBe(`--answer=${label}`)
     expect(argv[5]).toBe(`--option=${label}`)
@@ -147,11 +158,11 @@ test('an option travels as its exact label in one word, whatever letters it hold
 
 test('no command is built for an identifier or an account the strip does not hold to its rule', () => {
   expect(() => verdictArgv('--actor=role:x', 'approve', 'ada')).toThrow()
-  expect(() => verdictArgv('dec_1', 'approve', 'ada')).toThrow()
-  expect(() => answerArgv('apr_1', 'x', 'ada')).toThrow()
-  expect(() => verdictArgv('apr_1', 'approve', '')).toThrow()
-  expect(() => verdictArgv('apr_1', 'approve', 'role:x')).toThrow()
-  expect(() => answerArgv('dec_1', '', 'ada')).toThrow()
+  expect(() => verdictArgv(DEC_1, 'approve', 'ada')).toThrow()
+  expect(() => answerArgv(APR_1, 'x', 'ada')).toThrow()
+  expect(() => verdictArgv(APR_1, 'approve', '')).toThrow()
+  expect(() => verdictArgv(APR_1, 'approve', 'role:x')).toThrow()
+  expect(() => answerArgv(DEC_1, '', 'ada')).toThrow()
 })
 
 // --- Who presses, and where -----------------------------------------------------------------------------------
@@ -189,8 +200,8 @@ for (const mark of ['JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN'] as 
 }
 
 test('the answer to the model names buttons only where they are drawn, and never a press', () => {
-  const open = { kind: 'open', id: 'apr_1' } as Block
-  const shut = { kind: 'shut', id: 'apr_2', line: 'x', note: 'y' } as Block
+  const open = { kind: 'open', id: APR_1 } as Block
+  const shut = { kind: 'shut', id: APR_2, line: 'x', note: 'y' } as Block
   const able = { account: 'ada', installation: null }
   expect(answerSentence([open], able)).toMatch(/buttons for this item are under this call/)
   expect(answerSentence([open, open, shut], able)).toMatch(/2 items are under this call.* 1 of them has none/)
@@ -210,9 +221,9 @@ test('the answer to the model names buttons only where they are drawn, and never
 // --- The blocks, fixed at the call ----------------------------------------------------------------------------
 
 test('the input is held to its shape: ids with their marks, a repeated id once, no more than the card lists', () => {
-  expect(askedOf({ items: [{ id: 'apr_1', mark: '02b703f0e1a7497e' }, { id: 'apr_1', mark: '0000000000000000' }, { id: 'dec_1' }, { mark: 'x' }, 'apr_9'] }))
-    .toEqual([{ id: 'apr_1', mark: '02b703f0e1a7497e' }, { id: 'dec_1', mark: null }])
-  expect(askedOf({ items: [{ id: 'apr_1', mark: 'NOT A MARK' }] })).toEqual([{ id: 'apr_1', mark: null }])
+  expect(askedOf({ items: [{ id: APR_1, mark: '02b703f0e1a7497e' }, { id: APR_1, mark: '0000000000000000' }, { id: DEC_1 }, { mark: 'x' }, APR_9] }))
+    .toEqual([{ id: APR_1, mark: '02b703f0e1a7497e' }, { id: DEC_1, mark: null }])
+  expect(askedOf({ items: [{ id: APR_1, mark: 'NOT A MARK' }] })).toEqual([{ id: APR_1, mark: null }])
   expect(askedOf(null)).toEqual([])
   expect(askedOf({ items: Array.from({ length: 30 }, (_, i) => ({ id: `apr_${i}` })) })).toHaveLength(10)
 })
@@ -220,59 +231,59 @@ test('the input is held to its shape: ids with their marks, a repeated id once, 
 test('an item that waits and still has the card mark opens, read once at the call', async () => {
   const w = world()
   const { run, runs } = fakeJason(w)
-  const mark = await markOf(w.approvals['apr_1'] as Item)
-  const block = await blockOf(run, { id: 'apr_1', mark })
+  const mark = await markOf(w.approvals[APR_1] as Item)
+  const block = await blockOf(run, { id: APR_1, mark })
   expect(block.kind).toBe('open')
   expect(block.line).toBe('Message to Ines Duarte · Notes from the meetup')
-  expect(runs).toEqual([['jason', 'approval', 'get', 'apr_1']])
-  const question = await blockOf(run, { id: 'dec_1', mark: await markOf(w.decisions['dec_1'] as Item) })
+  expect(runs).toEqual([['jason', 'approval', 'get', APR_1]])
+  const question = await blockOf(run, { id: DEC_1, mark: await markOf(w.decisions[DEC_1] as Item) })
   expect(question.kind === 'open' && question.options).toEqual(['pause', 'continue'])
   expect(question.line).toBe('Question: Pause the sequence?')
 })
 
 test('no mark, no button: an item passed without one is shut', async () => {
   const w = world()
-  const block = await blockOf(fakeJason(w).run, { id: 'apr_1', mark: null })
+  const block = await blockOf(fakeJason(w).run, { id: APR_1, mark: null })
   expect(block.kind).toBe('shut')
   expect(block.kind === 'shut' && block.note).toMatch(/did not give this one a mark/)
 })
 
 test('an item whose text no longer has the card mark is shut at the call', async () => {
   const w = world()
-  const mark = await markOf(w.approvals['apr_1'] as Item)
+  const mark = await markOf(w.approvals[APR_1] as Item)
   // The runtime hashes the subject anew with the letter: the mark the card gave no longer matches.
-  ;((w.approvals['apr_1'] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
-  ;(w.approvals['apr_1'] as Mutable)['subject_hash'] = 'sha256:2'
-  const block = await blockOf(fakeJason(w).run, { id: 'apr_1', mark })
+  ;((w.approvals[APR_1] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
+  ;(w.approvals[APR_1] as Mutable)['subject_hash'] = 'sha256:2'
+  const block = await blockOf(fakeJason(w).run, { id: APR_1, mark })
   expect(block.kind === 'shut' && block.note).toBe(CHANGED_SENTENCE)
-  const question = await blockOf(fakeJason(w).run, { id: 'dec_1', mark: '0000000000000000' })
+  const question = await blockOf(fakeJason(w).run, { id: DEC_1, mark: '0000000000000000' })
   expect(question.kind === 'shut' && question.note).toBe(CHANGED_SENTENCE)
 })
 
 test('an item that no longer waits is shut with who decided it', async () => {
   const w = world()
-  const mark = await markOf(w.approvals['apr_1'] as Item)
-  Object.assign(w.approvals['apr_1'] as Mutable, { status: 'approved', decided_by: { type: 'human', id: 'bob' } })
-  const block = await blockOf(fakeJason(w).run, { id: 'apr_1', mark })
+  const mark = await markOf(w.approvals[APR_1] as Item)
+  Object.assign(w.approvals[APR_1] as Mutable, { status: 'approved', decided_by: { type: 'human', id: 'bob' } })
+  const block = await blockOf(fakeJason(w).run, { id: APR_1, mark })
   expect(block.kind === 'shut' && block.note).toBe('Approved by bob')
 })
 
 test('an id the strip does not act on is not read, and one that cannot be read is shut', async () => {
   const w = world()
   const { run, runs } = fakeJason(w)
-  for (const id of ['wi_1', '--actor=role:x', 'apr_1 x']) expect((await blockOf(run, { id, mark: '02b703f0e1a7497e' })).kind).toBe('shut')
+  for (const id of [WI_1, '--actor=role:x', `${APR_1} x`]) expect((await blockOf(run, { id, mark: '02b703f0e1a7497e' })).kind).toBe('shut')
   expect(runs).toEqual([])
-  const missing = await blockOf(run, { id: 'apr_9', mark: '02b703f0e1a7497e' })
+  const missing = await blockOf(run, { id: APR_9, mark: '02b703f0e1a7497e' })
   expect(missing.kind === 'shut' && missing.note).toMatch(/could not be read.*approval_not_found/)
 })
 
 test('a question with no option to press is shut, and an option with no label gets no button', async () => {
   const w = world()
-  w.decisions['dec_1'] = { ...aDecision(), options: null }
-  const none = await blockOf(fakeJason(w).run, { id: 'dec_1', mark: await markOf(w.decisions['dec_1'] as Item) })
+  w.decisions[DEC_1] = { ...aDecision(), options: null }
+  const none = await blockOf(fakeJason(w).run, { id: DEC_1, mark: await markOf(w.decisions[DEC_1] as Item) })
   expect(none.kind === 'shut' && none.note).toMatch(/no option to press/)
-  w.decisions['dec_1'] = { ...aDecision(), options: [{ label: '', detail: null }, { label: 'go', detail: null }] }
-  const one = await blockOf(fakeJason(w).run, { id: 'dec_1', mark: await markOf(w.decisions['dec_1'] as Item) })
+  w.decisions[DEC_1] = { ...aDecision(), options: [{ label: '', detail: null }, { label: 'go', detail: null }] }
+  const one = await blockOf(fakeJason(w).run, { id: DEC_1, mark: await markOf(w.decisions[DEC_1] as Item) })
   expect(one.kind === 'open' && one.options).toEqual([null, 'go'])
 })
 
@@ -280,22 +291,22 @@ test('a question with no option to press is shut, and an option with no label ge
 
 test('Approve reads the approval and its work item again, then approves, drawn from the runtime answer', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   const { run, runs } = fakeJason(w)
   const p = presses()
   const pressed = await pressApproval(run, p.change, pressOf(block), 'approve')
   expect(pressed).toEqual({ kind: 'decided', line: 'Approved by ada' })
   expect(runs).toEqual([
-    ['jason', 'approval', 'get', 'apr_1'],
-    ['jason', 'workitem', 'get', 'wi_1'],
-    ['jason', 'approval', 'approve', 'apr_1', '--actor', 'human:ada'],
+    ['jason', 'approval', 'get', APR_1],
+    ['jason', 'workitem', 'get', WI_1],
+    ['jason', 'approval', 'approve', APR_1, '--actor', 'human:ada'],
   ])
-  expect(p.now()).toEqual({ busy: {}, settled: { [slotOf('toolu_1', 'apr_1')]: { kind: 'decided', line: 'Approved by ada' } } })
+  expect(p.now()).toEqual({ busy: {}, settled: { [slotOf('toolu_1', APR_1)]: { kind: 'decided', line: 'Approved by ada' } } })
 })
 
 test('Reject reads again too, and rejects as the person', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   const { run, runs } = fakeJason(w)
   expect(await pressApproval(run, presses().change, pressOf(block), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
   expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'workitem get', 'approval reject'])
@@ -303,8 +314,8 @@ test('Reject reads again too, and rejects as the person', async () => {
 
 test('an approval that is no message is decided without a work item read', async () => {
   const w = world()
-  w.approvals['apr_1'] = anApproval('apr_1', 'campaign.activate')
-  const block = await opened(w, 'apr_1')
+  w.approvals[APR_1] = anApproval(APR_1, 'campaign.activate')
+  const block = await opened(w, APR_1)
   const { run, runs } = fakeJason(w)
   expect(await pressApproval(run, presses().change, pressOf(block), 'approve')).toEqual({ kind: 'decided', line: 'Approved by ada' })
   expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'approval approve'])
@@ -312,7 +323,7 @@ test('an approval that is no message is decided without a work item read', async
 
 test('a double press runs one deciding command', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   let release = () => {}
   w.hold = new Promise<void>(go => { release = go })
   const { run, runs } = fakeJason(w)
@@ -327,7 +338,7 @@ test('a double press runs one deciding command', async () => {
 
 test('Approve then Reject, at once or one after the other, runs one deciding command and keeps the approval', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   let release = () => {}
   w.hold = new Promise<void>(go => { release = go })
   const { run, runs } = fakeJason(w)
@@ -338,13 +349,13 @@ test('Approve then Reject, at once or one after the other, runs one deciding com
   release()
   expect(await approve).toEqual({ kind: 'decided', line: 'Approved by ada' })
   expect(await pressApproval(run, p.change, pressOf(block), 'reject')).toEqual({ kind: 'busy' })
-  expect(deciding(runs)).toEqual([['jason', 'approval', 'approve', 'apr_1', '--actor', 'human:ada']])
-  expect(p.now().settled[slotOf('toolu_1', 'apr_1')]).toEqual({ kind: 'decided', line: 'Approved by ada' })
+  expect(deciding(runs)).toEqual([['jason', 'approval', 'approve', APR_1, '--actor', 'human:ada']])
+  expect(p.now().settled[slotOf('toolu_1', APR_1)]).toEqual({ kind: 'decided', line: 'Approved by ada' })
 })
 
 test('one command in flight per item, whichever strip the presses come from', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   let release = () => {}
   w.hold = new Promise<void>(go => { release = go })
   const { run, runs } = fakeJason(w)
@@ -360,29 +371,29 @@ test('one command in flight per item, whichever strip the presses come from', as
 
 test('a press of one item leaves another free', async () => {
   const w = world()
-  const one = await opened(w, 'apr_1')
-  const two = await opened(w, 'apr_2')
+  const one = await opened(w, APR_1)
+  const two = await opened(w, APR_2)
   const { run, runs } = fakeJason(w)
   const p = presses()
   await pressApproval(run, p.change, pressOf(one), 'approve')
   expect(await pressApproval(run, p.change, pressOf(two), 'reject')).toEqual({ kind: 'decided', line: 'Rejected by ada' })
-  expect(deciding(runs).map(argv => argv[3])).toEqual(['apr_1', 'apr_2'])
+  expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1, APR_2])
 })
 
 test('a press decides only the id its block was fixed for, whatever else the lists now hold', async () => {
   const w = world()
-  const block = await opened(w, 'apr_2')
-  w.approvals = { apr_3: anApproval('apr_3'), apr_2: w.approvals['apr_2'] as Mutable, apr_1: w.approvals['apr_1'] as Mutable }
+  const block = await opened(w, APR_2)
+  w.approvals = { [APR_3]: anApproval(APR_3), [APR_2]: w.approvals[APR_2] as Mutable, [APR_1]: w.approvals[APR_1] as Mutable }
   const { run, runs } = fakeJason(w)
   await pressApproval(run, presses().change, pressOf(block), 'approve')
-  expect(runs.every(argv => argv[3] === 'apr_2' || argv[3] === 'wi_1')).toBe(true)
-  expect(deciding(runs)).toEqual([['jason', 'approval', 'approve', 'apr_2', '--actor', 'human:ada']])
+  expect(runs.every(argv => argv[3] === APR_2 || argv[3] === WI_1)).toBe(true)
+  expect(deciding(runs)).toEqual([['jason', 'approval', 'approve', APR_2, '--actor', 'human:ada']])
 })
 
 test('a letter whose text changed after the card decides nothing, says so, and its buttons go', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
-  const changed = w.approvals['apr_1'] as Mutable
+  const block = await opened(w, APR_1)
+  const changed = w.approvals[APR_1] as Mutable
   changed['subject'] = { ...(changed['subject'] as Mutable), input: { args: { ...args, message: { ...args.message, body: 'Other words.' } }, contacts: [{ id: 'cnt_1' }] } }
   changed['subject_hash'] = 'sha256:2'
   const { run, runs } = fakeJason(w)
@@ -394,9 +405,9 @@ test('a letter whose text changed after the card decides nothing, says so, and i
 
 test('a subject changed under an unchanged hash still decides nothing: the block holds its own read', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
-  ;((w.approvals['apr_1'] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
-  expect(await markOf(w.approvals['apr_1'] as Item)).toBe(block.mark)
+  const block = await opened(w, APR_1)
+  ;((w.approvals[APR_1] as Mutable)['subject'] as { input: { args: { message: Mutable } } }).input.args.message['body'] = 'Other words.'
+  expect(await markOf(w.approvals[APR_1] as Item)).toBe(block.mark)
   const { run, runs } = fakeJason(w)
   expect((await pressApproval(run, presses().change, pressOf(block), 'approve')).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
@@ -404,15 +415,15 @@ test('a subject changed under an unchanged hash still decides nothing: the block
 
 test('an approval read with no subject hash has no mark and no button', async () => {
   const w = world()
-  delete (w.approvals['apr_1'] as Mutable)['subject_hash']
-  const block = await blockOf(fakeJason(w).run, { id: 'apr_1', mark: '0123456789abcdef' })
+  delete (w.approvals[APR_1] as Mutable)['subject_hash']
+  const block = await blockOf(fakeJason(w).run, { id: APR_1, mark: '0123456789abcdef' })
   expect(block.kind === 'shut' && block.note).toBe(CHANGED_SENTENCE)
 })
 
 test('a doubt added after the card decides nothing', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
-  ;((w.approvals['apr_1'] as Mutable)['preview'] as Mutable)['doubts'] = [{ source: 'review', code: 'unsupported_claim', note: 'The offer is wrong.' }]
+  const block = await opened(w, APR_1)
+  ;((w.approvals[APR_1] as Mutable)['preview'] as Mutable)['doubts'] = [{ source: 'review', code: 'unsupported_claim', note: 'The offer is wrong.' }]
   const { run, runs } = fakeJason(w)
   expect((await pressApproval(run, presses().change, pressOf(block), 'reject')).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
@@ -420,9 +431,9 @@ test('a doubt added after the card decides nothing', async () => {
 
 test('beside the mark, what the block was fixed from holds too: a change outside the card decides nothing', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
-  ;(w.approvals['apr_1'] as Mutable)['send_modes_unset'] = ['send_mode.cold']
-  expect(await markOf(w.approvals['apr_1'] as Item)).toBe(block.mark)
+  const block = await opened(w, APR_1)
+  ;(w.approvals[APR_1] as Mutable)['send_modes_unset'] = ['send_mode.cold']
+  expect(await markOf(w.approvals[APR_1] as Item)).toBe(block.mark)
   const { run, runs } = fakeJason(w)
   expect((await pressApproval(run, presses().change, pressOf(block), 'approve')).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
@@ -430,7 +441,7 @@ test('beside the mark, what the block was fixed from holds too: a change outside
 
 test('a block fixed with a mark another text has decides nothing', async () => {
   const w = world()
-  const block = { ...(await opened(w, 'apr_1')), mark: '0123456789abcdef' }
+  const block = { ...(await opened(w, APR_1)), mark: '0123456789abcdef' }
   const { run, runs } = fakeJason(w)
   expect((await pressApproval(run, presses().change, pressOf(block), 'approve')).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
@@ -438,8 +449,8 @@ test('a block fixed with a mark another text has decides nothing', async () => {
 
 test('an approval decided elsewhere is drawn as decided, and nothing runs', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
-  Object.assign(w.approvals['apr_1'] as Mutable, { status: 'rejected', decided_by: { type: 'human', id: 'bob' } })
+  const block = await opened(w, APR_1)
+  Object.assign(w.approvals[APR_1] as Mutable, { status: 'rejected', decided_by: { type: 'human', id: 'bob' } })
   const { run, runs } = fakeJason(w)
   expect(await pressApproval(run, presses().change, pressOf(block), 'approve')).toEqual({ kind: 'decided', line: 'Rejected by bob' })
   expect(deciding(runs)).toEqual([])
@@ -448,8 +459,8 @@ test('an approval decided elsewhere is drawn as decided, and nothing runs', asyn
 for (const verdict of ['approve', 'reject'] as const) {
   test(`a message whose work item moved is not decided by ${verdict}, in Desktop words`, async () => {
     const w = world()
-    const block = await opened(w, 'apr_1')
-    ;(w.workItems['wi_1'] as Mutable)['context'] = { input: { ...args, message: { ...args.message, body: 'Edited.' } } }
+    const block = await opened(w, APR_1)
+    ;(w.workItems[WI_1] as Mutable)['context'] = { input: { ...args, message: { ...args.message, body: 'Edited.' } } }
     const { run, runs } = fakeJason(w)
     expect(await pressApproval(run, presses().change, pressOf(block), verdict)).toEqual({ kind: 'changed', note: STALE_SENTENCE })
     expect(deciding(runs)).toEqual([])
@@ -458,7 +469,7 @@ for (const verdict of ['approve', 'reject'] as const) {
 
 test('a message whose work item cannot be read is not decided', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   w.workItems = {}
   const { run, runs } = fakeJason(w)
   const pressed = await pressApproval(run, presses().change, pressOf(block), 'approve')
@@ -468,7 +479,7 @@ test('a message whose work item cannot be read is not decided', async () => {
 
 test('an approval that cannot be read again is not decided', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   w.approvals = {}
   const { run, runs } = fakeJason(w)
   const pressed = await pressApproval(run, presses().change, pressOf(block), 'approve')
@@ -482,32 +493,32 @@ for (const [code, message] of [
 ] as const) {
   test(`the refusal ${code} is shown as it is, and the item still waits`, async () => {
     const w = world()
-    const block = await opened(w, 'apr_1')
+    const block = await opened(w, APR_1)
     w.refuse = { code, message }
     const { run, runs } = fakeJason(w)
     const p = presses()
     const pressed = await pressApproval(run, p.change, pressOf(block), 'approve')
     expect(pressed).toEqual({ kind: 'held', note: `Refused: ${message} (${code}) It still waits.` })
-    expect(runs.at(-1)).toEqual(['jason', 'approval', 'get', 'apr_1'])
+    expect(runs.at(-1)).toEqual(['jason', 'approval', 'get', APR_1])
     expect(p.now().busy).toEqual({})
   })
 }
 
 test('approval_not_pending is shown with who decided the item', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   // Decided by somebody else between the read before the press and the command.
-  w.before = () => Object.assign(w.approvals['apr_1'] as Mutable, { status: 'approved', decided_by: { type: 'human', id: 'bob' } })
+  w.before = () => Object.assign(w.approvals[APR_1] as Mutable, { status: 'approved', decided_by: { type: 'human', id: 'bob' } })
   const { run, runs } = fakeJason(w)
   const pressed = await pressApproval(run, presses().change, pressOf(block), 'reject')
-  expect(pressed).toEqual({ kind: 'decided', line: 'Approved by bob', note: "Refused: 'apr_1' is approved. (approval_not_pending)" })
+  expect(pressed).toEqual({ kind: 'decided', line: 'Approved by bob', note: `Refused: '${APR_1}' is approved. (approval_not_pending)` })
   expect(deciding(runs)).toHaveLength(1)
-  expect(runs.at(-1)).toEqual(['jason', 'approval', 'get', 'apr_1'])
+  expect(runs.at(-1)).toEqual(['jason', 'approval', 'get', APR_1])
 })
 
 test('a runtime that cannot be reached is said in the CLI words, and nothing is claimed', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   w.refuse = { code: 'runtime_unreachable', message: 'The Jason runtime is not running.', exitCode: 3 }
   const { run } = fakeJason(w)
   const pressed = await pressApproval(run, presses().change, pressOf(block), 'approve')
@@ -516,7 +527,7 @@ test('a runtime that cannot be reached is said in the CLI words, and nothing is 
 
 test('a deciding command that does not finish is read again and decided by what the runtime holds', async () => {
   const w = world()
-  const block = await opened(w, 'apr_1')
+  const block = await opened(w, APR_1)
   w.crash = 'timed out'
   const { run } = fakeJason(w)
   const pressed = await pressApproval(run, presses().change, pressOf(block), 'approve')
@@ -524,11 +535,11 @@ test('a deciding command that does not finish is read again and decided by what 
 })
 
 test('a recorded decision is never overwritten by a later outcome', () => {
-  const slot = slotOf('toolu_1', 'apr_1')
-  const decided = settledWith(noPresses, 'apr_1', slot, { kind: 'decided', line: 'Approved by ada' })
-  const later = settledWith(decided, 'apr_1', slot, { kind: 'held', note: 'Refused: no. (approval_not_pending) It still waits.' })
+  const slot = slotOf('toolu_1', APR_1)
+  const decided = settledWith(noPresses, APR_1, slot, { kind: 'decided', line: 'Approved by ada' })
+  const later = settledWith(decided, APR_1, slot, { kind: 'held', note: 'Refused: no. (approval_not_pending) It still waits.' })
   expect(later.settled[slot]).toEqual({ kind: 'decided', line: 'Approved by ada' })
-  const changed = settledWith(decided, 'apr_1', slot, { kind: 'changed', note: CHANGED_SENTENCE })
+  const changed = settledWith(decided, APR_1, slot, { kind: 'changed', note: CHANGED_SENTENCE })
   expect(changed.settled[slot]).toEqual({ kind: 'decided', line: 'Approved by ada' })
 })
 
@@ -536,32 +547,32 @@ test('a recorded decision is never overwritten by a later outcome', () => {
 
 test('an option answers the question with its label, as the person', async () => {
   const w = world()
-  const block = await opened(w, 'dec_1')
+  const block = await opened(w, DEC_1)
   const { run, runs } = fakeJason(w)
   expect(await pressDecision(run, presses().change, pressOf(block), 0)).toEqual({ kind: 'decided', line: 'Answered by ada: pause' })
   expect(runs).toEqual([
-    ['jason', 'decision', 'get', 'dec_1'],
-    ['jason', 'decision', 'answer', 'dec_1', '--answer=pause', '--option=pause', '--actor', 'human:ada'],
+    ['jason', 'decision', 'get', DEC_1],
+    ['jason', 'decision', 'answer', DEC_1, '--answer=pause', '--option=pause', '--actor', 'human:ada'],
   ])
 })
 
 test('labels that look like options or files reach the command as they are', async () => {
   const labels = ['--actor=role:x', '-x', '"quoted"', '@file']
   const w = world()
-  w.decisions['dec_1'] = aDecision('dec_1', labels)
-  const block = await opened(w, 'dec_1')
+  w.decisions[DEC_1] = aDecision(DEC_1, labels)
+  const block = await opened(w, DEC_1)
   const { run, runs } = fakeJason(w)
   for (const [index, label] of labels.entries()) {
-    Object.assign(w.decisions['dec_1'] as Mutable, { status: 'pending', answer: null, chosen_option: null, answered_by: null })
+    Object.assign(w.decisions[DEC_1] as Mutable, { status: 'pending', answer: null, chosen_option: null, answered_by: null })
     await pressDecision(run, presses().change, pressOf(block), index)
-    expect(deciding(runs).at(-1)).toEqual(['jason', 'decision', 'answer', 'dec_1', `--answer=${label}`, `--option=${label}`, '--actor', 'human:ada'])
+    expect(deciding(runs).at(-1)).toEqual(['jason', 'decision', 'answer', DEC_1, `--answer=${label}`, `--option=${label}`, '--actor', 'human:ada'])
   }
 })
 
 test('a question whose options moved decides nothing', async () => {
   const w = world()
-  const block = await opened(w, 'dec_1')
-  w.decisions['dec_1'] = aDecision('dec_1', ['continue', 'pause'])
+  const block = await opened(w, DEC_1)
+  w.decisions[DEC_1] = aDecision(DEC_1, ['continue', 'pause'])
   const { run, runs } = fakeJason(w)
   expect((await pressDecision(run, presses().change, pressOf(block), 0)).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
@@ -569,8 +580,8 @@ test('a question whose options moved decides nothing', async () => {
 
 test('an option detail that changed after the card decides nothing', async () => {
   const w = world()
-  const block = await opened(w, 'dec_1')
-  ;(((w.decisions['dec_1'] as Mutable)['options'] as Mutable[])[0] as Mutable)['detail'] = 'Stops every letter.'
+  const block = await opened(w, DEC_1)
+  ;(((w.decisions[DEC_1] as Mutable)['options'] as Mutable[])[0] as Mutable)['detail'] = 'Stops every letter.'
   const { run, runs } = fakeJason(w)
   expect((await pressDecision(run, presses().change, pressOf(block), 0)).kind).toBe('changed')
   expect(deciding(runs)).toEqual([])
@@ -578,17 +589,17 @@ test('an option detail that changed after the card decides nothing', async () =>
 
 test('a question answered elsewhere is drawn as answered, and an option out of range decides nothing', async () => {
   const w = world()
-  const block = await opened(w, 'dec_1')
+  const block = await opened(w, DEC_1)
   const { run, runs } = fakeJason(w)
   expect((await pressDecision(run, presses().change, pressOf(block), 5)).kind).toBe('held')
-  Object.assign(w.decisions['dec_1'] as Mutable, { status: 'answered', chosen_option: 'continue', answer: 'continue', answered_by: { type: 'human', id: 'bob' } })
+  Object.assign(w.decisions[DEC_1] as Mutable, { status: 'answered', chosen_option: 'continue', answer: 'continue', answered_by: { type: 'human', id: 'bob' } })
   expect(await pressDecision(run, presses().change, pressOf(block), 0)).toEqual({ kind: 'decided', line: 'Answered by bob: continue' })
   expect(deciding(runs)).toEqual([])
 })
 
 test('a double press of two options runs one answer', async () => {
   const w = world()
-  const block = await opened(w, 'dec_1')
+  const block = await opened(w, DEC_1)
   let release = () => {}
   w.hold = new Promise<void>(go => { release = go })
   const { run, runs } = fakeJason(w)
@@ -604,10 +615,10 @@ test('a double press of two options runs one answer', async () => {
 
 test('the decided line names who decided, from the runtime answer, never "you"', () => {
   const by = { type: 'human', id: 'ada' }
-  expect(decidedLine({ id: 'apr_1', status: 'approved', decided_by: by })).toBe('Approved by ada')
-  expect(decidedLine({ id: 'apr_1', status: 'rejected', decided_by: by })).toBe('Rejected by ada')
-  expect(decidedLine({ id: 'dec_1', status: 'answered', answered_by: by, chosen_option: null, answer: 'in words' })).toBe('Answered by ada: in words')
-  expect(decidedLine({ id: 'apr_1', status: 'superseded', decided_by: null })).toBe('No longer waiting: superseded.')
+  expect(decidedLine({ id: APR_1, status: 'approved', decided_by: by })).toBe('Approved by ada')
+  expect(decidedLine({ id: APR_1, status: 'rejected', decided_by: by })).toBe('Rejected by ada')
+  expect(decidedLine({ id: DEC_1, status: 'answered', answered_by: by, chosen_option: null, answer: 'in words' })).toBe('Answered by ada: in words')
+  expect(decidedLine({ id: APR_1, status: 'superseded', decided_by: null })).toBe('No longer waiting: superseded.')
   for (const line of ['approved', 'rejected', 'answered'].map(status => decidedLine({ id: 'x', status, decided_by: by, answered_by: by }))) {
     expect(line).not.toMatch(/\byou\b/i)
   }
@@ -615,14 +626,14 @@ test('the decided line names who decided, from the runtime answer, never "you"',
 
 test('the line that names an item: what, to whom, the subject; a question by its sentence', () => {
   expect(nameLine(anApproval() as Item)).toBe('Message to Ines Duarte · Notes from the meetup')
-  expect(nameLine({ ...anApproval('apr_1', 'social_invitation.send'), contact_name: null, subject: { input: { args: {} } } } as Item))
+  expect(nameLine({ ...anApproval(APR_1, 'social_invitation.send'), contact_name: null, subject: { input: { args: {} } } } as Item))
     .toBe('LinkedIn invite to ines@example.test')
-  expect(nameLine({ id: 'apr_1', operation: 'campaign.custom' })).toBe('campaign.custom')
+  expect(nameLine({ id: APR_1, operation: 'campaign.custom' })).toBe('campaign.custom')
   expect(nameLine(aDecision() as Item)).toBe('Question: Pause the sequence?')
 })
 
 test('what the CLI prints is read as the item, the refusal, or its first line', () => {
-  expect(saidBy(answer({ id: 'apr_1', status: 'pending' }))).toEqual({ ok: true, item: { id: 'apr_1', status: 'pending' } })
+  expect(saidBy(answer({ id: APR_1, status: 'pending' }))).toEqual({ ok: true, item: { id: APR_1, status: 'pending' } })
   expect(saidBy(refusal('approval_not_pending', 'It is approved.'))).toEqual({ ok: false, code: 'approval_not_pending', sentence: 'It is approved.' })
   expect(saidBy({ ...answer('', 2), stderr: "'--x' is not an option.\nRun 'jason --help' for usage." }))
     .toEqual({ ok: false, code: null, sentence: "'--x' is not an option." })
@@ -632,10 +643,10 @@ test('what the CLI prints is read as the item, the refusal, or its first line', 
 test('the work item check is Desktop check: the arguments whole, and the person', () => {
   const approval = anApproval() as Item
   expect(messageMoved(approval, aWorkItem() as Item)).toBe(false)
-  const reordered = { id: 'wi_1', contact_id: 'cnt_1', context: { input: { message: { body: args.message.body, subject: args.message.subject, format: 'email' }, channel: 'email' } } }
+  const reordered = { id: WI_1, contact_id: 'cnt_1', context: { input: { message: { body: args.message.body, subject: args.message.subject, format: 'email' }, channel: 'email' } } }
   expect(messageMoved(approval, reordered as Item)).toBe(false)
   expect(messageMoved(approval, { ...aWorkItem(), contact_id: 'cnt_2' } as Item)).toBe(true)
-  expect(messageMoved(anApproval('apr_1', 'campaign.activate') as Item, { id: 'wi_1', context: {} } as Item)).toBe(false)
+  expect(messageMoved(anApproval(APR_1, 'campaign.activate') as Item, { id: WI_1, context: {} } as Item)).toBe(false)
   expect(approvalAsDrawn(approval, { ...approval, requested_at: 'later', decided_at: null })).toBe(true)
   expect(approvalAsDrawn(approval, { ...approval, status: 'approved' })).toBe(false)
 })
