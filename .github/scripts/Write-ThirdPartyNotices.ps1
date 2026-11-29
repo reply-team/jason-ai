@@ -8,7 +8,8 @@ projects reference (the .NET runtime, and ASP.NET Core's for the runtime's API),
 closure. The file this writes holds, in order:
 
 1. each runtime pack's LICENSE.TXT and THIRD-PARTY-NOTICES.TXT, as the pack ships them;
-2. each package of the closure, with its version, licence, copyright line and source;
+2. each package of the closure, with its version, licence, copyright line and source, and then the font the embedded
+   cards page carries (an npm package of ui/, at the version ui/package-lock.json pins);
 3. the text of each licence a package is used under, once, with the packages that use it.
 
 Where it reads:
@@ -223,6 +224,22 @@ foreach ($key in $keys) {
         if (-not $users.ContainsKey($id)) { $users[$id] = [Collections.Generic.List[string]]::new() }
         $users[$id].Add("$name $version")
     }
+}
+
+# The cards page the MCP server serves is embedded in the executable and carries the Latin part of the Inter font, an
+# npm package of the UI's: named at the version ui/package-lock.json pins, under the licence the lockfile records.
+$lock = Get-Content -LiteralPath (Join-Path $Repository 'ui/package-lock.json') -Raw | ConvertFrom-Json -AsHashtable
+$font = $lock.packages['node_modules/@fontsource-variable/inter']
+if ($null -eq $font) { throw 'ui/package-lock.json pins no @fontsource-variable/inter, which the cards page carries.' }
+Add-Line
+Add-Line "@fontsource-variable/inter $($font.version)"
+Add-Line "  Licence: $($font.license)"
+Add-Line '  Copyright: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)'
+Add-Line '  Source: https://github.com/rsms/inter'
+Add-Line '  Embeds: the Latin part of the Inter font, inside the cards page the executable serves to an agent host'
+foreach ($id in Get-LicenceIds $font.license) {
+    if (-not $users.ContainsKey($id)) { $users[$id] = [Collections.Generic.List[string]]::new() }
+    $users[$id].Add("@fontsource-variable/inter $($font.version)")
 }
 
 Add-Line
