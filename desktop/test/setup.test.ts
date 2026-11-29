@@ -2216,7 +2216,7 @@ test('the members a page of an earlier version reads are the default account’s
     assert.equal((await setupOn(b).status()).reply.wired, false, 'valid, but no route names it');
     writeInstallationSettings(b, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'default' } } } });
     const { reply } = await setupOn(b).status();
-    assert.deepEqual(reply, { cli: { found: true, version: '0.23.2', install: null }, signedIn: true, user: 'someone@example.com', wired: true, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: 'pending' });
+    assert.deepEqual(reply, { cli: { found: true, version: '0.24.0', install: null }, signedIn: true, user: 'someone@example.com', wired: true, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: 'pending' });
     const asked = b.record().filter((entry) => entry.name === 'reply').map((entry) => entry.args.join(' '));
     assert.ok(asked.includes('--profile default account list --channel email --json') && asked.includes('--profile default account list --channel linkedin --json'));
     assert.equal(asked.some((said) => said.endsWith('account list --json')), false, 'one read per channel, never the unsplit list');
@@ -2267,7 +2267,7 @@ test('the members a page of an earlier version reads are the default account’s
     const several = replyBench(t, twoSignIns);
     writeInstallationSettings(several, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'outbound' } } } });
     assert.deepEqual((await setupOn(several).status()).reply, {
-        cli: { found: true, version: '0.23.2', install: null },
+        cli: { found: true, version: '0.24.0', install: null },
         signedIn: true,
         user: 'bea@example.test',
         wired: true,
@@ -2652,7 +2652,7 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
     assert.deepEqual(accounts, { accounts: [], notRead: [], noDefault: false }, 'no account, and nothing said of one');
     assert.deepEqual(reply.cli, { found: true, version: '0.11.0', install: 'reply' });
     assert.deepEqual(reply.accounts, []);
-    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.');
+    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.');
     // Nothing was asked of a sign-in, so a page of an earlier version says it was not read, never that nobody is signed in.
     assert.deepEqual(reply.notRead, ['auth'], 'a version that was read, below the minimum, is no failed read');
     assert.equal(reply.signedIn, false);
@@ -2674,7 +2674,7 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
         const why = JSON.stringify(ending);
         assert.deepEqual(state.cli, { found: true, version: null, install: 'reply' }, why);
         assert.deepEqual(state.notRead, ['version', 'auth'], why);
-        assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.', why);
+        assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.', why);
         assert.equal(state.signedIn, false, why);
         assert.deepEqual(replyRuns(unread), ['--version'], why);
     }
@@ -3281,11 +3281,11 @@ test('one try for each minimum, whatever came of it: the same one runs nothing a
     assert.equal(await same.setup.updateReplyAtStart(), 'tried');
     assert.deepEqual(npmRuns(same), []);
     assert.deepEqual(await checked(same), ended);
-    const higher = startUpdate(t, { mark: '0.23.0' });
+    const higher = startUpdate(t, { mark: '0.23.2' });
     assert.equal(await higher.setup.updateReplyAtStart(), 'updated');
     assert.deepEqual(higher.markAtNpm, [replyMinimumVersion]);
 
-    // Compared as versions, never as text: a mark above the minimum has been tried, and 0.9.0 is below 0.23.2.
+    // Compared as versions, never as text: a mark above the minimum has been tried, and 0.9.0 is below 0.24.0.
     for (const [mark, outcome] of [['0.100.0', 'tried'], ['1.0.0', 'tried'], ['0.9.0', 'updated']] as const) {
         assert.equal(await startUpdate(t, { mark }).setup.updateReplyAtStart(), outcome, mark);
     }

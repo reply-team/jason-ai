@@ -188,7 +188,7 @@ if (process.env.STUB_HANG === name) {
     // A Reply CLI that does not say its version, as STUB_REPLY_VERSION_ENDS names the ending.
     answer(JSON.parse(process.env.STUB_REPLY_VERSION_ENDS));
 } else if (said === '--version') {
-    process.stdout.write(name === 'reply' ? `reply-cli ${process.env.STUB_REPLY_VERSION || '0.23.2'}\n` :'10.9.2\n');
+    process.stdout.write(name === 'reply' ? `reply-cli ${process.env.STUB_REPLY_VERSION || '0.24.0'}\n` :'10.9.2\n');
 } else if (name === 'reply' && said === 'profile list --json') {
     // `profile list` ignores --profile (src/commands/profile.ts): exactly {"current", "available"}, `default` first; a
     // configuration it cannot read ends as STUB_REPLY_PROFILE_LIST names it, as `config.read` or `config.corrupt`, exit 1.
@@ -293,15 +293,18 @@ if (process.env.STUB_HANG === name) {
     if (process.env.STUB_REPLY_SIGNED_IN === 'yes') answer({ print: { current_team_id: 3, teams: [{ team_id: 3, team_name: 'Made-up Three' }] } });
     else answer({ code: 'auth.required', exit: 2 });
 } else if (name === 'reply' && said === 'auth logout --json') {
-    // The sign-in kept under the profile the run names goes, and nothing else, with no call to Reply; exit 0 whether there
-    // was one or not (src/commands/auth.ts `handle_logout`). STUB_REPLY_AUTH_LOGOUT names another ending.
+    // The sign-in kept under the profile the run names goes, and nothing else; exit 0 whether there was one or not
+    // (src/commands/auth.ts `handle_logout`). reply-cli 0.24.0 ends a browser's sign-in at Reply's sign-in server first
+    // and says whether the server confirmed it as `revoked`, which the stand-in, calling nothing, answers as confirmed;
+    // a key's sign-in, and none, carry no `revoked`. STUB_REPLY_AUTH_LOGOUT names another ending.
     if (process.env.STUB_REPLY_AUTH_LOGOUT) answer(JSON.parse(process.env.STUB_REPLY_AUTH_LOGOUT));
-    else if (world === null) answer({ print: { logged_out: true } });
+    else if (world === null) answer({ print: process.env.STUB_REPLY_SIGNED_IN === 'yes' ? { logged_out: true, revoked: true } : { logged_out: false } });
     else {
         const { [inUse()]: credential, ...credentials } = world.credentials ?? {};
         world.credentials = credentials;
         keepWorld();
-        answer({ print: { logged_out: credential !== undefined } });
+        const key = typeof credential === 'object' && credential !== null && credential.key !== undefined;
+        answer({ print: credential === undefined ? { logged_out: false } : key ? { logged_out: true } : { logged_out: true, revoked: true } });
     }
 } else if (name === 'reply' && said === 'auth login --json' && process.env.STUB_REPLY_LOGIN) {
     // A browser's sign-in that ended as STUB_REPLY_LOGIN names it, the way it was printed: {"exit", "stderr"?}.

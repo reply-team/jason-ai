@@ -117,7 +117,7 @@ if (args[0] === 'status') {
     // STUB_REPLY_PLUGIN=<status> lists the Reply plugin in that state; =absent lists none. Its Exec grant is the one the
     // settings file holds, as the last load resolved it.
     const replyStatus = process.env.STUB_REPLY_PLUGIN || 'valid';
-    const replyExec = { requested: [{ name: 'reply', path: '<bin>/reply', version: '0.23.2', min_version: '0.23.2', launch: null }], granted: replyExecGranted() };
+    const replyExec = { requested: [{ name: 'reply', path: '<bin>/reply', version: '0.24.0', min_version: '0.24.0', launch: null }], granted: replyExecGranted() };
     print({
         plugins: [
             ...(replyStatus === 'absent' ? [] : [{ id: 'reply', status: replyStatus, capabilities: { ...granted([], []), exec: replyExec } }]),
