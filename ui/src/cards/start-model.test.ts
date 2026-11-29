@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type StartFacts } from './answer';
-import { accountsPart, goSentence, planRows, providerLine, recordLines, sendingLines } from './start-model';
+import { accountsPart, goSentence, planRows, recordLines, sendingLines } from './start-model';
 
 const reply = { id: 'reply', name: 'Reply', status: 'valid', listed: true };
 
@@ -76,20 +76,14 @@ describe('the words of the Start card', () => {
         ]);
     });
 
-    it("the provider line names the plugin by its manifest's name, once, and says when nothing is routed", () => {
-        expect(providerLine(startOf({ sending: [sendingEmail(), sendingEmail({ channel: 'linkedin' })] }))).toBe(
-            'Sends through Reply (reply).',
-        );
-        expect(providerLine(startOf({ sending: [sendingEmail({ plugin: null })] }))).toBe(
-            'No plugin is routed to send messages yet.',
-        );
+    it("a sending line names the plugin by its manifest's name, else by its id", () => {
         expect(
-            providerLine(
+            sendingLines(
                 startOf({
                     sending: [sendingEmail({ plugin: { id: 'acme', name: null, status: 'valid', listed: true } })],
                 }),
-            ),
-        ).toBe('Sends through acme.');
+            )[0]?.line,
+        ).toBe('Plugin that sends email: acme');
     });
 
     it("the sending lines: Desktop's words, and the problems the claim would name", () => {
@@ -191,15 +185,42 @@ describe('the words of the Start card', () => {
                 {
                     channel: 'email',
                     items: [],
-                    said: { code: 'auth_required', message: 'Not signed in.', retryable: false },
+                    said: { code: 'provider_read_failed', message: 'Not read.', retryable: false, class: null },
                 },
-                { channel: 'linkedin', items: [], said: { code: 'rate_limited', message: 'Later.', retryable: true } },
+                {
+                    channel: 'linkedin',
+                    items: [],
+                    said: { code: 'rate_limited', message: 'Later.', retryable: true, class: null },
+                },
             ],
         });
         expect(accountsPart(failed)!.map((each) => each.said)).toEqual([
-            { code: 'auth_required', message: 'Not signed in. The runtime marks it final.' },
+            { code: 'provider_read_failed', message: 'Not read. The runtime marks it not retryable.' },
             { code: 'rate_limited', message: 'Later. The runtime marks it retryable.' },
         ]);
+    });
+
+    it("a failure's class, where the contract declares its code, is said in that class's own meaning", () => {
+        const failed = (code: string, cls: string, retryable: boolean) =>
+            accountsPart(
+                startOf({
+                    campaign: { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null },
+                    accounts: [
+                        { channel: 'email', items: [], said: { code, message: 'It failed.', retryable, class: cls } },
+                    ],
+                }),
+            )![0]!.said!.message;
+        expect(failed('provider_answer_lost', 'ambiguous', false)).toBe(
+            'It failed. No answer arrived, and a read changes nothing, so asking again simply reads again.',
+        );
+        expect(failed('provider_answer_lost', 'ambiguous', false)).not.toContain('final');
+        expect(failed('rate_limited', 'transient', true)).toBe('It failed. Asking again later may work.');
+        expect(failed('unauthorized', 'permanent', false)).toBe(
+            'It failed. Asking again gives the same answer until what it names changes.',
+        );
+        expect(failed('provider_blocked', 'blocked', false)).toBe(
+            'It failed. The provider refuses it until a person clears what it names.',
+        );
     });
 
     it('with no campaign there are no account rows, one plain line instead', () => {

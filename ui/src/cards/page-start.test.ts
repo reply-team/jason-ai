@@ -56,7 +56,8 @@ describe('the Start card', () => {
 
     it('names the provider by the manifest name, then each channel accounts with Jason status words', () => {
         const page = view({});
-        expect(page).toContain('Sends through Reply (reply).');
+        expect(page).toContain('Plugin that sends email: Reply (reply)');
+        expect(page).not.toContain('Sends through');
         expect(page).toContain('<span class="acct-chip ready">active</span>');
         expect(page).toContain('<span class="acct-chip ">disconnected</span>');
         expect(page).toContain('At Reply (reply): connected');
@@ -85,12 +86,20 @@ describe('the Start card', () => {
                     {
                         channel: 'email',
                         items: [],
-                        said: { code: 'auth_required', message: 'Not signed in.', retryable: false },
+                        said: {
+                            code: 'provider_answer_lost',
+                            message: 'No answer.',
+                            retryable: false,
+                            class: 'ambiguous',
+                        },
                     },
                 ],
             }),
         });
-        expect(page).toContain('<code>auth_required</code> Not signed in. The runtime marks it final.');
+        expect(page).toContain(
+            '<code>provider_answer_lost</code> No answer. No answer arrived, and a read changes nothing, so asking again simply reads again.',
+        );
+        expect(page).not.toContain('final');
     });
 
     it('with no campaign says accounts are read for an agent, and that none is created yet', () => {
@@ -114,7 +123,6 @@ describe('the Start card', () => {
                 ],
             }),
         });
-        expect(page).toContain('No plugin is routed to send messages yet.');
         expect(page).toContain('No plugin is routed to send email for this agent.');
         expect(page).toContain('<code>no_route</code> No route sends it.');
     });

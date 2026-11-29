@@ -1,10 +1,18 @@
 // Pure: what the Start card says of its answer. The proposal's labels, the sending lines, the account rows and the
-// draft's status are the words Jason Desktop's plan card and accounts card write, taken from their own modules where
-// those keep them apart from markup; only "Sends through", the line for an agent not yet created, the retry words and
-// the sentence Go puts into the composer are the card's own. Every fact is Jason's own, as the server read it from the
-// runtime: the provider's program is the connect strip's, under the card.
+// draft's status are the words Jason Desktop's plan card and accounts card write, taken from the pure modules that keep
+// them apart from markup; only the line for an agent not yet created, the words of a failure's class and the sentence Go
+// puts into the composer are the card's own. Every fact is Jason's own, as the server read it from the runtime: the
+// provider's program is the connect strip's, under the card.
 import { accountsWord, channelOf, isReady, statusWord } from '../console/accounts-words';
 import { statusSentence } from '../console/card-model';
+import {
+    canSendLine,
+    cannotSendLine,
+    noPluginLine,
+    pluginLinePrefix,
+    sendWordsOf,
+    whoseWords,
+} from '../console/sending-words';
 import { pluginLabel } from '../console/unavailable-model';
 import type { StartFacts, StartPlugin, StartProblem, StartSaid } from './answer';
 
@@ -30,18 +38,6 @@ function plugins(facts: StartFacts): StartPlugin[] {
     return [...seen.values()];
 }
 
-/** The one line that names the provider: the plugins the sends go through, or that none is routed. */
-export function providerLine(facts: StartFacts): string {
-    const through = plugins(facts).map(named);
-    return through.length === 0
-        ? 'No plugin is routed to send messages yet.'
-        : `Sends through ${through.join(' and ')}.`;
-}
-
-/** What a channel's sends are, as a line names the plugin that sends them (Desktop's plan card). */
-const sendWords = (channel: string): string =>
-    channel === 'linkedin' ? 'LinkedIn messages' : channel === 'email' ? 'email' : channel;
-
 /** One channel's sending line: the plugin, whether it can send now, and each problem the runtime would name. */
 export interface SendingLine {
     line: string;
@@ -58,26 +54,21 @@ const asProblem = (said: StartSaid): StartProblem => ({ code: said.code, message
  * them.
  */
 export function sendingLines(facts: StartFacts): SendingLine[] {
-    const whose = facts.campaign === null ? 'yet' : 'for this agent';
+    const whose = facts.campaign === null ? whoseWords.setup : whoseWords.agent;
     return facts.sending.map((each): SendingLine => {
-        const what = sendWords(each.channel);
+        const what = sendWordsOf(each.channel);
         if (each.plugin === null) {
             return {
-                line: `No plugin is routed to send ${what} ${whose}.`,
+                line: noPluginLine(what, whose),
                 usable: null,
                 problems: each.said === null ? [] : [asProblem(each.said)],
             };
         }
-        const line = `Plugin that sends ${what}: ${named(each.plugin)}`;
+        const line = `${pluginLinePrefix(what)} ${named(each.plugin)}`;
         if (facts.campaign !== null) {
             return {
                 line,
-                usable:
-                    each.usable === null
-                        ? null
-                        : each.usable
-                          ? `It can send this agent’s ${what} now.`
-                          : `It cannot send this agent’s ${what} now:`,
+                usable: each.usable === null ? null : each.usable ? canSendLine(what) : cannotSendLine(what),
                 problems: each.problems,
             };
         }
@@ -112,8 +103,24 @@ export interface AccountsPart {
 /** Jason's status that means an account can send; inactive, disconnected and other are shown as given, with no tone. */
 export const senderReadyStatus: ReadonlySet<string> = new Set(['active']);
 
-const retryWords = (retryable: boolean | null): string | null =>
-    retryable === null ? null : retryable ? 'The runtime marks it retryable.' : 'The runtime marks it final.';
+/** What each failure class means for a read asked again, as the plugin contract defines the five. */
+const classWords: Readonly<Record<string, string>> = {
+    transient: 'Asking again later may work.',
+    permanent: 'Asking again gives the same answer until what it names changes.',
+    validation: 'The request itself was refused, and the same request is refused again.',
+    ambiguous: 'No answer arrived, and a read changes nothing, so asking again simply reads again.',
+    blocked: 'The provider refuses it until a person clears what it names.',
+};
+
+/**
+ * What a failed read says of asking again: its class's meaning where the operation's contract declares the code, else
+ * only whether the runtime marks it retryable.
+ */
+function againWords(said: StartSaid): string | null {
+    if (said.class !== null && Object.hasOwn(classWords, said.class)) return classWords[said.class]!;
+    if (said.retryable === null) return null;
+    return said.retryable ? 'The runtime marks it retryable.' : 'The runtime marks it not retryable.';
+}
 
 /** The provider as an account row names it: the plugin the channel's sends go through, else the first the plan names. */
 function providerFor(facts: StartFacts, channel: string): string {
@@ -128,9 +135,7 @@ export function accountsPart(facts: StartFacts): AccountsPart[] | null {
         const heading = channelOf(each.channel);
         const provider = providerFor(facts, each.channel);
         if (each.said !== null) {
-            const words = [each.said.message, retryWords(each.said.retryable)]
-                .filter((word) => word !== null)
-                .join(' ');
+            const words = [each.said.message, againWords(each.said)].filter((word) => word !== null).join(' ');
             return {
                 channel: each.channel,
                 heading,

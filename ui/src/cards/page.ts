@@ -12,7 +12,6 @@ import {
     accountsLater,
     accountsPart,
     planRows,
-    providerLine,
     recordLines,
     sendingLines,
     type AccountsPart,
@@ -194,8 +193,6 @@ function accountsView(part: AccountsPart): Html {
 function start(facts: StartFacts, view: View): Html {
     const accounts = accountsPart(facts);
     return html`${proposal(facts)}
-        <div class="card-lab">Sending through</div>
-        <div class="card-line">${providerLine(facts)}</div>
         ${accounts === null ? html`<div class="card-line meta">${accountsLater}</div>` : accounts.map(accountsView)}
         <div class="card-facts">
             <div class="card-rec">On record now</div>

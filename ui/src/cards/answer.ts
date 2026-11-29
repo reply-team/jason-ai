@@ -60,6 +60,8 @@ export interface StartSaid {
     code: string | null;
     message: string | null;
     retryable: boolean | null;
+    /** The failure's class, where the operation's own contract declares its code: transient, permanent, validation, ambiguous or blocked. */
+    class: string | null;
 }
 
 /** A plugin as the Start card names it: its id, the name its manifest gives (null for none), its state. */
@@ -220,7 +222,12 @@ function saidOf(value: unknown): StartSaid | null {
     const said = bag(value);
     return said === null
         ? null
-        : { code: text(said['code']), message: text(said['message']), retryable: flag(said['retryable']) };
+        : {
+              code: text(said['code']),
+              message: text(said['message']),
+              retryable: flag(said['retryable']),
+              class: text(said['class']),
+          };
 }
 
 function problemsOf(value: unknown): StartProblem[] {
