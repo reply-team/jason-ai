@@ -111,16 +111,21 @@ test('the tool is registered at the session start, not deferred, and draws nothi
 })
 
 for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
-  test(`under ${mark} the module registers no tool and draws nothing`, async ($, on) => {
-    const { runs, registered } = setUp(on, { env: { USER: 'ada', [mark]: '1' } })
+  test(`under ${mark} the module registers no tool, denies a call, runs nothing and draws no text of the strip`, async ($, on) => {
+    const { world, runs, registered } = setUp(on, { env: { USER: 'ada', USERNAME: 'ada', [mark]: '1' } })
     on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
-    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as never)
+    await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
     expect(registered).toEqual([])
+    // A call that reaches the module all the same is denied before it reads anything.
+    const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+    expect(result).toMatchObject({ isError: true, text: 'The decide strip is not available in this session.' })
+    expect(runs).toEqual([])
+    // The row is the engine's own, with not one line of the strip: no block, no button, no word about a session.
     const ui = await $.ui.mount(row('desktop'))
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
-    expect(await ui.findAll({ type: 'Text', text: /Message|Question|Decide/ })).toEqual([])
+    expect(await ui.findAll({ type: 'Text' })).toEqual([])
+    expect(await ui.drawn()).toMatchObject({ type: 'engine' })
     await ui.unmount()
-    expect(runs).toEqual([])
   })
 }
 
