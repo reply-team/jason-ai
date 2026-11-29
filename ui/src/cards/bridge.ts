@@ -60,7 +60,8 @@ export class Bridge {
     private next = 1;
     private readonly pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
     private context: HostContext = {};
-    private capabilities: HostCapabilities = {};
+    /** Null until the host answers the handshake: what it offers is not known before. */
+    private capabilities: HostCapabilities | null = null;
 
     constructor(
         private readonly port: Port,
@@ -76,7 +77,15 @@ export class Bridge {
     }
 
     get hostCapabilities(): HostCapabilities {
-        return this.capabilities;
+        return this.capabilities ?? {};
+    }
+
+    /**
+     * Whether the host takes a message into its composer (`ui/message`). Its capabilities name that as `message`; a
+     * steering button is hidden only where they are known and lack it, never while the handshake is under way.
+     */
+    takesMessages(): boolean {
+        return this.capabilities === null || this.capabilities['message'] !== undefined;
     }
 
     /** Whether the host lets the page move to a display mode; an unnamed mode is never assumed. */

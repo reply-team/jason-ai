@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { markupOf } from '../console/html';
 import { readAnswer } from './answer';
+import { Bridge } from './bridge';
 import { pageView, type View } from './page';
 
 const today = (over: Record<string, unknown> = {}) =>
@@ -71,6 +72,32 @@ describe('the page', () => {
         expect(page).toContain('Go?');
         expect(page).not.toContain('cards.open');
         expect(page).not.toContain('cards.more');
+    });
+
+    it('keeps Open and More in the Code tab, whose capabilities name message', async () => {
+        let receive: (message: unknown) => void = () => {};
+        const bridge = new Bridge({ post: () => {}, listen: (handler) => (receive = handler) }, {});
+        const starting = bridge.start();
+        receive({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+                hostCapabilities: {
+                    openLinks: {},
+                    serverResources: {},
+                    logging: {},
+                    sandbox: { csp: {} },
+                    updateModelContext: { text: {}, image: {} },
+                    message: { text: {} },
+                },
+                hostContext: { theme: 'dark' },
+            },
+        });
+        await starting;
+        const more = today({ waiting: { rows: [{ kind: 'question', id: 'dec_1', title: 'Go?' }], not_shown: 4 } });
+        const page = view({ answer: more, canSend: bridge.takesMessages() });
+        expect(page).toContain('cards.open');
+        expect(page).toContain('cards.more');
     });
 
     it('says a refusal as the runtime code and its words, and offers no Expand', () => {

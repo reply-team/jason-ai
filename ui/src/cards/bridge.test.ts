@@ -96,6 +96,37 @@ describe('the handshake', () => {
     });
 });
 
+describe('whether the host takes a message', () => {
+    /** The capabilities the Code tab of the desktop app answered the handshake with, as seen in the look. */
+    const codeTab = {
+        openLinks: {},
+        serverResources: {},
+        logging: {},
+        sandbox: { csp: {} },
+        updateModelContext: { text: {}, image: {} },
+        message: { text: {} },
+    };
+
+    async function answeredWith(hostCapabilities: unknown) {
+        const frame = host();
+        const bridge = new Bridge(frame.port, {});
+        const starting = bridge.start();
+        frame.say({ jsonrpc: '2.0', id: 1, result: { hostCapabilities, hostContext: { theme: 'dark' } } });
+        await starting;
+        return bridge;
+    }
+
+    it('is yes in the Code tab, whose capabilities name message', async () => {
+        expect((await answeredWith(codeTab)).takesMessages()).toBe(true);
+    });
+
+    it('is no only where the capabilities are known and lack it', async () => {
+        const without = Object.fromEntries(Object.entries(codeTab).filter(([name]) => name !== 'message'));
+        expect((await answeredWith(without)).takesMessages()).toBe(false);
+        expect(new Bridge(host().port, {}).takesMessages()).toBe(true);
+    });
+});
+
 describe('what the host sends', () => {
     it('hands on the tool input and the tool result, even when they arrive before the handshake ends', () => {
         const inputs: unknown[] = [];
