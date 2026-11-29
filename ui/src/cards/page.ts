@@ -7,8 +7,12 @@ import { act } from '../console/actions';
 import { asOf } from '../console/card-model';
 import { html, type Html } from '../console/html';
 import { t } from '../platform/i18n';
-import type { Answer, CardName, Refusal, TodayFacts } from './answer';
-import { headline, sparkline, todayTiles, waitingRows, type TodayTile } from './today-model';
+import { agentReport, agentTitle, type AgentCount } from './agent-model';
+import type { AgentFacts, Answer, CardName, Refusal, TodayFacts } from './answer';
+import { needsHead } from './needs-model';
+import { needsView } from './needs-view';
+import { rowsView } from './rows-view';
+import { headline, sparkline, todayTiles, waitingRows, type TodayTile, type WaitingLine } from './today-model';
 
 /** What the page draws from: the answer once it came, or what stands in for it, and where it is drawn. */
 export interface View {
@@ -36,8 +40,11 @@ const heads: Readonly<Record<CardName, string>> = {
 const sparkWidth = 64;
 const sparkHeight = 24;
 
-function spark(tile: TodayTile): Html | null {
-    const points = tile.series === null ? null : sparkline(tile.series, sparkWidth, sparkHeight);
+const spark = (tile: TodayTile): Html | null => sparkOf(tile.label, tile.series);
+
+/** A count's days as a sparkline, named by the count; none for fewer than two days. */
+function sparkOf(label: string, series: readonly number[] | null): Html | null {
+    const points = series === null ? null : sparkline(series, sparkWidth, sparkHeight);
     return points === null
         ? null
         : html`<svg
@@ -46,7 +53,7 @@ function spark(tile: TodayTile): Html | null {
               height="${sparkHeight}"
               viewBox="0 0 ${sparkWidth} ${sparkHeight}"
               role="img"
-              aria-label="${tile.label} by day"
+              aria-label="${label} by day"
           >
               <polyline points="${points}" />
           </svg>`;
@@ -78,30 +85,16 @@ function tileView(tile: TodayTile): Html {
 
 function waiting(facts: TodayFacts, now: number, canSend: boolean): Html | null {
     const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now);
-    if (shown.length === 0 && rest === 0) return null;
-    return html`<div class="card-lab">Waiting for your decision</div>
-        <ul class="card-rows card-needs" aria-label="Waiting for your decision">
-            ${shown.map(
-                (row) =>
-                    html`<li class="card-item" data-id="${row.id}">
-                        <span class="card-name">${row.name}</span>
-                        ${row.question === null ? null : html`<span class="card-question">${row.question}</span>`}
-                        ${row.meta.length === 0 ? null : html`<span class="meta card-meta">${row.meta.join(' · ')}</span>`}
-                        ${
-                            canSend
-                                ? html`<button
-                                      class="btn sm card-open"
-                                      type="button"
-                                      ${act('cards.open', row.kind, row.id)}
-                                  >
-                                      Open
-                                  </button>`
-                                : null
-                        }
-                    </li>`,
-            )}
-        </ul>
-        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
+    return waitingList(shown, rest, canSend, true);
+}
+
+/** "Waiting for your decision": the rows as Desktop's needs card lists them, each opened by asking for it. */
+function waitingList(shown: readonly WaitingLine[], rest: number, canSend: boolean, more: boolean): Html | null {
+    const rows = rowsView({ shown: [...shown], rest }, canSend, null, more);
+    return rows === null
+        ? null
+        : html`<div class="card-lab">Waiting for your decision</div>
+              ${rows}`;
 }
 
 function today(facts: TodayFacts, view: View): Html {
@@ -113,6 +106,83 @@ function today(facts: TodayFacts, view: View): Html {
         ${waiting(facts, view.now, view.canSend)}`;
 }
 
+/** A count as the status card draws one: the number, a dash where it was not read, and its word; a sparkline beside it. */
+const countView = (count: AgentCount): Html =>
+    html`<div class="card-count" data-count="${count.key}">
+        ${
+            count.value === null
+                ? html`<b class="dash-none" aria-label="${t('dash.tile.none')}">${t('dash.dash')}</b>`
+                : html`<b>${count.value}</b>`
+        }<span>${count.label}</span>${sparkOf(count.label, count.series)}
+    </div>`;
+
+/**
+ * The Agent report: Desktop's status card with numbers. The pill and the sentence, Now, the last 30 days with the days
+ * of Contacted and Replied, the rate and the bounce line, how messages go, and what waits with Review; in the pane, what
+ * waits listed row by row.
+ */
+function agent(facts: AgentFacts, view: View): Html {
+    const report = agentReport(facts, view.now);
+    const lines = [report.rate, report.bounce].filter((line): line is string => line !== null);
+    return html`${
+            report.pill === null
+                ? null
+                : html`<div class="card-pills">
+                      <span class="pillc card-state ${report.pill.tone}">${report.pill.state}</span>
+                  </div>`
+        }
+        ${report.sentence === null ? null : html`<div class="card-status">${report.sentence}</div>`}
+        <div class="card-lab">Now</div>
+        ${
+            report.now === null
+                ? html`<div class="card-counts">
+                      <div class="card-count">
+                          <b class="dash-none" aria-label="${t('dash.tile.none')}">${t('dash.dash')}</b>
+                      </div>
+                  </div>`
+                : html`<div class="card-counts">
+                      ${report.now.map((count) =>
+                          countView({ key: count.key, label: count.label, value: count.value, series: null }),
+                      )}
+                  </div>`
+        }
+        <div class="card-lab">Last 30 days</div>
+        <div class="card-counts jcards-month">${report.month.map(countView)}</div>
+        ${lines.length === 0 ? null : html`<div class="meta jcards-lines">${lines.join(' · ')}</div>`}
+        ${
+            report.modes.length === 0
+                ? null
+                : html`<div class="card-lab">${t('modes.settings.heading')}</div>
+                      <ul class="card-modes">
+                          ${report.modes.map((each) => html`<li>${each.kind}: <b>${each.mode}</b></li>`)}
+                      </ul>`
+        }
+        ${
+            report.needs === null
+                ? null
+                : html`<ul class="card-rows card-needs jcards-waits">
+                      <li class="card-item">
+                          <span class="card-name">${report.needs}</span>
+                          ${
+                              report.review && view.canSend
+                                  ? html`<button
+                                        class="btn sm card-open"
+                                        type="button"
+                                        ${act('cards.review', facts.campaign.id)}
+                                    >
+                                        Review
+                                    </button>`
+                                  : null
+                          }
+                      </li>
+                  </ul>`
+        }
+        ${
+            // Review asks for this agent's items already; Today's More would ask for every agent's.
+            view.wide ? waitingList(report.rows, report.rest, view.canSend, false) : null
+        }`;
+}
+
 /** A refusal, as Desktop's cards say one: the runtime's code, then its words. */
 export const refusalView = (said: Refusal): Html =>
     html`<div class="note am card-said" role="alert">
@@ -121,14 +191,24 @@ export const refusalView = (said: Refusal): Html =>
 
 function body(answer: Answer, view: View): Html {
     if (answer.error !== null) return refusalView(answer.error);
-    // The other cards are drawn by the units that build them; until then each shows its answer's summary.
-    return answer.card === 'today' ? today(answer.today, view) : html`<p class="jcards-lead">${answer.summary}</p>`;
+    if (answer.card === 'today') return today(answer.today, view);
+    if (answer.card === 'needs') return needsView(answer.needs, view);
+    if (answer.card === 'agent') return agent(answer.agent, view);
+    // The Start card is drawn by the unit that builds it; until then it shows its answer's summary.
+    return html`<p class="jcards-lead">${answer.summary}</p>`;
 }
 
 /** The whole page: the card's frame, with Jason's mark, its header, "As of" and "Expand", and its body. */
 export function pageView(view: View): Html {
     const { answer, failure } = view;
-    const head = answer === null ? 'Jason' : heads[answer.card];
+    const head =
+        answer === null
+            ? 'Jason'
+            : answer.card === 'needs'
+              ? needsHead(answer.needs)
+              : answer.card === 'agent' && answer.error === null && answer.agent.campaign.name !== ''
+                ? agentTitle(answer.agent)
+                : heads[answer.card];
     const at = answer?.asOf ? Date.parse(answer.asOf) : Number.NaN;
     const expand =
         // Only a card with facts to spread out moves into the pane; a refusal or a read under way stays where it is.
