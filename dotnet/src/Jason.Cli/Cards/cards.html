@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jason</title>
+<!-- A placeholder until the cards are drawn: it speaks the MCP Apps handshake and shows the card's name and summary. -->
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de; }
+  :root[data-theme="dark"] { --bg: #1b1d21; --fg: #e6e8eb; --muted: #9aa1a9; --line: #343840; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .name { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .summary { font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="name" id="name">Jason</div>
+  <div class="summary" id="summary">Waiting for the answer.</div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var names = { today: "Today", agent: "Agent report", needs: "Needs you", start: "Start" };
+  var next = 1;
+  var pending = {};
+
+  function send(message) { window.parent.postMessage(message, "*"); }
+
+  function request(method, params) {
+    var id = next++;
+    send({ jsonrpc: "2.0", id: id, method: method, params: params });
+    return new Promise(function (resolve) { pending[id] = resolve; });
+  }
+
+  function theme(context) {
+    if (context && (context.theme === "dark" || context.theme === "light")) {
+      document.documentElement.setAttribute("data-theme", context.theme);
+    }
+  }
+
+  function draw(result) {
+    var card = result && result.structuredContent;
+    if (!card || typeof card !== "object") return;
+    document.getElementById("name").textContent = names[card.card] || "Jason";
+    document.getElementById("summary").textContent = typeof card.summary === "string" ? card.summary : "";
+    resized();
+  }
+
+  function resized() {
+    send({ jsonrpc: "2.0", method: "ui/notifications/size-changed",
+           params: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight } });
+  }
+
+  // The handlers stand before the first request: the host may answer and notify at once.
+  window.addEventListener("message", function (event) {
+    var message = event.data;
+    if (!message || message.jsonrpc !== "2.0") return;
+    if (message.id !== undefined && pending[message.id] && message.method === undefined) {
+      var resolve = pending[message.id];
+      delete pending[message.id];
+      resolve(message.result || null);
+      return;
+    }
+    if (message.method === "ui/notifications/tool-result") draw(message.params);
+    else if (message.method === "ui/notifications/host-context-changed") theme(message.params);
+    else if (message.method === "ui/resource-teardown" && message.id !== undefined) send({ jsonrpc: "2.0", id: message.id, result: {} });
+    else if (message.method === "ping" && message.id !== undefined) send({ jsonrpc: "2.0", id: message.id, result: {} });
+  });
+
+  request("ui/initialize", {
+    appInfo: { name: "jason-cards", version: "1" },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+    protocolVersion: "2026-01-26"
+  }).then(function (result) {
+    theme(result && result.hostContext);
+    send({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+    resized();
+  });
+})();
+</script>
+</body>
+</html>
