@@ -12,7 +12,7 @@ import {
     type Trend,
 } from '../console/dashboard-model';
 import { capped } from '../console/card-model';
-import { ageOf } from '../console/live';
+import { ageOf, operationWords } from '../console/live';
 import { t } from '../platform/i18n';
 import type { Series, Total, TodayFacts, WaitingRow } from './answer';
 
@@ -42,9 +42,11 @@ export function todayTiles(facts: TodayFacts, wide: boolean): TodayTile[] {
     ];
     const tiles = tilesOf({
         // A list with a further page counts as a floor, "1000+", as the Dashboard writes it.
-        approvals: { n: facts.needs?.approvals ?? 0, more: facts.needs?.more ?? false },
-        questions: { n: facts.needs?.questions ?? 0, more: facts.needs?.more ?? false },
-        ...(facts.needs?.more ? { waiting: `${facts.needs.approvals + facts.needs.questions}+` } : {}),
+        approvals: { n: facts.needs?.approvals ?? 0, more: facts.needs?.approvalsMore ?? false },
+        questions: { n: facts.needs?.questions ?? 0, more: facts.needs?.questionsMore ?? false },
+        ...(facts.needs?.approvalsMore || facts.needs?.questionsMore
+            ? { waiting: `${facts.needs.approvals + facts.needs.questions}+` }
+            : {}),
         waitingKnown: facts.needs !== null,
         activity,
         replies: { total: { replies: 0, threads: 0, categories } },
@@ -68,10 +70,8 @@ export function todayTiles(facts: TodayFacts, wide: boolean): TodayTile[] {
         ...tile,
         series: series === null ? null : series.series.map((point) => point.value),
     });
-    const repliedDrawn = counted(
-        facts.rate !== null && replied ? { ...repliedTile, sub: t('dash.rate', { rate: facts.rate }) } : repliedTile,
-        replied,
-    );
+    // The reply rate is Desktop's `rateOf` over the two totals, inside `tilesOf`: one source of its rounding.
+    const repliedDrawn = counted(repliedTile, replied);
     // Where the bounces were not read, the rate is not known either: the Dashboard's tile for a period with no read.
     const bounceDrawn = facts.bounced === null ? bounceTile(null) : bounce;
     return wide
@@ -108,9 +108,9 @@ export function sparkline(values: readonly number[], width: number, height: numb
 /** The card's first line: what waits, in the needs card's count line; null where the count was not read. */
 export function headline(facts: TodayFacts): string | null {
     if (facts.needs === null) return null;
-    const { approvals, questions, more } = facts.needs;
+    const { approvals, questions, approvalsMore, questionsMore } = facts.needs;
     if (approvals + questions === 0) return t('dash.decide.none');
-    return `${needsLine({ count: approvals, more }, { count: questions, more })}.`;
+    return `${needsLine({ count: approvals, more: approvalsMore }, { count: questions, more: questionsMore })}.`;
 }
 
 /** One row of "Waiting for your decision", as Desktop's needs card lists it. */
@@ -144,13 +144,14 @@ export function waitingRows(
                   kind: row.kind,
                   id: row.id,
                   name: 'Question',
-                  question: row.title ?? row.subject ?? row.id,
-                  meta: given([row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+                  question: row.title ?? row.id,
+                  meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
               }
             : {
                   kind: row.kind,
                   id: row.id,
-                  name: row.title ?? row.subject ?? 'Approval',
+                  // Named as Desktop's Needs card names it, from the operation in Desktop's own words.
+                  name: row.operation === null ? 'Approval' : operationWords(row.operation),
                   question: null,
                   meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
               },

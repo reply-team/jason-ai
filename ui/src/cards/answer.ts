@@ -25,10 +25,11 @@ export interface Series {
 export interface WaitingRow {
     kind: 'approval' | 'question';
     id: string;
-    /** The question's sentence, or what the approval asks; the subject stands in where no title is given. */
+    /** The question's sentence; an approval carries none. */
     title: string | null;
-    subject: string | null;
-    /** To whom the letter goes, for an approval. */
+    /** The operation an approval would run (`message.send`), which the page names in Desktop's words. */
+    operation: string | null;
+    /** The contact it is about: to whom a letter goes, whom a question concerns; often none for a question. */
     to: string | null;
     campaign: { id: string; name: string } | null;
     /** When it began to wait. */
@@ -42,12 +43,10 @@ export interface Total {
 }
 
 export interface TodayFacts {
-    /** What waits; `more` when a list has a further page, so the count is a floor ("1000+"). */
-    needs: { approvals: number; questions: number; more: boolean } | null;
+    /** What waits; a list's `more` when it has a further page, so its count is a floor ("1000+"). */
+    needs: { approvals: number; questions: number; approvalsMore: boolean; questionsMore: boolean } | null;
     contacted: Series | null;
     replied: Series | null;
-    /** The reply rate as the server computed it, written as Desktop writes one ("27.3%"); null when nobody was contacted. */
-    rate: string | null;
     interested: Total | null;
     meetingsBooked: Total | null;
     bounced: number | null;
@@ -120,7 +119,7 @@ function rowOf(value: unknown): WaitingRow[] {
             kind,
             id,
             title: text(read['title']),
-            subject: text(read['subject']),
+            operation: text(read['operation']),
             to: text(read['to']),
             campaign: campaignId === null ? null : { id: campaignId, name: text(campaign?.['name']) ?? campaignId },
             since: text(read['since']),
@@ -132,15 +131,20 @@ function todayOf(read: Bag): TodayFacts {
     const needs = bag(read['needs']);
     const approvals = count(needs?.['approvals']);
     const questions = count(needs?.['questions']);
-    const rate = count(bag(read['replied'])?.['reply_rate']);
     const waiting = bag(read['waiting']);
     const rows = Array.isArray(waiting?.['rows']) ? (waiting['rows'] as unknown[]) : [];
     return {
         needs:
-            approvals === null || questions === null ? null : { approvals, questions, more: needs?.['more'] === true },
+            approvals === null || questions === null
+                ? null
+                : {
+                      approvals,
+                      questions,
+                      approvalsMore: needs?.['approvals_more'] === true,
+                      questionsMore: needs?.['questions_more'] === true,
+                  },
         contacted: seriesOf(read['contacted']),
         replied: seriesOf(read['replied']),
-        rate: rate === null ? null : `${rate}%`,
         interested: totalOf(read['interested']),
         meetingsBooked: totalOf(read['meetings_booked']),
         bounced: totalOf(read['bounced'])?.total ?? null,

@@ -8,7 +8,7 @@ const today = (over: Record<string, unknown> = {}) =>
         card: 'today',
         summary: 'One question waits.',
         as_of: '2026-11-29T09:41:00Z',
-        needs: { approvals: 0, questions: 1, more: false },
+        needs: { approvals: 0, questions: 1 },
         contacted: { total: 4, series: [], trend: null },
         replied: { total: 1, series: [], trend: null },
         waiting: {
@@ -33,6 +33,7 @@ const view = (over: Partial<View>): string =>
             failure: null,
             wide: false,
             canExpand: true,
+            canSend: true,
             now: Date.parse('2026-11-29T09:41:00Z'),
             zone: 'UTC',
             ...over,
@@ -61,6 +62,15 @@ describe('the page', () => {
 
     it('opens a row by asking for it, with the row kind and id as its arguments', () => {
         expect(view({})).toContain('data-action="cards.open" data-args="[&quot;question&quot;,&quot;dec_1&quot;]"');
+    });
+
+    it('draws no button that only puts a sentence into the composer where the host takes no message', () => {
+        const more = today({ waiting: { rows: [{ kind: 'question', id: 'dec_1', title: 'Go?' }], not_shown: 4 } });
+        expect(view({ answer: more })).toContain('cards.more');
+        const page = view({ answer: more, canSend: false });
+        expect(page).toContain('Go?');
+        expect(page).not.toContain('cards.open');
+        expect(page).not.toContain('cards.more');
     });
 
     it('says a refusal as the runtime code and its words, and offers no Expand', () => {

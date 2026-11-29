@@ -6,14 +6,13 @@ const days = (values: number[]) =>
     values.map((value, at) => ({ start: new Date(Date.UTC(2026, 10, 16 + at)).toISOString(), value }));
 
 const facts = (over: Partial<TodayFacts> = {}): TodayFacts => ({
-    needs: { approvals: 2, questions: 1, more: false },
+    needs: { approvals: 2, questions: 1, approvalsMore: false, questionsMore: false },
     contacted: {
         total: 25,
         series: days([0, 1, 2, 0, 3, 1, 2, 4, 2, 1, 3, 2, 1, 3]),
         trend: { last24h: 4, prior24h: 1 },
     },
     replied: { total: 3, series: days([0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]), trend: { last24h: 0, prior24h: 2 } },
-    rate: null,
     interested: { total: 2, trend: { last24h: 1, prior24h: 0 } },
     meetingsBooked: { total: 1, trend: null },
     bounced: 1,
@@ -26,7 +25,7 @@ const row = (over: Partial<WaitingRow>): WaitingRow => ({
     kind: 'approval',
     id: 'apr_1',
     title: null,
-    subject: null,
+    operation: null,
     to: null,
     campaign: { id: 'cmp_1', name: 'Fintech CFOs' },
     since: '2026-11-29T09:00:00Z',
@@ -73,8 +72,26 @@ describe('the tiles of Today', () => {
         expect(tiles[2]!.trend).toBeNull();
     });
 
-    it('takes the reply rate the server wrote over its own', () => {
-        expect(todayTiles(facts({ rate: '11.5%' }), false)[2]!.sub).toBe('11.5% reply rate');
+    it('computes the reply rate with Desktop rateOf, so it rounds as the Dashboard does', () => {
+        const rated = facts({
+            contacted: { total: 400, series: [], trend: null },
+            replied: { total: 201, series: [], trend: null },
+        });
+        expect(todayTiles(rated, false)[2]!.sub).toBe('50.2% reply rate');
+    });
+
+    it('draws a dash for Interested and Meetings booked where the server sends no count', () => {
+        const tiles = todayTiles(facts({ interested: null, meetingsBooked: null }), true);
+        expect(tiles.map((tile) => [tile.label, tile.value, tile.trend ?? null])).toContainEqual([
+            'Interested',
+            null,
+            null,
+        ]);
+        expect(tiles.map((tile) => [tile.label, tile.value, tile.trend ?? null])).toContainEqual([
+            'Meetings booked',
+            null,
+            null,
+        ]);
     });
 
     it('draws a dash where a fact is missing, never a zero', () => {
@@ -100,9 +117,12 @@ describe('the tiles of Today', () => {
 
 describe('a count with a further page', () => {
     it('is a floor, as the Dashboard writes one', () => {
-        const more = facts({ needs: { approvals: 997, questions: 3, more: true } });
-        expect(todayTiles(more, false)[0]).toMatchObject({ value: '1000+', sub: '997+ approvals · 3+ questions' });
-        expect(headline(more)).toBe('997 or more approvals and 3 or more questions waiting for your decision.');
+        const more = facts({ needs: { approvals: 1000, questions: 2, approvalsMore: true, questionsMore: false } });
+        expect(todayTiles(more, false)[0]).toMatchObject({ value: '1002+', sub: '1000+ approvals · 2 questions' });
+        expect(headline(more)).toBe('1000 or more approvals and 2 questions waiting for your decision.');
+        const none = facts({ needs: { approvals: 1000, questions: 0, approvalsMore: true, questionsMore: false } });
+        expect(todayTiles(none, false)[0]).toMatchObject({ value: '1000+', sub: '1000+ approvals' });
+        expect(headline(none)).toBe('1000 or more approvals and 0 questions waiting for your decision.');
     });
 });
 
@@ -132,7 +152,9 @@ describe('the headline', () => {
     });
 
     it('says nothing waits when nothing does, and nothing at all where the count was not read', () => {
-        expect(headline(facts({ needs: { approvals: 0, questions: 0, more: false } }))).toBe('Nothing waits for you.');
+        expect(
+            headline(facts({ needs: { approvals: 0, questions: 0, approvalsMore: false, questionsMore: false } })),
+        ).toBe('Nothing waits for you.');
         expect(headline(facts({ needs: null }))).toBeNull();
     });
 });
@@ -141,31 +163,32 @@ describe('the rows waiting for a decision', () => {
     it('lists questions first, then approvals, each in the order given', () => {
         const rows = waitingRows(
             [
-                row({ id: 'apr_1', title: 'Send the first letter', to: 'Dana Ruiz' }),
-                row({ kind: 'question', id: 'q_1', title: 'Which offer goes to fintech accounts?' }),
-                row({ id: 'apr_2', subject: 'Following up', to: 'Omar Haddad' }),
+                row({ id: 'apr_1', operation: 'message.send', to: 'Dana Ruiz' }),
+                row({ kind: 'question', id: 'q_1', title: 'Which offer goes to fintech accounts?', to: 'Kai Lee' }),
+                row({ id: 'apr_2', operation: 'conversation.reply', to: 'Omar Haddad' }),
                 row({ kind: 'question', id: 'q_2', title: 'Pause the agent?', campaign: null, since: null }),
             ],
             0,
             now,
         );
         expect(rows.shown.map((each) => [each.id, each.name, each.question, each.meta])).toEqual([
-            ['q_1', 'Question', 'Which offer goes to fintech accounts?', ['Fintech CFOs', '40 min']],
+            ['q_1', 'Question', 'Which offer goes to fintech accounts?', ['Kai Lee', 'Fintech CFOs', '40 min']],
             ['q_2', 'Question', 'Pause the agent?', []],
-            ['apr_1', 'Send the first letter', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
-            ['apr_2', 'Following up', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
+            ['apr_1', 'Message', null, ['Dana Ruiz', 'Fintech CFOs', '40 min']],
+            ['apr_2', 'Reply', null, ['Omar Haddad', 'Fintech CFOs', '40 min']],
         ]);
         expect(rows.rest).toBe(0);
     });
 
     it('shows ten at most and counts the rest with those the answer did not list', () => {
-        const many = Array.from({ length: 12 }, (_, at) => row({ id: `apr_${at}`, title: 'Send' }));
+        const many = Array.from({ length: 12 }, (_, at) => row({ id: `apr_${at}`, operation: 'message.send' }));
         const rows = waitingRows(many, 5, now);
         expect(rows.shown).toHaveLength(10);
         expect(rows.rest).toBe(7);
     });
 
-    it('names an approval with no title or subject by its kind', () => {
+    it('names an operation Desktop has no words for as given, and an approval with none by its kind', () => {
+        expect(waitingRows([row({ operation: 'crm.note' })], 0, now).shown[0]!.name).toBe('crm.note');
         expect(waitingRows([row({})], 0, now).shown[0]!.name).toBe('Approval');
     });
 });
@@ -191,7 +214,7 @@ describe('the answer', () => {
             card: 'today',
             summary: 'Two letters and a question wait.',
             as_of: '2026-11-29T09:41:00Z',
-            needs: { approvals: 2, questions: 1 },
+            needs: { approvals: 2, questions: 1, approvals_more: true, questions_more: false },
             contacted: {
                 total: 25,
                 series: [{ start: '2026-11-16T00:00:00Z', value: 1 }],
@@ -210,6 +233,7 @@ describe('the answer', () => {
                         campaign: { id: 'cmp_1', name: 'Q1' },
                         since: '2026-11-29T09:00:00Z',
                     },
+                    { kind: 'approval', id: 'apr_1', operation: 'message.send', to: 'Ines Duarte' },
                     { kind: 'nonsense', id: 'x' },
                 ],
                 not_shown: 3,
@@ -221,20 +245,27 @@ describe('the answer', () => {
             asOf: '2026-11-29T09:41:00Z',
             error: null,
             today: {
-                needs: { approvals: 2, questions: 1, more: false },
+                needs: { approvals: 2, questions: 1, approvalsMore: true, questionsMore: false },
                 contacted: {
                     total: 25,
                     series: [{ start: '2026-11-16T00:00:00Z', value: 1 }],
                     trend: { last24h: 4, prior24h: 1 },
                 },
-                rate: '27.3%',
                 interested: { total: 1, trend: { last24h: 0, prior24h: 0 } },
                 meetingsBooked: { total: 0, trend: { last24h: 0, prior24h: 0 } },
                 bounced: 2,
                 waitingMore: 3,
             },
         });
-        expect(answer?.card === 'today' ? answer.today.waiting.map((each) => each.id) : null).toEqual(['dec_1']);
+        expect(answer?.card === 'today' ? answer.today.waiting.map((each) => each.id) : null).toEqual([
+            'dec_1',
+            'apr_1',
+        ]);
+        expect(answer?.card === 'today' ? answer.today.waiting[1] : null).toMatchObject({
+            operation: 'message.send',
+            title: null,
+            to: 'Ines Duarte',
+        });
     });
 
     it('reads a refusal as its code and words, and nothing that names no card', () => {

@@ -19,6 +19,8 @@ export interface View {
     wide: boolean;
     /** Whether the host lets the page move into the pane. */
     canExpand: boolean;
+    /** Whether the host takes a message into its composer: the buttons that only put a sentence there need it. */
+    canSend: boolean;
     now: number;
     zone: string;
 }
@@ -74,7 +76,7 @@ function tileView(tile: TodayTile): Html {
     </div>`;
 }
 
-function waiting(facts: TodayFacts, now: number): Html | null {
+function waiting(facts: TodayFacts, now: number, canSend: boolean): Html | null {
     const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now);
     if (shown.length === 0 && rest === 0) return null;
     return html`<div class="card-lab">Waiting for your decision</div>
@@ -85,13 +87,21 @@ function waiting(facts: TodayFacts, now: number): Html | null {
                         <span class="card-name">${row.name}</span>
                         ${row.question === null ? null : html`<span class="card-question">${row.question}</span>`}
                         ${row.meta.length === 0 ? null : html`<span class="meta card-meta">${row.meta.join(' · ')}</span>`}
-                        <button class="btn sm card-open" type="button" ${act('cards.open', row.kind, row.id)}>
-                            Open
-                        </button>
+                        ${
+                            canSend
+                                ? html`<button
+                                      class="btn sm card-open"
+                                      type="button"
+                                      ${act('cards.open', row.kind, row.id)}
+                                  >
+                                      Open
+                                  </button>`
+                                : null
+                        }
                     </li>`,
             )}
         </ul>
-        ${rest > 0 ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
+        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
 }
 
 function today(facts: TodayFacts, view: View): Html {
@@ -100,7 +110,7 @@ function today(facts: TodayFacts, view: View): Html {
         <div class="dash-tiles jcards-tiles${view.wide ? ' wide' : ''}" role="group" aria-label="${t('dash.tiles')}">
             ${todayTiles(facts, view.wide).map(tileView)}
         </div>
-        ${waiting(facts, view.now)}`;
+        ${waiting(facts, view.now, view.canSend)}`;
 }
 
 /** A refusal, as Desktop's cards say one: the runtime's code, then its words. */

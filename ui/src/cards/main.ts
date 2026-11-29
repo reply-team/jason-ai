@@ -72,6 +72,8 @@ function draw(): void {
             failure,
             wide,
             canExpand: bridge.offers('fullscreen'),
+            // MCP Apps names the host's taking of `ui/message` as its `message` capability.
+            canSend: bridge.hostCapabilities['message'] !== undefined,
             now: Date.now(),
             zone: typeof context['timeZone'] === 'string' ? context['timeZone'] : zone,
         }),
