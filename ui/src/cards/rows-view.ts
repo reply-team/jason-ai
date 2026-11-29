@@ -9,6 +9,8 @@ export function rowsView(
     rows: { shown: WaitingLine[]; rest: number },
     canSend: boolean,
     campaign: { id: string; name: string } | null = null,
+    /** Whether "More in Needs you" is offered: not where the card has its own way to the rest (the agent's Review). */
+    more = true,
 ): Html | null {
     const { shown, rest } = rows;
     if (shown.length === 0 && rest === 0) return null;
@@ -33,5 +35,5 @@ export function rowsView(
                     </li>`,
             )}
         </ul>
-        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${campaign === null ? act('cards.more') : act('cards.more', campaign.id, campaign.name)}>More in Needs you</button>` : null}`;
+        ${rest > 0 && canSend && more ? html`<button class="card-more" type="button" ${campaign === null ? act('cards.more') : act('cards.more', campaign.id, campaign.name)}>More in Needs you</button>` : null}`;
 }

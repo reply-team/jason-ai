@@ -61,7 +61,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Agent,
                 "Agent report",
-                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity and what waits in it. Call it when the person asks how one agent or campaign is doing. Read-only. After it, say one sentence; the card shows the rest.",
+                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity with Contacted and Replied by day, how its messages are decided, and what waits in it. Call it when the person asks how one agent or campaign is doing. Read-only. After it, say one sentence; the card shows the rest.",
                 new JsonObject { ["campaign_id"] = Property("The agent's campaign id, cmp_...") },
                 "campaign_id"),
             Tool(

@@ -2,6 +2,7 @@
 // writes it and the model reads the same object, so every field name the page reads is named here and nowhere else: a
 // change of the server's shape is one edit of this module. What arrives is read defensively, field by field: a field
 // that is missing or of another type is absent, and the card draws a dash where Desktop's Dashboard would.
+import type { CampaignSummaryRow, ModeInForce } from '../api/types';
 
 /** The four cards the page draws, named by the tool that answers with them. */
 export type CardName = 'today' | 'agent' | 'needs' | 'start';
@@ -52,6 +53,35 @@ export interface TodayFacts {
     bounced: number | null;
     waiting: WaitingRow[];
     /** The waiting items the answer did not list. */
+    waitingMore: number;
+}
+
+/** Where an agent's people stand now: `campaign.summary`'s row, in the API's own shape, which Desktop's words take. */
+export type AgentNow = CampaignSummaryRow;
+
+/** The last 30 days' totals of one agent, `campaign.activity`'s: one read, so all of them or none. */
+export interface AgentMonth {
+    contacted: number;
+    replied: number;
+    bounced: number;
+    optedOut: number;
+}
+
+export interface AgentFacts {
+    campaign: { id: string; name: string; status: string | null };
+    now: AgentNow | null;
+    month: AgentMonth | null;
+    /** The daily points of Contacted and of Replied over the same 30 days; null where the series was not read. */
+    contactedSeries: Point[] | null;
+    repliedSeries: Point[] | null;
+    /** Conversations judged so over the 30 days, as the Results tab counts them; null where the read failed. */
+    interested: number | null;
+    meetingsBooked: number | null;
+    /** How a send to each kind of person is decided now; null where the runtime did not say. */
+    modes: { cold: ModeInForce; warm: ModeInForce } | null;
+    /** What waits in this agent; a list's `more` when it has a further page. */
+    needs: { approvals: number; questions: number; approvalsMore: boolean; questionsMore: boolean } | null;
+    waiting: WaitingRow[];
     waitingMore: number;
 }
 
@@ -123,7 +153,8 @@ export interface NeedsFacts {
 export type Answer =
     | (Common & { card: 'today'; today: TodayFacts })
     | (Common & { card: 'needs'; needs: NeedsFacts })
-    | (Common & { card: Exclude<CardName, 'today' | 'needs'> });
+    | (Common & { card: 'agent'; agent: AgentFacts })
+    | (Common & { card: Exclude<CardName, 'today' | 'needs' | 'agent'> });
 
 type Bag = Readonly<Record<string, unknown>>;
 
@@ -226,7 +257,7 @@ function openedOf(value: unknown): OpenedApproval | OpenedQuestion | null {
     return null;
 }
 
-function needsOf(read: Bag): NeedsFacts {
+function needsCardOf(read: Bag): NeedsFacts {
     const settled = bag(read['settled']);
     const settledId = text(settled?.['id']);
     const settledKind = settled?.['kind'];
@@ -243,6 +274,94 @@ function needsOf(read: Bag): NeedsFacts {
             settled === null || settledId === null || (settledKind !== 'approval' && settledKind !== 'question')
                 ? null
                 : { kind: settledKind, id: settledId, status: text(settled['status']), by: actorOf(settled['by']) },
+    };
+}
+
+function needsOf(value: unknown): TodayFacts['needs'] {
+    const needs = bag(value);
+    const approvals = count(needs?.['approvals']);
+    const questions = count(needs?.['questions']);
+    return approvals === null || questions === null
+        ? null
+        : {
+              approvals,
+              questions,
+              approvalsMore: needs?.['approvals_more'] === true,
+              questionsMore: needs?.['questions_more'] === true,
+          };
+}
+
+function pointsOf(value: unknown): Point[] | null {
+    if (!Array.isArray(value)) return null;
+    return value.flatMap((each): Point[] => {
+        const point = bag(each);
+        const start = text(point?.['start']);
+        const value = count(point?.['value']);
+        return start === null || value === null ? [] : [{ start, value }];
+    });
+}
+
+const standings = ['people', 'waiting', 'failed', 'working', 'new', 'idle', 'sequence', 'out', 'removed'] as const;
+
+function nowOf(value: unknown, campaignId: string): AgentNow | null {
+    const now = bag(value);
+    if (now === null) return null;
+    const read: Partial<Record<(typeof standings)[number], number>> = {};
+    for (const key of standings) {
+        const n = count(now[key]);
+        if (n === null) return null;
+        read[key] = n;
+    }
+    return {
+        campaign_id: campaignId,
+        ...(read as Record<(typeof standings)[number], number>),
+        sequence_linked: now['sequence_linked'] === true,
+    };
+}
+
+function modeOf(value: unknown): ModeInForce | null {
+    const mode = bag(value);
+    const word = text(mode?.['mode']);
+    return word === null ? null : { mode: word, source: text(mode?.['source']) ?? '' };
+}
+
+function agentOf(read: Bag): AgentFacts {
+    const campaign = bag(read['campaign']);
+    const id = text(campaign?.['id']) ?? '';
+    const month = bag(read['last_30_days']);
+    const contacted = bag(month?.['contacted']);
+    const replied = bag(month?.['replied']);
+    const totals = {
+        contacted: count(contacted?.['total']),
+        replied: count(replied?.['total']),
+        bounced: count(month?.['bounced']),
+        optedOut: count(month?.['opted_out']),
+    };
+    const modes = bag(read['send_modes']);
+    const cold = modeOf(modes?.['cold']);
+    const warm = modeOf(modes?.['warm']);
+    const waiting = bag(read['waiting']);
+    const rows = Array.isArray(waiting?.['rows']) ? (waiting['rows'] as unknown[]) : [];
+    return {
+        campaign: { id, name: text(campaign?.['name']) ?? id, status: text(campaign?.['status']) },
+        now: nowOf(read['now'], id),
+        month:
+            totals.contacted === null || totals.replied === null || totals.bounced === null || totals.optedOut === null
+                ? null
+                : {
+                      contacted: totals.contacted,
+                      replied: totals.replied,
+                      bounced: totals.bounced,
+                      optedOut: totals.optedOut,
+                  },
+        contactedSeries: pointsOf(contacted?.['series']),
+        repliedSeries: pointsOf(replied?.['series']),
+        interested: count(month?.['interested']),
+        meetingsBooked: count(month?.['meetings_booked']),
+        modes: cold === null || warm === null ? null : { cold, warm },
+        needs: needsOf(waiting),
+        waiting: rows.flatMap(rowOf),
+        waitingMore: count(waiting?.['not_shown']) ?? 0,
     };
 }
 
@@ -287,6 +406,7 @@ export function readAnswer(structured: unknown): Answer | null {
                 : { code: text(error['code']), message: text(error['message']) ?? text(read['summary']) ?? '' },
     };
     if (card === 'today') return { ...common, card, today: todayOf(read) };
-    if (card === 'needs') return { ...common, card, needs: needsOf(read) };
-    return { ...common, card: card as Exclude<CardName, 'today' | 'needs'> };
+    if (card === 'needs') return { ...common, card, needs: needsCardOf(read) };
+    if (card === 'agent') return { ...common, card, agent: agentOf(read) };
+    return { ...common, card: card as Exclude<CardName, 'today' | 'needs' | 'agent'> };
 }
