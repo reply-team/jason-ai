@@ -219,7 +219,11 @@ public class ReplyPackageTests
 
         // The README and the manifest say what that release brings; the manifest names it last in its account of releases.
         Assert.Contains(
-            $"{ReplyCliRelease.Version} is the release that keeps the sign-in when a token refresh fails for a passing reason",
+            $"{ReplyCliRelease.Version} is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply",
+            Flat(readme),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "0.23.2 is the release that keeps the sign-in when a token refresh fails for a passing reason",
             Flat(readme),
             StringComparison.Ordinal);
         var yaml = File.ReadAllText(Path.Combine(ReplyPlugins.PackageSource, "plugin.yaml"));
@@ -1679,12 +1683,13 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.20.1: the package needs the reply-cli the stand-in answers as, the first that both keeps
-    /// the sign-in through a token refresh that fails for a passing reason, from 0.23.1, and on Windows waits a few seconds
-    /// for a credentials file another program holds, and the section says what a person with an older one sees and does; a
-    /// failure's trace carries the CLI's own sentence beside its code and the status, a refusal at status 200 is one of an
-    /// item of Reply's answer, the import a send makes first among them, and Reply's own code and sentence are promised
-    /// only where the CLI passed them on.
+    /// The changelog opens with 0.20.1: the package needs the reply-cli the stand-in answers as, the first whose sign-out
+    /// ends the sign-in at Reply's sign-in server too, from 0.24.0, after it kept the sign-in through a token refresh that
+    /// fails for a passing reason, from 0.23.1, and on Windows waited a few seconds for a credentials file another program
+    /// holds, from 0.23.2, and the section says what a person with an older one sees and does; a failure's trace carries
+    /// the CLI's own sentence beside its code and the status, a refusal at status 200 is one of an item of Reply's answer,
+    /// the import a send makes first among them, and Reply's own code and sentence are promised only where the CLI passed
+    /// them on.
     /// </summary>
     [Fact]
     public void The_changelog_opens_with_0_20_1_the_reply_cli_it_needs_and_the_cli_s_own_sentence_in_the_trace()
@@ -1695,7 +1700,8 @@ public class ReplyPackageTests
         Assert.All(
             new[]
             {
-                $"Needs reply-cli {ReplyCliRelease.Version} or newer", "a token refresh fails for a passing reason",
+                $"Needs reply-cli {ReplyCliRelease.Version} or newer", "`reply auth logout`", "sign-in server",
+                "a token refresh fails for a passing reason",
                 "one process at a time", "on Windows", "`executable_incompatible`", "`unavailable`", "npm install -g reply-cli",
                 "`cli_title`", "status 200", "Reply did not import the contact.", "where Reply's item gave one", "`reply.refused`",
             },
