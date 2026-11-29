@@ -119,6 +119,25 @@ describe('the page', () => {
         expect(page).not.toContain('<code>');
     });
 
+    it('shows the recent activity in the pane only, with an agent named as text', () => {
+        const recent = [
+            {
+                id: 'jrn_1',
+                ts: '2026-11-29T09:00:00Z',
+                kind: 'approval_requested',
+                campaign_id: 'cmp_1',
+                campaign_name: 'Q1 <b>x</b>',
+                work_item_id: 'wi_1',
+                work_item_operation: null,
+                work_item_role: null,
+                actor: { type: 'runtime', id: null },
+            },
+        ];
+        expect(view({ answer: today({ recent }), wide: true })).toContain('Recent activity');
+        expect(view({ answer: today({ recent }), wide: true })).toContain('Q1 &lt;b&gt;x&lt;/b&gt;');
+        expect(view({ answer: today({ recent }), wide: false })).not.toContain('Recent activity');
+    });
+
     it('reads until the result comes', () => {
         expect(view({ answer: null })).toContain('Reading...');
     });

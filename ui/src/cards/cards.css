@@ -48,12 +48,19 @@ body {
 
 /* Inline, the four tiles side by side as long as they fit; the pane takes the Dashboard's own grid of six. */
 .jc-console .jcards-tiles {
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    /* Needs you is a little wider than the three counts, so its line, "2 approvals · 2 questions", holds on one line. */
+    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
     gap: 10px;
     margin-bottom: 4px;
 }
+/* A narrow frame takes the tiles two by two. */
+@media (max-width: 560px) {
+    .jc-console .jcards-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 .jc-console .jcards-tiles.wide {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr));
     gap: 12px;
 }
 .jc-console .jcards-tiles .dash-tile {

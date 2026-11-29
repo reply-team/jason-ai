@@ -15,7 +15,7 @@ const withCode = (fact: string): Html[] =>
     fact.split('`').map((part, at) => (at % 2 === 1 ? html`<code>${part}</code>` : html`${part}`));
 
 function letterView(opened: OpenedApproval, view: View): Html {
-    const words = openedLetter(opened, view.now, view.zone);
+    const words = openedLetter(opened, view.now, view.zone, view.wide);
     const doubts = words.doubts;
     const text = words.lines.length > 0 || words.subject !== null || words.body !== null || words.intent !== null;
     return html`<div
@@ -72,7 +72,7 @@ function letterView(opened: OpenedApproval, view: View): Html {
 }
 
 function questionView(opened: OpenedQuestion, view: View): Html {
-    const words = openedQuestion(opened, view.now);
+    const words = openedQuestion(opened, view.now, view.wide);
     return html`<div class="ask q waiting-card jcards-item" data-id="${opened.id}" role="group" aria-label="Question">
         <div class="ask-h">
             <span class="b violet">Question</span>

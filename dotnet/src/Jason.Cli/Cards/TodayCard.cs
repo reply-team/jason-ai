@@ -51,7 +51,12 @@ internal static class TodayCard
         var priorActivity = reads.ReadAsync(Operations.CampaignActivity, People(priorStart, lastStart), cancellationToken);
         var lastReplies = reads.ReadAsync(Operations.ReplyCount, Window(lastStart, now), cancellationToken);
         var priorReplies = reads.ReadAsync(Operations.ReplyCount, Window(priorStart, lastStart), cancellationToken);
-        await Task.WhenAll(waiting, activity, contactedSeries, repliedSeries, replies, lastActivity, priorActivity, lastReplies, priorReplies).ConfigureAwait(false);
+        // The pane's recent activity: the journal's newest lines of the window, newest first, as `jason journal list` reads them.
+        var journal = reads.ReadAsync(
+            Operations.JournalList,
+            RequestBody.Empty().Set("since", CardReads.Moment(since)).Set("limit", RecentLines).Set("kinds", new JsonArray(RecentKinds.Select(kind => (JsonNode)kind).ToArray())),
+            cancellationToken);
+        await Task.WhenAll(waiting, activity, contactedSeries, repliedSeries, replies, lastActivity, priorActivity, lastReplies, priorReplies, journal).ConfigureAwait(false);
 
         var (approvals, questions) = await waiting.ConfigureAwait(false);
         var total = (await activity.ConfigureAwait(false)).Body?["total"];
@@ -104,9 +109,53 @@ internal static class TodayCard
             },
             ["bounced"] = new JsonObject { ["total"] = Of(total, "bounced") },
             ["waiting"] = CardFacts.Waiting(approvals, questions, Rows),
+            ["recent"] = Recent(await journal.ConfigureAwait(false)),
         };
         card["summary"] = Summary(approvals, questions, contacted, replied, CardFacts.Rate(replied, contacted));
         return CardAnswer.Of(card);
+    }
+
+    /// <summary>How many of the journal's newest lines the card is given; the page words those its feed knows and shows six.</summary>
+    private const int RecentLines = 50;
+
+    /// <summary>The kinds Desktop's feed has words for, from <c>recent-kinds.txt</c> beside this file, which the page's tests hold to the feed.</summary>
+    private static readonly string[] RecentKinds = ReadKinds();
+
+    private static string[] ReadKinds()
+    {
+        using var stream = typeof(TodayCard).Assembly.GetManifestResourceStream("Jason.Cli.Cards.recent-kinds.txt")
+            ?? throw new InvalidOperationException("The recent activity's kinds are not embedded in the CLI.");
+        using var reader = new StreamReader(stream);
+        return [.. reader.ReadToEnd().Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && line[0] != '#')];
+    }
+
+    /// <summary>
+    /// Each line of an agent, with only what Desktop's feed words it by: its id, moment and kind, the agent, the work's
+    /// operation or role, and who wrote it. Never what it says (old, new, reason) or the person it is about. Null where the
+    /// read failed.
+    /// </summary>
+    private static JsonArray? Recent(CardRead read)
+    {
+        if (read.Body?["items"] is not JsonArray items)
+        {
+            return null;
+        }
+
+        return new JsonArray(items.OfType<JsonObject>()
+            .Where(line => CardFacts.Text(line["campaign_id"]) is not null)
+            .Select(line => (JsonNode)new JsonObject
+            {
+                ["id"] = CardFacts.Text(line["id"]),
+                ["ts"] = CardFacts.Text(line["ts"]),
+                ["kind"] = CardFacts.Text(line["kind"]),
+                ["campaign_id"] = CardFacts.Text(line["campaign_id"]),
+                ["campaign_name"] = CardFacts.Text(line["campaign_name"]),
+                ["work_item_id"] = CardFacts.Text(line["work_item_id"]),
+                ["work_item_operation"] = CardFacts.Text(line["work_item_operation"]),
+                ["work_item_role"] = CardFacts.Text(line["work_item_role"]),
+                ["actor"] = new JsonObject { ["type"] = CardFacts.Text(line["actor"]?["type"]), ["id"] = CardFacts.Text(line["actor"]?["id"]) },
+            })
+            .ToArray());
     }
 
     private static string Summary(CardRead approvals, CardRead questions, int? contacted, int? replied, double? rate)

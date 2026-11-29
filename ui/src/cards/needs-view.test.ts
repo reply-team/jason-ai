@@ -117,6 +117,12 @@ describe('the Needs you card', () => {
         expect(drawn).not.toContain('ui-opt');
     });
 
+    it('in the pane points at the buttons under the card row, not under the card', () => {
+        const drawn = page(letter, { wide: true });
+        expect(drawn).toContain('Decide with the buttons under this card&#39;s row in the conversation.');
+        expect(drawn).not.toContain('right under this card');
+    });
+
     it('says one that is not drawn whole is decided elsewhere', () => {
         expect(page({ ...letter, whole: false, mark: null })).toContain(
             'The card does not show all of this one, so it is decided in Jason Desktop, or in words.',

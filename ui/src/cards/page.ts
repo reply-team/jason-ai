@@ -12,7 +12,15 @@ import type { AgentFacts, Answer, CardName, Refusal, TodayFacts } from './answer
 import { needsHead } from './needs-model';
 import { needsView } from './needs-view';
 import { rowsView } from './rows-view';
-import { headline, sparkline, todayTiles, waitingRows, type TodayTile, type WaitingLine } from './today-model';
+import {
+    headline,
+    recentRows,
+    sparkline,
+    todayTiles,
+    waitingRows,
+    type TodayTile,
+    type WaitingLine,
+} from './today-model';
 
 /** What the page draws from: the answer once it came, or what stands in for it, and where it is drawn. */
 export interface View {
@@ -97,13 +105,32 @@ function waitingList(shown: readonly WaitingLine[], rest: number, canSend: boole
               ${rows}`;
 }
 
+/** The pane's Recent activity, as the Dashboard's card draws it; the agent's name is text here, never a link. */
+function recent(facts: TodayFacts, now: number): Html {
+    const rows = recentRows(facts, now);
+    return html`<div class="card-lab">${t('dash.activity')}</div>
+        ${
+            rows.length === 0
+                ? html`<div class="card-empty">${t('dash.activity.none')}</div>`
+                : html`<div class="jcards-recent">
+                      ${rows.map(
+                          (row) =>
+                              html`<div class="dash-line" data-id="${row.id}">
+                                  <div><b>${row.words}</b> <span class="meta">${row.campaign}</span></div>
+                                  <div class="meta">${row.age} · ${row.who}</div>
+                              </div>`,
+                      )}
+                  </div>`
+        }`;
+}
+
 function today(facts: TodayFacts, view: View): Html {
     const lead = headline(facts);
     return html`${lead === null ? null : html`<p class="jcards-lead">${lead}</p>`}
         <div class="dash-tiles jcards-tiles${view.wide ? ' wide' : ''}" role="group" aria-label="${t('dash.tiles')}">
             ${todayTiles(facts, view.wide).map(tileView)}
         </div>
-        ${waiting(facts, view.now, view.canSend)}`;
+        ${waiting(facts, view.now, view.canSend)} ${view.wide ? recent(facts, view.now) : null}`;
 }
 
 /** A count as the status card draws one: the number, a dash where it was not read, and its word; a sparkline beside it. */
@@ -124,14 +151,7 @@ const countView = (count: AgentCount): Html =>
 function agent(facts: AgentFacts, view: View): Html {
     const report = agentReport(facts, view.now);
     const lines = [report.rate, report.bounce].filter((line): line is string => line !== null);
-    return html`${
-            report.pill === null
-                ? null
-                : html`<div class="card-pills">
-                      <span class="pillc card-state ${report.pill.tone}">${report.pill.state}</span>
-                  </div>`
-        }
-        ${report.sentence === null ? null : html`<div class="card-status">${report.sentence}</div>`}
+    return html`${report.sentence === null ? null : html`<div class="card-status">${report.sentence}</div>`}
         <div class="card-lab">Now</div>
         ${
             report.now === null
@@ -210,6 +230,8 @@ export function pageView(view: View): Html {
                 ? agentTitle(answer.agent)
                 : heads[answer.card];
     const at = answer?.asOf ? Date.parse(answer.asOf) : Number.NaN;
+    // The agent's status pill stands on the title's line, beside the agent's name.
+    const pill = answer?.card === 'agent' && answer.error === null ? agentReport(answer.agent, view.now).pill : null;
     const expand =
         // Only a card with facts to spread out moves into the pane; a refusal or a read under way stays where it is.
         view.canExpand && !view.wide && failure === null && answer !== null && answer.error === null
@@ -219,6 +241,7 @@ export function pageView(view: View): Html {
         <div class="ask-h card-top">
             <span class="jcards-mark" aria-hidden="true"></span>
             <span class="card-head">${head}</span>
+            ${pill === null ? null : html`<span class="pillc card-state ${pill.tone}">${pill.state}</span>`}
             ${Number.isNaN(at) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`} ${expand}
         </div>
         ${
