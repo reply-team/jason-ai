@@ -11,7 +11,7 @@ import { readAnswer, type Answer, type Refusal } from './answer';
 import { Bridge, type HostContext, type Port, type ToolResult } from './bridge';
 import { pageView } from './page';
 import { reviewSentence } from './agent-model';
-import { goSentence } from './start-model';
+import { goOf } from './start-model';
 import { moreSentence, openSentence } from './today-model';
 
 const root = document.getElementById('card')!;
@@ -120,7 +120,9 @@ define('cards.more', ([id, name]) => {
     void bridge.sendMessage(moreSentence(campaign)).catch(() => {});
 });
 define('cards.go', () => {
-    if (answer?.card === 'start') void bridge.sendMessage(goSentence(answer.start)).catch(() => {});
+    // Go is drawn only where it is true; its sentence is read again from the same answer.
+    const sentence = answer?.card === 'start' ? goOf(answer.start).sentence : null;
+    if (sentence !== null) void bridge.sendMessage(sentence).catch(() => {});
 });
 
 startLocale();

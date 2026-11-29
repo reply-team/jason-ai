@@ -155,7 +155,7 @@ describe('the page', () => {
                 ],
             }),
         });
-        expect(drawn).toContain('1+ accounts: the provider holds more accounts than the card lists.');
+        expect(drawn).toContain('Email: 1+ accounts; the provider holds more than the card lists.');
     });
 
     it('draws a recent line with nothing to say of who acted as the event, the agent and the time alone', () => {
