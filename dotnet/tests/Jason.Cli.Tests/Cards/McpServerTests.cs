@@ -256,7 +256,9 @@ public sealed class McpServerTests
 
         Assert.Equal(2, card["needs"]!["approvals"]!.GetValue<int>());
         Assert.Equal(1, card["needs"]!["questions"]!.GetValue<int>());
-        Assert.False(card["needs"]!["more"]!.GetValue<bool>());
+        Assert.False(card["needs"]!["approvals_more"]!.GetValue<bool>());
+        Assert.False(card["needs"]!["questions_more"]!.GetValue<bool>());
+        Assert.Null(card["needs"]!["more"]);
 
         Assert.Equal(11, card["contacted"]!["total"]!.GetValue<int>());
         Assert.Equal([0, 0, 2, 1, 1, 0, 0], card["contacted"]!["series"]!.AsArray().Select(bucket => bucket!["value"]!.GetValue<int>()));
@@ -265,7 +267,9 @@ public sealed class McpServerTests
         Assert.Equal(27.3, card["replied"]!["reply_rate"]!.GetValue<double>());
         Assert.Equal(2, card["bounced"]!["total"]!.GetValue<int>());
         Assert.Equal(1, card["interested"]!["total"]!.GetValue<int>());
-        Assert.Equal(0, card["meetings_booked"]!["total"]!.GetValue<int>());
+        // No judged reply is meeting_booked: the Dashboard draws a dash, and its trend counts the word as none.
+        Assert.Null(card["meetings_booked"]!["total"]);
+        Assert.Equal(0, card["meetings_booked"]!["trend"]!["last_24h"]!.GetValue<int>());
 
         // The trend: the last 24 hours against the 24 before, as Desktop's chip counts them.
         Assert.Equal(1, card["contacted"]!["trend"]!["last_24h"]!.GetValue<int>());
@@ -275,7 +279,10 @@ public sealed class McpServerTests
         Assert.Equal(["question", "approval", "approval"], rows.Select(row => row!["kind"]!.GetValue<string>()));
         Assert.Equal("dec_1", rows[0]!["id"]!.GetValue<string>());
         Assert.Equal("Autumn outreach", rows[0]!["campaign"]!["name"]!.GetValue<string>());
-        Assert.Equal("Message", rows[1]!["title"]!.GetValue<string>());
+        // An approval is named by the page in Desktop's own words; the server sends its operation and no title.
+        Assert.Equal("message.send", rows[1]!["operation"]!.GetValue<string>());
+        Assert.Null(rows[1]!["title"]);
+        Assert.Equal("Kai asked to move the call to Thursday. Keep the follow-up for Friday?", rows[0]!["title"]!.GetValue<string>());
         Assert.Equal("Ines Duarte", rows[1]!["to"]!.GetValue<string>());
         Assert.Equal(0, card["waiting"]!["not_shown"]!.GetValue<int>());
         Assert.Contains("2 approvals and 1 question", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -329,7 +336,131 @@ public sealed class McpServerTests
         Assert.Equal("email", opened["channel"]!.GetValue<string>());
         Assert.Equal("t_501", opened["thread"]!["external_id"]!.GetValue<string>());
         Assert.Matches("^[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
+        Assert.Equal("conversation.reply", opened["operation"]!.GetValue<string>());
+        Assert.Null(opened["title"]);
         Assert.Equal(["apr_2"], runtime.Bodies("approval.get").Select(body => body["approval_id"]!.GetValue<string>()));
+        Assert.False(card["approvals_more"]!.GetValue<bool>());
+        Assert.Null(card["more"]);
+
+        // What a letter says reaches stdout alone: never stderr.
+        Assert.DoesNotContain("Thursday at ten", runtime.Error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("kai@example.test", runtime.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Each list says on its own whether it has a further page, as Desktop counts each list's floor apart.</summary>
+    [Fact]
+    public async Task Each_waiting_list_says_whether_it_has_more_on_its_own()
+    {
+        using var runtime = new CardsRuntime();
+        var paged = JsonNode.Parse(CopyPromptTests.Fixture("approval.list", "needs-two"))!;
+        paged["next_cursor"] = "cur_next";
+        runtime.Answer("approval.list", paged.ToJsonString());
+
+        var today = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+        var needs = (await runtime.TranscriptAsync(Call(2, "show_needs")))[0]["result"]!["structuredContent"]!;
+
+        Assert.True(today["needs"]!["approvals_more"]!.GetValue<bool>());
+        Assert.False(today["needs"]!["questions_more"]!.GetValue<bool>());
+        Assert.True(needs["approvals_more"]!.GetValue<bool>());
+        Assert.False(needs["questions_more"]!.GetValue<bool>());
+        Assert.Contains("2+ approvals and 1 question", today["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The reply rate is Desktop's rateOf, the same operations in the same order: 201 of 400 is 50.2, not 50.3.</summary>
+    [Theory]
+    [InlineData(201, 400, 50.2)]
+    [InlineData(203, 400, 50.7)]
+    [InlineData(3, 11, 27.3)]
+    [InlineData(0, 5, 0.0)]
+    public void The_reply_rate_rounds_as_desktop_does(int replied, int contacted, double rate) =>
+        Assert.Equal(rate, CardFacts.Rate(replied, contacted));
+
+    [Fact]
+    public void Nobody_contacted_is_no_rate() => Assert.Null(CardFacts.Rate(0, 0));
+
+    /// <summary>The agent's card counts an absent category as none, as the agent's Results tab does.</summary>
+    [Fact]
+    public async Task Show_agent_counts_a_category_no_reply_was_judged_as_none()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_agent", "{\"campaign_id\":\"cmp_1\"}")))[0]["result"]!["structuredContent"]!;
+
+        Assert.Equal(0, card["last_30_days"]!["meetings_booked"]!.GetValue<int>());
+        Assert.Equal(1, card["last_30_days"]!["interested"]!.GetValue<int>());
+    }
+
+    /// <summary>A zone with summer time: the window starts at the zone's own midnight, and the series is cut in that zone.</summary>
+    [Fact]
+    public async Task Show_today_counts_its_days_in_the_machines_zone()
+    {
+        using var runtime = new CardsRuntime(zone: TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles"), now: "2026-11-05T12:00:00Z");
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+
+        // 13 days before 5 November is 23 October, still on summer time: its midnight is 07:00 UTC.
+        Assert.Equal("2026-10-23T07:00:00.000Z", card["window"]!["since"]!.GetValue<string>());
+        Assert.Equal("America/Los_Angeles", card["zone"]!.GetValue<string>());
+        Assert.All(runtime.Bodies("campaign.activity_by_period"), body =>
+        {
+            Assert.Equal("America/Los_Angeles", body["zone"]!.GetValue<string>());
+            Assert.Equal("2026-10-23T07:00:00.000Z", body["since"]!.GetValue<string>());
+        });
+    }
+
+    /// <summary>A zone with no IANA name is counted in UTC throughout, so the window's start and the buckets agree.</summary>
+    [Fact]
+    public async Task A_zone_with_no_iana_name_is_counted_in_utc_throughout()
+    {
+        var custom = TimeZoneInfo.CreateCustomTimeZone("Nowhere Standard Time", TimeSpan.FromHours(5), "Nowhere", "Nowhere");
+        using var runtime = new CardsRuntime(zone: custom);
+
+        var card = (await runtime.TranscriptAsync(Call(1, "show_today")))[0]["result"]!["structuredContent"]!;
+
+        Assert.Equal("UTC", card["zone"]!.GetValue<string>());
+        Assert.Equal("2026-10-03T00:00:00.000Z", card["window"]!["since"]!.GetValue<string>());
+    }
+
+    /// <summary>A failure nothing foresaw ends that call alone, said by its type on stderr; the server goes on.</summary>
+    [Fact]
+    public async Task An_unforeseen_failure_ends_the_call_and_not_the_server()
+    {
+        using var runtime = new CardsRuntime(failing: true);
+
+        var answers = await runtime.TranscriptAsync(Call(1, "show_today"), "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}");
+
+        Assert.True(answers[0]["result"]!["isError"]!.GetValue<bool>());
+        Assert.NotNull(answers[1]["result"]);
+        Assert.Contains("InvalidOperationException", runtime.Error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL", runtime.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A registration pins its installation by --data-dir, which wins over JASON_DATA_DIR; anything else is refused.</summary>
+    [Fact]
+    public void Data_dir_names_the_installation_and_wins_over_the_environment()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "jason-mcp-pinned");
+
+        var paths = McpServer.PathsFor(["--data-dir", root], out var problem);
+
+        Assert.Null(problem);
+        Assert.Equal(Path.GetFullPath(root), Path.GetFullPath(paths!.Root));
+        Assert.Equal(JasonPaths.FromEnvironment().Root, McpServer.PathsFor([], out _)!.Root);
+    }
+
+    [Theory]
+    [InlineData("--data-dir")]
+    [InlineData("--data-dir", "relative/data")]
+    [InlineData("--other")]
+    [InlineData("--data-dir", "ABS", "--data-dir", "ABS")]
+    [InlineData("--data-dir", "ABS", "extra")]
+    [InlineData("--data-dir=ABS")]
+    public void Any_other_argument_or_a_relative_data_dir_is_refused(params string[] args)
+    {
+        var absolute = Path.Combine(Path.GetTempPath(), "jason-mcp-pinned");
+
+        Assert.Null(McpServer.PathsFor(args.Select(arg => arg.Replace("ABS", absolute, StringComparison.Ordinal)).ToArray(), out var problem));
+        Assert.NotNull(problem);
     }
 
     [Fact]
@@ -433,14 +564,14 @@ internal sealed class CardsRuntime : IDisposable
 
     private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
 
-    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null)
+    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false)
     {
         if (descriptor)
         {
             _paths.WriteDescriptor(Live);
         }
 
-        var clock = new FixedClock(DateTimeOffset.Parse("2026-10-16T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        var clock = new FixedClock(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture)) { Zone = zone ?? TimeZoneInfo.Utc };
         Environment = new CliEnvironment(
             TextWriter.Null,
             Error,
@@ -450,6 +581,11 @@ internal sealed class CardsRuntime : IDisposable
                 if (unreachable)
                 {
                     throw new HttpRequestException("Connection refused.");
+                }
+
+                if (failing)
+                {
+                    throw new InvalidOperationException("SENTINEL");
                 }
 
                 var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];

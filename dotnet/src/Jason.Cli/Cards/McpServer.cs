@@ -37,24 +37,53 @@ public static class McpServer
     /// <summary>MCP's code for a resource the server does not hold.</summary>
     private const int ResourceNotFound = -32002;
 
+    /// <summary>The one line a wrong argument is answered with on stderr.</summary>
+    internal const string UsageLine =
+        "usage: jason mcp-server [--data-dir <absolute path>]; an agent host starts it and speaks MCP on its standard input and output.";
+
     /// <summary>
     /// The mode as the executable enters it: standard input and output as UTF-8 whatever the console's code page, the data
-    /// directory the environment names, and an environment whose own stdout is nowhere, so nothing but protocol reaches the
-    /// real one. It takes no argument.
+    /// directory <see cref="PathsFor"/> names, and an environment whose own stdout is nowhere, so nothing but protocol
+    /// reaches the real one.
     /// </summary>
     public static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if (args.Length > 0)
+        if (PathsFor(args, out var problem) is not { } paths)
         {
-            await Console.Error.WriteLineAsync("usage: jason mcp-server takes no argument; an agent host starts it and speaks MCP on its standard input and output.").ConfigureAwait(false);
+            await Console.Error.WriteLineAsync($"{UsageLine} {problem}").ConfigureAwait(false);
             return ExitCodes.Usage;
         }
 
-        var env = new CliEnvironment(TextWriter.Null, Console.Error, JasonPaths.FromEnvironment());
+        var env = new CliEnvironment(TextWriter.Null, Console.Error, paths);
         using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
         return await RunAsync(env, input, output, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The installation the server reads: the data directory <c>--data-dir</c> names, which wins over the environment as
+    /// <c>runtime run</c>'s flag does, since a registration that carries its installation must not be overruled by what the
+    /// session it starts in has set; else the one <c>JASON_DATA_DIR</c> names, else the default. The path must be absolute;
+    /// any other argument, or the flag twice, is refused, and the refusal never repeats what was given.
+    /// </summary>
+    internal static JasonPaths? PathsFor(string[] args, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        problem = null;
+        switch (args)
+        {
+            case []:
+                return JasonPaths.FromEnvironment();
+            case ["--data-dir", var named] when Path.IsPathFullyQualified(named):
+                return new JasonPaths(named);
+            case ["--data-dir", _]:
+                problem = "--data-dir takes an absolute path.";
+                return null;
+            default:
+                problem = "It takes --data-dir and its path, once, or nothing.";
+                return null;
+        }
     }
 
     public static async Task<int> RunAsync(CliEnvironment env, TextReader input, TextWriter output, CancellationToken cancellationToken)

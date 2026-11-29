@@ -20,6 +20,13 @@ internal static class TodayCard
     public static async Task<CardAnswer> BuildAsync(CardReads reads, DateTimeOffset now, TimeZoneInfo zone, CancellationToken cancellationToken)
     {
         var zoneName = CardReads.ZoneName(zone);
+
+        // A zone with no IANA name is asked for in UTC, so its window is cut in UTC too and the buckets begin where it does.
+        if (zoneName == "UTC")
+        {
+            zone = TimeZoneInfo.Utc;
+        }
+
         var since = CardReads.MidnightBefore(now, zone, Days - 1);
         var lastStart = now.AddHours(-24);
         var priorStart = now.AddHours(-48);
@@ -69,7 +76,8 @@ internal static class TodayCard
             {
                 ["approvals"] = approvals.Body is null ? null : CardFacts.Items(approvals).Count,
                 ["questions"] = questions.Body is null ? null : CardFacts.Items(questions).Count,
-                ["more"] = CardFacts.More(approvals) || CardFacts.More(questions),
+                ["approvals_more"] = CardFacts.More(approvals),
+                ["questions_more"] = CardFacts.More(questions),
             },
             ["contacted"] = new JsonObject
             {
@@ -86,13 +94,13 @@ internal static class TodayCard
             },
             ["interested"] = new JsonObject
             {
-                ["total"] = CardFacts.Threads(judged, CardFacts.Interested),
-                ["trend"] = CardFacts.Trend(CardFacts.Threads(judgedLast, CardFacts.Interested), CardFacts.Threads(judgedPrior, CardFacts.Interested)),
+                ["total"] = CardFacts.Threads(judged, CardFacts.Interested, absent: null),
+                ["trend"] = CardFacts.Trend(CardFacts.Threads(judgedLast, CardFacts.Interested, absent: 0), CardFacts.Threads(judgedPrior, CardFacts.Interested, absent: 0)),
             },
             ["meetings_booked"] = new JsonObject
             {
-                ["total"] = CardFacts.Threads(judged, CardFacts.MeetingBooked),
-                ["trend"] = CardFacts.Trend(CardFacts.Threads(judgedLast, CardFacts.MeetingBooked), CardFacts.Threads(judgedPrior, CardFacts.MeetingBooked)),
+                ["total"] = CardFacts.Threads(judged, CardFacts.MeetingBooked, absent: null),
+                ["trend"] = CardFacts.Trend(CardFacts.Threads(judgedLast, CardFacts.MeetingBooked, absent: 0), CardFacts.Threads(judgedPrior, CardFacts.MeetingBooked, absent: 0)),
             },
             ["bounced"] = new JsonObject { ["total"] = Of(total, "bounced") },
             ["waiting"] = CardFacts.Waiting(approvals, questions, Rows),

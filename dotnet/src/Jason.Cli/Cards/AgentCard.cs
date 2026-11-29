@@ -59,6 +59,8 @@ internal static class AgentCard
         var waitingFacts = CardFacts.Waiting(approvals, questions, Rows);
         waitingFacts["approvals"] = approvals.Body is null ? null : CardFacts.Items(approvals).Count;
         waitingFacts["questions"] = questions.Body is null ? null : CardFacts.Items(questions).Count;
+        waitingFacts["approvals_more"] = CardFacts.More(approvals);
+        waitingFacts["questions_more"] = CardFacts.More(questions);
 
         var said = new List<string> { status is null ? $"{name}." : $"{name} is {status}." };
         if (standing?["people"] is { } people)
@@ -87,8 +89,9 @@ internal static class AgentCard
                 ["reply_rate"] = CardFacts.Rate(replied, contacted),
                 ["bounced"] = CardFacts.Int(counts?["bounced"]),
                 ["opted_out"] = CardFacts.Int(counts?["opted_out"]),
-                ["interested"] = CardFacts.Threads(judged, CardFacts.Interested),
-                ["meetings_booked"] = CardFacts.Threads(judged, CardFacts.MeetingBooked),
+                // As the agent's Results tab counts them: a category no reply was judged as is none.
+                ["interested"] = CardFacts.Threads(judged, CardFacts.Interested, absent: 0),
+                ["meetings_booked"] = CardFacts.Threads(judged, CardFacts.MeetingBooked, absent: 0),
             },
             ["waiting"] = waitingFacts,
         });

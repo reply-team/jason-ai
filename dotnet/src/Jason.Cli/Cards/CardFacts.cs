@@ -16,20 +16,6 @@ internal static class CardFacts
 
     public const string MeetingBooked = "meeting_booked";
 
-    /// <summary>Desktop's words for an operation that waits for approval; any other is shown as its code.</summary>
-    private static readonly Dictionary<string, string> OperationWords = new(StringComparer.Ordinal)
-    {
-        ["message.send"] = "Message",
-        ["conversation.reply"] = "Reply",
-        ["social_invitation.send"] = "LinkedIn invite",
-        ["campaign.activate"] = "Start sequence",
-        ["campaign.enroll"] = "Add to sequence",
-        ["enrollment.stop"] = "Stop sequence",
-        ["audience.search"] = "Find people",
-    };
-
-    public static string Words(string operation) => OperationWords.GetValueOrDefault(operation, operation);
-
     public static int? Int(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue<int>(out var number) ? number : null;
 
@@ -48,7 +34,11 @@ internal static class CardFacts
 
     public static bool More(CardRead page) => page.Body?["next_cursor"] is JsonValue;
 
-    /// <summary>The rows of what waits, questions first, each list in the runtime's order: what each is, to whom, where, since when. Never a body.</summary>
+    /// <summary>
+    /// The rows of what waits, questions first, each list in the runtime's order: what each is, to whom, where, since when.
+    /// Never a body. An approval carries its operation and no title: the page names it in Desktop's own words, which stay
+    /// in one place.
+    /// </summary>
     public static List<JsonObject> Rows(CardRead approvals, CardRead questions)
     {
         var rows = new List<JsonObject>();
@@ -67,13 +57,11 @@ internal static class CardFacts
 
         foreach (var approval in Items(approvals).OfType<JsonObject>())
         {
-            var operation = Text(approval["operation"]) ?? string.Empty;
             rows.Add(new JsonObject
             {
                 ["kind"] = "approval",
                 ["id"] = Text(approval["id"]),
-                ["operation"] = operation,
-                ["title"] = Words(operation),
+                ["operation"] = Text(approval["operation"]),
                 ["to"] = Text(approval["contact_name"]),
                 ["campaign"] = Campaign(approval),
                 ["since"] = Text(approval["requested_at"]),
@@ -100,12 +88,20 @@ internal static class CardFacts
         ["name"] = Text(row["campaign_name"]),
     };
 
-    /// <summary>One count over contacted as a percentage to one decimal, Desktop's rate; null when nobody was contacted.</summary>
+    /// <summary>
+    /// One count over contacted as a percentage to one decimal; null when nobody was contacted. Desktop's <c>rateOf</c>
+    /// operation for operation (<c>Math.round((count / contacted) * 1000) / 10</c>), so the doubles agree at a midpoint:
+    /// 201 of 400 is 50.2 in both.
+    /// </summary>
     public static double? Rate(int? count, int? contacted) =>
-        count is { } part && contacted is > 0 ? Math.Round(part * 1000.0 / contacted.Value, MidpointRounding.AwayFromZero) / 10 : null;
+        count is { } part && contacted is > 0 ? Math.Round(part / (double)contacted.Value * 1000, MidpointRounding.AwayFromZero) / 10 : null;
 
-    /// <summary>The conversations judged to be in one category; none where the read holds no entry for it, null where the read failed.</summary>
-    public static int? Threads(CardRead replies, string category)
+    /// <summary>
+    /// The conversations judged to be in one category; null where the read failed. A category the read holds no entry of
+    /// is <paramref name="absent"/>: null where Desktop's Dashboard draws a dash for it, 0 where its trend and the agent's
+    /// Results tab count it as none.
+    /// </summary>
+    public static int? Threads(CardRead replies, string category, int? absent)
     {
         if (replies.Body?["total"] is not JsonObject total)
         {
@@ -113,7 +109,7 @@ internal static class CardFacts
         }
 
         var entry = (total["categories"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(each => Text(each["category"]) == category);
-        return entry is null ? 0 : Int(entry["threads"]);
+        return entry is null ? absent : Int(entry["threads"]);
     }
 
     /// <summary>The last 24 hours against the 24 before; null while either window is unknown.</summary>

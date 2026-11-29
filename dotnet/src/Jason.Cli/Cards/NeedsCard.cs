@@ -81,7 +81,8 @@ internal static class NeedsCard
             ["campaign"] = campaign,
             ["approvals"] = approvals.Body is null ? null : CardFacts.Items(approvals).Count,
             ["questions"] = questions.Body is null ? null : CardFacts.Items(questions).Count,
-            ["more"] = CardFacts.More(approvals) || CardFacts.More(questions),
+            ["approvals_more"] = CardFacts.More(approvals),
+            ["questions_more"] = CardFacts.More(questions),
             ["rows"] = new JsonArray(rows.Take(Rows).Select(row => (JsonNode)row).ToArray()),
             ["not_shown"] = Math.Max(0, rows.Count - Rows),
             ["opened"] = opened,
@@ -113,15 +114,13 @@ internal static class NeedsCard
         var subject = CardFacts.Text(message?["subject"]);
         var body = CardFacts.Text(message?["body"]) ?? CardFacts.Text(highlights?["/args/body"]);
         var pending = CardFacts.Text(whole["status"]) == "pending";
-        var operation = CardFacts.Text(whole["operation"]) ?? string.Empty;
 
         return new JsonObject
         {
             ["kind"] = "approval",
             ["id"] = CardFacts.Text(whole["id"]),
             ["status"] = CardFacts.Text(whole["status"]),
-            ["operation"] = operation,
-            ["title"] = CardFacts.Words(operation),
+            ["operation"] = CardFacts.Text(whole["operation"]),
             ["campaign"] = new JsonObject { ["id"] = CardFacts.Text(whole["campaign_id"]), ["name"] = CardFacts.Text(whole["campaign_name"]) },
             ["since"] = CardFacts.Text(whole["requested_at"]),
             ["reason"] = CardFacts.Text(whole["reason"]),

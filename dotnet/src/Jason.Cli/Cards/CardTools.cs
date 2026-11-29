@@ -56,7 +56,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Today,
                 "Today",
-                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked, bounced, each with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Read-only. After it, say one sentence; the card shows the rest.",
+                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced; all but bounced with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Read-only. After it, say one sentence; the card shows the rest.",
                 []),
             Tool(
                 Agent,
@@ -126,6 +126,13 @@ internal sealed class CardTools(CliEnvironment env)
         catch (RuntimeGoneException)
         {
             return Failure(NotRunning);
+        }
+        catch (Exception unforeseen) when (unforeseen is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // One call ends, never the server: the host would lose every card for the rest of its session. Its type alone
+            // is said, since a message may carry what a read held.
+            await env.Error.WriteLineAsync($"mcp-server: {name} failed with {unforeseen.GetType().Name}.").ConfigureAwait(false);
+            return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
         if (answer.Refusal is { } refusal)
