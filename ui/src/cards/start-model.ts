@@ -84,45 +84,72 @@ export function goOf(facts: StartFacts): Go {
     return { sentence: null, missing: `Go waits for ${wanting.filter((each) => each !== null).join(' and ')}.` };
 }
 
-/** One channel's sending line: the plugin, whether it can send now, and each problem the runtime would name. */
+/** One line under Sending: a channel's state in Desktop's words, and each problem the runtime would name. */
 export interface SendingLine {
-    line: string;
-    usable: string | null;
+    text: string;
     problems: StartProblem[];
 }
 
+/** Sending as the card draws it: the plugins named once, then each channel's own line. */
+export interface SendingView {
+    /** Each plugin the sends go through that the card has not named yet, with every channel it sends. */
+    through: string[];
+    lines: SendingLine[];
+}
+
 /**
- * Where each channel's messages go, in Desktop's plan card's words: the plugin routed to send them and, for an agent,
- * whether it can send them now with each problem the claim would name; for none yet, the plugin the global routes name
- * and its state where it is not valid; or that no plugin is routed, a line standing alone. A route read that failed for
- * another reason is said in the runtime's own words beneath it.
+ * Where each channel's messages go, in Desktop's plan card's words, naming each plugin once: where what is left before
+ * Go already names the provider, Sending does not name it again. Then each channel: for an agent, whether it can send
+ * now with each problem the claim would name; for none yet, the plugin's state where it is not valid; or that no plugin
+ * is routed, a line standing alone. A route read that failed for another reason is said in the runtime's own words.
  */
-export function sendingLines(facts: StartFacts): SendingLine[] {
+export function sendingView(facts: StartFacts): SendingView {
     const whose = facts.campaign === null ? whoseWords.setup : whoseWords.agent;
-    return facts.sending.map((each): SendingLine => {
+    const said = new Set<string>();
+    if (!isActive(facts) && facts.ready.provider && facts.ready.providerName !== null) {
+        const first = facts.sending.find(
+            (each) => each.plugin !== null && (each.plugin.name ?? each.plugin.id) === facts.ready.providerName,
+        );
+        if (first?.plugin) said.add(first.plugin.id);
+    }
+    const byPlugin = new Map<string, { plugin: StartPlugin; channels: string[] }>();
+    for (const each of facts.sending) {
+        if (each.plugin === null || said.has(each.plugin.id)) continue;
+        const held = byPlugin.get(each.plugin.id) ?? { plugin: each.plugin, channels: [] };
+        held.channels.push(sendWordsOf(each.channel));
+        byPlugin.set(each.plugin.id, held);
+    }
+    const through = [...byPlugin.values()].map(
+        ({ plugin, channels }) => `${pluginLinePrefix(channels.join(' and '))} ${named(plugin)}`,
+    );
+    const lines = facts.sending.flatMap((each): SendingLine[] => {
         const what = sendWordsOf(each.channel);
         if (each.plugin === null) {
-            const said = each.said;
-            return {
-                line: noPluginLine(what, whose),
-                usable: null,
-                problems: said !== null && said.code !== 'no_route' ? [{ code: said.code, message: said.message }] : [],
-            };
+            const failed = each.said;
+            return [
+                {
+                    text: noPluginLine(what, whose),
+                    problems:
+                        failed !== null && failed.code !== 'no_route'
+                            ? [{ code: failed.code, message: failed.message }]
+                            : [],
+                },
+            ];
         }
-        const line = `${pluginLinePrefix(what)} ${named(each.plugin)}`;
-        if (facts.campaign !== null) {
-            return {
-                line,
-                usable: each.usable === null ? null : each.usable ? canSendLine(what) : cannotSendLine(what),
-                problems: each.problems,
-            };
-        }
-        return {
-            line,
-            usable: each.usable === false ? `Its state: ${each.plugin.status ?? 'not listed'}.` : null,
-            problems: each.usable === false ? each.problems : [],
-        };
+        if (facts.campaign !== null)
+            return each.usable === null
+                ? []
+                : [{ text: each.usable ? canSendLine(what) : cannotSendLine(what), problems: each.problems }];
+        return each.usable === false
+            ? [
+                  {
+                      text: `${named(each.plugin)}: its state is ${each.plugin.status ?? 'not listed'}.`,
+                      problems: each.problems,
+                  },
+              ]
+            : [];
     });
+    return { through, lines };
 }
 
 /** One account row of the one grid: its channel, its name and address, Jason's status word, and the provider's own. */

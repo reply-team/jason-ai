@@ -20,7 +20,7 @@ import {
     planRows,
     readyFacts,
     recordLines,
-    sendingLines,
+    sendingView,
     showsProposal,
     type SendingLine,
 } from './start-model';
@@ -196,7 +196,11 @@ const problemsView = (problems: SendingLine['problems']): Html | null =>
  */
 function accountsBlock(facts: StartFacts): Html {
     const view = accountsView(facts);
-    if (view.line !== null) return html`<div class="card-line meta">${view.line}</div>`;
+    if (view.line !== null)
+        return facts.campaign === null
+            ? html`<div class="card-line meta">${view.line}</div>`
+            : html`<div class="card-lab">Accounts</div>
+                  <div class="card-line meta">${view.line}</div>`;
     return html`<div class="card-lab">Accounts</div>
         ${view.failures.map(
             (failure) =>
@@ -251,19 +255,25 @@ function modesBlock(facts: StartFacts): Html {
         }`;
 }
 
+/** Sending: the plugins named once, then each channel's own line in Desktop's words. */
+function sendingBlock(facts: StartFacts): Html | null {
+    const sending = sendingView(facts);
+    if (sending.through.length === 0 && sending.lines.length === 0) return null;
+    return html`<div class="card-lab">Sending</div>
+        ${sending.through.map((line) => html`<div class="card-line">${line}</div>`)}
+        ${sending.lines.map(
+            (each) =>
+                html`<div class="card-line">${each.text}</div>
+                    ${problemsView(each.problems)}`,
+        )}`;
+}
+
 function start(facts: StartFacts, view: View): Html {
     const go = goOf(facts);
     return html`${readyView(facts)} ${proposal(facts)} ${accountsBlock(facts)}
         <div class="card-facts">
             <div class="card-lab">On record now</div>
-            ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)}
-            <div class="card-lab">Sending</div>
-            ${sendingLines(facts).map(
-                (each) =>
-                    html`<div class="card-line">${each.line}</div>
-                        ${each.usable === null ? null : html`<div class="card-line card-usable">${each.usable}</div>`}
-                        ${problemsView(each.problems)}`,
-            )}
+            ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)} ${sendingBlock(facts)}
         </div>
         ${modesBlock(facts)}
         ${

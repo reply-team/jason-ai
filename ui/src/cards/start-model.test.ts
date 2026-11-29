@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type StartFacts } from './answer';
-import { accountsView, planRows, recordLines, sendingLines } from './start-model';
+import { accountsView, planRows, recordLines, sendingView } from './start-model';
 
 const reply = { id: 'reply', name: 'Reply', status: 'valid', listed: true };
 
@@ -76,35 +76,34 @@ describe('the words of the Start card', () => {
         ]);
     });
 
-    it("a sending line names the plugin by its manifest's name, else by its id", () => {
+    it("Sending names a plugin by its manifest's name, else by its id, once for every channel it sends", () => {
+        const acme = { id: 'acme', name: null, status: 'valid', listed: true };
         expect(
-            sendingLines(
+            sendingView(
                 startOf({
-                    sending: [sendingEmail({ plugin: { id: 'acme', name: null, status: 'valid', listed: true } })],
+                    campaign: { id: 'cmp_1', name: 'Spring launch', status: 'active', said: null },
+                    sending: [sendingEmail({ plugin: acme }), sendingEmail({ channel: 'linkedin', plugin: acme })],
                 }),
-            )[0]?.line,
-        ).toBe('Plugin that sends email: acme');
+            ).through,
+        ).toEqual(['Plugin that sends email and LinkedIn messages: acme']);
     });
 
     it("the sending lines: Desktop's words, and the problems the claim would name", () => {
         const campaign = { id: 'cmp_1', name: 'Spring launch', status: 'draft', said: null };
-        expect(sendingLines(startOf({ campaign, sending: [sendingEmail()] }))).toEqual([
-            {
-                line: 'Plugin that sends email: Reply (reply)',
-                usable: 'It can send this agent’s email now.',
-                problems: [],
-            },
-        ]);
+        const connected = { provider: { connected: true, name: 'Reply' }, account: true, draft: true };
+        // What is left before Go names the provider already: Sending does not name it again.
+        expect(sendingView(startOf({ campaign, ready: connected, sending: [sendingEmail()] }))).toEqual({
+            through: [],
+            lines: [{ text: 'It can send this agent’s email now.', problems: [] }],
+        });
         const problems = [{ code: 'plugin_operation_unsupported', message: 'It does not send.' }];
-        expect(sendingLines(startOf({ campaign, sending: [sendingEmail({ usable: false, problems })] }))).toEqual([
-            {
-                line: 'Plugin that sends email: Reply (reply)',
-                usable: 'It cannot send this agent’s email now:',
-                problems: [{ code: 'plugin_operation_unsupported', message: 'It does not send.' }],
-            },
-        ]);
+        expect(sendingView(startOf({ campaign, sending: [sendingEmail({ usable: false, problems })] }))).toEqual({
+            through: ['Plugin that sends email: Reply (reply)'],
+            lines: [{ text: 'It cannot send this agent’s email now:', problems }],
+        });
+        // No route is the state before set-up, not a failure: the line stands alone, with no bullet repeating it.
         expect(
-            sendingLines(
+            sendingView(
                 startOf({
                     campaign,
                     sending: [
@@ -118,23 +117,32 @@ describe('the words of the Start card', () => {
                         }),
                     ],
                 }),
-            ),
+            ).lines,
+        ).toEqual([{ text: 'No plugin is routed to send email for this agent.', problems: [] }]);
+        // A route read that failed for another reason is said in the runtime's own words.
+        expect(
+            sendingView(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({
+                            plugin: null,
+                            said: { code: 'internal_error', message: 'Refused.', retryable: true },
+                        }),
+                    ],
+                }),
+            ).lines,
         ).toEqual([
             {
-                // No route is the state before set-up, not a failure: the line stands alone, with no bullet repeating it.
-                line: 'No plugin is routed to send email for this agent.',
-                usable: null,
-                problems: [],
+                text: 'No plugin is routed to send email for this agent.',
+                problems: [{ code: 'internal_error', message: 'Refused.' }],
             },
         ]);
-        expect(sendingLines(startOf({ sending: [sendingEmail({ plugin: null, channel: 'linkedin' })] }))).toEqual([
-            { line: 'No plugin is routed to send LinkedIn messages yet.', usable: null, problems: [] },
-        ]);
         expect(
-            sendingLines(
+            sendingView(
                 startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, status: 'unavailable' } })] }),
-            )[0]?.usable,
-        ).toBe('Its state: unavailable.');
+            ).lines,
+        ).toEqual([{ text: 'Reply (reply): its state is unavailable.', problems: [] }]);
     });
 
     it('says there are more accounts than it lists where the provider holds more, as Desktop counts with a plus', () => {

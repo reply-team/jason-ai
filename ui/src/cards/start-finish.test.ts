@@ -237,6 +237,29 @@ describe('6. the account rows', () => {
     });
 });
 
+describe('6. the provider named once', () => {
+    it('a draft that can start names it in what is left before Go, and nowhere else', () => {
+        const drawn = page({});
+        expect(drawn.split('Reply').length - 1).toBe(1);
+        expect(drawn).toContain('Reply is connected');
+        expect(drawn).toContain('It can send this agent’s email now.');
+    });
+
+    it('an agent already running names it once, under Sending, for every channel it sends', () => {
+        const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status: 'active', said: null } });
+        expect(drawn.split('Reply').length - 1).toBe(1);
+        expect(drawn).toContain('Plugin that sends email and LinkedIn messages: Reply (reply)');
+    });
+
+    it('a draft with no provider draws its calm line under the accounts heading', () => {
+        const drawn = page(noProvider);
+        expect(drawn).toContain('<div class="card-lab">Accounts</div>');
+        expect(drawn.indexOf('<div class="card-lab">Accounts</div>')).toBeLessThan(
+            drawn.indexOf('No provider is connected for this agent yet'),
+        );
+    });
+});
+
 describe('7. headings in one style', () => {
     it('On record now is a heading as the others are, not in capitals', () => {
         const drawn = page({});
