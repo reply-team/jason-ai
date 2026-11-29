@@ -202,9 +202,10 @@ public static class SkillsCommands
         }
 
         // Claude Code's plugin, after the packs: where a record says a deployment placed it, or once where the runtime skills
-        // are recorded in Claude Code's root, and never one the person took off.
+        // are recorded in Claude Code's root, and never one the person took off. An environment with no program of Claude
+        // Code's has none to carry it with, and an update there says nothing of it.
         CardsPluginOutcome? cards = null;
-        if (PlacesCardsPlugin(options, harnesses) && (File.Exists(CardsPluginRecord.PathOf(env.Paths)) || RuntimeRecordedForClaudeCode(harnesses)))
+        if (env.ClaudeCode is not null && PlacesCardsPlugin(options, harnesses) && (File.Exists(CardsPluginRecord.PathOf(env.Paths)) || RuntimeRecordedForClaudeCode(harnesses)))
         {
             cards = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Update, CardsPluginDelivery.ExecutableFor(env, null), null, options.DryRun, cardsSaid, cancellationToken).ConfigureAwait(false);
             (cards.Refused ? env.Error : env.Out).WriteLine(cards.Line);

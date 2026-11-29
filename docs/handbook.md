@@ -297,6 +297,7 @@ answer "am I ready to work?", because the runtime is not the authority on the ma
 | | a default execution profile is named for the AI roles to run on, and is enabled |
 | | autostart is registered |
 | | notifications reach you |
+| | Claude Code's plugin for Jason's cards is registered for this installation |
 | | a UI is installed, and the default one is this release's |
 | | the harness root can take the first project or campaign |
 

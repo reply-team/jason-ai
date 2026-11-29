@@ -50,7 +50,8 @@ public static class StatusCommand
                                         harness, and the files their record names are there | every enabled
                                         profile names an agent host detected on this machine | a default
                                         execution profile is named for the AI roles to run on, and is enabled
-                                        | autostart is registered | notifications reach you | a UI is
+                                        | autostart is registered | notifications reach you | Claude Code's
+                                        plugin for Jason's cards is registered for this installation | a UI is
                                         installed, and the default one is this release's | the harness root can
                                         take the first project or campaign
 
@@ -87,6 +88,14 @@ public static class StatusCommand
         Where jason install stopped the runtime to retire an older install and none has started since, the
         runtime check says so, from the note it left in the data directory (run/start-owed.json), which a
         runtime's own start removes, and any stop through jason runtime stop; its repair is jason runtime start.
+
+        The cards check reads the record a deployment left of Claude Code's plugin: Jason's own record, never a file
+        of Claude Code's, and it starts no program. Absent where no deployment placed it, where you took it off and
+        where the claude program was not found, each said as itself. It fails where the record names another
+        executable or another data directory than this installation's, or another version than this build's, and its
+        repair, 'jason skills install', is yours to run. A plugin taken off in Claude Code since the last deployment is
+        not known here: the next deployment finds it and says so. Cards are one way to see what waits and never the
+        only one, so the check never decides readiness.
 
         The roles check reads the same profiles, and Roles:DefaultExecutionProfile as the runtime would:
         JASON_Roles__DefaultExecutionProfile over the settings file, the value as written, with nothing trimmed;
