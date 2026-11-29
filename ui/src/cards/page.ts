@@ -242,17 +242,15 @@ function accountsBlock(facts: StartFacts): Html {
         ${view.notes.map((note) => html`<div class="card-line meta">${note}</div>`)}`;
 }
 
-/** How messages go, as the Agent report draws it, from the send modes. */
-function modesBlock(facts: StartFacts): Html {
+/** How messages go, as the Agent report draws it, from the send modes; nothing where they were not read, never a guess. */
+function modesBlock(facts: StartFacts): Html | null {
     const modes = modesOf(facts);
-    return html`<div class="card-lab">${t('modes.settings.heading')}</div>
-        ${
-            modes.length === 0
-                ? html`<div class="card-line meta">${t('modes.settings.unreadable')}</div>`
-                : html`<ul class="card-modes">
-                      ${modes.map((each) => html`<li>${each.kind}: <b>${each.mode}</b></li>`)}
-                  </ul>`
-        }`;
+    return modes.length === 0
+        ? null
+        : html`<div class="card-lab">${t('modes.settings.heading')}</div>
+              <ul class="card-modes">
+                  ${modes.map((each) => html`<li>${each.kind}: <b>${each.mode}</b></li>`)}
+              </ul>`;
 }
 
 /** Sending: the plugins named once, then each channel's own line in Desktop's words. */

@@ -136,6 +136,23 @@ public sealed class StartFinishTests
         Assert.Contains("Every message waits for the person's yes.", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
+    /// <summary>With no agent, a failed read of the installation's modes draws no sentence of how messages go rather than a guessed one.</summary>
+    [Fact]
+    public async Task A_failed_read_of_the_modes_says_nothing_of_how_messages_go()
+    {
+        using var runtime = new StartRuntime();
+        runtime.Answer("system.info", (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Refused.\",\"retryable\":true}}"));
+
+        var card = (await runtime.CallAsync("{}"))["structuredContent"]!;
+
+        Assert.Single(runtime.Bodies("system.info"));
+        Assert.Null(card["send_modes"]);
+        var summary = card["summary"]!.GetValue<string>();
+        Assert.DoesNotContain("waits for the person's yes", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("automatically", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("How messages go", summary, StringComparison.Ordinal);
+    }
+
     /// <summary>A count read in part keeps its plus in the summary, as the card keeps it.</summary>
     [Fact]
     public async Task A_count_read_in_part_keeps_its_plus()

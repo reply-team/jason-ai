@@ -237,6 +237,15 @@ describe('6. the account rows', () => {
     });
 });
 
+describe('5b. a failed read of the modes', () => {
+    it('draws no sentence of how messages go rather than a guessed one', () => {
+        const drawn = page({ send_modes: null });
+        expect(drawn).not.toContain('How messages go');
+        expect(drawn).not.toContain('Every message waits');
+        expect(drawn).not.toContain('could not be read');
+    });
+});
+
 describe('6. the provider named once', () => {
     it('a draft that can start names it in what is left before Go, and nowhere else', () => {
         const drawn = page({});

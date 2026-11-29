@@ -425,18 +425,23 @@ internal static class StartCard
             }
         }
 
-        said.Add(ModesSentence(modes));
+        // How messages go is said only where the modes were read: never a guessed sentence.
+        if (ModesSentence(modes) is { } goes)
+        {
+            said.Add(goes);
+        }
+
         return string.Join(' ', said);
     }
 
     /// <summary>How messages go, as the send modes in force say: a first message, then one to someone who replied.</summary>
-    private static string ModesSentence(JsonObject? modes)
+    private static string? ModesSentence(JsonObject? modes)
     {
         var cold = CardFacts.Text(modes?["cold"]?["mode"]);
         var warm = CardFacts.Text(modes?["warm"]?["mode"]);
         if (cold is null || warm is null)
         {
-            return "How messages go could not be read.";
+            return null;
         }
 
         if (cold == "every_message" && warm == "every_message")
