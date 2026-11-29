@@ -60,7 +60,7 @@ type Setting = {
   files?: Record<string, string>
   surfaces?: readonly Surface[]
   /** A run of `reply` with these arguments waits until the promise settles. */
-  hold?: { readonly args: string; readonly until: Promise<void> }
+  hold?: { readonly args: string; readonly until: Promise<void>; readonly reached: () => void }
 }
 
 /**
@@ -92,7 +92,10 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
     runs.push({ argv, timeoutMs: e.init?.timeoutMs })
     const isReply = argv[0] === reply || (argv[1] === SCRIPT)
     const args = argv.slice(argv[1] === SCRIPT ? 2 : 1).join(' ')
-    if (isReply && setting.hold?.args === args) await setting.hold.until
+    if (isReply && setting.hold?.args === args) {
+      setting.hold.reached()
+      await setting.hold.until
+    }
     if (isReply && Object.keys(replies.current).length === 0) return { deny: 'spawn reply ENOENT' }
     const fallback: Answer = { exitCode: 1, stderr: json({ error: { code: 'not_stood_in' } }) }
     const answer = isReply ? replies.current[args] ?? fallback : { exitCode: 0 }
@@ -494,13 +497,16 @@ test('while one act runs no button is drawn in any row, and the strip says it is
   const replies = { current: signedOut }
   let release: () => void = () => {}
   const until = new Promise<void>(resolve => { release = resolve })
-  setUp(on, replies, { hold: { args: 'auth login', until } })
+  let reached: () => void = () => {}
+  const running = new Promise<void>(resolve => { reached = resolve })
+  setUp(on, replies, { hold: { args: 'auth login', until, reached } })
   await call($, 'toolu_1')
   await call($, 'toolu_2')
   const first = await $.ui.mount(row('desktop', 'toolu_1'))
   replies.current = { ...signedIn, 'auth login': { exitCode: 1, stderr: 'The sign-in was cancelled.' } }
   const pressed = first.press({ key: 'connect:sign-in' })
-  await new Promise(resolve => setTimeout(resolve, 20))
+  // The sign-in has started and waits: the act is under way.
+  await running
   const second = await $.ui.mount(row('desktop', 'toolu_2'))
   expect(await second.findAll({ type: 'Button' })).toEqual([])
   expect(await texts(second)).toContain('Asking Reply…')
