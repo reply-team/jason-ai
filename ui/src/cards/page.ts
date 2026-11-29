@@ -426,8 +426,12 @@ export function pageView(view: View): Html {
             <span class="jcards-mark" aria-hidden="true"></span>
             <span class="card-head">${head}</span>
             ${pill === null ? null : html`<span class="pillc card-state ${pill.tone}">${pill.state}</span>`}
-            ${Number.isNaN(at) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`} ${refresh}
-            ${expand}
+            ${Number.isNaN(at) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`}
+            ${
+                // Refresh and Expand are one group: at the right end of the title's line where it fits, else whole on
+                // a line of its own, right-aligned.
+                refresh === null && expand === null ? null : html`<span class="jcards-acts">${refresh} ${expand}</span>`
+            }
         </div>
         ${
             failure !== null
@@ -439,7 +443,7 @@ export function pageView(view: View): Html {
         ${
             view.refused === true
                 ? html`<div class="meta jcards-refused" role="status">
-                      The host did not take that: nothing was put into your message.
+                      That did not go through: nothing was added to your message.
                   </div>`
                 : null
         }

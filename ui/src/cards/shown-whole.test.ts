@@ -80,6 +80,27 @@ describe('a letter shown whole', () => {
     });
 });
 
+describe('a long letter in a frame too short for it', () => {
+    it('says at its top too that it goes on, above the letter, where the card is taller than the frame', () => {
+        const drawn = view({ tall: true });
+        const above = drawn.indexOf(
+            'This letter is longer than what shows here: scroll, or expand it, to read it whole.',
+        );
+        expect(above).toBeGreaterThan(0);
+        expect(above).toBeLessThan(drawn.indexOf('Thursday?'));
+        expect(drawn).toContain('End of the letter.');
+        expect(view({})).not.toContain('This letter is longer than what shows here');
+    });
+});
+
+describe('the header', () => {
+    it('holds Refresh and Expand as one group that never splits', () => {
+        const group = view({}).split('class="jcards-acts"')[1]!.split('</span>')[0]!;
+        expect(group).toContain('cards.refresh');
+        expect(group).toContain('cards.expand');
+    });
+});
+
 describe('Refresh', () => {
     it('stands in the header of each card, asking for that card again by its own id', () => {
         expect(view({})).toContain('data-action="cards.refresh" data-args="[&quot;needs&quot;]"');
@@ -101,8 +122,8 @@ describe('Refresh', () => {
 
 describe('a press the host refused', () => {
     it('is said in one muted line on the card', () => {
-        expect(view({ refused: true })).toContain('The host did not take that: nothing was put into your message.');
-        expect(view({})).not.toContain('The host did not take that');
+        expect(view({ refused: true })).toContain('That did not go through: nothing was added to your message.');
+        expect(view({})).not.toContain('That did not go through');
     });
 });
 

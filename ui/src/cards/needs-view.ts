@@ -47,6 +47,14 @@ function letterView(opened: OpenedApproval, view: View): Html {
                   </div>`
         }
         ${
+            // Where the card is taller than the frame, its top says too that the letter goes on.
+            view.tall === true && words.body !== null
+                ? html`<div class="meta jcards-longer">
+                      This letter is longer than what shows here: scroll, or expand it, to read it whole.
+                  </div>`
+                : null
+        }
+        ${
             text
                 ? html`<div class="jcards-letter">
                       ${words.lines.map(

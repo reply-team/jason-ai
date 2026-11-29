@@ -195,3 +195,32 @@ body {
 .jc-console .jcards-waits-for {
     margin-top: 12px;
 }
+
+/* Refresh and Expand: one group that never splits, at the right end of the title's line where it fits, else on a line
+   of its own, right-aligned, with the header's own gap under it. */
+.jc-console .jcards-card > .card-top {
+    row-gap: 6px;
+    /* The free space of the title's line goes to the auto margin before "As of"; a line the group wraps onto alone has
+       none, so it is set at the right end. */
+    justify-content: flex-end;
+}
+.jc-console .jcards-card > .card-top .jcards-acts {
+    display: inline-flex;
+    flex: none;
+    gap: 6px;
+    margin-left: auto;
+}
+.jc-console .jcards-card > .card-top .card-asof + .jcards-acts {
+    margin-left: 0;
+}
+/* A press the host refused, and a long letter's line above it: the spacing of a card's last line and of a note. */
+.jc-console .jcards-refused {
+    margin-top: 10px;
+}
+.jc-console .jcards-longer {
+    margin-top: 8px;
+}
+/* The Agent report's status line keeps the gap every card has under its header, one line or two. */
+.jc-console .jcards-card > .card-top + .card-status {
+    margin-top: 10px;
+}
