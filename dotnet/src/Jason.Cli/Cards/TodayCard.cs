@@ -82,13 +82,13 @@ internal static class TodayCard
             ["contacted"] = new JsonObject
             {
                 ["total"] = contacted,
-                ["series"] = SeriesOf(await contactedSeries.ConfigureAwait(false)),
+                ["series"] = CardFacts.SeriesOf(await contactedSeries.ConfigureAwait(false)),
                 ["trend"] = CardFacts.Trend(Of(last, "contacted"), Of(prior, "contacted")),
             },
             ["replied"] = new JsonObject
             {
                 ["total"] = replied,
-                ["series"] = SeriesOf(await repliedSeries.ConfigureAwait(false)),
+                ["series"] = CardFacts.SeriesOf(await repliedSeries.ConfigureAwait(false)),
                 ["trend"] = CardFacts.Trend(Of(last, "replied"), Of(prior, "replied")),
                 ["reply_rate"] = CardFacts.Rate(replied, contacted),
             },
@@ -107,19 +107,6 @@ internal static class TodayCard
         };
         card["summary"] = Summary(approvals, questions, contacted, replied, CardFacts.Rate(replied, contacted));
         return CardAnswer.Of(card);
-    }
-
-    /// <summary>A day's start and its count, for each day of the window; null where the read failed.</summary>
-    private static JsonArray? SeriesOf(CardRead read)
-    {
-        if (read.Body?["buckets"] is not JsonArray buckets)
-        {
-            return null;
-        }
-
-        return new JsonArray(buckets.OfType<JsonObject>()
-            .Select(bucket => (JsonNode)new JsonObject { ["start"] = CardFacts.Text(bucket["start"]), ["value"] = CardFacts.Int(bucket["value"]) })
-            .ToArray());
     }
 
     private static string Summary(CardRead approvals, CardRead questions, int? contacted, int? replied, double? rate)
