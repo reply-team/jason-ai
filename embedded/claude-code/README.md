@@ -21,7 +21,8 @@ or the API, and keeps nothing across sessions.
 
 The `needs_you` tool and every read behind it only read: no command the module runs on the model's behalf approves,
 rejects or answers anything, and the tests hold that no argument list contains one of those words. The text the tool
-returns ends by saying that the person decides with the buttons on the card. The deciding buttons are a later, separate
+returns ends with one sentence from a single function (`closingSentence`, built from the session's surfaces): it names
+where the person decides and never points at buttons that are not there. The deciding buttons are a later, separate
 step; until then the card is read-only, and its one button, "Check again", decides nothing. A letter's text is drawn as plain text, never as Markdown, and is never handed to
 the model.
 

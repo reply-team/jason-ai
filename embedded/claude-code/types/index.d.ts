@@ -26,6 +26,8 @@ export type NeedsYouApproval = {
   intent: string | null
   /** The reviewers' doubts, in Desktop's words. */
   doubts: { said: string; note: string | null }[]
+  /** The approval's own read failed: only what the list said is known. */
+  detailUnread: boolean
 }
 export type NeedsYouQuestion = {
   /** dec_..., checked against its shape before it was kept. */
@@ -34,6 +36,8 @@ export type NeedsYouQuestion = {
   campaign: string | null
   to: string | null
   options: { label: string; detail: string | null }[]
+  /** The question's own read failed: its options are not known. */
+  detailUnread: boolean
 }
 export type NeedsYouState =
   | {

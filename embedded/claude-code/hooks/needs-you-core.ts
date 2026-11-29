@@ -57,10 +57,12 @@ const failed = (v: Json | Failure): v is Failure => typeof (v as Failure).failed
 
 // Provider and person text is drawn and spoken, never obeyed: strip what could move a terminal
 // (escapes, control and bidi characters) and bound the length.
+// Whole escape sequences first (CSI and OSC), so none of their payload is left behind as text.
+const ESCAPES = /\u001b\[[0-?]*[ -/]*[@-~]|\u009b[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|\u009d[^\u0007\u009c]*(?:\u0007|\u009c)?/g
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g
 export const line = (v: unknown, max = 160): string | null => {
   if (typeof v !== 'string') return null
-  const t = v.replace(CONTROL, '').replace(/\s+/g, ' ').trim()
+  const t = v.replace(ESCAPES, '').replace(CONTROL, '').replace(/\s+/g, ' ').trim()
   if (t === '') return null
   return t.length > max ? `${t.slice(0, max - 1)}…` : t
 }
@@ -69,7 +71,7 @@ export const line = (v: unknown, max = 160): string | null => {
 const LETTER_MAX = 20_000
 const block = (v: unknown): string | null => {
   if (typeof v !== 'string') return null
-  const t = v.replace(/\r\n?/g, '\n').replace(CONTROL, '').trim()
+  const t = v.replace(/\r\n?/g, '\n').replace(ESCAPES, '').replace(CONTROL, '').trim()
   if (t === '') return null
   return t.length > LETTER_MAX ? `${t.slice(0, LETTER_MAX)}\n[cut here: the rest is in Jason]` : t
 }
@@ -138,7 +140,9 @@ const doubtsOf = (preview: unknown): NeedsYouApproval['doubts'] => {
     if (!isObject(d) || typeof d.code !== 'string' || typeof d.source !== 'string') return []
     const by = isObject(d.by) ? d.by : {}
     const role = line(d.role, 60)
-    const who = by.type === 'human' ? (line(by.id, 60) ?? 'A person') : role !== null ? `The ${role} role` : 'The AI'
+    // Desktop's whoWords: a named human, else a role, else a person (a human with no name) or the AI.
+    const human = by.type === 'human'
+    const who = (human ? line(by.id, 60) : null) ?? (role !== null ? `The ${role} role` : human ? 'A person' : 'The AI')
     const why = Object.hasOwn(WHY, d.code) ? WHY[d.code] : line(d.code, 60)
     const said = d.source === 'ask_person' ? `${who} asked you to look at this: ${why}` : `${who} flagged this: ${why}`
     const note = line(d.note, 400)
@@ -176,6 +180,7 @@ const toApproval = (item: Json, full: Json | null): NeedsYouApproval | null => {
     intent:
       subject === null && body === null ? (line(get(preview, 'intent'), 300) ?? line(get(preview, 'summary'), 400)) : null,
     doubts: doubtsOf(preview),
+    detailUnread: full === null,
   }
 }
 
@@ -191,10 +196,24 @@ const toQuestion = (item: Json, full: Json | null): NeedsYouQuestion | null => {
       if (label !== null) options.push({ label, detail: line(get(o, 'detail'), 160) })
     }
   }
-  return { id: item.id, question, campaign: line(item.campaign_name, 80), to: line(item.contact_name, 80), options }
+  return { id: item.id, question, campaign: line(item.campaign_name, 80), to: line(item.contact_name, 80), options, detailUnread: full === null }
 }
 
-// One list and one get per item, in parallel. A get that fails costs that item its detail, not the card.
+// Three gets at a time, in order.
+const CONCURRENCY = 3
+const pool = async <A, B>(xs: readonly A[], f: (x: A) => Promise<B>): Promise<B[]> => {
+  const out: B[] = new Array(xs.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    for (let i = next++; i < xs.length; i = next++) out[i] = await f(xs[i] as A)
+  }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, xs.length) }, worker))
+  return out
+}
+
+// One list, then one get per item. Only a pending row is waiting; a get that fails leaves the item with
+// what the list said and the mark that its detail is unread, and a get that says it is no longer pending
+// drops it.
 const readKind = async <T extends object>(
   run: Run,
   noun: 'approval' | 'decision',
@@ -203,15 +222,14 @@ const readKind = async <T extends object>(
   const listed = await runJson(run, listArgv(noun))
   if (failed(listed)) return listed
   if (!Array.isArray(listed.items)) return { failed: 'unreadable' }
-  const rows = listed.items.filter(isObject).slice(0, LIMIT)
+  const rows = listed.items.filter(isObject).filter(r => r.status === 'pending').slice(0, LIMIT)
   const kind = noun === 'approval' ? 'apr' : 'dec'
-  const items = await Promise.all(
-    rows.map(async (row): Promise<T | null> => {
-      if (!isId(kind, row.id)) return null
-      const full = await runJson(run, getArgv(noun, row.id))
-      return build(row, failed(full) ? null : full)
-    }),
-  )
+  const items = await pool(rows, async (row): Promise<T | null> => {
+    if (!isId(kind, row.id)) return null
+    const full = await runJson(run, getArgv(noun, row.id))
+    if (failed(full)) return build(row, null)
+    return full.status === 'pending' ? build(row, full) : null
+  })
   return {
     items: items.flatMap(i => (i === null ? [] : [i])),
     hasMore: typeof listed.next_cursor === 'string' && listed.next_cursor !== '',
@@ -250,19 +268,14 @@ export const textOf = (s: NeedsYouState, surfaces: readonly string[] = []): stri
   const out = [`${countOf(s)} item(s) wait on the person${s.hasMore ? ' (more wait than are listed)' : ''}.`]
   for (const a of s.approvals) {
     const subject = a.subject ? `, subject "${a.subject}"` : ''
-    out.push(`- [${a.id}] approval: ${a.what}${a.to ? ` to ${a.to}` : ''}${subject}${a.campaign ? `, campaign ${a.campaign}` : ''}`)
+    out.push(`- [${a.id}] approval: ${a.what}${a.to ? ` to ${a.to}` : ''}${subject}${a.campaign ? `, campaign ${a.campaign}` : ''}${a.detailUnread ? ' (its detail could not be read)' : ''}`)
   }
   for (const q of s.questions) {
-    const opts = q.options.length > 0 ? `; options: ${q.options.map(o => o.label).join(' / ')}` : '; answered in words'
+    const opts = q.detailUnread
+      ? '; its detail could not be read'
+      : q.options.length > 0 ? `; options: ${q.options.map(o => o.label).join(' / ')}` : '; answered in words'
     out.push(`- [${q.id}] question: ${q.question}${q.campaign ? ` (campaign ${q.campaign})` : ''}${opts}`)
   }
   out.push(closingSentence(surfaces))
   return out.join('\n')
 }
-
-// The plugin stays inert in a launched run, a confined run or a Desktop chat turn: a session that is
-// itself Jason's work must neither offer nor draw a way to decide. The names are read one by one by the
-// hooks module (the engine wants literals); this is the rule over what it read.
-export const INERT_NAMES = ['JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN'] as const
-export const isInert = (values: Partial<Record<(typeof INERT_NAMES)[number], string | undefined>>): boolean =>
-  INERT_NAMES.some(n => typeof values[n] === 'string' && values[n] !== '')

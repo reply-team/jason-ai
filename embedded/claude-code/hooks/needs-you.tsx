@@ -1,6 +1,7 @@
 import { atom, memberOf, read, update } from 'claude-code'
 import type { On } from 'claude-code'
 
+import { isInertSession } from './inert'
 import { countOf, DOUBTS_HEADING, readWaiting, textOf } from './needs-you-core'
 
 // The Needs you card: the tool mcp__jason__needs_you and its card under the call's row. This file
@@ -18,7 +19,8 @@ const kept = atom({ plugin: 'jason', key: 'needsYou' } as const, null, { shape: 
 export const registerNeedsYou = (on: On): void => {
   on('session.start', async ($, e, next) => {
     const ran = await next(e)
-    // register.ts refuses every tool where the session is itself Jason's work; that is not an error here.
+    // Where the session is itself Jason's work this card offers no tool.
+    if (await isInertSession($)) return ran
     await $.tool
       .register({
         name: 'needs_you',
@@ -39,7 +41,7 @@ export const registerNeedsYou = (on: On): void => {
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    if (e.props.tool !== TOOL) return next(e)
+    if (e.props.tool !== TOOL || (await isInertSession($))) return next(e)
     // The row stays; the card is added under it.
     const row = await next(e)
     const { Box, Text, Button } = $.ui.resolve(e)
@@ -86,6 +88,7 @@ export const registerNeedsYou = (on: On): void => {
               {a.campaign ? <Text dimColor>{`Campaign: ${a.campaign}`}</Text> : null}
               {a.follows ? <Text>{`Follows: ${a.follows}`}</Text> : null}
               {a.subject ? <Text bold>{a.subjectNotSent ? `Subject (not sent): ${a.subject}` : `Subject: ${a.subject}`}</Text> : null}
+              {a.detailUnread ? <Text color="red">Its detail could not be read.</Text> : null}
               {a.body ? <Text>{a.body}</Text> : null}
               {a.intent ? <Text>{a.intent}</Text> : null}
               {a.doubts.length > 0 ? <Text bold>{DOUBTS_HEADING}</Text> : null}
@@ -104,7 +107,9 @@ export const registerNeedsYou = (on: On): void => {
               {q.campaign || q.to ? (
                 <Text dimColor>{[q.to, q.campaign && `Campaign: ${q.campaign}`].filter(Boolean).join(' · ')}</Text>
               ) : null}
-              {q.options.length > 0 ? (
+              {q.detailUnread ? (
+                <Text color="red">Its detail could not be read.</Text>
+              ) : q.options.length > 0 ? (
                 q.options.map(o => <Text>{`• ${o.label}${o.detail ? ` — ${o.detail}` : ''}`}</Text>)
               ) : (
                 <Text dimColor>No options: answered in words.</Text>
