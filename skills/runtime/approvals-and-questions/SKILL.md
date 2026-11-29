@@ -61,6 +61,21 @@ are; their answer is their word.
 Both lists take `--status` when the person is asking about something already decided rather than about
 what is still open, and both take `--campaign` and `--work-item` to narrow to one piece of work.
 
+## Where your host draws Jason's cards
+
+Where the tool `show_needs` is there (in Claude Code, `mcp__plugin_jason_jason__show_needs`), answer what waits with it
+instead of the two lists: it draws the Needs you card, every waiting item a row and at most one of them opened whole,
+the one whose id you give it, and that one rides whole in its answer for you to read as you read `approval get`. Right
+after the card, call `decide` (in Claude Code, `mcp__jason__decide`) with the items exactly as `show_needs` returned
+them, each id with its mark, and say one sentence; do not list them again in text. A row's Open puts "Show the approval
+apr_… in the Needs you card." (or the question) into the person's composer; when they send it, call `show_needs` with
+that item's id, and `decide` after it again. The card is not an act, and the strip does not decide either: its buttons
+are the person's, and a press records their decision under their name at once, with no model in between. So never say
+that the card or the strip approved, rejected or answered anything, never call `decide` as a way of deciding, and never
+record a second time what a press recorded: read the item again instead. A person who tells you their decision in words
+is recorded as "Recording what they decide" says, card or not. Where these tools are absent, or answer in text only, as
+in a terminal or another host, everything else this skill says stands as written.
+
 ## When a notification brought them here
 
 A person may arrive because Jason told them something is waiting: a toast on their desktop, or a message from a

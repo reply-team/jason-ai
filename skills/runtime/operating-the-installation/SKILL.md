@@ -58,7 +58,9 @@ with what it names for the person to do.
 
 When they ask what happened, what is queued or what waits for them, name **Needs you** in Jason Desktop, which
 `jason ui open` opens, or `jason approval list` and `jason decision list` in a terminal, and
-`jason workitem list --campaign <campaign-id>` for the queue.
+`jason workitem list --campaign <campaign-id>` for the queue. Where the conversation can draw Jason's cards, the Today
+and Needs you cards answer those questions in the conversation itself, as `managed-campaign-work` and
+`approvals-and-questions` say.
 
 If no UI build is in place, `jason ui install` places this release's build as `ui/default`, which is also the repair
 `jason status` prints; Jason Desktop runs it itself at its start. A build from source has no published UI, and the
