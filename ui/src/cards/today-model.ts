@@ -1,0 +1,163 @@
+// Pure: what the Today card says of its answer. The tiles, their lines and trends, the count line and the rows are the
+// words Desktop's Dashboard and its chat cards write, taken from their own models; only the sparklines and the
+// sentences put into the composer are the card's own.
+import { needsLine } from '../console/card-model';
+import {
+    bounceTile,
+    interestedWord,
+    meetingBookedWord,
+    tilesOf,
+    trendOf,
+    type Tile,
+    type Trend,
+} from '../console/dashboard-model';
+import { capped } from '../console/card-model';
+import { ageOf } from '../console/live';
+import { t } from '../platform/i18n';
+import type { Series, TodayFacts, WaitingRow } from './answer';
+
+/** A tile as the card draws it: Desktop's tile, and the daily counts behind its sparkline where it has one. */
+export type TodayTile = Tile & { series: number[] | null };
+
+const trendOfSeries = (series: Series | null): Trend | null =>
+    series?.trend ? trendOf(series.trend.last24h, series.trend.prior24h) : null;
+
+/**
+ * The tiles of Today: inline, Needs you, Contacted, Replied and Meetings booked; in the pane, the Dashboard's six. A fact
+ * the answer did not carry is a dash, as on the Dashboard, never a zero.
+ */
+export function todayTiles(facts: TodayFacts, wide: boolean): TodayTile[] {
+    const { contacted, replied } = facts;
+    const activity =
+        contacted && replied
+            ? { contacted: contacted.total, replied: replied.total, bounced: facts.bounced ?? 0 }
+            : null;
+    const categories = [
+        ...(facts.interested === null ? [] : [{ category: interestedWord, replies: 0, threads: facts.interested }]),
+        ...(facts.meetingsBooked === null
+            ? []
+            : [{ category: meetingBookedWord, replies: 0, threads: facts.meetingsBooked }]),
+    ];
+    const tiles = tilesOf({
+        approvals: facts.needs?.approvals ?? 0,
+        questions: facts.needs?.questions ?? 0,
+        waitingKnown: facts.needs !== null,
+        activity,
+        replies: { total: { replies: 0, threads: 0, categories } },
+        trends: {
+            contacted: trendOfSeries(contacted),
+            replied: trendOfSeries(replied),
+            interested: null,
+            meetings: null,
+        },
+    });
+    const [needs, contactedTile, repliedTile, interested, meetings, bounce] = tiles as [
+        Tile,
+        Tile,
+        Tile,
+        Tile,
+        Tile,
+        Tile,
+    ];
+    const plain = (tile: Tile): TodayTile => ({ ...tile, series: null });
+    const counted = (tile: Tile, series: Series | null): TodayTile => ({
+        ...tile,
+        series: series === null ? null : series.series.map((point) => point.value),
+    });
+    const repliedDrawn = counted(
+        facts.rate !== null && replied ? { ...repliedTile, sub: t('dash.rate', { rate: facts.rate }) } : repliedTile,
+        replied,
+    );
+    // Where the bounces were not read, the rate is not known either: the Dashboard's tile for a period with no read.
+    const bounceDrawn = facts.bounced === null ? bounceTile(null) : bounce;
+    return wide
+        ? [
+              plain(needs),
+              counted(contactedTile, contacted),
+              repliedDrawn,
+              plain(interested),
+              plain(meetings),
+              plain(bounceDrawn),
+          ]
+        : [plain(needs), counted(contactedTile, contacted), repliedDrawn, plain(meetings)];
+}
+
+const round = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * The points of a sparkline in a box `width` by `height`: the first day at the left edge, the last at the right, the
+ * highest day at the top and zero on the floor, kept off the edges by half the stroke. Null for fewer than two days.
+ */
+export function sparkline(values: readonly number[], width: number, height: number): string | null {
+    if (values.length < 2) return null;
+    const pad = 1.5;
+    const high = Math.max(...values);
+    const step = (width - 2 * pad) / (values.length - 1);
+    return values
+        .map((value, at) => {
+            const y = height - pad - (high > 0 ? (value / high) * (height - 2 * pad) : 0);
+            return `${round(pad + at * step)},${round(y)}`;
+        })
+        .join(' ');
+}
+
+/** The card's first line: what waits, in the needs card's count line; null where the count was not read. */
+export function headline(facts: TodayFacts): string | null {
+    if (facts.needs === null) return null;
+    const { approvals, questions } = facts.needs;
+    if (approvals + questions === 0) return t('dash.decide.none');
+    return `${needsLine({ count: approvals, more: false }, { count: questions, more: false })}.`;
+}
+
+/** One row of "Waiting for your decision", as Desktop's needs card lists it. */
+export interface WaitingLine {
+    kind: WaitingRow['kind'];
+    id: string;
+    /** "Question", or what the approval asks. */
+    name: string;
+    /** The question's sentence; null for an approval. */
+    question: string | null;
+    /** To whom, the agent, and how long it has waited: the parts the answer gave. */
+    meta: string[];
+}
+
+const given = (parts: readonly (string | null)[]): string[] =>
+    parts.filter((part): part is string => part !== null && part !== '');
+
+/** Questions first, then approvals, as Needs you lists them; ten at most, and how many more wait unlisted. */
+export function waitingRows(
+    rows: readonly WaitingRow[],
+    unlisted: number,
+    now: number,
+): { shown: WaitingLine[]; rest: number } {
+    const ordered = [
+        ...rows.filter((row) => row.kind === 'question'),
+        ...rows.filter((row) => row.kind === 'approval'),
+    ];
+    const lines = ordered.map((row): WaitingLine =>
+        row.kind === 'question'
+            ? {
+                  kind: row.kind,
+                  id: row.id,
+                  name: 'Question',
+                  question: row.title ?? row.subject ?? row.id,
+                  meta: given([row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+              }
+            : {
+                  kind: row.kind,
+                  id: row.id,
+                  name: row.title ?? row.subject ?? 'Approval',
+                  question: null,
+                  meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+              },
+    );
+    const { shown, rest } = capped(lines);
+    return { shown, rest: rest + unlisted };
+}
+
+/** What "Open" on a row puts into the composer: the agent is asked to show that item in the Needs you card. */
+export const openSentence = (row: Pick<WaitingRow, 'kind' | 'id'>): string =>
+    `Show the ${row.kind} ${row.id} in the Needs you card.`;
+
+/** What "More in Needs you" puts into the composer. */
+export const moreSentence = (): string => 'Show the Needs you card.';
