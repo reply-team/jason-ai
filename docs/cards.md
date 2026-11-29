@@ -20,8 +20,8 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open
   that one. An item the card cannot draw whole, an operation that is not a letter or a format it has no drawing for,
   is shown as what it is and decided in Jason Desktop or in words. Where the host shows less height than a long letter
-  needs, the card scrolls and says so above the letter, the letter ends with "End of the letter.", and Expand shows it
-  whole.
+  needs, the card scrolls, a line above the letter says so where the host names its height, the letter ends with
+  "End of the letter.", and Expand shows it whole.
 - **Start** (`show_start`): the agent's proposal for a first campaign (who, what is offered, who it is written as, the
   channels), which provider each channel's sends go through, the accounts Jason can send from on each channel, what is
   on record, and that every message waits for your yes, with Go.
