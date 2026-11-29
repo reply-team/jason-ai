@@ -112,17 +112,22 @@ public sealed class StartCardTests
         Assert.Empty(runtime.Bodies("route.list"));
     }
 
-    /// <summary>The accounts: a page of sender.list per channel, the person's own, each with Jason's four status words and the provider's own word as data.</summary>
+    /// <summary>
+    /// The accounts: one read of sender.list for every channel, the person's own, with no sender_channel, so that a
+    /// channel the provider account lacks is said under channels; each account with Jason's four status words and the
+    /// provider's own word as data.
+    /// </summary>
     [Fact]
-    public async Task For_a_campaign_it_reads_each_channels_own_accounts_with_their_four_states()
+    public async Task For_a_campaign_it_reads_every_channels_own_accounts_at_once_with_their_four_states()
     {
         using var runtime = new StartRuntime();
-        runtime.Answer("sender.list", body => body["sender_channel"]!.GetValue<string>() == "email"
-            ? (HttpStatusCode.OK, Page("email",
+        runtime.Answer("sender.list", body => body.ContainsKey("sender_channel")
+            ? (HttpStatusCode.BadGateway, FeatureUnavailable)
+            : (HttpStatusCode.OK, Page(
                 Account("email", "Ada Example", "ada@example.test", "active", "connected"),
                 Account("email", null, "old@example.test", "inactive", "paused"),
-                Account("email", "Lost", "lost@example.test", "disconnected", "disconnected")))
-            : (HttpStatusCode.OK, Page("linkedin", Account("linkedin", "Ada on LinkedIn", null, "other", "dailyLimitReached"))));
+                Account("email", "Lost", "lost@example.test", "disconnected", "disconnected"),
+                Account("linkedin", "Ada on LinkedIn", null, "other", "dailyLimitReached"))));
 
         var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
 
@@ -140,53 +145,88 @@ public sealed class StartCardTests
         Assert.Contains("3 email accounts, 1 active.", summary, StringComparison.Ordinal);
         Assert.Contains("1 LinkedIn account, 0 active.", summary, StringComparison.Ordinal);
 
-        var asked = runtime.Bodies("sender.list");
-        Assert.Equal(["email", "linkedin"], asked.Select(body => body["sender_channel"]!.GetValue<string>()).Order());
-        Assert.All(asked, body =>
-        {
-            Assert.Equal(Campaign, body["campaign_id"]!.GetValue<string>());
-            Assert.Equal("own", body["owners"]!.GetValue<string>());
-            Assert.Equal(100, body["limit"]!.GetValue<int>());
-            Assert.Equal(0, body["offset"]!.GetValue<int>());
-        });
+        var asked = Assert.Single(runtime.Bodies("sender.list"));
+        Assert.False(asked.ContainsKey("sender_channel"));
+        Assert.Equal(Campaign, asked["campaign_id"]!.GetValue<string>());
+        Assert.Equal("own", asked["owners"]!.GetValue<string>());
+        Assert.Equal(100, asked["limit"]!.GetValue<int>());
+        Assert.Equal(0, asked["offset"]!.GetValue<int>());
     }
 
+    /// <summary>A provider account with email alone: the read names no channel, so LinkedIn comes back as not_included and draws its own line, never a failure.</summary>
     [Fact]
     public async Task A_channel_the_provider_account_does_not_include_is_said_so()
     {
         using var runtime = new StartRuntime();
-        var page = JsonNode.Parse(Page("linkedin"))!;
-        page["channels"]!["linkedin"] = "not_included";
-        runtime.Answer("sender.list", _ => (HttpStatusCode.OK, page.ToJsonString()));
+        runtime.Answer("sender.list", body => body.ContainsKey("sender_channel")
+            ? (HttpStatusCode.BadGateway, FeatureUnavailable)
+            : (HttpStatusCode.OK, Page(Account("email", "Ada Example", "ada@example.test", "active", "connected")).Replace("\"linkedin\":\"listed\"", "\"linkedin\":\"not_included\"", StringComparison.Ordinal)));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"LinkedIn\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"Email and LinkedIn\"}"))["structuredContent"]!;
 
-        Assert.Equal("not_included", card["accounts"]![0]!["state"]!.GetValue<string>());
+        var linkedin = card["accounts"]![1]!;
+        Assert.Equal("not_included", linkedin["state"]!.GetValue<string>());
+        Assert.Null(linkedin["said"]);
+        Assert.Equal("listed", card["accounts"]![0]!["state"]!.GetValue<string>());
         Assert.Contains("does not include LinkedIn", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("could not be read", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
-    /// <summary>Where sender.list fails, the card carries the failure's own code and class as the runtime gives them, never a guess.</summary>
+    /// <summary>The provider says it holds more: the next page is read from where the last one ended.</summary>
     [Fact]
-    public async Task A_failed_read_of_the_accounts_carries_its_code_and_class_as_the_runtime_gave_them()
+    public async Task A_provider_with_more_accounts_is_read_page_after_page()
     {
         using var runtime = new StartRuntime();
-        runtime.Answer("sender.list", body => body["sender_channel"]!.GetValue<string>() == "email"
-            ? (HttpStatusCode.BadGateway, "{\"error\":{\"code\":\"auth_required\",\"message\":\"The provider's program is not signed in.\",\"retryable\":false}}")
-            : (HttpStatusCode.BadGateway, "{\"error\":{\"code\":\"rate_limited\",\"message\":\"Try again in a minute.\",\"retryable\":true}}"));
+        runtime.Answer("sender.list", body => body["offset"]!.GetValue<int>() == 0
+            ? (HttpStatusCode.OK, Page(Account("email", "One", "one@example.test", "active", null)).Replace("\"has_more\":false", "\"has_more\":true", StringComparison.Ordinal))
+            : (HttpStatusCode.OK, Page(Account("email", "Two", "two@example.test", "active", null))));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
-        var email = card["accounts"]![0]!["said"]!;
-        var linkedin = card["accounts"]![1]!["said"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
 
-        Assert.Equal("auth_required", email["code"]!.GetValue<string>());
-        Assert.Equal("The provider's program is not signed in.", email["message"]!.GetValue<string>());
-        Assert.False(email["retryable"]!.GetValue<bool>());
-        Assert.Equal("rate_limited", linkedin["code"]!.GetValue<string>());
-        Assert.True(linkedin["retryable"]!.GetValue<bool>());
+        Assert.Equal(["One", "Two"], card["accounts"]![0]!["items"]!.AsArray().Select(each => each!["name"]!.GetValue<string>()));
+        Assert.Equal([0, 1], runtime.Bodies("sender.list").Select(body => body["offset"]!.GetValue<int>()));
+    }
+
+    /// <summary>
+    /// Where sender.list fails, the card carries the failure's code, words and retryable as the runtime gave them, and the
+    /// class the operation's own contract declares for that code: one case per class the card can meet.
+    /// </summary>
+    [Theory]
+    [InlineData("unauthorized", false, "permanent", "asking again gives the same answer until what it names changes")]
+    [InlineData("rate_limited", true, "transient", "asking again later may work")]
+    [InlineData("provider_answer_lost", false, "ambiguous", "no answer arrived, and a read changes nothing, so asking again simply reads again")]
+    [InlineData("provider_blocked", false, "blocked", "the provider refuses it until a person clears what it names")]
+    public async Task A_failed_read_of_the_accounts_carries_the_class_its_contract_declares(string code, bool retryable, string failure, string meaning)
+    {
+        using var runtime = new StartRuntime();
+        runtime.Answer("sender.list", _ => (HttpStatusCode.BadGateway, "{\"error\":{\"code\":\"" + code + "\",\"message\":\"The provider said no.\",\"retryable\":" + (retryable ? "true" : "false") + "}}"));
+
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var said = card["accounts"]![0]!["said"]!;
+
+        Assert.Equal(code, said["code"]!.GetValue<string>());
+        Assert.Equal("The provider said no.", said["message"]!.GetValue<string>());
+        Assert.Equal(retryable, said["retryable"]!.GetValue<bool>());
+        Assert.Equal(failure, said["class"]!.GetValue<string>());
         Assert.Empty(card["accounts"]![0]!["items"]!.AsArray());
         var summary = card["summary"]!.GetValue<string>();
-        Assert.Contains("The email accounts could not be read: auth_required, not retryable.", summary, StringComparison.Ordinal);
-        Assert.Contains("The LinkedIn accounts could not be read: rate_limited, retryable.", summary, StringComparison.Ordinal);
+        Assert.Contains($"The email accounts could not be read: {code}, class {failure}: {meaning}.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("final", summary, StringComparison.Ordinal);
+    }
+
+    /// <summary>A code the contract does not declare, the runtime's own, has no class: its code and retryable alone.</summary>
+    [Fact]
+    public async Task A_failure_the_contract_does_not_declare_carries_its_code_and_retryable_alone()
+    {
+        using var runtime = new StartRuntime();
+        runtime.Answer("sender.list", _ => (HttpStatusCode.BadGateway, "{\"error\":{\"code\":\"provider_read_failed\",\"message\":\"The plugin ended outside the protocol.\",\"retryable\":false}}"));
+
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var said = card["accounts"]![0]!["said"]!;
+
+        Assert.Null(said["class"]);
+        Assert.False(said["retryable"]!.GetValue<bool>());
+        Assert.Contains("The email accounts could not be read: provider_read_failed, not retryable.", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -236,13 +276,17 @@ public sealed class StartCardTests
             ["vendor"] = new JsonObject { ["status"] = vendor },
         }.ToJsonString();
 
-    private static string Page(string channel, params string[] items) =>
+    /// <summary>What sender.list answers when sender_channel names a channel the provider account lacks: the card never asks that.</summary>
+    private const string FeatureUnavailable = "{\"error\":{\"code\":\"feature_unavailable\",\"message\":\"The channel is not in the plan.\",\"retryable\":false}}";
+
+    /// <summary>One page of sender.list asked with no sender_channel: every channel listed.</summary>
+    private static string Page(params string[] items) =>
         new JsonObject
         {
             ["plugin_id"] = "reply",
             ["items"] = new JsonArray(items.Select(each => JsonNode.Parse(each)).ToArray()),
             ["has_more"] = false,
-            ["channels"] = new JsonObject { ["email"] = channel == "email" ? "listed" : "not_asked", ["linkedin"] = channel == "linkedin" ? "listed" : "not_asked" },
+            ["channels"] = new JsonObject { ["email"] = "listed", ["linkedin"] = "listed" },
             ["vendor"] = new JsonObject { ["ordering"] = "email_then_linkedin" },
         }.ToJsonString();
 }

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Operations;
+using Jason.Contracts.Plugins;
 
 namespace Jason.Cli.Cards;
 
@@ -57,12 +59,9 @@ internal static class StartCard
                 Operations.RouteResolve,
                 RequestBody.Empty().Set("campaign_id", campaignId).Set("operation", Sends).Set("channel", channel),
                 cancellationToken)).ToArray();
-        var senders = campaignId is null
-            ? []
-            : channels.Select(channel => reads.ReadAsync(
-                Operations.SenderList,
-                RequestBody.Empty().Set("campaign_id", campaignId).Set("owners", "own").Set("sender_channel", channel).Set("limit", 100).Set("offset", 0),
-                cancellationToken)).ToArray();
+        // One read of the accounts for every channel at once: a channel the provider account lacks then comes back under
+        // its channels as not_included, where naming that channel alone would be the failure feature_unavailable.
+        var senders = campaignId is null ? null : SendersAsync(reads, campaignId, cancellationToken);
 
         var pluginList = await plugins.ConfigureAwait(false);
         var routeList = routes is null ? null : await routes.ConfigureAwait(false);
@@ -75,12 +74,13 @@ internal static class StartCard
         }
 
         JsonArray? accounts = null;
-        if (campaignId is not null)
+        if (senders is not null)
         {
+            var (pages, failed) = await senders.ConfigureAwait(false);
             accounts = [];
-            for (var at = 0; at < channels.Count; at++)
+            foreach (var channel in channels)
             {
-                accounts.Add(AccountsOf(channels[at], await senders[at].ConfigureAwait(false)));
+                accounts.Add(AccountsOf(channel, pages, failed));
             }
         }
 
@@ -110,8 +110,12 @@ internal static class StartCard
         return named.Count == 0 ? Channels : named;
     }
 
-    /// <summary>The runtime's refusal as it gave it: its code, its words and whether to try again; null for a read that answered.</summary>
-    private static JsonObject? Said(CardRead read)
+    /// <summary>
+    /// The runtime's refusal as it gave it: its code, its words and whether to try again; null for a read that answered.
+    /// Where the code is one the operation's own contract declares, its class is that contract's, read from the published
+    /// document (the runtime holds a plugin's failure to that list); a code the contract does not declare has none here.
+    /// </summary>
+    private static JsonObject? Said(CardRead read, string? operation = null)
     {
         if (read.Body is not null)
         {
@@ -119,12 +123,68 @@ internal static class StartCard
         }
 
         var error = read.Error;
+        var declared = operation is null || read.Code is null
+            ? null
+            : OperationCatalog.Find(operation)?.FailureCodes.FirstOrDefault(each => string.Equals(each.Code, read.Code, StringComparison.Ordinal));
         return new JsonObject
         {
             ["code"] = read.Code,
             ["message"] = CardFacts.Text(error?["message"]),
             ["retryable"] = error?["retryable"] is JsonValue retryable && retryable.TryGetValue<bool>(out var again) ? again : null,
+            ["class"] = declared is null ? null : ClassWord(declared.Class),
         };
+    }
+
+    /// <summary>A failure class in the contract's own word.</summary>
+    private static string ClassWord(FailureClass failure) => failure switch
+    {
+        FailureClass.Transient => "transient",
+        FailureClass.Permanent => "permanent",
+        FailureClass.Validation => "validation",
+        FailureClass.Ambiguous => "ambiguous",
+        _ => "blocked",
+    };
+
+    /// <summary>What a class means for a read asked again, as the plugin contract defines the five.</summary>
+    internal static string ClassMeaning(string failure) => failure switch
+    {
+        "transient" => "asking again later may work",
+        "permanent" => "asking again gives the same answer until what it names changes",
+        "validation" => "the request itself was refused, and the same request is refused again",
+        "ambiguous" => "no answer arrived, and a read changes nothing, so asking again simply reads again",
+        _ => "the provider refuses it until a person clears what it names",
+    };
+
+    /// <summary>Pages of accounts the card reads at most, a hundred a page, as the contract allows.</summary>
+    private const int SenderPages = 10;
+
+    /// <summary>The person's own accounts on every channel, page after page while the provider says it holds more; the pages read, or the read that failed.</summary>
+    private static async Task<(List<JsonObject> Pages, CardRead? Failed)> SendersAsync(CardReads reads, string campaignId, CancellationToken cancellationToken)
+    {
+        var pages = new List<JsonObject>();
+        var offset = 0;
+        for (var page = 0; page < SenderPages; page++)
+        {
+            var read = await reads.ReadAsync(
+                Operations.SenderList,
+                RequestBody.Empty().Set("campaign_id", campaignId).Set("owners", "own").Set("limit", 100).Set("offset", offset),
+                cancellationToken).ConfigureAwait(false);
+            if (read.Body is not JsonObject body)
+            {
+                return (pages, read);
+            }
+
+            pages.Add(body);
+            var count = (body["items"] as JsonArray)?.Count ?? 0;
+            if (count == 0 || Flag(body["has_more"]) != true)
+            {
+                break;
+            }
+
+            offset += count;
+        }
+
+        return (pages, null);
     }
 
     /// <summary>The plugin as the card names it: its id, the name its manifest gives, its state and its problems as <c>plugin.list</c> lists them.</summary>
@@ -202,16 +262,17 @@ internal static class StartCard
         };
     }
 
-    /// <summary>One channel's accounts as <c>sender.list</c> read them for the campaign, or its failure's code and class as the runtime gave them.</summary>
-    private static JsonObject AccountsOf(string channel, CardRead read)
+    /// <summary>One channel's accounts as <c>sender.list</c> read them for the campaign, or the failure's code and class as the runtime and the contract give them.</summary>
+    private static JsonObject AccountsOf(string channel, List<JsonObject> pages, CardRead? failed)
     {
-        if (read.Body is not JsonObject page)
+        if (failed is not null)
         {
-            return new JsonObject { ["channel"] = channel, ["plugin_id"] = null, ["state"] = null, ["items"] = new JsonArray(), ["has_more"] = false, ["said"] = Said(read) };
+            return new JsonObject { ["channel"] = channel, ["plugin_id"] = null, ["state"] = null, ["items"] = new JsonArray(), ["has_more"] = false, ["said"] = Said(failed, Operations.SenderList) };
         }
 
+        var page = pages.LastOrDefault();
         var items = new JsonArray();
-        foreach (var item in (page["items"] as JsonArray ?? []).OfType<JsonObject>())
+        foreach (var item in pages.SelectMany(each => (each["items"] as JsonArray ?? []).OfType<JsonObject>()))
         {
             if (CardFacts.Text(item["channel"]) != channel)
             {
@@ -231,10 +292,10 @@ internal static class StartCard
         return new JsonObject
         {
             ["channel"] = channel,
-            ["plugin_id"] = CardFacts.Text(page["plugin_id"]),
-            ["state"] = CardFacts.Text(page["channels"]?[channel]),
+            ["plugin_id"] = CardFacts.Text(page?["plugin_id"]),
+            ["state"] = CardFacts.Text(page?["channels"]?[channel]),
             ["items"] = items,
-            ["has_more"] = page["has_more"] is JsonValue more && more.TryGetValue<bool>(out var has) && has,
+            ["has_more"] = Flag(page?["has_more"]) == true,
             ["said"] = null,
         };
     }
@@ -298,7 +359,9 @@ internal static class StartCard
         var channel = ChannelWord(CardFacts.Text(each["channel"]));
         if (each["said"] is JsonObject failed)
         {
-            var again = Flag(failed["retryable"]) switch { true => ", retryable", false => ", not retryable", null => string.Empty };
+            var again = CardFacts.Text(failed["class"]) is { } failure
+                ? $", class {failure}: {ClassMeaning(failure)}"
+                : Flag(failed["retryable"]) switch { true => ", retryable", false => ", not retryable", null => string.Empty };
             return $"The {channel} accounts could not be read: {CardFacts.Text(failed["code"]) ?? "no code"}{again}.";
         }
 
