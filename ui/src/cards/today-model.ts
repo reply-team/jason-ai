@@ -133,7 +133,10 @@ export function waitingRows(
     rows: readonly WaitingRow[],
     unlisted: number,
     now: number,
+    /** Whether a row names its agent: not on a card that is one agent's already. */
+    named = true,
 ): { shown: WaitingLine[]; rest: number } {
+    const campaign = (row: WaitingRow): string | null => (named ? (row.campaign?.name ?? null) : null);
     const ordered = [
         ...rows.filter((row) => row.kind === 'question'),
         ...rows.filter((row) => row.kind === 'approval'),
@@ -145,7 +148,7 @@ export function waitingRows(
                   id: row.id,
                   name: 'Question',
                   question: row.title ?? row.id,
-                  meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+                  meta: given([row.to, campaign(row), row.since === null ? null : ageOf(row.since, now)]),
               }
             : {
                   kind: row.kind,
@@ -153,7 +156,7 @@ export function waitingRows(
                   // Named as Desktop's Needs card names it, from the operation in Desktop's own words.
                   name: row.operation === null ? 'Approval' : operationWords(row.operation),
                   question: null,
-                  meta: given([row.to, row.campaign?.name ?? null, row.since === null ? null : ageOf(row.since, now)]),
+                  meta: given([row.to, campaign(row), row.since === null ? null : ageOf(row.since, now)]),
               },
     );
     const { shown, rest } = capped(lines);

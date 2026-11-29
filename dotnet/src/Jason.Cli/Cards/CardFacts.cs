@@ -112,6 +112,19 @@ internal static class CardFacts
         return entry is null ? absent : Int(entry["threads"]);
     }
 
+    /// <summary>A day's start and its count, for each day of the window; null where the read failed.</summary>
+    public static JsonArray? SeriesOf(CardRead read)
+    {
+        if (read.Body?["buckets"] is not JsonArray buckets)
+        {
+            return null;
+        }
+
+        return new JsonArray(buckets.OfType<JsonObject>()
+            .Select(bucket => (JsonNode)new JsonObject { ["start"] = Text(bucket["start"]), ["value"] = Int(bucket["value"]) })
+            .ToArray());
+    }
+
     /// <summary>The last 24 hours against the 24 before; null while either window is unknown.</summary>
     public static JsonObject? Trend(int? last, int? prior) =>
         last is { } now && prior is { } before ? new JsonObject { ["last_24h"] = now, ["prior_24h"] = before } : null;

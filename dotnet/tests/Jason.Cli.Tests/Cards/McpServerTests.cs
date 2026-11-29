@@ -564,7 +564,7 @@ internal sealed class CardsRuntime : IDisposable
         ["sender.list"] = CopyPromptTests.Fixture("sender.list", "card-accounts-reply"),
     };
 
-    private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (HttpStatusCode Status, string Code)> _refused = new(StringComparer.Ordinal);
 
     public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false)
     {
@@ -597,8 +597,8 @@ internal sealed class CardsRuntime : IDisposable
                     Requests.Add((operation, body));
                 }
 
-                return _refused.Contains(operation)
-                    ? new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent("{\"error\":{\"code\":\"internal_error\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
+                return _refused.TryGetValue(operation, out var refusal)
+                    ? new HttpResponseMessage(refusal.Status) { Content = new StringContent("{\"error\":{\"code\":\"" + refusal.Code + "\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
                     : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
             }),
             Variables: variables ?? new Dictionary<string, string>(),
@@ -615,7 +615,7 @@ internal sealed class CardsRuntime : IDisposable
 
     public void Answer(string operation, string response) => _answers[operation] = response;
 
-    public void Refuse(string operation) => _refused.Add(operation);
+    public void Refuse(string operation, HttpStatusCode status = HttpStatusCode.InternalServerError, string code = "internal_error") => _refused[operation] = (status, code);
 
     public List<JsonObject> Bodies(string operation)
     {
@@ -642,7 +642,7 @@ internal sealed class CardsRuntime : IDisposable
     /// </summary>
     private string AnswerFor(string operation, JsonObject body)
     {
-        if (operation == "campaign.activity_by_period")
+        if (operation == "campaign.activity_by_period" && !_answers.ContainsKey(operation))
         {
             return CopyPromptTests.Fixture(operation, body["count"]?.GetValue<string>() == "replied" ? "replied-7-days" : "contacted-7-days");
         }
