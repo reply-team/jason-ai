@@ -50,8 +50,50 @@ export type JasonDecideCall = {
 }
 // --- end of Decide strip ---
 
-// --- Connect strip (hooks/connect.tsx) ---
-export type JasonConnectState = Record<string, never>
+// --- Connect strip (hooks/connect.tsx, hooks/connect-core.ts) ---
+/** The two channels the provider's program connects accounts on, in the order the strip shows them. */
+export type JasonConnectChannel = 'email' | 'linkedin'
+
+/** One connection made and not finished yet, as `reply account pending --json` lists it: never with its link. */
+export type JasonConnectPending = {
+  readonly channel: JasonConnectChannel
+  readonly name: string
+  readonly kind: 'connect' | 'reconnect' | null
+  readonly expiresAt: string | null
+  readonly expired: boolean
+}
+
+/** What one read of the provider's program found. */
+export type JasonConnectFacts = {
+  /**
+   * `current`: started and at or above the minimum; `missing`: not on the PATH; `unrun`: could not be run or did not
+   * answer in time, which the engine does not tell apart from a program that is not there; `refused`: found and never
+   * started (a batch file npm did not write, or no Node); `below`: older than the minimum, or its version unread.
+   */
+  readonly program: 'current' | 'missing' | 'unrun' | 'refused' | 'below'
+  /** Why a program that was found was not started, in the strip's own sentence; null for every other state. */
+  readonly refused: string | null
+  readonly version: string | null
+  readonly signedIn: boolean
+  readonly user: string | null
+  /** The channels the provider's account does not include, by its own code. */
+  readonly absent: readonly JasonConnectChannel[]
+  /** The channels whose accounts could not be read. */
+  readonly unread: readonly JasonConnectChannel[]
+  readonly pending: readonly JasonConnectPending[]
+}
+
+/** One call of the strip: fixed when the model made it, its facts read again by Check again and after a press. */
+export type JasonConnectCall = {
+  /** Why the strip has no installation and no button; null when it has one. */
+  readonly unset: string | null
+  /** The last read; null where nothing was read. */
+  readonly facts: JasonConnectFacts | null
+  /** What the last press came to: a refusal, or what the person does next. */
+  readonly line: string | null
+  /** The LinkedIn account's name field is open. */
+  readonly naming: boolean
+}
 // --- end of Connect strip ---
 
 declare module 'claude-code' {
@@ -60,7 +102,10 @@ declare module 'claude-code' {
       /** One member per call of the strip, by the call's tool_use_id; null where no call was recorded. */
       decideCalls: StateFamily<Shaped<JasonDecideCall | null>>
       decidePresses: Shaped<JasonPresses>
-      connect: Shaped<JasonConnectState>
+      /** One member per call of the connect strip, by the call's tool_use_id. */
+      connectCalls: StateFamily<Shaped<JasonConnectCall | null>>
+      /** An act on the provider's accounts is under way: one at a time, whichever row it came from. */
+      connectBusy: Shaped<boolean>
     }
   }
 }

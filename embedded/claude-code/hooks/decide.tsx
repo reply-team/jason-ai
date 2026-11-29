@@ -67,17 +67,10 @@ const processRun = ($: Engine): ProcessRun => async (argv, init) => {
   return { exitCode: ran.exitCode, stdout, stderr: ran.stderr } satisfies RunResult
 }
 
-export const registerDecide = (on: On): void => {
-  // Registered at the session's start, not deferred, so the tool is listed by turn one; never in one of Jason's own
-  // runs or a Desktop chat turn.
-  on('session.start', async ($, e, next) => {
-    const started = await next(e)
-    if (!isLaunchedRun(await environment($))) {
-      await $.tool.register({ name: DECIDE, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false })
-    }
-    return started
-  })
+/** The tool as register.ts registers it at the session's start. */
+export const decideTool = { name: DECIDE, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false } as const
 
+export const registerDecide = (on: On): void => {
   // The model's call: each item read once, the blocks fixed in $.state for the row to draw. Reads only.
   on('tool.run', { tool: DECIDE_TOOL }, async ($, e) => {
     const env = await environment($)
