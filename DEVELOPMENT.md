@@ -57,7 +57,12 @@ What it leaves you with:
   (`%JASON_DEV%\bin\jason.exe` on Windows).
 - **The role skills as this checkout has them**, uncommitted edits included. `jason skills update` reads the same
   checkout again. Without `--roles-only` the interactive and business packs go into your agent's own configuration
-  (each detected host's skills root), which an installed release shares.
+  (each detected host's skills root), which an installed release shares, and where Claude Code is found the deployment
+  also registers Claude Code's plugin `jason` for your account, naming this build and its data directory: every Claude
+  Code session of the account loads it from its next start. Before you delete the folder, take it off with Claude
+  Code's own two lines, `claude plugin uninstall jason@jason-cards -s user` then `claude plugin marketplace remove
+  jason-cards`, where `claude plugin list --json` shows it reading from this folder. With `--roles-only` nothing is
+  registered, and an update of this build, whose data directory is not `~/.jason`, never registers it for the first time.
 - **The UI served from `ui/dist`**, linked as the data directory's `ui/custom/`, which the runtime serves before
   anything else. `npm run build` writes the `manifest.json` the runtime asks for, so every later build is served by the
   next request; while you work on the UI, `npm run dev` in `ui/` rebuilds on every change. Jason Desktop draws it, started
@@ -69,7 +74,8 @@ After pulling changes, stop the runtime (`jason runtime stop`, run as above) and
 cannot be replaced while it runs on Windows, and the data directory moves forward with the new build. To go back to an
 older build, start from a new folder.
 
-To stop and remove it all: `jason runtime stop`, run as above, then delete the folder.
+To stop and remove it all: `jason runtime stop`, run as above, take Claude Code's plugin off as above where a deployment
+without `--roles-only` registered it, then delete the folder.
 
 ## Commands
 

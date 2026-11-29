@@ -199,7 +199,7 @@ public partial class PageClaimsTests
         await CliApp.RunAsync(["install", "--help"], new CliEnvironment(output, new StringWriter(), dir.Paths), TestContext.Current.CancellationToken);
         var help = Flat(output.ToString());
         Assert.Contains("into the folder of each of two hosts found by its home folder, and of no other: Claude Code (~/.claude -> ~/.claude/skills) and Codex (~/.codex -> ~/.agents/skills, which Copilot, Cursor and Gemini CLI read too)", help, StringComparison.Ordinal);
-        Assert.Contains("Set this machine up for the jason Jason Desktop carries: the terminal command, the skills of Claude Code and Codex where each is found, and an older command-line install retired.", help, StringComparison.Ordinal);
+        Assert.Contains("Set this machine up for the jason Jason Desktop carries: the terminal command, the skills of Claude Code and Codex where each is found, Claude Code's plugin for Jason's cards, and an older command-line install retired.", help, StringComparison.Ordinal);
         Assert.DoesNotContain("every agent host", help, StringComparison.Ordinal);
 
         var root = new StringWriter();
@@ -208,7 +208,7 @@ public partial class PageClaimsTests
         Assert.DoesNotContain("every agent host", Flat(root.ToString()), StringComparison.Ordinal);
 
         var installer = Flat(Page("desktop", "installer", "uninstall.nsh"));
-        Assert.Contains("DetailPrint \"Setting this machine up for Jason: the jason command in the terminal and the skills of Claude Code and Codex where each is found.\"", installer, StringComparison.Ordinal);
+        Assert.Contains("DetailPrint \"Setting this machine up for Jason: the jason command in the terminal, the skills of Claude Code and Codex where each is found, and Claude Code's plugin for Jason's cards where an installation is there.\"", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("every agent host", installer, StringComparison.Ordinal);
 
         var codex = AgentHosts.All.Single(row => row.Kind == AgentHostKind.Codex);
