@@ -48,7 +48,7 @@ public sealed class MarkLockTests
 
         runtime.Answer("approval.get", item.ToJsonString());
 
-        Undecidable(await OpenAsync(runtime, "apr_1"));
+        Undecidable(await OpenAsync(runtime, "apr_01ARZ3NDEKTSV4RRFFQ69G5F01"));
     }
 
     /// <summary>The person reads the contact's address; a mark stands only where it is the address the subject reaches.</summary>
@@ -60,7 +60,7 @@ public sealed class MarkLockTests
         letter["preview"]!["contact"]!["value"] = "someone.else@example.test";
         runtime.Answer("approval.get", letter.ToJsonString());
 
-        var card = await OpenAsync(runtime, "apr_1");
+        var card = await OpenAsync(runtime, "apr_01ARZ3NDEKTSV4RRFFQ69G5F01");
 
         Undecidable(card);
         Assert.Contains("/contacts/0/channels/0/value", card["opened"]!["not_drawn"]!.AsArray().Select(each => each!.GetValue<string>()));
@@ -74,7 +74,7 @@ public sealed class MarkLockTests
         runtime.Answer("approval.get", CopyPromptTests.Fixture("approval.get", "card-follow"));
         runtime.Answer("workitem.get", CopyPromptTests.Fixture("workitem.get", "card-follow-letter"));
 
-        var card = await OpenAsync(runtime, "apr_2");
+        var card = await OpenAsync(runtime, "apr_01ARZ3NDEKTSV4RRFFQ69G5F02");
 
         Assert.Equal(["subject", "at"], card["opened"]!["followed"]!.AsObject().Select(pair => pair.Key));
         Assert.NotNull(card["opened"]!["mark"]);
@@ -99,7 +99,7 @@ public sealed class MarkLockTests
             runtime.Answer("workitem.get", followed.ToJsonString());
         }
 
-        var card = await OpenAsync(runtime, "apr_2");
+        var card = await OpenAsync(runtime, "apr_01ARZ3NDEKTSV4RRFFQ69G5F02");
 
         Undecidable(card);
         Assert.Contains("/follows", card["opened"]!["not_drawn"]!.AsArray().Select(each => each!.GetValue<string>()));
@@ -117,7 +117,7 @@ public sealed class MarkLockTests
         letter["preview"]!["doubts"] = new JsonArray(JsonNode.Parse(doubt));
         runtime.Answer("approval.get", letter.ToJsonString());
 
-        var card = await OpenAsync(runtime, "apr_1");
+        var card = await OpenAsync(runtime, "apr_01ARZ3NDEKTSV4RRFFQ69G5F01");
 
         Undecidable(card);
         Assert.Contains("doubts", card["opened"]!["not_drawn"]!.AsArray().Select(each => each!.GetValue<string>()));
@@ -131,7 +131,7 @@ public sealed class MarkLockTests
         letter["preview"]!["doubts"] = new JsonArray(JsonNode.Parse("{\"source\":\"ask_person\",\"by\":{\"type\":\"role\",\"id\":\"writer\"},\"role\":null,\"code\":\"sensitive_topic\",\"note\":\"x\",\"line\":null}"));
         runtime.Answer("approval.get", letter.ToJsonString());
 
-        var card = await OpenAsync(runtime, "apr_1");
+        var card = await OpenAsync(runtime, "apr_01ARZ3NDEKTSV4RRFFQ69G5F01");
 
         Assert.Equal(ItemMark.Of(letter), card["opened"]!["mark"]!.GetValue<string>());
     }

@@ -15,7 +15,7 @@ namespace Jason.Cli.Tests.Cards;
 /// </summary>
 public sealed class StartCardTests
 {
-    private const string Campaign = "cmp_1";
+    private const string Campaign = "cmp_01ARZ3NDEKTSV4RRFFQ69G5F01";
 
     [Fact]
     public async Task With_no_campaign_it_names_the_plugin_each_channel_sends_through_and_reads_no_account()
@@ -73,7 +73,7 @@ public sealed class StartCardTests
         Assert.Contains("No plugin is routed to send email yet.", none["summary"]!.GetValue<string>(), StringComparison.Ordinal);
 
         runtime.Answer("route.resolve", StartRuntime.Recorded("route.resolve", "card-plan-no-route-email"));
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
         var email = card["sending"]![0]!;
         Assert.Null(email["plugin"]);
         Assert.Equal("no_route", email["said"]!["code"]!.GetValue<string>());
@@ -102,7 +102,7 @@ public sealed class StartCardTests
         using var runtime = new StartRuntime();
         runtime.Answer("route.resolve", StartRuntime.Recorded("route.resolve", "archive-pause-unusable"));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
         var email = card["sending"]![0]!;
 
         Assert.False(email["usable"]!.GetValue<bool>());
@@ -131,7 +131,7 @@ public sealed class StartCardTests
                 Account("email", "Lost", "lost@example.test", "disconnected", "disconnected"),
                 Account("linkedin", "Ada on LinkedIn", null, "other", "dailyLimitReached"))));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
 
         Assert.Equal("Spring launch", card["campaign"]!["name"]!.GetValue<string>());
         Assert.Equal("active", card["campaign"]!["status"]!.GetValue<string>());
@@ -164,7 +164,7 @@ public sealed class StartCardTests
             ? (HttpStatusCode.BadGateway, FeatureUnavailable)
             : (HttpStatusCode.OK, Page(Account("email", "Ada Example", "ada@example.test", "active", "connected")).Replace("\"linkedin\":\"listed\"", "\"linkedin\":\"not_included\"", StringComparison.Ordinal)));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"Email and LinkedIn\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"Email and LinkedIn\"}"))["structuredContent"]!;
 
         var linkedin = card["accounts"]![1]!;
         Assert.Equal("not_included", linkedin["state"]!.GetValue<string>());
@@ -183,7 +183,7 @@ public sealed class StartCardTests
             ? (HttpStatusCode.OK, Page(Account("email", "One", "one@example.test", "active", null)).Replace("\"has_more\":false", "\"has_more\":true", StringComparison.Ordinal))
             : (HttpStatusCode.OK, Page(Account("email", "Two", "two@example.test", "active", null))));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
 
         Assert.Equal(["One", "Two"], card["accounts"]![0]!["items"]!.AsArray().Select(each => each!["name"]!.GetValue<string>()));
         Assert.Equal([0, 1], runtime.Bodies("sender.list").Select(body => body["offset"]!.GetValue<int>()));
@@ -199,7 +199,7 @@ public sealed class StartCardTests
         using var runtime = new StartRuntime();
         runtime.Answer("sender.list", body => (HttpStatusCode.OK, Page(Account("email", "Page " + body["offset"]!.GetValue<int>(), "p@example.test", "active", null)).Replace("\"has_more\":false", "\"has_more\":true", StringComparison.Ordinal)));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
 
         Assert.Equal([0, 1, 2], runtime.Bodies("sender.list").Select(body => body["offset"]!.GetValue<int>()));
         Assert.Equal(3, card["accounts"]![0]!["items"]!.AsArray().Count);
@@ -220,7 +220,7 @@ public sealed class StartCardTests
         using var runtime = new StartRuntime();
         runtime.Answer("sender.list", _ => (HttpStatusCode.BadGateway, "{\"error\":{\"code\":\"" + code + "\",\"message\":\"The provider said no.\",\"retryable\":" + (retryable ? "true" : "false") + "}}"));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
         var said = card["accounts"]![0]!["said"]!;
 
         Assert.Equal(code, said["code"]!.GetValue<string>());
@@ -241,7 +241,7 @@ public sealed class StartCardTests
         using var runtime = new StartRuntime();
         runtime.Answer("sender.list", _ => (HttpStatusCode.BadGateway, "{\"error\":{\"code\":\"provider_read_failed\",\"message\":\"The plugin ended outside the protocol.\",\"retryable\":false}}"));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
         var said = card["accounts"]![0]!["said"]!;
 
         Assert.Null(said["class"]);
@@ -255,7 +255,7 @@ public sealed class StartCardTests
         using var runtime = new StartRuntime();
         runtime.Answer("campaign.get", _ => (HttpStatusCode.NotFound, "{\"error\":{\"code\":\"campaign_not_found\",\"message\":\"No campaign.\",\"retryable\":false}}"));
 
-        var result = await runtime.CallAsync("{\"campaign_id\":\"cmp_9\"}");
+        var result = await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F09\"}");
 
         Assert.True(result["isError"]!.GetValue<bool>());
         Assert.Empty(runtime.Bodies("sender.list"));
@@ -279,7 +279,7 @@ public sealed class StartCardTests
     {
         using var runtime = new StartRuntime();
 
-        await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}");
+        await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.Equal(["campaign.get", "plugin.list", "route.resolve", "sender.list"], runtime.Requests.Select(request => request.Operation).Distinct().Order());
     }

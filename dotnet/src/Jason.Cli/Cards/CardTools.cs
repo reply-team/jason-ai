@@ -215,8 +215,26 @@ internal sealed class CardTools(CliEnvironment env)
             return (values, "show_agent needs campaign_id, the agent's campaign id (cmp_...); `jason campaign list` lists them.");
         }
 
+        // An id the model gives is held to the runtime's shape on arrival, and refused otherwise with a fixed sentence: what
+        // it gave is never repeated in the server's voice.
+        if (values.GetValueOrDefault("campaign_id") is { } campaign && !IsId(campaign, "cmp_"))
+        {
+            return (values, "campaign_id names an agent by its id: cmp_ and 26 letters and digits; `jason campaign list` lists them.");
+        }
+
+        if (values.GetValueOrDefault("item_id") is { } item && !IsId(item, "apr_") && !IsId(item, "dec_"))
+        {
+            return (values, "item_id names an approval (apr_ and 26 letters and digits) or a question (dec_ and 26 letters and digits).");
+        }
+
         return (values, null);
     }
+
+    /// <summary>Whether a value is an id of the runtime's shape: its prefix and a ULID, 26 characters of Crockford's base 32 in capitals.</summary>
+    internal static bool IsId(string value, string prefix) =>
+        value.Length == prefix.Length + 26
+        && value.StartsWith(prefix, StringComparison.Ordinal)
+        && value.AsSpan(prefix.Length).IndexOfAnyExcept("0123456789ABCDEFGHJKMNPQRSTVWXYZ") < 0;
 
     private static JsonObject Failure(string sentence) => new()
     {

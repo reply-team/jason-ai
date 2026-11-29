@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { markupOf } from '../console/html';
 import { readAnswer } from './answer';
-import { openedLetter } from './needs-model';
+import { openedLetter, openedQuestion } from './needs-model';
 import { pageView, type View } from './page';
 import { accountsView } from './start-model';
 
@@ -77,6 +77,31 @@ describe('a letter shown whole', () => {
             'Decide with the buttons right under this card.',
         );
         expect(view({ tall: true })).toContain('expand it and read the letter whole');
+    });
+});
+
+describe('a question shown whole', () => {
+    const question = {
+        kind: 'question',
+        id: `dec_${ulid}`,
+        campaign: { id: `cmp_${ulid}`, name: 'Autumn' },
+        since: '2026-11-29T09:00:00Z',
+        to: 'Ines Duarte',
+        question: 'Keep the follow-up for Friday?',
+        options: [{ label: 'Keep Friday', detail: null }],
+        mark: '5ab9ac37e9704973',
+    };
+
+    it('says to expand it and read it whole where the card is taller than the host lets it stand', () => {
+        const answer = needs(question);
+        if (answer?.card !== 'needs' || answer.needs.opened?.kind !== 'question') throw new Error('no question');
+        expect(openedQuestion(answer.needs.opened, now, false, true).decide).toBe(
+            'The card is taller than the conversation shows it: expand it and read the question whole, then decide with the buttons right under this card.',
+        );
+        expect(openedQuestion(answer.needs.opened, now, false, false).decide).toBe(
+            'Decide with the buttons right under this card.',
+        );
+        expect(view({ answer: needs(question), tall: true })).toContain('expand it and read the question whole');
     });
 });
 

@@ -214,8 +214,8 @@ public sealed class McpServerTests
             "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/list\"}",
             Call(4, "show_today"),
             Call(5, "show_needs"),
-            Call(6, "show_agent", "{\"campaign_id\":\"cmp_1\"}"),
-            Call(7, "show_start", "{\"campaign_id\":\"cmp_1\",\"who\":\"Heads of sales\"}"),
+            Call(6, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"),
+            Call(7, "show_start", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"who\":\"Heads of sales\"}"),
             "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":4}}");
 
         var lines = runtime.Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -373,7 +373,7 @@ public sealed class McpServerTests
         using var runtime = new CardsRuntime();
         runtime.Answer("approval.get", CopyPromptTests.Fixture("approval.get", "needs-reply"));
 
-        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"apr_2\"}")))[0]["result"]!["structuredContent"]!;
+        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F02\"}")))[0]["result"]!["structuredContent"]!;
 
         Assert.Equal("needs", card["card"]!.GetValue<string>());
         Assert.Equal(3, card["rows"]!.AsArray().Count);
@@ -389,7 +389,7 @@ public sealed class McpServerTests
         Assert.Matches("^[0-9a-f]{16}$", opened["mark"]!.GetValue<string>());
         Assert.Equal("conversation.reply", opened["operation"]!.GetValue<string>());
         Assert.Null(opened["title"]);
-        Assert.Equal(["apr_2"], runtime.Bodies("approval.get").Select(body => body["approval_id"]!.GetValue<string>()));
+        Assert.Equal(["apr_01ARZ3NDEKTSV4RRFFQ69G5F02"], runtime.Bodies("approval.get").Select(body => body["approval_id"]!.GetValue<string>()));
         Assert.False(card["approvals_more"]!.GetValue<bool>());
         Assert.Null(card["more"]);
 
@@ -435,7 +435,7 @@ public sealed class McpServerTests
     {
         using var runtime = new CardsRuntime();
 
-        var card = (await runtime.TranscriptAsync(Call(1, "show_agent", "{\"campaign_id\":\"cmp_1\"}")))[0]["result"]!["structuredContent"]!;
+        var card = (await runtime.TranscriptAsync(Call(1, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")))[0]["result"]!["structuredContent"]!;
 
         Assert.Equal(0, card["last_30_days"]!["meetings_booked"]!.GetValue<int>());
         Assert.Equal(1, card["last_30_days"]!["interested"]!.GetValue<int>());
@@ -533,7 +533,7 @@ public sealed class McpServerTests
     {
         using var runtime = new CardsRuntime();
 
-        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"dec_1\"}")))[0]["result"]!["structuredContent"]!;
+        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"dec_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")))[0]["result"]!["structuredContent"]!;
 
         var opened = card["opened"]!;
         Assert.Equal("question", opened["kind"]!.GetValue<string>());
@@ -546,13 +546,13 @@ public sealed class McpServerTests
     {
         using var runtime = new CardsRuntime();
 
-        var result = (await runtime.TranscriptAsync(Call(1, "show_agent", "{\"campaign_id\":\"cmp_1\"}")))[0]["result"]!;
+        var result = (await runtime.TranscriptAsync(Call(1, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")))[0]["result"]!;
 
         var card = result["structuredContent"]!;
         Assert.Equal("agent", card["card"]!.GetValue<string>());
         Assert.Equal("cmp_1", card["campaign"]!["id"]!.GetValue<string>());
         Assert.Equal(12, card["now"]!["people"]!.GetValue<int>());
-        Assert.Equal("cmp_1", runtime.Bodies("campaign.get")[0]["campaign_id"]!.GetValue<string>());
+        Assert.Equal("cmp_01ARZ3NDEKTSV4RRFFQ69G5F01", runtime.Bodies("campaign.get")[0]["campaign_id"]!.GetValue<string>());
     }
 
     [Fact]
@@ -570,7 +570,7 @@ public sealed class McpServerTests
     {
         using var runtime = new CardsRuntime();
         runtime.Answer("approval.get", letter);
-        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"apr_2\"}")))[0]["result"]!["structuredContent"]!;
+        var card = (await runtime.TranscriptAsync(Call(1, "show_needs", "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F02\"}")))[0]["result"]!["structuredContent"]!;
         return card["opened"]!["mark"]!.GetValue<string>();
     }
 
@@ -783,7 +783,7 @@ public sealed class NeedsCardTests
         runtime.Answer("approval.get", letter);
         runtime.Answer("workitem.get", CopyPromptTests.Fixture("workitem.get", "card-follow-letter"));
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_2\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F02\"}");
 
         var opened = card["opened"]!;
         var mark = ItemMark.Of(JsonNode.Parse(letter))!;
@@ -809,7 +809,7 @@ public sealed class NeedsCardTests
     {
         using var runtime = new CardsRuntime();
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"dec_1\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"dec_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         var opened = card["opened"]!;
         var mark = ItemMark.Of(JsonNode.Parse(CopyPromptTests.Fixture("decision.get", "needs-question")))!;
@@ -841,7 +841,7 @@ public sealed class NeedsCardTests
         runtime.Answer("approval.get", Letter("card-needs-decided"));
         runtime.Answer("workitem.get", CopyPromptTests.Fixture("workitem.get", "card-follow-letter"));
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_1\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.Null(card["opened"]);
         Assert.Equal("approved", card["settled"]!["status"]!.GetValue<string>());
@@ -879,7 +879,7 @@ public sealed class NeedsCardTests
             }
         }));
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_1\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.False(card["opened"]!["whole"]!.GetValue<bool>());
         Assert.Null(card["opened"]!["mark"]);
@@ -893,7 +893,7 @@ public sealed class NeedsCardTests
         using var runtime = new CardsRuntime();
         runtime.Answer("approval.get", Letter("search-first"));
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_1\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.False(card["opened"]!["whole"]!.GetValue<bool>());
         Assert.Null(card["opened"]!["mark"]);
@@ -907,7 +907,7 @@ public sealed class NeedsCardTests
         var letter = Letter("email-message", each => each["preview"]!["highlights"]!["/args/send_after"] = "2026-10-20T09:00:00Z");
         runtime.Answer("approval.get", letter);
 
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_1\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.True(card["opened"]!["whole"]!.GetValue<bool>());
         Assert.Equal(ItemMark.Of(JsonNode.Parse(letter)), card["opened"]!["mark"]!.GetValue<string>());
@@ -1015,7 +1015,7 @@ public sealed class NeedsCardTests
     {
         using var runtime = new CardsRuntime();
 
-        var card = await CardAsync(runtime, "{\"campaign_id\":\"cmp_1\",\"item_id\":\"dec_1\"}");
+        var card = await CardAsync(runtime, "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"item_id\":\"dec_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.Null(card["opened"]);
         Assert.Empty(card["decide"]!["items"]!.AsArray());
@@ -1031,7 +1031,7 @@ public sealed class NeedsCardTests
 
         var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
         var description = tools.Single(tool => tool!["name"]!.GetValue<string>() == "show_needs")!["description"]!.GetValue<string>();
-        var card = await CardAsync(runtime, "{\"item_id\":\"apr_1\"}");
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.Contains("only when its decide member holds an item", description, StringComparison.Ordinal);
         Assert.Contains("do not call mcp__jason__decide", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);

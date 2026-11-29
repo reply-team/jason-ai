@@ -24,7 +24,7 @@ public sealed class ServerLoopTests
     [Theory]
     [InlineData("{\"jsonrpc\":\"2.0\",\"id\":1,\"id\":2,\"method\":\"ping\",\"SENTINEL_TOP\":1,\"SENTINEL_TOP\":2}", null)]
     [InlineData("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"show_today\",\"SENTINEL_PARAMS\":1,\"SENTINEL_PARAMS\":2}}", 4)]
-    [InlineData("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"show_needs\",\"arguments\":{\"item_id\":\"apr_1\",\"SENTINEL_ARGS\":1,\"SENTINEL_ARGS\":2}}}", 6)]
+    [InlineData("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"show_needs\",\"arguments\":{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"SENTINEL_ARGS\":1,\"SENTINEL_ARGS\":2}}}", 6)]
     public async Task A_member_named_twice_is_refused_and_the_next_line_is_answered(string line, int? id)
     {
         using var runtime = new CardsRuntime();
@@ -137,7 +137,7 @@ public sealed class ServerLoopTests
     [Theory]
     [InlineData("[\"apr_2\"]")]
     [InlineData("\"apr_2\"")]
-    [InlineData("{\"item_id\":\"apr_2\",\"SENTINEL_UNLISTED\":\"x\"}")]
+    [InlineData("{\"item_id\":\"apr_01ARZ3NDEKTSV4RRFFQ69G5F02\",\"SENTINEL_UNLISTED\":\"x\"}")]
     public async Task Arguments_that_are_no_object_or_name_what_the_tool_does_not_take_are_invalid_params(string arguments)
     {
         using var runtime = new CardsRuntime();

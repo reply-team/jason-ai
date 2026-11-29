@@ -87,7 +87,8 @@ internal static class AgentCard
         waitingFacts["questions_more"] = CardFacts.More(questions);
 
         // The summary names the agent by its id: its name is free text, a member of the object where it reads as data.
-        var said = new List<string> { status is null ? $"The agent {id ?? campaignId}." : $"The agent {id ?? campaignId} is {status}." };
+        var named = id ?? "whose id was not read";
+        var said = new List<string> { status is null ? $"The agent {named}." : $"The agent {named} is {status}." };
         if (standing?["people"] is { } people)
         {
             said.Add(string.Create(CultureInfo.InvariantCulture, $"{CardFacts.Count(people.GetValue<int>(), "person", "people")}, {standing["waiting"]} waiting on you."));

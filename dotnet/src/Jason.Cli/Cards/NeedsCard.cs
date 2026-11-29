@@ -20,10 +20,6 @@ internal static class NeedsCard
 
     public static async Task<CardAnswer> BuildAsync(CardReads reads, string? campaignId, string? itemId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (itemId is not null && !itemId.StartsWith("apr_", StringComparison.Ordinal) && !itemId.StartsWith("dec_", StringComparison.Ordinal))
-        {
-            return CardAnswer.Refused("item_id names an approval (apr_...) or a question (dec_...).");
-        }
 
         JsonObject? campaign = null;
         if (campaignId is not null)
@@ -60,7 +56,7 @@ internal static class NeedsCard
             if (campaignId is not null && CardFacts.Text(whole["campaign_id"]) != campaignId)
             {
                 // A card asked for one agent shows only that agent's items.
-                note = string.Create(CultureInfo.InvariantCulture, $" {itemId} is not in this agent, so it is not opened; show_needs without campaign_id opens it.");
+                note = string.Create(CultureInfo.InvariantCulture, $" {CardFacts.Text(whole["id"]) ?? "The item"} is not in this agent, so it is not opened; show_needs without campaign_id opens it.");
             }
             else if (CardFacts.Text(whole["status"]) != "pending")
             {
@@ -72,7 +68,7 @@ internal static class NeedsCard
                     ["status"] = CardFacts.Text(whole["status"]),
                     ["by"] = (whole["decided_by"] ?? whole["answered_by"])?.DeepClone(),
                 };
-                note = string.Create(CultureInfo.InvariantCulture, $" {itemId} no longer waits: it is {CardFacts.Text(whole["status"])}.");
+                note = string.Create(CultureInfo.InvariantCulture, $" {CardFacts.Text(whole["id"]) ?? "The item"} no longer waits: it is {CardFacts.Text(whole["status"])}.");
             }
             else
             {
@@ -110,7 +106,7 @@ internal static class NeedsCard
         }
 
         // The agent by its id: its name is free text, a member of the object where it reads as data.
-        var where = campaign is null ? string.Empty : $" in the agent {CardFacts.Text(campaign["id"]) ?? campaignId}";
+        var where = campaign is null ? string.Empty : $" in the agent {CardFacts.Text(campaign["id"]) ?? "whose id was not read"}";
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
         summary += note;
         if (opened is not null)

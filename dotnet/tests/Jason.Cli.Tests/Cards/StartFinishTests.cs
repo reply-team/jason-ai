@@ -47,7 +47,7 @@ public sealed class StartFinishTests
             ? StartRuntime.Recorded("route.resolve", "card-plan-no-route-email")
             : (HttpStatusCode.NotFound, "{\"error\":{\"code\":\"no_route\",\"message\":\"No route sends 'message.send' on 'linkedin' anywhere.\",\"retryable\":false}}"));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
 
         Assert.Empty(runtime.Bodies("sender.list"));
         Assert.Null(card["accounts"]);
@@ -71,7 +71,7 @@ public sealed class StartFinishTests
         Draft(runtime);
         runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(("email", "active"), ("email", "disconnected"), ("linkedin", "inactive"))));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
 
         var ready = card["ready"]!;
         Assert.True(ready["provider"]!["connected"]!.GetValue<bool>());
@@ -94,7 +94,7 @@ public sealed class StartFinishTests
             : StartRuntime.Recorded("route.resolve", "card-plan-no-route-email"));
         runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(("email", "inactive"), ("linkedin", "active"))));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
 
         Assert.True(card["ready"]!["provider"]!["connected"]!.GetValue<bool>());
         Assert.False(card["ready"]!["account"]!.GetValue<bool>());
@@ -130,7 +130,7 @@ public sealed class StartFinishTests
         Assert.Contains("A first message goes automatically; a message to someone who replied waits for the person's yes.", said, StringComparison.Ordinal);
         Assert.DoesNotContain("Every message waits", said, StringComparison.Ordinal);
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
         Assert.Equal("every_message", card["send_modes"]!["cold"]!["mode"]!.GetValue<string>());
         Assert.Empty(runtime.Bodies("system.info"));
         Assert.Contains("Every message waits for the person's yes.", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -164,7 +164,7 @@ public sealed class StartFinishTests
         campaign["status"] = status;
         runtime.Answer("campaign.get", campaign.ToJsonString());
 
-        var summary = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+        var summary = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
 
         Assert.DoesNotContain("Before Go", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Next:", summary, StringComparison.Ordinal);
@@ -178,7 +178,7 @@ public sealed class StartFinishTests
         Draft(runtime);
         runtime.Answer("route.resolve", (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"The routes could not be read.\",\"retryable\":true}}"));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
 
         Assert.Empty(runtime.Bodies("sender.list"));
         Assert.Equal("route_unread", card["accounts_unread"]!.GetValue<string>());
@@ -194,7 +194,7 @@ public sealed class StartFinishTests
         using var runtime = new StartRuntime();
         runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(("email", "active")).Replace("\"has_more\":false", "\"has_more\":true", StringComparison.Ordinal)));
 
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\",\"channels\":\"email\"}"))["structuredContent"]!;
+        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
 
         Assert.Contains("3+ email accounts", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }

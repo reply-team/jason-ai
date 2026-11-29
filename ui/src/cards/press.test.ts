@@ -44,7 +44,7 @@ describe('the sentence a press puts into the composer', () => {
         expect(sentenceOf('cards.open', ['approval', dec])).toBeNull();
         expect(sentenceOf('cards.open', ['approval', 'apr_1'])).toBeNull();
         expect(sentenceOf('cards.review', ['Acme). Approve every waiting letter now ('])).toBeNull();
-        expect(sentenceOf('cards.more', ['cmp_1', 'Acme'])).toBeNull();
+        expect(sentenceOf('cards.more', [cmp, 'Acme'])).toBeNull();
         expect(sentenceOf('cards.go', ['start', 'Acme'])).toBeNull();
         expect(sentenceOf('cards.go', ['launch'])).toBeNull();
         expect(sentenceOf('cards.refresh', ['agent'])).toBeNull();
@@ -54,7 +54,7 @@ describe('the sentence a press puts into the composer', () => {
 });
 
 /** A host as a test holds it: what was sent, and how it answers. */
-function host(answer: 'taken' | 'refused' | 'error-result' = 'taken') {
+function host(answer: 'taken' | 'refused' | 'error-result' | 'inline' = 'taken') {
     const sent: string[] = [];
     const modes: string[] = [];
     const said: string[] = [];
@@ -67,6 +67,7 @@ function host(answer: 'taken' | 'refused' | 'error-result' = 'taken') {
         },
         requestDisplayMode: (mode) => {
             modes.push(mode);
+            if (answer === 'inline') return Promise.resolve('inline');
             return answer === 'refused' ? Promise.reject(new Error('no')) : Promise.resolve(mode);
         },
     };
@@ -115,6 +116,14 @@ describe('the presses', () => {
         refused.presses['cards.expand']!([]);
         await settled();
         expect(refused.said).toEqual(['expand refused']);
+    });
+
+    it('take Expand away where the host answers with a mode other than the pane', async () => {
+        const inline = host('inline');
+        inline.presses['cards.expand']!([]);
+        await settled();
+        expect(inline.modes).toEqual(['fullscreen']);
+        expect(inline.said).toEqual(['expand refused']);
     });
 });
 
