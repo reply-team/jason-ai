@@ -102,9 +102,11 @@ refuses. `jason route list` shows what is in force. [Routing](routing.md) is the
   earlier release's with the release's own.
 - Your settings file, with the grants, routes and plugin configuration in it, and your database stay: an update touches
   neither. A setting a release renames stays in the file under its old name until you carry it over.
-- Claude Code's plugin `jason` is Jason's, not yours to edit: its folder in the data directory, `claude-code/`, is written
-  whole at every deployment, and an edit there is written over. One you took off with Claude Code's own command stays
-  off: no update registers it again, and `jason skills install` does.
+- Claude Code's plugin `jason`, a plugin of Claude Code's and not one of Jason's (`jason plugin list` never shows it and
+  `jason plugin install` never places it), is Jason's to write, not yours to edit: its folder in the data directory,
+  `claude-code/`, is brought to the build's files at every deployment, and an edit there is written over. One Claude Code
+  no longer lists, or lists turned off, since your installation registered it stays off: no update registers it again,
+  and `jason skills install` does.
 
 ## What is never touched
 

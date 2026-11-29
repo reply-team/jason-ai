@@ -261,10 +261,11 @@ it has no business running inside a work item's attempt. `--strict-mcp-config` d
 launched session has none. Measured on one machine, the same brief ran with 79 tools, 87 skills, 123 slash
 commands and three MCP servers when those flags were absent, and with 27 built-in tools, 19 skills — the
 built-ins plus the role's own, which still loads — 54 commands and no MCP server when they were present.
-Claude Code's plugin `jason`, which a deployment registers for the person's account (§12), is one of those plugins and
-does not arrive either: it is registered at user scope, which `--setting-sources project` does not read, and its server,
-should a host load it anyway, lists no tool in a launched run's environment, which carries `JASON_ATTEMPT_ID`. A test
-holds both halves against the launch Jason composes; the measurement above was made before the plugin existed.
+Claude Code's plugin `jason`, which a deployment registers for the person's account (§12), is one of those plugins: it
+is registered at user scope, and the launch reads project settings alone (`--setting-sources project`); and its
+server, should a host load it anyway, lists no tool in a launched run's environment, which carries `JASON_ATTEMPT_ID`.
+A test holds both halves against the launch Jason composes. That a launched role meets none of its tools with the
+plugin registered was not measured: the measurement above was made before the plugin existed.
 
 Settings, but not the operator's own memory: their user-level `~/.claude/CLAUDE.md` reached every launched
 session in spite of `--setting-sources project`, and the roles answered in the language it asks for. So the work

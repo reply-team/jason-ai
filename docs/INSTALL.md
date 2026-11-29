@@ -239,8 +239,8 @@ system decides the form:
 Either way it changes nothing while Jason Desktop runs and the install would change it: it says to quit Jason first.
 Then, as on a Mac, the `jason` the application carries runs `jason install --roles` and the script shows its report:
 `jason` in the terminal — for the deb the package's `/usr/bin/jason`, with no PATH line; for an AppImage the wrapper
-`~/.local/bin/jason` and the PATH lines below — Jason's skills for Claude Code and Codex where each is found, an older
-command-line install retired, and the role skills, read from the folder beside the carried `jason` with no network. It
+`~/.local/bin/jason` and the PATH lines below — Jason's skills for Claude Code and Codex where each is found, Claude
+Code's plugin `jason` where Claude Code is, an older command-line install retired, and the role skills, read from the folder beside the carried `jason` with no network. It
 ends non-zero, saying which act failed, when `jason` was not put in the terminal, and its last line is the full path of
 `jason`. The command-line archive, `jason-linux-x64.tar.gz`, is still published, for the update of a command-line install
 made before; the script does not install it.
@@ -437,7 +437,8 @@ AppImage elsewhere. Each is also one download, `jason-desktop-linux-x64.deb` (`s
 file. Installed by hand, the deb puts `jason` in every terminal as `/usr/bin/jason` and adds Jason's apt repository,
 and the application's first start of each version runs the `jason install` it carries, as on macOS and Windows: for an
 AppImage the wrapper `~/.local/bin/jason` and the PATH lines (§2), for the deb nothing more in the terminal, and Jason's
-skills for Claude Code and Codex where each is found; its Command Line item says what that placed
+skills for Claude Code and Codex where each is found, and Claude Code's plugin `jason` once there is an installation;
+its Command Line item says what that placed
 ([desktop.md](desktop.md#the-command-line-and-the-login-items)). The Linux packages are not signed.
 
 On Linux, where an agent's harness refuses the install script (§1, *If an agent installs it*), the route by hand is
@@ -527,10 +528,11 @@ Where those packs go into Claude Code's own root, the same verb also places and 
 `jason`**, a plugin of Claude Code's and not one of Jason's (`jason plugin list` never shows it): the server that
 draws Jason's cards in Claude Code's conversation, and the buttons under them. Its folder is written in the data
 directory, `<data>/claude-code/`, naming this installation's `jason` and its data directory; then Claude Code's own
-program registers it for your account, each line printed in full before it runs, and `--dry-run` runs none.
-Every session of the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude`
-program is not found nothing is registered and the skills are deployed all the same. `--roles-only`, `--root`, a
-`--host` naming another host and a `--pack` naming the business pack register nothing.
+program registers it for your account, each line printed in full before it runs, and `--dry-run` runs none; the list
+is read again after it, and only a list that names this installation's folder counts as registered. Every session of
+the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude` program is not found
+nothing is registered and the skills are deployed all the same. `--roles-only`, `--root`, a `--host` naming another
+host and a `--pack` naming the business pack register nothing, and nor does a chat turn or a launched run.
 
 **From a working tree.**
 A build from source knows no published tag. Its version names the release it is on its way to, so the repair
@@ -557,9 +559,11 @@ installation taught with `--roles-only` stays that way, and a harness installed 
 from another. A deployment made at the tag of the build that installed it moves to the tag this build carries. One
 made with `--ref` stays at its ref, a directory is read where it stands, and a development build keeps the ref the
 record names, because the tag its own version names is not published yet.
-Claude Code's plugin is written and registered again only where a record says a deployment placed it, or once where
-the runtime skills are recorded in Claude Code's root; one you took off with Claude Code's own command stays off, and
-only a typed `jason skills install` registers it again.
+Claude Code's plugin is written and registered again only where this installation's own record says a deployment
+placed it, or once where this update redeploys the runtime skills into Claude Code's root for this installation (the
+account's own installation, whose data directory is `~/.jason`, with its own role skills in the same deployment); one
+Claude Code no longer lists, or lists turned off, since this installation registered it stays off, and only a typed
+`jason skills install` registers it again.
 
 From 0.20.0, Jason's own installation on 0.18.x or earlier updates through 0.19.0: `jason update apply --version 0.19.0`,
 then `jason update apply`. Its own `jason update check` names 0.19.0 as `install_first` and its apply as
@@ -842,7 +846,8 @@ stop — or is running and does not answer — nothing after that is removed; th
 registration — the AppUserModelID key the toast was shown under, the two entries Windows made for it at the
 first toast, and the `jason:` link where its command names this executable — after the runtime, so its next toast
 cannot write them back; then the recorded skills, and Claude Code's plugin `jason` where its registration names this
-installation, taken off through Claude Code's own program and then its folder in the data directory (where the `claude`
+installation (Claude Code's own program lists it reading from this installation's folder), taken off through that
+program and then its folder in the data directory; one of another installation's is kept and named (where the `claude`
 program is not found the folder goes, and the two lines that take the registration off are named:
 `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`); then the
 PATH entry, only where the installer wrote it; then the executable, its two notice files, its install directory,

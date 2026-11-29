@@ -137,18 +137,21 @@ These are the rules both verbs keep:
 - **Claude Code's plugin `jason` goes with the runtime pack into Claude Code's own root, and only there.** It is a
   plugin of Claude Code's, not one of Jason's (`jason plugin list` never shows it and `jason plugin install` never
   places it): it carries the server that draws Jason's cards in Claude Code's conversation and the buttons under
-  them. A deployment writes its folder, `<data>/claude-code/`, whole from what the executable carries, naming the
+  them. A deployment brings its folder, `<data>/claude-code/`, to what the executable carries, naming the installed
   `jason` a new terminal runs by its full path and the data directory, always; then it runs Claude Code's own
   program, each line printed in full before it runs (`claude plugin list --json`, then
   `claude plugin marketplace add <data>/claude-code --json` and `claude plugin install jason@jason-cards -s user --json`
-  where none of this installation's stands). Jason edits no file of Claude Code's. `--dry-run` names the lines and
+  where none of this installation's stands, and the list again, which must then name this installation's folder).
+  Jason edits no file of Claude Code's. `--dry-run` names the lines and
   runs none. Never with `--roles-only`, `--root`, `--host` naming another host, or `--pack` naming the business
   pack. Where the `claude` program is not found nothing is registered and the skills are deployed all the same; a
   line that fails is a problem of the typed verb, with the skills deployed. Claude Code holds one registration of
-  it an account, from the marketplace `jason-cards`: where another installation's stands, this one takes its place
-  and names the executable it named. `update` carries it only where a record says a deployment placed it, or once
-  where the runtime skills are recorded in Claude Code's root, and one you took off with Claude Code's own command
-  stays off: `jason skills install` registers it again.
+  it an account, from the marketplace `jason-cards`: one Claude Code lists reading from another folder, or from none
+  it could read, is another installation's, and this one takes its place and names whose it was. `update` carries it
+  only where this installation's own record says a deployment placed it, or once where that update redeploys the
+  runtime skills into Claude Code's root for this installation (the account's own, with its own role skills in the same
+  deployment), and one Claude Code no longer lists, or lists turned off, stays off: `jason skills install` registers
+  it again. A chat turn's run and a launched run register nothing and take nothing off.
 
 ### What a pack has to look like
 

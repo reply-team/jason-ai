@@ -70,9 +70,10 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 >   once more, to that chat's own host, for a name. A chat you have already renamed is not sent.
 > - **Claude Code's plugin:** where `jason skills install`, `jason skills update`, `jason update apply` and its finishing
 >   step, or `jason install` place Claude Code's plugin `jason`, Claude Code's own program: `claude plugin list`, and
->   `claude plugin marketplace add` and `claude plugin install` where it is not registered yet (`update`, `enable`,
->   `uninstall` and `marketplace remove` where one applies), each line printed before it runs; and the two lines
->   `jason uninstall` and a rollback to a version before 0.52 run to take it off. The marketplace is a folder in the data
+>   `claude plugin marketplace add` and `claude plugin install` where none of this installation's is registered, with
+>   `claude plugin list` again after them (`enable` or `update` for this installation's, `uninstall` for another's, and
+>   `marketplace list` where one applies), each line printed before it runs; and the lines `jason uninstall` and a
+>   rollback to a version before 0.52 run to take it off (`list`, `uninstall`, `marketplace list`, `marketplace remove`). The marketplace is a folder in the data
 >   directory, read where it stands.
 > - **Your login shell**, on macOS and Linux: run once at a start of Jason Desktop in Live, and at one in the Demo that
 >   sets the machine up, for your `PATH`, so your profile runs.

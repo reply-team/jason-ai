@@ -11,7 +11,7 @@ with your own agent, started for you on this computer (Claude Code or Codex, eac
 where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your notification
 channels and your AI provider's key. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
-Jason's skills, and Claude Code Jason's cards once an installation is there, by the `jason install` the application carries, and the Command Line item of its menu says what that
+Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
 
 This page is for the person using it. [desktop/README.md](../desktop/README.md) is the builder's view of the same
