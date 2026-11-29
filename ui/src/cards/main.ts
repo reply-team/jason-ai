@@ -11,6 +11,7 @@ import { readAnswer, type Answer, type Refusal } from './answer';
 import { Bridge, type HostContext, type Port, type ToolResult } from './bridge';
 import { pageView } from './page';
 import { reviewSentence } from './agent-model';
+import { goSentence } from './start-model';
 import { moreSentence, openSentence } from './today-model';
 
 const root = document.getElementById('card')!;
@@ -117,6 +118,9 @@ define('cards.more', ([id, name]) => {
     // A card asked for one agent asks for the rest of that agent's items, never every agent's.
     const campaign = typeof id === 'string' ? { id, name: typeof name === 'string' ? name : id } : null;
     void bridge.sendMessage(moreSentence(campaign)).catch(() => {});
+});
+define('cards.go', () => {
+    if (answer?.card === 'start') void bridge.sendMessage(goSentence(answer.start)).catch(() => {});
 });
 
 startLocale();

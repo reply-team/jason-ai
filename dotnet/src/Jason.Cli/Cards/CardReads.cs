@@ -15,6 +15,20 @@ internal sealed class RuntimeGoneException : Exception
 internal sealed record CardRead(JsonNode? Body, string? Code)
 {
     public static CardRead Failed { get; } = new(null, null);
+
+    /// <summary>The runtime's refusal as it gave it, <c>{"code","message","retryable"}</c>; null for a success or a read that failed otherwise.</summary>
+    public JsonObject? Error { get; init; }
+
+    /// <summary>The runtime took the request and did not answer within the operation's own time: the CLI's code for that, which is not retryable.</summary>
+    public static CardRead TimedOut(string operation, TimeSpan budget) => new(null, CliErrors.RequestTimedOut)
+    {
+        Error = new JsonObject
+        {
+            ["code"] = CliErrors.RequestTimedOut,
+            ["message"] = string.Create(CultureInfo.InvariantCulture, $"The runtime took '{operation}' and did not answer within {budget.TotalSeconds:0} seconds, its budget and a margin; it may still be working."),
+            ["retryable"] = false,
+        },
+    };
 }
 
 /// <summary>
@@ -47,10 +61,10 @@ internal sealed class CardReads : IDisposable
         {
             response = await _client.PostAsync(operation, RequestBody.Serialize(body), cancellationToken).ConfigureAwait(false);
         }
-        catch (RuntimeTimeoutException)
+        catch (RuntimeTimeoutException timedOut)
         {
             // The runtime took it and is working: this one number is unknown, the card still stands.
-            return CardRead.Failed;
+            return CardRead.TimedOut(timedOut.Operation, timedOut.Budget);
         }
         catch (HttpRequestException)
         {
@@ -78,7 +92,7 @@ internal sealed class CardReads : IDisposable
 
         return response.IsSuccess
             ? new CardRead(parsed, null)
-            : new CardRead(null, McpServer.Text(parsed?["error"]?["code"]));
+            : new CardRead(null, McpServer.Text(parsed?["error"]?["code"])) { Error = parsed?["error"]?.DeepClone() as JsonObject };
     }
 
     public void Dispose() => _client.Dispose();

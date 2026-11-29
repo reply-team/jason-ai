@@ -1,5 +1,186 @@
-import type { On } from 'claude-code'
+import { atom, memberOf, read, update } from 'claude-code'
+import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
-// The connect strip: the tool mcp__jason__connect, drawn under its own row after the Start card, with the person's
-// own acts of signing in to Reply and connecting accounts. A stub until it is built; it registers nothing.
-export const registerConnect = (_on: On): void => {}
+import type { JasonConnectCall } from '../types'
+import {
+  actsOf, actWords, answerSentence, linkedInNameProblem, NO_BUTTONS_HERE, NO_CALL, openLimitMs, pendingHint, pendingWords, perform, PROGRAM,
+  readFacts, sentences, stateLine, unlistedLines,
+} from './connect-core'
+import type { Act, Press, Tools } from './connect-core'
+import { launchOf, openerArgv } from './connect-launch'
+import { isDecidingSurface, isLaunchedRun } from './decide-core'
+import type { Environment, Platform } from './decide-core'
+import { INSTALLATION_FILE, installationOf } from './installation'
+
+// The connect strip: a tool the model calls right after the Start card, and under its row one line of the provider
+// program's state, the connections waiting to be finished, and the person's own buttons: Sign in with Reply, Add
+// Gmail, Add Outlook, Add LinkedIn, Check again. The tool only reads; a press runs in a Button's handler alone, by the
+// rules of connect-core.ts, and tells the model one plain sentence where Desktop's card would have moved on.
+
+/** The name the plugin registers; the model sees the tool as `mcp__jason__connect`. */
+export const CONNECT = 'connect'
+export const CONNECT_TOOL = 'mcp__jason__connect'
+
+const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-1' })
+const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, false, { shape: 'connect-busy-1' })
+
+const DESCRIPTION = [
+  'Call this right after show_start drew the Start card. It reads the Reply CLI on this machine: whether it is',
+  'installed and signed in, and the connections made and not finished yet. In Claude Code\'s desktop app the',
+  'person\'s own buttons then stand right under the card: Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn',
+  'and Check again. It is read-only and signs in or connects nothing itself; never run those steps yourself. You are',
+  'told in one sentence when the person signs in or checks again; call show_start again then to read the accounts.',
+].join(' ')
+
+const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
+
+type Engine = Pick<EngineInterface, 'env' | 'fs' | 'process' | 'session'>
+
+// Each variable by its literal name, so `claude plugin validate` lists every one the module reads.
+export async function inert($: Pick<EngineInterface, 'env'>): Promise<boolean> {
+  const [JASON_ATTEMPT_ID, JASON_CONFINED, JASON_CHAT_TURN] = await Promise.all([
+    $.env.get('JASON_ATTEMPT_ID'), $.env.get('JASON_CONFINED'), $.env.get('JASON_CHAT_TURN'),
+  ])
+  const read = { JASON_ATTEMPT_ID, JASON_CONFINED, JASON_CHAT_TURN }
+  return isLaunchedRun(Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) as Environment)
+}
+
+/** The core's tools over this machine: the PATH read through `$`, every program started by argv, never a shell. */
+async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools> {
+  const [PATH, PATHEXT, SystemRoot] = await Promise.all([$.env.get('PATH'), $.env.get('PATHEXT'), $.env.get('SystemRoot')])
+  const run: Tools['run'] = async (argv, timeoutMs) => {
+    const ran = await $.process.run(argv, { timeoutMs })
+    // A cut answer is no answer: it then reads as a print of no shape, and nothing is taken from it.
+    return { exitCode: ran.exitCode, stdout: ran.isStdoutTruncated ? '' : ran.stdout, stderr: ran.stderr }
+  }
+  return {
+    find: () => launchOf(PROGRAM, {
+      isWindows: platform === 'windows',
+      path: PATH ?? '',
+      pathext: PATHEXT,
+      isFile: file => $.fs.stat(file).then(stat => stat.kind === 'file', () => false),
+      readText: file => $.fs.read(file).then(text => text, () => null),
+    }),
+    run,
+    open: async link => (await run(openerArgv(platform, SystemRoot, link), openLimitMs)).exitCode === 0,
+  }
+}
+
+/** The tool as register.ts registers it at the session's start. */
+export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false } as const
+
+export const registerConnect = (on: On): void => {
+  // The model's call: the program read once, the facts kept for the row to draw. Reads only.
+  on('tool.run', { tool: CONNECT_TOOL }, async ($, e) => {
+    if (await inert($)) return { deny: 'The connect strip is not available in this session.' }
+    const [{ platform }, surfaces] = await Promise.all([$.session.info(), $.session.surfaces()])
+    const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
+    const installation = installationOf(text, platform as Platform | undefined)
+    const unset = installation.ok ? null : installation.sentence
+    const facts = unset === null ? await readFacts(await toolsOn($, platform as Platform | undefined)) : null
+    const call: JasonConnectCall = { unset, facts, line: null, naming: false }
+    await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
+    return { result: answerSentence(facts, { unset, desktop: surfaces.some(isDecidingSurface) }) }
+  }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and add accounts in Jason Desktop.' }))
+
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== CONNECT_TOOL) return next(e)
+    const row = await next(e)
+    if ((await inert($)) || e.props.isRunning) return row
+    const { Box, Text, Button, Input } = $.ui.resolve(e)
+    const member = memberOf(calls, e)
+    const call = await read($, member)
+    if (call === null || call.unset !== null || call.facts === null) {
+      return (
+        <Box flexDirection="column">
+          {row}
+          <Box flexDirection="column" paddingX={1}>
+            <Text dimColor>{call?.unset ?? NO_CALL}</Text>
+          </Box>
+        </Box>
+      )
+    }
+    const facts = call.facts
+    const isBusy = await read($, busy)
+    const drawsButtons = isDecidingSurface(e.surface)
+
+    // One act at a time, whichever row it came from (setup.ts:770-781, `#acting`): a second press meanwhile is
+    // refused. Whatever the act does, the strip is handed back, so a press that failed never leaves it busy.
+    const pressing = async (press: Press): Promise<void> => {
+      let wasBusy = false
+      await update($, busy, now => { wasBusy = now; return true })
+      if (wasBusy) {
+        await update($, member, now => (now === null ? now : { ...now, line: sentences.busy }))
+        return
+      }
+      try {
+        const { platform } = await $.session.info()
+        await update($, member, now => (now === null ? now : { ...now, line: null }))
+        const done = await perform(await toolsOn($, platform as Platform | undefined), press)
+        await update($, member, now => (now === null ? now : { ...now, facts: done.facts ?? now.facts, line: done.line, naming: false }))
+        if (done.tell !== null) await $.prompt.submit({ text: done.tell })
+      } finally {
+        await update($, busy, () => false)
+      }
+    }
+
+    // A handler checks where the press came from again: a press the chain says came from elsewhere runs nothing.
+    const handler = (act: Act) => async (press: UiPressArgument): Promise<void> => {
+      if (!isDecidingSurface(press.surface)) return
+      if (act === 'add-linkedin') {
+        await update($, member, now => (now === null ? now : { ...now, naming: true, line: null }))
+        return
+      }
+      await pressing({ act })
+    }
+
+    const named = async (value: string, input: { surface: string }): Promise<void> => {
+      if (!isDecidingSurface(input.surface)) return
+      // The name is held to Desktop's rule before anything runs, and the field stays open to mend it.
+      const problem = linkedInNameProblem(value)
+      if (problem !== null) {
+        await update($, member, now => (now === null ? now : { ...now, line: problem }))
+        return
+      }
+      await pressing({ act: 'add-linkedin', name: value })
+    }
+
+    const acts = drawsButtons && !isBusy ? actsOf(facts) : []
+    // No hotkey, no autoFocus and no action on any button: only a click or the person's own Enter presses it.
+    const buttons = acts.length === 0 ? null : (
+      <Box flexDirection="row" gap={1}>
+        {acts.map(act => act === 'sign-in'
+          ? <Button key="connect:sign-in" variant="primary" onPress={handler(act)}>{actWords[act]}</Button>
+          : <Button key={`connect:${act}`} onPress={handler(act)}>{actWords[act]}</Button>)}
+      </Box>
+    )
+
+    return (
+      <Box flexDirection="column">
+        {row}
+        <Box flexDirection="column" paddingX={1}>
+          <Text bold>{stateLine(facts)}</Text>
+          {facts.pending.map((each, place) => {
+            const shown = pendingWords(each)
+            return (
+              <Box key={`pending:${place}`} flexDirection="row" gap={1}>
+                <Text>{shown.name}</Text>
+                <Text dimColor>{shown.state}</Text>
+                {each.expired ? <Text dimColor>{shown.pill}</Text> : <Text color="warning">{shown.pill}</Text>}
+              </Box>
+            )
+          })}
+          {facts.pending.length > 0 ? <Text dimColor>{pendingHint}</Text> : null}
+          {unlistedLines(facts).map((each, place) => <Text key={`unlisted:${place}`} dimColor>{each}</Text>)}
+          {call.naming && drawsButtons && actsOf(facts).includes('add-linkedin') ? (
+            <Input key="connect:linkedin-name" label="Name for the LinkedIn account" submitLabel="make the link" onSubmit={named} />
+          ) : null}
+          {isBusy ? <Text dimColor>Asking Reply…</Text> : null}
+          {call.line === null ? null : <Text>{call.line}</Text>}
+          {buttons}
+          {drawsButtons ? null : <Text dimColor>{NO_BUTTONS_HERE}</Text>}
+        </Box>
+      </Box>
+    )
+  })
+}
