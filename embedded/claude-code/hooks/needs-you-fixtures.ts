@@ -32,7 +32,20 @@ export const approvalGet: Record<string, unknown> = {
     },
     preview: {
       summary: 'Send ines@example.test a message by email',
-      highlights: { '/contacts/0/channels/0/value': 'ines@example.test' },
+      highlights: {
+        '/contacts/0/channels/0/value': 'ines@example.test',
+        '/args/channel': 'email',
+        '/args/sender': { external_id: 's_12', address: 'owner@example.test' },
+        '/args/message': {
+          format: 'email',
+          subject: 'Notes from the meetup',
+          body: 'Hi Ines, thanks for the talk at the meetup.\n\nI would like to show you what we built.\n\u001b[31mred\u001b[0m\nOne\nTwo\nThree',
+        },
+        '/follows': { work_item: 'wi_9', operation: null, reference: null, because: 'named' },
+      },
+      doubts: [
+        { source: 'ask_person', by: { type: 'human', id: null }, role: null, code: 'sensitive_topic', note: 'She asks about a price.', line: null },
+      ],
       contact: { name: 'Ines Duarte', channel: 'email', value: 'ines@example.test' },
     },
   },

@@ -41,27 +41,35 @@ const setup = async ($: any, on: any, stand: Stand) => {
   return runs
 }
 
-test('the card draws what waits on every surface, the row kept', async ($, on) => {
+test('the card draws what waits on every surface, the row kept, and holds the letter whole', async ($, on) => {
   const runs = await setup($, on, fixtures)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1' })
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount(row(surface, 'toolu_1'))
     expect((await ui.find({ type: 'Text', text: /Needs you/ }))?.text).toBe('Needs you · 3')
-    expect(await ui.find({ type: 'Text', text: /^Message to Ines Duarte$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^Subject: Notes from the meetup$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /thanks for the talk/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Message$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^To Ines Duarte, ines@example.test$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^From owner@example.test$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Channel Email$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Follows: A reply to an earlier letter/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Subject \(not sent\): Notes from the meetup$/ })).toBeDefined()
+    // The whole body, to its last line, in one plain Text.
+    expect(await ui.find({ type: 'Text', text: /thanks for the talk[\s\S]*Three$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Why this message was flagged$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /A person asked you to look at this: It touches a price/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Their words: She asks about a price\.$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Start sequence$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Start the sequence Spring launch/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Pause outreach to Vireo Labs/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Pause until the news/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Keep going/ })).toBeDefined()
-    // No button anywhere: this card only reads.
-    expect(await ui.find({ type: 'Button' })).toBeUndefined()
+    // The only button is Check again, which decides nothing.
+    expect(await ui.find({ type: 'Button', key: 'needs-you:again' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /\u001b/ })).toBeUndefined()
     await ui.unmount()
   }
 
-  // Reads only: one list and one get per item, nothing deciding.
   expect(runs.length).toBe(2 + 3)
   for (const argv of runs) {
     expect(argv[0]).toBe('jason')
@@ -70,12 +78,17 @@ test('the card draws what waits on every surface, the row kept', async ($, on) =
   }
 })
 
-test('the letter keeps to its first lines and carries no escape', async ($, on) => {
-  await setup($, on, fixtures)
-  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_2' })
-  const ui = await $.ui.mount(row('terminal', 'toolu_2'))
-  expect(await ui.find({ type: 'Text', text: /\u001b/ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /^Three$/ })).toBeUndefined()
+test('the blocks are fixed at the call; Check again reads again and decides nothing', async ($, on) => {
+  let waiting = true
+  const runs = await setup($, on, argv => (waiting ? fixtures(argv) : argv[2] === 'list' ? ok(empty) : fixtures(argv)))
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_12' })
+  const ui = await $.ui.mount(row('desktop', 'toolu_12'))
+  waiting = false
+  // The world moved on, the drawn card did not.
+  expect((await ui.find({ type: 'Text', text: /Needs you/ }))?.text).toBe('Needs you · 3')
+  await ui.press({ key: 'needs-you:again' })
+  expect((await ui.find({ type: 'Text', text: /Needs you/ }))?.text).toBe('Needs you · 0')
+  expect(runs.flat().some(a => /^(approve|reject|answer)$/.test(a))).toBe(false)
   await ui.unmount()
 })
 
@@ -141,11 +154,12 @@ test('tool.run answers the same facts as text and decides nothing', async ($, on
   const r = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_9' })
   const text = String((r as { result?: unknown }).result)
   expect(text).toMatch(/3 item\(s\)/)
-  expect(text).toMatch(/\[apr_1\] approval: Message to Ines Duarte, campaign Spring launch/)
+  expect(text).toMatch(/\[apr_1\] approval: Message to Ines Duarte, ines@example.test, subject "Notes from the meetup", campaign Spring launch/)
   expect(text).toMatch(/\[apr_2\] approval: Start sequence/)
   expect(text).toMatch(/\[dec_1\] question: Pause outreach.*options: Pause until the news \/ Keep going/)
-  expect(text).toMatch(/decides with the buttons on the card/)
-  expect(text).not.toMatch(/thanks for the talk/)
+  expect(text).toMatch(/The person decides in Jason itself/)
+  expect(text).not.toMatch(/button/i)
+  expect(text).not.toMatch(/thanks for the talk|show you what we built/)
   expect(runs.flat().some(a => /^(approve|reject|answer)$/.test(a))).toBe(false)
 })
 
@@ -164,4 +178,31 @@ test('another tool\'s row is left to the engine', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /Needs you/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeDefined()
   await ui.unmount()
+})
+
+// The plugin is inert where the session is itself Jason's work: no tool is offered.
+for (const name of ['JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN']) {
+  test(`${name} set: the plugin registers no tool`, async ($, on) => {
+    let registered = 0
+    on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === name ? '1' : undefined }))
+    on('tool.register', () => {
+      registered += 1
+      return { value: { tool: TOOL } }
+    })
+    on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+    await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+    expect(registered).toBe(0)
+  })
+}
+
+test('with none of them set the tool is registered', async ($, on) => {
+  let registered = 0
+  on('env.get', () => ({ value: undefined }))
+  on('tool.register', () => {
+    registered += 1
+    return { value: { tool: TOOL } }
+  })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(registered).toBeGreaterThan(0)
 })

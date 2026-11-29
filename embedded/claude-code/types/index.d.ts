@@ -9,10 +9,23 @@ export type NeedsYouApproval = {
   id: string
   /** The operation in Desktop's words (Message, Reply, LinkedIn invite, ...), else the code. */
   what: string
+  /** The person it reaches, as Desktop words it: "Name, value". */
   to: string | null
+  from: string | null
+  /** The channel in Desktop's words (Email, LinkedIn). */
+  channel: string | null
   campaign: string | null
-  /** The letter's first lines, or the runtime's own one-line summary where there is no letter. */
-  lines: string[]
+  /** Where an email lands (a reply under an earlier letter, or a letter of its own), in Desktop's words. */
+  follows: string | null
+  /** True where the letter goes under an earlier subject, so its own subject is not sent. */
+  subjectNotSent: boolean
+  subject: string | null
+  /** The letter, whole (bounded only by a very generous safety cut). Drawn as plain text. */
+  body: string | null
+  /** What the act is, where the operation has no letter. */
+  intent: string | null
+  /** The reviewers' doubts, in Desktop's words. */
+  doubts: { said: string; note: string | null }[]
 }
 export type NeedsYouQuestion = {
   /** dec_..., checked against its shape before it was kept. */

@@ -10,8 +10,10 @@ or the API, and keeps nothing across sessions.
 
 - **Needs you** (this folder's `hooks/needs-you.tsx`): the tool `mcp__jason__needs_you` reads the approvals and the
   questions waiting on a person (`jason approval list|get`, `jason decision list|get`) and the card under its row shows
-  them: for an approval, what will be done, to whom, which campaign and the first lines of the text; for a question,
-  its sentence and its options. The tool answers the model the same facts as text. Up to ten of each kind are read.
+  them as Jason Desktop words them: for an approval, what will be done, to whom, from which account, on which
+  channel, what an email follows, the whole text and the reviewers' doubts; for a question, its sentence and its
+  options. A card's blocks are fixed when the tool is called; "Check again" reads again. The tool answers the model
+  ids, kinds, recipients and subjects as text, never a letter's body. Up to ten of each kind are read.
 - **Start** (`hooks/start.tsx`): the first steps, from signing in to the mail provider to the first plan. It is built in
   a separate unit and is not described further here.
 
@@ -19,9 +21,19 @@ or the API, and keeps nothing across sessions.
 
 The `needs_you` tool and every read behind it only read: no command the module runs on the model's behalf approves,
 rejects or answers anything, and the tests hold that no argument list contains one of those words. The text the tool
-returns ends by saying that the person decides with the buttons on the card. The buttons themselves are a later, separate
-step; until then the card is read-only. A letter's text is drawn as plain text, never as Markdown, and is never handed to
+returns ends by saying that the person decides with the buttons on the card. The deciding buttons are a later, separate
+step; until then the card is read-only, and its one button, "Check again", decides nothing. A letter's text is drawn as plain text, never as Markdown, and is never handed to
 the model.
+
+## Where it stays out, and its limits
+
+- It is inert in a launched run, a confined run and a Desktop chat turn: where `JASON_ATTEMPT_ID`, `JASON_CONFINED` or
+  `JASON_CHAT_TURN` is set, the plugin offers no tool and draws nothing.
+- The core (reading the command line's JSON, building each argument list, checking ids, the text for the model) is in
+  plain files that import nothing from the engine; the hooks files only bind it to the tool and the card.
+- The name a decision would be made under comes from the environment (the system account's name), not from a sign-in.
+- Another plugin's hook on a child process, and the system's process list, can see the arguments of a command the
+  module runs, a link among them once a later card passes one.
 
 ## Checking it locally
 

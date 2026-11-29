@@ -1,14 +1,16 @@
 import { atom, memberOf, read, update } from 'claude-code'
 import type { On } from 'claude-code'
 
-import { countOf, readWaiting, textOf } from './needs-you-read'
+import { countOf, DOUBTS_HEADING, readWaiting, textOf } from './needs-you-core'
 
-// The Needs you card: the tool mcp__jason__needs_you and its card under the call's row.
+// The Needs you card: the tool mcp__jason__needs_you and its card under the call's row. This file
+// only binds the core (needs-you-core.ts) to the tool and to the drawing.
 //
-// Read-only. The tool's run reads what waits (needs-you-read.ts) and keeps it in $.state under the
-// call's id, so the card draws what the model was told and no render spawns a process. A drawing may
-// not write state, which is why the read lives in the run and not in the render. The deciding
-// buttons are a separate, later unit: they will stand where BUTTONS_STAND_HERE is marked.
+// Read-only. The tool's run reads what waits and keeps it in $.state under the call's id, so a card's
+// blocks are fixed at its call: a drawing never gains, loses or reorders one. New items come only on
+// a new call or on "Check again", which reads again and decides nothing. A drawing may not write
+// state, which is also why the read lives in the run. The deciding buttons are a later unit: they
+// will stand where BUTTONS_STAND_HERE is marked.
 const TOOL = 'mcp__jason__needs_you'
 
 const kept = atom({ plugin: 'jason', key: 'needsYou' } as const, null, { shape: 'needs-you-1' })
@@ -16,51 +18,82 @@ const kept = atom({ plugin: 'jason', key: 'needsYou' } as const, null, { shape: 
 export const registerNeedsYou = (on: On): void => {
   on('session.start', async ($, e, next) => {
     const ran = await next(e)
-    await $.tool.register({
-      name: 'needs_you',
-      description:
-        'Show what waits on the person: approvals and questions Jason has parked. It only reads and decides nothing; ' +
-        'the person decides with the buttons on the card it draws.',
-      inputSchema: { type: 'object', properties: {} },
-      isDeferred: false,
-    })
+    // register.ts refuses every tool where the session is itself Jason's work; that is not an error here.
+    await $.tool
+      .register({
+        name: 'needs_you',
+        description:
+          'Show what waits on the person: approvals and questions Jason has parked. It only reads and decides nothing.',
+        inputSchema: { type: 'object', properties: {} },
+        isDeferred: false,
+      })
+      .catch(() => undefined)
     return ran
   })
 
   on('tool.run', { tool: TOOL }, async ($, e) => {
     const waiting = await readWaiting((argv, init) => $.process.run(argv, init))
     if (e.tool_use_id !== undefined) await update($, memberOf(kept, { requestId: e.tool_use_id }), () => waiting)
-    return { result: textOf(waiting) }
+    const surfaces = await $.session.surfaces().catch(() => [])
+    return { result: textOf(waiting, surfaces) }
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (e.props.tool !== TOOL) return next(e)
     // The row stays; the card is added under it.
     const row = await next(e)
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Text, Button } = $.ui.resolve(e)
     const waiting = await read($, memberOf(kept, e))
+
+    // Reads again and replaces the card's blocks; it decides nothing.
+    const again = async () => {
+      const fresh = await readWaiting((argv, init) => $.process.run(argv, init))
+      await update($, memberOf(kept, { requestId: e.requestId }), () => fresh)
+    }
+    const checkAgain = <Button key="needs-you:again" onPress={again}>Check again</Button>
 
     const body = () => {
       if (waiting === null) {
         return e.props.isRunning ? (
           <Text dimColor>Reading what waits…</Text>
         ) : (
-          <Text dimColor>Ask Jason to show what needs you, and it is read again.</Text>
+          <Box flexDirection="column">
+            <Text dimColor>Not read yet.</Text>
+            {checkAgain}
+          </Box>
         )
       }
-      if (waiting.status === 'unavailable') return <Text color="red">{waiting.line}</Text>
+      if (waiting.status === 'unavailable') {
+        return (
+          <Box flexDirection="column">
+            <Text color="red">{waiting.line}</Text>
+            {checkAgain}
+          </Box>
+        )
+      }
       const empty = waiting.approvals.length + waiting.questions.length === 0
-      // A letter and a question are plain Text, never Markdown: what a provider or a person wrote is shown, not run.
+      // Everything a person or a provider wrote is plain Text, never Markdown: shown, not run.
       return (
         <Box flexDirection="column">
           <Text bold>{`Needs you · ${countOf(waiting)}`}</Text>
           {empty ? <Text>Nothing is waiting for your decision.</Text> : null}
           {waiting.approvals.map(a => (
             <Box flexDirection="column" marginTop={1}>
-              <Text bold>{`${a.what}${a.to ? ` to ${a.to}` : ''}`}</Text>
+              <Text bold>{a.what}</Text>
+              {a.to ? <Text>{`To ${a.to}`}</Text> : null}
+              {a.from ? <Text>{`From ${a.from}`}</Text> : null}
+              {a.channel ? <Text>{`Channel ${a.channel}`}</Text> : null}
               {a.campaign ? <Text dimColor>{`Campaign: ${a.campaign}`}</Text> : null}
-              {a.lines.map(l => (
-                <Text>{l}</Text>
+              {a.follows ? <Text>{`Follows: ${a.follows}`}</Text> : null}
+              {a.subject ? <Text bold>{a.subjectNotSent ? `Subject (not sent): ${a.subject}` : `Subject: ${a.subject}`}</Text> : null}
+              {a.body ? <Text>{a.body}</Text> : null}
+              {a.intent ? <Text>{a.intent}</Text> : null}
+              {a.doubts.length > 0 ? <Text bold>{DOUBTS_HEADING}</Text> : null}
+              {a.doubts.map(d => (
+                <Box flexDirection="column">
+                  <Text>{d.said}</Text>
+                  {d.note ? <Text dimColor>{d.note}</Text> : null}
+                </Box>
               ))}
               {/* BUTTONS_STAND_HERE: Approve and Reject, a later unit */}
             </Box>
@@ -80,6 +113,7 @@ export const registerNeedsYou = (on: On): void => {
             </Box>
           ))}
           {waiting.hasMore ? <Text dimColor>And more is waiting than is shown here.</Text> : null}
+          {checkAgain}
         </Box>
       )
     }
