@@ -37,9 +37,9 @@ export interface WaitingRow {
     since: string | null;
 }
 
-/** A count over the window with its 24-hour trend, and no series. */
+/** A count over the window with its 24-hour trend, and no series; the count is null where the read holds none. */
 export interface Total {
-    total: number;
+    total: number | null;
     trend: { last24h: number; prior24h: number } | null;
 }
 
@@ -98,10 +98,63 @@ interface Common {
     error: Refusal | null;
 }
 
+/** The doer of a decision, as the runtime names one: a person, a role or the runtime. */
+export interface Actor {
+    type: string | null;
+    id: string | null;
+}
+
+/** An approval the Needs you card opened whole. */
+export interface OpenedApproval {
+    kind: 'approval';
+    id: string;
+    operation: string | null;
+    /** Why it waits for a person, as the runtime's reason code. */
+    reason: string | null;
+    campaign: { id: string; name: string } | null;
+    since: string | null;
+    /** The contact's name, as the list carries it. */
+    to: string | null;
+    /** The approval's preview as the runtime gives it, which the page reads in Desktop's own words. */
+    preview: Readonly<Record<string, unknown>>;
+    /** The letter an email send follows, as its work item holds it; null where it follows none or was not read. */
+    followed: { subject: string | null; at: string | null } | null;
+    /** Whether the card draws every highlight of it: only then can it be decided under the card. */
+    whole: boolean;
+    mark: string | null;
+}
+
+/** A question the Needs you card opened whole. */
+export interface OpenedQuestion {
+    kind: 'question';
+    id: string;
+    campaign: { id: string; name: string } | null;
+    since: string | null;
+    to: string | null;
+    question: string | null;
+    options: { label: string; detail: string | null }[];
+    mark: string | null;
+}
+
+export interface NeedsFacts {
+    /** The agent the card was asked for; null for every agent. */
+    campaign: { id: string; name: string } | null;
+    approvals: number | null;
+    questions: number | null;
+    approvalsMore: boolean;
+    questionsMore: boolean;
+    rows: WaitingRow[];
+    notShown: number;
+    opened: OpenedApproval | OpenedQuestion | null;
+    /** The item the call named, when it no longer waits: what became of it and who settled it. */
+    settled: { kind: 'approval' | 'question'; id: string; status: string | null; by: Actor | null } | null;
+}
+
 export type Answer =
     | (Common & { card: 'today'; today: TodayFacts })
+    | (Common & { card: 'needs'; needs: NeedsFacts })
     | (Common & { card: 'agent'; agent: AgentFacts })
-    | (Common & { card: Exclude<CardName, 'today' | 'agent'> });
+    | (Common & { card: Exclude<CardName, 'today' | 'needs' | 'agent'> });
 
 type Bag = Readonly<Record<string, unknown>>;
 
@@ -118,19 +171,20 @@ function trendOf(value: unknown): Total['trend'] {
     return last === null || prior === null ? null : { last24h: last, prior24h: prior };
 }
 
+/** A count and its trend; a null count keeps its trend, which the tile carries as the Dashboard's does. */
 function totalOf(value: unknown): Total | null {
     const read = bag(value);
-    const total = count(read?.['total']);
-    return read === null || total === null ? null : { total, trend: trendOf(read['trend']) };
+    return read === null ? null : { total: count(read['total']), trend: trendOf(read['trend']) };
 }
 
 function seriesOf(value: unknown): Series | null {
     const read = bag(value);
-    const total = totalOf(value);
+    const total = count(read?.['total']);
     if (read === null || total === null) return null;
     const points = Array.isArray(read['series']) ? read['series'] : [];
     return {
-        ...total,
+        total,
+        trend: trendOf(read['trend']),
         series: points.flatMap((each): Point[] => {
             const point = bag(each);
             const start = text(point?.['start']);
@@ -145,8 +199,6 @@ function rowOf(value: unknown): WaitingRow[] {
     const kind = read?.['kind'];
     const id = text(read?.['id']);
     if (read === null || id === null || (kind !== 'approval' && kind !== 'question')) return [];
-    const campaign = bag(read['campaign']);
-    const campaignId = text(campaign?.['id']);
     return [
         {
             kind,
@@ -154,10 +206,75 @@ function rowOf(value: unknown): WaitingRow[] {
             title: text(read['title']),
             operation: text(read['operation']),
             to: text(read['to']),
-            campaign: campaignId === null ? null : { id: campaignId, name: text(campaign?.['name']) ?? campaignId },
+            campaign: campaignOf(read['campaign']),
             since: text(read['since']),
         },
     ];
+}
+
+function campaignOf(value: unknown): { id: string; name: string } | null {
+    const campaign = bag(value);
+    const id = text(campaign?.['id']);
+    return id === null ? null : { id, name: text(campaign?.['name']) ?? id };
+}
+
+function actorOf(value: unknown): Actor | null {
+    const actor = bag(value);
+    return actor === null ? null : { type: text(actor['type']), id: text(actor['id']) };
+}
+
+function openedOf(value: unknown): OpenedApproval | OpenedQuestion | null {
+    const read = bag(value);
+    const id = text(read?.['id']);
+    if (read === null || id === null) return null;
+    const common = { id, campaign: campaignOf(read['campaign']), since: text(read['since']), to: text(read['to']) };
+    const mark = text(read['mark']);
+    if (read['kind'] === 'approval')
+        return {
+            kind: 'approval',
+            ...common,
+            operation: text(read['operation']),
+            reason: text(read['reason']),
+            preview: bag(read['preview']) ?? {},
+            followed: bag(read['followed'])
+                ? { subject: text(bag(read['followed'])?.['subject']), at: text(bag(read['followed'])?.['at']) }
+                : null,
+            whole: read['whole'] === true,
+            mark,
+        };
+    if (read['kind'] === 'question')
+        return {
+            kind: 'question',
+            ...common,
+            question: text(read['question']),
+            options: (Array.isArray(read['options']) ? (read['options'] as unknown[]) : []).flatMap((each) => {
+                const option = bag(each);
+                const label = text(option?.['label']);
+                return label === null ? [] : [{ label, detail: text(option?.['detail']) }];
+            }),
+            mark,
+        };
+    return null;
+}
+
+function needsCardOf(read: Bag): NeedsFacts {
+    const settled = bag(read['settled']);
+    const settledId = text(settled?.['id']);
+    const settledKind = settled?.['kind'];
+    return {
+        campaign: campaignOf(read['campaign']),
+        approvals: count(read['approvals']),
+        questions: count(read['questions']),
+        approvalsMore: read['approvals_more'] === true,
+        questionsMore: read['questions_more'] === true,
+        rows: (Array.isArray(read['rows']) ? (read['rows'] as unknown[]) : []).flatMap(rowOf),
+        notShown: count(read['not_shown']) ?? 0,
+        opened: openedOf(read['opened']),
+        settled:
+            settled === null || settledId === null || (settledKind !== 'approval' && settledKind !== 'question')
+                ? null
+                : { kind: settledKind, id: settledId, status: text(settled['status']), by: actorOf(settled['by']) },
+    };
 }
 
 function needsOf(value: unknown): TodayFacts['needs'] {
@@ -289,6 +406,7 @@ export function readAnswer(structured: unknown): Answer | null {
                 : { code: text(error['code']), message: text(error['message']) ?? text(read['summary']) ?? '' },
     };
     if (card === 'today') return { ...common, card, today: todayOf(read) };
+    if (card === 'needs') return { ...common, card, needs: needsCardOf(read) };
     if (card === 'agent') return { ...common, card, agent: agentOf(read) };
-    return { ...common, card: card as Exclude<CardName, 'today' | 'agent'> };
+    return { ...common, card: card as Exclude<CardName, 'today' | 'needs' | 'agent'> };
 }
