@@ -1,0 +1,542 @@
+// How the connect strip reads the provider's program and carries out the person's own acts on it: signing in, adding
+// a mailbox or a LinkedIn account, and checking again. The strip under the Start card is the one place that names the
+// provider and runs its program; Jason's runtime and its MCP server never do.
+//
+// The core: no engine and no drawing. It is handed how to find the program, how to run an argv and how to open a link,
+// so the rules are tested apart from any surface. Desktop's parsers and sentences are copied so the strip says what
+// Jason Desktop's Reply card says; each block names the file of `desktop/src` or `ui/src/console` it was copied from.
+
+import type { JasonConnectChannel, JasonConnectFacts, JasonConnectPending } from '../types'
+import type { Launch } from './connect-launch'
+import type { RunResult } from './decide-core'
+
+export type Channel = JasonConnectChannel
+export type Facts = JasonConnectFacts
+export type Pending = JasonConnectPending
+
+/** The provider's program, by the name it is installed under. */
+export const PROGRAM = 'reply'
+
+/** setup-model.ts:407: the oldest Reply CLI the Reply card's acts use. */
+export const replyMinimumVersion = '0.23.0'
+/** setup.ts:305: how long a browser sign-in may take. */
+export const signInLimitMs = 5 * 60_000
+/** reply-accounts.ts:15: how long one account verb may take. */
+export const replyActLimitMs = 30_000
+/** setup.ts:502: how long `reply --version` may take. */
+export const versionLimitMs = 15_000
+/** How long the system's opener may take to take a link. */
+export const openLimitMs = 15_000
+
+/** setup-model.ts:410: read one at a time, in the order the strip shows them. */
+export const channels: readonly Channel[] = ['email', 'linkedin']
+
+/** Runs an argv by no shell, with a limit; rejects when it cannot start or outlasts the limit. */
+export type ProgramRun = (argv: readonly string[], timeoutMs: number) => Promise<RunResult>
+
+/** What the core is handed: how to find the program, how to run an argv, and how to hand a link to the opener. */
+export type Tools = {
+  readonly find: () => Promise<Launch>
+  readonly run: ProgramRun
+  /** Hands the link to the system's opener; whether it said it took it. The link is kept nowhere. */
+  readonly open: (link: string) => Promise<boolean>
+}
+
+/** What one run came to; exit -1 when it could not be started or was stopped at its limit. */
+type Ran = { readonly exit: number; readonly stdout: string; readonly stderr: string }
+
+async function ran(tools: Tools, launch: Extract<Launch, { kind: 'found' }>, args: readonly string[], timeoutMs: number): Promise<Ran> {
+  try {
+    const result = await tools.run([launch.file, ...launch.prefix, ...args], timeoutMs)
+    return { exit: result.exitCode, stdout: result.stdout, stderr: result.stderr }
+  } catch {
+    return { exit: -1, stdout: '', stderr: '' }
+  }
+}
+
+// --- Reading the program -------------------------------------------------------------------------------------------
+
+/** setup-model.ts:386-399. */
+export function versionIn(text: string): string | null {
+  return /\d+\.\d+\.\d+/.exec(text)?.[0] ?? null
+}
+
+export function versionAtLeast(found: string, wanted: string): boolean {
+  const parts = (version: string) => version.split('.').map(Number)
+  const [a, b] = [parts(found), parts(wanted)]
+  for (let index = 0; index < 3; index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0)
+    if (difference !== 0) return difference > 0
+  }
+  return true
+}
+
+/** setup-model.ts:438-446: `reply auth status --json`. */
+export function parseAuth(stdout: string): { signedIn: boolean; user: string | null } {
+  try {
+    const raw = JSON.parse(stdout) as { authenticated?: unknown; user?: { username?: unknown } }
+    const user = typeof raw.user?.username === 'string' && raw.user.username.length <= 200 ? raw.user.username : null
+    return { signedIn: raw.authenticated === true, user }
+  } catch {
+    return { signedIn: false, user: null }
+  }
+}
+
+/** setup-model.ts:487: the CLI's code for a channel the account's plan or role does not include. */
+const channelAbsentCode = 'access.feature_unavailable'
+
+/**
+ * setup-model.ts:494-511: one channel's `account list`, read only to learn whether the channel is there. The accounts
+ * themselves are the Start card's, read by Jason for the campaign; the strip draws none of them.
+ */
+export function channelRead(result: Ran): 'listed' | 'absent' | 'unread' {
+  if (result.exit === 0) {
+    try {
+      return Array.isArray((JSON.parse(result.stdout) as { items?: unknown }).items) ? 'listed' : 'unread'
+    } catch {
+      return 'unread'
+    }
+  }
+  if (result.exit !== 1) return 'unread'
+  const last = result.stderr.split(/\r?\n/).map(line => line.trim()).filter(line => line !== '').pop()
+  try {
+    const code = (JSON.parse(last ?? '') as { error?: { code?: unknown } }).error?.code
+    return code === channelAbsentCode ? 'absent' : 'unread'
+  } catch {
+    return 'unread'
+  }
+}
+
+export type ReplyProvider = 'gmail' | 'office365'
+export type ConnectRequest = { readonly channel: 'linkedin'; readonly name: string } | { readonly channel: 'email'; readonly provider: ReplyProvider }
+
+/** reply-cli-account.ts:42-45: the name is one argument with its flag, so no name can be read as another option. */
+export function connectArguments(request: ConnectRequest): readonly string[] {
+  if (request.channel === 'linkedin') return ['account', 'connect', '--channel', 'linkedin', `--name=${request.name}`, '--json']
+  return ['account', 'connect', '--channel', 'email', '--provider', request.provider, '--json']
+}
+
+/** reply-cli-account.ts:53. */
+export const pendingArguments = (channel: Channel): readonly string[] => ['account', 'pending', '--channel', channel, '--json']
+
+/** reply-cli-account.ts:16-31: the codes Desktop does something with. */
+const codes = {
+  emailAccountNotFound: 'email_account.not_found',
+  emailAccountLimitReached: 'email_account.limit_reached',
+  emailAccountNoFreeMailboxSlots: 'email_account.no_free_mailbox_slots',
+  linkedInAccountNotFound: 'linkedin.account_not_found',
+  linkedInInvalidCookie: 'linkedin.invalid_cookie',
+  linkedInAccountLimitReached: 'linkedin.account_limit_reached',
+  accountStatusUnknown: 'account.status_unknown',
+  accountStatusChanged: 'account.status_changed',
+  accountPauseUnavailable: 'account.pause_unavailable',
+  accessFeatureUnavailable: 'access.feature_unavailable',
+  outcomeUnknown: 'outcome.unknown',
+} as const
+
+export type Ending = { kind: 'done'; stdout: string } | { kind: 'refused'; code: string | null } | { kind: 'unknown' } | { kind: 'unreached' }
+
+const codeShape = /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/
+
+/** reply-cli-account.ts:82-93: how a verb ended, read from its exit code and its own print, never from its words. */
+export function endingOf(result: Ran): Ending {
+  if (result.exit === 0) return { kind: 'done', stdout: result.stdout }
+  if (result.exit === 3) return { kind: 'unknown' }
+  if (result.exit !== 1 && result.exit !== 2) return { kind: 'unreached' }
+  const last = result.stderr.split(/\r?\n/).map(line => line.trim()).filter(line => line !== '').pop()
+  try {
+    const code = (JSON.parse(last ?? '') as { error?: { code?: unknown } }).error?.code
+    return { kind: 'refused', code: typeof code === 'string' && code.length <= 64 && codeShape.test(code) ? code : null }
+  } catch {
+    return { kind: 'refused', code: null }
+  }
+}
+
+function objectOf(stdout: string): Record<string, unknown> | null {
+  try {
+    const raw: unknown = JSON.parse(stdout.trim())
+    return typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+const positive = (value: unknown): number | null => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null)
+const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
+
+/**
+ * reply-cli-account.ts:122-130: what `account connect` printed, or null for a print of any other shape; only a
+ * `connection_link` is a link. The link is the person's secret: it goes to the opener and nowhere else.
+ */
+export function readLink(stdout: string): string | null {
+  const raw = objectOf(stdout)
+  if (raw === null) return null
+  const { channel, link, kind } = raw
+  if ((channel !== 'email' && channel !== 'linkedin') || typeof link !== 'string' || link === '') return null
+  if ((kind !== 'connect' && kind !== 'reconnect') || raw['link_kind'] !== 'connection_link') return null
+  return link
+}
+
+/** reply-cli-account.ts:143-164: `account pending`, which never prints a link. */
+export function readPending(stdout: string): Pending[] | null {
+  const items = objectOf(stdout)?.['items']
+  if (!Array.isArray(items)) return null
+  const rows: Pending[] = []
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null) continue
+    const row = item as Record<string, unknown>
+    const channel = row['channel']
+    if (positive(row['id']) === null || (channel !== 'email' && channel !== 'linkedin')) continue
+    const kind = row['kind']
+    rows.push({
+      channel,
+      name: text(row['name']) ?? '',
+      kind: kind === 'connect' || kind === 'reconnect' ? kind : null,
+      expiresAt: text(row['expires_at']),
+      expired: row['expired'] === true,
+    })
+  }
+  return rows
+}
+
+const nothing: Omit<Facts, 'program'> = { refused: null, version: null, signedIn: false, user: null, absent: [], unread: [], pending: [] }
+
+/**
+ * One read of the program, as Desktop's Reply card reads it (setup.ts:701-747): its version, the sign-in, and for a
+ * current program that is signed in, each channel and its connections waiting to be finished.
+ */
+export async function readFacts(tools: Tools): Promise<Facts> {
+  const launch = await tools.find()
+  if (launch.kind === 'missing') return { ...nothing, program: 'missing' }
+  if (launch.kind === 'refused') return { ...nothing, program: 'refused', refused: launch.sentence }
+  const said = await ran(tools, launch, ['--version'], versionLimitMs)
+  // Started by its name, a program that cannot be started is one that is not there.
+  if (said.exit === -1 && launch.prefix.length === 0 && launch.file === PROGRAM) return { ...nothing, program: 'missing' }
+  const version = versionIn(said.stdout)
+  const isCurrent = version !== null && versionAtLeast(version, replyMinimumVersion)
+  const auth = parseAuth((await ran(tools, launch, ['auth', 'status', '--json'], replyActLimitMs)).stdout)
+  const facts = { ...nothing, program: isCurrent ? 'current' : 'below', version, signedIn: auth.signedIn, user: auth.user } as const
+  if (!auth.signedIn || !isCurrent) return facts
+  const absent: Channel[] = []
+  const unread: Channel[] = []
+  const pending: Pending[] = []
+  // One read per channel: without --channel a channel the plan or role lacks fails the whole command.
+  for (const channel of channels) {
+    const listed = channelRead(await ran(tools, launch, ['account', 'list', '--channel', channel, '--json'], replyActLimitMs))
+    if (listed === 'absent') absent.push(channel)
+    else if (listed === 'unread') unread.push(channel)
+  }
+  for (const channel of channels) {
+    if (absent.includes(channel) || unread.includes(channel)) continue
+    const ending = endingOf(await ran(tools, launch, pendingArguments(channel), replyActLimitMs))
+    const rows = ending.kind === 'done' ? readPending(ending.stdout) : null
+    pending.push(...(rows ?? []).filter(row => row.channel === channel))
+  }
+  return { ...facts, absent, unread, pending }
+}
+
+// --- Desktop's sentences (reply-accounts.ts, connect.ts) --------------------------------------------------------------
+
+/** reply-accounts.ts:28-52, the ones the strip's acts can end with. "The desktop" names itself there; here, Jason. */
+export const sentences = {
+  badName: 'Name the LinkedIn account in one line of up to 100 characters.',
+  busy: 'Another act on a Reply account is going; wait for it.',
+  signedOut: 'The LinkedIn account is signed out of LinkedIn, so Reply did not do it: reconnect the account first.',
+  outcomeUnknown: 'Reply did not say how that ended; the list is read again to show where it stands.',
+  stateChanged: 'The account’s state changed meanwhile, so nothing was changed; the list is read again.',
+  stateUnknown: 'Reply gave the account a state Jason does not know, so nothing was changed; the list is read again.',
+  pauseUnavailable: 'Reply cannot pause this account from the status it is in.',
+  accountGone: 'Reply no longer has that account; the list is read again.',
+  mailboxLimit: 'This Reply account has reached the number of mailboxes its plan allows.',
+  mailboxSeat: 'One more mailbox would need another paid seat in Reply.',
+  linkedInLimit: 'This Reply account has reached the number of LinkedIn accounts its plan allows.',
+  notInPlan: 'This Reply account’s plan or role does not include that.',
+  unreached: 'The Reply CLI did not answer in time, or could not be run; try again.',
+  unreachedWrite: 'The Reply CLI did not answer in time, or could not be run; the list is read again to show whether it was done.',
+  badLink: 'The Reply CLI answered a link Jason does not open; the list is read again.',
+  notOpened: 'The browser could not be asked to open the link; the list is read again.',
+  signInFailed: 'Reply did not sign in.',
+} as const
+
+/** reply-accounts.ts:55-56. */
+const otherRefusal = (code: string | null): string =>
+  code === null ? 'Reply did not do it, and the Reply CLI gave no code.' : `Reply did not do it: the Reply CLI answered ${code}.`
+
+/** reply-accounts.ts:59-60. */
+export const belowMinimumSentence = (minimum: string): string =>
+  `Managing Reply accounts here needs the Reply CLI ${minimum} or later: update the Reply CLI.`
+
+/** connect.ts:995-1007: a program that is not found. */
+export const notFoundSentence = 'The Reply CLI was not found.'
+
+/** setup-model.ts:382: how the program is installed. */
+export const installCommand = 'npm install -g reply-cli'
+
+/** reply-accounts.ts:62-71: one plain line of one to a hundred characters, trimmed. */
+export function linkedInNameProblem(value: unknown): string | null {
+  if (typeof value !== 'string') return sentences.badName
+  const name = value.trim()
+  const length = [...name].length
+  if (length === 0 || length > 100 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name)) return sentences.badName
+  return null
+}
+
+/** An act that ended without its effect: the sentence, and whether the strip reads the program again. */
+type Refusal = { readonly refused: string; readonly reread: boolean }
+
+const planLimits: Readonly<Record<string, string>> = {
+  [codes.emailAccountLimitReached]: sentences.mailboxLimit,
+  [codes.emailAccountNoFreeMailboxSlots]: sentences.mailboxSeat,
+  [codes.linkedInAccountLimitReached]: sentences.linkedInLimit,
+  [codes.accessFeatureUnavailable]: sentences.notInPlan,
+}
+
+const rereads: Readonly<Record<string, string>> = {
+  [codes.outcomeUnknown]: sentences.outcomeUnknown,
+  [codes.accountStatusChanged]: sentences.stateChanged,
+  [codes.accountStatusUnknown]: sentences.stateUnknown,
+  [codes.accountPauseUnavailable]: sentences.pauseUnavailable,
+  [codes.emailAccountNotFound]: sentences.accountGone,
+  [codes.linkedInAccountNotFound]: sentences.accountGone,
+}
+
+/** reply-accounts.ts:117-135, for `connect`, the one account verb the strip runs: a write. */
+export function connectRefusal(ending: Exclude<Ending, { kind: 'done' }>): Refusal {
+  if (ending.kind === 'unknown') return { refused: sentences.outcomeUnknown, reread: true }
+  if (ending.kind === 'unreached') return { refused: sentences.unreachedWrite, reread: true }
+  const code = ending.code
+  if (code === null) return { refused: otherRefusal(null), reread: false }
+  if (code === codes.linkedInInvalidCookie) return { refused: sentences.signedOut, reread: false }
+  if (Object.hasOwn(rereads, code)) return { refused: rereads[code]!, reread: true }
+  if (Object.hasOwn(planLimits, code)) return { refused: planLimits[code]!, reread: false }
+  return { refused: otherRefusal(code), reread: false }
+}
+
+/** reply-accounts.ts:144-148, exactly. */
+function isHostName(host: string): boolean {
+  if (host === '' || host.startsWith('[') || !host.includes('.')) return false
+  const last = host.slice(host.lastIndexOf('.') + 1)
+  return last !== '' && !/^[0-9]+$/.test(last) && !/^0x/i.test(last)
+}
+
+/** reply-accounts.ts:154-163, exactly: https, a host name, no user, password or port, printable ASCII only. */
+export function isOpenableLink(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^[\x21-\x7e]+$/.test(value)) return false
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return false
+  }
+  return url.protocol === 'https:' && url.username === '' && url.password === '' && url.port === '' && isHostName(url.hostname)
+}
+
+/** setup.ts:365-367: a program's own words, else the sentence; one line, never long. */
+function words(result: Ran, otherwise: string): string {
+  const said = (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/).map(line => line.trim()).filter(Boolean).pop()
+  return (said ?? otherwise).slice(0, 300)
+}
+
+/** connect.ts:92-95: text the strip did not write, cut to forty characters. */
+export const cap = (value: string): string => {
+  const characters = [...value]
+  return characters.length > 40 ? `${characters.slice(0, 40).join('')}…` : value
+}
+
+/** connect.ts:443-447: `2026-11-19 04:59 UTC`; null for one that is not a moment. */
+function momentOf(value: string | null): string | null {
+  if (value === null) return null
+  const at = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}Z`)
+  return Number.isNaN(at.getTime()) ? null : `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+}
+
+/** connect.ts:585-595: a connection made and not finished yet, its name, its state and its pill. */
+export function pendingWords(row: Pending): { name: string; state: string; pill: string } {
+  const until = momentOf(row.expiresAt)
+  return {
+    name: cap(row.name || (row.kind === 'reconnect' ? 'A reconnect' : 'A new account')),
+    state: row.expired ? 'Its link expired' : until ? `Link valid until ${until}` : 'Waiting to be finished',
+    pill: row.expired ? 'Expired' : 'Waiting',
+  }
+}
+
+/** connect.ts:1086. */
+export const pendingHint = 'A link here is not shown again: add the account again to make a new link.'
+
+const heading = (channel: Channel): string => (channel === 'linkedin' ? 'LinkedIn' : 'Email')
+
+/** connect.ts:100-106: one line for each channel that was not listed. */
+export function unlistedLines(facts: Facts): string[] {
+  return [
+    ...facts.absent.map(channel => `This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`),
+    ...facts.unread.map(channel => `${heading(channel)} accounts could not be read. Check again.`),
+  ]
+}
+
+// --- What the strip draws -------------------------------------------------------------------------------------------
+
+/** The strip's one line of the program's state. A program that is missing, refused or too old is this line and no button. */
+export function stateLine(facts: Facts): string {
+  if (facts.program === 'missing') return notFoundSentence
+  if (facts.program === 'refused') return facts.refused ?? 'The Reply CLI was found and not started.'
+  if (facts.program === 'below') return belowMinimumSentence(replyMinimumVersion)
+  if (!facts.signedIn) return 'Reply: not signed in.'
+  return facts.user === null ? 'Reply: signed in.' : `Reply: signed in as ${cap(facts.user)}.`
+}
+
+/** A button of the strip, by the key it is drawn under. */
+export type Act = 'sign-in' | 'add-gmail' | 'add-outlook' | 'add-linkedin' | 'check'
+
+/**
+ * Desktop's buttons for these facts: none for a program that is missing, refused or too old; "Sign in with Reply" and
+ * "Check again" for one that is signed out; the add buttons of each channel the account has, and "Check again", for
+ * one that is signed in.
+ */
+export function actsOf(facts: Facts): readonly Act[] {
+  if (facts.program !== 'current') return []
+  if (!facts.signedIn) return ['sign-in', 'check']
+  const acts: Act[] = []
+  if (!facts.absent.includes('email')) acts.push('add-gmail', 'add-outlook')
+  if (!facts.absent.includes('linkedin')) acts.push('add-linkedin')
+  acts.push('check')
+  return acts
+}
+
+/** Each button's words, as Desktop's Reply card has them. */
+export const actWords: Readonly<Record<Act, string>> = {
+  'sign-in': 'Sign in with Reply',
+  'add-gmail': 'Add Gmail',
+  'add-outlook': 'Add Outlook',
+  'add-linkedin': 'Add LinkedIn',
+  check: 'Check again',
+}
+
+/** What the person does once a link opened in their browser. */
+export const finishInBrowser = 'Finish in your browser, then Check again.'
+
+/** What the strip says in place of its buttons on a surface that draws none. */
+export const NO_BUTTONS_HERE = 'No buttons are drawn here: sign in to Reply and add accounts in Jason Desktop.'
+
+/** What a row says whose call this session never recorded, or whose call did not go through. */
+export const NO_CALL = 'These buttons belonged to a call this session does not hold: ask for the Start card again.'
+
+/** The one sentence the model is answered with: the program's state, and where the person's buttons are. */
+export function answerSentence(facts: Facts | null, gate: { readonly unset: string | null; readonly desktop: boolean }): string {
+  if (gate.unset !== null || facts === null) return `No buttons are drawn: ${gate.unset ?? 'nothing was read.'}`
+  const never = 'You are told in a sentence when the person signs in or checks again; never run these steps yourself.'
+  if (facts.program === 'missing') {
+    return `The Reply CLI is not installed: install it with ${installCommand} (it needs Node.js and npm), then call this tool again.`
+  }
+  if (facts.program === 'refused') return `${stateLine(facts)} No buttons are drawn.`
+  if (facts.program === 'below') {
+    return `The Reply CLI ${facts.version ?? '(its version could not be read)'} is older than ${replyMinimumVersion}, the oldest Jason uses: update it with ${installCommand}, then call this tool again.`
+  }
+  const waiting = facts.pending.length === 0 ? '' : ` ${facts.pending.length} connection${facts.pending.length === 1 ? '' : 's'} made and not finished yet.`
+  const absent = facts.absent.map(channel => ` This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`).join('')
+  const state = `${stateLine(facts)}${waiting}${absent}`
+  if (!gate.desktop) return `${state} No buttons are drawn: this session is not open in Claude Code's desktop app, so the person signs in and adds accounts in Jason Desktop.`
+  const what = facts.signedIn ? 'adding a Gmail, Outlook or LinkedIn account and checking again' : 'signing in to Reply'
+  return `${state} The person's own buttons, ${what}, are under this call in Claude Code's desktop app. ${never}`
+}
+
+// --- One press ------------------------------------------------------------------------------------------------------
+
+/** What a press came to: the line the strip says, the facts read again (null where none were), and the model's sentence. */
+export type Performed = { readonly line: string | null; readonly facts: Facts | null; readonly tell: string | null }
+
+/** The sentence the model is told after a sign-in Reply confirmed. */
+export const SIGNED_IN = 'Signed in to Reply.'
+
+/** The sentence the model is told after Check again: the state as it now reads, and never a link. */
+export const checkedSentence = (facts: Facts): string => {
+  const waiting = facts.pending.length === 0 ? 'no connection is waiting to be finished'
+    : `${facts.pending.length} connection${facts.pending.length === 1 ? ' is' : 's are'} waiting to be finished`
+  return facts.program === 'current' && facts.signedIn
+    ? `Checked Reply again: signed in, and ${waiting}.`
+    : `Checked Reply again: ${stateLine(facts).replace(/^Reply: /, '')}`
+}
+
+/** The launch for an act, at or above the minimum (setup.ts:770-776), or the sentence it is refused with. */
+async function actingLaunch(tools: Tools): Promise<Extract<Launch, { kind: 'found' }> | { kind: 'line'; line: string }> {
+  const launch = await tools.find()
+  if (launch.kind === 'missing') return { kind: 'line', line: notFoundSentence }
+  if (launch.kind === 'refused') return { kind: 'line', line: launch.sentence }
+  const version = versionIn((await ran(tools, launch, ['--version'], versionLimitMs)).stdout)
+  if (version === null || !versionAtLeast(version, replyMinimumVersion)) return { kind: 'line', line: belowMinimumSentence(replyMinimumVersion) }
+  return launch
+}
+
+type Step = { readonly line: string | null; readonly reread: boolean; readonly signIn?: true }
+
+/** "Sign in with Reply" (setup.ts:939-947): the program opens the browser itself. */
+async function signIn(tools: Tools): Promise<Step> {
+  const launch = await actingLaunch(tools)
+  if (launch.kind === 'line') return { line: launch.line, reread: true }
+  const result = await ran(tools, launch, ['auth', 'login'], signInLimitMs)
+  if (result.exit !== 0) return { line: words(result, sentences.signInFailed), reread: true }
+  return { line: null, reread: true, signIn: true }
+}
+
+/**
+ * "Add Gmail", "Add Outlook", "Add LinkedIn" (setup.ts:790-826): one connect, its link checked as Desktop checks it
+ * and handed to the system's opener. The link stays in this function: it reaches no state, no line, no log and no
+ * model.
+ */
+async function connect(tools: Tools, request: ConnectRequest): Promise<Step> {
+  const launch = await actingLaunch(tools)
+  if (launch.kind === 'line') return { line: launch.line, reread: true }
+  const ending = endingOf(await ran(tools, launch, connectArguments(request), replyActLimitMs))
+  if (ending.kind !== 'done') {
+    const refusal = connectRefusal(ending)
+    return { line: refusal.refused, reread: refusal.reread }
+  }
+  const link = readLink(ending.stdout)
+  if (link === null) return { line: sentences.outcomeUnknown, reread: true }
+  if (!isOpenableLink(link)) return { line: sentences.badLink, reread: true }
+  let opened = false
+  try {
+    opened = await tools.open(link)
+  } catch {
+    opened = false
+  }
+  if (!opened) return { line: sentences.notOpened, reread: true }
+  return { line: finishInBrowser, reread: false }
+}
+
+/** A press as the strip hands it: one of its buttons, Add LinkedIn with the name the person typed. */
+export type Press = { readonly act: Exclude<Act, 'add-linkedin'> } | { readonly act: 'add-linkedin'; readonly name: string }
+
+/**
+ * One press, carried out: the act, the program read again where the act says so, and what the model is told. The
+ * model is told only a sign-in Reply confirms and a Check again, in one plain sentence; an add is finished in the
+ * browser, so it tells nothing until the person checks again.
+ */
+export async function perform(tools: Tools, press: Press): Promise<Performed> {
+  let step: Step
+  try {
+    if (press.act === 'sign-in') step = await signIn(tools)
+    else if (press.act === 'add-gmail') step = await connect(tools, { channel: 'email', provider: 'gmail' })
+    else if (press.act === 'add-outlook') step = await connect(tools, { channel: 'email', provider: 'office365' })
+    else if (press.act === 'add-linkedin') {
+      const problem = linkedInNameProblem(press.name)
+      if (problem !== null) return { line: problem, facts: null, tell: null }
+      step = await connect(tools, { channel: 'linkedin', name: press.name.trim() })
+    } else step = { line: null, reread: true }
+  } catch {
+    step = { line: sentences.unreached, reread: true }
+  }
+  let facts: Facts | null = null
+  if (step.reread) {
+    try {
+      facts = await readFacts(tools)
+    } catch {
+      facts = null
+    }
+  }
+  if (step.signIn === true) {
+    const signedIn = facts?.signedIn === true
+    return { line: signedIn ? null : sentences.signInFailed, facts, tell: signedIn ? SIGNED_IN : null }
+  }
+  const tell = press.act === 'check' && facts !== null ? checkedSentence(facts) : null
+  return { line: step.line, facts, tell }
+}

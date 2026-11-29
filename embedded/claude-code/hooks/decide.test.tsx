@@ -111,8 +111,8 @@ test('the tool is registered at the session start, not deferred, and draws nothi
   const { registered } = setUp(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
-  expect(registered).toHaveLength(1)
-  expect(registered[0]).toMatchObject({ name: 'decide', isDeferred: false })
+  // The module registers each strip's tool once: the decide strip's and the connect strip's.
+  expect(registered.filter(each => (each as { name?: string }).name === 'decide')).toEqual([expect.objectContaining({ name: 'decide', isDeferred: false })])
 })
 
 for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {

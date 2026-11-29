@@ -12,7 +12,9 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own.
 - `hooks/decide.tsx`: the decide strip, its tool and its drawing. `hooks/decide-core.ts`: the press rules, a plain
   core with no engine in it. `hooks/decide-mark.ts`: the mark. `hooks/installation.ts`: which Jason the strip runs.
-- `hooks/connect.tsx`: the connect strip.
+- `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
+  provider's program and carries out a press, a plain core with no engine in it. `hooks/connect-launch.ts`: how the
+  program is found and started, and how a link reaches the system's opener.
 - `types/index.d.ts`: the plugin's values in `$.state`.
 - `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
 
@@ -61,7 +63,47 @@ A press runs in the button's handler, as the person, with no model in between:
 - a press tells the model nothing.
 
 No deciding button has a hotkey, `autoFocus` or an `action`. When `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or
-`JASON_CONFINED` is in the environment the module registers no tool, denies a call that reaches it, and draws nothing.
+`JASON_CONFINED` is in the environment the module registers no tool, denies a call that reaches either strip, and draws
+nothing.
+
+## The connect strip
+
+The model calls `mcp__jason__connect` (no input) right after the Start card. The Start card draws Jason's own facts:
+which plugin the campaign's sends are routed to, and the accounts Jason reads for the campaign. What is the provider
+program's own lives here alone: whether the Reply CLI is installed and signed in, the connections made and not finished
+yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers the model one sentence; it signs in and
+connects nothing.
+
+Under the call's row: one line of the program's state ("Reply: signed in as ...", "Reply: not signed in.", or why the
+program cannot be used), each connection waiting to be finished with Desktop's words (never its link), a line for a
+channel the account's plan lacks, then the buttons:
+
+- "Sign in with Reply" (`reply auth login`, which opens the browser itself) while signed out; "Add Gmail", "Add
+  Outlook" and "Add LinkedIn" while signed in, for each channel the account has (Add LinkedIn asks the account's name
+  first, held to Desktop's rule, and passes it as one `--name=` argument); "Check again" for both;
+- drawn on the `desktop` surface alone, as the decide strip's; every other surface says to sign in and add accounts in
+  Jason Desktop;
+- none at all where the program is missing, older than 0.23.0 (the minimum Jason Desktop holds), or a batch file npm
+  did not write; there the line alone says so, and the model is told how the program is installed;
+- none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
+  the same rule as the decide strip's;
+- keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
+  button is drawn while one runs.
+
+The program is found as Jason Desktop finds it: on Windows the `PATH` and `PATHEXT` are read, an executable starts as
+it is, and npm's `.cmd` shim is read for the script it hands to Node, which is then started with Node directly; any
+other batch file is refused, never run. Elsewhere `reply` is started by its name. Every program is started by argv,
+never through a shell.
+
+A connect's link is checked as Desktop's `isOpenableLink` checks it (https, a host name, no user, password or port,
+printable ASCII) and handed to the system's opener by argv (`rundll32.exe url.dll,FileProtocolHandler` from the system
+folder on Windows, `open` on macOS, `xdg-open` elsewhere). It is never drawn, never kept in the strip's state, never
+put in a line and never told the model.
+
+A press tells the model one plain sentence where Desktop's card would have moved on: "Signed in to Reply." once Reply
+confirms the sign-in, and after Check again the state as it now reads ("Checked Reply again: signed in, and no
+connection is waiting to be finished."). An add tells nothing: it is finished in the browser, and Check again says what
+became of it. A refusal is shown in Desktop's own sentence for its code and tells the model nothing.
 
 ## The mark
 
