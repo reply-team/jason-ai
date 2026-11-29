@@ -15,6 +15,9 @@ internal static class NeedsCard
     /// <summary>How many rows the card lists; the rest are counted.</summary>
     public const int Rows = 50;
 
+    /// <summary>How many rows, at most, are read to find the first that still waits when no item is named.</summary>
+    private const int WalkRows = 5;
+
     public static async Task<CardAnswer> BuildAsync(CardReads reads, string? campaignId, string? itemId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (itemId is not null && !itemId.StartsWith("apr_", StringComparison.Ordinal) && !itemId.StartsWith("dec_", StringComparison.Ordinal))
@@ -79,9 +82,18 @@ internal static class NeedsCard
         else
         {
             // With no item named, the first row that still waits is opened; one decided meanwhile is passed over, silently.
-            foreach (var id in rows.Select(row => CardFacts.Text(row["id"])).OfType<string>())
+            // The walk reads the first few rows at most, and a read the runtime took and did not answer ends it: a runtime
+            // that answers slowly must never hold the call for the length of the lists.
+            var timedOut = false;
+            foreach (var id in rows.Select(row => CardFacts.Text(row["id"])).OfType<string>().Take(WalkRows))
             {
                 var read = await ReadItemAsync(reads, id, cancellationToken).ConfigureAwait(false);
+                if (read.Code == CliErrors.RequestTimedOut)
+                {
+                    timedOut = true;
+                    break;
+                }
+
                 if (read.Body is JsonObject whole && CardFacts.Text(whole["status"]) == "pending")
                 {
                     opened = await OpenAsync(reads, whole, cancellationToken).ConfigureAwait(false);
@@ -91,7 +103,9 @@ internal static class NeedsCard
 
             if (opened is null && rows.Count > 0)
             {
-                note = " None of the items listed still waits: each was decided meanwhile, or could not be read.";
+                note = timedOut
+                    ? " The first item listed could not be read: the runtime did not answer in time."
+                    : " None of the first items listed still waits: each was decided meanwhile, or could not be read.";
             }
         }
 

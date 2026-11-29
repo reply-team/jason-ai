@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Jason.Cli.Cards;
+using Jason.Cli.Http;
 using Jason.Cli.Tests.Human;
 using Jason.Contracts;
 using Jason.Contracts.Discovery;
@@ -603,6 +604,8 @@ internal sealed class CardsRuntime : IDisposable
 
     private readonly Dictionary<string, (HttpStatusCode Status, string Code)> _refused = new(StringComparer.Ordinal);
 
+    private readonly HashSet<string> _timedOut = new(StringComparer.Ordinal);
+
     public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false)
     {
         if (descriptor)
@@ -634,6 +637,11 @@ internal sealed class CardsRuntime : IDisposable
                     Requests.Add((operation, body));
                 }
 
+                if (_timedOut.Contains(operation))
+                {
+                    throw new RuntimeTimeoutException(operation, TimeSpan.FromSeconds(30));
+                }
+
                 return _refused.TryGetValue(operation, out var refusal)
                     ? new HttpResponseMessage(refusal.Status) { Content = new StringContent("{\"error\":{\"code\":\"" + refusal.Code + "\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
                     : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
@@ -653,6 +661,56 @@ internal sealed class CardsRuntime : IDisposable
     public void Answer(string operation, string response) => _answers[operation] = response;
 
     public void Refuse(string operation, HttpStatusCode status = HttpStatusCode.InternalServerError, string code = "internal_error") => _refused[operation] = (status, code);
+
+    /// <summary>Every read of the operation runs out its time, as a runtime that took the request and never answered.</summary>
+    public void TimeOut(string operation) => _timedOut.Add(operation);
+
+    /// <summary>Puts this text where the runtime writes its descriptor.</summary>
+    public void WriteRawDescriptor(string text)
+    {
+        Directory.CreateDirectory(_paths.Paths.RunDirectory);
+        File.WriteAllText(_paths.Paths.DescriptorFile, text);
+    }
+
+    /// <summary>Closes the descriptor to this account, as a file another account wrote with no read for this one.</summary>
+    public void DenyDescriptor()
+    {
+        var file = _paths.Paths.DescriptorFile;
+        if (OperatingSystem.IsWindows())
+        {
+            var info = new FileInfo(file);
+            var security = info.GetAccessControl();
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                System.Security.AccessControl.FileSystemRights.ReadData,
+                System.Security.AccessControl.AccessControlType.Deny));
+            info.SetAccessControl(security);
+        }
+        else
+        {
+            File.SetUnixFileMode(file, UnixFileMode.None);
+        }
+    }
+
+    /// <summary>Opens the descriptor again, so the folder can be deleted.</summary>
+    public void AllowDescriptor()
+    {
+        var file = _paths.Paths.DescriptorFile;
+        if (OperatingSystem.IsWindows())
+        {
+            var info = new FileInfo(file);
+            var security = info.GetAccessControl();
+            security.RemoveAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                System.Security.AccessControl.FileSystemRights.ReadData,
+                System.Security.AccessControl.AccessControlType.Deny));
+            info.SetAccessControl(security);
+        }
+        else
+        {
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
 
     public List<JsonObject> Bodies(string operation)
     {
@@ -945,7 +1003,7 @@ public sealed class NeedsCardTests
 
         Assert.Null(card["opened"]);
         Assert.Null(card["settled"]);
-        Assert.Contains("None of the items listed still waits", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("None of the first items listed still waits", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     /// <summary>An item of another agent than the one the call names is not opened on that agent's card.</summary>

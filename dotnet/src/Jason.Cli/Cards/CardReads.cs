@@ -6,8 +6,13 @@ using Jason.Cli.Http;
 
 namespace Jason.Cli.Cards;
 
-/// <summary>The runtime could not be asked, or rejected the descriptor's token: there is no runtime to show anything from.</summary>
+/// <summary>The runtime could not be asked: there is no runtime to show anything from.</summary>
 internal sealed class RuntimeGoneException : Exception
+{
+}
+
+/// <summary>The runtime answered and refused the descriptor's token: there is a runtime, and this installation may not ask it.</summary>
+internal sealed class TokenRefusedException : Exception
 {
 }
 
@@ -42,11 +47,16 @@ internal sealed class CardReads : IDisposable
 
     private CardReads(RuntimeClient client) => _client = client;
 
-    /// <summary>The reads of the runtime the data directory's descriptor names, or null where there is no descriptor to read.</summary>
-    public static CardReads? Open(CliEnvironment env)
+    /// <summary>
+    /// The reads of the runtime the data directory's descriptor names, or null where there is no descriptor to read, with
+    /// whether one is there that this account may not read. A descriptor with no usable address throws as the client does.
+    /// </summary>
+    public static CardReads? Open(CliEnvironment env, out bool denied)
     {
         ArgumentNullException.ThrowIfNull(env);
-        if (new DescriptorReader(env.Paths).Look().Descriptor is not { } descriptor)
+        var look = new DescriptorReader(env.Paths).Look();
+        denied = look.Denied;
+        if (look.Descriptor is not { } descriptor)
         {
             return null;
         }
@@ -77,7 +87,7 @@ internal sealed class CardReads : IDisposable
 
         if (response.StatusCode == 401)
         {
-            throw new RuntimeGoneException();
+            throw new TokenRefusedException();
         }
 
         JsonNode? parsed;

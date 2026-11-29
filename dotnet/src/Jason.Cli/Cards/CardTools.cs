@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Jason.Contracts.Execution;
 
 namespace Jason.Cli.Cards;
 
@@ -32,6 +33,14 @@ internal sealed class CardTools(CliEnvironment env)
     public const string NotRunning =
         "Jason's runtime is not running, so there is nothing to show. `jason runtime start` starts it (opening Jason Desktop does too); `jason status` checks the installation.";
 
+    /// <summary>What a tool says where the runtime's descriptor is there and closed to this account.</summary>
+    public const string DescriptorDenied =
+        "Jason's runtime cannot be asked: its descriptor is there, but this account may not read it. `jason status` checks the installation.";
+
+    /// <summary>What a tool says where the runtime refused the descriptor's token.</summary>
+    public const string TokenRefused =
+        "Jason's runtime refused this installation's token, so there is nothing to show. `jason status` checks the installation.";
+
     public const string InertRefusal =
         "Jason's cards are not offered inside a run Jason launched or a chat turn of Jason Desktop.";
 
@@ -42,7 +51,7 @@ internal sealed class CardTools(CliEnvironment env)
     /// Desktop (<c>JASON_CHAT_TURN</c>) the server offers nothing: a card is for a person's own session, and the session that
     /// started the server passed its whole environment on.
     /// </summary>
-    public bool Inert => env.ChatTurn() || env.Confined() || !string.IsNullOrWhiteSpace(env.AttemptFromEnvironment());
+    public bool Inert => env.ChatTurn() || env.Confined() || Confinement.Confines(env.AttemptFromEnvironment());
 
     public JsonArray List()
     {
@@ -102,11 +111,22 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure(wrong);
         }
 
-        using var reads = CardReads.Open(env);
-        if (reads is null)
+        CardReads? opened;
+        try
         {
+            opened = CardReads.Open(env, out var denied);
+            if (opened is null)
+            {
+                return Failure(denied ? DescriptorDenied : NotRunning);
+            }
+        }
+        catch (Exception unusable) when (unusable is ArgumentException or UriFormatException or InvalidOperationException)
+        {
+            // A descriptor cut short or written by another version: no address to ask, so no runtime to show anything from.
             return Failure(NotRunning);
         }
+
+        using var reads = opened;
 
         var clock = env.Clock ?? TimeProvider.System;
         var now = clock.GetUtcNow();
@@ -126,6 +146,10 @@ internal sealed class CardTools(CliEnvironment env)
         catch (RuntimeGoneException)
         {
             return Failure(NotRunning);
+        }
+        catch (TokenRefusedException)
+        {
+            return Failure(TokenRefused);
         }
         catch (Exception unforeseen) when (unforeseen is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -149,16 +173,26 @@ internal sealed class CardTools(CliEnvironment env)
         };
     }
 
+    /// <summary>Whether every argument given is one the tool's schema lists.</summary>
+    public static bool TakesAll(string name, JsonObject arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        var takes = Takes(name);
+        return arguments.All(pair => takes.Contains(pair.Key, StringComparer.Ordinal));
+    }
+
+    private static string[] Takes(string name) => name switch
+    {
+        Agent => ["campaign_id"],
+        Needs => ["campaign_id", "item_id"],
+        Start => ["campaign_id", "who", "offer", "written_as", "channels"],
+        _ => [],
+    };
+
     /// <summary>The tool's arguments as text, each one it takes; a missing required one or one that is not text refuses the call.</summary>
     private static (Dictionary<string, string?> Values, string? Refusal) Arguments(string name, JsonObject arguments)
     {
-        string[] takes = name switch
-        {
-            Agent => ["campaign_id"],
-            Needs => ["campaign_id", "item_id"],
-            Start => ["campaign_id", "who", "offer", "written_as", "channels"],
-            _ => [],
-        };
+        var takes = Takes(name);
         var values = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var key in takes)
         {
