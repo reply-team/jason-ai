@@ -929,6 +929,9 @@ public sealed class NeedsCardTests
         var letter = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Cards", "MarkReads", "approval-get-ines.json")))!;
         var highlights = letter["preview"]!["highlights"]!;
         highlights["/contacts/0/channels/0/value"] = "https://example.test/in/ines";
+        // The runtime writes the preview's contact from the same reachable address, so a real read holds them equal.
+        letter["preview"]!["contact"]!["value"] = "https://example.test/in/ines";
+        letter["preview"]!["contact"]!["channel"] = "linkedin";
         highlights["/args/channel"] = "linkedin";
         highlights["/args/message"] = new JsonObject { ["format"] = "linkedin_message", ["body"] = "Hi Ines, thanks for your reply." };
         highlights["/follows"] = new JsonObject

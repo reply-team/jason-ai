@@ -181,7 +181,7 @@ internal static class NeedsCard
     /// What the card does not draw of an approval: each highlight holding a value it has no drawing for, a composed template,
     /// a format it does not draw, or the operation itself when it is not a letter. Empty when the card draws it whole.
     /// </summary>
-    public static List<string> NotDrawn(JsonObject whole)
+    public static List<string> NotDrawn(JsonObject whole, JsonObject? followed = null)
     {
         ArgumentNullException.ThrowIfNull(whole);
         var operation = CardFacts.Text(whole["operation"]);
@@ -219,6 +219,28 @@ internal static class NeedsCard
             missing.Add("/args/message/format");
         }
 
+        // An email that follows an earlier letter goes under that letter's subject: where the letter could not be read, or
+        // holds no subject, the card cannot show what the person's letter goes under.
+        if (highlights["/follows"] is JsonObject follow && CardFacts.Text(highlights["/args/channel"]) == "email"
+            && CardFacts.Text(follow["work_item"]) is not null && CardFacts.Text(followed?["subject"]) is null)
+        {
+            missing.Add("/follows");
+        }
+
+        // The page draws the contact's address where the preview gives one: it must be the address the subject reaches.
+        var preview = whole["preview"] as JsonObject;
+        if (CardFacts.Text(preview?["contact"]?["value"]) is { } shown && shown != CardFacts.Text(highlights["/contacts/0/channels/0/value"]))
+        {
+            missing.Add("/contacts/0/channels/0/value");
+        }
+
+        // The page draws a doubt only of its shape, an object with a source and a code as text: any other is not drawn.
+        if (preview?["doubts"] is { } doubts && (doubts is not JsonArray list
+            || list.Any(doubt => doubt is not JsonObject one || CardFacts.Text(one["source"]) is null || CardFacts.Text(one["code"]) is null)))
+        {
+            missing.Add("doubts");
+        }
+
         return missing;
     }
 
@@ -234,7 +256,7 @@ internal static class NeedsCard
         // The contract's summary sentence repeats the letter whole; the mark is computed from the read, never from this.
         preview.Remove("summary");
         var pending = CardFacts.Text(whole["status"]) == "pending";
-        var notDrawn = NotDrawn(whole);
+        var notDrawn = NotDrawn(whole, followed);
 
         return new JsonObject
         {
