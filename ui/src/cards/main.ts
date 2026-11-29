@@ -10,6 +10,7 @@ import { startLocale } from '../platform/i18n';
 import { readAnswer, type Answer, type Refusal } from './answer';
 import { Bridge, type HostContext, type Port, type ToolResult } from './bridge';
 import { pageView } from './page';
+import { goSentence } from './start-model';
 import { moreSentence, openSentence } from './today-model';
 
 const root = document.getElementById('card')!;
@@ -111,6 +112,9 @@ define('cards.open', ([kind, id]) => {
 });
 define('cards.more', () => {
     void bridge.sendMessage(moreSentence()).catch(() => {});
+});
+define('cards.go', () => {
+    if (answer?.card === 'start') void bridge.sendMessage(goSentence(answer.start)).catch(() => {});
 });
 
 startLocale();

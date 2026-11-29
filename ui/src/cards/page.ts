@@ -7,7 +7,17 @@ import { act } from '../console/actions';
 import { asOf } from '../console/card-model';
 import { html, type Html } from '../console/html';
 import { t } from '../platform/i18n';
-import type { Answer, CardName, Refusal, TodayFacts } from './answer';
+import type { Answer, CardName, Refusal, StartFacts, TodayFacts } from './answer';
+import {
+    accountsLater,
+    accountsPart,
+    planRows,
+    providerLine,
+    recordLines,
+    sendingLines,
+    type AccountsPart,
+    type SendingLine,
+} from './start-model';
 import { headline, sparkline, todayTiles, waitingRows, type TodayTile } from './today-model';
 
 /** What the page draws from: the answer once it came, or what stands in for it, and where it is drawn. */
@@ -113,6 +123,101 @@ function today(facts: TodayFacts, view: View): Html {
         ${waiting(facts, view.now, view.canSend)}`;
 }
 
+/** The model's words, in the dashed box of Desktop's plan card, under Desktop's labels. */
+function proposal(facts: StartFacts): Html {
+    const rows = planRows(facts);
+    return html`<div class="card-lab">Jason’s proposal</div>
+        <div class="card-ai">
+            <div class="proposal-none">This card creates and sends nothing.</div>
+            ${
+                rows.length === 0
+                    ? null
+                    : html`<dl class="proposal-rows">
+                          ${rows.map(
+                              ([label, value]) =>
+                                  html`<div class="proposal-row">
+                                      <dt>${label}</dt>
+                                      <dd>${value}</dd>
+                                  </div>`,
+                          )}
+                      </dl>`
+            }
+        </div>`;
+}
+
+const problemsView = (problems: SendingLine['problems']): Html | null =>
+    problems.length === 0
+        ? null
+        : html`<ul class="card-problems">
+              ${problems.map(
+                  (each) =>
+                      html`<li>
+                          ${each.code === null ? null : html`<code>${each.code}</code> `}${each.message ?? ''}
+                      </li>`,
+              )}
+          </ul>`;
+
+/** One channel's accounts, in the accounts card's table: the account, Jason's status chip, the provider's own word. */
+function accountsView(part: AccountsPart): Html {
+    const body =
+        part.said !== null
+            ? refusalView({ code: part.said.code, message: part.said.message })
+            : part.rows.length === 0
+              ? html`<div class="card-line">${part.note ?? ''}</div>`
+              : html`<table class="card-tbl">
+                    <tbody>
+                        ${part.rows.map(
+                            (row) =>
+                                html`<tr>
+                                    <td>
+                                        ${row.name === null ? null : html`<div class="acct-name">${row.name}</div>`}
+                                        ${
+                                            row.address === null
+                                                ? null
+                                                : html`<div class="${row.name === null ? 'acct-name' : 'acct-sub'}">
+                                                      ${row.address}
+                                                  </div>`
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="acct-chip ${row.ready ? 'ready' : ''}">${row.status}</span>
+                                        ${row.vendor === null ? null : html`<div class="acct-sub">${row.vendor}</div>`}
+                                    </td>
+                                </tr>`,
+                        )}
+                    </tbody>
+                </table>`;
+    return html`<div class="card-lab">${part.heading}</div>
+        ${body}`;
+}
+
+function start(facts: StartFacts, view: View): Html {
+    const accounts = accountsPart(facts);
+    return html`${proposal(facts)}
+        <div class="card-lab">Sending through</div>
+        <div class="card-line">${providerLine(facts)}</div>
+        ${accounts === null ? html`<div class="card-line meta">${accountsLater}</div>` : accounts.map(accountsView)}
+        <div class="card-facts">
+            <div class="card-rec">On record now</div>
+            ${recordLines(facts).map((line) => html`<div class="card-status">${line}</div>`)}
+            <div class="card-lab">Sending</div>
+            ${sendingLines(facts).map(
+                (each) =>
+                    html`<div class="card-line">${each.line}</div>
+                        ${each.usable === null ? null : html`<div class="card-line card-usable">${each.usable}</div>`}
+                        ${problemsView(each.problems)}`,
+            )}
+        </div>
+        <p class="jcards-lead">Every message waits for your yes.</p>
+        ${
+            view.canSend
+                ? html`<div class="ask-a">
+                      <button class="btn sm p" type="button" ${act('cards.go')}>Go</button>
+                  </div>`
+                : null
+        }`;
+}
+
 /** A refusal, as Desktop's cards say one: the runtime's code, then its words. */
 export const refusalView = (said: Refusal): Html =>
     html`<div class="note am card-said" role="alert">
@@ -121,8 +226,10 @@ export const refusalView = (said: Refusal): Html =>
 
 function body(answer: Answer, view: View): Html {
     if (answer.error !== null) return refusalView(answer.error);
+    if (answer.card === 'today') return today(answer.today, view);
+    if (answer.card === 'start') return start(answer.start, view);
     // The other cards are drawn by the units that build them; until then each shows its answer's summary.
-    return answer.card === 'today' ? today(answer.today, view) : html`<p class="jcards-lead">${answer.summary}</p>`;
+    return html`<p class="jcards-lead">${answer.summary}</p>`;
 }
 
 /** The whole page: the card's frame, with Jason's mark, its header, "As of" and "Expand", and its body. */
@@ -135,7 +242,9 @@ export function pageView(view: View): Html {
         view.canExpand && !view.wide && failure === null && answer !== null && answer.error === null
             ? html`<button class="btn sm ghost card-read" type="button" ${act('cards.expand')}>Expand</button>`
             : null;
-    return html`<div class="ask chat-card chat-data jcards-card" role="group" aria-label="${head}">
+    // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
+    const kind = answer?.card === 'start' ? ' chat-proposal' : '';
+    return html`<div class="ask chat-card chat-data jcards-card${kind}" role="group" aria-label="${head}">
         <div class="ask-h card-top">
             <span class="jcards-mark" aria-hidden="true"></span>
             <span class="card-head">${head}</span>
