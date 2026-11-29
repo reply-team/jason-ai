@@ -622,7 +622,8 @@ public partial class InteractiveSkillTests
         var skill = Flattened(name);
         Assert.Contains("Claude Code's plugin jason is a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it.", skill, StringComparison.Ordinal);
         Assert.Contains("`<data>/claude-code`", skill, StringComparison.Ordinal);
-        Assert.Contains("written whole at every deployment, so an edit there is written over", skill, StringComparison.Ordinal);
+        Assert.Contains("brought to this build's files at every deployment, so an edit there is written over", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("written whole at every deployment", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -637,6 +638,9 @@ public partial class InteractiveSkillTests
         Assert.Contains("`jason skills update` and `jason update apply` keep it at the installed version", skill, StringComparison.Ordinal);
         Assert.Contains("`jason uninstall` takes it off where its registration names this installation", skill, StringComparison.Ordinal);
         Assert.Contains("`jason status` names its state in the optional check `claude_code_plugin`", skill, StringComparison.Ordinal);
+        Assert.Contains("an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update.", skill, StringComparison.Ordinal);
+        Assert.Contains("\"No deployment runs claude plugin uninstall.\"", skill, StringComparison.Ordinal);
+        Assert.Contains("where the last registration is unconfirmed,", skill, StringComparison.Ordinal);
         Assert.Contains("`claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`", skill, StringComparison.Ordinal);
 
         // What an install places includes it: the scripts' `jason install --roles` registers it where Claude Code is found,
