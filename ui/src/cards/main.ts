@@ -10,6 +10,7 @@ import { startLocale } from '../platform/i18n';
 import { readAnswer, type Answer, type Refusal } from './answer';
 import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
+import { frameFollower } from './frame';
 import { portOf, pressesOf } from './press';
 
 const root = document.getElementById('card')!;
@@ -53,6 +54,7 @@ const bridge = new Bridge(port, {
     context: (context) => {
         theme(context);
         draw();
+        follower.contextChanged();
     },
 });
 
@@ -82,34 +84,25 @@ function draw(): void {
     );
 }
 
-/** The height the host names for the frame, its limit or its size; null where it names none. */
-function heightLimit(): number | null {
-    const dimensions = bridge.hostContext['containerDimensions'];
-    if (typeof dimensions !== 'object' || dimensions === null) return null;
-    const { maxHeight, height } = dimensions as { maxHeight?: unknown; height?: unknown };
-    const limit = typeof maxHeight === 'number' ? maxHeight : typeof height === 'number' ? height : null;
-    return limit !== null && limit > 0 ? limit : null;
-}
-
-/** Says the page's height whenever it changes, so the host fits the frame to the card and nothing scrolls inside it. */
-function follow(): void {
-    let said = '';
-    new ResizeObserver(() => {
-        // The card's own box, not the document's: a document is never shorter than its frame, so it could never shrink.
-        const box = root.getBoundingClientRect();
-        const size = { width: Math.ceil(box.width), height: Math.ceil(box.height) };
-        // Where the host names a height and the card is taller, the line under an opened item says to read it whole.
-        const limit = heightLimit();
-        const over = limit !== null && size.height > limit && bridge.hostContext.displayMode !== 'fullscreen';
-        if (over !== tall) {
-            tall = over;
+/**
+ * Follows the frame: the page's size is said whenever its box changes, so the host fits the frame to the card and nothing
+ * scrolls inside it; and whether the card is taller than the height the host names is measured by one function both when
+ * the box changes and when the host's context does.
+ */
+const follower = frameFollower(
+    // The card's own box, not the document's: a document is never shorter than its frame, so it could never shrink.
+    { context: () => bridge.hostContext, box: () => root.getBoundingClientRect() },
+    {
+        size: (width, height) => bridge.sizeChanged(width, height),
+        tall: (now) => {
+            tall = now;
             draw();
-        }
-        const now = `${size.width}x${size.height}`;
-        if (now === said) return;
-        said = now;
-        bridge.sizeChanged(size.width, size.height);
-    }).observe(root);
+        },
+    },
+);
+
+function follow(): void {
+    new ResizeObserver(() => follower.resized()).observe(root);
 }
 
 // Every press goes through the pure presses: a sentence of closed words and ids of the runtime's shape, or the pane.
