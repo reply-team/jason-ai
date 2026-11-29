@@ -34,9 +34,8 @@ public class CardsPluginOwnershipTests
             [
                 "plugin list --json",
                 "plugin marketplace list --json",
-                "plugin uninstall jason@jason-cards -s user --json",
                 $"plugin marketplace add {folder} --json",
-                "plugin install jason@jason-cards -s user --json",
+                "plugin update jason@jason-cards -s user --json",
                 "plugin list --json",
             ],
             claude.Shown);

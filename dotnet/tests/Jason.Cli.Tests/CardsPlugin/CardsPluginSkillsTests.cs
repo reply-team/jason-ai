@@ -141,9 +141,8 @@ public class CardsPluginSkillsTests
         Assert.Equal(
             [
                 "plugin list --json",
-                "plugin uninstall jason@jason-cards -s user --json",
                 $"plugin marketplace add {folder} --json",
-                "plugin install jason@jason-cards -s user --json",
+                "plugin update jason@jason-cards -s user --json",
                 "plugin list --json",
             ],
             claude.Shown);
@@ -187,10 +186,10 @@ public class CardsPluginSkillsTests
         Assert.Contains("Claude Code no longer lists the plugin this installation registered (taken off there, or replaced by another installation and removed with it), so it stays off", output.ToString(), StringComparison.Ordinal);
         Assert.Equal(CardsPluginStates.Off, CardsPluginRecord.Read(dir.Paths)!.State);
 
-        // A later update asks the program nothing: the record says off.
+        // A later update reads the word again, by the list alone, and leaves it off: none of this installation's is listed.
         claude.Ran.Clear();
         Assert.Equal(ExitCodes.Success, await CliApp.RunAsync(["skills", "update"], env, Ct));
-        Assert.Empty(claude.Ran);
+        Assert.Equal(["plugin list --json"], claude.Shown);
         Assert.Empty(claude.Plugins);
 
         // Only the typed install registers it again.

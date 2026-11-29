@@ -531,8 +531,9 @@ directory, `<data>/claude-code/`, naming this installation's `jason` and its dat
 program registers it for your account, each line printed in full before it runs, and `--dry-run` runs none; the list
 is read again after it, and only a list that names this installation's folder counts as registered. Every session of
 the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude` program is not found
-nothing is registered and the skills are deployed all the same. `--roles-only`, `--root`, a `--host` naming another
-host and a `--pack` naming the business pack register nothing, and nor does a chat turn or a launched run.
+nothing is registered and the skills are deployed all the same. Typing it is your word to register: where it could
+not finish, the next update or set-up finishes it. `--roles-only`, `--root`, a `--host` naming another host and a
+`--pack` naming the business pack register nothing, and nor does a chat turn or a launched run.
 
 **From a working tree.**
 A build from source knows no published tag. Its version names the release it is on its way to, so the repair
@@ -559,11 +560,10 @@ installation taught with `--roles-only` stays that way, and a harness installed 
 from another. A deployment made at the tag of the build that installed it moves to the tag this build carries. One
 made with `--ref` stays at its ref, a directory is read where it stands, and a development build keeps the ref the
 record names, because the tag its own version names is not published yet.
-Claude Code's plugin is written and registered again only where this installation's own record says a deployment
-placed it, or once where this update redeploys the runtime skills into Claude Code's root for this installation (the
-account's own installation, whose data directory is `~/.jason`, with its own role skills in the same deployment); one
-Claude Code no longer lists, or lists turned off, since this installation registered it stays off, and only a typed
-`jason skills install` registers it again.
+Claude Code's plugin is written and registered again where this installation's own record says a deployment placed
+it. Where no record of it is here, an update places the plugin for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update. One Claude Code no longer lists, or lists turned off, since this
+installation registered it stays off until Claude Code lists it turned on again, or a typed `jason skills install`
+registers it.
 
 From 0.20.0, Jason's own installation on 0.18.x or earlier updates through 0.19.0: `jason update apply --version 0.19.0`,
 then `jason update apply`. Its own `jason update check` names 0.19.0 as `install_first` and its apply as
@@ -846,8 +846,9 @@ stop — or is running and does not answer — nothing after that is removed; th
 registration — the AppUserModelID key the toast was shown under, the two entries Windows made for it at the
 first toast, and the `jason:` link where its command names this executable — after the runtime, so its next toast
 cannot write them back; then the recorded skills, and Claude Code's plugin `jason` where its registration names this
-installation (Claude Code's own program lists it reading from this installation's folder), taken off through that
-program and then its folder in the data directory; one of another installation's is kept and named (where the `claude`
+installation (Claude Code's own program lists it reading from this installation's folder, or from none it could read
+while the marketplace `jason-cards` names this installation's folder), taken off through that program and then its
+folder in the data directory; one of another installation's is kept and named (where the `claude`
 program is not found the folder goes, and the two lines that take the registration off are named:
 `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`); then the
 PATH entry, only where the installer wrote it; then the executable, its two notice files, its install directory,

@@ -58,8 +58,9 @@ internal static class CardsPluginRemoval
 
     /// <summary>
     /// The step: what was done, kept and refused, said into the uninstall's own three lists. With
-    /// <paramref name="keepTheirWord"/>, a rollback's, the record stays where it holds the person's word that the plugin is
-    /// off, and everything else of the folder goes; an uninstall removes it all.
+    /// <paramref name="keepTheirWord"/>, a rollback's, the record stays where it holds the word that the plugin is off, written
+    /// already or read now from the program (this installation's registration gone from its list, or listed turned off), and
+    /// everything else of the folder goes; an uninstall removes it all.
     /// </summary>
     /// <returns>False where the folder stays because a registration may still read from it; true otherwise.</returns>
     public static async Task<bool> RemoveAsync(CliEnvironment env, CardsPluginPlan plan, List<string> done, List<string> kept, List<string> problems, CancellationToken cancellationToken, bool keepTheirWord = false)
@@ -73,7 +74,8 @@ internal static class CardsPluginRemoval
             return false;
         }
 
-        if (!await TakeOffAsync(env, plan, done, kept, problems, cancellationToken).ConfigureAwait(false))
+        var (taken, theirWord) = await TakeOffAsync(env, plan, done, kept, problems, cancellationToken).ConfigureAwait(false);
+        if (!taken)
         {
             // A registration still standing would have Claude Code start a program from a folder that is gone: kept with it.
             kept.Add($"Kept {plan.Folder}, the folder of Claude Code's plugin jason, while its registration stands.");
@@ -82,11 +84,11 @@ internal static class CardsPluginRemoval
 
         try
         {
-            if (keepTheirWord && Off(env.Paths) is { } record)
+            if (keepTheirWord && Kept(env.Paths, theirWord) is { } record)
             {
                 CardsPluginFolder.RemoveAllButRecord(plan.Folder);
-                (record with { Registered = false, TakenOver = null }).Write(env.Paths);
-                done.Add($"Removed the files of Claude Code's plugin jason from {plan.Folder}, keeping its record that you took the plugin off, so no later update registers it again.");
+                (record with { State = CardsPluginStates.Off, Registered = false, TakenOver = null, Unconfirmed = false }).Write(env.Paths);
+                done.Add($"Removed the files of Claude Code's plugin jason from {plan.Folder}, keeping its record that the plugin was taken off or turned off in Claude Code, so no later update registers it again.");
                 return true;
             }
 
@@ -101,12 +103,15 @@ internal static class CardsPluginRemoval
         return true;
     }
 
-    /// <summary>The record where it holds the person's word that the plugin is off; null otherwise or where it cannot be read.</summary>
-    private static CardsPluginRecord? Off(JasonPaths paths)
+    /// <summary>
+    /// The record a rollback keeps: where it holds the word that the plugin is off, or where the program has just shown it
+    /// (<paramref name="theirWord"/>); null otherwise, or where it cannot be read.
+    /// </summary>
+    private static CardsPluginRecord? Kept(JasonPaths paths, bool theirWord)
     {
         try
         {
-            return CardsPluginRecord.Read(paths) is { Off: true } record ? record : null;
+            return CardsPluginRecord.Read(paths) is { } record && (record.Off || theirWord) ? record : null;
         }
         catch (CardsPluginRecordUnreadable)
         {
@@ -115,10 +120,12 @@ internal static class CardsPluginRemoval
     }
 
     /// <summary>
-    /// Whatever Claude Code lists of the plugin and its marketplace taken off where it is this installation's; false where
-    /// one of this installation's still stands, so the folder it reads from must stay.
+    /// Whatever Claude Code lists of the plugin and its marketplace taken off where it is this installation's. Taken is false
+    /// where one of this installation's still stands, so the folder it reads from must stay; TheirWord is whether the program
+    /// showed the plugin off by the person's hand: this installation's registration gone from the list where the record said
+    /// it stood, or listed turned off.
     /// </summary>
-    private static async Task<bool> TakeOffAsync(CliEnvironment env, CardsPluginPlan plan, List<string> done, List<string> kept, List<string> problems, CancellationToken cancellationToken)
+    private static async Task<(bool Taken, bool TheirWord)> TakeOffAsync(CliEnvironment env, CardsPluginPlan plan, List<string> done, List<string> kept, List<string> problems, CancellationToken cancellationToken)
     {
         var byHand = $"{CardsPluginDelivery.TakeOffByHand} take it off";
 
@@ -132,7 +139,7 @@ internal static class CardsPluginRemoval
                 kept.Add($"The registration of Claude Code's plugin jason was left: this environment runs no program of Claude Code's. {byHand}.");
             }
 
-            return true;
+            return (true, false);
         }
 
         var (found, notFound) = program.Find(env.SearchPath);
@@ -143,7 +150,7 @@ internal static class CardsPluginRemoval
                 kept.Add($"The registration of Claude Code's plugin jason was left: {notFound} {byHand}.");
             }
 
-            return true;
+            return (true, false);
         }
 
         var lines = new CardsPluginDelivery.Lines(program, found, env.Error, cancellationToken);
@@ -151,21 +158,36 @@ internal static class CardsPluginRemoval
         if (listing.Refusal is { } unlisted)
         {
             problems.Add($"The registration of Claude Code's plugin jason could not be read, so it was not taken off: {unlisted} {byHand}.");
-            return false;
+            return (false, false);
+        }
+
+        // The marketplace list decides whether a marketplace is this installation's to remove; read first where the plugin is
+        // listed with no folder Claude Code could read, since its marketplace naming this folder makes the registration this
+        // installation's, and after the plugin otherwise.
+        (bool Read, string? Folder, string? Why)? marketplaceListed = null;
+        if (listing.Jason is { Folder: null })
+        {
+            marketplaceListed = await lines.MarketplaceAsync().ConfigureAwait(false);
         }
 
         var ours = CardsPluginFolder.PluginOf(plan.Folder);
         var tookOurs = false;
+        var theirWord = false;
         switch (listing.Jason)
         {
             case { Folder: { } from } when CardsPluginDelivery.Same(from, ours):
+            case { Folder: null } when marketplaceListed is (true, { } named, _) && CardsPluginDelivery.Same(named, plan.Folder):
+                var listed = listing.Jason!;
+                theirWord = !listed.Enabled;
                 if (await lines.RunAsync(CardsPluginDelivery.UninstallLine).ConfigureAwait(false) is { } refused)
                 {
                     problems.Add($"Claude Code's plugin jason was not taken off: {refused} {byHand}.");
-                    return false;
+                    return (false, false);
                 }
 
-                done.Add("Took Claude Code's plugin jason off through Claude Code's own program.");
+                done.Add(listed.Folder is null
+                    ? "Took Claude Code's plugin jason off through Claude Code's own program: Claude Code could not read its folder, and its marketplace names this installation's."
+                    : "Took Claude Code's plugin jason off through Claude Code's own program.");
                 tookOurs = true;
                 break;
 
@@ -176,21 +198,27 @@ internal static class CardsPluginRemoval
             case { }:
                 kept.Add($"Kept the registration of Claude Code's plugin jason whose folder Claude Code could not read: it is not known to be this installation's. {byHand} where it is.");
                 break;
+
+            case null:
+                // Gone from the list where the record said this installation's stood: taken off by hand, and a rollback keeps that word.
+                theirWord = plan.Registered == true;
+                break;
         }
 
         // The marketplace goes only where the program shows it names this installation's folder.
-        var (read, marketplace, why) = await lines.MarketplaceAsync().ConfigureAwait(false);
+        var (read, marketplace, why) = marketplaceListed ?? await lines.MarketplaceAsync().ConfigureAwait(false);
+        var marketplaceIsOurs = read && marketplace is not null && CardsPluginDelivery.Same(marketplace, plan.Folder);
         var removeByHand = CardsPluginDelivery.Shown([.. CardsPluginDelivery.RemoveLine.SkipLast(1)]);
         if (!read)
         {
             kept.Add($"The marketplace {CardsPluginFolder.Marketplace} was left: {why} '{removeByHand}' takes it off where it names {plan.Folder}.");
         }
-        else if (marketplace is not null && CardsPluginDelivery.Same(marketplace, plan.Folder))
+        else if (marketplaceIsOurs)
         {
             if (await lines.RunAsync(CardsPluginDelivery.RemoveLine).ConfigureAwait(false) is { } unremoved)
             {
                 problems.Add($"The marketplace {CardsPluginFolder.Marketplace}, which names {plan.Folder}, was not taken off: {unremoved} '{removeByHand}' takes it off.");
-                return false;
+                return (false, theirWord);
             }
 
             done.Add($"Took the marketplace {CardsPluginFolder.Marketplace} off through Claude Code's own program.");
@@ -205,6 +233,6 @@ internal static class CardsPluginRemoval
             kept.Add($"This installation had registered Claude Code's plugin jason in the place of another installation's registration, which named {whose}; nothing was registered for that one here: 'jason skills install' run from that installation registers it again.");
         }
 
-        return true;
+        return (true, theirWord);
     }
 }

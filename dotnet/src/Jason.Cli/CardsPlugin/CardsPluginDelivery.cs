@@ -198,26 +198,28 @@ internal static class CardsPluginDelivery
         var version = CardsPluginFolder.VersionOf(SkillsSource.BuildVersion(env));
 
         CardsPluginRecord? record;
+        var replaced = false;
         try
         {
             record = CardsPluginRecord.Read(env.Paths);
         }
         catch (CardsPluginRecordUnreadable unreadable) when (act == CardsPluginAct.Typed)
         {
-            // The typed act reads the program for itself and writes a new record: an unreadable one never stands in its way.
+            // The typed act reads the program for itself and writes a new record: an unreadable one never stands in its way. What
+            // the lost record said is not known, so the new one starts with the word that a registration may have been made.
             said.WriteLine($"{unreadable.Message} A new one is written from what Claude Code's program lists.");
             record = null;
+            replaced = true;
         }
         catch (CardsPluginRecordUnreadable unreadable)
         {
             return new CardsPluginOutcome(CardsPluginStates.Refused, $"Claude Code's plugin jason was not registered: {unreadable.Message} Run: {Repair}.", Refused: true);
         }
 
-        // One the person took off stays off for every act but the one they type: said without a program run.
-        if (act != CardsPluginAct.Typed && record is { Off: true })
-        {
-            return new CardsPluginOutcome(CardsPluginStates.Off, record.Registered ? TurnedOff : NoLongerListed);
-        }
+        // Off stands for every act but the one the person types, unless the program shows this installation's registration
+        // turned on again: then it is carried as any registered one. It is read again by one line, the list.
+        var offRecorded = act != CardsPluginAct.Typed && record is { Off: true };
+        var offLine = record is { Registered: true } ? TurnedOff : NoLongerListed;
 
         string? named = executable;
         if (named is null)
@@ -249,8 +251,13 @@ internal static class CardsPluginDelivery
         if (dryRun)
         {
             said.WriteLine($"Would run: {Shown(ListLine)}");
+            if (offRecorded)
+            {
+                said.WriteLine($"Recorded as off: nothing more would run unless that list shows this installation's registration turned on again, which is then carried as below.");
+            }
+
             said.WriteLine($"Would run, where none stands: {Shown(AddLine(folder))}, then {Shown(InstallLine)}, then {Shown(ListLine)} to read it back");
-            said.WriteLine($"Would run, where another installation's stands: {Shown(UninstallLine)}, then {Shown(AddLine(folder))}, then {Shown(InstallLine)}, then {Shown(ListLine)}");
+            said.WriteLine($"Would run, where another installation's stands: {Shown(AddLine(folder))}, then {Shown(UpdateLine)}, then {Shown(ListLine)}");
             said.WriteLine($"Would run, where this installation's stands turned off or at another version: {Shown(EnableLine)} or {Shown(UpdateLine)}, then {Shown(ListLine)}");
             return new CardsPluginOutcome(string.Empty, "Nothing was written or run.");
         }
@@ -258,97 +265,81 @@ internal static class CardsPluginDelivery
         if (env.ClaudeCode is not { } program)
         {
             // Never the machine's own program found for itself: this environment names none, so nothing is registered.
-            return new CardsPluginOutcome(CardsPluginStates.NotFound, "This environment runs no program of Claude Code's, so Claude Code's plugin jason was not registered.");
-        }
-
-        CardsPluginFolder.Write(folder, named, dataDirectory, version);
-
-        // Whose registration this one took the place of is kept while this installation's own stands.
-        var standing = record is { Registered: true } ? record.TakenOver : null;
-        var keep = new Keeping(env, named, dataDirectory, version, record?.EverRegistered ?? false);
-        var (claude, notFound) = program.Find(searchPath ?? env.SearchPath);
-        if (claude is null)
-        {
-            // Not found lowers nothing: a registration this installation made before still stands as far as anything here knows.
-            keep.Write(CardsPluginStates.NotFound, record?.Registered ?? false, standing);
-            return new CardsPluginOutcome(CardsPluginStates.NotFound, $"{notFound} Claude Code's plugin jason was not registered; its folder is {folder}. Run '{Repair}' once Claude Code is installed.");
-        }
-
-        var lines = new Lines(program, claude, said, cancellationToken);
-        var listed = await lines.ListAsync().ConfigureAwait(false);
-        if (listed.Refusal is { } unlisted)
-        {
-            return keep.Refuse(unlisted, record?.Registered ?? false, standing);
+            return offRecorded
+                ? new CardsPluginOutcome(CardsPluginStates.Off, offLine)
+                : new CardsPluginOutcome(CardsPluginStates.NotFound, "This environment runs no program of Claude Code's, so Claude Code's plugin jason was not registered.");
         }
 
         var ours = CardsPluginFolder.PluginOf(folder);
+        var keep = new Keeping(env, named, dataDirectory, version, replaced || (record?.EverRegistered ?? false));
+        var (claude, notFound) = program.Find(searchPath ?? env.SearchPath);
+        if (claude is null)
+        {
+            if (offRecorded)
+            {
+                return new CardsPluginOutcome(CardsPluginStates.Off, offLine);
+            }
+
+            // Not found lowers nothing: a registration this installation made before still stands as far as anything here knows.
+            CardsPluginFolder.Write(folder, named, dataDirectory, version);
+            keep.Write(CardsPluginStates.NotFound, record?.Registered ?? false, Standing(record), Unconfirmed(record, act));
+            return new CardsPluginOutcome(CardsPluginStates.NotFound, $"{notFound} Claude Code's plugin jason was not registered; its folder is {folder}. Run '{Repair}' once Claude Code is installed.");
+        }
+
+        // A registering line handed to the program raises the word that a registration may have been made, before any verdict,
+        // and writes it at once: a run stopped between the line and its outcome still leaves the word in the record.
+        var lines = new Lines(program, claude, said, cancellationToken, handed: () => keep.Handed(record));
+        if (offRecorded)
+        {
+            var seen = await lines.ListAsync().ConfigureAwait(false);
+            if (seen is not { Refusal: null, Jason: { Folder: { } on, Enabled: true } } || !Same(on, ours))
+            {
+                return new CardsPluginOutcome(CardsPluginStates.Off, offLine);
+            }
+
+            said.WriteLine("Claude Code lists this installation's registration turned on again, so it is carried as any registered one.");
+            CardsPluginFolder.Write(folder, named, dataDirectory, version);
+            return await CarryAsync(seen.Jason).ConfigureAwait(false);
+        }
+
+        CardsPluginFolder.Write(folder, named, dataDirectory, version);
+        var listed = await lines.ListAsync().ConfigureAwait(false);
+        if (listed.Refusal is { } unlisted)
+        {
+            return keep.Refuse(unlisted, record?.Registered ?? false, Standing(record), Unconfirmed(record, act));
+        }
+
         switch (listed.Jason)
         {
             case { Folder: { } from } jason when Same(from, ours):
-            {
-                // This installation's: seen, so registered stays raised whatever comes of the lines below.
-                var ran = false;
-                if (!jason.Enabled)
-                {
-                    if (act != CardsPluginAct.Typed)
-                    {
-                        keep.Write(CardsPluginStates.Off, registered: true, standing);
-                        return new CardsPluginOutcome(CardsPluginStates.Off, TurnedOff);
-                    }
-
-                    if (await lines.RunAsync(EnableLine).ConfigureAwait(false) is { } unenabled)
-                    {
-                        return keep.Refuse(unenabled, registered: true, standing);
-                    }
-
-                    ran = true;
-                }
-
-                if (!string.Equals(jason.Version, version, StringComparison.Ordinal))
-                {
-                    if (await lines.RunAsync(UpdateLine).ConfigureAwait(false) is { } unupdated)
-                    {
-                        return keep.Refuse(unupdated, registered: true, standing);
-                    }
-
-                    ran = true;
-                }
-
-                if (!ran)
-                {
-                    keep.Write(CardsPluginStates.Already, registered: true, standing);
-                    return new CardsPluginOutcome(CardsPluginStates.Already, $"Claude Code's plugin jason {version} is registered already, naming this installation.");
-                }
-
-                if (await lines.ReadBackAsync(ours, version).ConfigureAwait(false) is { } unread)
-                {
-                    return keep.Refuse(unread, registered: true, standing);
-                }
-
-                keep.Write(CardsPluginStates.Registered, registered: true, standing);
-                return new CardsPluginOutcome(
-                    CardsPluginStates.Registered,
-                    jason.Enabled
-                        ? $"Claude Code's plugin jason was updated from {jason.Version ?? "an unnamed version"} to {version}; a session started from now on loads it."
-                        : $"Claude Code's plugin jason {version} was turned on again in Claude Code.");
-            }
+                return await CarryAsync(jason).ConfigureAwait(false);
 
             case { } other:
             {
                 // Another installation's, or one whose folder Claude Code could not read, which is never taken for this
-                // installation's: one an account, so this one takes its place, and says whose it was. Its marketplace is
-                // pointed at this folder by the add, as the program does; no marketplace of another's is removed.
+                // installation's. One the person turned off is left off by every act but the one they type.
+                if (!other.Enabled && act != CardsPluginAct.Typed)
+                {
+                    return new CardsPluginOutcome(CardsPluginStates.Off, $"Claude Code's plugin jason is registered for another installation and turned off in Claude Code, and is left as it is: '{Repair}' registers this installation's in its place.");
+                }
+
+                // One an account, so this one takes its place, and says whose it was. The add points the marketplace at this
+                // folder and the installed plugin with it, and the update brings it to this build's version, as Claude Code's
+                // program was seen to do: nothing is taken off first, so a take-over that fails leaves what stood.
                 var whose = other.Folder is { } otherFolder
                     ? CardsPluginFolder.InstallationNamedIn(otherFolder)
                     : new CardsPluginTakenOver(null, null, await lines.MarketplaceFolderAsync().ConfigureAwait(false));
-                if (await lines.RunAsync(UninstallLine).ConfigureAwait(false) is { } untaken)
+                var takeOver = await lines.RunAsync(AddLine(folder)).ConfigureAwait(false)
+                    ?? await lines.RunAsync(UpdateLine).ConfigureAwait(false)
+                    ?? (other.Enabled ? null : await lines.RunAsync(EnableLine).ConfigureAwait(false));
+                if (takeOver is { } untaken)
                 {
                     return keep.Refuse(untaken, registered: false, null);
                 }
 
-                if ((await lines.RegisterAsync(folder).ConfigureAwait(false) ?? await lines.ReadBackAsync(ours, version).ConfigureAwait(false)) is { } unregistered)
+                if (await lines.ReadBackAsync(ours, version).ConfigureAwait(false) is { } unread)
                 {
-                    return keep.Refuse(unregistered, registered: false, null);
+                    return keep.Refuse(unread, registered: false, null, unconfirmed: true);
                 }
 
                 keep.Write(CardsPluginStates.TakenOver, registered: true, whose);
@@ -357,39 +348,126 @@ internal static class CardsPluginDelivery
 
             default:
             {
-                if (record is { Registered: true } && act != CardsPluginAct.Typed)
+                if (record is { Registered: true } or { Unconfirmed: true } && act != CardsPluginAct.Typed)
                 {
-                    // What this installation registered is gone from the list: never overruled, and never said to be the person's.
+                    // What this installation registered, or may have, is gone from the list: never overruled, and never said
+                    // to be the person's.
                     keep.Write(CardsPluginStates.Off, registered: false, null);
                     return new CardsPluginOutcome(CardsPluginStates.Off, NoLongerListed);
                 }
 
                 // A marketplace of the name left standing is pointed at this folder by the add itself, as the program does.
-                if ((await lines.RegisterAsync(folder).ConfigureAwait(false) ?? await lines.ReadBackAsync(ours, version).ConfigureAwait(false)) is { } refused)
+                if (await lines.RegisterAsync(folder).ConfigureAwait(false) is { } refused)
                 {
                     return keep.Refuse(refused, registered: false, null);
+                }
+
+                if (await lines.ReadBackAsync(ours, version).ConfigureAwait(false) is { } unread)
+                {
+                    return keep.Refuse(unread, registered: false, null, unconfirmed: true);
                 }
 
                 keep.Write(CardsPluginStates.Registered, registered: true, null);
                 return new CardsPluginOutcome(CardsPluginStates.Registered, $"Claude Code's plugin jason {version} was registered for this account; a session started from now on loads it.");
             }
         }
+
+        // This installation's registration, seen: registered stays raised whatever comes of the lines below.
+        async Task<CardsPluginOutcome> CarryAsync(Listed jason)
+        {
+            var standing = Standing(record);
+            var ran = false;
+            if (!jason.Enabled)
+            {
+                if (act != CardsPluginAct.Typed)
+                {
+                    keep.Write(CardsPluginStates.Off, registered: true, standing);
+                    return new CardsPluginOutcome(CardsPluginStates.Off, TurnedOff);
+                }
+
+                if (await lines.RunAsync(EnableLine).ConfigureAwait(false) is { } unenabled)
+                {
+                    return keep.Refuse(unenabled, registered: true, standing);
+                }
+
+                ran = true;
+            }
+
+            if (!string.Equals(jason.Version, version, StringComparison.Ordinal))
+            {
+                if (await lines.RunAsync(UpdateLine).ConfigureAwait(false) is { } unupdated)
+                {
+                    return keep.Refuse(unupdated, registered: true, standing);
+                }
+
+                ran = true;
+            }
+
+            if (!ran)
+            {
+                keep.Write(CardsPluginStates.Already, registered: true, standing);
+                return new CardsPluginOutcome(CardsPluginStates.Already, $"Claude Code's plugin jason {version} is registered already, naming this installation.");
+            }
+
+            if (await lines.ReadBackAsync(ours, version).ConfigureAwait(false) is { } unread)
+            {
+                return keep.Refuse(unread, registered: true, standing);
+            }
+
+            keep.Write(CardsPluginStates.Registered, registered: true, standing);
+            return new CardsPluginOutcome(
+                CardsPluginStates.Registered,
+                jason.Enabled
+                    ? $"Claude Code's plugin jason was updated from {jason.Version ?? "an unnamed version"} to {version}; a session started from now on loads it."
+                    : $"Claude Code's plugin jason {version} was turned on again in Claude Code.");
+        }
     }
+
+    /// <summary>Whose registration this one took the place of, kept while this installation's own stands.</summary>
+    private static CardsPluginTakenOver? Standing(CardsPluginRecord? record) => record is { Registered: true } ? record.TakenOver : null;
+
+    /// <summary>
+    /// The word that the last lines answered ok with nothing read back, kept through a run that could not ask the program; the
+    /// typed act is the person's word to register, and drops it, so the next update finishes what that act could not.
+    /// </summary>
+    private static bool Unconfirmed(CardsPluginRecord? record, CardsPluginAct act) => act != CardsPluginAct.Typed && (record?.Unconfirmed ?? false);
 
     /// <summary>Whether two folders are one, as this system compares paths.</summary>
     internal static bool Same(string folder, string other) =>
         HarnessLocators.SamePath.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(other)));
 
-    /// <summary>What a placement writes into the record: the last outcome, and whether this installation's registration stands.</summary>
+    /// <summary>
+    /// What a placement writes into the record: the last outcome, whether this installation's registration stands, whether
+    /// one was ever made or may have been (<see cref="Ever"/>, raised as soon as a registering line is handed over), and
+    /// whether the last lines answered ok with nothing read back.
+    /// </summary>
     private sealed class Keeping(CliEnvironment env, string executable, string dataDirectory, string version, bool ever)
     {
-        public void Write(string state, bool registered, CardsPluginTakenOver? takenOver) =>
-            new CardsPluginRecord(CardsPluginRecord.CurrentVersion, state, registered, ever || registered, executable, dataDirectory, version, (env.Clock ?? TimeProvider.System).GetUtcNow(), registered ? takenOver : null)
+        public bool Ever { get; private set; } = ever;
+
+        /// <summary>
+        /// A registering line is being handed to the program: the word is raised, and where it was not raised yet the record is
+        /// written with it at once, keeping what it said otherwise (a refusal where there was none), so a run that stops before
+        /// its outcome is written still leaves it.
+        /// </summary>
+        public void Handed(CardsPluginRecord? record)
+        {
+            if (Ever)
+            {
+                return;
+            }
+
+            Ever = true;
+            Write(record?.State ?? CardsPluginStates.Refused, record?.Registered ?? false, Standing(record), record?.Unconfirmed ?? false);
+        }
+
+        public void Write(string state, bool registered, CardsPluginTakenOver? takenOver, bool unconfirmed = false) =>
+            new CardsPluginRecord(CardsPluginRecord.CurrentVersion, state, registered, Ever || registered, executable, dataDirectory, version, (env.Clock ?? TimeProvider.System).GetUtcNow(), registered ? takenOver : null, unconfirmed)
                 .Write(env.Paths);
 
-        public CardsPluginOutcome Refuse(string why, bool registered, CardsPluginTakenOver? takenOver)
+        public CardsPluginOutcome Refuse(string why, bool registered, CardsPluginTakenOver? takenOver, bool unconfirmed = false)
         {
-            Write(CardsPluginStates.Refused, registered, takenOver);
+            Write(CardsPluginStates.Refused, registered, takenOver, unconfirmed);
             return new CardsPluginOutcome(CardsPluginStates.Refused, $"Claude Code's plugin jason was not registered: {why} Run: {Repair}.", Refused: true);
         }
     }
@@ -404,7 +482,8 @@ internal static class CardsPluginDelivery
     internal sealed record Listed(bool Enabled, string? Folder, string? Version);
 
     /// <summary>The program's lines, each printed in full before it runs and judged by its exit and its one JSON line.</summary>
-    internal sealed class Lines(IClaudeCodeProgram program, ClaudeCodeFound found, TextWriter said, CancellationToken cancellationToken)
+    /// <param name="handed">Told as each registering line (add, install, enable, update) is handed to the program.</param>
+    internal sealed class Lines(IClaudeCodeProgram program, ClaudeCodeFound found, TextWriter said, CancellationToken cancellationToken, Action? handed = null)
     {
         private bool _named;
 
@@ -477,6 +556,11 @@ internal static class CardsPluginDelivery
         /// <summary>One line run; null where it succeeded, else why not.</summary>
         public async Task<string?> RunAsync(IReadOnlyList<string> line)
         {
+            if (Registering(line))
+            {
+                handed?.Invoke();
+            }
+
             var (result, refusal) = await StartAsync(line).ConfigureAwait(false);
             if (refusal is not null)
             {
@@ -511,6 +595,10 @@ internal static class CardsPluginDelivery
             };
         }
 
+        /// <summary>Whether a line may make a registration: a marketplace's add, a plugin's install, enable or update.</summary>
+        private static bool Registering(IReadOnlyList<string> line) =>
+            line is ["plugin", "install" or "enable" or "update", ..] or ["plugin", "marketplace", "add", ..];
+
         private static string Detail(ProgramResult result)
         {
             var text = Member(result.StandardOutput, "message") ?? result.StandardError.Trim();
@@ -543,9 +631,10 @@ internal static class CardsPluginDelivery
     }
 
     /// <summary>
-    /// What <c>claude plugin list --json</c> printed, held to the shape the real program prints: one JSON array, every
-    /// element an object with a string <c>id</c>, a string <c>scope</c> and a boolean <c>enabled</c>. Anything else is no
-    /// list, never an empty one. The plugin is the element whose id is this one's at user scope.
+    /// What <c>claude plugin list --json</c> printed, held to the shape the real program prints: one JSON array, and this
+    /// plugin's own element, any object whose <c>id</c> is this one's, an object with a string <c>scope</c> and a boolean
+    /// <c>enabled</c>. Anything else is no list, never an empty one. An element of another plugin is passed over in whatever
+    /// shape it comes: an account holds plugins of kinds no reading of the program saw. The plugin is its element at user scope.
     /// </summary>
     internal static ListedPlugins? ParseList(string output)
     {
@@ -559,13 +648,18 @@ internal static class CardsPluginDelivery
             return null;
         }
 
-        if (root is not JsonArray plugins || plugins.Any(plugin => plugin is not JsonObject { } entry || Text(entry, "id") is null || Text(entry, "scope") is null || entry["enabled"] is not JsonValue enabled || !enabled.TryGetValue<bool>(out _)))
+        if (root is not JsonArray plugins)
         {
             return null;
         }
 
-        var jason = plugins.OfType<JsonObject>()
-            .FirstOrDefault(plugin => string.Equals(Text(plugin, "id"), CardsPluginFolder.PluginId, StringComparison.Ordinal) && string.Equals(Text(plugin, "scope"), "user", StringComparison.Ordinal));
+        var own = plugins.OfType<JsonObject>().Where(plugin => string.Equals(Text(plugin, "id"), CardsPluginFolder.PluginId, StringComparison.Ordinal)).ToList();
+        if (own.Any(entry => Text(entry, "scope") is null || entry["enabled"] is not JsonValue enabled || !enabled.TryGetValue<bool>(out _)))
+        {
+            return null;
+        }
+
+        var jason = own.FirstOrDefault(plugin => string.Equals(Text(plugin, "scope"), "user", StringComparison.Ordinal));
         return new ListedPlugins(jason is null ? null : new Listed(jason["enabled"]!.GetValue<bool>(), Text(jason, "readFromFolder"), Text(jason, "version")));
     }
 

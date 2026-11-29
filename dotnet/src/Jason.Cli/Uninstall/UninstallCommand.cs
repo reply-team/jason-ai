@@ -66,7 +66,9 @@ public static class UninstallCommand
              lists, whatever Jason's record says, and the registration is taken off (claude plugin uninstall
              jason@jason-cards -s user) only where it reads from this installation's folder, the marketplace
              (claude plugin marketplace remove jason-cards) only where the program shows it names that
-             folder, then the folder in the data directory, the data kept or not. Where this installation
+             folder, a registration Claude Code lists with no folder it could read being this
+             installation's where that marketplace does, then the folder in the data directory, the data
+             kept or not. Where this installation
              had taken the registration over from another, the line says whose it was and what registers
              that one again. Where the claude program is not found the folder goes, and the registration is
              named, with the two lines that take it off, and left, unless this installation's record shows

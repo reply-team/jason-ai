@@ -75,9 +75,11 @@ public static class ClaudeCodePrograms
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(arguments);
 
-        // Its input redirected and closed at once: a set-up the Windows installer runs silently must never wait on a question
-        // of another program's, and a closed input answers every question with its end.
-        var startInfo = ChildProcess.StartInfo(program.Program, ChildKind.SystemToolWithInput);
+        // Its three streams UTF-8: the program prints a path as UTF-8 bytes, a letter outside ASCII unescaped, and a folder
+        // read in the console's code page would never be this installation's. Its input closed at once: a set-up the Windows
+        // installer runs silently must never wait on a question of another program's, and a closed input answers every
+        // question with its end.
+        var startInfo = ChildProcess.StartInfo(program.Program, ChildKind.SpeaksToJason);
         foreach (var argument in program.Launch.Concat(arguments))
         {
             startInfo.ArgumentList.Add(argument);

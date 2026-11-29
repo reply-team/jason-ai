@@ -55,9 +55,9 @@ public static class SkillsCommands
                           claude plugin list --json again, which must then name this installation's folder
                         and, where one applies, claude plugin enable jason@jason-cards --json or claude plugin
                         update jason@jason-cards -s user --json for this installation's registration turned off
-                        or at another version, claude plugin uninstall jason@jason-cards -s user --json for
-                        another installation's, and claude plugin marketplace list --json to name one whose
-                        folder Claude Code could not read.
+                        or at another version, the add then claude plugin update jason@jason-cards -s user
+                        --json in another installation's place, and claude plugin marketplace list --json to name
+                        one whose folder Claude Code could not read. No deployment runs claude plugin uninstall.
                         Jason edits no file of Claude Code's: what these write, and where, is Claude Code's. An
                         answer not in the shape Claude Code's program answers in is a refusal.
         Where:          only with the runtime pack into Claude Code's own root, as detection finds it. Not with
@@ -65,13 +65,17 @@ public static class SkillsCommands
                         the business pack.
         Not found:      where the claude program is not found nothing is registered, the line says so, and the
                         skills are deployed all the same. A line that fails is a problem and exits 1, with the
-                        skills deployed.
+                        skills deployed. Typing this verb is your word to register: where it could not finish (no
+                        claude program, or a refusal), the next update or set-up finishes it.
         In a run:       in a chat turn (JASON_CHAT_TURN) or a launched run (JASON_ATTEMPT_ID) nothing is registered
                         or taken off, and the line says so; the skills are deployed as ever.
         One an account: Claude Code holds one registration of it for this account. One Claude Code lists reading
                         from another folder, or from none it could read, is another installation's: this one takes
-                        its place, and the line names whose it was. A marketplace jason-cards left standing is
-                        pointed at this folder by the add, as Claude Code's program does with a second add.
+                        its place, and the line names whose it was. The add points the marketplace jason-cards and
+                        the plugin installed from it at this folder, as Claude Code's program does with a second
+                        add, and the update brings it to this version; nothing is taken off first, so a take-over
+                        that fails leaves what stood. Another installation's turned off is left as it is by every
+                        act but this one.
         Never touched:  any other plugin, marketplace, server, hook or setting of Claude Code's.
         """;
 
@@ -101,7 +105,7 @@ public static class SkillsCommands
         {
             Description = "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another."
                 + Environment.NewLine + Environment.NewLine
-                + "Claude Code's plugin is written and registered again only where this installation's own record says a deployment placed it, or once where this update redeploys the runtime skills into Claude Code's root for this installation: the account's own installation (its data directory ~/.jason), whose own role skills the same deployment carries. One Claude Code no longer lists, or lists turned off, since this installation registered it stays off: `jason skills install` registers it again.",
+                + "Claude Code's plugin is written and registered again where this installation's own record says a deployment placed it. Where no record of it is here, an update places the plugin for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update. One Claude Code no longer lists, or lists turned off, since this installation registered it stays off until Claude Code lists it turned on again, or `jason skills install` registers it; another installation's turned off is left as it is.",
         };
 
         var root = new Option<string?>("--root") { Description = "Update this directory as a harness root, instead of detection. Claude Code's plugin is not carried then: its registration is the account's, and a directory named here is not." };

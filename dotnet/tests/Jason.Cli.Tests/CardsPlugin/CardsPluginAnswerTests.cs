@@ -136,7 +136,7 @@ public class CardsPluginAnswerTests
 
         Assert.Equal(ExitCodes.Success, await CliApp.RunAsync(["skills", "install", "--source", CardsPluginSkillsTests.Source(dir)], env, Ct));
 
-        Assert.Equal(5, claude.PrintedBefore.Count);
+        Assert.Equal(4, claude.PrintedBefore.Count);
         Assert.All(claude.PrintedBefore, Assert.True);
     }
 

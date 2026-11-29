@@ -2545,6 +2545,8 @@ internal static partial class StatusChecks
                 return new StatusCheck(Name, false, CheckState.Absent, "Claude Code's program was not found at the last deployment, so Claude Code's plugin jason is not registered.", Repair.ClaudeCodePlugin);
             case { State: CardsPlugin.CardsPluginStates.NotFound }:
                 return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's program was not found at the last deployment, so the registration this installation made before it, naming {record.Executable}, was not brought to this build.", Repair.ClaudeCodePlugin);
+            case { State: CardsPlugin.CardsPluginStates.Refused, Registered: false, Unconfirmed: true }:
+                return new StatusCheck(Name, false, CheckState.Failed, "Claude Code's program answered every line of the last registration of Claude Code's plugin jason, and its list did not show the registration after them: whether it stands is not known.", Repair.ClaudeCodePlugin);
             case { State: CardsPlugin.CardsPluginStates.Refused, Registered: true }:
                 return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's program refused the last deployment of Claude Code's plugin jason; the registration this installation made before it stands as it was, naming {record.Executable}.", Repair.ClaudeCodePlugin);
             case { State: CardsPlugin.CardsPluginStates.Refused }:

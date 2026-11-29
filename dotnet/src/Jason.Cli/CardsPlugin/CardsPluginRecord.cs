@@ -31,6 +31,11 @@ namespace Jason.Cli.CardsPlugin;
 /// <param name="TakenOver">
 /// The registration of another installation this one took the place of, while this installation's stands; else null.
 /// </param>
+/// <param name="Unconfirmed">
+/// Whether the last deployment handed its registering lines to the program, every one answered ok, and the list read
+/// after them did not show the registration: Claude Code may hold it, so a later list that shows none is read as a
+/// take-off, never as a registration still to make.
+/// </param>
 internal sealed record CardsPluginRecord(
     int Version,
     string State,
@@ -40,7 +45,8 @@ internal sealed record CardsPluginRecord(
     string DataDir,
     string PluginVersion,
     DateTimeOffset At,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CardsPluginTakenOver? TakenOver = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CardsPluginTakenOver? TakenOver = null,
+    bool Unconfirmed = false)
 {
     public const int CurrentVersion = 2;
 
@@ -87,7 +93,7 @@ internal sealed record CardsPluginRecord(
         // The first record, which a build of this release's branch wrote before the two facts were kept apart, said the
         // registration in its one word.
         var registered = stored.Registered ?? stored.State is CardsPluginStates.Registered or CardsPluginStates.Already or CardsPluginStates.TakenOver;
-        return new CardsPluginRecord(CurrentVersion, stored.State, registered, stored.EverRegistered ?? registered, stored.Executable, stored.DataDir, stored.PluginVersion ?? string.Empty, stored.At, stored.TakenOver);
+        return new CardsPluginRecord(CurrentVersion, stored.State, registered, stored.EverRegistered ?? registered, stored.Executable, stored.DataDir, stored.PluginVersion ?? string.Empty, stored.At, stored.TakenOver, stored.Unconfirmed ?? false);
     }
 
     public void Write(JasonPaths paths)
@@ -100,7 +106,7 @@ internal sealed record CardsPluginRecord(
     }
 
     /// <summary>The record as it is stored, every member optional, so a record of the first shape is read too.</summary>
-    private sealed record Stored(int Version, string State, bool? Registered, bool? EverRegistered, string Executable, string DataDir, string? PluginVersion, DateTimeOffset At, CardsPluginTakenOver? TakenOver);
+    private sealed record Stored(int Version, string State, bool? Registered, bool? EverRegistered, string Executable, string DataDir, string? PluginVersion, DateTimeOffset At, CardsPluginTakenOver? TakenOver, bool? Unconfirmed);
 }
 
 /// <summary>Another installation's registration, as its own <c>installation.json</c> or its marketplace named it.</summary>

@@ -147,11 +147,13 @@ These are the rules both verbs keep:
   pack. Where the `claude` program is not found nothing is registered and the skills are deployed all the same; a
   line that fails is a problem of the typed verb, with the skills deployed. Claude Code holds one registration of
   it an account, from the marketplace `jason-cards`: one Claude Code lists reading from another folder, or from none
-  it could read, is another installation's, and this one takes its place and names whose it was. `update` carries it
-  only where this installation's own record says a deployment placed it, or once where that update redeploys the
-  runtime skills into Claude Code's root for this installation (the account's own, with its own role skills in the same
-  deployment), and one Claude Code no longer lists, or lists turned off, stays off: `jason skills install` registers
-  it again. A chat turn's run and a launched run register nothing and take nothing off.
+  it could read, is another installation's, and this one takes its place and names whose it was, by the marketplace's
+  add, which points the installed plugin at this folder, and the plugin's update, never taking it off first; another
+  installation's turned off is left as it is by every act but a typed `jason skills install`. `update` carries it
+  where this installation's own record says a deployment placed it; where no record of it is here, an update places it for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update.
+  One Claude Code no longer lists, or lists turned off, stays off until Claude Code lists it turned on again, or
+  `jason skills install` registers it. A typed install that could not finish is finished by the next update. A chat
+  turn's run and a launched run register nothing and take nothing off.
 
 ### What a pack has to look like
 

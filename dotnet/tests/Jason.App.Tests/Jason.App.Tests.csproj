@@ -47,6 +47,9 @@
     <Compile Include="../Jason.Runtime.Tests/Critical.cs" Link="Critical.cs" />
     <!-- The critical tier's table and its guard: each test assembly holds its own column of the table to what it discovers. -->
     <Compile Include="../Jason.Runtime.Tests/CriticalTier.cs" Link="CriticalTier.cs" />
+    <!-- Claude Code's program taken off this assembly's search path before any test runs, and the critical row that holds it:
+         no test, and no child a test starts, can find a real claude to register Jason's plugin with. -->
+    <Compile Include="../Jason.Runtime.Tests/ClaudeOffThePath.cs" Link="ClaudeOffThePath.cs" />
     <!-- The legacy console page a row about a child's streams runs under, so the CLI's start of a runtime is held to UTF-8 on any runner. -->
     <Compile Include="../Jason.Runtime.Tests/LegacyConsolePage.cs" Link="EndToEnd/LegacyConsolePage.cs" />
   </ItemGroup>

@@ -1302,8 +1302,10 @@ public static class MachineSetup
         /// </summary>
         public async Task<string?> CardsPluginAsync(bool hadInstallation, IReadOnlyList<InstallSkillsOutcome> skills, InstallCommandOutcome? command, CancellationToken cancellationToken)
         {
+            // Claude Code's root counts only where this run's deployment into it succeeded: a refused plan, or one whose files
+            // could not all be written, put no skills there for the plugin to go with.
             var claudeCode = Jason.Contracts.Hosts.AgentHosts.Word(AgentHostKind.ClaudeCode);
-            if (!skills.Any(root => root.Hosts.Contains(claudeCode, StringComparer.Ordinal)))
+            if (!skills.Any(root => root.Hosts.Contains(claudeCode, StringComparer.Ordinal) && _deployed.Contains(root.Root)))
             {
                 return null;
             }
@@ -1385,6 +1387,9 @@ public static class MachineSetup
 
         private StagedSource? _staged;
 
+        /// <summary>The roots this run's deployment succeeded in, which alone count for Claude Code's plugin.</summary>
+        private readonly HashSet<string> _deployed = new(StringComparer.Ordinal);
+
         private async Task<StagedSource?> StageAsync(CancellationToken cancellationToken)
         {
             if (_staged is not null)
@@ -1421,6 +1426,11 @@ public static class MachineSetup
             foreach (var problem in report.Problems)
             {
                 Problems.Add($"{root}: {problem}");
+            }
+
+            if (report.Succeeded)
+            {
+                _deployed.Add(root);
             }
 
             if (report.Edited.Count > 0)

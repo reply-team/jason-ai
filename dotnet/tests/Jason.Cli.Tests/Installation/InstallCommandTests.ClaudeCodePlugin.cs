@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Jason.Cli.CardsPlugin;
 using Jason.Cli.Installation;
 using Jason.Cli.Tests.CardsPlugin;
@@ -61,6 +62,28 @@ public sealed partial class InstallCommandTests
     }
 
     /// <summary>
+    /// The set-up counts Claude Code's root only where its deployment there succeeded: a plan refused for Claude Code's root
+    /// (here a skill folder with no SKILL.md in the carried skills) puts no skills there, and the plugin is not placed with them.
+    /// </summary>
+    [Fact]
+    public async Task A_set_up_whose_deployment_into_Claude_Codes_root_was_refused_places_no_plugin()
+    {
+        PlantHosts(claude: true, codex: false);
+        PlantInstallation();
+        var claude = new StandInClaudeCode();
+        var carried = Carried();
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(carried)!, "skills", "runtime", "no-skill-file"));
+        var (env, output) = Environment(MacPlaces(), carried);
+
+        await InstallCommand.RunAsync(env with { ClaudeCode = claude }, new InstallOptions(false, false, null), Ct);
+
+        var report = Report(output);
+        Assert.Contains(report.GetProperty("problems").EnumerateArray(), said => said.GetString()!.Contains("has no SKILL.md", StringComparison.Ordinal));
+        Assert.Empty(claude.Ran);
+        Assert.Equal(JsonValueKind.Null, report.GetProperty("claude_code_plugin").ValueKind);
+    }
+
+    /// <summary>
     /// Where a new terminal does not find this jason and the only name it has is an AppImage's copy under the data directory,
     /// which the next version's start replaces, nothing is registered naming it, and the reason is said under left.
     /// </summary>
@@ -102,9 +125,10 @@ public sealed partial class InstallCommandTests
         var (third, thirdOutput) = Environment(MacPlaces(), Carried());
         await InstallCommand.RunAsync(third with { ClaudeCode = claude }, new InstallOptions(false, false, null), Ct);
 
+        // The third reads the word again by the list alone, as an update does, and leaves it off: none of this installation's is listed.
         Assert.Equal("off", Report(output).GetProperty("claude_code_plugin").GetString());
         Assert.Equal("off", Report(thirdOutput).GetProperty("claude_code_plugin").GetString());
-        Assert.Empty(claude.Ran);
+        Assert.Equal(["plugin list --json"], claude.Shown);
         Assert.Empty(claude.Plugins);
     }
 }
