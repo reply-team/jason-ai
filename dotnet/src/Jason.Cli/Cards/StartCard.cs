@@ -370,7 +370,9 @@ internal static class StartCard
         var provider = CardFacts.Text(ready["provider"]?["name"]);
         var account = Flag(ready["account"]);
         var draft = Flag(ready["draft"]) == true;
-        if (CardFacts.Text(campaign?["status"]) != "active")
+        // What is left before Go is said for two states alone, no agent yet and a draft: every other status, paused among
+        // them, is told no Go and no next step, since resuming is the person's own word.
+        if (campaign is null || CardFacts.Text(campaign["status"]) == "draft")
         {
             said.Add(string.Join("; ", new[]
             {

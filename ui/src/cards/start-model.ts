@@ -30,10 +30,15 @@ export function planRows(facts: StartFacts): [string, string][] {
 
 const named = (plugin: StartPlugin): string => pluginLabel(plugin.id, plugin.name);
 
-const isActive = (facts: StartFacts): boolean => facts.campaign?.status === 'active';
+/**
+ * Whether the card offers the first steps at all: an allowlist of two states, no agent yet and a draft. Every other
+ * status (active, paused, archived, or one the runtime adds later) gets no Before Go, no proposal and no button: resuming
+ * is the person's own word, which the card neither offers nor words.
+ */
+const isStartable = (facts: StartFacts): boolean => facts.campaign === null || facts.campaign.status === 'draft';
 
 /** Whether the card draws the proposal: plan words were passed, and the agent is not already running. */
-export const showsProposal = (facts: StartFacts): boolean => !isActive(facts) && planRows(facts).length > 0;
+export const showsProposal = (facts: StartFacts): boolean => isStartable(facts) && planRows(facts).length > 0;
 
 /** One fact of what is left before Go: done or not, and its words. */
 export interface ReadyFact {
@@ -46,7 +51,7 @@ export interface ReadyFact {
  * an account can send, the draft is on record. None for an agent already running.
  */
 export function readyFacts(facts: StartFacts): ReadyFact[] {
-    if (isActive(facts)) return [];
+    if (!isStartable(facts)) return [];
     const { provider, providerName, account, draft } = facts.ready;
     return [
         provider
@@ -74,7 +79,7 @@ export interface Go {
  * has neither.
  */
 export function goOf(facts: StartFacts): Go {
-    if (isActive(facts)) return { sentence: null, missing: null };
+    if (!isStartable(facts)) return { sentence: null, missing: null };
     if (facts.campaign === null)
         return { sentence: planRows(facts).length > 0 ? 'Go: create this agent as proposed.' : null, missing: null };
     const { provider, account } = facts.ready;
@@ -106,7 +111,7 @@ export interface SendingView {
 export function sendingView(facts: StartFacts): SendingView {
     const whose = facts.campaign === null ? whoseWords.setup : whoseWords.agent;
     const said = new Set<string>();
-    if (!isActive(facts) && facts.ready.provider && facts.ready.providerName !== null) {
+    if (isStartable(facts) && facts.ready.provider && facts.ready.providerName !== null) {
         const first = facts.sending.find(
             (each) => each.plugin !== null && (each.plugin.name ?? each.plugin.id) === facts.ready.providerName,
         );

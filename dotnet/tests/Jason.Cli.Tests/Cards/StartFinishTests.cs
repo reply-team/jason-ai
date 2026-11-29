@@ -153,6 +153,23 @@ public sealed class StartFinishTests
         Assert.DoesNotContain("How messages go", summary, StringComparison.Ordinal);
     }
 
+    /// <summary>A paused agent, and any status but a draft, is told of no Go and no next step: resuming is the person's own word.</summary>
+    [Theory]
+    [InlineData("paused")]
+    [InlineData("some_status_added_later")]
+    public async Task Only_a_draft_or_no_agent_is_told_what_is_left_before_go(string status)
+    {
+        using var runtime = new StartRuntime();
+        var campaign = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+        campaign["status"] = status;
+        runtime.Answer("campaign.get", campaign.ToJsonString());
+
+        var summary = (await runtime.CallAsync("{\"campaign_id\":\"cmp_1\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+
+        Assert.DoesNotContain("Before Go", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("Next:", summary, StringComparison.Ordinal);
+    }
+
     /// <summary>A count read in part keeps its plus in the summary, as the card keeps it.</summary>
     [Fact]
     public async Task A_count_read_in_part_keeps_its_plus()

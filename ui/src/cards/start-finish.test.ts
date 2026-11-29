@@ -188,6 +188,39 @@ describe('3. Go only where it is true', () => {
     });
 });
 
+describe('3b. Go and Before Go belong to two states alone: no agent yet, and a draft', () => {
+    for (const status of ['paused', 'archived', 'some_status_added_later']) {
+        it(`a ${status} agent draws no Go, no Before Go and no proposal, and Desktop's own sentence for its status`, () => {
+            const drawn = page({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status, said: null } });
+            expect(
+                goOf(startOf({ campaign: { id: 'cmp_1', name: 'Payments ops heads', status, said: null } })),
+            ).toEqual({
+                sentence: null,
+                missing: null,
+            });
+            expect(drawn).not.toContain('cards.go');
+            expect(drawn).not.toContain('Go waits');
+            expect(drawn).not.toContain('Before Go');
+            expect(drawn).not.toContain('Jason’s proposal');
+            expect(drawn).toContain('On record now');
+            expect(drawn).toContain('<table');
+        });
+    }
+
+    it('with no agent, the accounts line stands once, as one of the three facts', () => {
+        const drawn = page({
+            campaign: null,
+            accounts: null,
+            ready: { provider: { connected: true, name: 'Reply' }, account: null, draft: false },
+        });
+        expect(drawn.split('Accounts are read').length - 1).toBe(1);
+    });
+
+    it('the line of what Go waits for stands apart, where the button would', () => {
+        expect(page(noProvider)).toContain('<div class="ask-a jcards-waits-for">');
+    });
+});
+
 describe('4. the proposal only where plan words were passed', () => {
     it('no plan words: no dashed box; the foot line once, outside the box', () => {
         const drawn = page({ plan: noPlan });

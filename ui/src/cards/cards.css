@@ -189,3 +189,7 @@ body {
 .jc-console .jcards-foot {
     margin-top: 12px;
 }
+/* What Go waits for takes the room the Go button would. */
+.jc-console .jcards-waits-for {
+    margin-top: 12px;
+}

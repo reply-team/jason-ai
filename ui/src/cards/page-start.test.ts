@@ -107,7 +107,7 @@ describe('the Start card', () => {
 
     it('with no campaign says accounts are read for an agent, and that none is created yet', () => {
         const page = view({ answer: start({ campaign: null, accounts: null }) });
-        expect(page).toContain('Accounts are read for an agent');
+        expect(page).toContain('Accounts are read once there is a draft agent');
         expect(page).toContain('No agent is created yet.');
         expect(page).not.toContain('card-tbl');
     });

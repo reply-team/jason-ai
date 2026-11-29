@@ -194,13 +194,13 @@ const problemsView = (problems: SendingLine['problems']): Html | null =>
  * The accounts: one grid for every channel, so the columns line up, as the accounts card draws its table; a channel's
  * own line under it; a real failure once, in the runtime's sentence with its code small; or the one calm line.
  */
-function accountsBlock(facts: StartFacts): Html {
+function accountsBlock(facts: StartFacts): Html | null {
     const view = accountsView(facts);
+    // With no agent the three facts already say that accounts are read for an agent: the line stands once.
+    if (facts.campaign === null) return null;
     if (view.line !== null)
-        return facts.campaign === null
-            ? html`<div class="card-line meta">${view.line}</div>`
-            : html`<div class="card-lab">Accounts</div>
-                  <div class="card-line meta">${view.line}</div>`;
+        return html`<div class="card-lab">Accounts</div>
+            <div class="card-line meta">${view.line}</div>`;
     return html`<div class="card-lab">Accounts</div>
         ${view.failures.map(
             (failure) =>
@@ -281,7 +281,12 @@ function start(facts: StartFacts, view: View): Html {
                   </div>`
                 : null
         }
-        ${go.missing === null ? null : html`<div class="card-line meta">${go.missing}</div>`}
+        ${
+            // What Go waits for stands where the button would, apart from How messages go.
+            go.missing === null
+                ? null
+                : html`<div class="ask-a jcards-waits-for"><span class="meta">${go.missing}</span></div>`
+        }
         <div class="card-line meta jcards-foot">${createsNothing}</div>`;
 }
 
