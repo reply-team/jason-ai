@@ -992,3 +992,13 @@ test('M08: a second press while an act runs is refused by the handler: one conne
   expect(runs.filter(run => run.argv[0] === XDG_OPEN)).toHaveLength(1)
   await ui.unmount()
 })
+
+test('E23: PATHEXT is read in its PathExt spelling: with .CMD first, the npm shim is found before the executable beside it', async ($, on) => {
+  const { runs } = setUp(on, { current: signedOut }, {
+    platform: 'windows',
+    env: { PATH: 'C:\\tools', PathExt: '.CMD;.EXE', SystemRoot: 'C:\\Windows', USERNAME: 'robin' },
+    files: { 'C:\\tools\\reply.cmd': npmShim, 'C:\\tools\\reply.exe': '', 'C:\\tools\\node.exe': '' },
+  })
+  await call($)
+  expect(runs[0]?.argv).toEqual(['C:\\tools\\node.exe', 'C:\\tools\\node_modules\\reply-cli\\dist\\index.js', '--version'])
+})
