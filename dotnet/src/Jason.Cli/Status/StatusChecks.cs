@@ -2549,7 +2549,7 @@ internal static partial class StatusChecks
 
         var executable = CardsPlugin.CardsPluginDelivery.ExecutableFor(env, null);
         var version = CardsPlugin.CardsPluginFolder.VersionOf(SkillsSource.BuildVersion(env));
-        if (!HarnessLocators.SamePath.Equals(record.Executable, executable))
+        if (!HarnessLocators.SamePath.Equals(record.Executable, executable) && !CardsPlugin.CardsPluginDelivery.NamesThis(env, record.Executable))
         {
             return new StatusCheck(Name, false, CheckState.Failed, $"Claude Code's plugin jason names {record.Executable}; this installation runs {executable}.", Repair.ClaudeCodePlugin);
         }

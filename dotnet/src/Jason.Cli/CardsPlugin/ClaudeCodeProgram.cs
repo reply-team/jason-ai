@@ -66,6 +66,77 @@ public static class ClaudeCodePrograms
         };
     }
 
+    /// <summary>
+    /// One line of a program found: through the one door every child goes through, by its full path, with no window and no
+    /// shell, its input closed at once and its wait bounded, its tree stopped past the bound.
+    /// </summary>
+    internal static async Task<ProgramResult> RunFoundAsync(ClaudeCodeFound program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        ArgumentNullException.ThrowIfNull(arguments);
+
+        // Its input redirected and closed at once: a set-up the Windows installer runs silently must never wait on a question
+        // of another program's, and a closed input answers every question with its end.
+        var startInfo = ChildProcess.StartInfo(program.Program, ChildKind.SystemToolWithInput);
+        foreach (var argument in program.Launch.Concat(arguments))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = new OperatingSystemProcess { StartInfo = startInfo };
+        try
+        {
+            ChildProcess.Start(process);
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return new ProgramResult(-1, string.Empty, exception.Message, false, NotStarted: true);
+        }
+
+        try
+        {
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // It ended before its input was closed, which closes it as well.
+        }
+
+        var output = new StringBuilder();
+        var error = new StringBuilder();
+        process.OutputDataReceived += (_, line) => Append(output, line.Data);
+        process.ErrorDataReceived += (_, line) => Append(error, line.Data);
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        bound.CancelAfter(timeout);
+        try
+        {
+            await process.WaitForExitAsync(bound.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await ProgramRunners.StopAsync(() => process.Kill(entireProcessTree: true), process.WaitForExitAsync, ProgramRunners.StopGrace).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            return new ProgramResult(-1, output.ToString(), error.ToString(), true);
+        }
+
+        return new ProgramResult(process.ExitCode, output.ToString(), error.ToString(), false);
+    }
+
+    private static void Append(StringBuilder text, string? line)
+    {
+        if (line is not null)
+        {
+            text.AppendLine(line);
+        }
+    }
+
     private sealed class MachineProgram : IClaudeCodeProgram
     {
         public static MachineProgram Instance { get; } = new();
@@ -75,71 +146,7 @@ public static class ClaudeCodePrograms
                 searchPath ?? Environment.GetEnvironmentVariable("PATH"),
                 OperatingSystem.IsWindows() ? Environment.GetEnvironmentVariable("PATHEXT") : null);
 
-        public async Task<ProgramResult> RunAsync(ClaudeCodeFound program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
-        {
-            ArgumentNullException.ThrowIfNull(program);
-            ArgumentNullException.ThrowIfNull(arguments);
-
-            // Its input redirected and closed at once: a set-up the Windows installer runs silently must never wait on a
-            // question of another program's, and a closed input answers every question with its end.
-            var startInfo = ChildProcess.StartInfo(program.Program, ChildKind.SystemToolWithInput);
-            foreach (var argument in program.Launch.Concat(arguments))
-            {
-                startInfo.ArgumentList.Add(argument);
-            }
-
-            using var process = new OperatingSystemProcess { StartInfo = startInfo };
-            try
-            {
-                ChildProcess.Start(process);
-            }
-            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                return new ProgramResult(-1, string.Empty, exception.Message, false, NotStarted: true);
-            }
-
-            try
-            {
-                process.StandardInput.Close();
-            }
-            catch (IOException)
-            {
-                // It ended before its input was closed, which closes it as well.
-            }
-
-            var output = new StringBuilder();
-            var error = new StringBuilder();
-            process.OutputDataReceived += (_, line) => Append(output, line.Data);
-            process.ErrorDataReceived += (_, line) => Append(error, line.Data);
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-
-            using var bound = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            bound.CancelAfter(timeout);
-            try
-            {
-                await process.WaitForExitAsync(bound.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                await ProgramRunners.StopAsync(() => process.Kill(entireProcessTree: true), process.WaitForExitAsync, ProgramRunners.StopGrace).ConfigureAwait(false);
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-
-                return new ProgramResult(-1, output.ToString(), error.ToString(), true);
-            }
-
-            return new ProgramResult(process.ExitCode, output.ToString(), error.ToString(), false);
-        }
-
-        private static void Append(StringBuilder text, string? line)
-        {
-            if (line is not null)
-            {
-                text.AppendLine(line);
-            }
-        }
+        public Task<ProgramResult> RunAsync(ClaudeCodeFound program, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken) =>
+            RunFoundAsync(program, arguments, timeout, cancellationToken);
     }
 }

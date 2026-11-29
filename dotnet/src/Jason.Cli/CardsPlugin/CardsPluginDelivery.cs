@@ -75,14 +75,39 @@ internal static class CardsPluginDelivery
 
     /// <summary>
     /// The jason a new terminal runs for this one, by its full path: the file the search path finds for the name where it
-    /// runs this executable (a wrapper, a package manager's link), else this executable itself. Never a versioned file that
-    /// a wrapper or a link in front of it names, where one stands.
+    /// runs this executable (a wrapper, a package manager's link); else the one the record names where that still runs it,
+    /// since a process started by an application has a search path of its own that may not hold a person's wrapper; else
+    /// this executable itself. Never a versioned file that a wrapper or a link in front of it names, where one is found.
     /// </summary>
     public static string ExecutableFor(CliEnvironment env, string? searchPath)
     {
-        var image = env.InstallPath ?? Environment.ProcessPath ?? throw new InvalidOperationException("This process cannot name its own executable.");
+        var image = Image(env);
         var found = Executables.OnPath("jason", searchPath ?? env.SearchPath);
-        return found is not null && NewTerminal.Runs(found, image) ? Path.GetFullPath(found) : Path.GetFullPath(image);
+        if (found is not null && NewTerminal.Runs(found, image))
+        {
+            return Path.GetFullPath(found);
+        }
+
+        return Recorded(env) is { } recorded && NewTerminal.Runs(recorded, image) ? recorded : Path.GetFullPath(image);
+    }
+
+    /// <summary>Whether <paramref name="named"/> is this executable, or a wrapper or a link that runs it.</summary>
+    public static bool NamesThis(CliEnvironment env, string named) =>
+        HarnessLocators.SamePath.Equals(Path.GetFullPath(named), Path.GetFullPath(Image(env))) || NewTerminal.Runs(named, Image(env));
+
+    private static string Image(CliEnvironment env) =>
+        env.InstallPath ?? Environment.ProcessPath ?? throw new InvalidOperationException("This process cannot name its own executable.");
+
+    private static string? Recorded(CliEnvironment env)
+    {
+        try
+        {
+            return CardsPluginRecord.Read(env.Paths)?.Executable;
+        }
+        catch (CardsPluginRecordUnreadable)
+        {
+            return null;
+        }
     }
 
     /// <summary>
