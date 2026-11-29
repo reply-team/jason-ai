@@ -5,6 +5,7 @@
 // This file is the core and imports no engine and no drawing: it is handed the command runner and what the
 // environment says, so the rules are tested apart from any surface.
 
+import type { JasonBlock, JasonItem, JasonJson, JasonOutcome, JasonPresses } from '../types'
 import { isMark, markOf } from './decide-mark'
 
 /** What a command answered once it exited, any exit code. */
@@ -17,27 +18,16 @@ export type Run = (argv: readonly string[]) => Promise<RunResult>
 
 /** The variables the rules read, and nothing else. */
 export type EnvName = 'USERNAME' | 'USER' | 'JASON_ATTEMPT_ID' | 'JASON_CONFINED' | 'JASON_CHAT_TURN'
-/** Reads one variable of the session's environment: undefined when it is unset. */
-export type ReadEnv = (name: EnvName) => Promise<string | undefined>
-/** What the environment says, read once. */
+/** What the environment says, read once; a variable that is unset is absent. */
 export type Environment = { readonly [name in EnvName]?: string }
-
-/** Every variable the rules read. */
-export const envNames: readonly EnvName[] = ['USERNAME', 'USER', 'JASON_ATTEMPT_ID', 'JASON_CONFINED', 'JASON_CHAT_TURN']
-
-/** Reads the variables the rules take, through the reader the caller hands in. */
-export async function environmentOf(read: ReadEnv): Promise<Environment> {
-  const entries = await Promise.all(envNames.map(async name => [name, await read(name)] as const))
-  return Object.fromEntries(entries.filter(([, value]) => value !== undefined))
-}
 
 /** The operating system the session runs on, as the host names it. */
 export type Platform = 'windows' | 'macos' | 'linux' | 'wsl' | 'unknown'
 
 /** A JSON value as the CLI prints it. */
-export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json }
+export type Json = JasonJson
 /** An approval or a question as `jason approval get` or `jason decision get` prints it, whole. */
-export type Item = { readonly [key: string]: Json }
+export type Item = JasonItem
 
 // --- Who presses, and where ------------------------------------------------------------------------------------
 
@@ -306,9 +296,7 @@ export function nameLine(item: Item): string {
 }
 
 /** A block of the strip, fixed at its call: one that may draw buttons, or one that says why it draws none. */
-export type Block =
-  | { readonly kind: 'open'; readonly id: string; readonly mark: string; readonly line: string; readonly drawn: Item; readonly options: readonly (string | null)[] }
-  | { readonly kind: 'shut'; readonly id: string; readonly line: string; readonly note: string }
+export type Block = JasonBlock
 
 const NOT_WHOLE = 'The card did not give this one a mark, so it has no button here: open it in the card first.'
 
@@ -359,14 +347,9 @@ export function answerSentence(blocks: readonly Block[], gate: Gate): string {
 
 // --- One press -------------------------------------------------------------------------------------------------
 
-/** How a press ended, as the block is drawn after it. */
-export type Outcome =
-  /** The item no longer waits: the line says who decided it, from the runtime's answer; the buttons go. */
-  | { readonly kind: 'decided'; readonly line: string; readonly note?: string }
-  /** The item is not what the card showed: nothing was decided, and the block's buttons go. */
-  | { readonly kind: 'changed'; readonly note: string }
-  /** Nothing was decided, and the item still waits as shown (or could not be read): the note says why. */
-  | { readonly kind: 'held'; readonly note: string }
+/** How a press ended, as the block is drawn after it: `decided` (who decided, the buttons go), `changed` (not what
+ * the card showed, nothing decided, the buttons go) or `held` (nothing decided, the item still waits). */
+export type Outcome = JasonOutcome
 
 /** What a press answers: its outcome, or `busy` when another press of the item is under way or its block is done. */
 export type Pressed = Outcome | { readonly kind: 'busy' }
@@ -375,10 +358,7 @@ export type Pressed = Outcome | { readonly kind: 'busy' }
  * The presses of the session: which items have a command in flight, whichever block the press came from, and how
  * each block's last press of an item ended (`settled`, by the block's slot).
  */
-export type Presses = {
-  readonly busy: { readonly [id: string]: true }
-  readonly settled: { readonly [slot: string]: Outcome }
-}
+export type Presses = JasonPresses
 
 export const noPresses: Presses = { busy: {}, settled: {} }
 

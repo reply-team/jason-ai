@@ -1,0 +1,119 @@
+# Claude Code's plugin jason
+
+The plugin that brings Jason's cards into a Claude Code conversation. The cards themselves are pages that Jason's
+MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
+the act is the person's own: the decide strip (Approve, Reject, a question's options) and the connect strip.
+
+Jason places and registers the plugin itself; nothing here is installed by hand.
+
+## Layout
+
+- `.claude-plugin/plugin.json`: the manifest. Its `version` follows Jason's.
+- `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own.
+- `hooks/decide.tsx`: the decide strip, its tool and its drawing. `hooks/decide-core.ts`: the press rules, a plain
+  core with no engine in it. `hooks/decide-mark.ts`: the mark. `hooks/installation.ts`: which Jason the strip runs.
+- `hooks/connect.tsx`: the connect strip.
+- `types/index.d.ts`: the plugin's values in `$.state`.
+- `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
+
+Tests: `claude plugin test embedded/claude-code` (every child process stands in; nothing reaches a real Jason, a real
+Reply or a real Claude Code), and `claude plugin validate embedded/claude-code`.
+
+## The decide strip
+
+The model calls `mcp__jason__decide` right after the Needs you card, with the items the card showed and the mark the
+card gave each one: `{"items": [{"id": "apr_…", "mark": "…"}, {"id": "dec_…", "mark": "…"}]}`. The tool reads each
+item once (`jason approval get`, `jason decision get`), fixes one block per item, and answers the model one sentence
+saying where the person's buttons are. It decides nothing.
+
+Under the call's row each block has one line naming the item and, on the `desktop` and `terminal` surfaces only, its
+buttons. A press runs in the button's handler, as the person, with no model in between:
+
+- it reads the item again (and, for a message, its work item, as Jason Desktop does before it approves);
+- it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
+  otherwise it decides nothing and says the item changed;
+- one command, one item: `jason approval approve|reject <id> --actor human:<account>` or
+  `jason decision answer <id> --answer=<label> --option=<label> --actor human:<account>`;
+- one command in flight per item, and a recorded decision is never overwritten; after a refusal the item is read
+  again and the block shows who decided it, in the runtime's own fields, or that it still waits;
+- `<account>` is the system account's name (`USERNAME` on Windows, `USER` elsewhere) under Jason Desktop's rule for a
+  usable name; with no usable name there are no buttons;
+- a press tells the model nothing.
+
+When `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or `JASON_CONFINED` is in the environment the module registers no tool and
+draws nothing.
+
+## The mark
+
+A short digest of exactly what the Needs you card shows of an item, computed byte for byte the same by the server (in
+C#) and by this plugin (in TypeScript) from the item as `jason approval get <id>` or `jason decision get <id>` prints
+it. Its status, who decided it and when are not in it. Version `jason-mark-1`.
+
+**Fields, in order.** A path is read through objects; a field is *absent* where the path meets null or a missing
+member. `A` is `subject.input.args`, `F` is `subject.input.follows`.
+
+- An approval (`id` starts `apr_`): `"jason-mark-1"`, `"approval"`, `id`, `operation`, `preview.summary`,
+  `A.channel`, `A.sender.external_id`, `A.sender.address`, `preview.contact.name`, `preview.contact.channel`,
+  `preview.contact.value`, `A.thread.external_id`, `F.work_item`, `F.reference`, `F.because`, `A.message.subject`,
+  `A.message.body`, `A.body` (a reply's text), `A.note` (an invitation's), then the number of `preview.doubts` in
+  decimal (`"0"` when absent), then for each doubt in order: `source`, `by.type`, `by.id`, `role`, `code`, `note`,
+  `line`.
+- A question (`id` starts `dec_`): `"jason-mark-1"`, `"decision"`, `id`, `question`, then the number of `options` in
+  decimal (`"0"` when absent), then for each option in order: `label`, `detail`.
+
+**Encoding.** Each field is a netstring over UTF-8: a string `s` is the decimal byte length of `s` in UTF-8, `:`, the
+bytes, `,`; an absent field is `-,`. The fields are concatenated with nothing between them, so no field's boundary can
+shift into the next. The mark is the first 16 characters of the lowercase hexadecimal SHA-256 of those bytes.
+
+**No mark.** An item has none, and the strip draws no deciding button for it, when it is not an object; its `id` is
+not a string or starts with neither prefix; a path meets anything but an object on the way, or anything but a string
+or null at its end; or `preview.doubts` or `options` is neither absent nor a list of objects.
+
+**Worked examples.** Each input is exactly this JSON text.
+
+1. A letter with a doubt, following another letter:
+
+   ```json
+   {"id":"apr_01","operation":"message.send","status":"pending","subject":{"input":{"args":{"channel":"email","sender":{"external_id":"s_12","address":"robin@example.test"},"message":{"format":"email","subject":"Selo\u2019s month-end","body":"Hi Joana,\n\nWould Thursday work?\n\nRobin"}},"follows":{"work_item":"wi_07","operation":"message.send","reference":"m_501","because":"line_root"}}},"preview":{"summary":"Send joana@example.test a message by email","contact":{"id":"cnt_1","name":"Joana Matos","channel":"email","value":"joana@example.test"},"doubts":[{"source":"ask_person","by":{"type":"role","id":"writer"},"role":null,"code":"sensitive_topic","note":"She asked about the price.","line":null}]}}
+   ```
+
+   mark `02b703f0e1a7497e`. The subject is 16 characters and 18 bytes. With one space added at the end of the body
+   the mark is `f5deaedbd73bf061`; with `status` `approved` it is unchanged; with a body of `7` there is no mark.
+
+2. A reply in a thread:
+
+   ```json
+   {"id":"apr_02","operation":"conversation.reply","status":"pending","subject":{"input":{"args":{"channel":"email","thread":{"external_id":"t_501"},"body":"Thanks Kai, Thursday at ten works for me."},"follows":null}},"preview":{"summary":"Reply in thread t_501 by email","contact":{"id":"cnt_1","name":"Kai Lindt","channel":"email","value":"kai@example.test"},"doubts":null}}
+   ```
+
+   mark `e81d8c407d9a263d`, over the bytes
+   `12:jason-mark-1,8:approval,6:apr_02,18:conversation.reply,30:Reply in thread t_501 by email,5:email,-,-,9:Kai Lindt,5:email,16:kai@example.test,5:t_501,-,-,-,-,-,41:Thanks Kai, Thursday at ten works for me.,-,1:0,`.
+
+3. A question with two options:
+
+   ```json
+   {"id":"dec_03","status":"pending","question":"Add LinkedIn for the twelve who have not replied?","options":[{"label":"Yes, add LinkedIn","detail":"An invitation with no note, then one message."},{"label":"N\u00e3o agora","detail":null}]}
+   ```
+
+   mark `5ab9ac37e9704973`, over the bytes
+   `12:jason-mark-1,8:decision,6:dec_03,49:Add LinkedIn for the twelve who have not replied?,1:2,17:Yes, add LinkedIn,45:An invitation with no note, then one message.,10:Não agora,-,`.
+
+The server gives a mark only for an item its card shows whole; the strip draws no deciding button for an item passed
+without one, or whose text no longer has it at the call or at the press.
+
+## installation.json
+
+The strip runs the Jason of the installation that placed the plugin, never one found on the `PATH`. That
+installation writes, beside `.claude-plugin/`, one file:
+
+```json
+{ "executable": "C:\\Program Files\\Jason\\jason.exe", "data_dir": "D:\\jason-data" }
+```
+
+- `executable`: the absolute path of the program (a drive letter or a `/` root; a network path is refused).
+- `data_dir`: the absolute path of the data directory; null or absent means the program's default, and the child
+  then has the environment the session has. When present it reaches each command as `JASON_DATA_DIR`.
+- Any other member is ignored.
+
+The file is read at each call of the strip. Absent, unreadable or not this shape, the strip reads nothing, draws no
+button and says that Jason is not set up for this plugin.

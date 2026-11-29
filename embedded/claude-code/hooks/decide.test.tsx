@@ -1,0 +1,266 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { On, ProcessRunResult } from 'claude-code'
+
+import { markOf } from './decide-mark'
+import type { Item } from './decide-core'
+import { NOT_SET_UP } from './installation'
+
+// Every child process stands in: a fake `jason` answers over a world the test holds, and nothing reaches a real
+// runtime, a real Reply or a real Claude Code.
+
+const TOOL = 'mcp__jason__decide'
+const EXE = 'C:\\Program Files\\Jason\\jason.exe'
+const DATA = 'D:\\scratch\\jason-data'
+const INSTALLATION = JSON.stringify({ executable: EXE, data_dir: DATA })
+
+type Mutable = { [key: string]: unknown }
+type Run = { argv: readonly string[]; env: Record<string, string> | undefined }
+type Setting = {
+  env?: Record<string, string>
+  platform?: 'windows' | 'linux' | 'macos'
+  /** The text of installation.json, or null for no such file. */
+  installation?: string | null
+}
+
+const out = (stdout: unknown, exitCode = 0): ProcessRunResult => ({
+  exitCode, stdout: typeof stdout === 'string' ? stdout : JSON.stringify(stdout), stderr: '', isStdoutTruncated: false, isStderrTruncated: false,
+})
+
+const anApproval = (id: string): Mutable => ({
+  id, work_item_id: 'wi_1', campaign_id: 'cmp_1', operation: 'message.send', status: 'pending', reason: 'approval_required',
+  subject_hash: 'sha256:1',
+  subject: { input: { args: { channel: 'email', message: { format: 'email', subject: 'Notes from the meetup', body: 'Hi Ines.' } }, contacts: [{ id: 'cnt_1' }] } },
+  preview: { summary: 'Send ines@example.test a message by email', contact: { name: 'Ines Duarte', channel: 'email', value: 'ines@example.test' } },
+  plugin_id: 'reply', decided_at: null, decided_by: null, campaign_name: 'Spring launch', contact_name: 'Ines Duarte', send_modes_unset: [],
+})
+const aDecision = (id: string): Mutable => ({
+  id, work_item_id: 'wi_2', status: 'pending', question: 'Pause the sequence?',
+  options: [{ label: 'Pause', detail: 'Stops every letter.' }, { label: 'Continue', detail: null }],
+  answer: null, chosen_option: null, answered_by: null, thread: null,
+})
+
+/** The world the fake CLI answers from, and the plugin's world beneath it: environment, system and files. */
+function setUp(on: On, setting: Setting = {}) {
+  const world = {
+    approvals: { apr_1: anApproval('apr_1'), apr_2: anApproval('apr_2') } as Record<string, Mutable>,
+    decisions: { dec_1: aDecision('dec_1') } as Record<string, Mutable>,
+    workItems: { wi_1: { id: 'wi_1', contact_id: 'cnt_1', context: { input: (anApproval('x')['subject'] as { input: { args: unknown } }).input.args } } } as Record<string, Mutable>,
+  }
+  const runs: Run[] = []
+  const appended: unknown[] = []
+  mock.env(on, setting.env ?? { USER: 'ada', USERNAME: 'ada' })
+  on('session.info', () => ({ value: { platform: setting.platform ?? 'linux' } as never }))
+  on('fs.read', (_, e) => {
+    const text = setting.installation === undefined ? INSTALLATION : setting.installation
+    if (e.path.replaceAll('\\', '/').endsWith('/installation.json') && text !== null) return { value: text }
+    return { deny: 'no such file' }
+  })
+  // Whatever a press might tell the model: a row of the conversation, or a prompt.
+  const session = mock.session(on)
+  on('prompt.submit', (_, e, next) => { appended.push(e); return next(e) })
+  on('process.run', (_, e) => {
+    runs.push({ argv: [...e.argv], env: e.init?.env })
+    const [program, noun, verb, id = ''] = e.argv
+    if (program !== EXE) return { value: out('', 127) }
+    const found = noun === 'approval' ? world.approvals[id] : noun === 'decision' ? world.decisions[id] : noun === 'workitem' ? world.workItems[id] : undefined
+    if (verb === 'get') return { value: found ? out(found) : out({ error: { code: 'not_found', message: `'${id}' was not found.` } }, 1) }
+    if (!found) return { value: out('', 2) }
+    if (found['status'] !== 'pending') return { value: out({ error: { code: 'approval_not_pending', message: `'${id}' is ${String(found['status'])}.` } }, 1) }
+    const actor = e.argv[e.argv.indexOf('--actor') + 1] ?? ''
+    const by = { type: 'human', id: actor.slice('human:'.length) }
+    if (verb === 'approve' || verb === 'reject') Object.assign(found, { status: verb === 'approve' ? 'approved' : 'rejected', decided_by: by })
+    else if (verb === 'answer') Object.assign(found, { status: 'answered', chosen_option: e.argv.find(w => w.startsWith('--option='))?.slice(9), answered_by: by })
+    else return { value: out('', 2) }
+    return { value: out(found) }
+  })
+  const registered: unknown[] = []
+  on('tool.register', (_, e) => { registered.push(e); return { value: { tool: `mcp__jason__${e.name}` } as never } })
+  return { world, runs, appended, rows: session.appended, registered }
+}
+
+const deciding = (runs: readonly Run[]) => runs.filter(r => ['approve', 'reject', 'answer'].includes(r.argv[2] ?? ''))
+
+const row = (surface: 'terminal' | 'desktop' | 'vscode' | 'mobile', id = 'toolu_1', tool = TOOL) => ({
+  plugin: 'jason',
+  component: 'ToolUse',
+  requestId: id,
+  surface,
+  props: { tool_use_id: id, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false },
+} as const)
+
+const marked = async (item: Mutable) => ({ id: item['id'] as string, mark: (await markOf(item as Item)) as string })
+
+test('the tool is registered at the session start, not deferred, and draws nothing itself', async ($, on) => {
+  const { registered } = setUp(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  expect(registered).toHaveLength(1)
+  expect(registered[0]).toMatchObject({ name: 'decide', isDeferred: false })
+})
+
+for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
+  test(`under ${mark} the module registers no tool and draws nothing`, async ($, on) => {
+    const { runs, registered } = setUp(on, { env: { USER: 'ada', [mark]: '1' } })
+    on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as never)
+    expect(registered).toEqual([])
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await ui.findAll({ type: 'Text', text: /Message|Question|Decide/ })).toEqual([])
+    await ui.unmount()
+    expect(runs).toEqual([])
+  })
+}
+
+test('the call reads each item once through the installation program and fixes the blocks; it decides nothing', async ($, on) => {
+  const { world, runs } = setUp(on)
+  const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!), await marked(world.decisions['dec_1']!)] } as never)
+  expect(String((result as { result?: unknown }).result)).toMatch(/buttons for 2 items are under this call/)
+  expect(runs).toEqual([
+    { argv: [EXE, 'approval', 'get', 'apr_1'], env: { JASON_DATA_DIR: DATA } },
+    { argv: [EXE, 'decision', 'get', 'dec_1'], env: { JASON_DATA_DIR: DATA } },
+  ])
+  expect(deciding(runs)).toEqual([])
+})
+
+test('every block draws its line and its own keyed buttons on desktop and terminal, with no hotkey, autoFocus or action', async ($, on) => {
+  const { world } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!), await marked(world.decisions['dec_1']!)] } as never)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount(row(surface))
+    expect(await ui.find({ type: 'Text', text: 'Message to Ines Duarte · Notes from the meetup' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Question: Pause the sequence?' })).toBeDefined()
+    const buttons = await ui.findAll({ type: 'Button' })
+    expect(buttons.map(b => b.key)).toEqual(['apr_1:approve', 'apr_1:reject', 'dec_1:option:0', 'dec_1:option:1'])
+    for (const button of buttons) {
+      expect(button.props['hotkey']).toBeUndefined()
+      expect(button.props['autoFocus']).toBeUndefined()
+      expect(button.props['action']).toBeUndefined()
+    }
+    await ui.unmount()
+  }
+})
+
+test('on other surfaces no deciding button is drawn, and the strip says to decide in words', async ($, on) => {
+  const { world } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  for (const surface of ['vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount(row(surface))
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await ui.find({ type: 'Text', text: /in words/ })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+test('Approve decides that one item as the person, the block says who decided, and the model is told nothing', async ($, on) => {
+  const { world, runs, appended, rows } = setUp(on)
+  const answered = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!), await marked(world.approvals['apr_2']!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'apr_1:approve' })
+  expect(deciding(runs)).toEqual([{ argv: [EXE, 'approval', 'approve', 'apr_1', '--actor', 'human:ada'], env: { JASON_DATA_DIR: DATA } }])
+  expect(runs.map(r => r.argv.slice(1, 4).join(' '))).toEqual([
+    'approval get apr_1', 'approval get apr_2', // the call
+    'approval get apr_1', 'workitem get wi_1', 'approval approve apr_1', // the press
+  ])
+  expect((await ui.find({ type: 'Text', text: /Approved by/ }))?.text).toBe('Approved by ada')
+  expect(await ui.find({ type: 'Button', key: 'apr_1:approve' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'apr_1:reject' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'apr_2:approve' })).toBeDefined()
+  expect(appended).toEqual([])
+  expect(rows()).toEqual([])
+  expect(String((answered as { result?: unknown }).result)).not.toMatch(/Approved/)
+  await ui.unmount()
+})
+
+test('an option answers the question by its label in the = form', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.decisions['dec_1']!)] } as never)
+  const ui = await $.ui.mount(row('terminal'))
+  await ui.press({ key: 'dec_1:option:1' })
+  expect(deciding(runs).map(r => r.argv)).toEqual([[EXE, 'decision', 'answer', 'dec_1', '--answer=Continue', '--option=Continue', '--actor', 'human:ada']])
+  expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by ada: Continue')
+  await ui.unmount()
+})
+
+test('no mark, no button; a mark the text no longer has, no button', async ($, on) => {
+  const { world } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [{ id: 'apr_1' }, { id: 'apr_2', mark: '0123456789abcdef' }] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /did not give this one a mark/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /changed after the card showed it/ })).toBeDefined()
+  await ui.unmount()
+  expect(world.approvals['apr_1']!['status']).toBe('pending')
+})
+
+test('a letter changed between the call and the press decides nothing, says so, and its buttons go', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  ;((world.approvals['apr_1']!['subject'] as { input: { args: { message: Mutable } } }).input.args.message)['body'] = 'Other words.'
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'apr_1:approve' })
+  expect(deciding(runs)).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /changed after the card showed it, so nothing was decided/ })).toBeDefined()
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  await ui.unmount()
+})
+
+test('with no installation file the strip reads nothing, draws no button and says Jason is not set up', async ($, on) => {
+  const { world, runs } = setUp(on, { installation: null })
+  const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  expect(String((result as { result?: unknown }).result)).toMatch(/No buttons are drawn: Jason is not set up/)
+  expect(runs).toEqual([])
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.find({ type: 'Text', text: NOT_SET_UP })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an installation file that is not its shape is no installation', async ($, on) => {
+  const { world, runs } = setUp(on, { installation: '{"executable":"jason"}' })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  expect(runs).toEqual([])
+  const ui = await $.ui.mount(row('terminal'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  await ui.unmount()
+})
+
+test('with no data directory named, the program runs with the environment it inherits', async ($, on) => {
+  const { world, runs } = setUp(on, { installation: JSON.stringify({ executable: EXE }) })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  expect(runs).toEqual([{ argv: [EXE, 'approval', 'get', 'apr_1'], env: undefined }])
+})
+
+test('no usable account name, no buttons', async ($, on) => {
+  const { world } = setUp(on, { env: { USERNAME: 'ada', USER: 'ada:role' }, platform: 'linux' })
+  const result = await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  expect(String((result as { result?: unknown }).result)).toMatch(/account name cannot stand as the person/)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  await ui.unmount()
+})
+
+test('on Windows the person is USERNAME', async ($, on) => {
+  const { world, runs } = setUp(on, { env: { USERNAME: 'Ada Lovelace', USER: 'bob' }, platform: 'windows' })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals['apr_1']!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'apr_1:reject' })
+  expect(deciding(runs).map(r => r.argv.slice(-2))).toEqual([['--actor', 'human:Ada Lovelace']])
+  await ui.unmount()
+})
+
+test('a row with no recorded call draws no button', async ($, on) => {
+  setUp(on)
+  const ui = await $.ui.mount(row('desktop', 'toolu_never'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /earlier session/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('another tool row is left to the engine', async ($, on) => {
+  setUp(on)
+  const ui = await $.ui.mount(row('desktop', 'toolu_2', 'Bash'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await ui.findAll({ type: 'Text', text: /Message|earlier session/ })).toEqual([])
+  await ui.unmount()
+})

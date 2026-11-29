@@ -1,4 +1,186 @@
-import type { On } from 'claude-code'
+import { atom, memberOf, read, update } from 'claude-code'
+import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
-// The Needs you card: the tool mcp__jason__needs_you and its card under the call's row.
-export const registerNeedsYou = (_on: On): void => {}
+import type { JasonDecideCall } from '../types'
+import {
+  accountOf, answerSentence, askedOf, askedLimit, blockOf, IN_WORDS, isDecidingSurface, isFinal,
+  isLaunchedRun, noPresses, pressApproval, pressDecision, slotOf,
+} from './decide-core'
+import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
+import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
+import type { ProcessRun } from './installation'
+
+// The decide strip: a tool the model calls right after the Needs you card, and under its row one line per item with
+// the person's own buttons. The tool reads each item once and fixes the blocks; it decides nothing. A press runs in
+// a Button's handler alone, by the rules of decide-core.ts, and tells the model nothing.
+
+/** The name the plugin registers; the model sees the tool as `mcp__jason__decide`. */
+export const DECIDE = 'decide'
+export const DECIDE_TOOL = 'mcp__jason__decide'
+
+const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-1' })
+const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-1' })
+
+const DESCRIPTION = [
+  'Call this right after show_needs drew the Needs you card, with the items that card showed and the mark it gave',
+  'each one, so the person\'s own Approve, Reject and option buttons stand right under the card.',
+  'It decides nothing and is read-only: only the person\'s press decides, and you are never told of a press;',
+  'read the items again later to learn what was decided. An item passed without its mark, or whose text changed',
+  'since the card, gets no button. Do not call it for items the card did not show.',
+].join(' ')
+
+const INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      maxItems: askedLimit,
+      description: 'The approvals (apr_...) and questions (dec_...) the card just showed, each with the mark the card gave it.',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, mark: { type: 'string' } },
+        required: ['id', 'mark'],
+      },
+    },
+  },
+  required: ['items'],
+} as const
+
+type Engine = Pick<EngineInterface, 'env' | 'process'>
+
+// Each variable by its literal name, so `claude plugin validate` lists every one the module reads.
+async function environment($: Engine): Promise<Environment> {
+  const [USERNAME, USER, JASON_ATTEMPT_ID, JASON_CONFINED, JASON_CHAT_TURN] = await Promise.all([
+    $.env.get('USERNAME'), $.env.get('USER'), $.env.get('JASON_ATTEMPT_ID'), $.env.get('JASON_CONFINED'), $.env.get('JASON_CHAT_TURN'),
+  ])
+  const read = { USERNAME, USER, JASON_ATTEMPT_ID, JASON_CONFINED, JASON_CHAT_TURN }
+  return Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) as Environment
+}
+
+const processRun = ($: Engine): ProcessRun => async (argv, init) => {
+  const ran = await $.process.run(argv, init)
+  // A cut answer is no answer: it then reads as something that is not the item, and nothing is decided.
+  const stdout = ran.isStdoutTruncated ? '' : ran.stdout
+  return { exitCode: ran.exitCode, stdout, stderr: ran.stderr } satisfies RunResult
+}
+
+export const registerDecide = (on: On): void => {
+  // Registered at the session's start, not deferred, so the tool is listed by turn one; never in one of Jason's own
+  // runs or a Desktop chat turn.
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    if (!isLaunchedRun(await environment($))) {
+      await $.tool.register({ name: DECIDE, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false })
+    }
+    return started
+  })
+
+  // The model's call: each item read once, the blocks fixed in $.state for the row to draw. Reads only.
+  on('tool.run', { tool: DECIDE_TOOL }, async ($, e) => {
+    const env = await environment($)
+    if (isLaunchedRun(env)) return { deny: 'The decide strip is not available in this session.' }
+    const asked = askedOf(e)
+    const { platform } = await $.session.info()
+    const account = accountOf(platform as Platform | undefined, env)
+    const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
+    const installation = installationOf(text)
+    const blocks: Block[] = []
+    if (installation.ok) {
+      const run = runnerFor(installation, processRun($))
+      for (const item of asked) blocks.push(await blockOf(run, item))
+    } else {
+      for (const item of asked) blocks.push({ kind: 'shut', id: item.id, line: item.id, note: installation.sentence })
+    }
+    const call: JasonDecideCall = {
+      account,
+      installation: installation.ok ? { executable: installation.executable, dataDir: installation.dataDir } : null,
+      blocks,
+    }
+    await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
+    return { result: answerSentence(blocks, { account, installation: installation.ok ? null : installation.sentence }) }
+  }).catch(() => ({ deny: 'The decide strip could not be drawn. The person decides in words, as the approvals-and-questions skill says.' }))
+
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== DECIDE_TOOL) return next(e)
+    const row = await next(e)
+    if (isLaunchedRun(await environment($)) || e.props.isRunning) return row
+    const { Box, Text, Button } = $.ui.resolve(e)
+    const call = await read($, memberOf(calls, e))
+    if (call === null) {
+      return (
+        <Box flexDirection="column">
+          {row}
+          <Text dimColor>These buttons belonged to an earlier session: ask for the Needs you card again.</Text>
+        </Box>
+      )
+    }
+    const held = await read($, presses)
+    const deciding = isDecidingSurface(e.surface) && call.account !== null && call.installation !== null
+    const change: Change = fn => update($, presses, fn)
+
+    // A handler acts on the id its block was fixed for, and on nothing the drawing holds since.
+    const handler = (block: Extract<Block, { kind: 'open' }>, act: { verdict: 'approve' | 'reject' } | { index: number }) =>
+      async (press: UiPressArgument): Promise<void> => {
+        if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
+        const run = runnerFor({ ok: true, ...call.installation }, processRun($))
+        const one = { call: e.requestId, block, account: call.account }
+        if ('verdict' in act) await pressApproval(run, change, one, act.verdict)
+        else await pressDecision(run, change, one, act.index)
+      }
+
+    const buttons = (block: Extract<Block, { kind: 'open' }>) => {
+      if (!deciding) return null
+      if (held.busy[block.id] === true) return <Text dimColor>Recording…</Text>
+      // No hotkey, no autoFocus and no action on a deciding button: only a click or the person's own Enter presses it.
+      if (block.id.startsWith('apr_')) {
+        return (
+          <Box flexDirection="row" gap={1}>
+            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, { verdict: 'approve' })}>Approve</Button>
+            <Button key={`${block.id}:reject`} onPress={handler(block, { verdict: 'reject' })}>Reject</Button>
+          </Box>
+        )
+      }
+      return (
+        <Box flexDirection="row" gap={1}>
+          {block.options.map((label, index) => label === null ? null : (
+            <Button key={`${block.id}:option:${index}`} label={label} onPress={handler(block, { index })} />
+          ))}
+        </Box>
+      )
+    }
+
+    const lines = call.blocks.map(block => {
+      if (block.kind === 'shut') {
+        return (
+          <Box key={`${block.id}:block`} flexDirection="column">
+            <Text bold>{block.line}</Text>
+            <Text dimColor>{block.note}</Text>
+          </Box>
+        )
+      }
+      const outcome = held.settled[slotOf(e.requestId, block.id)]
+      return (
+        <Box key={`${block.id}:block`} flexDirection="column">
+          <Text bold>{block.line}</Text>
+          {outcome?.kind === 'decided' ? <Text color="green">{outcome.line}</Text> : null}
+          {outcome !== undefined && 'note' in outcome && outcome.note !== undefined ? <Text dimColor>{outcome.note}</Text> : null}
+          {isFinal(outcome) ? null : buttons(block)}
+        </Box>
+      )
+    })
+
+    const why = !isDecidingSurface(e.surface) ? IN_WORDS
+      : call.installation === null ? null
+        : call.account === null ? 'No buttons: this session\'s account name cannot stand as the person. Decide these in words.'
+          : null
+    return (
+      <Box flexDirection="column">
+        {row}
+        <Box flexDirection="column" paddingX={1}>
+          {lines}
+          {why === null ? null : <Text dimColor>{why}</Text>}
+        </Box>
+      </Box>
+    )
+  })
+}

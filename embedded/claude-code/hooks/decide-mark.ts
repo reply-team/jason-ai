@@ -18,7 +18,7 @@
 // anything but a string or null, a path through anything but an object, or a list that is not a list of objects,
 // leaves the item with no mark: the strip then draws no deciding button for it.
 
-import type { Item, Json } from './decide-core'
+import type { JasonItem as Item, JasonJson as Json } from '../types'
 
 /** The tag every preimage starts with: a change of the rule changes it, so an old mark never matches a new one. */
 export const MARK_VERSION = 'jason-mark-1'
