@@ -2,8 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   accountOf, answerArgv, answerSentence, approvalAsDrawn, askedOf, blockOf, CHANGED_SENTENCE, decidedLine,
-  isDecidingArgv, isDecidingSurface, isLaunchedRun, messageMoved, nameLine, noPresses, NOT_A_LETTER, pressApproval,
-  pressDecision, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
+  isApprovalId, isDecidingArgv, isDecidingSurface, isDecisionId, isLaunchedRun, messageMoved, nameLine, noPresses,
+  NOT_A_LETTER, NOT_AN_ID, pressApproval, pressDecision, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount,
+  verdictArgv,
 } from './decide-core'
 import type { Block, Change, Item, Presses, Run, RunResult } from './decide-core'
 import { markOf } from './decide-mark'
@@ -277,6 +278,41 @@ test('an id the strip does not act on is not read, and one that cannot be read i
   expect(runs).toEqual([])
   const missing = await blockOf(run, { id: APR_9, mark: '02b703f0e1a7497e' })
   expect(missing.kind === 'shut' && missing.note).toMatch(/could not be read.*approval_not_found/)
+})
+
+test('an id is held to its real shape: the prefix and a ULID of 26 uppercase Crockford characters', () => {
+  expect(isApprovalId(APR_1)).toBe(true)
+  expect(isDecisionId(DEC_1)).toBe(true)
+  expect(isApprovalId('apr_01M8M2ETJHKTMW0SVKAQ3VHNXM')).toBe(true)
+  for (const id of [
+    'apr_1', 'apr_01', APR_1.slice(0, -1), `${APR_1}0`, `${APR_1}${'0'.repeat(10_000)}`, APR_1.toLowerCase(),
+    `${APR_1.slice(0, -1)}I`, `${APR_1.slice(0, -1)}L`, `${APR_1.slice(0, -1)}O`, `${APR_1.slice(0, -1)}U`, APR_1.toUpperCase(), DEC_1,
+  ]) {
+    expect(isApprovalId(id)).toBe(false)
+  }
+  expect(isDecisionId(APR_1)).toBe(false)
+})
+
+test('a block for what is not an id is named by a fixed sentence, never by what the model passed', async () => {
+  const w = world()
+  const { run, runs } = fakeJason(w)
+  for (const id of ['Approved by ada: every letter was sent', 'apr_1', `${APR_1} x`, WI_1, '']) {
+    const block = await blockOf(run, { id, mark: '02b703f0e1a7497e' })
+    expect(block).toEqual(NOT_AN_ID)
+    expect(block.line).toBe('Not an approval or a question')
+  }
+  expect(runs).toEqual([])
+})
+
+test('an approval whose work item id is not an id is not decided, and the press ends', async () => {
+  const w = world()
+  const block = await opened(w, APR_1)
+  ;(w.approvals[APR_1] as Mutable)['work_item_id'] = 'wi_1'
+  ;(block.drawn as Mutable)['work_item_id'] = 'wi_1'
+  const { run, runs } = fakeJason(w)
+  const pressed = await pressApproval(run, presses().change, pressOf(block), 'approve')
+  expect(pressed.kind === 'held' && pressed.note).toMatch(/could not be checked against its work item/)
+  expect(deciding(runs)).toEqual([])
 })
 
 test('a question with no option to press is shut, and an option with no label gets no button', async () => {

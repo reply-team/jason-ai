@@ -3,8 +3,8 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonDecideCall } from '../types'
 import {
-  accountOf, answerSentence, askedOf, askedLimit, blockOf, IN_WORDS, isDecidingSurface, isFinal,
-  isLaunchedRun, noPresses, pressApproval, pressDecision, slotOf,
+  accountOf, answerSentence, askedOf, askedLimit, blockOf, IN_WORDS, isDecidingSurface, isFinal, isItemId,
+  isLaunchedRun, noPresses, NOT_AN_ID, pressApproval, pressDecision, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -86,11 +86,11 @@ export const registerDecide = (on: On): void => {
     const text = await $.fs.read(`${$.plugin.root}/${INSTALLATION_FILE}`).catch(() => null)
     const installation = installationOf(text)
     const blocks: Block[] = []
-    if (installation.ok) {
-      const run = runnerFor(installation, processRun($))
-      for (const item of asked) blocks.push(await blockOf(run, item))
-    } else {
-      for (const item of asked) blocks.push({ kind: 'shut', id: item.id, line: item.id, note: installation.sentence })
+    for (const item of asked) {
+      // The id's shape first, whatever else stands in the way: words the model passed are never drawn as a name.
+      if (!isItemId(item.id)) blocks.push(NOT_AN_ID)
+      else if (!installation.ok) blocks.push({ kind: 'shut', id: item.id, line: item.id, note: installation.sentence })
+      else blocks.push(await blockOf(runnerFor(installation, processRun($)), item))
     }
     const call: JasonDecideCall = {
       account,
@@ -152,10 +152,11 @@ export const registerDecide = (on: On): void => {
       )
     }
 
-    const lines = call.blocks.map(block => {
+    // A block's box is keyed by its place, fixed at the call: what the model passed never names anything drawn.
+    const lines = call.blocks.map((block, place) => {
       if (block.kind === 'shut') {
         return (
-          <Box key={`${block.id}:block`} flexDirection="column">
+          <Box key={`block:${place}`} flexDirection="column">
             <Text bold>{block.line}</Text>
             <Text dimColor>{block.note}</Text>
           </Box>
@@ -163,7 +164,7 @@ export const registerDecide = (on: On): void => {
       }
       const outcome = held.settled[slotOf(e.requestId, block.id)]
       return (
-        <Box key={`${block.id}:block`} flexDirection="column">
+        <Box key={`block:${place}`} flexDirection="column">
           <Text bold>{block.line}</Text>
           {outcome?.kind === 'decided' ? <Text color="green">{outcome.line}</Text> : null}
           {outcome !== undefined && 'note' in outcome && outcome.note !== undefined ? <Text dimColor>{outcome.note}</Text> : null}

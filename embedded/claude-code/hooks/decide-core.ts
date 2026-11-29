@@ -75,15 +75,20 @@ export const IN_WORDS = 'Decide these in words in the conversation: no buttons a
 
 // --- The commands --------------------------------------------------------------------------------------------
 
-const approvalId = /^apr_[0-9A-Za-z]+$/
-const decisionId = /^dec_[0-9A-Za-z]+$/
-const workItemId = /^wi_[0-9A-Za-z]+$/
+// An id as the runtime writes it (`PublicId`): the prefix, an underscore and a ULID of 26 uppercase Crockford
+// characters, nothing longer, so nothing absurd reaches an argv or a drawn line.
+const ulid = '[0-9A-HJKMNP-TV-Z]{26}'
+const approvalId = new RegExp(`^apr_${ulid}$`)
+const decisionId = new RegExp(`^dec_${ulid}$`)
+const workItemId = new RegExp(`^wi_${ulid}$`)
 
 export const isApprovalId = (id: unknown): id is string => typeof id === 'string' && approvalId.test(id)
 export const isDecisionId = (id: unknown): id is string => typeof id === 'string' && decisionId.test(id)
+/** An id the strip acts on: an approval's or a question's, of the runtime's shape. */
+export const isItemId = (id: unknown): id is string => isApprovalId(id) || isDecisionId(id)
 
 const held = (pattern: RegExp, id: string): string => {
-  if (!pattern.test(id)) throw new Error(`Not an identifier this strip acts on: ${JSON.stringify(id)}`)
+  if (!pattern.test(id)) throw new Error('Not an identifier this strip acts on.')
   return id
 }
 
@@ -166,7 +171,10 @@ export const readApproval = (run: Run, id: string): Promise<Said> =>
   said(run, ['jason', 'approval', 'get', held(approvalId, id)])
 export const readDecision = (run: Run, id: string): Promise<Said> =>
   said(run, ['jason', 'decision', 'get', held(decisionId, id)])
-const readWorkItem = (run: Run, id: string): Promise<Said> => said(run, ['jason', 'workitem', 'get', held(workItemId, id)])
+// The work item's id comes from the approval's own read; one of another shape is a read that failed, not a throw.
+const readWorkItem = async (run: Run, id: string): Promise<Said> => workItemId.test(id)
+  ? said(run, ['jason', 'workitem', 'get', id])
+  : { ok: false, code: null, sentence: 'The approval names no work item by an id of its shape.' }
 
 /** A refusal as the strip shows it: the runtime's own sentence and its code, as they are. */
 export const refusalSentence = (said: Extract<Said, { ok: false }>): string =>
@@ -319,14 +327,21 @@ export type Block = JasonBlock
 const NOT_WHOLE = 'The card did not give this one a mark, so it has no button here: open it in the card first.'
 
 /**
+ * The block of what the model passed that has not the shape of an approval's or a question's id. It is named by a
+ * fixed sentence, never by the words passed: the strip is the place a person reads as Jason's word, not the model's.
+ */
+export const NOT_AN_ID: Block = {
+  kind: 'shut', id: '', line: 'Not an approval or a question',
+  note: 'What was passed here is not the id of an approval or a question, so it has no button.',
+}
+
+/**
  * The block of one asked item, from one read made at the call. Only an item that waits, reads whole and still has
  * the mark the card gave it opens; every other is shut with the reason, and nothing is decided either way.
  */
 export async function blockOf(run: Run, asked: Asked): Promise<Block> {
   const { id } = asked
-  if (!isApprovalId(id) && !isDecisionId(id)) {
-    return { kind: 'shut', id, line: JSON.stringify(id).slice(0, 80), note: 'Not an approval or a question this strip acts on.' }
-  }
+  if (!isItemId(id)) return NOT_AN_ID
   const read = isApprovalId(id) ? await readApproval(run, id) : await readDecision(run, id)
   if (!read.ok) return { kind: 'shut', id, line: id, note: `It could not be read: ${refusalSentence(read)}` }
   const line = nameLine(read.item)
