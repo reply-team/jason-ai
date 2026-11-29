@@ -216,6 +216,9 @@ describe('the sentences the page puts into the composer', () => {
 
     it('asks for the Needs you card whole', () => {
         expect(moreSentence()).toBe('Show the Needs you card.');
+        expect(moreSentence({ id: 'cmp_1', name: 'Autumn' })).toBe(
+            'Show the Needs you card for the agent Autumn (cmp_1).',
+        );
     });
 });
 

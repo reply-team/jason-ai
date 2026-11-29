@@ -167,4 +167,7 @@ export const openSentence = (row: Pick<WaitingRow, 'kind' | 'id'>): string =>
     `Show the ${row.kind} ${row.id} in the Needs you card.`;
 
 /** What "More in Needs you" puts into the composer. */
-export const moreSentence = (): string => 'Show the Needs you card.';
+export const moreSentence = (campaign: { id: string; name: string } | null = null): string =>
+    campaign === null
+        ? 'Show the Needs you card.'
+        : `Show the Needs you card for the agent ${campaign.name} (${campaign.id}).`;

@@ -109,8 +109,10 @@ define('cards.open', ([kind, id]) => {
     if ((kind === 'approval' || kind === 'question') && typeof id === 'string')
         void bridge.sendMessage(openSentence({ kind, id })).catch(() => {});
 });
-define('cards.more', () => {
-    void bridge.sendMessage(moreSentence()).catch(() => {});
+define('cards.more', ([id, name]) => {
+    // A card asked for one agent asks for the rest of that agent's items, never every agent's.
+    const campaign = typeof id === 'string' ? { id, name: typeof name === 'string' ? name : id } : null;
+    void bridge.sendMessage(moreSentence(campaign)).catch(() => {});
 });
 
 startLocale();

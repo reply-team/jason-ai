@@ -4,7 +4,7 @@
 // and the sentence that points at the buttons under the card are the card's own. Nothing here is markup.
 import type { ApprovalSummary } from '../api/types';
 import { needsLine } from '../console/card-model';
-import { followedWords, followsRow } from '../console/follows';
+import { followedWords, followsOf, followsRow, followsSentence } from '../console/follows';
 import { ageOf, channelWords, toApprovalDetail, toApprovalRow } from '../console/live';
 import { t } from '../platform/i18n';
 import { reasonLabel } from '../screens/attention/labels';
@@ -78,12 +78,22 @@ export function openedLetter(opened: OpenedApproval, now: number, zone: string):
     const row = toApprovalRow(summary, now, preview);
     const detail = toApprovalDetail(preview, operation);
     const highlights = record(preview['highlights']);
-    const follows = followsRow(
-        detail.follows,
-        detail.channel === channelWords('email'),
-        opened.followed === null ? null : followedWords(opened.followed, new Date(now)),
-    );
+    // On email, Desktop's Follows row as Desktop draws it. On any other channel the runtime still composes /follows; a new
+    // letter there (no work item) is said in the same channel-neutral words, and a follow-up is not drawn, so the server
+    // gives such a letter no mark.
+    const email = detail.channel === channelWords('email');
+    const composed = followsOf(highlights?.['/follows']);
+    const follows = email
+        ? followsRow(
+              detail.follows,
+              true,
+              opened.followed === null ? null : followedWords(opened.followed, new Date(now)),
+          )
+        : composed !== null && composed.workItem === null
+          ? { words: followsSentence(composed, null), subjectNotSent: false }
+          : null;
     const sendAfter = text(highlights?.['/args/send_after']);
+    const thread = text(record(highlights?.['/args/thread'])?.['external_id']);
     const answers = text(record(highlights?.['/args/reply_to_message'])?.['external_id']);
     const lines: [string, string][] = [
         ...(detail.to ? [['To', detail.to] as [string, string]] : []),
@@ -91,6 +101,7 @@ export function openedLetter(opened: OpenedApproval, now: number, zone: string):
         ...(detail.channel ? [['Channel', detail.channel] as [string, string]] : []),
         ...(follows ? [[t('follows.row'), follows.words] as [string, string]] : []),
         ...(sendAfter ? [['Not before', when(new Date(sendAfter), new Date(now), zone)] as [string, string]] : []),
+        ...(thread ? [['In the thread', thread] as [string, string]] : []),
         ...(answers ? [['In reply to', `the message ${answers}`] as [string, string]] : []),
     ];
     return {

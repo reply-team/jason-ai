@@ -138,6 +138,80 @@ describe('the Needs you card', () => {
         expect(pane).not.toContain('More in Needs you');
     });
 
+    it('puts each labelled line of the letter on the card with its words', () => {
+        const drawn = page({
+            ...letter,
+            preview: {
+                ...letter.preview,
+                highlights: {
+                    ...letter.preview.highlights,
+                    '/args/send_after': '2026-12-01T09:00:00Z',
+                    '/follows': { work_item: null, because: 'asked_new_thread' },
+                },
+            },
+        });
+        for (const [label, words] of [
+            ['To', 'Ines Duarte, ines@example.test'],
+            ['From', 'robin@example.test'],
+            ['Channel', 'Email'],
+            ['Follows', 'A new letter, as asked.'],
+            ['Not before', '1 Dec, 09:00'],
+        ])
+            expect(drawn).toContain(`<b>${label}</b> <span>${words}</span>`);
+    });
+
+    it('puts the reviewers doubts on the card in Desktop words, with their own sentence', () => {
+        const drawn = page({
+            ...letter,
+            preview: {
+                ...letter.preview,
+                doubts: [
+                    {
+                        source: 'ask_person',
+                        by: { type: 'role', id: 'writer' },
+                        role: null,
+                        code: 'sensitive_topic',
+                        note: 'She asked about the price.',
+                        line: null,
+                    },
+                ],
+            },
+        });
+        expect(drawn).toContain('Why this message was flagged');
+        expect(drawn).toContain('It touches a price, a contract, a legal matter or a complaint.');
+        expect(drawn).toContain('She asked about the price.');
+    });
+
+    it('says the subject of a follow-up is not sent', () => {
+        const drawn = page({
+            ...letter,
+            preview: {
+                ...letter.preview,
+                highlights: { ...letter.preview.highlights, '/follows': { work_item: 'wi_1', because: 'line_root' } },
+            },
+            followed: { subject: 'Notes from the meetup', at: '2026-11-27T09:00:00Z' },
+        });
+        expect(drawn).toContain('Subject (not sent)');
+        expect(drawn).toContain('Notes from the meetup');
+    });
+
+    it('puts the facts of the act on the card', () => {
+        const drawn = page({ ...letter, preview: { ...letter.preview, reach: { value: 'one_person' } } });
+        expect(drawn).toContain('class="needs-facts"');
+        expect(drawn.split('class="needs-facts"')[1]).toMatch(/one|person/i);
+    });
+
+    it('on a card asked for one agent, More asks for that agent', () => {
+        const many = Array.from({ length: 12 }, (_, at) => ({
+            kind: 'approval',
+            id: `apr_${at + 10}`,
+            operation: 'message.send',
+            to: 'Someone',
+        }));
+        const drawn = page(null, {}, { rows: many, campaign: { id: 'cmp_1', name: 'Autumn', status: 'active' } });
+        expect(drawn).toContain('data-action="cards.more" data-args="[&quot;cmp_1&quot;,&quot;Autumn&quot;]"');
+    });
+
     it('says what became of an item that no longer waits', () => {
         const drawn = page(
             null,

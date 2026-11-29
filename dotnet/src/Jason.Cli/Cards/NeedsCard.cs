@@ -41,50 +41,69 @@ internal static class NeedsCard
 
         var (approvals, questions) = await CardFacts.WaitingAsync(reads, campaignId, cancellationToken).ConfigureAwait(false);
         var rows = CardFacts.Rows(approvals, questions);
-        var open = itemId ?? CardFacts.Text(rows.FirstOrDefault()?["id"]);
-
         JsonObject? opened = null;
         JsonObject? settled = null;
-        if (open is not null)
+        string? note = null;
+        if (itemId is not null)
         {
-            var approval = open.StartsWith("apr_", StringComparison.Ordinal);
-            var read = approval
-                ? await reads.ReadAsync(Operations.ApprovalGet, RequestBody.Empty().Set("approval_id", open), cancellationToken).ConfigureAwait(false)
-                : await reads.ReadAsync(Operations.DecisionGet, RequestBody.Empty().Set("decision_id", open), cancellationToken).ConfigureAwait(false);
-            if (read.Body is JsonObject whole && CardFacts.Text(whole["status"]) != "pending")
+            var read = await ReadItemAsync(reads, itemId, cancellationToken).ConfigureAwait(false);
+            if (read.Body is not JsonObject whole)
+            {
+                return CardAnswer.Refused(read.Code is { } code
+                    ? string.Create(CultureInfo.InvariantCulture, $"{itemId} could not be read; the runtime said {code}.")
+                    : string.Create(CultureInfo.InvariantCulture, $"{itemId} could not be read."));
+            }
+
+            if (campaignId is not null && CardFacts.Text(whole["campaign_id"]) != campaignId)
+            {
+                // A card asked for one agent shows only that agent's items.
+                note = string.Create(CultureInfo.InvariantCulture, $" {itemId} is not in this agent, so it is not opened; show_needs without campaign_id opens it.");
+            }
+            else if (CardFacts.Text(whole["status"]) != "pending")
             {
                 // An item decided since the list was read is not opened: no body, no mark, only who settled it.
                 settled = new JsonObject
                 {
-                    ["kind"] = approval ? "approval" : "question",
+                    ["kind"] = itemId.StartsWith("apr_", StringComparison.Ordinal) ? "approval" : "question",
                     ["id"] = CardFacts.Text(whole["id"]),
                     ["status"] = CardFacts.Text(whole["status"]),
                     ["by"] = (whole["decided_by"] ?? whole["answered_by"])?.DeepClone(),
                 };
+                note = string.Create(CultureInfo.InvariantCulture, $" {itemId} no longer waits: it is {CardFacts.Text(whole["status"])}.");
             }
-            else if (read.Body is JsonObject waiting)
+            else
             {
-                opened = approval ? Letter(waiting, await FollowedAsync(reads, waiting, cancellationToken).ConfigureAwait(false)) : Question(waiting);
+                opened = await OpenAsync(reads, whole, cancellationToken).ConfigureAwait(false);
             }
-            else if (itemId is not null)
+        }
+        else
+        {
+            // With no item named, the first row that still waits is opened; one decided meanwhile is passed over, silently.
+            foreach (var id in rows.Select(row => CardFacts.Text(row["id"])).OfType<string>())
             {
-                return CardAnswer.Refused(read.Code is { } code
-                    ? string.Create(CultureInfo.InvariantCulture, $"{open} could not be read; the runtime said {code}.")
-                    : string.Create(CultureInfo.InvariantCulture, $"{open} could not be read."));
+                var read = await ReadItemAsync(reads, id, cancellationToken).ConfigureAwait(false);
+                if (read.Body is JsonObject whole && CardFacts.Text(whole["status"]) == "pending")
+                {
+                    opened = await OpenAsync(reads, whole, cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+            }
+
+            if (opened is null && rows.Count > 0)
+            {
+                note = " None of the items listed still waits: each was decided meanwhile, or could not be read.";
             }
         }
 
         var where = campaign is null ? string.Empty : $" in {CardFacts.Text(campaign["name"]) ?? campaignId}";
         var summary = CardFacts.NeedsSentence(approvals, questions, where) ?? "What waits for your decision could not be read.";
-        if (settled is not null)
+        summary += note;
+        if (opened is not null)
         {
-            summary += string.Create(CultureInfo.InvariantCulture, $" {open} no longer waits: it is {CardFacts.Text(settled["status"])}.");
-        }
-        else if (opened is not null)
-        {
+            var id = CardFacts.Text(opened["id"]);
             summary += opened["mark"] is null
-                    ? string.Create(CultureInfo.InvariantCulture, $" {open} is shown, but the card does not draw all of it, so it is not decided under the card: it is decided in Jason Desktop, or in words.")
-                    : string.Create(CultureInfo.InvariantCulture, $" {open} is shown whole. Right after this card, call mcp__jason__decide with exactly the decide member of this answer, so the person decides under the card; never decide it yourself.");
+                ? string.Create(CultureInfo.InvariantCulture, $" {id} is shown, but the card does not draw all of it, so it is not decided under the card: it is decided in Jason Desktop, or in words; do not call mcp__jason__decide for it.")
+                : string.Create(CultureInfo.InvariantCulture, $" {id} is shown whole. Right after this card, call mcp__jason__decide with exactly the decide member of this answer, so the person decides under the card; never decide it yourself.");
         }
 
         return CardAnswer.Of(new JsonObject
@@ -118,23 +137,27 @@ internal static class NeedsCard
     private static readonly HashSet<string> Letters = new(StringComparer.Ordinal) { "message.send", "conversation.reply" };
 
     /// <summary>
-    /// The highlights of a letter the page has a drawing for. The operation's contract lists what a person reads before
+    /// The highlights of a letter the page has a drawing for, from <c>drawn-highlights.txt</c> beside this file, which the
+    /// page's tests read too and hold to a drawing for each. The operation's contract lists what a person reads before
     /// deciding as its preview's highlights; a highlight that holds a value and is not here is not drawn, so the item gets
-    /// no mark and nothing is decided under the card.
+    /// no mark and nothing is decided under the card. The file's rules (lines starting with "!") are checked below.
     /// </summary>
-    private static readonly HashSet<string> Drawn = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> Drawn = ReadDrawn();
+
+    private const string Compose = "/args/message/compose";
+
+    private static HashSet<string> ReadDrawn()
     {
-        "/contacts/0/channels/0/value",
-        "/args/channel",
-        "/args/sender",
-        "/args/message",
-        "/args/message/compose",
-        "/args/send_after",
-        "/follows",
-        "/args/thread",
-        "/args/reply_to_message",
-        "/args/body",
-    };
+        using var stream = typeof(NeedsCard).Assembly.GetManifestResourceStream("Jason.Cli.Cards.drawn-highlights.txt")
+            ?? throw new InvalidOperationException("The list of drawn highlights is not embedded in the CLI.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd().Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && line[0] is not '#' and not '!')
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    public static IReadOnlyCollection<string> DrawnHighlights => Drawn;
 
     /// <summary>The message formats drawn as they go: an email and a LinkedIn message. An InMail or a voice message is not.</summary>
     private static readonly HashSet<string> Formats = new(StringComparer.Ordinal) { "email", "linkedin_message" };
@@ -157,14 +180,21 @@ internal static class NeedsCard
             return ["highlights"];
         }
 
-        var missing = highlights.Where(pair => pair.Value is not null && !Drawn.Contains(pair.Key)).Select(pair => pair.Key).ToList();
+        var missing = highlights.Where(pair => pair.Value is not null && pair.Key != Compose && !Drawn.Contains(pair.Key)).Select(pair => pair.Key).ToList();
         var message = highlights["/args/message"] as JsonObject;
-        foreach (var compose in new[] { highlights["/args/message/compose"], message?["compose"] })
+
+        // A follow-up is drawn on email alone; on any other channel only "a new letter" (work_item null) is.
+        if (highlights["/follows"] is JsonObject follows && CardFacts.Text(highlights["/args/channel"]) != "email" && CardFacts.Text(follows["work_item"]) is not null)
+        {
+            missing.Add("/follows");
+        }
+
+        foreach (var compose in new[] { highlights[Compose], message?["compose"] })
         {
             // "text", or absent, is a letter that goes out as written; a template is filled in by the provider.
             if (compose is not null && CardFacts.Text(compose) != "text")
             {
-                missing.Add("/args/message/compose");
+                missing.Add(Compose);
                 break;
             }
         }
@@ -233,6 +263,16 @@ internal static class NeedsCard
             ["at"] = CardFacts.Text(input?["send_after"]) ?? CardFacts.Text(item["finished_at"]),
         };
     }
+
+    private static Task<CardRead> ReadItemAsync(CardReads reads, string id, CancellationToken cancellationToken) =>
+        id.StartsWith("apr_", StringComparison.Ordinal)
+            ? reads.ReadAsync(Operations.ApprovalGet, RequestBody.Empty().Set("approval_id", id), cancellationToken)
+            : reads.ReadAsync(Operations.DecisionGet, RequestBody.Empty().Set("decision_id", id), cancellationToken);
+
+    private static async Task<JsonObject> OpenAsync(CardReads reads, JsonObject whole, CancellationToken cancellationToken) =>
+        CardFacts.Text(whole["id"])?.StartsWith("apr_", StringComparison.Ordinal) == true
+            ? Letter(whole, await FollowedAsync(reads, whole, cancellationToken).ConfigureAwait(false))
+            : Question(whole);
 
     /// <summary>A question whole: its sentence and its options with each option's detail.</summary>
     private static JsonObject Question(JsonObject whole)

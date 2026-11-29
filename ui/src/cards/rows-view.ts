@@ -5,7 +5,11 @@ import { act } from '../console/actions';
 import { html, type Html } from '../console/html';
 import type { WaitingLine } from './today-model';
 
-export function rowsView(rows: { shown: WaitingLine[]; rest: number }, canSend: boolean): Html | null {
+export function rowsView(
+    rows: { shown: WaitingLine[]; rest: number },
+    canSend: boolean,
+    campaign: { id: string; name: string } | null = null,
+): Html | null {
     const { shown, rest } = rows;
     if (shown.length === 0 && rest === 0) return null;
     return html`<ul class="card-rows card-needs" aria-label="Waiting for your decision">
@@ -29,5 +33,5 @@ export function rowsView(rows: { shown: WaitingLine[]; rest: number }, canSend: 
                     </li>`,
             )}
         </ul>
-        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${act('cards.more')}>More in Needs you</button>` : null}`;
+        ${rest > 0 && canSend ? html`<button class="card-more" type="button" ${campaign === null ? act('cards.more') : act('cards.more', campaign.id, campaign.name)}>More in Needs you</button>` : null}`;
 }

@@ -819,16 +819,102 @@ public sealed class NeedsCardTests
         Assert.Equal(ItemMark.Of(JsonNode.Parse(letter)), card["opened"]!["mark"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task A_linkedin_message_is_drawn_whole()
+    /// <summary>
+    /// The runtime composes /follows for every message: on a channel whose plugin offers no follow-up it says a new letter
+    /// (work_item null), which the card draws in Desktop's channel-neutral words, so the letter keeps its mark. A follow-up
+    /// on a channel other than email is not drawn, so it gets none.
+    /// </summary>
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("wi_7", false)]
+    public async Task A_linkedin_message_is_marked_only_where_its_follows_is_drawn(string? workItem, bool marked)
     {
         using var runtime = new CardsRuntime();
-        runtime.Answer("approval.get", Letter("linkedin-message"));
+        runtime.Answer("approval.get", Letter("linkedin-message", letter => letter["preview"]!["highlights"]!["/follows"] = new JsonObject
+        {
+            ["work_item"] = workItem,
+            ["operation"] = workItem is null ? null : "message.send",
+            ["reference"] = workItem is null ? null : "m_9",
+            ["because"] = workItem is null ? "not_offered" : "line_root",
+        }));
 
         var card = await CardAsync(runtime, "{\"item_id\":\"apr_2\"}");
 
-        Assert.True(card["opened"]!["whole"]!.GetValue<bool>());
-        Assert.NotNull(card["opened"]!["mark"]);
+        Assert.Equal(marked, card["opened"]!["whole"]!.GetValue<bool>());
+        Assert.Equal(marked, card["opened"]!["mark"] is not null);
+        Assert.Equal(marked ? 1 : 0, card["decide"]!["items"]!.AsArray().Count);
+    }
+
+    /// <summary>The drawn highlights are one list, the file both the server and the page's tests read.</summary>
+    [Fact]
+    public void The_drawn_highlights_are_the_shared_file_s_own()
+    {
+        var file = File.ReadAllLines(Path.Combine(CopyPromptTests.RepositoryRoot(), "dotnet", "src", "Jason.Cli", "Cards", "drawn-highlights.txt"))
+            .Where(line => line.Length > 0 && line[0] is not '#' and not '!')
+            .Select(line => line.Trim());
+
+        Assert.Equal(file.Order(StringComparer.Ordinal), NeedsCard.DrawnHighlights.Order(StringComparer.Ordinal));
+        Assert.Contains("/args/thread", NeedsCard.DrawnHighlights);
+    }
+
+    /// <summary>With no item named, a first row decided meanwhile is passed over for the next one that waits, silently.</summary>
+    [Fact]
+    public async Task With_no_item_named_a_row_decided_meanwhile_gives_way_to_the_next()
+    {
+        using var runtime = new CardsRuntime();
+        var answered = JsonNode.Parse(CopyPromptTests.Fixture("decision.get", "needs-question"))!;
+        answered["status"] = "answered";
+        runtime.Answer("decision.get", answered.ToJsonString());
+
+        var card = await CardAsync(runtime);
+
+        Assert.Equal("approval", card["opened"]!["kind"]!.GetValue<string>());
+        Assert.Null(card["settled"]);
+        Assert.Equal(["dec_1"], runtime.Bodies("decision.get").Select(body => body["decision_id"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task With_no_item_named_and_none_still_waiting_the_card_says_so_plainly()
+    {
+        using var runtime = new CardsRuntime();
+        var answered = JsonNode.Parse(CopyPromptTests.Fixture("decision.get", "needs-question"))!;
+        answered["status"] = "answered";
+        runtime.Answer("decision.get", answered.ToJsonString());
+        runtime.Answer("approval.get", Letter("card-needs-decided"));
+
+        var card = await CardAsync(runtime);
+
+        Assert.Null(card["opened"]);
+        Assert.Null(card["settled"]);
+        Assert.Contains("None of the items listed still waits", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    /// <summary>An item of another agent than the one the call names is not opened on that agent's card.</summary>
+    [Fact]
+    public async Task An_item_outside_the_asked_agent_is_not_opened()
+    {
+        using var runtime = new CardsRuntime();
+
+        var card = await CardAsync(runtime, "{\"campaign_id\":\"cmp_1\",\"item_id\":\"dec_1\"}");
+
+        Assert.Null(card["opened"]);
+        Assert.Empty(card["decide"]!["items"]!.AsArray());
+        Assert.Contains("dec_1 is not in this agent", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The summary and the tool's description say the same: decide is called only where it holds an item.</summary>
+    [Fact]
+    public async Task The_summary_and_the_description_agree_on_when_to_call_decide()
+    {
+        using var runtime = new CardsRuntime();
+        runtime.Answer("approval.get", Letter("search-first"));
+
+        var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
+        var description = tools.Single(tool => tool!["name"]!.GetValue<string>() == "show_needs")!["description"]!.GetValue<string>();
+        var card = await CardAsync(runtime, "{\"item_id\":\"apr_1\"}");
+
+        Assert.Contains("only when its decide member holds an item", description, StringComparison.Ordinal);
+        Assert.Contains("do not call mcp__jason__decide", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Theory]
