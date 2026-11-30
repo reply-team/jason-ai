@@ -606,4 +606,47 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// The three skills a person reaches about the installation say what Claude Code's plugin jason is. Without it an agent
+    /// looks for it in `jason plugin list`, which never shows it; edits its folder, which the next deployment writes over;
+    /// or cannot say how it is taken off by hand. The facts are the delivery's own: its folder, its record's check in
+    /// `jason status`, its repair and the two lines of Claude Code's program that take it off.
+    /// </summary>
+    [Theory]
+    [InlineData("operating-the-installation")]
+    [InlineData("customising-jason")]
+    [InlineData("troubleshooting-jason")]
+    public void The_installation_skills_say_what_Claude_Codes_plugin_jason_is(string name)
+    {
+        var skill = Flattened(name);
+        Assert.Contains("Claude Code's plugin jason is a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it.", skill, StringComparison.Ordinal);
+        Assert.Contains("`<data>/claude-code`", skill, StringComparison.Ordinal);
+        Assert.Contains("brought to this build's files at every deployment, so an edit there is written over", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("written whole at every deployment", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Without it the operating skill cannot say which verbs place, keep and take off Claude Code's plugin jason, how
+    /// `jason status` names its state, or the two lines that take it off by hand, as the delivery prints them.
+    /// </summary>
+    [Fact]
+    public void The_operating_skill_says_which_verbs_place_keep_and_take_off_Claude_Codes_plugin_jason()
+    {
+        var skill = Flattened("operating-the-installation");
+        Assert.Contains("`jason skills install` places and registers it", skill, StringComparison.Ordinal);
+        Assert.Contains("`jason skills update` and `jason update apply` keep it at the installed version", skill, StringComparison.Ordinal);
+        Assert.Contains("`jason uninstall` takes it off where its registration names this installation", skill, StringComparison.Ordinal);
+        Assert.Contains("`jason status` names its state in the optional check `claude_code_plugin`", skill, StringComparison.Ordinal);
+        Assert.Contains("an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update.", skill, StringComparison.Ordinal);
+        Assert.Contains("where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills;", skill, StringComparison.Ordinal);
+        Assert.Contains("\"No deployment runs claude plugin uninstall.\"", skill, StringComparison.Ordinal);
+        Assert.Contains("where the last registration is unconfirmed,", skill, StringComparison.Ordinal);
+        Assert.Contains("`claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`", skill, StringComparison.Ordinal);
+
+        // What an install places includes it: the scripts' `jason install --roles` registers it where Claude Code is found,
+        // and the application's first start, a `jason install` with no flags, once the data directory holds an installation.
+        Assert.Contains("give Claude Code and Codex Jason's skills where each is found, register Claude Code's plugin jason where Claude Code is found, retire an older command-line install and deploy the role skills;", skill, StringComparison.Ordinal);
+        Assert.Contains("which puts `jason` in the terminal, gives Claude Code and Codex Jason's skills and, once the data directory holds an installation, registers Claude Code's plugin jason, and its Command Line item says what that placed;", skill, StringComparison.Ordinal);
+    }
 }

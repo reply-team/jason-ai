@@ -288,6 +288,19 @@ Their agreement is to the direction, not to sending: what a plan's approval does
 `campaign-planning`'s, and a send waits for an approval of its own, which only a person gives
 (`approvals-and-questions`).
 
+## The proposal on Jason's Start card
+
+Where your host has `show_start`, which Claude Code names `mcp__plugin_jason_jason__show_start`, the direction you
+propose may stand on its Start card rather than in a paragraph: once the campaign exists, give it the campaign's id and
+the plan's four words, `who`, `offer`, `written_as` and `channels`, in the person's terms, and follow it with the strip
+tool `connect`, `mcp__jason__connect` in Claude Code. Beside them write one sentence: why this direction, the pilot,
+and what would change your course. The card shows your proposal beside what Jason holds now; it records nothing and
+agrees nothing for anybody. A press on the strip is the person signing in or adding an account themselves, and the
+card's Go only fills their composer: the direction is agreed when they send their own words. Should your host refuse
+the `connect` call, as Claude Code's auto mode can, tell the person in one sentence why no buttons were drawn, that
+nothing was signed in or connected, and that they sign in and add accounts in Jason Desktop; do not call it again
+unasked or work around it. Without that tool, propose it in text, as the section above says.
+
 ## Commit it
 
 Once the direction is agreed, it is recorded, and the set-up goes on in `managed-campaign-work`, "Setting a campaign

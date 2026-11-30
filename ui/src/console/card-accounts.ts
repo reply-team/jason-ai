@@ -1,6 +1,7 @@
 import type { Plugin, Routes } from '../api/types';
 import { pluginLabel } from './unavailable-model';
-import type { DesktopReply, DesktopReplyAccount, DesktopReplyChannel, DesktopSetup } from '../platform/desktop';
+import type { DesktopReply, DesktopReplyAccount, DesktopSetup } from '../platform/desktop';
+import { accountsWord, channelOf, isReady, replyReadyStatus, statusWord } from './accounts-words';
 import { act, define } from './actions';
 import { cardAt, cardHead, drawn, frame, type Said, saidOf, saidView, startRead } from './card-frame';
 import type { Chat } from './chat-model';
@@ -61,15 +62,6 @@ define('card.accounts.open', () => {
     here().dock.page({ screen: 'accounts' });
 });
 
-const channelWords: Readonly<Record<DesktopReplyChannel, string>> = { email: 'Email', linkedin: 'LinkedIn' };
-const channelOf = (channel: string): string =>
-    Object.hasOwn(channelWords, channel) ? channelWords[channel as DesktopReplyChannel] : channel;
-
-const accountsWord = (n: number): string => (n === 0 ? 'No accounts' : n === 1 ? '1 account' : `${n} accounts`);
-
-/** The statuses Reply gives an account that mean it can be used; any other word is shown as given, with no tone. */
-const readyStatus: ReadonlySet<string> = new Set(['connected', 'enabled']);
-
 function accountRow(account: DesktopReplyAccount): Html {
     const glyph = account.channel === 'email' ? 'mail' : account.channel === 'linkedin' ? 'linkedin' : null;
     return html`<tr>
@@ -81,8 +73,8 @@ function accountRow(account: DesktopReplyAccount): Html {
             <span class="acct-chan">${glyph === null ? null : svg(glyph, 14)}${channelOf(account.channel)}</span>
         </td>
         <td>
-            <span class="acct-chip ${readyStatus.has(account.status) ? 'ready' : ''}"
-                >${account.status === '' ? 'none given' : account.status}</span
+            <span class="acct-chip ${isReady(account.status, replyReadyStatus) ? 'ready' : ''}"
+                >${statusWord(account.status)}</span
             >
         </td>
     </tr>`;

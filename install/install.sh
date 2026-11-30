@@ -10,8 +10,9 @@
 # A Jason.app already in either folder is never renamed, replaced or deleted: one of 0.49.0 or later is kept as it is,
 # once its signature verifies the same way, and an earlier one is left for its own Check for Updates, and the script ends
 # non-zero saying so. Then the jason the application carries sets the machine up, `jason install --roles`:
-# the wrapper ~/.local/bin/jason and the PATH lines in the profiles, the skills for Claude Code and Codex where each is found, an older
-# command-line install retired, and the role skills in Jason's data directory. Where a runtime answered before and none
+# the wrapper ~/.local/bin/jason and the PATH lines in the profiles, the skills for Claude Code and Codex where each is found,
+# Claude Code's plugin jason where Claude Code is found, an older command-line install retired, and the role skills in
+# Jason's data directory. Where a runtime answered before and none
 # answers after, or the report says it stopped one, a runtime is started again from the application's jason. It ends
 # non-zero, saying which act failed, when jason was not put in the terminal; on success its last line is the full path
 # of jason, for the shell it ran in and an agent's session already running, which read no profile again.
@@ -35,7 +36,7 @@
 # Harness:Root in the settings names another folder — and makes no folder for it.
 #
 #   curl -fsSL https://get.jasonharness.ai/releases/latest/download/install.sh | sh
-#   curl -fsSL https://get.jasonharness.ai/releases/download/v0.51.2/install.sh | sh -s -- --version 0.51.2
+#   curl -fsSL https://get.jasonharness.ai/releases/download/v0.52.1/install.sh | sh -s -- --version 0.52.1
 #
 # JASON_INSTALL_FEED (or --feed) points it at a directory or a base URL holding the same files a release holds
 # — the archives, the application's zips, manifest.json and checksums.txt — which is how CI runs it against what it

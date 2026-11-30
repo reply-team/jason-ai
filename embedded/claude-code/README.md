@@ -1,0 +1,289 @@
+# Claude Code's plugin jason
+
+The plugin that brings Jason's cards into a Claude Code conversation. The cards themselves are pages that Jason's
+MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
+the act is the person's own: the decide strip (Approve, Reject, a question's options) and the connect strip.
+
+Jason places and registers the plugin itself; nothing here is installed by hand.
+
+## Layout
+
+- `.claude-plugin/plugin.json`: the manifest. Its `version` follows Jason's.
+- `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own.
+- `hooks/decide.tsx`: the decide strip, its tool and its drawing. `hooks/decide-core.ts`: the press rules, a plain
+  core with no engine in it. `hooks/decide-mark.ts`: the mark. `hooks/installation.ts`: which Jason the strip runs.
+- `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
+  provider's program and carries out a press, a plain core with no engine in it. `hooks/connect-launch.ts`: how the
+  program is found and started, and how a link reaches the system's opener.
+- `types/index.d.ts`: the plugin's values in `$.state`.
+- `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
+
+Tests: `claude plugin test embedded/claude-code` (every child process stands in; nothing reaches a real Jason, a real
+Reply or a real Claude Code), and `claude plugin validate embedded/claude-code`.
+
+## The decide strip
+
+The model calls `mcp__jason__decide` right after the Needs you card, with the items the card showed and the mark the
+card gave each one: `{"items": [{"id": "apr_…", "mark": "…"}, {"id": "dec_…", "mark": "…"}]}`. The tool reads each
+item once (`jason approval get`, `jason decision get`), fixes one block per item, and answers the model one sentence
+saying where the person's buttons are, or that none are drawn. It decides nothing.
+
+Under the call's row each block has one line naming the item: what it is, to whom (the preview's contact, frozen when
+the work was parked, as the card names them, never the contact's name as it reads now) and the subject; or a
+question's sentence. Then its buttons, drawn only where all of these hold:
+
+- the surface is Claude Code's desktop app (`desktop`), the one surface that draws the card's page. The terminal draws
+  none, so a button there would stand under a letter nobody was shown; there, as on every other surface, the strip
+  says to decide in words, and the text road of the skills stays whole;
+- the item is a letter (an approval of `message.send` or `conversation.reply`) or a question. The card shows nothing
+  else whole, so every other approval (a search, a sequence's start, an invitation) says "This one is decided in Jason
+  Desktop or in words.", whatever mark the model passed;
+- the item waits and its text still has the mark the card gave it;
+- what the model passed has the shape of an approval's or a question's id (the prefix and a ULID of 26 uppercase
+  Crockford characters). Anything else is named by a fixed sentence, never by the words passed.
+
+A press runs in the button's handler, as the person, with no model in between:
+
+- Approve and an option are one press. Reject is two, as in Jason Desktop, since a rejection ends the work and nothing
+  in the runtime takes it back: the first press runs nothing and turns the block to Desktop's own question ("Reject
+  this? It ends the work, and a rejection cannot be taken back."). At the question the row, one row that does not
+  wrap, is Approve, Cancel, Reject, none with a focus of its own: Approve is the first row's button, and there only takes
+  the question away, as Cancel does; Cancel stands where the first Reject stood; only the Reject at its end confirms,
+  and it stands further from Cancel than the row's gap, by a margin of three gaps, so a Cancel drawn a little narrower
+  than the first Reject never brings the confirmation under that Reject's place. In one block a place never changes its
+  meaning to a different decision;
+- for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
+  second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
+  after an act ended), no button of it acts, the first Reject, Cancel and Approve at the question included: a press
+  then does nothing and moves nothing, so a double click is one click wherever the row stands, as on the connect
+  strip. A press by a clock read as earlier than that moment, a clock set back, does nothing either, and its own moment
+  becomes the strip's, so a press a second later acts, whichever the button;
+- it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
+- it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
+  otherwise it decides nothing and says the item changed;
+- one command, one item: `jason approval approve|reject <id> --actor human:<account>` or
+  `jason decision answer <id> --answer=<label> --option=<label> --actor human:<account>`;
+- one command in flight per item, and a recorded decision is never overwritten; after a refusal the item is read
+  again and the block shows who decided it, from the runtime's own fields, or that it still waits. A person is named
+  by their account name alone ("Approved by ada"; the command still runs as `human:ada`), and anything else, an id
+  that could not stand as a person, or an account named like an actor type or "someone", by the runtime's form
+  (`role:manager`, `human:system`). An approval and an answer are drawn in the
+  success colour, a rejection in the plain one. A refusal is shown as the runtime said it, with its code and, where it
+  names a field, its first detail;
+- `<account>` is the system account's name (`USERNAME` on Windows, `USER` elsewhere) under Jason Desktop's rule for a
+  usable name; with no usable name there are no buttons. It is a label read from the environment, which other code in
+  the session can set;
+- a press tells the model nothing.
+
+No deciding button has a hotkey, `autoFocus` or an `action`. When `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or
+`JASON_CONFINED` is in the environment the module registers no tool, denies a call that reaches either strip, and draws
+nothing.
+
+## The connect strip
+
+The model calls `mcp__jason__connect` (no input) right after the Start card. The Start card draws Jason's own facts:
+which plugin the campaign's sends are routed to, and the accounts Jason reads for the campaign. What is the provider
+program's own lives here alone: whether the Reply CLI is installed and signed in, the connections made and not finished
+yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers the model one sentence; it signs in and
+connects nothing.
+
+Under the call's row: one line of the program's state ("Reply: signed in as ...", "Reply: not signed in.", or why the
+program cannot be used), each connection waiting to be finished with Desktop's words (never its link; ten drawn and the
+rest counted, twenty kept, each name cut to a hundred characters), a line for a channel the account's plan lacks, then
+the buttons:
+
+- "Sign in with Reply" (`reply auth login`, which opens the browser itself) while signed out; "Add Gmail", "Add
+  Outlook" and "Add LinkedIn" while signed in, for each channel the account has (Add LinkedIn asks the account's name
+  first, held to Desktop's rule, and passes it as one `--name=` argument); "Check again" for both;
+- drawn on the `desktop` surface alone, as the decide strip's; every other surface says to sign in and add accounts in
+  Jason Desktop;
+- drawn only for a person at the computer the session runs on, since a press opens that computer's browser: "desktop"
+  names the application that draws, not the machine. At the call and again at every press the strip reads the
+  session's facts and draws no button where the session is hosted (`isHosted`), where the environment carries an SSH
+  session's marks (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`), or where the platform is one the strip cannot open a
+  browser on (WSL, or one it does not know). Under its buttons the strip says that a link opens in the browser of the
+  computer the session runs on;
+- none at all where the program is missing, is older than 0.23.0 (the minimum Jason Desktop holds), or is a batch file
+  npm did not write; there the line alone says so, and the model is told how the program is installed. A program that
+  cannot be run, or does not answer in time, says so and keeps Check again;
+- none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
+  the same rule as the decide strip's;
+- keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
+  button is drawn while one runs. The busy mark is the moment the act began, read as free past the longest act, so a
+  press that never reached its end cannot hold the strip. For a second after an act ended, by the engine's clock, a
+  press of any button, Check again's and Add LinkedIn's included, starts nothing and leaves the row as it stands: the
+  row drawn again may hold another button under the pointer, and a double click's second click must not press it;
+- a press reads again where it came from, inert, `installation.json` and the session's facts, and runs nothing where
+  any of them no longer holds.
+
+The program is found as Jason Desktop finds it, with two rules of the strip's own: the `PATH` is walked in the module
+on every system (with `PATHEXT` on Windows, both read in either spelling Windows writes them in), and an entry of the
+`PATH` that is not an absolute folder (`.`, `node_modules\.bin`, an empty one) is skipped, since a Claude Code session
+stands in a project folder whose files must never become the program. On Windows an executable image (`.exe`, `.com`)
+starts as it is, and npm's `.cmd` shim is read for the script it hands to Node, which is then started with Node
+directly: the `node.exe` beside the shim, else the first `node` on the `PATH`, and only where that is an executable
+image too. No batch file is ever started: another batch file as the program, or a `node.cmd` as Node, is refused with a
+sentence of its own. Every program is started by argv, never through a shell, and in the plugin's own folder, never the
+project the session stands in; the decide strip's commands too.
+
+A connect's link is checked as Desktop's `isOpenableLink` checks it (https, a host name, no user, password or port,
+printable ASCII), refused past 2,048 characters, and handed to the system's opener by argv as parsed
+(`new URL(link).href`), never as printed. Desktop opens a link with Electron's `shell.openExternal`; the strip has no
+such road, so it names the opener: `rundll32.exe` with `url.dll,FileProtocolHandler`, both by their full paths in the
+system folder, on Windows; `/usr/bin/open` on macOS; on Linux the `xdg-open` the `PATH` finds (none found, the link is
+opened nowhere and the strip says so). The link is never drawn, never kept in the strip's state, never put in a line and
+never told the model.
+
+A press tells the model one plain sentence where Desktop's card would have moved on: "Signed in to Reply." once Reply
+confirms the sign-in, and after Check again the state as it now reads ("Checked Reply again: signed in, and no
+connection is waiting to be finished."), only where it differs from the last sentence told. The model is told that the
+person is signed in, never as whom. An add tells nothing: it is finished in the browser, and Check again says what
+became of it. A connect's refusal is shown in Desktop's own sentence for its code; a failed sign-in shows the program's
+last line, cut to 300 characters, with its control characters dropped and anything shaped like a link said as
+"(a link)". A press's line is drawn only where the buttons are; it tells the model nothing.
+
+## Auto mode
+
+In Claude Code's permission mode Auto, a call that no rule, hook or check settled is put to auto mode's classifier,
+and its verdict on the model's call of a strip's tool is not stable: a refused call leaves no strip under the card. So
+the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its two tools
+that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
+Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
+installation's own program); the connect strip's run never reads its input and only runs the Reply CLI's own read
+verbs (`--version`, `auth status`, `account list`, `account pending`), and what those do to their own sign-in is the
+CLI's. Each run fixes what its row draws, and every decision, sign-in and added account is the person's own press.
+Three conditions hold it:
+
+- only its own two tools, each heard by its full name, `mcp__jason__decide` and `mcp__jason__connect`; the question
+  about any other tool is never the module's;
+- never over an organization's limit: where the question carries a ceiling, or says the organization's rules could not
+  be read, the module answers what lies beneath;
+- never where the module registers no tool: in one of Jason's own runs, a confined call or a Desktop chat turn, the
+  module answers what lies beneath, and the run itself still refuses the call.
+
+The module answers in a classifier's place and never in a person's: it hooks no `tool.check`, so in a mode that asks
+the person about a tool, Claude Code asks about these two as about any other, and a person's own rule or refusal is
+settled before the event is raised. The hook has no `.catch`: a hook that fails is skipped, and the classifier decides.
+
+## The mark
+
+A short digest of an item as `jason approval get <id>` or `jason decision get <id>` prints it, computed byte for byte
+the same by the server (in C#) and by this plugin (in TypeScript). Its status, who decided it and when are not in it.
+Version `jason-mark-1`.
+
+What it is: a check that the id the model passed is one whose text the card served, and a tripwire should the runtime
+ever come to rewrite an approval's row. What it is not: a secret, since anything that can read the item can compute
+it, nor a proof that the host drew the page. That the card showed the item whole is the server's promise and the
+model's obedience, which the strip cannot see.
+
+**Fields, in order.** A path is read through objects; a field is *absent* where the path meets null or a missing
+member.
+
+- An approval (`id` starts `apr_`): `"jason-mark-1"`, `"approval"`, `id`, `subject_hash`, `operation`,
+  `preview.summary`, `preview.contact.name`, `preview.contact.channel`, `preview.contact.value`, then the number of
+  `preview.doubts` in decimal (`"0"` when absent), then for each doubt in order: `source`, `by.type`, `by.id`, `role`,
+  `code`, `note`, `line`.
+- A question (`id` starts `dec_`): `"jason-mark-1"`, `"decision"`, `id`, `question`, then the number of `options` in
+  decimal (`"0"` when absent), then for each option in order: `label`, `detail`.
+
+The letter itself (from, to, the channel, the thread it follows, the subject and the body) is in an approval's mark
+through `subject_hash`: the runtime's own canonical hash of the subject it parked, the one its claim compares. No list
+of the subject's members is taken instead, because such a list drifts the day an operation's contract gains a member,
+and the runtime's hash cannot.
+
+What binds the letter the card draws to that hash is the runtime's construction, not the mark's arithmetic. The card
+draws the letter from `preview.highlights`, which neither the mark nor the hash covers; the runtime takes those
+highlights from the very input it hashes and writes the subject, its hash and the preview once, when the work is
+parked, and an edit of a parked item supersedes the approval under a new id rather than rewriting it. So under one id
+every field the mark lists never changes, and a mark that differs means another id's text, or a row rewritten.
+
+**Encoding.** Each field is a netstring over UTF-8: a string `s` is the decimal byte length of `s` in UTF-8, `:`, the
+bytes, `,`; an absent field is `-,`. The fields are concatenated with nothing between them, so no field's boundary can
+shift into the next. The mark is the first 16 characters of the lowercase hexadecimal SHA-256 of those bytes.
+
+**No mark.** An item has none, and the strip draws no deciding button for it, when it is not an object; its `id` is
+not a string or starts with neither prefix; a path meets anything but an object on the way, or anything but a string
+or null at its end; an approval's `subject_hash` is missing or not a string; or `preview.doubts` or `options` is
+neither absent nor a list of objects.
+
+**Worked examples.** Each input is exactly this JSON text. The subject hashes in them are made up for the examples,
+not the runtime's own hashes of these subjects.
+
+1. A letter with a doubt, following another letter:
+
+   ```json
+   {"id":"apr_01","operation":"message.send","status":"pending","subject_hash":"sha256:5d41402abc4b2a76b9719d911017c592ae16c5f8e7e1b3c5d2b4f6a8c0e2d4f6","subject":{"input":{"args":{"channel":"email","sender":{"external_id":"s_12","address":"robin@example.test"},"message":{"format":"email","subject":"Selo\u2019s month-end","body":"Hi Joana,\n\nWould Thursday work?\n\nRobin"}},"follows":{"work_item":"wi_07","operation":"message.send","reference":"m_501","because":"line_root"}}},"preview":{"summary":"Send joana@example.test a message by email","contact":{"id":"cnt_1","name":"Joana Matos","channel":"email","value":"joana@example.test"},"doubts":[{"source":"ask_person","by":{"type":"role","id":"writer"},"role":null,"code":"sensitive_topic","note":"She asked about the price.","line":null}]}}
+   ```
+
+   mark `73165c18fc829e9a`, over the bytes
+   `12:jason-mark-1,8:approval,6:apr_01,71:sha256:5d41…d4f6,12:message.send,42:Send joana@example.test a message by email,11:Joana Matos,5:email,18:joana@example.test,1:1,10:ask_person,4:role,6:writer,-,15:sensitive_topic,26:She asked about the price.,-,`
+   (the hash written whole). With a second channel on the contact (`subject.input.contacts[0].channels` gains
+   `{"channel":"email","value":"joana.m@example.test","primary":false}`), a member no list of fields would have named,
+   and the subject hash `sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35` the runtime then
+   gives, the mark is `4ab82051426432bf`. With one space added at the end of the body and the hash
+   `sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b` it is `2f0fe71c93227ece`. With `status`
+   `approved` it is unchanged; with no `subject_hash`, or one of `7`, there is no mark.
+
+2. A reply in a thread:
+
+   ```json
+   {"id":"apr_02","operation":"conversation.reply","status":"pending","subject_hash":"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","subject":{"input":{"args":{"channel":"email","thread":{"external_id":"t_501"},"body":"Thanks Kai, Thursday at ten works for me."},"follows":null}},"preview":{"summary":"Reply in thread t_501 by email","contact":{"id":"cnt_1","name":"Kai Lindt","channel":"email","value":"kai@example.test"},"doubts":null}}
+   ```
+
+   mark `ec3f9745549faf87`, over the bytes
+   `12:jason-mark-1,8:approval,6:apr_02,71:sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08,18:conversation.reply,30:Reply in thread t_501 by email,9:Kai Lindt,5:email,16:kai@example.test,1:0,`.
+
+3. A question with two options:
+
+   ```json
+   {"id":"dec_03","status":"pending","question":"Add LinkedIn for the twelve who have not replied?","options":[{"label":"Yes, add LinkedIn","detail":"An invitation with no note, then one message."},{"label":"N\u00e3o agora","detail":null}]}
+   ```
+
+   mark `5ab9ac37e9704973`, over the bytes
+   `12:jason-mark-1,8:decision,6:dec_03,49:Add LinkedIn for the twelve who have not replied?,1:2,17:Yes, add LinkedIn,45:An invitation with no note, then one message.,10:Não agora,-,`.
+
+The server gives a mark only for an item its card shows whole; the strip draws no deciding button for an item passed
+without one, or whose text no longer has it at the call or at the press. Beside the mark, a press also requires the
+item to hold what the strip read at its call, the whole subject included, so a change between the call and the press
+is caught even where the hash would not show it.
+
+## installation.json
+
+The strip runs the Jason of the installation that placed the plugin, never one found on the `PATH`. That
+installation writes, beside `.claude-plugin/`, one file:
+
+```json
+{ "executable": "C:\\Program Files\\Jason\\jason.exe", "data_dir": "D:\\jason-data" }
+```
+
+- `executable`: the absolute path of the program, by the rule of the system the session runs on: a drive letter on
+  Windows, a `/` root elsewhere; a network path is refused.
+- `data_dir`: the absolute path of the data directory, by the same rule. It is required, the default data directory
+  included: a command started without it would take whatever `JASON_DATA_DIR` the session's environment carries, and
+  decide in that Jason. It reaches each command as `JASON_DATA_DIR`.
+- Any other member is ignored.
+
+The file is read at each call of the strip. Absent, unreadable or not this shape, the strip reads nothing, draws no
+button and says that Jason is not set up for this plugin; with no data directory in it, the strip says that.
+
+## Limits
+
+Named here, not mended:
+
+- Another plugin installed in the same Claude Code can hook this one's presses, its state and the programs it runs;
+  the connect strip's link travels in the opener's argv through the engine's process runner, where such a hook can
+  read it.
+- Whoever sets the session's environment chooses the programs the connect strip starts: `PATH` (and `PATHEXT`) finds
+  `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
+  plain drive path, names the folder whose `rundll32.exe` and `url.dll` open a link. Every child gets the session's
+  whole environment; the link stands in the opener's argument list while it runs.
+- "Desktop only" is not "this machine only": the strip reads the session's facts (hosted, an SSH session's marks, the
+  platform), and a session reached by any other means (a remote desktop, a tunnel the environment does not mark) is
+  beyond what it can know. A link then opens in the browser of the computer the session runs on, as the strip's line
+  says.
+- Whoever can write the plugin's `installation.json` chooses the program a press starts.
+- The person's name is the session's account name as the environment gives it, and other code in the session can set
+  the environment.
+- The strip cannot know that the host really drew the card's page, only that the server served it.
+- A model with a shell can decide by the CLI, as it can without the plugin; what it may run is the host's
+  permissions' and the skills' to govern.

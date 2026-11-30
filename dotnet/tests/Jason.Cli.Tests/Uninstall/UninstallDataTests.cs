@@ -759,6 +759,7 @@ public class UninstallDataTests
         composed.AddRange(typeof(Cli.Update.UpdatePaths).GetProperties().Where(property => property.PropertyType == typeof(string)).Select(property => (string)property.GetValue(update)!));
 
         composed.Add(Cli.Autostart.AutostartArtifacts.ArtifactPath(Cli.Autostart.AutostartPlatform.Windows, Path.GetTempPath(), paths.Root));
+        composed.Add(Cli.CardsPlugin.CardsPluginFolder.Of(paths));
 
         Assert.True(composed.Count > 20, "the reflection above found almost nothing, so it is asserting nothing.");
         foreach (var path in composed)
