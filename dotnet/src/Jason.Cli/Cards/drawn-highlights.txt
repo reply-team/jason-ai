@@ -1,0 +1,17 @@
+# The preview highlights of a letter that the Needs you card draws, one path a line. The server gives an approval its
+# mark only when every highlight holding a value is listed here (and the operation is message.send or
+# conversation.reply); the page's tests read this same file and hold that a value at each path changes what the card
+# shows. A path added here without a drawing on the page fails those tests.
+/contacts/0/channels/0/value
+/args/channel
+/args/sender
+/args/message
+/args/send_after
+/follows
+/args/thread
+/args/reply_to_message
+/args/body
+# Drawn by rule, with no line of their own; the server checks each rule, so a value outside it gives no mark:
+! /args/message/compose | null or "text": the letter goes out exactly as written, which is what the card shows
+! /args/message format | email or linkedin_message: an InMail or a voice message is not drawn as what it is
+! /follows on a channel other than email | only with work_item null: the card draws Desktop's "A new letter" words on any channel, a follow-up only on email

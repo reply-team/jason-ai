@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
+using Jason.Cli.CardsPlugin;
 using Jason.Cli.Commands;
 using Jason.Cli.Discovery;
 using Jason.Cli.Http;
@@ -28,7 +29,55 @@ public static class SkillsCommands
     /// has anything to show.
     /// </summary>
     private const string DryRunHelp =
-        "Print exactly what would be written where, and deploy nothing. A source not on this machine yet is fetched into Jason's staging directory first, so there is something to show.";
+        "Print exactly what would be written where, and deploy nothing. A source not on this machine yet is fetched into Jason's staging directory first, so there is something to show. It names each line of Claude Code's program it would run, and runs none.";
+
+    /// <summary>
+    /// What a deployment does with Claude Code's plugin jason, printed in the help of <c>jason skills install</c> in the manner
+    /// of <c>jason uninstall</c>'s boundaries: it is the one write Jason makes into a host's configuration.
+    /// </summary>
+    private const string CardsPluginHelp =
+        """
+        Claude Code's plugin, jason: a plugin of Claude Code's, not one of Jason's (jason plugin list never shows it). It
+        carries the server that draws Jason's cards in Claude Code's conversation, and the buttons under them.
+
+        Written:        its folder in the data directory, <data>/claude-code, brought at every deployment to this
+                        build's files: what differs is written and what is no longer carried goes; nothing in it is
+                        yours to edit, and an edit there is written over. A folder of that name that holds neither
+                        Jason's marketplace file nor its record is not Jason's: nothing is written into it, and the
+                        deployment refuses. It names this installation: the installed jason a new terminal runs, by
+                        its full path, and this data directory, always. A jason run from no installed file (through
+                        dotnet, or a build's own launcher), or known only by a copy kept for one version, registers
+                        nothing, and the line says why; a data directory on a network share is refused.
+        Run:            Claude Code's own program, each line printed in full before it runs:
+                          claude plugin list --json, which reads what stands
+                          claude plugin marketplace add <data>/claude-code --json
+                          claude plugin install jason@jason-cards -s user --json
+                          claude plugin list --json again, which must then name this installation's folder
+                        and, where one applies, claude plugin enable jason@jason-cards --json or claude plugin
+                        update jason@jason-cards -s user --json for this installation's registration turned off
+                        or at another version, the add then claude plugin update jason@jason-cards -s user
+                        --json in another installation's place, and claude plugin marketplace list --json to name
+                        one whose folder Claude Code could not read. No deployment runs claude plugin uninstall.
+                        Jason edits no file of Claude Code's: what these write, and where, is Claude Code's. An
+                        answer not in the shape Claude Code's program answers in is a refusal.
+        Where:          only with the runtime pack into Claude Code's own root, as detection finds it. Not with
+                        --roles-only, not with --root, not with --host naming another host, not with --pack naming
+                        the business pack.
+        Not found:      where the claude program is not found nothing is registered, the line says so, and the
+                        skills are deployed all the same. A line that fails is a problem and exits 1, with the
+                        skills deployed. Typing this verb is your word to register: where it could not finish (no
+                        claude program, or a refusal), the next update or set-up finishes it.
+        In a run:       in a chat turn (JASON_CHAT_TURN) or a launched run (JASON_ATTEMPT_ID) nothing is registered
+                        or taken off, and the line says so; the skills are deployed as ever.
+        One an account: Claude Code holds one registration of it for this account. One Claude Code lists reading
+                        from another folder, or from none it could read, is another installation's: this one takes
+                        its place, and the line names whose it was. The add points the marketplace jason-cards and
+                        the plugin installed from it at this folder, as Claude Code's program does with a second
+                        add, and the update brings it to this version; nothing is taken off first, so a take-over
+                        that fails leaves what stood. Another installation's turned off is left as it is by every
+                        act but this one.
+        Never touched:  any other plugin, marketplace, server, hook or setting of Claude Code's.
+        """;
 
     public static Command Build(CliEnvironment env)
     {
@@ -52,9 +101,14 @@ public static class SkillsCommands
     /// </remarks>
     private static Command Update(CliEnvironment env)
     {
-        var update = new Command("update", "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another.");
+        var update = new Command("update", "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another.")
+        {
+            Description = "Re-run the deployment against the source its record names, at the ref this build carries unless the record chose another."
+                + Environment.NewLine + Environment.NewLine
+                + "Claude Code's plugin is written and registered again where this installation's own record says a deployment placed it. Where no record of it is here, an update places the plugin for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update. One Claude Code no longer lists, or lists turned off, since this installation registered it stays off until Claude Code lists it turned on again, or `jason skills install` registers it; another installation's turned off is left as it is.",
+        };
 
-        var root = new Option<string?>("--root") { Description = "Update this directory as a harness root, instead of detection." };
+        var root = new Option<string?>("--root") { Description = "Update this directory as a harness root, instead of detection. Claude Code's plugin is not carried then: its registration is the account's, and a directory named here is not." };
         var host = new Option<string?>("--host") { Description = "Update only this host's skills root: one of " + AgentHosts.Vocabulary + "." };
         var pack = new Option<string?>("--pack") { Description = "Update only this pack." };
         var dryRun = new Option<bool>("--dry-run") { Description = DryRunHelp };
@@ -66,11 +120,18 @@ public static class SkillsCommands
             update.Options.Add(option);
         }
 
-        update.SetAction(async (parse, cancellationToken) => (await UpdateAsync(
-            env,
-            new InstallOptions(null, null, parse.GetValue(root), parse.GetValue(host), parse.GetValue(pack), parse.GetValue(dryRun), parse.GetValue(force), RolesOnly: false, Feed: Feed(parse.GetValue(feed))),
-            null,
-            cancellationToken).ConfigureAwait(false)).Exit);
+        update.SetAction(async (parse, cancellationToken) =>
+        {
+            var outcome = await UpdateAsync(
+                env,
+                new InstallOptions(null, null, parse.GetValue(root), parse.GetValue(host), parse.GetValue(pack), parse.GetValue(dryRun), parse.GetValue(force), RolesOnly: false, Feed: Feed(parse.GetValue(feed))),
+                null,
+                env.Out,
+                cancellationToken).ConfigureAwait(false);
+
+            // A refusal of Claude Code's program is a problem of the typed verb, beside whatever the packs came to.
+            return outcome.Exit == ExitCodes.Success && outcome.CardsPlugin is { Refused: true } ? ExitCodes.ApiError : outcome.Exit;
+        });
 
         return update;
     }
@@ -90,13 +151,16 @@ public static class SkillsCommands
     /// <c>--feed</c> reads it, so an update from CI's feed asks nothing of the network. Null for the published feed, where
     /// the default source is read from GitHub as an install reads it.
     /// </param>
-    internal static Task<SkillsUpdateOutcome> UpdateRecordedAsync(CliEnvironment env, SkillsUpdateProgress? progress, CancellationToken cancellationToken, Uri? feed = null) =>
-        UpdateAsync(env, new InstallOptions(null, null, null, null, null, DryRun: false, Force: false, RolesOnly: false, Feed: feed?.AbsoluteUri), progress, cancellationToken);
+    /// <param name="cardsSaid">
+    /// Where the lines of Claude Code's program are printed before each runs: the verb's own output where null.
+    /// </param>
+    internal static Task<SkillsUpdateOutcome> UpdateRecordedAsync(CliEnvironment env, SkillsUpdateProgress? progress, CancellationToken cancellationToken, Uri? feed = null, TextWriter? cardsSaid = null) =>
+        UpdateAsync(env, new InstallOptions(null, null, null, null, null, DryRun: false, Force: false, RolesOnly: false, Feed: feed?.AbsoluteUri), progress, cardsSaid ?? env.Out, cancellationToken);
 
     /// <summary>A feed as <c>--feed</c> names one, parsed as <c>jason plugin install</c> parses it; null where none was named.</summary>
     private static string? Feed(string? named) => named is null ? null : UpdateCommands.Address(named).AbsoluteUri;
 
-    private static async Task<SkillsUpdateOutcome> UpdateAsync(CliEnvironment env, InstallOptions options, SkillsUpdateProgress? progress, CancellationToken cancellationToken)
+    private static async Task<SkillsUpdateOutcome> UpdateAsync(CliEnvironment env, InstallOptions options, SkillsUpdateProgress? progress, TextWriter cardsSaid, CancellationToken cancellationToken)
     {
         IReadOnlyList<HarnessRoot> harnesses;
         try
@@ -190,7 +254,18 @@ public static class SkillsCommands
             exit = exit == ExitCodes.Success ? deployed : exit;
         }
 
-        return new SkillsUpdateOutcome(exit, [.. carried], NothingRecorded: false);
+        // Claude Code's plugin, after the packs: carried where this installation's own record of it exists, placed for the first
+        // time only where this run redeployed the runtime skills into Claude Code's root for this installation, and never one
+        // the person took off. An environment with no program of Claude Code's has none to carry it with, and an update there
+        // says nothing of it.
+        CardsPluginOutcome? cards = null;
+        if (env.ClaudeCode is not null && PlacesCardsPlugin(options, harnesses) && (File.Exists(CardsPluginRecord.PathOf(env.Paths)) || PlacesFirst(env, carried, harnesses, roleRoot)))
+        {
+            cards = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Update, null, null, options.DryRun, cardsSaid, cancellationToken).ConfigureAwait(false);
+            (cards.Refused ? env.Error : env.Out).WriteLine(cards.Line);
+        }
+
+        return new SkillsUpdateOutcome(exit, [.. carried], NothingRecorded: false, cards);
     }
 
     /// <summary>
@@ -233,17 +308,21 @@ public static class SkillsCommands
 
     private static Command Install(CliEnvironment env)
     {
-        var install = new Command("install", "Deploy the skill packs into this runtime and your agent harnesses.");
+        var install = new Command("install", "Deploy the skill packs into this runtime and your agent harnesses, and register Claude Code's plugin for Jason's cards where the packs go into Claude Code.")
+        {
+            Description = "Deploy the skill packs into this runtime and your agent harnesses, and register Claude Code's plugin for Jason's cards where the packs go into Claude Code."
+                + Environment.NewLine + Environment.NewLine + CardsPluginHelp,
+        };
 
         var source = new Option<string?>("--source") { Description = "Where the packs come from instead of a release: a directory on this machine, read where it stands, or a git repository, cloned at --ref. Default: the release this build was published as, from the public repository's releases on GitHub." };
         var reference = new Option<string?>("--ref") { Description = "Which ref to take: from a release, its tag, such as v1.2.3; from a git repository, any ref. Defaults to the tag this build carries." };
         var feed = new Option<string?>("--feed") { Description = "Read a different release feed: the https address of its manifest.json, or http on this machine. Recorded, so `jason skills update` reads it again. Default: the public repository's releases on GitHub." };
-        var root = new Option<string?>("--root") { Description = "Deploy into this directory as a harness root, instead of detection." };
+        var root = new Option<string?>("--root") { Description = "Deploy into this directory as a harness root, instead of detection. Claude Code's plugin is not registered then: its registration is the account's, and a directory named here is not." };
         var host = new Option<string?>("--host") { Description = "Deploy only into this host's skills root: one of " + AgentHosts.Vocabulary + ". With --root, the host that directory is for." };
         var pack = new Option<string?>("--pack") { Description = "Deploy only this pack." };
         var dryRun = new Option<bool>("--dry-run") { Description = DryRunHelp };
         var force = new Option<bool>("--force") { Description = "Overwrite files you have edited. Without it they are reported and kept, and everything else is written. A skill folder of your own under a name Jason ships is never written over, with it or without." };
-        var rolesOnly = new Option<bool>("--roles-only") { Description = "Deploy only the role skills, into this runtime's own directory, and nothing into any agent harness. The role half is the one a runtime cannot work without; the harness half is yours to choose." };
+        var rolesOnly = new Option<bool>("--roles-only") { Description = "Deploy only the role skills, into this runtime's own directory, and nothing into any agent harness, and no plugin is registered with Claude Code. The role half is the one a runtime cannot work without; the harness half is yours to choose." };
 
         foreach (var option in new Option[] { source, reference, root, host, pack, dryRun, force, rolesOnly, feed })
         {
@@ -329,8 +408,49 @@ public static class SkillsCommands
             return ExitCodes.ApiError;
         }
 
-        return (await DeployAsync(env, options, harnesses, cancellationToken).ConfigureAwait(false)).Exit;
+        var deployed = (await DeployAsync(env, options, harnesses, cancellationToken).ConfigureAwait(false)).Exit;
+
+        // Claude Code's plugin, after the skills and only where they went: a refusal of its program fails the typed verb and
+        // undoes no skill.
+        if (deployed != ExitCodes.Success || !PlacesCardsPlugin(options, harnesses))
+        {
+            return deployed;
+        }
+
+        var placed = await CardsPluginDelivery.PlaceAsync(env, CardsPluginAct.Typed, null, null, options.DryRun, env.Out, cancellationToken).ConfigureAwait(false);
+        (placed.Refused ? env.Error : env.Out).WriteLine(placed.Line);
+        return placed.Refused ? ExitCodes.ApiError : ExitCodes.Success;
     }
+
+    /// <summary>
+    /// Whether an update places Claude Code's plugin for the first time: only where this run redeployed the runtime pack into
+    /// Claude Code's root for this installation. The skills records are the account's and name no installation, so a record
+    /// another installation left in the account's root counts only as far as the records can tie it to this one: the root is
+    /// this account's own installation's (this data directory is the one the account's home names, <c>~/.jason</c>), and the
+    /// group the run redeployed into Claude Code's root carried this installation's own role skills with it, one deployment
+    /// from one source at one ref. An installation whose own deployment is <c>--roles-only</c> from a source of its own, or
+    /// whose data directory is another, places nothing.
+    /// </summary>
+    private static bool PlacesFirst(CliEnvironment env, IReadOnlyList<SkillsUpdateGroup> carried, IReadOnlyList<HarnessRoot> harnesses, string roleRoot)
+    {
+        var claudeCode = harnesses.Where(root => root.Hosts.Contains(AgentHostKind.ClaudeCode)).Select(root => root.Directory).ToList();
+        return CardsPluginDelivery.AccountsOwn(env) && carried.Any(group =>
+            string.Equals(group.Pack, SkillPacks.Runtime, StringComparison.Ordinal)
+            && group.Exit == ExitCodes.Success
+            && group.Roots.Contains(roleRoot, HarnessLocators.SamePath)
+            && group.Roots.Any(root => claudeCode.Contains(root, HarnessLocators.SamePath)));
+    }
+
+    /// <summary>
+    /// Whether a deployment places Claude Code's plugin: only where the runtime pack goes into Claude Code's own root as
+    /// detection finds it. Never with <c>--roles-only</c> or <c>--root</c>, whose registration would be the account's and not
+    /// the directory's; never with <c>--host</c> naming another host or <c>--pack</c> another pack.
+    /// </summary>
+    private static bool PlacesCardsPlugin(InstallOptions options, IReadOnlyList<HarnessRoot> harnesses) =>
+        options is { RolesOnly: false, Root: null }
+        && (options.Host is null || AgentHosts.Parse(options.Host) == AgentHostKind.ClaudeCode)
+        && (options.Pack is null || string.Equals(options.Pack, SkillPacks.Runtime, StringComparison.OrdinalIgnoreCase))
+        && harnesses.Any(root => root.Hosts.Contains(AgentHostKind.ClaudeCode));
 
     /// <summary>
     /// The deployment itself: into the runtime's own directory, and into exactly the harnesses it is handed —
@@ -524,7 +644,8 @@ public sealed class SkillsRefused(string message) : Exception(message);
 /// Whether no root here records a deployment at all — the verb's "nothing here was installed", which is a refusal
 /// for somebody who typed it and nothing to do for an update.
 /// </param>
-internal sealed record SkillsUpdateOutcome(int Exit, IReadOnlyList<SkillsUpdateGroup> Carried, bool NothingRecorded);
+/// <param name="CardsPlugin">What became of Claude Code's plugin, where the update reached it; null where it did not.</param>
+internal sealed record SkillsUpdateOutcome(int Exit, IReadOnlyList<SkillsUpdateGroup> Carried, bool NothingRecorded, CardsPluginOutcome? CardsPlugin = null);
 
 /// <summary>
 /// How far one run of <c>jason skills update</c> has got, kept by the verb as it goes, for a caller whose call may throw

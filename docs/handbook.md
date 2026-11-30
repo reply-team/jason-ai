@@ -68,6 +68,13 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 >   failed ask and at once at the next start.
 > - **The name of a set-up chat:** after the chat's first turn, your first message, at most 1000 characters of it, is sent
 >   once more, to that chat's own host, for a name. A chat you have already renamed is not sent.
+> - **Claude Code's plugin:** where `jason skills install`, `jason skills update`, `jason update apply` and its finishing
+>   step, or `jason install` place Claude Code's plugin `jason`, Claude Code's own program: `claude plugin list`, and
+>   `claude plugin marketplace add` and `claude plugin install` where none of this installation's is registered, with
+>   `claude plugin list` again after them (`enable` or `update` for this installation's, `uninstall` for another's, and
+>   `marketplace list` where one applies), each line printed before it runs; and the lines `jason uninstall` and a
+>   rollback to a version before 0.52 run to take it off (`list`, `uninstall`, `marketplace list`, `marketplace remove`). The marketplace is a folder in the data
+>   directory, read where it stands.
 > - **Your login shell**, on macOS and Linux: run once at a start of Jason Desktop in Live, and at one in the Demo that
 >   sets the machine up, for your `PATH`, so your profile runs.
 >
@@ -192,7 +199,8 @@ that writes it; the CLI, a pure client of the runtime's loopback API; and the pl
 which a plugin's JavaScript runs, so that it never runs inside the long-lived runtime. What a person, an agent or a
 plugin author needs is here:
 [docs/philosophy.md](philosophy.md) for what Jason is and who it is for, [docs/INSTALL.md](INSTALL.md),
-[docs/plugins.md](plugins.md), [docs/ui.md](ui.md) for Jason Desktop's screens, the contracts under
+[docs/plugins.md](plugins.md), [docs/ui.md](ui.md) for Jason Desktop's screens, [docs/cards.md](cards.md) for Jason's
+cards in Claude Code's desktop app, the contracts under
 [docs/contracts/](contracts/README.md), and the skills under [`skills/`](../skills).
 
 ## Repository layout
@@ -203,6 +211,7 @@ plugin author needs is here:
 | `skills/runtime/` | Skills that teach an agent to operate Jason: the interactive ones, and one per launched role |
 | `skills/business/` | Skills that teach an agent the SDR profession, independently of any provider or runtime |
 | `.claude-plugin/` | The skills marketplace: offers both packs to an agent harness by relative path. Distinct from `plugins/`, which is the plugin marketplace |
+| `embedded/claude-code/` | Claude Code's plugin `jason`, a plugin of Claude Code's and not one of Jason's: the hooks module of the buttons under Jason's cards, with its tests. The executable carries it, without the tests, and a deployment writes it into `<data>/claude-code/` with the server's registration; no marketplace of this repository offers it |
 | `docs/` | What Jason is and who it is for, the install manual, the wiring check, the plugin author's guide, Jason Desktop and its screens, the operation contracts, and the Runtime API's recorded exchanges under `docs/api/` |
 | `examples/` | Cases of Jason applied to outbound work, one folder each, and the template a case is written from |
 | `install/` | The install scripts every release attaches, and the update feed's schema |
@@ -217,7 +226,8 @@ every platform, built from this tree at the release's version.
 
 Each install script works out your platform and verifies the download's SHA-256 before it places anything. It installs
 Jason Desktop, opens nothing, and has the `jason` the application carries put `jason` in your terminal and Jason's skills
-for Claude Code and Codex, where each is found; another host gets them with `jason skills install --host <host>`. On
+for Claude Code and Codex, where each is found, and, where the data directory holds an installation or the script
+asks for the role skills, Claude Code's plugin `jason` where Claude Code is; another host gets them with `jason skills install --host <host>`. On
 macOS and Windows its signature is checked too, and it needs no administrator rights — on a Mac it goes in
 `/Applications` where your account may write there, else `~/Applications`. On Linux it is the deb where there is apt,
 installed by apt with an administrator's password asked once, and its updates then come with the system's; elsewhere the
@@ -269,7 +279,9 @@ half a runtime cannot work without — and writes nowhere else; the install scri
 verbs take the skills from the release's own package of them, `jason-skills.zip`, unless `--source` names a checkout
 or a git repository. `jason skills install` does that and puts the
 interactive and business packs where your agent harness looks as well, which is its configuration and yours
-to allow. Both print the target roots before they write anything, and both refuse a deployment the runtime
+to allow. Where they go into Claude Code's root it also places Claude Code's plugin `jason`, which draws Jason's cards in
+Claude Code's conversation: a folder in the data directory, registered for your account through Claude Code's own
+program, each line printed before it runs, and loaded by every session of the account from its next start. Both print the target roots before they write anything, and both refuse a deployment the runtime
 would later refuse to launch, rather than writing one.
 [`skills/README.md`](../skills/README.md) is the contract both verbs keep. `jason ui install` places this release's
 UI, the build Jason Desktop draws; a runtime works without it.
@@ -297,6 +309,7 @@ answer "am I ready to work?", because the runtime is not the authority on the ma
 | | a default execution profile is named for the AI roles to run on, and is enabled |
 | | autostart is registered |
 | | notifications reach you |
+| | Claude Code's plugin for Jason's cards is registered for this installation |
 | | a UI is installed, and the default one is this release's |
 | | the harness root can take the first project or campaign |
 

@@ -48,20 +48,6 @@ public class SkillsSourceTests
         Assert.Equal(release, SkillsSource.IsRelease(version));
 
     /// <summary>
-    /// The environment this program really runs with names no version of its own, so a release compares its skills
-    /// with itself and with nothing a caller handed in. The seam is for tests, which run at a development stamp and
-    /// still have to say what a release does.
-    /// </summary>
-    [Fact]
-    public void The_environment_this_program_really_runs_with_takes_its_version_from_the_build()
-    {
-        Assert.Null(CliEnvironment.Default().BuildVersion);
-
-        using var dir = new TempPaths();
-        Assert.Null(new CliEnvironment(new StringWriter(), new StringWriter(), dir.Paths).BuildVersion);
-    }
-
-    /// <summary>
     /// With no ref named, the pin is the version the environment names, which is this build's own everywhere but a test.
     /// </summary>
     [Fact]

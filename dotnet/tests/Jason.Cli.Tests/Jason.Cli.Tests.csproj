@@ -24,6 +24,11 @@
     <Compile Include="../Jason.Runtime.Tests/Critical.cs" Link="Critical.cs" />
     <!-- The critical tier's table and its guard: each test assembly holds its own column of the table to what it discovers. -->
     <Compile Include="../Jason.Runtime.Tests/CriticalTier.cs" Link="CriticalTier.cs" />
+    <!-- Claude Code's program taken off this assembly's search path before any test runs, and the critical row that holds it:
+         no test, and no child a test starts, can find a real claude to register Jason's plugin with. -->
+    <Compile Include="../Jason.Runtime.Tests/ClaudeOffThePath.cs" Link="ClaudeOffThePath.cs" />
+    <!-- The legacy console page a row about Claude Code's program's output runs under, so its reading as UTF-8 shows on any runner. -->
+    <Compile Include="../Jason.Runtime.Tests/LegacyConsolePage.cs" Link="LegacyConsolePage.cs" />
     <!-- The reading of compiled calls the runtime's guards use, so the CLI's own assembly is read the same way. -->
     <Compile Include="../Jason.Runtime.Tests/CompiledCalls.cs" Link="CompiledCalls.cs" />
     <!-- The programs a test invents for a search path, npm's shim among them: the provider check finds a program by
@@ -36,6 +41,8 @@
     <!-- What the repository teaches somebody to type, linked beside the tests that hand every printed command to the real parser. -->
     <None Include="../../../skills/**/SKILL.md" LinkBase="Skills" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../docs/golden-path.md" LinkBase="Documentation" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Items a scratch installation's approval get and decision get printed, with the marks the strip computes from them. -->
+    <None Include="Cards/MarkReads/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- The test platform's repeat of a failed test, which CI turns on: a failed test is run again, alone, at most twice. -->

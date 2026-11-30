@@ -61,7 +61,18 @@ public static class UninstallCommand
           3. on Windows, the notification registration: the AppUserModelID key the toast was shown under, the
              two entries Windows made for it, and the jason: link registration where its command names this
              executable
-          4. every skill a deployment recorded, by the paths its record names
+          4. every skill a deployment recorded, by the paths its record names; and Claude Code's plugin jason,
+             where its registration names this installation: Claude Code's own program is asked what it
+             lists, whatever Jason's record says, and the registration is taken off (claude plugin uninstall
+             jason@jason-cards -s user) only where it reads from this installation's folder, the marketplace
+             (claude plugin marketplace remove jason-cards) only where the program shows it names that
+             folder, a registration Claude Code lists with no folder it could read being this
+             installation's where that marketplace does, then the folder in the data directory, the data
+             kept or not. Where this installation
+             had taken the registration over from another, the line says whose it was and what registers
+             that one again. Where the claude program is not found the folder goes, and the registration is
+             named, with the two lines that take it off, and left, unless this installation's record shows
+             it never registered one. In a chat turn or a launched run nothing of it is taken off
           5. the PATH entry, only where the installer wrote it and its directory holds nothing but Jason — the
              executable, its two notice files and what an upgrade left beside it: the marked block in a login
              profile, and in ~/.bashrc or ~/.zshrc beside it; on Windows, the entry in this account's Path
@@ -104,6 +115,11 @@ public static class UninstallCommand
                                    a jason: link registration another program owns, and one whose command is
                                    other than this installation's: it may be another installation's or a
                                    spelling of this one.
+                                   Any other plugin, marketplace, server, hook or setting of Claude Code's,
+                                   a registration of Claude Code's plugin jason that reads from another
+                                   folder, or from none Claude Code could read, and a marketplace
+                                   jason-cards that names another folder: either may be another
+                                   installation's.
                                    And the harness root (Harness:Root, ~/Jason by default) with every
                                    folder and file in it, --purge-data included: the purge empties the
                                    data directory, never the root. A link in the data directory is
@@ -210,7 +226,8 @@ public static class UninstallCommand
         system removes the application.
         This account's, not this installation's: the logon registration, the notification registration and the
         agent harnesses. Uninstalling a second installation on one account takes the first one's registrations
-        and harness skills too. The jason: link goes only where its command names this executable.
+        and harness skills too. The jason: link goes only where its command names this executable. Claude Code's
+        plugin goes only where it names this installation, by the folder Claude Code lists it reading from.
 
         Exit codes: 0 when everything it set out to remove is gone. 1 when it did not get there: it refused
         (a runtime that would not stop), or something it set out to remove is still there (a record it cannot
@@ -536,6 +553,11 @@ public static class UninstallCommand
             env.Out.WriteLine(string.Create(
                 CultureInfo.InvariantCulture,
                 $"  {root.Files.Count(file => file.Present && !file.Edited)} file(s) of {string.Join(", ", root.Packs)} in {root.Root}"));
+        }
+
+        if (plan.ClaudeCodePlugin is { } cards)
+        {
+            env.Out.WriteLine(CardsPlugin.CardsPluginRemoval.Described(cards));
         }
 
         if (plan.PathEntry is { Ours: true } entry)

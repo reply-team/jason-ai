@@ -25,7 +25,8 @@ namespace Jason.Cli;
 /// <para>
 /// <c>skills</c> and <c>update</c> are nouns with no operation behind them either. Both change this
 /// installation — fetching, verifying and copying files on this machine, or replacing the executable and
-/// redeploying the recorded skills — which
+/// redeploying the recorded skills, registering Claude Code's plugin for Jason's cards through Claude Code's own program,
+/// the one write Jason makes into a host's configuration and never by editing its files — which
 /// the runtime neither performs nor is asked about. <c>Operations</c> carries no <c>skills.*</c> and no
 /// <c>update.*</c>, and saying the map is one-to-one with one exception was false of two more.
 /// </para>
@@ -99,8 +100,8 @@ namespace Jason.Cli;
 /// </para>
 /// <para>
 /// <c>install</c> is the twelfth, the other half of <c>uninstall</c>. Run by the jason the desktop application carries, it
-/// sets this machine up for it — the terminal command, the skills of Claude Code and Codex where each is found, an older
-/// command-line install retired — none of which the runtime performs or is asked about; of the runtime it asks only to drain and to stop, and
+/// sets this machine up for it — the terminal command, the skills of Claude Code and Codex where each is found, Claude Code's
+/// plugin for Jason's cards, an older command-line install retired — none of which the runtime performs or is asked about; of the runtime it asks only to drain and to stop, and
 /// only one running from the executable it retires.
 /// </para>
 /// <para>

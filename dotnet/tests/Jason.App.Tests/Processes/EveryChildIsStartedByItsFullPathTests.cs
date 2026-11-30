@@ -24,6 +24,8 @@ public partial class EveryChildIsStartedByItsFullPathTests
     [
         ("Jason.Cli/Autostart/AutostartRegistrars.cs", "command[0], ChildKind.SystemTool",
             "Jason.Cli.Tests/Autostart/AutostartArtifactsTests.cs:Every_command_a_registration_holds_names_its_program_by_its_full_path"),
+        ("Jason.Cli/CardsPlugin/ClaudeCodeProgram.cs", "program.Program, ChildKind.SpeaksToJason",
+            "Jason.Cli.Tests/CardsPlugin/ClaudeCodeProgramTests.cs:Claude_Codes_program_is_named_by_the_full_path_the_search_path_gives"),
         ("Jason.Cli/Process/IUrlOpener.cs", "opener, ChildKind.SystemToolWithInput",
             "Jason.Cli.Tests/Process/PlatformUrlOpenerTests.cs:The_opener_is_named_by_its_full_path"),
         ("Jason.Cli/Process/ProgramRunner.cs", "fullPath, ChildKind.SystemTool",
@@ -60,7 +62,7 @@ public partial class EveryChildIsStartedByItsFullPathTests
 
     /// <summary>
     /// Every call of the door in the product's sources is a caller in the table, and every caller in the table is a call
-    /// there, with what it hands the door as written: seventeen calls in thirteen files. Comments are not calls, and a
+    /// there, with what it hands the door as written: eighteen calls in fourteen files. Comments are not calls, and a
     /// qualified name is read as the short one.
     /// </summary>
     [Fact]
@@ -74,7 +76,7 @@ public partial class EveryChildIsStartedByItsFullPathTests
             .ToList();
 
         Assert.Equal(Callers.Select(caller => (caller.File, caller.Arguments)).Order(), found);
-        Assert.Equal((17, 13), (Callers.Length, Callers.Select(caller => caller.File).Distinct().Count()));
+        Assert.Equal((18, 14), (Callers.Length, Callers.Select(caller => caller.File).Distinct().Count()));
     }
 
     /// <summary>Each caller's row is there to be run: a method of that name in that test file.</summary>
