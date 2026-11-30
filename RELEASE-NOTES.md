@@ -50,7 +50,7 @@ published as a pre-release for a look before 0.52.0.
   your name, with no model in between, through the same commands a terminal runs, and the strip then says who decided:
   "Approved by", "Rejected by" or "Answered by" and your account name. A first Reject runs nothing and asks "Reject this?
   It ends the work, and a rejection cannot be taken back." over Approve, Cancel and Reject, where only the Reject at the
-  end confirms; for a second after any press of the strip no deciding button acts, so a double click never rejects. The
+  end confirms; for a second after any press of the strip, and after a block of it settles, no deciding button acts, so a double click never rejects. The
   strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
 - **Your first steps under the Start card.** The connect strip under it reads the Reply CLI on the computer the session
   runs on: whether Reply is signed in and the state of its accounts, with Sign in with Reply, Add Gmail, Add Outlook,
