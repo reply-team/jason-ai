@@ -203,6 +203,7 @@ public class ReplyPackageTests
     }
 
     [Fact]
+    [Critical(Family.R1, "the connect strip's reply-cli minimum is the desktop's")]
     public void Claude_Codes_connect_strip_asks_for_the_reply_cli_the_desktop_asks_for()
     {
         // The connect strip copies the desktop's minimum rather than import it: the plugin's files are carried inside
