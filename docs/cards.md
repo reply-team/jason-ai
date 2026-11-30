@@ -54,12 +54,16 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   the strip, and after a block of it settles, no button of it acts. The buttons are drawn in the desktop app only:
   elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason Desktop or by
   telling the agent.
-- **connect**, right under the Start card: whether Reply is signed in and the state of its accounts, read from the Reply
-  CLI on the computer the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name
-  first) and Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session
-  runs on, since a press opens that computer's browser: never where the session is hosted or reached over SSH.
-  Elsewhere a line says to sign in and add accounts in Jason Desktop. A link a press makes is handed to the system's
-  own opener and never shown or kept.
+- **connect**, right under the Start card: the Reply account Jason uses, by its name, whether it is signed in and its
+  connections waiting to be finished ("Reply account “work”: signed in as …"), read from the Reply CLI on the computer
+  the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name first) and Check again.
+  It is the account Jason Desktop's Reply card outside Accounts shows: the one Jason's default sends through, or the
+  profile `default` where Jason has no default. Every read and press names it, whatever profile the Reply CLI is set
+  to; where which account it is could not be read, or its sign-in could not be read, the strip says so and offers only
+  Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session runs on,
+  since a press opens that computer's browser: never where the session is hosted or reached over SSH. Elsewhere a line
+  says to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop's Accounts page. A link a press
+  makes is handed to the system's own opener and never shown or kept.
 
 ## 4. A card is not an act
 
