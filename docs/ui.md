@@ -581,7 +581,9 @@ bound to none of them, and **Keep it** act with no box. A card whose sign-in cha
 change the desktop found and offers **Keep it** and **Sign out** there, its one Sign out, and nothing else to do in the
 Reply account, no connect and no act on a mailbox or a LinkedIn account, until one of the two is chosen. One act runs at
 a time, and the cards' acts are off while one is asked; an act is said done once the accounts are read again after it,
-so no card still offers what it changed. Add Reply account's refusal, an empty name's among them, is said under its
+so no card still offers what it changed. A done the desktop answers with a warning of its own (`warning`), as it
+answers a Sign out whose end Reply did not confirm, has that sentence under its Done, on that card alone, until
+**Close**, the next act or the card going. Add Reply account's refusal, an empty name's among them, is said under its
 field, every other act's on its card. The page writes no setting and adds no provider. The notification channels are not
 here: they are the **Notifications** section of Settings.
 

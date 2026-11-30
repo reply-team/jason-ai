@@ -784,6 +784,9 @@ describe('Reply accounts, one card per profile', () => {
         const desktop = inDesktop(four);
         const notRemoved = 'The Reply CLI did not remove the profile. Could not write the configuration.';
         desktop.actAnswers.set('setup.removeAccount', [{ ...refusal(notRemoved), reread: true }, { done: true }]);
+        const notConfirmed =
+            'Signed out on this computer, but Reply did not confirm that the sign-in ended, so it may still be valid there.';
+        desktop.actAnswers.set('setup.signOut', { done: true, warning: notConfirmed });
         const page = await openAccounts('.reply-account');
         const card = (name: string) => cardOf(page, `Reply account ${name}`);
         const topActs = (name: string) => Array.from(card(name).querySelectorAll('.reply-top button'), words);
@@ -803,8 +806,13 @@ describe('Reply accounts, one card per profile', () => {
         const outbound = { type: 'reply', name: 'outbound' };
         fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Sign out' }));
         await waitFor(() => expect(words(within(card('outbound')).getByRole('dialog'))).toMatch(/Done\./));
+        // A done the desktop says more of, a Sign out Reply did not confirm, is said under its Done on that card alone, until
+        // the next act. Breaks if the sentence is dropped, drawn on another card, or outlives the act it was said of.
+        expect(words(within(card('outbound')).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`);
+        expect(words(page).split(notConfirmed)).toHaveLength(2);
         fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Remove' }));
         await waitFor(() => expect(words(within(card('outbound')).getByRole('alert'))).toBe(notRemoved));
+        expect(words(page)).not.toContain(notConfirmed);
         fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Remove' }));
         await waitFor(() => expect(words(within(card('outbound')).getByRole('dialog'))).toMatch(/Done\./));
         expect(within(card('default')).queryByRole('dialog')).toBeNull();
@@ -995,8 +1003,15 @@ describe('Reply accounts, one card per profile', () => {
         expect(words(card('default').querySelector('.acct')!)).toContain('Sales inbox');
         fireEvent.click(within(notice()).getByRole('button', { name: 'Keep it' }));
         await waitFor(() => expect(desktop.calls.some((call) => call.name === 'setup.keepChange')).toBe(true));
+        // The notice's Sign out says a sign-out Reply did not confirm as the card's own does, under its Done.
+        const notConfirmed =
+            'Signed out on this computer, but Reply did not confirm that the sign-in ended, so it may still be valid there.';
+        desktop.actAnswers.set('setup.signOut', { done: true, warning: notConfirmed });
         fireEvent.click(within(notice()).getByRole('button', { name: 'Sign out' }));
         await waitFor(() => expect(desktop.calls.some((call) => call.name === 'setup.signOut')).toBe(true));
+        await waitFor(() =>
+            expect(words(within(card('default')).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`),
+        );
         expect(
             desktop.calls
                 .filter((call) => call.name === 'setup.keepChange' || call.name === 'setup.signOut')

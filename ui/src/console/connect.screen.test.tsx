@@ -1176,6 +1176,21 @@ describe('the Reply card, its acts', () => {
         );
         rerender(both);
         expect(within(cardIn('one')()).queryByRole('alert')).toBeNull();
+        // A chat's card offers Sign out on its signed-in account, and says a sign-out Reply did not confirm under its Done,
+        // on that chat's card alone. Breaks if the chat's card drops the desktop's sentence or another chat's shows it.
+        const notConfirmed =
+            'Signed out on this computer, but Reply did not confirm that the sign-in ended, so it may still be valid there.';
+        desktop.status = withReplyAccounts(setupFound, [
+            replyAccount('default', { default: true, signedIn: true, user: 'ada@example.test' }),
+        ]);
+        setup.value = desktop.status;
+        desktop.actAnswers.set('setup.signOut', { done: true, warning: notConfirmed });
+        rerender(both);
+        fireEvent.click(within(cardIn('one')()).getByRole('button', { name: 'Sign out' }));
+        await waitFor(() =>
+            expect(words(within(cardIn('one')()).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`),
+        );
+        expect(within(cardIn('two')()).queryByRole('dialog')).toBeNull();
         stop();
         unbind();
     });

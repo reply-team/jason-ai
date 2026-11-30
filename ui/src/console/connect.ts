@@ -419,6 +419,8 @@ interface ActDialog {
     /** A link the desktop put on the clipboard for the person to hand on; the card never holds the link itself. */
     copied: DesktopReplyCopied | null;
     done: boolean;
+    /** The desktop's sentence where a done needs a warning, said under it: a Sign out that Reply did not confirm. */
+    warning: string | null;
     refused: DesktopReplyRefusal | null;
     /** The sender the act was on, for a Reconnect a signed-out refusal offers; null for a new one. */
     sender: { channel: Channel; id: string } | null;
@@ -545,6 +547,7 @@ async function ask(
         opened: null,
         copied: null,
         done: false,
+        warning: null,
         refused: null,
         sender,
         again: null,
@@ -589,6 +592,8 @@ async function ask(
         opened: 'opened' in answer ? answer : null,
         copied: 'copied' in answer ? answer : null,
         done: 'done' in answer,
+        warning:
+            'done' in answer && typeof answer.warning === 'string' && answer.warning !== '' ? answer.warning : null,
     };
 }
 
@@ -908,6 +913,7 @@ function dialogView(shown: ActDialog, busy: Html | null): Html {
                 : null
         }
         ${shown.done ? html`<div class="meta" role="status">Done.</div>` : null}
+        ${shown.warning !== null ? html`<div class="note am" role="note">${shown.warning}</div>` : null}
         <div class="setrow"><button class="btn sm" type="button" ${act('connect.closeLink')}>Close</button></div>
     </div>`;
 }

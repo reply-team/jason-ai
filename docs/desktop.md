@@ -784,7 +784,13 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   first in a box of Jason Desktop's own that names the Reply account and says that it is done in the Reply CLI itself,
   so `reply` in a terminal loses the sign-in, or the profile and its sign-in, too, and, where a route names the Reply
   account, that campaigns sending through it stop; a removed Reply account a route names keeps its card, not signed in.
-  They run `reply --profile <name> auth logout` and `reply profile delete <name> --yes`, and change no route. A refusal
+  They run `reply --profile <name> auth logout` and `reply profile delete <name> --yes`, and change no route. From
+  reply-cli 0.24.0 a sign-out first asks Reply's sign-in server to end a browser's sign-in, then removes it from this
+  computer. Where that server does not confirm it, unreachable or answering otherwise, the Reply CLI removes the
+  sign-in from this computer all the same, and the card says Done with one more sentence: "Signed out on this
+  computer, but Reply did not confirm that the sign-in ended, so it may still be valid there." It stays until **Close**,
+  the next act on a Reply account, or the card goes. Sign out is given 90 seconds, the time the Reply CLI may wait
+  itself for another `reply` and for Reply's sign-in server. A refusal
   is said on the card in Jason Desktop's sentence, then the reason the Reply CLI gives; a pick Reply refuses, in Jason
   Desktop's sentence alone, which names no team. The acts on a Reply account, these, its sign-ins, Choose, Make default,
   Keep it and the acts on its mailboxes and LinkedIn accounts, run one at a time: one asked while another runs is
