@@ -503,6 +503,13 @@ export const decideWaitMs = 1_000
 const isMoment = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
 /**
+ * A press's moment as the engine's clock read it, by its shape, as a command's end is read: anything but a moment (no
+ * reading, a value that is not a finite number, one below zero) is no moment, and a press with no moment does nothing
+ * and changes nothing, whichever the button.
+ */
+export const momentOf = (value: unknown): number | null => (isMoment(value) ? value : null)
+
+/**
  * The strip's moment, the later of the last press that counted and the last deciding command's end, read by its shape:
  * anything but a moment reads as no press yet.
  */
@@ -560,12 +567,6 @@ export const askedToReject = (presses: Presses, id: string, slot: string, now: n
  */
 export const rejectCancelled = (presses: Presses, slot: string, now: number): Presses =>
   byTime(presses, now, pressed => ({ ...pressed, rejecting: without(pressed.rejecting, slot) }))
-
-/**
- * The one press R1 does not hold: Cancel, or Approve at the question, whose moment cannot be read at all. The question
- * goes, and nothing else changes, the strip's moment included. Every other button does nothing with no moment.
- */
-export const questionWithdrawn = (presses: Presses, slot: string): Presses => ({ ...presses, rejecting: without(presses.rejecting, slot) })
 
 /** What a deciding press stands for: one of an approval's verdicts, or a question's answer. */
 type Step = 'approve' | 'reject' | 'answer'

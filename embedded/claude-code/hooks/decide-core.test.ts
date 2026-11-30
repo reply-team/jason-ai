@@ -4,7 +4,7 @@ import {
   accountOf, answerArgv, answerSentence, APPROVE_LABEL, approvalAsDrawn, askedOf, askedToReject, blockOf, CANCEL_LABEL,
   CHANGED_SENTENCE, decidedLine, decideWaitMs, isApprovalId, isAsking, isDecidingArgv, isDecidingSurface, isDecisionId,
   isFinal, isLaunchedRun, lastPressOf, mayDecideAt, messageMoved, nameLine, noPresses, NOT_A_LETTER, NOT_AN_ID,
-  pressApproval, pressDecision, questionWithdrawn, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, refusalSentence, saidBy,
+  momentOf, pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, refusalSentence, saidBy,
   settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
 } from './decide-core'
 import type { Block, Change, Item, Presses, Run, RunResult } from './decide-core'
@@ -463,13 +463,11 @@ test('S3 for every button: a first Reject or a Cancel by a clock set back does n
   expect(rejectCancelled({ ...asking, pressed: back }, slot, back + decideWaitMs)).toEqual({ ...noPresses, pressed: back + decideWaitMs })
 })
 
-test('the one press R1 does not hold: one whose moment cannot be read at all only takes the question away', () => {
-  const slot = slotOf('toolu_1', APR_1)
-  const other = slotOf('toolu_2', APR_2)
-  const held = { ...noPresses, busy: { [APR_2]: true as const }, rejecting: { [slot]: true as const, [other]: true as const }, pressed: 13_000_000 }
-  // The question of this block goes; nothing else changes, the moment included.
-  expect(questionWithdrawn(held, slot)).toEqual({ ...held, rejecting: { [other]: true } })
-  expect(questionWithdrawn({ ...noPresses, pressed: 5 }, slot)).toEqual({ ...noPresses, pressed: 5 })
+test('a press\'s moment is read by its shape, as a command\'s end is: anything but a moment is no moment', () => {
+  for (const moment of [0, 5, 13_000_000]) expect(momentOf(moment)).toBe(moment)
+  for (const odd of [null, undefined, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, '13000000', {}]) {
+    expect(momentOf(odd)).toBeNull()
+  }
 })
 
 test('R1 counts from the end of the last deciding command too: for a second after a block settles, nothing decides', async () => {

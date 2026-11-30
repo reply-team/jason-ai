@@ -4,8 +4,8 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 import type { JasonDecideCall } from '../types'
 import {
   accountOf, answerSentence, APPROVE_LABEL, askedOf, askedLimit, askedToReject, blockOf, CANCEL_LABEL, EARLIER_SESSION,
-  IN_WORDS, isAsking, isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID,
-  NOT_THROUGH, pressApproval, pressDecision, questionWithdrawn, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, slotOf,
+  IN_WORDS, isAsking, isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, momentOf, noPresses,
+  NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -138,17 +138,16 @@ export const registerDecide = (on: On): void => {
       async (press: UiPressArgument): Promise<void> => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
         const slot = slotOf(e.requestId, block.id)
-        // Every press's moment, by the engine's clock: R1 holds a press of any button for decideWaitMs after the strip's
-        // moment, the last press or the last deciding command's end (decide-core.ts, mayDecideAt).
-        const at = await $.clock.now().catch(() => null)
-        // Cancel, and Approve at the question, run nothing: the question goes, and Approve and Reject come back. The one
-        // press R1 does not hold is such a press with no moment at all: the question still goes, and nothing else moves.
+        // Every press's moment, by the engine's clock and by its shape (decide-core.ts, momentOf): R1 holds a press of any
+        // button for decideWaitMs after the strip's moment, the last press or the last deciding command's end
+        // (mayDecideAt). A press with no moment does nothing and changes nothing, whichever the button.
+        const at = momentOf(await $.clock.now().catch(() => null))
+        if (at === null) return
+        // Cancel, and Approve at the question, run nothing: the question goes, and Approve and Reject come back.
         if (act === 'cancel') {
-          await change(state => (at === null ? questionWithdrawn(state, slot) : rejectCancelled(state, slot, at)))
+          await change(state => rejectCancelled(state, slot, at))
           return
         }
-        // Every other press with no moment does nothing.
-        if (at === null) return
         // The first Reject runs nothing either: it only turns the block to Desktop's question.
         if (act === 'ask') {
           await change(state => askedToReject(state, block.id, slot, at))

@@ -36,9 +36,12 @@ type Setting = {
   truncated?: boolean
   /** A deciding command of this verb waits until the promise settles, as a command that takes its time. */
   hold?: { readonly verb: string; readonly until: Promise<void>; readonly reached: () => void }
-  /** A clock moved by hand that cannot be read while `now` holds, in place of the kit's. */
-  unreadable?: { now: boolean }
+  /** A clock moved by hand, in place of the kit's, that fails while `now` says how: unread, or a reading of no moment. */
+  fault?: Fault
 }
+
+/** How the hand clock fails, while a test says so: it cannot be read, or it reads this value; null, it reads true. */
+type Fault = { now: null | 'unread' | number }
 
 const out = (stdout: unknown, exitCode = 0): ProcessRunResult => ({
   exitCode, stdout: typeof stdout === 'string' ? stdout : JSON.stringify(stdout), stderr: '', isStdoutTruncated: false, isStderrTruncated: false,
@@ -68,8 +71,8 @@ function setUp(on: On, setting: Setting = {}) {
   const appended: unknown[] = []
   mock.env(on, setting.env ?? { USER: 'ada', USERNAME: 'ada' })
   // The engine's clock, which moves only when a test moves it: two presses with no advance between them are one instant.
-  // A test that needs a clock that cannot be read gets one moved by hand instead, the kit taking one clock a test.
-  const clock = setting.unreadable === undefined ? mock.clock(on, { now: 1_000_000 }) : handClock(on, setting.unreadable)
+  // A test that needs a clock that fails gets one moved by hand instead, the kit taking one clock a test.
+  const clock = setting.fault === undefined ? mock.clock(on, { now: 1_000_000 }) : handClock(on, setting.fault)
   // Windows unless a test says otherwise: the installation's paths are Windows paths.
   on('session.info', () => ({ value: { platform: setting.platform ?? 'windows' } as never }))
   on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
@@ -112,12 +115,13 @@ function setUp(on: On, setting: Setting = {}) {
 }
 
 /**
- * The engine's clock moved by hand, which cannot be read at all while `unreadable.now` holds: a press then has no
- * moment. It answers `$.clock.now()` alone, all the strip reads of the clock.
+ * The engine's clock moved by hand, which fails while `fault.now` says how: it cannot be read at all, or it reads a
+ * value that is no moment. Either way a press then has no moment. It answers `$.clock.now()` alone, all the strip
+ * reads of the clock.
  */
-function handClock(on: On, unreadable: { now: boolean }): ReturnType<typeof mock.clock> {
+function handClock(on: On, fault: Fault): ReturnType<typeof mock.clock> {
   let now = 1_000_000
-  on('clock.now', (() => (unreadable.now ? { deny: 'The clock cannot be read.' } : { value: now })) as never)
+  on('clock.now', (() => (fault.now === 'unread' ? { deny: 'The clock cannot be read.' } : { value: fault.now ?? now })) as never)
   return { now: () => now, advance: async (ms: number) => { now += ms } } as unknown as ReturnType<typeof mock.clock>
 }
 
@@ -571,27 +575,59 @@ test('a block settles, and another block\'s first Reject 500 ms later is held; a
   await ui.unmount()
 })
 
-test('a press whose moment cannot be read at all: Cancel still takes the question away, moving nothing, and no other button acts', async ($, on) => {
-  const unreadable = { now: false }
-  const { world, runs, clock } = setUp(on, { unreadable })
-  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!)] } as never)
+test('a press with no moment, of every kind of button, leaves the presses exactly as they were', async ($, on) => {
+  const fault: Fault = { now: null }
+  const { world, runs, clock } = setUp(on, { fault })
+  // Every value the strip writes to its presses, as written.
+  const written: unknown[] = []
+  on('state.set', { plugin: 'jason', key: 'decidePresses' } as never, ((_: unknown, e: { value: unknown }, next: (e: unknown) => unknown) => {
+    written.push(e.value)
+    return next(e)
+  }) as never)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!), await marked(world.decisions[DEC_1]!)] } as never)
   const called = runs.length
   const ui = await $.ui.mount(row('desktop'))
+  // The first block stands at the question, a second past: its Approve there, Cancel and the confirming Reject are drawn.
   await ui.press({ key: `${APR_1}:reject` })
-  unreadable.now = true
-  await ui.press({ key: `${APR_1}:reject:cancel` })
-  expect(await ui.find({ key: `${APR_1}:reject:confirm` })).toBeUndefined()
-  expect(await ui.find({ key: `${APR_1}:reject` })).toBeDefined()
-  // Every other button does nothing with no moment: the first Reject asks nothing, Approve decides nothing.
-  await ui.press({ key: `${APR_2}:reject` })
-  expect(await ui.find({ key: `${APR_2}:reject:confirm` })).toBeUndefined()
-  await ui.press({ key: `${APR_2}:approve` })
+  await clock.advance(5 * decideWaitMs)
+  const kept = written.length
+  const drawn = await buttonsOf(ui)
+  // No moment: the clock cannot be read, or it reads what is no moment. Every kind of button, each by its place.
+  const buttons = [
+    `${APR_1}:approve`, `${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`, `${APR_2}:approve`, `${APR_2}:reject`, `${DEC_1}:option:0`,
+  ]
+  for (const reading of ['unread', Number.NaN, -1, Number.POSITIVE_INFINITY] as const) {
+    fault.now = reading
+    for (const key of buttons) await ui.press({ key })
+  }
+  fault.now = null
+  // Nothing was written, nothing ran, and the drawing stands as it was.
+  expect(written.slice(kept)).toEqual([])
   expect(runs.slice(called)).toEqual([])
-  unreadable.now = false
-  // The Cancel moved nothing: the moment is still the first Reject's, so an Approve a second after it approves.
-  await clock.advance(decideWaitMs)
-  await ui.press({ key: `${APR_2}:approve` })
-  expect(world.approvals[APR_2]!['status']).toBe('approved')
+  expect(await buttonsOf(ui)).toEqual(drawn)
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  expect(world.approvals[APR_2]!['status']).toBe('pending')
+  expect(world.decisions[DEC_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('S1: a clock that fails once on Approve at the question, then a second click where the first row\'s Approve stood: nothing is approved', async ($, on) => {
+  const fault: Fault = { now: null }
+  const { world, runs, clock } = setUp(on, { fault })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  await clock.advance(5 * decideWaitMs)
+  // A double click on P1 at the question, its first click with a clock that cannot be read: it does nothing, and the
+  // question still stands.
+  fault.now = 'unread'
+  await ui.press({ key: `${APR_1}:approve` })
+  fault.now = null
+  expect(await buttonsOf(ui)).toEqual(QUESTION_ROW)
+  // The second click lands on the same place, which is still P1 at the question: no letter is approved.
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(deciding(runs)).toEqual([])
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
   await ui.unmount()
 })
 
