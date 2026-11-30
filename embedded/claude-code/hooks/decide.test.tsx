@@ -212,7 +212,7 @@ test('Approve decides that one item as the person, the block says who decided, a
     `approval get ${APR_1}`, `approval get ${APR_2}`, // the call
     `approval get ${APR_1}`, `workitem get ${WI_1}`, `approval approve ${APR_1}`, // the press
   ])
-  expect((await ui.find({ type: 'Text', text: /Approved by/ }))?.text).toBe('Approved by human:ada')
+  expect((await ui.find({ type: 'Text', text: /Approved by/ }))?.text).toBe('Approved by ada')
   expect(await ui.find({ type: 'Button', key: `${APR_1}:approve` })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: `${APR_1}:reject` })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: `${APR_2}:approve` })).toBeDefined()
@@ -239,7 +239,7 @@ test('an option answers the question by its label in the = form', async ($, on) 
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${DEC_1}:option:1` })
   expect(deciding(runs).map(r => r.argv)).toEqual([[EXE, 'decision', 'answer', DEC_1, '--answer=Continue', '--option=Continue', '--actor', 'human:ada']])
-  expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by human:ada: Continue')
+  expect((await ui.find({ type: 'Text', text: /Answered by/ }))?.text).toBe('Answered by ada: Continue')
   await ui.unmount()
 })
 
@@ -373,6 +373,23 @@ test('on Windows the person is USERNAME', async ($, on) => {
   await ui.unmount()
 })
 
+test('the settled lines name the person by their account name alone, while every command still runs as human:', async ($, on) => {
+  const { world, runs, clock } = setUp(on, { env: { USERNAME: 'Ada Lovelace', USER: 'bob' }, platform: 'windows' })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!), await marked(world.decisions[DEC_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  await ui.press({ key: `${APR_2}:reject` })
+  await clock.advance(rejectWaitMs)
+  await ui.press({ key: `${APR_2}:reject:confirm` })
+  await ui.press({ key: `${DEC_1}:option:0` })
+  // The command names the actor in its own form; what is drawn names the person.
+  expect(deciding(runs).map(r => r.argv.slice(-2))).toEqual([['--actor', 'human:Ada Lovelace'], ['--actor', 'human:Ada Lovelace'], ['--actor', 'human:Ada Lovelace']])
+  const settled = (await ui.findAll({ type: 'Text', text: /^(Approved|Rejected|Answered) by / })).map(found => found.text)
+  expect(settled).toEqual(['Approved by Ada Lovelace', 'Rejected by Ada Lovelace', 'Answered by Ada Lovelace: Pause'])
+  expect(await ui.findAll({ type: 'Text', text: /human:/ })).toEqual([])
+  await ui.unmount()
+})
+
 // --- Reject takes Desktop's second step: a rejection ends the work, and nothing in the runtime takes it back ---
 
 const noFocusOfItsOwn = (button: { props: Record<string, unknown> }) => {
@@ -497,11 +514,29 @@ test('a decision is drawn in green, and an item gone for another reason plainly'
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${APR_1}:approve` })
   await ui.press({ key: `${APR_2}:approve` })
-  expect((await ui.find({ type: 'Text', text: 'Approved by human:ada' }))?.props['color']).toBe('green')
+  expect((await ui.find({ type: 'Text', text: 'Approved by ada' }))?.props['color']).toBe('green')
   const gone = await ui.find({ type: 'Text', text: 'No longer waiting: superseded.' })
   expect(gone).toBeDefined()
   expect(gone?.props['color']).toBeUndefined()
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  await ui.unmount()
+})
+
+test('a rejection is said in the plain text colour, while an approval and an answer keep the success colour', async ($, on) => {
+  const { world, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!), await marked(world.decisions[DEC_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  await ui.press({ key: `${APR_2}:reject` })
+  await clock.advance(rejectWaitMs)
+  await ui.press({ key: `${APR_2}:reject:confirm` })
+  await ui.press({ key: `${DEC_1}:option:1` })
+  expect((await ui.find({ type: 'Text', text: 'Approved by ada' }))?.props['color']).toBe('green')
+  expect((await ui.find({ type: 'Text', text: 'Answered by ada: Continue' }))?.props['color']).toBe('green')
+  const rejected = await ui.find({ type: 'Text', text: 'Rejected by ada' })
+  expect(rejected).toBeDefined()
+  expect(rejected?.props['color']).toBeUndefined()
+  expect(world.approvals[APR_2]!['status']).toBe('rejected')
   await ui.unmount()
 })
 

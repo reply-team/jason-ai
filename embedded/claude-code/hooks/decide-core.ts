@@ -261,17 +261,19 @@ export const CHANGED_SENTENCE =
 
 // --- The decided line ------------------------------------------------------------------------------------------
 
-/** An actor as the runtime names it, its type first (`human:ada`), so a person is never mistaken for a role. */
+/**
+ * Who decided, as the strip draws it. A person by their name alone, as the account they decided under has it: the
+ * runtime's `human:ada` is drawn "ada", while the command itself still names the actor `human:<account>`. Anything else
+ * keeps the runtime's form, its type first (`role:manager`, `system`), so a role or the system is never drawn as a
+ * person; and so does a person's id the strip would not stand as a person (`usableAccount`), so no text that could not
+ * be an account's name, `role:x` say, is ever drawn as one.
+ */
 const who = (actor: Json | undefined): string => {
   const type = text(record(actor ?? null)?.['type'])
   const id = text(record(actor ?? null)?.['id'])
+  if (type === 'human' && usableAccount(id)) return id
   return type !== null && id !== null ? `${type}:${id}` : id ?? type ?? 'someone'
 }
-
-const decidedStatuses: readonly unknown[] = ['approved', 'rejected', 'answered']
-
-/** Whether an item that no longer waits was decided by someone, rather than gone for another reason. */
-const isDecided = (item: Item): boolean => decidedStatuses.includes(item['status'])
 
 /** What a block says once the item no longer waits, from the runtime's own answer: who decided it, never "you". */
 export function decidedLine(item: Item): string {
@@ -410,17 +412,27 @@ export function answerSentence(blocks: readonly Block[], gate: Gate): string {
 // --- One press -------------------------------------------------------------------------------------------------
 
 /**
- * How a press ended, as the block is drawn after it: `decided` (who decided it, the buttons go), `gone` (it no longer
- * waits for another reason, superseded say, and nobody decided it: the buttons go), `changed` (not what the card
- * showed, nothing decided, the buttons go) or `held` (nothing decided, the item still waits).
+ * How a press ended, as the block is drawn after it: `decided` (who decided it, with the runtime's status, approved,
+ * rejected or answered; the buttons go), `gone` (it no longer waits for another reason, superseded say, and nobody
+ * decided it: the buttons go), `changed` (not what the card showed, nothing decided, the buttons go) or `held`
+ * (nothing decided, the item still waits).
  */
 export type Outcome = JasonOutcome
 
-/** The outcome of a read that no longer waits: decided, with who decided it, or gone. */
+/** The outcome of a read that no longer waits: decided, with who decided it and how, or gone. */
 const ended = (item: Item, note?: string): Outcome => {
-  const kind = isDecided(item) ? 'decided' : 'gone'
-  return note === undefined ? { kind, line: decidedLine(item) } : { kind, line: decidedLine(item), note }
+  const status = item['status']
+  const line = decidedLine(item)
+  const noted = note === undefined ? {} : { note }
+  if (status === 'approved' || status === 'rejected' || status === 'answered') return { kind: 'decided', status, line, ...noted }
+  return { kind: 'gone', line, ...noted }
 }
+
+/**
+ * Whether a settled outcome is drawn in the success colour: an approval and an answer let the work go on, while a
+ * rejection ends it, so its line is drawn in the plain text colour, never in the colour that says all went well.
+ */
+export const isDrawnAsSuccess = (outcome: Outcome | undefined): boolean => outcome?.kind === 'decided' && outcome.status !== 'rejected'
 
 /**
  * What a press answers: its outcome, or `busy` when it may not start: another press of the item is under way, its

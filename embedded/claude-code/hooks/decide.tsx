@@ -4,8 +4,8 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 import type { JasonDecideCall } from '../types'
 import {
   accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, EARLIER_SESSION, IN_WORDS, isAsking,
-  isDecidingSurface, isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision,
-  REJECT_QUESTION, rejectCancelled, slotOf,
+  isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH,
+  pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -198,8 +198,11 @@ export const registerDecide = (on: On): void => {
       return (
         <Box key={`block:${place}`} flexDirection="column">
           <Text bold>{block.line}</Text>
-          {outcome?.kind === 'decided' ? <Text color="green">{outcome.line}</Text> : null}
-          {outcome?.kind === 'gone' ? <Text>{outcome.line}</Text> : null}
+          {/* An approval and an answer in the success colour; a rejection, which ended the work, and an item gone
+              for another reason in the plain one: on a slow screen the colour is what a person reads first. */}
+          {outcome !== undefined && (outcome.kind === 'decided' || outcome.kind === 'gone')
+            ? isDrawnAsSuccess(outcome) ? <Text color="green">{outcome.line}</Text> : <Text>{outcome.line}</Text>
+            : null}
           {outcome !== undefined && 'note' in outcome && outcome.note !== undefined ? <Text dimColor>{outcome.note}</Text> : null}
           {isFinal(outcome) ? null : buttons(block)}
         </Box>

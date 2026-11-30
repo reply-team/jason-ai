@@ -25,7 +25,13 @@ export type JasonBlock =
 
 /** How a press ended, as its block is drawn after it. */
 export type JasonOutcome =
-  | { readonly kind: 'decided'; readonly line: string; readonly note?: string }
+  | {
+    readonly kind: 'decided'
+    /** The runtime's status of the item: a rejection's line is drawn plainly, the others in the success colour. */
+    readonly status: 'approved' | 'rejected' | 'answered'
+    readonly line: string
+    readonly note?: string
+  }
   | { readonly kind: 'gone'; readonly line: string; readonly note?: string }
   | { readonly kind: 'changed'; readonly note: string }
   | { readonly kind: 'held'; readonly note: string }
