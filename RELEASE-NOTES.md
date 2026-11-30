@@ -49,8 +49,9 @@ published as a pre-release for a look before 0.52.0.
   letter or reply the card opened, or one button per option of a question. A press records your decision at once, under
   your name, with no model in between, through the same commands a terminal runs, and the strip then says who decided:
   "Approved by", "Rejected by" or "Answered by" and your account name. A first Reject runs nothing and asks "Reject this?
-  It ends the work, and a rejection cannot be taken back." over Reject and Cancel, with Cancel where the first Reject
-  stood; a second Reject within a second of the question does nothing, so a double click never rejects. The
+  It ends the work, and a rejection cannot be taken back." over "Cancel, keep it waiting", wide enough to cover where
+  both first buttons stood, and the confirming Reject beside it, where no button stood; a second Reject within a
+  second of the question does nothing, so a double click never rejects. The
   strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
 - **Your first steps under the Start card.** The connect strip under it reads the Reply CLI on the computer the session
   runs on: whether Reply is signed in and the state of its accounts, with Sign in with Reply, Add Gmail, Add Outlook,
