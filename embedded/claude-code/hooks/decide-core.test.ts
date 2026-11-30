@@ -467,6 +467,37 @@ test('R1 counts from the end of the last deciding command too: for a second afte
   expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1, DEC_1])
 })
 
+test('a block that settles held, changed or gone holds the strip a second after its end too, as a decided one does', async () => {
+  const at = 25_000_000
+  // Each by its own path: a refusal after the command ran, an item that moved since the call before any command, and
+  // one that stopped waiting for another reason than a decision.
+  const outcomes: readonly (readonly ['held' | 'changed' | 'gone', (w: World) => void])[] = [
+    ['held', w => { w.refuse = { code: 'approval_not_human', message: 'Only a person can approve this.' } }],
+    ['changed', w => {
+      const moved = w.approvals[APR_1] as Mutable
+      moved['subject'] = { ...(moved['subject'] as Mutable), input: { args: { ...args, message: { ...args.message, body: 'Other words.' } }, contacts: [{ id: 'cnt_1' }] } }
+      moved['subject_hash'] = 'sha256:2'
+    }],
+    ['gone', w => { (w.approvals[APR_1] as Mutable)['status'] = 'superseded' }],
+  ]
+  for (const [kind, settle] of outcomes) {
+    const w = world()
+    const one = await opened(w, APR_1)
+    const two = await opened(w, APR_2)
+    settle(w)
+    const { run, runs } = fakeJason(w)
+    const p = presses()
+    // The block settles two seconds after its press, by the engine's clock.
+    expect((await pressApproval(run, p.change, pressOf(one, 'toolu_1', at, async () => at + 2_000), 'approve')).kind).toBe(kind)
+    delete w.refuse
+    const ran = deciding(runs).length
+    // Another block's Approve half a second after the settle is held; a second after it, it approves.
+    expect(await pressApproval(run, p.change, pressOf(two, 'toolu_2', at + 2_500), 'approve')).toEqual({ kind: 'busy' })
+    expect(deciding(runs).length).toBe(ran)
+    expect((await pressApproval(run, p.change, pressOf(two, 'toolu_2', at + 3_000), 'approve')).kind).toBe('decided')
+  }
+})
+
 test('the end is the later of the two moments, and where the clock cannot be read the press stands in for it', async () => {
   const slot = slotOf('toolu_1', APR_1)
   const settled = { kind: 'decided', status: 'approved', line: 'Approved by ada' } as const
