@@ -82,11 +82,11 @@ trace, the key and the moment included.
   the answer. 0.24.0 is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply too: it revokes a
   browser's sign-in at Reply's sign-in server before it removes it from this computer, where an older CLI only
   removed it here. Jason Desktop's Sign out runs it.
-  0.23.2 is the release that keeps the sign-in when a token refresh fails for a passing reason, a 429, a
-  5xx, a timeout or a network error, lets one process at a time refresh it, and on Windows waits a few seconds for a
-  credentials file another program holds, such as a virus scan or a backup. Jason runs several `reply` commands at
-  once, most of all right after it starts, and an older CLI signed you out on any refresh that failed, two of them
-  refreshing one expired sign-in together among them.
+  0.23.1 is the release that keeps the sign-in when a token refresh fails for a passing reason, a 429, a
+  5xx, a timeout or a network error, and lets one process at a time refresh it; 0.23.2 the one that on Windows waits a
+  few seconds for a credentials file another program holds, such as a virus scan or a backup. Jason runs several
+  `reply` commands at once, most of all right after it starts, and a CLI before 0.23.1 signed you out on any refresh
+  that failed, two of them refreshing one expired sign-in together among them.
   0.23.0 is the release that sends a direct email as a follow-up in the thread of an earlier one, `reply
   contact send-email --follows`, with a code of its own for each refusal of it, and prints the email a send follows on
   `reply direct-send get`; 0.22.0 the one that prints a mailbox's two limits on a direct email by a code of their own,

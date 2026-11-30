@@ -222,10 +222,16 @@ public class ReplyPackageTests
             $"{ReplyCliRelease.Version} is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply",
             Flat(readme),
             StringComparison.Ordinal);
-        Assert.Contains(
-            "0.23.2 is the release that keeps the sign-in when a token refresh fails for a passing reason",
-            Flat(readme),
-            StringComparison.Ordinal);
+        // Each earlier release is credited with its own change: the kept sign-in and the single refresher are 0.23.1's,
+        // the Windows wait 0.23.2's, so the CLI that signed a person out on any failed refresh is one before 0.23.1.
+        Assert.All(
+            new[]
+            {
+                "0.23.1 is the release that keeps the sign-in when a token refresh fails for a passing reason",
+                "and lets one process at a time refresh it; 0.23.2 the one that on Windows waits a few seconds",
+                "a CLI before 0.23.1 signed you out on any refresh that failed",
+            },
+            words => Assert.Contains(words, Flat(readme), StringComparison.Ordinal));
         var yaml = File.ReadAllText(Path.Combine(ReplyPlugins.PackageSource, "plugin.yaml"));
         var manifest = Flat(yaml.Replace("#", " ", StringComparison.Ordinal));
         Assert.Contains($", from {ReplyCliRelease.Version}. This package makes no raw call.", manifest, StringComparison.Ordinal);
