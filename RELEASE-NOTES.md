@@ -47,11 +47,15 @@ published as a pre-release for a look before 0.52.0.
   message box, never a name or any text of a letter, for you to send or not. Refresh asks for the same card again.
 - **You decide under the card.** Right under the Needs you card, the decide strip shows Approve and Reject for the
   letter or reply the card opened, or one button per option of a question. A press records your decision at once, under
-  your name, with no model in between, through the same commands a terminal runs. Reject asks a second time. The
+  your name, with no model in between, through the same commands a terminal runs, and the strip then says who decided:
+  "Approved by", "Rejected by" or "Answered by" and your account name. A first Reject runs nothing and asks "Reject this?
+  It ends the work, and a rejection cannot be taken back." over Reject and Cancel, with Cancel where the first Reject
+  stood; a second Reject within a second of the question does nothing, so a double click never rejects. The
   strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
 - **Your first steps under the Start card.** The connect strip under it reads the Reply CLI on the computer the session
   runs on: whether Reply is signed in and the state of its accounts, with Sign in with Reply, Add Gmail, Add Outlook,
-  Add LinkedIn and Check again. Since a press opens a browser, its buttons are drawn only in the desktop app and only
+  Add LinkedIn and Check again; its buttons hold for a second after an act ends, so a double click never opens a second
+  link. Since a press opens a browser, its buttons are drawn only in the desktop app and only
   for a person at the computer the session runs on, never in a hosted session or one reached over SSH; elsewhere a
   line says to sign in and add accounts in Jason Desktop.
 - **The skills use the cards** where the host draws them, and keep their text road everywhere else.
