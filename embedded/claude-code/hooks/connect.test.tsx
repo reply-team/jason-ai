@@ -319,6 +319,29 @@ test('Sign in with Reply signs in the Reply account Jason uses, never the CLI\'s
   await ui.unmount()
 })
 
+for (const [named, after, drawn] of [
+  ['the default moved to another Reply account', routes({ plugin_id: 'reply', binding: { profile: 'other' } }), 'Reply account “other”: signed in as ada@example.test.'],
+  ['which Reply account is the default could not be read', { exitCode: 3, stderr: 'Jason is not running. Start it with jason runtime start.' }, 'Which Reply account is the default could not be read.'],
+] as const) {
+  test(`a sign-in whose read after it is not of the row's Reply account (${named}) is never said to have failed: no line, nothing told, that read drawn`, async ($, on) => {
+    const replies = { current: signedOutAs('work') }
+    const setting: Setting = { ...parted, profiles: { ...parted.profiles, other: signedInAs('other', 'ada@example.test') } }
+    const { runs, prompts } = setUp(on, replies, setting)
+    await call($)
+    const ui = await $.ui.mount(row('desktop'))
+    replies.current = { ...signedInAs('work', 'robin@example.test'), 'auth login': { exitCode: 0 } }
+    setting.routes = after
+    runs.length = 0
+    await ui.press({ key: 'connect:sign-in' })
+    // The sign-in is the row's account's; only the read after it learns the default again.
+    expect(runs.map(run => run.argv.slice(1).join(' ')).slice(0, 4)).toEqual(['--version', '--profile work auth login', '--version', 'route list'])
+    expect(prompts).toEqual([])
+    expect(await texts(ui)).not.toContain('Reply did not sign in.')
+    expect(await texts(ui)).toContain(drawn)
+    await ui.unmount()
+  })
+}
+
 test('a sign-in Reply refused: its own last line, the button stays, and the model is told nothing', async ($, on) => {
   const replies = { current: signedOut }
   const { prompts } = setUp(on, replies)

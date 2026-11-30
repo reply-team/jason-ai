@@ -762,9 +762,11 @@ export async function perform(tools: Tools, press: Press, account: string | null
     }
   }
   if (step.signIn === true && account !== null) {
-    // Confirmed only by a read of the same account: a read that found another default says nothing of this sign-in.
-    const signedIn = facts?.account === account && facts.signedIn
-    return { line: signedIn ? null : sentences.signInFailed, facts, tell: signedIn ? signedInSentence(account) : null }
+    // Only a read of the same account, whose sign-in it read, says whether this one took. A read of another account,
+    // or of none, says nothing of it: no line and nothing told, and the row draws that read as it is.
+    const read = facts !== null && facts.account === account && !facts.notRead.includes('auth')
+    const signedIn = read && facts.signedIn
+    return { line: read && !signedIn ? sentences.signInFailed : null, facts, tell: signedIn ? signedInSentence(account) : null }
   }
   const tell = press.act === 'check' && facts !== null ? checkedSentence(facts) : null
   return { line: step.line, facts, tell }
