@@ -1,7 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
-import type { DesktopReplySender, DesktopReplyChannel, DesktopReplyRefusal, DesktopSetup } from '../platform/desktop';
+import type {
+    DesktopReplySender,
+    DesktopReplyChannel,
+    DesktopReplyDone,
+    DesktopReplyRefusal,
+    DesktopSetup,
+} from '../platform/desktop';
 import { activatePlugins } from '../platform/plugin';
 import { browserPlugins } from '../plugins';
 import { route } from '../router';
@@ -1190,6 +1196,35 @@ describe('the Reply card, its acts', () => {
         await waitFor(() =>
             expect(words(within(cardIn('one')()).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`),
         );
+        expect(within(cardIn('two')()).queryByRole('dialog')).toBeNull();
+        // A card that goes while its act is asked takes its dialog with it, but the desktop still runs the act: the other
+        // card's acts stay off as while it was asked until it answers, and its warning opens nowhere. Breaks if the card's
+        // going turns them on before the answer, they stay off after it, or the warning opens on the other card.
+        let held: (answer: DesktopReplyDone) => void = () => undefined;
+        desktop.setup.signOut = () => new Promise((resolve) => (held = resolve));
+        const actsOfTwo = () =>
+            Array.from(cardIn('two')().querySelectorAll<HTMLButtonElement>('button'))
+                .filter((button) => button.closest('[role="dialog"]') === null)
+                .map((button) => `${words(button)}${button.disabled ? ' (off)' : ''}`);
+        const twoBefore = actsOfTwo();
+        fireEvent.click(within(cardIn('one')()).getByRole('button', { name: 'Sign out' }));
+        await waitFor(() => expect(words(within(cardIn('one')()).getByRole('dialog'))).toContain('Signing it out…'));
+        const twoAsked = actsOfTwo();
+        expect(twoAsked).not.toEqual(twoBefore);
+        rerender(
+            <>
+                <div className="one" />
+                <div className="two">
+                    <Painted view={two} onGone={() => dropDialogs(chatPlace('chat_two'))} />
+                </div>
+            </>,
+        );
+        expect(heldDialog()).toBeNull();
+        expect(actsOfTwo()).toEqual(twoAsked);
+        const before = statusReads(desktop);
+        held({ done: true, warning: notConfirmed });
+        await waitFor(() => expect(statusReads(desktop)).toBeGreaterThan(before));
+        await waitFor(() => expect(actsOfTwo()).toEqual(twoBefore));
         expect(within(cardIn('two')()).queryByRole('dialog')).toBeNull();
         stop();
         unbind();

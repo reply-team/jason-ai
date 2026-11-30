@@ -838,16 +838,34 @@ describe('Reply accounts, one card per profile', () => {
         // A Close while Sign out is asked: a plain done stays closed, as every act's does, but a done with a warning opens
         // on the card it was asked on once it answers. Breaks if a Close before the answer leaves a sign-out Reply did not
         // confirm unsaid, or if the warning opens on another card, or a plain done opens at all.
+        // While it is asked every card's acts are off, the sign-ins among them, but Check again, which only reads. The
+        // desktop still runs the act after the Close: they stay off as while it was asked, and are on again once it
+        // answered. Breaks if an act is offered while asked, if the Close turns them on before the answer, or they stay
+        // off after it.
         const reads = () => desktop.calls.filter((call) => call.name === 'setup.status').length;
+        const acts = () =>
+            Array.from(page.querySelectorAll<HTMLButtonElement>('.reply-account button'))
+                .filter((button) => button.closest('[role="dialog"]') === null)
+                .map((button) => `${words(button)}${button.disabled ? ' (off)' : ''}`);
         for (const late of [{ done: true } as const, { done: true, warning: notConfirmed } as const]) {
+            const actsBefore = acts();
             fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Sign out' }));
             const asking = await waitFor(() => within(card('outbound')).getByRole('dialog'));
             expect(words(asking)).toContain('Signing it out…');
+            const actsAsked = acts();
+            expect(actsAsked).not.toEqual(actsBefore);
+            expect(actsAsked.filter((each) => !each.endsWith(' (off)'))).toEqual([
+                'Check again',
+                'Check again',
+                'Check again',
+            ]);
             fireEvent.click(within(asking).getByRole('button', { name: 'Close' }));
             expect(within(card('outbound')).queryByRole('dialog')).toBeNull();
+            expect(acts()).toEqual(actsAsked);
             const before = reads();
             held(late);
             await waitFor(() => expect(reads()).toBeGreaterThan(before));
+            await waitFor(() => expect(acts()).toEqual(actsBefore));
             if ('warning' in late)
                 await waitFor(() =>
                     expect(words(within(card('outbound')).getByRole('dialog'))).toBe(

@@ -54,9 +54,12 @@ const notInDemo = (): Html | null =>
 /** `busy`, or disabled in the demo, for a control that connects or changes a real account. */
 const realBusy = (busy: Html | null): Html | null => (inDemo() ? html`disabled` : busy);
 
-/** `realBusy`, and disabled too while an act on a Reply account is asked: one act at a time, as the desktop holds it. */
+/**
+ * `realBusy`, and disabled too until the desktop has answered every act on a Reply account asked of it, whether or not
+ * its dialog is still open: one act at a time, as the desktop holds it.
+ */
 const asking = (busy: Html | null): Html | null =>
-    realBusy(busy ?? (actDialog.value?.asking === true ? html`disabled` : null));
+    realBusy(busy ?? (waitingAsks.value.size > 0 ? html`disabled` : null));
 
 /** The plugin whose Disconnect waits on the person's confirmation; null when none does. */
 const confirming = signal<string | null>(null);
@@ -450,16 +453,26 @@ const signedOut = signal<readonly string[]>([]);
 const cardRefused = signal<{ place: Place; account: string; said: string; read: number; signIn?: string } | null>(null);
 /** Moves on at each ask and each close, so an answer that comes after its dialog was closed or replaced is dropped. */
 let asked = 0;
+/** Where an ask was made: the card and the account it drew then; null once that card went. */
+type AskedAt = { place: Place; account: string } | null;
 /**
- * The asks the desktop has not answered yet, by their number: the card each was asked on and the account it drew then.
- * A card that goes takes its asks with it, so a done's warning whose dialog was closed first opens only on a card still
- * drawn (`ask`).
+ * The asks the desktop has not answered yet, by their number, each until the page has done what it does with the answer.
+ * While one is here every card's acts are off, its dialog closed or not. A card that goes leaves its asks here with no
+ * place, so a done's warning whose dialog was closed first opens only on a card still drawn (`ask`).
  */
-const waitingAsks = new Map<number, { place: Place; account: string }>();
+const waitingAsks = signal<ReadonlyMap<number, AskedAt>>(new Map());
 
-/** Forgets the asks of the cards `gone` names: they went before the desktop answered. */
+/** Puts the ask numbered `each` in `waitingAsks` as asked at `at`, or takes it out where `at` is undefined. */
+function waitOn(each: number, at: AskedAt | undefined): void {
+    const next = new Map(waitingAsks.peek());
+    if (at === undefined) next.delete(each);
+    else next.set(each, at);
+    waitingAsks.value = next;
+}
+
+/** Forgets where the asks of the cards `gone` names were made: they went before the desktop answered. */
 function forgetAsks(gone: (place: Place) => boolean): void {
-    for (const [each, waiting] of waitingAsks) if (gone(waiting.place)) waitingAsks.delete(each);
+    for (const [each, at] of waitingAsks.peek()) if (at !== null && gone(at.place)) waitOn(each, null);
 }
 
 const mailboxProviders: readonly (readonly ['gmail' | 'office365', string])[] = [
@@ -502,7 +515,7 @@ export function resetDialogs(): void {
     copying.value = false;
     cardRefused.value = null;
     addingAccount.value = { asking: false, refused: null };
-    waitingAsks.clear();
+    waitingAsks.value = new Map();
 }
 
 /** The card's account, and the sender of it a control names by channel and id, as the last read listed them. */
@@ -570,7 +583,7 @@ async function ask(
         signedIn,
     };
     const drawn = accountAt(place);
-    waitingAsks.set(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
+    waitOn(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
     try {
         let answer:
             DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null };
@@ -584,9 +597,9 @@ async function ask(
         // A warning outlives a dialog closed before it was said, once the list is read again, where its card is still
         // drawn as the account it was asked as and asks nothing else; a plain Done does not.
         const sayLate = (): void => {
-            const owed = waitingAsks.get(mine);
+            const owed = waitingAsks.peek().get(mine);
             const view = accountAt(place);
-            if (warning === null || owed === undefined || view === null || accountKey(view) !== owed.account) return;
+            if (warning === null || !owed || view === null || accountKey(view) !== owed.account) return;
             if (actDialog.value?.asking === true) return;
             asked += 1;
             actDialog.value = {
@@ -645,7 +658,7 @@ async function ask(
             warning,
         };
     } finally {
-        waitingAsks.delete(mine);
+        waitOn(mine, undefined);
     }
 }
 
@@ -1667,7 +1680,6 @@ function accountBody(reply: DesktopSetup['reply'], view: AccountView, busy: Html
     const choosing = view.signedIn && view.teams !== null && choosesTeam();
     // Every act is off while one is being asked for.
     const asks = asking(busy);
-    const real = realBusy(busy);
     const shownRefusal = cardRefused.value;
     const refused =
         shownRefusal?.place === place && shownRefusal.account === accountKey(view) ? shownRefusal.said : null;
@@ -1693,7 +1705,7 @@ function accountBody(reply: DesktopSetup['reply'], view: AccountView, busy: Html
                 ? null
                 : html`<div class="reply-key">
                           ${secret(keyField(place), 'Or paste a Reply API key')}
-                          <button class="btn" type="button" ${real} ${act('connect.replyKey', place)}>Use key</button>
+                          <button class="btn" type="button" ${asks} ${act('connect.replyKey', place)}>Use key</button>
                       </div>
                       <div class="meta reply-key-why">For a Reply account the browser sign-in does not reach.</div>`
         }
