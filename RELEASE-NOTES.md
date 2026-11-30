@@ -19,13 +19,13 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.0-rc.1
+# Jason 0.52.0-rc.2
 
 Jason 0.52.0 brings Jason's cards into Claude Code's desktop app: when you ask your agent what waits for you, how an
 agent is doing or how today went, it can answer with a card in the conversation instead of a list in text, and put your
 own decisions on buttons right under it. To draw them, this release registers a plugin in Claude Code, Claude Code's
-plugin `jason`, wherever Jason's skills go into Claude Code. This is a candidate: it is published as a pre-release for
-a look before 0.52.0.
+plugin `jason`, wherever Jason's skills go into Claude Code. This is the second candidate, 0.52.0-rc.2: it is
+published as a pre-release for a look before 0.52.0.
 
 ## What is new since 0.51.1
 
@@ -34,7 +34,8 @@ a look before 0.52.0.
 - **Four cards in the conversation.** Today: what waits for your decision and the last 14 days of outreach across every
   agent, by day. Agent report: one agent's status, where its people stand, its last 30 days and what waits in it. Needs
   you: the approvals and questions waiting for you, with one opened whole, a letter with its sender, recipient, channel,
-  thread, subject, body and the reviewers' doubts, or a question with its options. Start: the agent's proposal for a
+  thread, subject, body and the reviewers' doubts, or a question with its options; a waiting question's row shows its
+  sentence cut to 160 characters, never through a character, and the opened question carries it whole. Start: the agent's proposal for a
   first campaign, which provider each channel sends through, the accounts Jason can send from, and what is on record.
   Each card can move into the pane beside the chat for more room. A letter taller than the conversation shows scrolls
   inside the card and ends with "End of the letter."; Expand shows it whole.
@@ -63,7 +64,9 @@ a look before 0.52.0.
   in Jason's data directory, `claude-code/`, brought to the build's files at every deployment, and a registration for
   your account through Claude Code's own program, each line printed in full before it runs. Jason edits no file of
   Claude Code's, and no deployment runs `claude plugin uninstall`. It is a plugin of Claude Code's, not one of Jason's,
-  so `jason plugin list` never shows it. A Claude Code session started after the registration loads it.
+  so `jason plugin list` never shows it. A Claude Code session started after the registration loads it. `jason skills
+  install --dry-run` names the lines and runs none; in a chat turn of Jason Desktop or a run Jason launched, it says
+  the plugin would be neither registered nor taken off, and that nothing was written or run.
 - **One registration an account.** Where another installation's stands, a deployment takes its place by adding its own
   folder and then `claude plugin update jason@jason-cards -s user`, taking nothing off first, and says whose it was.
 - **Off stays off.** One you took off, or turned off, in Claude Code stays off at every update and set-up. A typed
