@@ -162,6 +162,49 @@ public class CardsPluginWhereTests
         Assert.Contains(report.Kept, line => line.StartsWith("Claude Code's plugin jason was neither taken off nor its folder", StringComparison.Ordinal) && line.Contains(said, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A dry run inside a chat turn or a launched run says the plugin would be neither registered nor taken off, and that
+    /// nothing was written or run: a dry run deploys no skill, so the real run's word that the skills are deployed is not its.
+    /// </summary>
+    [Theory]
+    [InlineData("JASON_CHAT_TURN", "1", "this runs in a chat turn (JASON_CHAT_TURN)")]
+    [InlineData("JASON_ATTEMPT_ID", "att_01JATTEMPT", "this runs inside a launched run (JASON_ATTEMPT_ID)")]
+    public async Task A_dry_run_in_a_chat_turn_or_a_launched_run_says_what_would_be_and_that_nothing_was_written(string variable, string value, string why)
+    {
+        using var dir = new TempPaths();
+        var claude = new StandInClaudeCode();
+        var (env, output, error) = CardsPluginSkillsTests.Machine(dir, claude);
+        var inside = env with { Variables = new Dictionary<string, string> { [variable] = value } };
+
+        var exit = await CliApp.RunAsync(["skills", "install", "--source", CardsPluginSkillsTests.Source(dir), "--dry-run"], inside, Ct);
+
+        Assert.True(exit == ExitCodes.Success, error.ToString());
+        Assert.Empty(claude.Ran);
+        Assert.False(Directory.Exists(CardsPluginFolder.Of(dir.Paths)));
+        var lines = output.ToString().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+        Assert.Contains($"Claude Code's plugin jason would be neither registered nor taken off: {why}, which never changes Claude Code's configuration. Nothing was written or run.", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("deployed as ever", StringComparison.Ordinal));
+    }
+
+    /// <summary>A real run inside a chat turn or a launched run keeps its sentence: the skills are deployed as ever.</summary>
+    [Theory]
+    [InlineData("JASON_CHAT_TURN", "1", "this runs in a chat turn (JASON_CHAT_TURN)")]
+    [InlineData("JASON_ATTEMPT_ID", "att_01JATTEMPT", "this runs inside a launched run (JASON_ATTEMPT_ID)")]
+    public async Task A_real_run_in_a_chat_turn_or_a_launched_run_says_the_skills_are_deployed_as_ever(string variable, string value, string why)
+    {
+        using var dir = new TempPaths();
+        var claude = new StandInClaudeCode();
+        var (env, output, error) = CardsPluginSkillsTests.Machine(dir, claude);
+        var inside = env with { Variables = new Dictionary<string, string> { [variable] = value } };
+
+        var exit = await CliApp.RunAsync(["skills", "install", "--source", CardsPluginSkillsTests.Source(dir)], inside, Ct);
+
+        Assert.True(exit == ExitCodes.Success, error.ToString());
+        var lines = output.ToString().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+        Assert.Contains($"Claude Code's plugin jason was neither registered nor taken off: {why}, which never changes Claude Code's configuration. The skills are deployed as ever.", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("Nothing was written or run.", StringComparison.Ordinal));
+    }
+
     /// <summary>The home of the account's own installation in a row: its data directory is <c>~/.jason</c> under it.</summary>
     internal static string OwnHome(TempPaths dir) => Path.Combine(dir.Paths.Root, "own-home");
 

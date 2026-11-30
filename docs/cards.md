@@ -18,10 +18,11 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open
-  that one. An item the card cannot draw whole, an operation that is not a letter or a format it has no drawing for,
-  is shown as what it is and decided in Jason Desktop or in words. Where the host shows less height than a long letter
-  needs, the card scrolls, a line above the letter says so where the host names its height, the letter ends with
-  "End of the letter.", and Expand shows it whole.
+  that one. A row's title is the question's sentence, cut to 160 characters with three dots where it was cut, and the
+  opened question carries it whole. An item the card cannot draw whole, an operation that is not a letter or a format
+  it has no drawing for, is shown as what it is and decided in Jason Desktop or in words. Where the host shows less
+  height than a long letter needs, the card scrolls, a line above the letter says so where the host names its height,
+  the letter ends with "End of the letter.", and Expand shows it whole.
 - **Start** (`show_start`): the agent's proposal for a first campaign (who, what is offered, who it is written as, the
   channels), which provider each channel's sends go through, the accounts Jason can send from on each channel, what is
   on record, and that every message waits for your yes, with Go.
