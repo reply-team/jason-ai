@@ -878,6 +878,27 @@ describe('Reply accounts, one card per profile', () => {
             }
             expect(within(card('default')).queryByRole('dialog')).toBeNull();
         }
+        // The sentence stays through a read and a sign-in on another card, and goes with a sign-in on its own card, under
+        // which it would read as said of the new sign-in. Breaks if a sign-in elsewhere drops it, or one on its card
+        // keeps it.
+        desktop.status = withReplyAccounts(
+            setupFound,
+            four.accounts!.accounts.map((each) =>
+                each.name === 'outbound' ? { ...each, signedIn: false, user: null } : each,
+            ),
+        );
+        fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => within(card('outbound')).getByRole('button', { name: 'Use key' }));
+        const readsBefore = reads();
+        fireEvent.click(within(card('spare')).getByRole('button', { name: 'Sign in with Reply' }));
+        await waitFor(() => expect(reads()).toBeGreaterThan(readsBefore));
+        expect(words(within(card('outbound')).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`);
+        fireEvent.input(within(card('outbound')).getByPlaceholderText('Or paste a Reply API key'), {
+            target: { value: 'made-up-key' },
+        });
+        fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Use key' }));
+        await waitFor(() => expect(within(card('outbound')).queryByRole('dialog')).toBeNull());
+        expect(words(page)).not.toContain(notConfirmed);
         cleanup();
         // Where the routes could not be read, the desktop takes the Reply CLI's current profile as followed: its card
         // offers no Remove, and every other card whose profile the Reply CLI holds still does.

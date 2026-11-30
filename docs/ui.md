@@ -583,8 +583,9 @@ Reply account, no connect and no act on a mailbox or a LinkedIn account, until o
 a time, and the cards' acts, the sign-ins among them, are off until the desktop has answered the one asked, its dialog
 closed or not, its card gone or not; an act is said done once the accounts are read again after it, so no card still
 offers what it changed. A done the desktop answers with a warning of its own (`warning`), as it answers a Sign out whose
-end Reply did not confirm, has that sentence under its Done, on that card alone, until **Close**, the next act or the
-card going. An answer whose dialog was closed before it came is dropped, but for that
+end Reply did not confirm, has that sentence under its Done, on that card alone, until **Close**, a sign-in on that
+card, the next act asked in a dialog on any card, or the card going; a sign-in on another card, which opens no dialog,
+leaves it. An answer whose dialog was closed before it came is dropped, but for that
 warning: it opens on its card once the answer comes, where the card is still drawn for the same account and no other act
 is being asked. Add Reply account's refusal, an empty name's among them, is said under its
 field, every other act's on its card. The page writes no setting and adds no provider. The notification channels are not

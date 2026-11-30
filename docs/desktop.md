@@ -791,10 +791,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   computer. Where that server does not confirm it, unreachable or answering otherwise, the Reply CLI removes the
   sign-in from this computer all the same, and the card says Done with one more sentence: "Signed out on this
   computer, but Reply did not confirm that the sign-in ended, so it may still be valid there." It stays until **Close**,
-  the next act on a Reply account, or the card goes. A **Close** pressed while the card still says it is signing out
-  does not drop it: the sentence opens on that card once the answer comes, where the card is still shown for that Reply
-  account. Sign out is given 90 seconds, the time the Reply CLI may wait itself for another `reply` and for Reply's
-  sign-in server. A refusal
+  until a sign-in on that card, until any card asks Sign out, Remove, Choose, Make default, Keep it or an act on a
+  mailbox or a LinkedIn account, or until the card goes; a sign-in on another card leaves it. A **Close** pressed while
+  the card still says it is signing out does not drop it: the sentence opens on that card once the answer comes, where
+  the card is still shown for that Reply account. Sign out is given 90 seconds, the time the Reply CLI may wait itself
+  for another `reply` and for Reply's sign-in server. A refusal
   is said on the card in Jason Desktop's sentence, then the reason the Reply CLI gives; a pick Reply refuses, in Jason
   Desktop's sentence alone, which names no team. The acts on a Reply account, these, its sign-ins, Choose, Make default,
   Keep it and the acts on its mailboxes and LinkedIn accounts, run one at a time: one asked while another runs is

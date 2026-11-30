@@ -1116,7 +1116,8 @@ define('connect.check', () => void reload());
 
 /**
  * Runs an act, with its busy line. Its refusal is said on the card at `place` of the account it was asked as where it has
- * one (a sign-in, a key), else in the error line of the section or panel the act is on.
+ * one (a sign-in, a key), else in the error line of the section or panel the act is on. Such an act drops the dialog that
+ * card holds, so what it says of an earlier act never stands under a new sign-in.
  */
 async function doing(
     what: string,
@@ -1128,6 +1129,7 @@ async function doing(
     setupError.value = null;
     readSaid = false;
     cardRefused.value = null;
+    if (card !== null && actDialog.peek()?.place === card.place) closeDialog();
     try {
         await run();
     } catch (error) {
