@@ -51,8 +51,8 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   (`jason approval approve`, `jason approval reject`, `jason decision answer`). Reject asks a second time first, since a
   rejection ends the work and cannot be taken back. A double click never rejects: where the first Reject stood, Cancel
   then stands, and a second Reject pressed within a second of the question does nothing. The buttons are drawn in the
-  desktop app only: elsewhere the strip
-  says in a line that nothing is decided under the card, and you decide in Jason Desktop or by telling the agent.
+  desktop app only: elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason
+  Desktop or by telling the agent.
 - **connect**, right under the Start card: whether Reply is signed in and the state of its accounts, read from the Reply
   CLI on the computer the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name
   first) and Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session
@@ -80,6 +80,8 @@ a decision a press recorded is not recorded a second time.
 - "Desktop app only" is not "this computer only": the strip reads what it can of the session (whether it is hosted, an
   SSH session's marks, the platform), and a session reached any other way, a remote desktop or a tunnel the environment
   does not mark, is beyond what it can know. A link then opens in the browser of the computer the session runs on.
+- A session watched from another device through Remote Control shows the tools' rows and the agent's words, and neither
+  the cards nor the buttons: both are drawn only by the desktop app on the computer the session itself runs on.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
