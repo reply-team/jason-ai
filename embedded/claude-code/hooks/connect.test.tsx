@@ -139,8 +139,9 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
   on('session.info', () => ({ value: { platform, ...(setting.info ?? {}) } as never }))
   on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
   let root: string | null = null
-  // The test kit runs on Windows and makes a POSIX path absolute on its drive: a POSIX machine's path is read back.
-  const pathOf = (path: string): string => (isWindows ? path : path.replace(/^[A-Za-z]:/, '').replaceAll('\\', '/'))
+  // The test kit makes a path absolute on the host it runs on: on Windows a POSIX path gains a drive, and on another host
+  // a Windows path gains the host's folder before its drive letter. Either way the machine's own path is read back.
+  const pathOf = (path: string): string => (isWindows ? (path.search(/[A-Za-z]:\\/) >= 0 ? path.slice(path.search(/[A-Za-z]:\\/)) : path.slice(path.lastIndexOf('/') + 1)) : path.replace(/^[A-Za-z]:/, '').replaceAll('\\', '/'))
   const asked: string[] = []
   on('fs.read', (_, e) => {
     if (e.path.replaceAll('\\', '/').endsWith('/installation.json')) root = e.path.slice(0, -'/installation.json'.length)
