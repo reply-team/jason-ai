@@ -76,9 +76,12 @@ when they send it, call `show_needs` with that item's id, and `decide` after it 
 the item. The card is not an act, and the strip does not decide either: its buttons
 are the person's, and a press records their decision under their name at once, with no model in between. So never say
 that the card or the strip approved, rejected or answered anything, never call `decide` as a way of deciding, and never
-record a second time what a press recorded: read the item again instead. A person who tells you their decision in words
-is recorded as "Recording what they decide" says, card or not. Where these tools are absent, or answer in text only, as
-in a terminal or another host, everything else this skill says stands as written.
+record a second time what a press recorded: read the item again instead. Where your host refuses the `decide` call
+(Claude Code's auto mode may), say in one sentence that the buttons were not drawn and why, that nothing was decided,
+and that the person decides in Jason Desktop or in words; never call it again unasked, and never work around it. A
+person who tells you their decision in words is recorded as "Recording what they decide" says, card or not. Where
+these tools are absent, or answer in text only, as in a terminal or another host, everything else this skill says
+stands as written.
 
 ## When a notification brought them here
 

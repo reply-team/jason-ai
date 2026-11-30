@@ -142,6 +142,28 @@ became of it. A connect's refusal is shown in Desktop's own sentence for its cod
 last line, cut to 300 characters, with its control characters dropped and anything shaped like a link said as
 "(a link)". A press's line is drawn only where the buttons are; it tells the model nothing.
 
+## Auto mode
+
+In Claude Code's permission mode Auto, a call that no rule, hook or check settled is put to auto mode's classifier,
+and its verdict on the model's call of a strip's tool is not stable: a refused call leaves no strip under the card. So
+the module hooks `tool.judge`, the event raised just before the classifier is asked, and for the model's call of its
+two tools answers allow in the classifier's place, with a sentence saying why: whatever the input, the decide strip's
+run only reads (`jason approval get`, `jason decision get`, through the installation's own program), the connect
+strip's run never reads its input and only reads the Reply CLI (`--version`, `auth status`, `account list`, `account
+pending`), each fixes what its row draws, and every decision, sign-in and added account is the person's own press.
+Three conditions hold it:
+
+- only its own two tools, each heard by its full name, `mcp__jason__decide` and `mcp__jason__connect`; the question
+  about any other tool is never the module's;
+- never over an organization's limit: where the question carries a ceiling, or says the organization's rules could not
+  be read, the module answers what lies beneath;
+- never where the module registers no tool: in one of Jason's own runs, a confined call or a Desktop chat turn, the
+  module answers what lies beneath, and the run itself still refuses the call.
+
+The module answers in a classifier's place and never in a person's: it hooks no `tool.check`, so in a mode that asks
+the person about a tool, Claude Code asks about these two as about any other, and a person's own rule or refusal is
+settled before the event is raised. The hook has no `.catch`: a hook that fails is skipped, and the classifier decides.
+
 ## The mark
 
 A short digest of an item as `jason approval get <id>` or `jason decision get <id>` prints it, computed byte for byte
