@@ -75,8 +75,22 @@ internal static class CardFacts
     public const int TitleLength = 160;
 
     /// <summary>A row's title, cut to <see cref="TitleLength"/> characters with an ellipsis where it was cut.</summary>
-    public static string? Cut(string? title) =>
-        title is null || title.Length <= TitleLength ? title : string.Concat(title.AsSpan(0, TitleLength - 3), "...");
+    /// <remarks>The cut never ends inside a character of two units: half of one would ride as a replacement character.</remarks>
+    public static string? Cut(string? title)
+    {
+        if (title is null || title.Length <= TitleLength)
+        {
+            return title;
+        }
+
+        var kept = TitleLength - 3;
+        if (char.IsHighSurrogate(title[kept - 1]))
+        {
+            kept--;
+        }
+
+        return string.Concat(title.AsSpan(0, kept), "...");
+    }
 
     /// <summary>The rows shown, at most <paramref name="shown"/>, and how many waiting items are not among them.</summary>
     public static JsonObject Waiting(CardRead approvals, CardRead questions, int shown)

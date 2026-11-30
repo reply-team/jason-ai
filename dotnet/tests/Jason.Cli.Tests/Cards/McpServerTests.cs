@@ -429,6 +429,36 @@ public sealed class McpServerTests
     [Fact]
     public void Nobody_contacted_is_no_rate() => Assert.Null(CardFacts.Rate(0, 0));
 
+    [Fact]
+    public void A_title_of_160_units_is_kept_whole()
+    {
+        var title = new string('a', 160);
+
+        Assert.Equal(title, CardFacts.Cut(title));
+    }
+
+    [Fact]
+    public void A_title_of_161_units_is_cut_to_157_and_three_dots()
+    {
+        var title = new string('a', 161);
+
+        Assert.Equal(new string('a', 157) + "...", CardFacts.Cut(title));
+    }
+
+    /// <summary>A character of two units across the edge is cut before it, never through it, so no half of it rides as U+FFFD.</summary>
+    [Fact]
+    public void A_character_of_two_units_across_the_edge_is_cut_before_it()
+    {
+        // Units 0..155 are letters, units 156 and 157 one character of two units: the cut at 157 would split it.
+        var title = new string('a', 156) + "\U0001F600" + new string('b', 10);
+
+        var cut = CardFacts.Cut(title)!;
+
+        Assert.Equal(new string('a', 156) + "...", cut);
+        Assert.DoesNotContain(cut, char.IsSurrogate);
+        Assert.True(cut.Length <= CardFacts.TitleLength);
+    }
+
     /// <summary>The agent's card counts an absent category as none, as the agent's Results tab does.</summary>
     [Fact]
     public async Task Show_agent_counts_a_category_no_reply_was_judged_as_none()
