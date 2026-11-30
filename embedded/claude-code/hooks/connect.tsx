@@ -3,7 +3,7 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonConnectCall } from '../types'
 import {
-  actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
+  actsFrom, actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
   NO_BUTTONS_HERE, NO_CALL, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
   readFacts, sentences, shownLine, stateLine, unlistedLines,
 } from './connect-core'
@@ -132,8 +132,9 @@ export const registerConnect = (on: On): void => {
       )
     }
     const facts = call.facts
-    // Every moment the strip keeps is the engine clock's, read the same way at the draw and at a press.
-    const isBusy = isBusyAt((await read($, busy)).began, await $.clock.now())
+    // Every moment the strip keeps is the engine clock's, read the same way at the draw and at a press, and the mark
+    // itself always through actsFrom, by its shape: a stored value of another shape reads as no act.
+    const isBusy = isBusyAt(actsFrom(await read($, busy)).began, await $.clock.now())
     const desktop = isDecidingSurface(e.surface)
     const drawsButtons = desktop && call.here
 
@@ -151,7 +152,7 @@ export const registerConnect = (on: On): void => {
     }
 
     // Whether a press now is past the wait that follows the strip's last act (connect-core.ts, mayPressAfter).
-    const pastTheWait = async (): Promise<boolean> => mayPressAfter((await read($, busy)).ended, await $.clock.now())
+    const pastTheWait = async (): Promise<boolean> => mayPressAfter(actsFrom(await read($, busy)).ended, await $.clock.now())
 
     // One act at a time, whichever row it came from (setup.ts:770-781, `#acting`): a second press meanwhile is
     // refused. The mark is the moment the act began, read as free past the longest act, so a press that never reached
@@ -162,7 +163,8 @@ export const registerConnect = (on: On): void => {
       let wasBusy = false
       let waiting = false
       const now = await $.clock.now()
-      await update($, busy, marks => {
+      await update($, busy, stored => {
+        const marks = actsFrom(stored)
         wasBusy = isBusyAt(marks.began, now)
         waiting = !wasBusy && !mayPressAfter(marks.ended, now)
         return wasBusy || waiting ? marks : { ...marks, began: now }
@@ -204,8 +206,9 @@ export const registerConnect = (on: On): void => {
       await pressing({ act })
     }
 
+    // The field's submit runs its act through `pressing`, which holds every act inside the wait: one rule, one place.
     const named = async (value: string, input: { surface: string }): Promise<void> => {
-      if (!(await mayPress(input.surface)) || !(await pastTheWait())) return
+      if (!(await mayPress(input.surface))) return
       // The name is held to Desktop's rule before anything runs, and the field stays open to mend it.
       const problem = linkedInNameProblem(value)
       if (problem !== null) {

@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   accountOf, answerArgv, answerSentence, APPROVE_LABEL, approvalAsDrawn, askedOf, askedToReject, blockOf, CANCEL_LABEL,
   CHANGED_SENTENCE, coversFirstRow, decidedLine, REJECT_LABEL,
-  isApprovalId, isDecidingArgv, isDecidingSurface, isDecisionId, isFinal, isLaunchedRun, messageMoved, nameLine,
+  isApprovalId, isDecidingArgv, isDecidingSurface, isDecisionId, isFinal, isLaunchedRun, mayConfirmAt, messageMoved, nameLine,
   noPresses, NOT_A_LETTER, NOT_AN_ID, pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, refusalSentence,
   rejectWaitMs, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
 } from './decide-core'
@@ -401,6 +401,14 @@ test('a confirming Reject pressed within the wait after its question starts noth
   }
   expect(runs).toEqual([])
   expect(p.now()).toEqual({ ...noPresses, rejecting: { [slot]: ASKED } })
+})
+
+test('on Reject a clock read as earlier than the question keeps the confirmation held: Cancel and a new question recover it', () => {
+  // What this wait guards cannot be taken back, so it holds strictly, where the connect strip's wait lets a press
+  // through on a clock set back (connect-core.ts, mayPressAfter).
+  for (const now of [ASKED - 1, ASKED - 60_000, ASKED - 86_400_000]) expect(mayConfirmAt(ASKED, now)).toBe(false)
+  expect(mayConfirmAt(ASKED, ASKED + rejectWaitMs)).toBe(true)
+  expect(mayConfirmAt(null, ASKED + rejectWaitMs)).toBe(false)
 })
 
 test('a confirming Reject pressed once the wait has passed rejects', async () => {
@@ -818,6 +826,19 @@ test('anything but a person, or a name the strip would not stand as a person, ke
   }
   expect(decidedLine({ id: APR_1, status: 'approved', decided_by: { id: 'ada' } })).toBe('Approved by ada')
   expect(decidedLine({ id: APR_1, status: 'approved', decided_by: null })).toBe('Approved by someone')
+})
+
+test('a person whose name could be read as another actor keeps the runtime form: an actor type word, or someone', () => {
+  // The words before the actor form's colon, as the contract's ActorType has them, and the strip's own "someone".
+  for (const name of ['human', 'role', 'system', 'attempt', 'plugin', 'someone', 'System', 'SOMEONE', 'Plugin']) {
+    expect(decidedLine({ id: APR_1, status: 'approved', decided_by: { type: 'human', id: name } })).toBe(`Approved by human:${name}`)
+    expect(decidedLine({ id: DEC_1, status: 'answered', answered_by: { type: 'human', id: name }, chosen_option: 'Pause' }))
+      .toBe(`Answered by human:${name}: Pause`)
+  }
+  // A name that only contains or begins with one of them is a name.
+  for (const name of ['systems', 'Someone Else', 'role-play', 'ada']) {
+    expect(decidedLine({ id: APR_1, status: 'rejected', decided_by: { type: 'human', id: name } })).toBe(`Rejected by ${name}`)
+  }
 })
 
 test('the line that names an item: what, to whom, the subject; a question by its sentence', () => {

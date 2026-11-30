@@ -59,8 +59,9 @@ A press runs in the button's handler, as the person, with no model in between:
   `jason decision answer <id> --answer=<label> --option=<label> --actor human:<account>`;
 - one command in flight per item, and a recorded decision is never overwritten; after a refusal the item is read
   again and the block shows who decided it, from the runtime's own fields, or that it still waits. A person is named
-  by their account name alone ("Approved by ada"; the command still runs as `human:ada`), and anything else, or an id
-  that could not stand as a person, by the runtime's form (`role:manager`). An approval and an answer are drawn in the
+  by their account name alone ("Approved by ada"; the command still runs as `human:ada`), and anything else, an id
+  that could not stand as a person, or an account named like an actor type or "someone", by the runtime's form
+  (`role:manager`, `human:system`). An approval and an answer are drawn in the
   success colour, a rejection in the plain one. A refusal is shown as the runtime said it, with its code and, where it
   names a field, its first detail;
 - `<account>` is the system account's name (`USERNAME` on Windows, `USER` elsewhere) under Jason Desktop's rule for a

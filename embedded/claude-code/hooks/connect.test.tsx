@@ -1050,6 +1050,46 @@ test('a press once the wait after an act has passed acts: Add Outlook makes its 
   await ui.unmount()
 })
 
+test('a mark of another shape under the current tag reads as no act: it never holds the strip\'s buttons', async ($, on) => {
+  const replies = { current: signedIn }
+  const { replyArgs, clock } = setUp(on, replies)
+  // What another writer, or code of another shape under the same tag, could leave: a mark with no moment of its end.
+  on('state.set', { plugin: 'jason', key: 'connectBusy' } as never, ((_: unknown, e: Record<string, unknown>, next: (e: unknown) => unknown) =>
+    next({ ...e, value: { shape: 'connect-busy-3', value: { began: 0 } } })) as never)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'connect:check' })
+  await clock.advance(actWaitMs)
+  const checked = replyArgs().length
+  await ui.press({ key: 'connect:check' })
+  expect(replyArgs().length).toBeGreaterThan(checked)
+  expect(await keys(ui)).toEqual(addRow)
+  await ui.unmount()
+})
+
+test('the name field\'s submit inside the wait is held by the press\'s own rule alone: no act, and a wrong name still told', async ($, on) => {
+  const replies = { current: signedIn }
+  const { runs, clock } = setUp(on, replies)
+  await call($, 'toolu_1')
+  await call($, 'toolu_2')
+  const one = await $.ui.mount(row('desktop', 'toolu_1'))
+  const two = await $.ui.mount(row('desktop', 'toolu_2'))
+  // The field opens in the second row, which runs no act; then an act of the first row ends, and the wait begins.
+  await two.press({ key: 'connect:add-linkedin' })
+  await one.press({ key: 'connect:check' })
+  replies.current = { ...signedIn, 'account connect --channel linkedin --name=Robin --json': connected(LINK, 'linkedin') }
+  runs.length = 0
+  await two.input({ key: 'connect:linkedin-name', text: '   ' })
+  expect(await texts(two)).toContain('Name the LinkedIn account in one line of up to 100 characters.')
+  await two.input({ key: 'connect:linkedin-name', text: 'Robin' })
+  expect(runs).toEqual([])
+  await clock.advance(actWaitMs)
+  await two.input({ key: 'connect:linkedin-name', text: 'Robin' })
+  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, 'account', 'connect', '--channel', 'linkedin', '--name=Robin', '--json'])
+  await one.unmount()
+  await two.unmount()
+})
+
 test('E23: PATHEXT is read in its PathExt spelling: with .CMD first, the npm shim is found before the executable beside it', async ($, on) => {
   const { runs } = setUp(on, { current: signedOut }, {
     platform: 'windows',

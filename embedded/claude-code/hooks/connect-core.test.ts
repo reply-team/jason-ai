@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   actsOf, actWaitMs, answerSentence, busyLimitMs, checkedSentence, isBusyAt, isOpenableLink, isThisMachine, linkedInNameProblem,
-  mayPressAfter, noActs, parseAuth, perform, readFacts, sentences, shownLine, words,
+  actsFrom, mayPressAfter, noActs, parseAuth, perform, readFacts, sentences, shownLine, words,
 } from './connect-core'
 import type { Facts, Tools } from './connect-core'
 import { npmScript, openerArgv } from './connect-launch'
@@ -106,10 +106,28 @@ test('a press within the wait after the strip\'s last act ended starts nothing; 
   const ended = 10_000_000
   // No act has ended yet: nothing to wait for.
   expect(mayPressAfter(0, ended)).toBe(true)
-  // At the end's instant, just after, just before the wait has passed, and on a clock read as earlier: all inside.
-  for (const now of [ended, ended + 1, ended + actWaitMs - 1, ended - 60_000]) expect(mayPressAfter(ended, now)).toBe(false)
+  // At the end's instant, just after, and just before the wait has passed: all inside.
+  for (const now of [ended, ended + 1, ended + actWaitMs - 1]) expect(mayPressAfter(ended, now)).toBe(false)
   for (const now of [ended + actWaitMs, ended + 60_000]) expect(mayPressAfter(ended, now)).toBe(true)
   expect(noActs).toEqual({ began: 0, ended: 0 })
+})
+
+test('on the connect strip a clock read as earlier than the last act\'s end lets the press through', () => {
+  // The strip has no Cancel, its state outlives a reload, and its wait guards something mild: a clock set back, by a
+  // second or by a day, must not kill its buttons. (Reject's wait holds strictly the other way: decide-core.ts.)
+  const ended = 10_000_000
+  for (const now of [ended - 1, ended - 60_000, ended - 86_400_000]) expect(mayPressAfter(ended, now)).toBe(true)
+})
+
+test('the strip\'s mark is read by its shape alone: anything but two moments reads as no act at all', () => {
+  expect(actsFrom({ began: 5, ended: 7 })).toEqual({ began: 5, ended: 7 })
+  expect(actsFrom({ began: 0, ended: 0, more: 'x' })).toEqual({ began: 0, ended: 0 })
+  for (const odd of [
+    undefined, null, 0, 1_000_000, 'busy', [], { began: 0 }, { ended: 7 }, { began: '5', ended: 7 }, { began: 5, ended: null },
+    { began: Number.NaN, ended: 0 }, { began: 0, ended: Number.POSITIVE_INFINITY }, { began: -1, ended: 0 }, { began: 0, ended: -1 },
+  ]) {
+    expect(actsFrom(odd)).toEqual(noActs)
+  }
 })
 
 test('E20: this machine is the one the session runs on, not hosted, not reached over SSH, on a platform with a browser to open', () => {

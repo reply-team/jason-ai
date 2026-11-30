@@ -262,16 +262,24 @@ export const CHANGED_SENTENCE =
 // --- The decided line ------------------------------------------------------------------------------------------
 
 /**
+ * The words a plain name could be mistaken for: the actor form's type words, as the contract's `ActorType` has them
+ * (Jason.Contracts/Api/Enums.cs: Human, Role, System, Attempt, Plugin, written in snake case), and "someone", the
+ * strip's own word for an actor it cannot name. Matched whatever the case.
+ */
+const actorWords: readonly string[] = ['human', 'role', 'system', 'attempt', 'plugin', 'someone']
+
+/**
  * Who decided, as the strip draws it. A person by their name alone, as the account they decided under has it: the
  * runtime's `human:ada` is drawn "ada", while the command itself still names the actor `human:<account>`. Anything else
  * keeps the runtime's form, its type first (`role:manager`, `system`), so a role or the system is never drawn as a
- * person; and so does a person's id the strip would not stand as a person (`usableAccount`), so no text that could not
- * be an account's name, `role:x` say, is ever drawn as one.
+ * person; and so does a person's id that could be read as another actor: one the strip would not stand as a person
+ * (`usableAccount`), so no text that could not be an account's name, `role:x` say, is ever drawn as one, and one that
+ * is an actor word, so an account named "system" is drawn "human:system", never "system".
  */
 const who = (actor: Json | undefined): string => {
   const type = text(record(actor ?? null)?.['type'])
   const id = text(record(actor ?? null)?.['id'])
-  if (type === 'human' && usableAccount(id)) return id
+  if (type === 'human' && usableAccount(id) && !actorWords.includes(id.toLowerCase())) return id
   return type !== null && id !== null ? `${type}:${id}` : id ?? type ?? 'someone'
 }
 
@@ -510,7 +518,9 @@ export const isAsking = (presses: Presses, slot: string): boolean => askedAt(pre
 
 /**
  * Whether a confirming Reject pressed at `now` may start: its block asked the question, and the wait has passed since.
- * A clock read as earlier than the question is inside the wait.
+ * A clock read as earlier than the question is inside the wait, unlike on the connect strip (connect-core.ts,
+ * mayPressAfter): here what the wait guards cannot be taken back, and a clock set back is recovered by Cancel and a new
+ * question, which take no wait.
  */
 export const mayConfirmAt = (asked: number | null, now: number): boolean => asked !== null && now - asked >= rejectWaitMs
 

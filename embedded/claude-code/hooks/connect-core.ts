@@ -479,12 +479,28 @@ export type Acts = JasonConnectActs
 
 export const noActs: Acts = { began: 0, ended: 0 }
 
+const isMoment = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+/**
+ * The strip's mark as it is stored, read by its shape alone: two moments, or no act at all. Anything else (a value
+ * another writer left, or one of another shape kept under the same tag) reads as `noActs`, so no stored value can hold
+ * the strip's buttons, a missing end that `mayPressAfter` would read as a wait that never passes included. Every read of
+ * the mark goes through it.
+ */
+export function actsFrom(value: unknown): Acts {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return noActs
+  const { began, ended } = value as { began?: unknown; ended?: unknown }
+  return isMoment(began) && isMoment(ended) ? { began, ended } : noActs
+}
+
 /**
  * Whether a press at `now` is past the wait after the strip's last act, as `mayConfirmAt` is for Reject: no act has
- * ended yet, or `actWaitMs` has passed since the last one did. A clock read as earlier than that end is inside the
- * wait. A press inside it starts nothing and leaves the row as it stands.
+ * ended yet, or `actWaitMs` has passed since the last one did. A press inside the wait starts nothing and leaves the row
+ * as it stands. Unlike Reject's, a clock read as earlier than that end lets the press through: this strip has no
+ * Cancel, its state outlives a reload, and what its wait guards is mild (a link opened, a read), so a clock set back
+ * must not kill its buttons.
  */
-export const mayPressAfter = (ended: number, now: number): boolean => ended <= 0 || now - ended >= actWaitMs
+export const mayPressAfter = (ended: number, now: number): boolean => ended <= 0 || now < ended || now - ended >= actWaitMs
 
 /** The last press's line as a row draws it: the "another act is going" line only while one is. */
 export const shownLine = (line: string | null, busy: boolean): string | null => (line === sentences.busy && !busy ? null : line)
