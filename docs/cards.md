@@ -49,10 +49,11 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records
   your decision at once, under your name, with no model in between, through the same commands a terminal would run
   (`jason approval approve`, `jason approval reject`, `jason decision answer`). Reject asks a second time first, since a
-  rejection ends the work and cannot be taken back. A double click never rejects: where the first Reject stood, Cancel
-  then stands, and a second Reject pressed within a second of the question does nothing. The buttons are drawn in the
-  desktop app only: elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason
-  Desktop or by telling the agent.
+  rejection ends the work and cannot be taken back. A double click never rejects: "Cancel, keep it waiting" then
+  stands across the place of both first buttons, the confirming Reject beside it where no button stood, and a second
+  Reject pressed within a second of the question does nothing. The buttons are drawn in the desktop app only: elsewhere
+  the strip says in a line that nothing is decided under the card, and you decide in Jason Desktop or by telling the
+  agent.
 - **connect**, right under the Start card: whether Reply is signed in and the state of its accounts, read from the Reply
   CLI on the computer the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name
   first) and Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session

@@ -3,9 +3,9 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonDecideCall } from '../types'
 import {
-  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, EARLIER_SESSION, IN_WORDS, isAsking,
-  isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH,
-  pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, slotOf,
+  accountOf, answerSentence, APPROVE_LABEL, askedOf, askedLimit, askedToReject, blockOf, CANCEL_LABEL, EARLIER_SESSION,
+  IN_WORDS, isAsking, isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID,
+  NOT_THROUGH, pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -154,24 +154,26 @@ export const registerDecide = (on: On): void => {
       // No hotkey, no autoFocus and no action on a deciding button: only a click or the person's own Enter presses it.
       if (block.id.startsWith('apr_')) {
         if (isAsking(held, slotOf(e.requestId, block.id))) {
-          // Desktop's second step and its words, but not its order: a rejection ends the work and cannot be taken back,
-          // and the row is drawn where Approve and Reject stood, so the second click of a double click, or a click
-          // repeated on a slow screen, lands where the first Reject was. Cancel stands there and the confirmation
-          // where Approve stood, never under the pointer; and a confirmation within rejectWaitMs starts nothing.
+          // Desktop's second step and its words, in a row of the strip's own: a rejection ends the work and cannot be
+          // taken back, and the question's row is drawn where Approve and the first Reject stood. The second click of a
+          // double click on Reject, or a press of Approve on a screen too slow to show the question yet, lands on one
+          // of their places, so Cancel stands across both (its label at least as wide, coversFirstRow), and the
+          // confirming Reject beside it where no button of the first row stood. Neither row wraps, so neither can move
+          // a button under the pointer; and a confirmation within rejectWaitMs of the question starts nothing.
           return (
             <Box flexDirection="column">
               <Text>{REJECT_QUESTION}</Text>
-              <Box flexDirection="row" gap={1}>
-                <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>Reject</Button>
-                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>Cancel</Button>
+              <Box flexDirection="row" flexWrap="nowrap" gap={1}>
+                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>{CANCEL_LABEL}</Button>
+                <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>{REJECT_LABEL}</Button>
               </Box>
             </Box>
           )
         }
         return (
-          <Box flexDirection="row" gap={1}>
-            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'approve')}>Approve</Button>
-            <Button key={`${block.id}:reject`} onPress={handler(block, 'ask')}>Reject</Button>
+          <Box flexDirection="row" flexWrap="nowrap" gap={1}>
+            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'approve')}>{APPROVE_LABEL}</Button>
+            <Button key={`${block.id}:reject`} onPress={handler(block, 'ask')}>{REJECT_LABEL}</Button>
           </Box>
         )
       }

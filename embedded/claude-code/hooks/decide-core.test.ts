@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  accountOf, answerArgv, answerSentence, approvalAsDrawn, askedOf, askedToReject, blockOf, CHANGED_SENTENCE, decidedLine,
+  accountOf, answerArgv, answerSentence, APPROVE_LABEL, approvalAsDrawn, askedOf, askedToReject, blockOf, CANCEL_LABEL,
+  CHANGED_SENTENCE, coversFirstRow, decidedLine, REJECT_LABEL,
   isApprovalId, isDecidingArgv, isDecidingSurface, isDecisionId, isFinal, isLaunchedRun, messageMoved, nameLine,
   noPresses, NOT_A_LETTER, NOT_AN_ID, pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, refusalSentence,
   rejectWaitMs, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
@@ -359,6 +360,17 @@ test('Reject reads again too, and rejects as the person', async () => {
   const { run, runs } = fakeJason(w)
   expect(await verdictOf(run, presses().change, pressOf(block), 'reject')).toEqual({ kind: 'decided', status: 'rejected', line: 'Rejected by ada' })
   expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'workitem get', 'approval reject'])
+})
+
+test('the question row\'s Cancel is wide enough to stand across the place of both buttons of the first row', () => {
+  expect(CANCEL_LABEL).toBe('Cancel, keep it waiting')
+  expect([APPROVE_LABEL, REJECT_LABEL]).toEqual(['Approve', 'Reject'])
+  expect(coversFirstRow(CANCEL_LABEL, [APPROVE_LABEL, REJECT_LABEL])).toBe(true)
+  // At least the first row's labels together and eight characters more: exactly that is enough, one fewer is not.
+  const together = APPROVE_LABEL.length + REJECT_LABEL.length
+  expect(coversFirstRow('x'.repeat(together + 8), [APPROVE_LABEL, REJECT_LABEL])).toBe(true)
+  expect(coversFirstRow('x'.repeat(together + 7), [APPROVE_LABEL, REJECT_LABEL])).toBe(false)
+  expect(coversFirstRow('Cancel', [APPROVE_LABEL, REJECT_LABEL])).toBe(false)
 })
 
 test('a first press of Reject runs nothing: the block asks Desktop question, and Cancel takes the question back', async () => {

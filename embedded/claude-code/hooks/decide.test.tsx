@@ -398,7 +398,7 @@ const noFocusOfItsOwn = (button: { props: Record<string, unknown> }) => {
   expect(button.props['action']).toBeUndefined()
 }
 
-test('one press of Reject records nothing: the block asks Desktop question, with Reject and Cancel keyed by the id', async ($, on) => {
+test('one press of Reject records nothing: the block asks Desktop question, with Cancel, keep it waiting, then Reject', async ($, on) => {
   const { world, runs } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   const called = runs.length
@@ -407,24 +407,35 @@ test('one press of Reject records nothing: the block asks Desktop question, with
   expect(runs.slice(called)).toEqual([])
   expect(await ui.find({ type: 'Text', text: 'Reject this? It ends the work, and a rejection cannot be taken back.' })).toBeDefined()
   const buttons = await ui.findAll({ type: 'Button' })
-  expect(buttons.map(b => [b.key, b.text])).toEqual([[`${APR_1}:reject:confirm`, 'Reject'], [`${APR_1}:reject:cancel`, 'Cancel']])
+  expect(buttons.map(b => [b.key, b.text])).toEqual([[`${APR_1}:reject:cancel`, 'Cancel, keep it waiting'], [`${APR_1}:reject:confirm`, 'Reject']])
   buttons.forEach(noFocusOfItsOwn)
   expect(world.approvals[APR_1]!['status']).toBe('pending')
   await ui.unmount()
 })
 
-test('the confirmation is never under the pointer: where the first Reject stood, Cancel stands', async ($, on) => {
+/** A child of a found element as the tree describes it: its key among its props. */
+const keyOf = (child: unknown): string | undefined => (child as { props?: { key?: string } }).props?.key
+
+/** The Box a Button is drawn in, from the drawn tree: its row. */
+const rowOf = async (ui: { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown>; children: unknown[] }[]> }, key: string) =>
+  (await ui.findAll({ type: 'Box' })).find(box => box.children.some(child => keyOf(child) === key))
+
+test('the confirmation stands where no button of the first row stood: one row that never wraps, Cancel across both places', async ($, on) => {
   const { world } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   const ui = await $.ui.mount(row('desktop'))
-  const before = (await ui.findAll({ type: 'Button' })).map(b => b.key)
+  const first = await ui.findAll({ type: 'Button' })
+  expect(first.map(b => [b.key, b.text])).toEqual([[`${APR_1}:approve`, 'Approve'], [`${APR_1}:reject`, 'Reject']])
+  expect((await rowOf(ui, `${APR_1}:reject`))?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
   await ui.press({ key: `${APR_1}:reject` })
-  const after = (await ui.findAll({ type: 'Button' })).map(b => b.key)
-  expect(before).toEqual([`${APR_1}:approve`, `${APR_1}:reject`])
-  expect(after).toEqual([`${APR_1}:reject:confirm`, `${APR_1}:reject:cancel`])
-  // A click repeated in place lands at the first Reject's place in the row: there now stands Cancel.
-  expect(after[before.indexOf(`${APR_1}:reject`)]).toBe(`${APR_1}:reject:cancel`)
-  expect(after.indexOf(`${APR_1}:reject:confirm`)).not.toBe(before.indexOf(`${APR_1}:reject`))
+  const asked = await ui.findAll({ type: 'Button' })
+  // Cancel first, its label at least the first row's labels together and eight characters more: it stands across the
+  // place of both Approve and the first Reject, and the confirming Reject beside it, where no button stood.
+  expect(asked.map(b => b.key)).toEqual([`${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`])
+  expect(asked[0]!.text.length).toBeGreaterThanOrEqual(first.reduce((sum, b) => sum + b.text.length, 0) + 8)
+  const question = await rowOf(ui, `${APR_1}:reject:cancel`)
+  expect(question?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
+  expect(question?.children.map(keyOf)).toEqual([`${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`])
   await ui.unmount()
 })
 
@@ -441,7 +452,7 @@ test('a double click on Reject rejects nothing: a second press inside the wait s
     expect(runs.slice(called)).toEqual([])
     expect(world.approvals[APR_1]!['status']).toBe('pending')
     expect(await ui.find({ type: 'Text', text: REJECT_QUESTION })).toBeDefined()
-    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_1}:reject:confirm`, `${APR_1}:reject:cancel`])
+    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`])
   }
   await ui.unmount()
 })

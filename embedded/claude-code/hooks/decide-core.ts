@@ -471,6 +471,25 @@ const without = <T>(values: { readonly [key: string]: T }, key: string): { reado
  */
 export const REJECT_QUESTION = 'Reject this? It ends the work, and a rejection cannot be taken back.'
 
+/** The first row's buttons, Approve then Reject, and the confirming Reject of the question's row. */
+export const APPROVE_LABEL = 'Approve'
+export const REJECT_LABEL = 'Reject'
+
+/**
+ * The question row's Cancel. It comes first in that row, and its label is long enough to stand across the place of
+ * both buttons of the first row, so the confirming Reject beside it stands where no button stood: a second click aimed
+ * at the first Reject, or at Approve on a screen too slow to show the question yet, falls on Cancel.
+ */
+export const CANCEL_LABEL = 'Cancel, keep it waiting'
+
+/**
+ * Whether a first button of the question's row stands across the place of every button of the first row: its label is
+ * at least the first row's labels together and eight characters more, the room a button takes beyond its letters and
+ * the gap between two. Pixels cannot be held by a test; this rule can, with each row drawn in one line (no wrap).
+ */
+export const coversFirstRow = (first: string, firstRow: readonly string[]): boolean =>
+  first.length >= firstRow.reduce((sum, label) => sum + label.length, 0) + 8
+
 /**
  * How long a confirming Reject is held back after its question was asked. The second click of a double click, or a
  * click repeated on a slow screen, lands well inside it; a person who means it presses again once it has passed.
