@@ -512,11 +512,20 @@ export const lastPressOf = (presses: Presses): number => {
 
 /**
  * Whether a deciding press at `now` may start by R1: the strip has no moment yet, or `decideWaitMs` has passed since
- * it. The clock is strict: a clock read as earlier than the moment is inside the wait, as what the wait guards cannot
- * be taken back; a press that decides nothing (a first Reject, Cancel) is never held and sets the moment to its own,
- * so it recovers a clock set back. (The connect strip's wait lets such a press through: connect-core.ts.)
+ * it. The clock is strict: a press by a clock read as earlier than the moment never decides, as what the wait guards
+ * cannot be taken back. Such a press still sets the moment to its own (`isSetBack`), as a press that decides nothing
+ * (a first Reject, Cancel) always does, so a clock set back costs one press and a second, never the hour.
+ * (The connect strip's wait lets such a press through: connect-core.ts.)
  */
 export const mayDecideAt = (last: number, now: number): boolean => last <= 0 || (now >= last && now - last >= decideWaitMs)
+
+/**
+ * S3: whether a press at `now` comes by a clock read as earlier than the strip's moment, a clock set back. A deciding
+ * press then decides nothing, and its own moment becomes the strip's, so the next deciding press a second later acts.
+ * The moment only moves back this way, never forward, so a held press still never keeps a quick hand out, and a strip
+ * of questions, which has no harmless button, recovers by itself.
+ */
+export const isSetBack = (last: number, now: number): boolean => last > 0 && now < last
 
 /** A press that counted: its moment is the last press's now, whatever it did. */
 const counted = (presses: Presses, now: number): Presses => ({ ...presses, pressed: now })
@@ -580,14 +589,17 @@ export type Change = (fn: (presses: Presses) => Presses) => Promise<Presses>
 
 /**
  * One guarded update, R1 first: a deciding press inside the wait does nothing and changes nothing, so it never moves
- * the moment and a quick hand still gets through a second after the press before. Past it the press counts, whether
+ * the moment and a quick hand still gets through a second after the press before. By a clock set back, the press
+ * decides nothing and only sets the moment back to its own (S3, `isSetBack`). Past the wait the press counts, whether
  * or not the item may start, and only then is the item taken.
  */
 async function claim(change: Change, id: string, slot: string, step: Step, now: number): Promise<boolean> {
   let won = false
   await change(presses => {
     won = false
-    if (!mayDecideAt(lastPressOf(presses), now)) return presses
+    const last = lastPressOf(presses)
+    if (isSetBack(last, now)) return counted(presses, now)
+    if (!mayDecideAt(last, now)) return presses
     const pressed = counted(presses, now)
     won = mayStart(pressed, id, slot, step)
     return won ? claimed(pressed, id, slot) : pressed

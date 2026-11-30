@@ -497,11 +497,12 @@ export function actsFrom(value: unknown): Acts {
 }
 
 /**
- * Whether a press at `now` is past the wait after the strip's last act, as `mayConfirmAt` is for Reject: no act has
- * ended yet, or `actWaitMs` has passed since the last one did. A press inside the wait starts nothing and leaves the row
- * as it stands. Unlike Reject's, a clock read as earlier than that end lets the press through: this strip has no
- * Cancel, its state outlives a reload, and what its wait guards is mild (a link opened, a read), so a clock set back
- * must not kill its buttons.
+ * Whether a press at `now` is past the wait after the strip's last act, as `mayDecideAt` is for the decide strip: no
+ * act has ended yet, or `actWaitMs` has passed since the last one did. A press inside the wait starts nothing and leaves
+ * the row as it stands. Unlike the decide strip, where a press by a clock read as earlier decides nothing and only sets
+ * the strip's moment back (`isSetBack`), here such a clock lets the press through: this strip has no Cancel, its state
+ * outlives a reload, and what its wait guards is mild (a link opened, a read), so a clock set back must not kill its
+ * buttons.
  */
 export const mayPressAfter = (ended: number, now: number): boolean => ended <= 0 || now < ended || now - ended >= actWaitMs
 

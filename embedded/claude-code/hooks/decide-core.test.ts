@@ -18,6 +18,7 @@ const APR_3 = 'apr_01JZ0000000000000000000003'
 const APR_9 = 'apr_01JZ0000000000000000000009'
 const DEC_01K5 = 'dec_01K50000000000000000000000'
 const DEC_1 = 'dec_01JZ0000000000000000000001'
+const DEC_2 = 'dec_01JZ0000000000000000000002'
 const WI_1 = 'wi_01JZ0000000000000000000001'
 const WI_2 = 'wi_01JZ0000000000000000000002'
 
@@ -492,8 +493,8 @@ test('the confirming Reject waits a second after the question by the same rule, 
   const slot = slotOf('toolu_1', APR_1)
   const asked = 13_000_000
   await p.change(held => askedToReject(held, APR_1, slot, asked))
-  // The second click of a double click, a click repeated on a slow screen, and a clock read as earlier: all inside.
-  for (const at of [asked, asked + 1, asked + decideWaitMs - 1, asked - 60_000]) {
+  // The second click of a double click, and a click repeated on a slow screen: inside. (A clock read as earlier: S3.)
+  for (const at of [asked, asked + 1, asked + decideWaitMs - 1]) {
     expect(await pressApproval(run, p.change, pressOf(block, 'toolu_1', at), 'reject')).toEqual({ kind: 'busy' })
   }
   expect(runs).toEqual([])
@@ -502,6 +503,40 @@ test('the confirming Reject waits a second after the question by the same rule, 
     .toEqual({ kind: 'decided', status: 'rejected', line: 'Rejected by ada' })
   expect(deciding(runs)).toEqual([['jason', 'approval', 'reject', APR_1, '--actor', 'human:ada']])
   expect(p.now().rejecting).toEqual({})
+})
+
+test('S3, a clock set back an hour: the first deciding press decides nothing and becomes the moment; one a second later acts', async () => {
+  const at = 21_000_000
+  const back = at - 3_600_000
+  // An option in a strip of questions, which has no harmless button to recover by; Approve; the confirming Reject.
+  for (const kind of ['option', 'approve', 'reject'] as const) {
+    const w = world()
+    w.decisions[DEC_2] = aDecision(DEC_2)
+    const first = await opened(w, kind === 'option' ? DEC_1 : APR_1)
+    const next = await opened(w, kind === 'option' ? DEC_2 : APR_2)
+    const { run, runs } = fakeJason(w)
+    const p = presses()
+    const decide = (block: Open, call: string, t: number) => kind === 'option'
+      ? pressDecision(run, p.change, pressOf(block, call, t), 0)
+      : pressApproval(run, p.change, pressOf(block, call, t), kind === 'reject' ? 'reject' : 'approve')
+    if (kind === 'reject') {
+      await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1), at - decideWaitMs))
+      await p.change(held => askedToReject(held, APR_2, slotOf('toolu_2', APR_2), at - decideWaitMs))
+    }
+    expect((await decide(first, 'toolu_1', at)).kind).toBe('decided')
+    expect(p.now().pressed).toBe(at)
+    // The clock is set back an hour. Strictly, every press would wait the hour out: this one decides nothing, and its
+    // own moment becomes the strip's, back and never forward.
+    expect(await decide(next, 'toolu_2', back)).toEqual({ kind: 'busy' })
+    expect(p.now().pressed).toBe(back)
+    expect(deciding(runs).map(argv => argv[3])).toEqual([first.id])
+    if (kind === 'reject') expect(isAsking(p.now(), slotOf('toolu_2', APR_2))).toBe(true)
+    // From there the rule is as ever: inside the second a press is held and moves nothing; a second after, it acts.
+    expect(await decide(next, 'toolu_2', back + decideWaitMs - 1)).toEqual({ kind: 'busy' })
+    expect(p.now().pressed).toBe(back)
+    expect((await decide(next, 'toolu_2', back + decideWaitMs)).kind).toBe('decided')
+    expect(deciding(runs).map(argv => argv[3])).toEqual([first.id, next.id])
+  }
 })
 
 test('a question and a last press are read by their shapes: a moment where a question was is none, odd moments are no press', () => {

@@ -25,6 +25,14 @@ const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { sha
 // command's end, whichever is later), and the question is a plain flag; a value of an earlier shape reads as none.
 const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-4' })
 
+/** The space between the buttons of a row, in cells. */
+const ROW_GAP = 1
+/**
+ * The confirming Reject's margin before it, beside the row's gap: three gaps more, so the confirmation stands well
+ * clear of the place the first Reject took, whatever the face draws Cancel at.
+ */
+const CONFIRM_GAP = 3 * ROW_GAP
+
 const DESCRIPTION = [
   'Call this right after show_needs drew the Needs you card, with the items that card showed and the mark it gave',
   'each one. In Claude Code\'s desktop app the person\'s own Approve, Reject and option buttons then stand right under',
@@ -164,28 +172,32 @@ export const registerDecide = (on: On): void => {
           // changes its meaning to a different decision, for a click that comes later than a second on a screen that
           // has not shown the change yet. The question's row keeps the first row's Approve, the same button (its label
           // and look, so the places beside it do not move), which here only takes the question away, as Cancel does;
-          // Cancel, as wide as the first Reject, stands where that Reject stood; and the confirming Reject stands third,
-          // where no button of the first row stood. Neither row wraps. R1, by time, holds every faster second click.
+          // Cancel stands where the first Reject stood; and the confirming Reject stands third, where no button of the
+          // first row stood, a wider gap away (`CONFIRM_GAP`), so a Cancel drawn a little narrower than the first Reject
+          // in some face never brings it under that Reject's right edge. Neither row wraps. R1, by time, holds every
+          // faster second click.
           return (
             <Box flexDirection="column">
               <Text>{REJECT_QUESTION}</Text>
-              <Box flexDirection="row" flexWrap="nowrap" gap={1}>
+              <Box flexDirection="row" flexWrap="nowrap" gap={ROW_GAP}>
                 <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'cancel')}>{APPROVE_LABEL}</Button>
                 <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>{CANCEL_LABEL}</Button>
-                <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>{REJECT_LABEL}</Button>
+                <Box marginLeft={CONFIRM_GAP}>
+                  <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>{REJECT_LABEL}</Button>
+                </Box>
               </Box>
             </Box>
           )
         }
         return (
-          <Box flexDirection="row" flexWrap="nowrap" gap={1}>
+          <Box flexDirection="row" flexWrap="nowrap" gap={ROW_GAP}>
             <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'approve')}>{APPROVE_LABEL}</Button>
             <Button key={`${block.id}:reject`} onPress={handler(block, 'ask')}>{REJECT_LABEL}</Button>
           </Box>
         )
       }
       return (
-        <Box flexDirection="row" gap={1}>
+        <Box flexDirection="row" gap={ROW_GAP}>
           {block.options.map((label, index) => label === null ? null : (
             <Button key={`${block.id}:option:${index}`} label={label} onPress={handler(block, { index })} />
           ))}

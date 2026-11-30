@@ -412,6 +412,25 @@ const noFocusOfItsOwn = (button: { props: Record<string, unknown> }) => {
 /** A child of a found element as the tree describes it: its key among its props. */
 const keyOf = (child: unknown): string | undefined => (child as { props?: { key?: string } }).props?.key
 
+/** The keys a child of the tree holds, its own and those of every element inside it, in the order drawn. */
+const keysIn = (child: unknown): string[] => {
+  const node = child as { props?: { key?: unknown }; children?: unknown[] }
+  const own = typeof node.props?.key === 'string' ? [node.props.key] : []
+  return [...own, ...(node.children ?? []).flatMap(keysIn)]
+}
+
+/** A spacing prop as the tree carries it, in cells; a step name or anything else is no number at all. */
+const cells = (value: unknown): number => (value === undefined ? 0 : typeof value === 'number' ? value : Number.NaN)
+
+/** The space a row draws before its child at `index`: the row's own gap, and the margins that face each other. */
+const gapBefore = (row: { props: Record<string, unknown>; children: unknown[] }, index: number): number => {
+  const props = (child: unknown) => (child as { props?: Record<string, unknown> }).props ?? {}
+  const before = props(row.children[index - 1])
+  const own = props(row.children[index])
+  return cells(row.props['columnGap'] ?? row.props['gap']) + cells(before['marginRight'] ?? before['marginX'] ?? before['margin'])
+    + cells(own['marginLeft'] ?? own['marginX'] ?? own['margin'])
+}
+
 /** The Box a Button is drawn in, from the drawn tree: its row. */
 const rowOf = async (ui: { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown>; children: unknown[] }[]> }, key: string) =>
   (await ui.findAll({ type: 'Box' })).find(box => box.children.some(child => keyOf(child) === key))
@@ -436,11 +455,26 @@ test('the two rows: Approve and Reject, then at the question Approve, Cancel and
   // The first place is the same Approve, the second is Cancel where the first Reject stood, and the confirming Reject
   // stands third, where no button of the first row stood.
   expect(await buttonsOf(ui)).toEqual(QUESTION_ROW)
-  const question = await rowOf(ui, `${APR_1}:reject:confirm`)
+  const question = await rowOf(ui, `${APR_1}:reject:cancel`)
   expect(question?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
-  expect(question?.children.map(keyOf)).toEqual(QUESTION_ROW.map(([key]) => key))
+  expect(question?.children.flatMap(keysIn)).toEqual(QUESTION_ROW.map(([key]) => key))
   ;(await ui.findAll({ type: 'Button' })).forEach(noFocusOfItsOwn)
   expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('the confirming Reject stands a wider gap from Cancel than the row\'s own: three times the gap before Cancel or more', async ($, on) => {
+  const { world } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  const question = (await rowOf(ui, `${APR_1}:reject:cancel`))!
+  expect(question.children.map(keysIn)).toEqual([[`${APR_1}:approve`], [`${APR_1}:reject:cancel`], [`${APR_1}:reject:confirm`]])
+  // A Cancel drawn a little narrower than the first Reject, in some face, never brings the confirmation under that
+  // Reject's right edge.
+  expect(gapBefore(question, 1)).toBeGreaterThan(0)
+  expect(gapBefore(question, 2)).toBeGreaterThan(gapBefore(question, 1))
+  expect(gapBefore(question, 2)).toBeGreaterThanOrEqual(3 * gapBefore(question, 1))
   await ui.unmount()
 })
 
@@ -596,6 +630,55 @@ test('the moment is the session\'s: a press in one call\'s strip holds a decidin
   expect(world.approvals[APR_2]!['status']).toBe('approved')
   await one.unmount()
   await two.unmount()
+})
+
+/**
+ * The engine's test clock never goes back, so a clock set back an hour is the strip's moment written an hour later
+ * than the clock reads: every write of the presses carries that moment until the returned function stops it.
+ */
+function aheadOfTheClock(on: On, clock: { now: () => number }): () => void {
+  const ahead = clock.now() + 3_600_000
+  let writing = true
+  on('state.set', { plugin: 'jason', key: 'decidePresses' } as never, ((_: unknown, e: { value: { value: Mutable } }, next: (e: unknown) => unknown) =>
+    next(writing ? { ...e, value: { ...e.value, value: { ...e.value.value, pressed: ahead } } } : e)) as never)
+  return () => { writing = false }
+}
+
+test('S3: a strip of questions recovers by itself from a clock set back an hour: the first option press decides nothing, one a second later answers', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  const stop = aheadOfTheClock(on, clock)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.decisions[DEC_1]!), await marked(world.decisions[DEC_2]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${DEC_1}:option:0` })
+  expect(world.decisions[DEC_1]!['status']).toBe('answered')
+  stop()
+  // The clock now reads an hour earlier than the strip's moment, and no button of this strip is harmless.
+  await clock.advance(decideWaitMs)
+  await ui.press({ key: `${DEC_2}:option:0` })
+  expect(world.decisions[DEC_2]!['status']).toBe('pending')
+  expect(deciding(runs).map(r => r.argv[3])).toEqual([DEC_1])
+  await clock.advance(decideWaitMs)
+  await ui.press({ key: `${DEC_2}:option:0` })
+  expect(world.decisions[DEC_2]!['status']).toBe('answered')
+  await ui.unmount()
+})
+
+test('S3: Approve by a clock set back an hour decides nothing, and an Approve a second later approves', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  const stop = aheadOfTheClock(on, clock)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(world.approvals[APR_1]!['status']).toBe('approved')
+  stop()
+  await clock.advance(decideWaitMs)
+  await ui.press({ key: `${APR_2}:approve` })
+  expect(world.approvals[APR_2]!['status']).toBe('pending')
+  expect(deciding(runs).map(r => r.argv[3])).toEqual([APR_1])
+  await clock.advance(decideWaitMs)
+  await ui.press({ key: `${APR_2}:approve` })
+  expect(world.approvals[APR_2]!['status']).toBe('approved')
+  await ui.unmount()
 })
 
 test('a double click on the confirming Reject inside the wait after the question starts nothing, and the question stands', async ($, on) => {
