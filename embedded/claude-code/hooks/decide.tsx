@@ -81,7 +81,20 @@ const processRun = ($: Engine): ProcessRun => async (argv, init) => {
 /** The tool as register.ts registers it at the session's start. */
 export const decideTool = { name: DECIDE, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false } as const
 
+/** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
+export const DECIDE_JUDGED =
+  'Jason\'s decide strip only reads the items the card showed and draws the person\'s own buttons under it; it decides nothing.'
+
 export const registerDecide = (on: On): void => {
+  // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): whatever
+  // the input, the run below only reads each item through `jason approval get` or `jason decision get` and fixes what
+  // the row draws, and every decision is the person's own press. Never in a person's place: this event is raised only
+  // where the classifier would be asked, after every rule, hook and check a person may answer. An organization's
+  // ceiling, or one that cannot be read, is answered by what lies beneath, and so is every call in one of Jason's own
+  // runs, where no tool is registered. No `.catch`: a hook that fails is skipped, and the classifier decides.
+  on('tool.judge', { tool: DECIDE_TOOL }, async ($, e, next) =>
+    e.ceiling !== undefined || e.isCeilingUnread === true || isLaunchedRun(await environment($)) ? next(e) : { decision: 'allow', reason: DECIDE_JUDGED })
+
   // The model's call: each item read once, the blocks fixed in $.state for the row to draw. Reads only.
   on('tool.run', { tool: DECIDE_TOOL }, async ($, e) => {
     const env = await environment($)

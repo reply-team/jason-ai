@@ -120,8 +120,10 @@ in and the accounts' own state, so write none of either again; your words
 beside it are one sentence on what was made, the project and the campaign as drafts whose names are the person's to
 change, then exactly "Say what to change, or say go." Neither the card nor the strip signs in, connects or starts
 anything: a sign-in and an added account are the person's own presses on the strip, and their go is still their word,
-which the card's Go only puts into their composer for them to send. Where the tools are absent, or answer in text only,
-step 3 stands as written.
+which the card's Go only puts into their composer for them to send. Where your host refuses the `connect` call (Claude
+Code's auto mode may), say in one sentence that the buttons were not drawn and why, that nothing was signed in or
+connected, and that the person signs in and adds accounts in Jason Desktop; never call it again unasked, and never
+work around it. Where the tools are absent, or answer in text only, step 3 stands as written.
 
 ## 4. A sample only on request
 
