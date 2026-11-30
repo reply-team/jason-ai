@@ -3,9 +3,9 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonConnectCall } from '../types'
 import {
-  actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, morePending, NO_BUTTONS_HERE,
-  NO_CALL, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM, readFacts, sentences,
-  shownLine, stateLine, unlistedLines,
+  actsOf, actWords, answerSentence, HERE_LINE, isBusyAt, isThisMachine, linkedInNameProblem, mayPressAfter, morePending,
+  NO_BUTTONS_HERE, NO_CALL, noActs, NOT_HERE, openLimitMs, pendingHint, pendingShown, pendingWords, perform, PROGRAM,
+  readFacts, sentences, shownLine, stateLine, unlistedLines,
 } from './connect-core'
 import type { Act, Press, Tools } from './connect-core'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
@@ -25,7 +25,8 @@ export const CONNECT = 'connect'
 export const CONNECT_TOOL = 'mcp__jason__connect'
 
 const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-2' })
-const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, 0, { shape: 'connect-busy-2' })
+// The act under way and the end of the last one, since connect-busy-3; a mark of an earlier shape reads as none.
+const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, noActs, { shape: 'connect-busy-3' })
 const told = atom({ plugin: 'jason', key: 'connectTold' } as const, null, { shape: 'connect-told-1' })
 
 const DESCRIPTION = [
@@ -131,7 +132,8 @@ export const registerConnect = (on: On): void => {
       )
     }
     const facts = call.facts
-    const isBusy = isBusyAt(await read($, busy), Date.now())
+    // Every moment the strip keeps is the engine clock's, read the same way at the draw and at a press.
+    const isBusy = isBusyAt((await read($, busy)).began, await $.clock.now())
     const desktop = isDecidingSurface(e.surface)
     const drawsButtons = desktop && call.here
 
@@ -148,17 +150,28 @@ export const registerConnect = (on: On): void => {
       return onThisMachine($)
     }
 
+    // Whether a press now is past the wait that follows the strip's last act (connect-core.ts, mayPressAfter).
+    const pastTheWait = async (): Promise<boolean> => mayPressAfter((await read($, busy)).ended, await $.clock.now())
+
     // One act at a time, whichever row it came from (setup.ts:770-781, `#acting`): a second press meanwhile is
     // refused. The mark is the moment the act began, read as free past the longest act, so a press that never reached
-    // its end cannot hold the strip; whatever the act does, the strip is handed back.
+    // its end cannot hold the strip; whatever the act does, the strip is handed back. And for actWaitMs after an act
+    // ended, a press of any button starts nothing and leaves the row as it stands: the row drawn again may hold another
+    // button under the pointer, and the second click of a double click must not press it.
     const pressing = async (press: Press): Promise<void> => {
       let wasBusy = false
-      const now = Date.now()
-      await update($, busy, mark => { wasBusy = isBusyAt(mark, now); return wasBusy ? mark : now })
+      let waiting = false
+      const now = await $.clock.now()
+      await update($, busy, marks => {
+        wasBusy = isBusyAt(marks.began, now)
+        waiting = !wasBusy && !mayPressAfter(marks.ended, now)
+        return wasBusy || waiting ? marks : { ...marks, began: now }
+      })
       if (wasBusy) {
         await update($, member, held => (held === null ? held : { ...held, line: sentences.busy }))
         return
       }
+      if (waiting) return
       try {
         const { platform } = await $.session.info()
         await update($, member, held => (held === null ? held : { ...held, line: null }))
@@ -174,13 +187,17 @@ export const registerConnect = (on: On): void => {
           if (fresh) await $.prompt.submit({ text: done.tell })
         }
       } finally {
-        await update($, busy, () => 0)
+        // The act's end, by the same clock: every button of the strip waits actWaitMs from here.
+        const ended = await $.clock.now().catch(() => now)
+        await update($, busy, () => ({ began: 0, ended }))
       }
     }
 
     const handler = (act: Act) => async (press: UiPressArgument): Promise<void> => {
       if (!(await mayPress(press.surface))) return
       if (act === 'add-linkedin') {
+        // Opening the name field runs no act, but it is a press like the others: inside the wait it opens nothing.
+        if (!(await pastTheWait())) return
         await update($, member, now => (now === null ? now : { ...now, naming: true, line: null }))
         return
       }
@@ -188,7 +205,7 @@ export const registerConnect = (on: On): void => {
     }
 
     const named = async (value: string, input: { surface: string }): Promise<void> => {
-      if (!(await mayPress(input.surface))) return
+      if (!(await mayPress(input.surface)) || !(await pastTheWait())) return
       // The name is held to Desktop's rule before anything runs, and the field stays open to mend it.
       const problem = linkedInNameProblem(value)
       if (problem !== null) {

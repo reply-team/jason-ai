@@ -6,7 +6,7 @@
 // so the rules are tested apart from any surface. Desktop's parsers and sentences are copied so the strip says what
 // Jason Desktop's Reply card says; each block names the file of `desktop/src` or `ui/src/console` it was copied from.
 
-import type { JasonConnectChannel, JasonConnectFacts, JasonConnectPending } from '../types'
+import type { JasonConnectActs, JasonConnectChannel, JasonConnectFacts, JasonConnectPending } from '../types'
 import type { Launch } from './connect-launch'
 import type { RunResult } from './decide-core'
 
@@ -462,6 +462,29 @@ export function isThisMachine(info: { readonly platform?: string; readonly isHos
 
 /** Whether a busy mark, the moment an act began, still holds at `now`. */
 export const isBusyAt = (mark: number, now: number): boolean => mark > 0 && now - mark < busyLimitMs
+
+/**
+ * How long every button of the strip is held back after the strip's last act ended. A row drawn again after an act
+ * can put another button under the pointer (Add Outlook where Check again stood, say), and a second click the person
+ * aimed at the first must never press it: Add Gmail and Add Outlook make a connection link at the provider and open a
+ * browser. A press a second later costs the person nothing, Check again's included.
+ */
+export const actWaitMs = 1_000
+
+/**
+ * The strip's acts, whichever row they came from, in the engine clock's milliseconds: when the one under way began
+ * (the busy mark) and when the last one ended; 0 for none of either.
+ */
+export type Acts = JasonConnectActs
+
+export const noActs: Acts = { began: 0, ended: 0 }
+
+/**
+ * Whether a press at `now` is past the wait after the strip's last act, as `mayConfirmAt` is for Reject: no act has
+ * ended yet, or `actWaitMs` has passed since the last one did. A clock read as earlier than that end is inside the
+ * wait. A press inside it starts nothing and leaves the row as it stands.
+ */
+export const mayPressAfter = (ended: number, now: number): boolean => ended <= 0 || now - ended >= actWaitMs
 
 /** The last press's line as a row draws it: the "another act is going" line only while one is. */
 export const shownLine = (line: string | null, busy: boolean): string | null => (line === sentences.busy && !busy ? null : line)

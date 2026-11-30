@@ -101,7 +101,9 @@ the buttons:
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
   button is drawn while one runs. The busy mark is the moment the act began, read as free past the longest act, so a
-  press that never reached its end cannot hold the strip;
+  press that never reached its end cannot hold the strip. For a second after an act ended, by the engine's clock, a
+  press of any button, Check again's and Add LinkedIn's included, starts nothing and leaves the row as it stands: the
+  row drawn again may hold another button under the pointer, and a double click's second click must not press it;
 - a press reads again where it came from, inert, `installation.json` and the session's facts, and runs nothing where
   any of them no longer holds.
 

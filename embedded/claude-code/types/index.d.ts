@@ -106,6 +106,12 @@ export type JasonConnectCall = {
   /** The session ran on the computer in front of the person at the call, as far as its facts could say. */
   readonly here: boolean
 }
+
+/**
+ * The strip's acts on the provider's accounts, whichever row they came from, in the engine clock's milliseconds, 0 for
+ * none: when the one under way began (one at a time), and when the last one ended (every button waits a second after).
+ */
+export type JasonConnectActs = { readonly began: number; readonly ended: number }
 // --- end of Connect strip ---
 
 declare module 'claude-code' {
@@ -116,8 +122,8 @@ declare module 'claude-code' {
       decidePresses: Shaped<JasonPresses>
       /** One member per call of the connect strip, by the call's tool_use_id. */
       connectCalls: StateFamily<Shaped<JasonConnectCall | null>>
-      /** The moment an act on the provider's accounts began, 0 for none: one at a time, whichever row it came from. */
-      connectBusy: Shaped<number>
+      /** When the act under way began and when the last one ended: one at a time, and a second's wait after each. */
+      connectBusy: Shaped<JasonConnectActs>
       /** The last sentence a press told the model, so a Check again that finds the same says nothing. */
       connectTold: Shaped<string | null>
     }

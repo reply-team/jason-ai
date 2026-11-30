@@ -1,6 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actsOf, answerSentence, busyLimitMs, checkedSentence, isBusyAt, isOpenableLink, isThisMachine, linkedInNameProblem, parseAuth, perform, readFacts, sentences, shownLine, words } from './connect-core'
+import {
+  actsOf, actWaitMs, answerSentence, busyLimitMs, checkedSentence, isBusyAt, isOpenableLink, isThisMachine, linkedInNameProblem,
+  mayPressAfter, noActs, parseAuth, perform, readFacts, sentences, shownLine, words,
+} from './connect-core'
 import type { Facts, Tools } from './connect-core'
 import { npmScript, openerArgv } from './connect-launch'
 
@@ -96,6 +99,17 @@ test('G29: the busy mark is a moment, free past the longest act; the "another ac
   expect(shownLine(sentences.busy, true)).toBe(sentences.busy)
   expect(shownLine(sentences.busy, false)).toBeNull()
   expect(shownLine('Finish in your browser, then Check again.', false)).toBe('Finish in your browser, then Check again.')
+})
+
+test('a press within the wait after the strip\'s last act ended starts nothing; one after the wait may', () => {
+  expect(actWaitMs).toBe(1_000)
+  const ended = 10_000_000
+  // No act has ended yet: nothing to wait for.
+  expect(mayPressAfter(0, ended)).toBe(true)
+  // At the end's instant, just after, just before the wait has passed, and on a clock read as earlier: all inside.
+  for (const now of [ended, ended + 1, ended + actWaitMs - 1, ended - 60_000]) expect(mayPressAfter(ended, now)).toBe(false)
+  for (const now of [ended + actWaitMs, ended + 60_000]) expect(mayPressAfter(ended, now)).toBe(true)
+  expect(noActs).toEqual({ began: 0, ended: 0 })
 })
 
 test('E20: this machine is the one the session runs on, not hosted, not reached over SSH, on a platform with a browser to open', () => {
