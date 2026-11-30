@@ -34,6 +34,8 @@ type Setting = {
   surfaces?: readonly ('terminal' | 'desktop' | 'vscode' | 'mobile')[]
   /** Every read answers whole but says its stdout was cut. */
   truncated?: boolean
+  /** A deciding command of this verb waits until the promise settles, as a command that takes its time. */
+  hold?: { readonly verb: string; readonly until: Promise<void>; readonly reached: () => void }
 }
 
 const out = (stdout: unknown, exitCode = 0): ProcessRunResult => ({
@@ -79,11 +81,16 @@ function setUp(on: On, setting: Setting = {}) {
   // Whatever a press might tell the model: a row of the conversation, or a prompt.
   const session = mock.session(on)
   on('prompt.submit', (_, e, next) => { appended.push(e); return next(e) })
-  on('process.run', (_, e) => {
+  on('process.run', async (_, e) => {
     runs.push({ argv: [...e.argv], env: e.init?.env })
     cwds.push(e.init?.cwd)
     const [program, noun, verb, id = ''] = e.argv
     if (program !== EXE) return { value: out('', 127) }
+    const hold = setting.hold
+    if (hold !== undefined && hold.verb === verb) {
+      hold.reached()
+      await hold.until
+    }
     const found = noun === 'approval' ? world.approvals[id] : noun === 'decision' ? world.decisions[id] : noun === 'workitem' ? world.workItems[id] : undefined
     if (verb === 'get' && found && setting.truncated) return { value: { ...out(found), isStdoutTruncated: true } }
     if (verb === 'get') return { value: found ? out(found) : out({ error: { code: 'not_found', message: `'${id}' was not found.` } }, 1) }
@@ -541,6 +548,54 @@ test('a block settling above a question: a second click that lands on its option
   await ui.press({ key: `${DEC_1}:option:0` })
   expect(world.decisions[DEC_1]!['status']).toBe('answered')
   await ui.unmount()
+})
+
+test('a block that settles late holds the strip a second after it settled: an approval whose command takes two seconds', async ($, on) => {
+  let release = () => {}
+  const until = new Promise<void>(go => { release = go })
+  let reached = () => {}
+  const running = new Promise<void>(go => { reached = go })
+  const { world, runs, clock } = setUp(on, { hold: { verb: 'approve', until, reached } })
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  // The approval's command takes two seconds; the block is drawn again, settled, only when it ends.
+  const pressing = ui.press({ key: `${APR_1}:approve` })
+  await running
+  await clock.advance(2_000)
+  release()
+  await pressing
+  expect(world.approvals[APR_1]!['status']).toBe('approved')
+  // The rows under it moved as it settled: a click repeated on a slow screen lands on the next block's option.
+  await clock.advance(500)
+  await ui.press({ key: `${DEC_1}:option:0` })
+  expect(world.decisions[DEC_1]!['status']).toBe('pending')
+  expect(deciding(runs).map(r => r.argv[2])).toEqual(['approve'])
+  await clock.advance(500)
+  await ui.press({ key: `${DEC_1}:option:0` })
+  expect(world.decisions[DEC_1]!['status']).toBe('answered')
+  await ui.unmount()
+})
+
+test('the moment is the session\'s: a press in one call\'s strip holds a deciding press in another call\'s strip', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_2', items: [await marked(world.approvals[APR_2]!)] } as never)
+  const one = await $.ui.mount(row('desktop', 'toolu_1'))
+  const two = await $.ui.mount(row('desktop', 'toolu_2'))
+  const called = runs.length
+  // A first Reject in the first call's strip decides nothing, and it counts.
+  await one.press({ key: `${APR_1}:reject` })
+  await two.press({ key: `${APR_2}:approve` })
+  expect(world.approvals[APR_2]!['status']).toBe('pending')
+  await clock.advance(decideWaitMs - 1)
+  await two.press({ key: `${APR_2}:approve` })
+  expect(runs.slice(called)).toEqual([])
+  expect(world.approvals[APR_2]!['status']).toBe('pending')
+  await clock.advance(1)
+  await two.press({ key: `${APR_2}:approve` })
+  expect(world.approvals[APR_2]!['status']).toBe('approved')
+  await one.unmount()
+  await two.unmount()
 })
 
 test('a double click on the confirming Reject inside the wait after the question starts nothing, and the question stands', async ($, on) => {

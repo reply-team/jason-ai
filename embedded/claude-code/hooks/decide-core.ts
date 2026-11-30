@@ -491,25 +491,30 @@ export const CANCEL_LABEL = 'Cancel'
 
 /**
  * R1, by time: how long a deciding press (Approve, the confirming Reject, an option of a question) is held after the
- * last press of any button of the strip in the session, whichever block or call it came from. The second click of a
- * double click, a click repeated on a slow screen, or one that lands on a row that slid under the pointer comes well
- * inside it; a press meant a second later decides. The question is a press, so Reject's own wait is this same rule.
+ * strip's moment: the last press of any button of the strip in the session, whichever block or call it came from, or
+ * the end of the strip's last deciding command, whichever is later (a block is drawn again, and the rows under it
+ * move, only when its command ends). The second click of a double click, a click repeated on a slow screen, or one
+ * that lands on a row that slid under the pointer comes well inside it; a press meant a second later decides. The
+ * question is a press, so Reject's own wait is this same rule.
  */
 export const decideWaitMs = 1_000
 
 const isMoment = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
-/** The moment of the last press that counted, read by its shape: anything but a moment reads as no press yet. */
+/**
+ * The strip's moment, the later of the last press that counted and the last deciding command's end, read by its shape:
+ * anything but a moment reads as no press yet.
+ */
 export const lastPressOf = (presses: Presses): number => {
   const at: unknown = presses.pressed
   return isMoment(at) ? at : 0
 }
 
 /**
- * Whether a deciding press at `now` may start by R1: no press of the strip has counted yet, or `decideWaitMs` has
- * passed since the last one. The clock is strict: a clock read as earlier than that press is inside the wait, as what
- * the wait guards cannot be taken back; a press that decides nothing (a first Reject, Cancel) is never held and moves
- * the moment, so it recovers a clock set back. (The connect strip's wait lets such a press through: connect-core.ts.)
+ * Whether a deciding press at `now` may start by R1: the strip has no moment yet, or `decideWaitMs` has passed since
+ * it. The clock is strict: a clock read as earlier than the moment is inside the wait, as what the wait guards cannot
+ * be taken back; a press that decides nothing (a first Reject, Cancel) is never held and sets the moment to its own,
+ * so it recovers a clock set back. (The connect strip's wait lets such a press through: connect-core.ts.)
  */
 export const mayDecideAt = (last: number, now: number): boolean => last <= 0 || (now >= last && now - last >= decideWaitMs)
 
@@ -552,10 +557,19 @@ const mayStart = (presses: Presses, id: string, slot: string, step: Step): boole
 const claimed = (presses: Presses, id: string, slot: string): Presses =>
   ({ ...presses, busy: { ...presses.busy, [id]: true }, rejecting: without(presses.rejecting, slot) })
 
-/** The press ended: the item is let go, and the outcome kept unless the block already ended for it. */
-export function settledWith(presses: Presses, id: string, slot: string, outcome: Outcome): Presses {
+/**
+ * The press's command ended at `ended`: the item is let go, the outcome kept unless the block already ended for it, and
+ * the strip's moment is the later of the last press and this end. The block is drawn again only now, and the rows under
+ * it move, so R1 counts from here too: for a second after a block settles no deciding button of the strip acts.
+ */
+export function settledWith(presses: Presses, id: string, slot: string, outcome: Outcome, ended: number): Presses {
   const kept = isFinal(presses.settled[slot])
-  return { ...presses, busy: without(presses.busy, id), settled: kept ? presses.settled : { ...presses.settled, [slot]: outcome } }
+  return {
+    ...presses,
+    busy: without(presses.busy, id),
+    settled: kept ? presses.settled : { ...presses.settled, [slot]: outcome },
+    pressed: Math.max(lastPressOf(presses), ended),
+  }
 }
 
 /**
@@ -581,14 +595,28 @@ async function claim(change: Change, id: string, slot: string, step: Step, now: 
   return won
 }
 
-async function once(change: Change, id: string, slot: string, step: Step, now: number, press: () => Promise<Outcome>): Promise<Pressed> {
+/** The moment a command ended, by the engine's clock; the press's own moment where the clock cannot be read. */
+async function endOf(clock: () => Promise<number>, now: number): Promise<number> {
+  try {
+    const read: unknown = await clock()
+    return isMoment(read) ? read : now
+  } catch {
+    return now
+  }
+}
+
+async function once(
+  change: Change, id: string, slot: string, step: Step, now: number, clock: () => Promise<number>, press: () => Promise<Outcome>,
+): Promise<Pressed> {
   if (!(await claim(change, id, slot, step, now))) return { kind: 'busy' }
   let outcome: Outcome = { kind: 'held', note: 'The press did not finish, so nothing is known to be decided.' }
   try {
     outcome = await press()
     return outcome
   } finally {
-    await change(presses => settledWith(presses, id, slot, outcome))
+    // The command's end, written in the same update that settles the block.
+    const ended = await endOf(clock, now)
+    await change(presses => settledWith(presses, id, slot, outcome, ended))
   }
 }
 
@@ -609,14 +637,15 @@ async function after(decided: Said, reread: () => Promise<Said>): Promise<Outcom
 }
 
 /**
- * A press of one block: the block as fixed at the call, the call it belongs to, the account it decides as, and the
- * moment it was pressed, in the engine clock's milliseconds.
+ * A press of one block: the block as fixed at the call, the call it belongs to, the account it decides as, the moment
+ * it was pressed, in the engine clock's milliseconds, and the clock its command's end is read by.
  */
 export type Press = {
   readonly call: string
   readonly block: Extract<Block, { kind: 'open' }>
   readonly account: string
   readonly at: number
+  readonly clock: () => Promise<number>
 }
 
 /**
@@ -625,9 +654,9 @@ export type Press = {
  * was fixed from. One press per item at a time, none once the block ended for it, none inside R1's wait after the last
  * press of the strip (`decideWaitMs`), and a Reject only from a block that stands at Desktop's question (`askedToReject`).
  */
-export function pressApproval(run: Run, change: Change, { call, block, account, at }: Press, verdict: 'approve' | 'reject'): Promise<Pressed> {
+export function pressApproval(run: Run, change: Change, { call, block, account, at, clock }: Press, verdict: 'approve' | 'reject'): Promise<Pressed> {
   const id = held(approvalId, block.id)
-  return once(change, id, slotOf(call, id), verdict, at, async () => {
+  return once(change, id, slotOf(call, id), verdict, at, clock, async () => {
     const fresh = await readApproval(run, id)
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
@@ -651,9 +680,9 @@ export function pressApproval(run: Run, change: Change, { call, block, account, 
  * One press of an option: the question is read again, and the answer runs only when it still waits, still has the
  * card's mark, holds what the block was fixed from, and the option at `index` is the one the button showed.
  */
-export function pressDecision(run: Run, change: Change, { call, block, account, at }: Press, index: number): Promise<Pressed> {
+export function pressDecision(run: Run, change: Change, { call, block, account, at, clock }: Press, index: number): Promise<Pressed> {
   const id = held(decisionId, block.id)
-  return once(change, id, slotOf(call, id), 'answer', at, async () => {
+  return once(change, id, slotOf(call, id), 'answer', at, clock, async () => {
     const fresh = await readDecision(run, id)
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }

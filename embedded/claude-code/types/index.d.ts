@@ -38,8 +38,9 @@ export type JasonOutcome =
 
 /**
  * The presses of the session: items with a command in flight, each block's last outcome by its slot, the blocks that
- * stand at Desktop's question before a Reject, by slot, and the moment of the last press of any button of the strip
- * that counted, in the engine clock's milliseconds, 0 for none (for a second after it no deciding press acts).
+ * stand at Desktop's question before a Reject, by slot, and the strip's moment: the later of the last press of any
+ * button of the strip that counted and the end of its last deciding command, in the engine clock's milliseconds, 0 for
+ * none (for a second after it no deciding press acts).
  */
 export type JasonPresses = {
   readonly busy: { readonly [id: string]: true }

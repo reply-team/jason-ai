@@ -51,8 +51,9 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   (`jason approval approve`, `jason approval reject`, `jason decision answer`). Reject asks a second time first, since a
   rejection ends the work and cannot be taken back. At the question the row is Approve, Cancel, Reject, and only the
   Reject at its end confirms (Approve there, as Cancel, only takes the question away). For a second after any press of
-  the strip, no deciding button acts. The buttons are drawn in the desktop app only: elsewhere the strip says in a line
-  that nothing is decided under the card, and you decide in Jason Desktop or by telling the agent.
+  the strip, and after a block of it settles, no deciding button acts. The buttons are drawn in the desktop app only:
+  elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason Desktop or by
+  telling the agent.
 - **connect**, right under the Start card: whether Reply is signed in and the state of its accounts, read from the Reply
   CLI on the computer the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name
   first) and Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session

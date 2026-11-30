@@ -21,8 +21,8 @@ export const DECIDE_TOOL = 'mcp__jason__decide'
 
 // A call stored by an earlier shape of the strip (one with no data directory, say) reads as no call: no button.
 const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-2' })
-// Since decide-presses-4 the presses hold the moment of the strip's last press, and the question is a plain flag; a
-// value of an earlier shape reads as none.
+// Since decide-presses-4 the presses hold the strip's moment, one for the session (its last press, or its last deciding
+// command's end, whichever is later), and the question is a plain flag; a value of an earlier shape reads as none.
 const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-4' })
 
 const DESCRIPTION = [
@@ -130,8 +130,9 @@ export const registerDecide = (on: On): void => {
       async (press: UiPressArgument): Promise<void> => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
         const slot = slotOf(e.requestId, block.id)
-        // Every press's moment, by the engine's clock: R1 holds a deciding press for decideWaitMs after the last press
-        // of the strip (decide-core.ts, mayDecideAt). A press with no moment decides nothing.
+        // Every press's moment, by the engine's clock: R1 holds a deciding press for decideWaitMs after the strip's
+        // moment, the last press or the last deciding command's end (decide-core.ts, mayDecideAt). A press with no
+        // moment decides nothing.
         const at = await $.clock.now().catch(() => null)
         // Cancel, and Approve at the question, run nothing and are never held: the question goes, and Approve and
         // Reject come back. Even with no moment to count, the question still goes.
@@ -146,7 +147,9 @@ export const registerDecide = (on: On): void => {
           return
         }
         const run = runnerFor({ ok: true, ...call.installation }, processRun($))
-        const one = { call: e.requestId, block, account: call.account, at }
+        // The command's end is read by the same clock and moves the strip's moment: the block is drawn again, and the
+        // rows under it move, only when it ends (decide-core.ts, settledWith).
+        const one = { call: e.requestId, block, account: call.account, at, clock: () => $.clock.now() }
         if (act === 'approve' || act === 'reject') await pressApproval(run, change, one, act)
         else await pressDecision(run, change, one, act.index)
       }

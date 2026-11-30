@@ -50,9 +50,10 @@ A press runs in the button's handler, as the person, with no model in between:
   wrap, is Approve, Cancel, Reject, none with a focus of its own: Approve is the first row's button, and there only takes
   the question away, as Cancel does; Cancel stands where the first Reject stood; only the Reject at its end confirms. In
   one block a place never changes its meaning to a different decision;
-- for a second after any press of the strip, by the engine's clock, whichever block or call it came from, no deciding
-  press (Approve, the confirming Reject, an option) acts: it does nothing and moves nothing. The first Reject, Cancel
-  and Approve at the question decide nothing, are never held, and count as presses;
+- for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
+  second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
+  after an act ended), no deciding press (Approve, the confirming Reject, an option) acts: it does nothing and moves
+  nothing. The first Reject, Cancel and Approve at the question decide nothing, are never held, and count as presses;
 - it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
 - it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
   otherwise it decides nothing and says the item changed;

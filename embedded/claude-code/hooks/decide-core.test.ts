@@ -133,7 +133,9 @@ async function opened(w: World, id: string): Promise<Open> {
  */
 let moment = 1_000_000
 const later = (): number => (moment += decideWaitMs)
-const pressOf = (block: Open, call = 'toolu_1', at = later()) => ({ call, block, account: 'ada', at })
+/** A press at `at`; its command's end is read from `clock`, by default the press's own moment (a command that takes no time). */
+const pressOf = (block: Open, call = 'toolu_1', at = later(), clock: () => Promise<number> = async () => at) =>
+  ({ call, block, account: 'ada', at, clock })
 
 function presses(): { change: Change; now: () => Presses } {
   let held: Presses = noPresses
@@ -432,8 +434,54 @@ test('the first Reject and Cancel decide nothing, are never held, and count as p
   // A first Reject on a block not free asks nothing, but it was pressed.
   const busy = { ...noPresses, busy: { [APR_1]: true as const } }
   expect(askedToReject(busy, APR_1, slot, at)).toEqual({ ...busy, pressed: at })
-  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' })
+  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' }, at - 5)
   expect(askedToReject(ended, APR_1, slot, at)).toEqual({ ...ended, pressed: at })
+})
+
+test('R1 counts from the end of the last deciding command too: for a second after a block settles, nothing decides', async () => {
+  const w = world()
+  const one = await opened(w, APR_1)
+  const three = await opened(w, DEC_1)
+  const p = presses()
+  const written: Presses[] = []
+  const change: Change = async fn => {
+    const next = await p.change(fn)
+    written.push(next)
+    return next
+  }
+  const at = 15_000_000
+  // The approval's command takes two seconds: the engine's clock reads its end then.
+  let clock = at
+  w.before = () => { clock = at + 2_000 }
+  const { run, runs } = fakeJason(w)
+  expect((await pressApproval(run, change, pressOf(one, 'toolu_1', at, async () => clock), 'approve')).kind).toBe('decided')
+  // The end's moment is written in the same update that settled the block: no value ever holds the one without the other.
+  const settling = written.filter(state => state.settled[slotOf('toolu_1', APR_1)] !== undefined)
+  expect(settling.map(state => state.pressed)).toEqual([at + 2_000])
+  expect(p.now().pressed).toBe(at + 2_000)
+  // Half a second after the block settled the press's own wait is long over, and the next block's option still waits.
+  expect(await pressDecision(run, p.change, pressOf(three, 'toolu_2', at + 2_500), 0)).toEqual({ kind: 'busy' })
+  expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1])
+  expect((await pressDecision(run, p.change, pressOf(three, 'toolu_2', at + 3_000), 0)).kind).toBe('decided')
+  expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1, DEC_1])
+})
+
+test('the end is the later of the two moments, and where the clock cannot be read the press stands in for it', async () => {
+  const slot = slotOf('toolu_1', APR_1)
+  const settled = { kind: 'decided', status: 'approved', line: 'Approved by ada' } as const
+  expect(settledWith({ ...noPresses, pressed: 20 }, APR_1, slot, settled, 50).pressed).toBe(50)
+  expect(settledWith({ ...noPresses, pressed: 90 }, APR_1, slot, settled, 50).pressed).toBe(90)
+  for (const clock of [async () => { throw new Error('no clock') }, async () => Number.NaN, async () => -5]) {
+    const w = world()
+    const block = await opened(w, APR_1)
+    const p = presses()
+    // While the command runs, a Cancel in another call's strip, by a clock read five seconds earlier, sets the moment
+    // back, as a press that decides nothing does. The end cannot be read, and the press's own moment stands in for it.
+    w.before = () => void p.change(state => rejectCancelled(state, slotOf('toolu_2', APR_2), 16_995_000))
+    const { run } = fakeJason(w)
+    expect((await pressApproval(run, p.change, pressOf(block, 'toolu_1', 17_000_000, clock), 'approve')).kind).toBe('decided')
+    expect(p.now().pressed).toBe(17_000_000)
+  }
 })
 
 test('the confirming Reject waits a second after the question by the same rule, the question being a press', async () => {
@@ -742,10 +790,10 @@ test('a deciding command that does not finish is read again and decided by what 
 
 test('a recorded decision is never overwritten by a later outcome', () => {
   const slot = slotOf('toolu_1', APR_1)
-  const decided = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' })
-  const later = settledWith(decided, APR_1, slot, { kind: 'held', note: 'Refused: no. (approval_not_pending) It still waits.' })
+  const decided = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' }, 1)
+  const later = settledWith(decided, APR_1, slot, { kind: 'held', note: 'Refused: no. (approval_not_pending) It still waits.' }, 2)
   expect(later.settled[slot]).toEqual({ kind: 'decided', status: 'approved', line: 'Approved by ada' })
-  const changed = settledWith(decided, APR_1, slot, { kind: 'changed', note: CHANGED_SENTENCE })
+  const changed = settledWith(decided, APR_1, slot, { kind: 'changed', note: CHANGED_SENTENCE }, 3)
   expect(changed.settled[slot]).toEqual({ kind: 'decided', status: 'approved', line: 'Approved by ada' })
 })
 
