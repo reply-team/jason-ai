@@ -124,9 +124,9 @@ $extractedSoft = $false
 # the process holding a file of the application's folder (SilentUpdateLegs, leg 5) and the second reader of the update's
 # request file (UpdateApply). A step ended by its timeout never runs a leg's finally, so these outlive it: a feed server
 # keeps its port and the next one cannot bind it; a holder keeps the folder and the reset's uninstall cannot take it. Each
-# helper is recorded when it is started, by its process id and its command line (Register-Scratch); a clean begin takes
-# them all before it reads the machine (Take-Scratch). The signals the holder and the reader wait for are named here once,
-# so a clean begin gives the same ones.
+# helper is recorded when it is started, by its process id, its start and its command line (Register-Scratch); a clean
+# begin takes them all before it reads the machine (Take-Scratch). The signals the holder and the reader wait for are named
+# here once, so a clean begin gives the same ones.
 $scratchTemp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $temporary }
 $scratchOwnOut = Join-Path $scratchTemp 'own-quick-start-out'
 $scratchPlaces = @($scratchOwnOut)
@@ -224,14 +224,22 @@ function Get-EveryProcess([switch] $OrSay) {
 }
 
 # Every process of the table started under one, at any depth, each once: Windows gives a freed id to a later process, so a
-# table can show a process under its own descendant, and a walk that took one twice would go round it for ever.
-function Get-StartedBy([object[]] $all, [int] $id) {
+# table can show a process under its own descendant, and a walk that took one twice would go round it for ever. Windows
+# also keeps a dead parent's id on its children, so a process is under another only where it was created at or after that
+# one: a process started long before by an earlier holder of the id is never taken for a child. The first one's start is
+# its row's, else $since; where neither is known, nothing is taken under it.
+function Get-StartedBy([object[]] $all, [int] $id, $since = $null) {
     $ids = [System.Collections.Generic.List[int]]::new()
     $ids.Add($id)
+    $created = @{}
+    $root = @($all | Where-Object { [int] $_.ProcessId -eq $id } | Select-Object -First 1)
+    $created[$id] = if ($root.Count -gt 0) { $root[0].CreationDate } elseif ($since) { $since } else { [datetime]::MaxValue }
     for ($at = 0; $at -lt $ids.Count; $at++) {
-        foreach ($child in @($all | Where-Object { $_.ParentProcessId -eq $ids[$at] })) {
+        $parent = $created[$ids[$at]]
+        foreach ($child in @($all | Where-Object { $_.ParentProcessId -eq $ids[$at] -and $_.CreationDate -ge $parent })) {
             if ($ids.Contains([int] $child.ProcessId)) { continue }
             $ids.Add([int] $child.ProcessId)
+            $created[[int] $child.ProcessId] = $child.CreationDate
             $child
         }
     }
@@ -242,7 +250,7 @@ function Get-StartedBy([object[]] $all, [int] $id) {
 function Write-ProcessTree([System.Diagnostics.Process] $process) {
     $all = @(Get-EveryProcess -OrSay)
     Write-Host "  the setup, process $($process.Id), ended: $($process.HasExited); the processes it started:"
-    foreach ($child in @(Get-StartedBy $all $process.Id)) {
+    foreach ($child in @(Get-StartedBy $all $process.Id $(try { $process.StartTime } catch { $null }))) {
         Write-Host "    $($child.ProcessId), started by $($child.ParentProcessId): $("$($child.CommandLine)".Substring(0, [Math]::Min(200, "$($child.CommandLine)".Length)))"
     }
     Write-Host '  every process of the application folder and of jason:'
@@ -342,6 +350,7 @@ function Get-VisibleWindows([int[]] $ids) {
 function Watch-Setup([string] $file, [string[]] $arguments, [int] $seconds, [scriptblock] $whileRunning = $null) {
     $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
     $null = $process.Handle
+    $since = try { $process.StartTime } catch { $null }
     Write-Host "  the setup started, process $($process.Id)"
     $started = Get-Date
     $seen = [System.Collections.Generic.List[string]]::new()
@@ -349,7 +358,7 @@ function Watch-Setup([string] $file, [string[]] $arguments, [int] $seconds, [scr
     while (-not $process.HasExited -and ((Get-Date) - $started).TotalSeconds -lt $seconds) {
         try {
             $all = @(Get-EveryProcess)
-            $ids = @($process.Id) + @(Get-StartedBy $all $process.Id | ForEach-Object { [int] $_.ProcessId })
+            $ids = @($process.Id) + @(Get-StartedBy $all $process.Id $since | ForEach-Object { [int] $_.ProcessId })
             foreach ($window in (Get-VisibleWindows $ids)) { if (-not $seen.Contains($window)) { $seen.Add($window); Write-Host "  a window of the setup at $([int]((Get-Date) - $started).TotalSeconds) s: $window" } }
         } catch [TimeoutException] {
             $overran.Add($_.Exception.Message)
@@ -377,7 +386,7 @@ function Wait-Started([System.Diagnostics.Process] $process, [string] $what, [in
     if (-not $process.WaitForExit($seconds * 1000)) {
         $all = @(Get-EveryProcess -OrSay)
         Write-Host "$file $($arguments -join ' ') (process $($process.Id)) had not ended after $seconds seconds; the processes it started:"
-        foreach ($child in @(Get-StartedBy $all $process.Id)) {
+        foreach ($child in @(Get-StartedBy $all $process.Id $(try { $process.StartTime } catch { $null }))) {
             Write-Host "  $($child.ProcessId), started by $($child.ParentProcessId): $($child.CommandLine)"
         }
         Write-Host 'every process of the application folder and of jason:'
@@ -606,7 +615,8 @@ function Read-Version([string] $jason) {
 }
 
 # The application's window started as a person starts it, its processes once it shows, given up to a minute for the
-# runtime its start brings up to answer; the window's process ids.
+# runtime its start brings up to answer; the window's processes, each by its id and its start time (ProcessId,
+# CreationDate), since Windows gives a freed id to a later process: one is still there only where Test-SameProcess says so.
 function Open-Window([int] $RuntimeSeconds = 60) {
     Start-Process -FilePath (Join-Path $app 'Jason.exe') | Out-Null
     Wait-Until { @(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' }).Count -gt 0 } 60 'the window starting'
@@ -614,7 +624,7 @@ function Open-Window([int] $RuntimeSeconds = 60) {
     $until = (Get-Date).AddSeconds($RuntimeSeconds)
     while ((Get-Date) -lt $until -and (Invoke-Program $carried @('runtime', 'status')).Exit -ne 0) { Start-Sleep -Seconds 2 }
     Start-Sleep -Seconds 3
-    return @(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' } | ForEach-Object { $_.ProcessId })
+    return @(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' } | ForEach-Object { [pscustomobject]@{ ProcessId = [int] $_.ProcessId; CreationDate = $_.CreationDate } })
 }
 
 function Test-Runtime { if ((Invoke-Program $carried @('runtime', 'status')).Exit -eq 0) { 'yes' } else { 'no' } }
@@ -720,19 +730,19 @@ function Get-JasonUninstallEntries {
 # proof's own, never one the product promises; a row runs it with a shorter one - and its exit code is said. One still
 # running at the bound fails the step by its own sentence. $since says what the wait follows. $under keeps the scan to the
 # programs under one folder: the proof never gives it, and the row that runs this helper gives its own folder, so that it
-# never waits on a program of the machine it runs on. The runs are kept as a list with a set of the ids seen: an ordered
-# dictionary indexed by an integer takes it for a position, not a key.
+# never waits on a program of the machine it runs on. The runs are kept as a list with a set of the runs seen, each by its
+# id and its start time, since Windows gives a freed id to a later process: a run watched that has ended never hides a new
+# one under its id. A list and a set: an ordered dictionary indexed by an integer takes it for a position, not a key.
 function Wait-UninstallerEnded([object[]] $watched, [string] $since = 'the application folder went', [int] $seconds = 150, [string] $under = '') {
     $runs = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
-    $seen = [System.Collections.Generic.HashSet[int]]::new()
-    foreach ($process in @($watched | Where-Object { $_ })) { if ($seen.Add([int] $process.Id)) { $runs.Add($process) } }
+    $seen = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($process in @($watched | Where-Object { $_ })) { if ($seen.Add("$($process.Id)@$(try { $process.StartTime.Ticks } catch { '?' })")) { $runs.Add($process) } }
     foreach ($running in @(Get-EveryProcess | Where-Object { $_.Name -like 'Uninstall Jason*.exe' -or "$($_.ExecutablePath)" -match '\\~nsu[^\\]*\.tmp\\[^\\]+\.exe$' } | Where-Object { -not $under -or "$($_.ExecutablePath)".StartsWith($under.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) })) {
         $id = [int] $running.ProcessId
-        if ($seen.Contains($id)) { continue }
         # The handle, taken now, keeps the exit code readable; a run that ended in between leaves nothing to wait for.
         $process = Get-Process -Id $id -ErrorAction SilentlyContinue
         if (-not $process) { continue }
-        try { $null = $process.Handle; $null = $seen.Add($id); $runs.Add($process) } catch { Say "the uninstaller run $id ended before its handle could be taken: $($running.CommandLine)" }
+        try { $null = $process.Handle; if ($seen.Add("$id@$($process.StartTime.Ticks)")) { $runs.Add($process) } } catch { Say "the uninstaller run $id ended before its handle could be taken: $($running.CommandLine)" }
     }
     if ($runs.Count -eq 0) { Say "no uninstaller runs once $since"; return }
     $from = Get-Date
@@ -932,33 +942,38 @@ function Skip-Leg([string] $why) {
 }
 
 # A helper process this script started and leaves running while a leg works, recorded for a clean begin to take if the leg
-# leaves it: one JSON line in -Out\scratch-pids.txt with its id, its command line as Windows reports it now, and what it is;
-# its id said when it is started.
+# leaves it: one JSON line in -Out\scratch-pids.txt with its id, its start time (CreationDate, as UTC ticks) and its command
+# line as Windows reports them now, and what it is; its id said when it is started.
 function Register-Scratch([string] $what, [System.Diagnostics.Process] $process) {
-    $started = "$((Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($process.Id)" -OperationTimeoutSec 30).CommandLine)"
-    Add-Content -LiteralPath $scratchRecords -Value (ConvertTo-Json -Compress -InputObject ([ordered]@{ pid = $process.Id; command_line = $started; what = $what }))
+    $row = @(Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($process.Id)" -OperationTimeoutSec 30)
+    $started = if ($row.Count -gt 0) { "$($row[0].CommandLine)" } else { '' }
+    $created = if ($row.Count -gt 0 -and $row[0].CreationDate) { $row[0].CreationDate.ToUniversalTime().Ticks } else { 0 }
+    Add-Content -LiteralPath $scratchRecords -Value (ConvertTo-Json -Compress -InputObject ([ordered]@{ pid = $process.Id; created = $created; command_line = $started; what = $what }))
     Say "started $what as process $($process.Id), recorded for a clean begin to stop if a leg leaves it running"
 }
 
-# The recorded helpers still running: a process under a recorded id whose command line is still the one recorded. Windows
-# gives a freed id to a later process, so one under the same id with another command line is never a helper; one recorded
-# with no command line is never matched.
+# The recorded helpers still running: a process under a recorded id that started at the moment recorded and whose command
+# line is still the one recorded. Windows gives a freed id to a later process, so one under the same id that started at
+# another moment, or with another command line, is never a helper; one recorded with no command line or no start is never
+# matched.
 function Get-RunningScratch {
     @(if (Test-Path -LiteralPath $scratchRecords) {
         foreach ($row in @(Get-Content -LiteralPath $scratchRecords | Where-Object { $_ })) {
             $record = $row | ConvertFrom-Json
             if (-not $record.command_line) { continue }
+            if (-not $record.created) { continue }
             $now = @(Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $([int]$record.pid)" -OperationTimeoutSec 30)
-            if ($now.Count -gt 0 -and "$($now[0].CommandLine)" -ceq $record.command_line) { $record }
+            if ($now.Count -gt 0 -and $now[0].CreationDate -and $now[0].CreationDate.ToUniversalTime().Ticks -eq [long] $record.created -and "$($now[0].CommandLine)" -ceq $record.command_line) { $record }
         }
     })
 }
 
 # An earlier leg's scratch taken before a clean leg reads the machine, as test-installation-macos.sh's take_scratch takes
 # its own: the holder and the reader signalled first, so they let go by themselves; a recorded helper still running then
-# stopped by its id alone, and only while its command line is still the one recorded; the person's own quick-start put
-# back where it is out of its place, a stand-in in its place removed first; then the places removed. On a GitHub-hosted
-# runner alone, as the reset; each act said and logged in -Out\resets.txt, never a proof. $false where the leg is not run.
+# stopped by its id alone, and only while its start and its command line are still the ones recorded; the person's own
+# quick-start put back where it is out of its place, a stand-in in its place removed first; then the places removed. On a
+# GitHub-hosted runner alone, as the reset; each act said and logged in -Out\resets.txt, never a proof. $false where the
+# leg is not run.
 function Take-Scratch([string] $leg) {
     $places = @($scratchPlaces | Where-Object { Test-Path -LiteralPath $_ })
     $running = @(Get-RunningScratch)
@@ -978,7 +993,7 @@ function Take-Scratch([string] $leg) {
         }
         foreach ($record in $stopped) {
             Stop-Process -Id ([int]$record.pid) -Force -ErrorAction SilentlyContinue
-            Write-Taken "stopped the process $($record.pid) ($($record.what)) by its id, recorded when it was started and still running the command line recorded: $($record.command_line)"
+            Write-Taken "stopped the process $($record.pid) ($($record.what)) by its id, recorded when it was started and still the process of the start and the command line recorded: $($record.command_line)"
         }
         $until = [DateTime]::UtcNow.AddSeconds(15)
         while ([DateTime]::UtcNow -lt $until -and @(Get-RunningScratch).Count -gt 0) { Start-Sleep -Milliseconds 500 }
@@ -1417,6 +1432,7 @@ switch ($Step) {
                     foreach ($jason in @($carried, (Join-Path $commandLine 'jason.exe'))) {
                         if (Test-Path -LiteralPath $jason) {
                             $removed = Invoke-Program $jason @('uninstall', '--purge-data', '--yes') @{} 300
+                            $removedBy = Get-Date
                             $said = "  $jason uninstall --purge-data --yes ended $($removed.Exit): $(($removed.Said -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' / ')"
                             Write-Host $said
                             Add-Content -LiteralPath $resets -Value $said
@@ -1435,7 +1451,9 @@ switch ($Step) {
                             $deadline = [DateTime]::UtcNow.AddSeconds(300)
                             if ($waiters.Count -gt 0) {
                                 foreach ($waiter in $waiters) {
-                                    $process = Get-Process -Id $waiter -ErrorAction SilentlyContinue
+                                    # The report names an id alone. The verb started its waiter before it ended, so a process
+                                    # under that id started after the verb had ended is another one, given the freed id.
+                                    $process = Get-Process -Id $waiter -ErrorAction SilentlyContinue | Where-Object { try { $_.StartTime -le $removedBy } catch { $false } }
                                     $left = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
                                     $ended = (-not $process) -or $process.WaitForExit($left)
                                     Add-Content -LiteralPath $resets -Value "  the waiter $waiter the removal named $(if ($ended) { 'has ended' } else { 'had not ended within 300 s' })"
@@ -1773,35 +1791,37 @@ switch ($Step) {
         # 150 s, twice a second: every run of the uninstaller, silent or not, with its exit and its visible windows, and the
         # waiter's Windows PowerShell. The window was closed before the verb, so a run without /S, which asks the person,
         # has no cause here: one fails the leg by name, quoting its window.
+        # Each run is known by its id and its start time, since Windows gives a freed id to a later process: a run that ended
+        # never lends its record to a new one under its id.
         $runs = @{}
         $asked = $null
         $started = Get-Date
         while (((Get-Date) - $started).TotalSeconds -lt 150 -and (Test-Path -LiteralPath $app)) {
             foreach ($run in @(Get-EveryProcess | Where-Object { $_.Name -ceq 'Uninstall Jason.exe' })) {
                 $id = [int] $run.ProcessId
-                if (-not $runs.ContainsKey($id)) {
+                $key = "$id@$(if ($run.CreationDate) { $run.CreationDate.ToUniversalTime().Ticks } else { '?' })"
+                if (-not $runs.ContainsKey($key)) {
                     $handle = Get-Process -Id $id -ErrorAction SilentlyContinue
                     if ($handle) { $null = $handle.Handle }
                     $silent = "$($run.CommandLine)" -match '(^|\s)/S(\s|$)'
-                    $runs[$id] = @{ Id = $id; Process = $handle; Silent = $silent; Line = "$($run.CommandLine)"; Windows = [System.Collections.Generic.List[string]]::new() }
+                    $runs[$key] = @{ Id = $id; ProcessId = $id; CreationDate = $run.CreationDate; Process = $handle; Silent = $silent; Line = "$($run.CommandLine)"; Windows = [System.Collections.Generic.List[string]]::new() }
                     Write-Host "  at $([int]((Get-Date) - $started).TotalSeconds) s an uninstaller run, process $id, $(if ($silent) { 'with /S' } else { 'WITHOUT /S' }): $($run.CommandLine)"
                 }
-                foreach ($window in (Get-VisibleWindows @($id))) { if (-not $runs[$id].Windows.Contains($window)) { $runs[$id].Windows.Add($window); Write-Host "    its visible window: $window" } }
-                if (-not $runs[$id].Silent -and $runs[$id].Windows.Count -gt 0 -and -not $asked) { $asked = $runs[$id] }
+                foreach ($window in (Get-VisibleWindows @($id))) { if (-not $runs[$key].Windows.Contains($window)) { $runs[$key].Windows.Add($window); Write-Host "    its visible window: $window" } }
+                if (-not $runs[$key].Silent -and $runs[$key].Windows.Count -gt 0 -and -not $asked) { $asked = $runs[$key] }
             }
             if ($asked) { break }
             Start-Sleep -Milliseconds 500
         }
-        foreach ($id in $runs.Keys) {
-            $run = $runs[$id]
-            Say "an uninstaller run after jason uninstall, process $id, $(if ($run.Silent) { 'with /S' } else { 'without /S' }): visible windows: $(if ($run.Windows.Count) { $run.Windows -join '; ' } else { 'none' })"
+        foreach ($run in $runs.Values) {
+            Say "an uninstaller run after jason uninstall, process $($run.Id), $(if ($run.Silent) { 'with /S' } else { 'without /S' }): visible windows: $(if ($run.Windows.Count) { $run.Windows -join '; ' } else { 'none' })"
         }
         if ($asked) {
             Write-JasonProcesses
             $text = @(Read-WindowWords $asked.Id)
             Fail-Held "the waiter ran the uninstaller WITHOUT /S with the window closed, and it showed: $($asked.Windows -join '; '); its text: $($text -join ' / ')"
             Stop-Process -Id $asked.Id -Force -ErrorAction SilentlyContinue
-            Wait-Until { -not (Get-Process -Id $asked.Id -ErrorAction SilentlyContinue) } 30 'the asking uninstaller ending'
+            Wait-Until { -not (Test-SameProcess $asked) } 30 'the asking uninstaller ending'
             Say 'that run was ended unanswered; the application stays installed, and Installed apps takes it off in the next leg'
         } elseif (Test-Path -LiteralPath $app) {
             Write-JasonProcesses
@@ -1862,8 +1882,10 @@ switch ($Step) {
         $new = Wait-Started $installer "this build's setup --updated --force-run, as $previousVersion's updater starts it"
         if ($new -ne 0) { Fail "this build's setup run as $previousVersion's updater runs it exited with $new" }
         if ((Read-Version $carried) -ne $Version) { Fail "after the update the application is $(Read-Version $carried), not $Version" }
-        $stillOpen = @($opened | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
-        if ($stillOpen.Count -ne 0) { Fail "the previous window's processes $($stillOpen -join ', ') outlived the update's installer" }
+        # By id and start time: --force-run has started this build's application by now, and Windows can give it an id the
+        # previous window's processes held.
+        $stillOpen = @($opened | Where-Object { Test-SameProcess $_ })
+        if ($stillOpen.Count -ne 0) { Fail "the previous window's processes $(($stillOpen | ForEach-Object { $_.ProcessId }) -join ', ') outlived the update's installer" }
         Say "this build's setup, started as $previousVersion's updater starts it (runtime stopped, --updated --force-run, the window quitting), put $Version in place"
 
         # Its own machine set-up ran: the Path names the bundle folder and a new shell finds this version.
@@ -1905,7 +1927,8 @@ switch ($Step) {
             $how = 'its main window closed'
             if (@(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' }).Count -gt 0) {
                 $how = if ($closed) { 'its main window closed, and then its processes ended, the close not having ended them in 15 s' } else { 'its processes ended, no main window answering a close' }
-                $main | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+                # Read 15 s and more before: each ended only while it is still the process read, by its id and its start.
+                $main | Where-Object { Test-SameProcess $_ } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
                 Wait-Until { @(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' }).Count -eq 0 } 30 'the window''s processes ending'
             }
             $ended = Get-Date
@@ -2022,7 +2045,8 @@ switch ($Step) {
             $main = @(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' -and $_.CommandLine -notmatch '--type=' })
             foreach ($window in $main) { $running = Get-Process -Id $window.ProcessId -ErrorAction SilentlyContinue; if ($running) { $null = $running.CloseMainWindow() } }
             Start-Sleep -Seconds 5
-            $shown = @($main | ForEach-Object { Get-VisibleWindows @([int] $_.ProcessId) }) | Where-Object { $_ }
+            # Read 5 s before: only those still the processes read, by their id and their start.
+            $shown = @($main | Where-Object { Test-SameProcess $_ } | ForEach-Object { Get-VisibleWindows @([int] $_.ProcessId) }) | Where-Object { $_ }
             if (@(Get-OwnProcesses $app | Where-Object { $_.Name -ceq 'Jason.exe' }).Count -eq 0) {
                 $failures.Add('leg 3: closing the window ended the application, so there was no application in the tray to set up over')
             } else {
