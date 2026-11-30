@@ -2,10 +2,10 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   accountOf, answerArgv, answerSentence, APPROVE_LABEL, approvalAsDrawn, askedOf, askedToReject, blockOf, CANCEL_LABEL,
-  CHANGED_SENTENCE, coversFirstRow, decidedLine, REJECT_LABEL,
-  isApprovalId, isDecidingArgv, isDecidingSurface, isDecisionId, isFinal, isLaunchedRun, mayConfirmAt, messageMoved, nameLine,
-  noPresses, NOT_A_LETTER, NOT_AN_ID, pressApproval, pressDecision, REJECT_QUESTION, rejectCancelled, refusalSentence,
-  rejectWaitMs, saidBy, settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
+  CHANGED_SENTENCE, decidedLine, decideWaitMs, isApprovalId, isAsking, isDecidingArgv, isDecidingSurface, isDecisionId,
+  isFinal, isLaunchedRun, lastPressOf, mayDecideAt, messageMoved, nameLine, noPresses, NOT_A_LETTER, NOT_AN_ID,
+  pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, refusalSentence, saidBy, settledWith,
+  slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
 } from './decide-core'
 import type { Block, Change, Item, Presses, Run, RunResult } from './decide-core'
 import { markOf } from './decide-mark'
@@ -127,9 +127,13 @@ async function opened(w: World, id: string): Promise<Open> {
   if (block.kind !== 'open') throw new Error(`not open: ${block.note}`)
   return block
 }
-/** The moment a block asks its question in these tests; a press is made, unless a test says otherwise, after the wait. */
-const ASKED = 1_000_000
-const pressOf = (block: Open, call = 'toolu_1', at = ASKED + rejectWaitMs) => ({ call, block, account: 'ada', at })
+/**
+ * The moments presses are made at in these tests: each a full wait after the one before, so no press is held by time
+ * unless a test names a moment of its own.
+ */
+let moment = 1_000_000
+const later = (): number => (moment += decideWaitMs)
+const pressOf = (block: Open, call = 'toolu_1', at = later()) => ({ call, block, account: 'ada', at })
 
 function presses(): { change: Change; now: () => Presses } {
   let held: Presses = noPresses
@@ -137,11 +141,11 @@ function presses(): { change: Change; now: () => Presses } {
 }
 
 /**
- * A verdict as a person gives it: Reject is asked first, as Desktop asks, and pressed again once the wait between the
- * two presses has passed; Approve is one press.
+ * A verdict as a person gives it: Reject is asked first, as Desktop asks, and pressed again once the wait after that
+ * press has passed; Approve is one press.
  */
 async function verdictOf(run: Run, change: Change, press: ReturnType<typeof pressOf>, verdict: 'approve' | 'reject') {
-  if (verdict === 'reject') await change(held => askedToReject(held, press.block.id, slotOf(press.call, press.block.id), press.at - rejectWaitMs))
+  if (verdict === 'reject') await change(held => askedToReject(held, press.block.id, slotOf(press.call, press.block.id), press.at - decideWaitMs))
   return pressApproval(run, change, press, verdict)
 }
 
@@ -344,14 +348,17 @@ test('Approve reads the approval and its work item again, then approves, drawn f
   const block = await opened(w, APR_1)
   const { run, runs } = fakeJason(w)
   const p = presses()
-  const pressed = await pressApproval(run, p.change, pressOf(block), 'approve')
+  const press = pressOf(block)
+  const pressed = await pressApproval(run, p.change, press, 'approve')
   expect(pressed).toEqual({ kind: 'decided', status: 'approved', line: 'Approved by ada' })
   expect(runs).toEqual([
     ['jason', 'approval', 'get', APR_1],
     ['jason', 'workitem', 'get', WI_1],
     ['jason', 'approval', 'approve', APR_1, '--actor', 'human:ada'],
   ])
-  expect(p.now()).toEqual({ busy: {}, settled: { [slotOf('toolu_1', APR_1)]: { kind: 'decided', status: 'approved', line: 'Approved by ada' } }, rejecting: {} })
+  expect(p.now()).toEqual({
+    busy: {}, settled: { [slotOf('toolu_1', APR_1)]: { kind: 'decided', status: 'approved', line: 'Approved by ada' } }, rejecting: {}, pressed: press.at,
+  })
 })
 
 test('Reject reads again too, and rejects as the person', async () => {
@@ -362,86 +369,102 @@ test('Reject reads again too, and rejects as the person', async () => {
   expect(runs.map(argv => argv.slice(1, 3).join(' '))).toEqual(['approval get', 'workitem get', 'approval reject'])
 })
 
-test('the question row\'s Cancel is wide enough to stand across the place of both buttons of the first row', () => {
-  expect(CANCEL_LABEL).toBe('Cancel, keep it waiting')
-  expect([APPROVE_LABEL, REJECT_LABEL]).toEqual(['Approve', 'Reject'])
-  expect(coversFirstRow(CANCEL_LABEL, [APPROVE_LABEL, REJECT_LABEL])).toBe(true)
-  // At least the first row's labels together and eight characters more: exactly that is enough, one fewer is not.
-  const together = APPROVE_LABEL.length + REJECT_LABEL.length
-  expect(coversFirstRow('x'.repeat(together + 8), [APPROVE_LABEL, REJECT_LABEL])).toBe(true)
-  expect(coversFirstRow('x'.repeat(together + 7), [APPROVE_LABEL, REJECT_LABEL])).toBe(false)
-  expect(coversFirstRow('Cancel', [APPROVE_LABEL, REJECT_LABEL])).toBe(false)
-})
-
-test('a first press of Reject runs nothing: the block asks Desktop question, and Cancel takes the question back', async () => {
+test('the buttons are labelled as Desktop labels them: Approve, Reject, and Cancel at the question', () => {
+  expect([APPROVE_LABEL, REJECT_LABEL, CANCEL_LABEL]).toEqual(['Approve', 'Reject', 'Cancel'])
   expect(REJECT_QUESTION).toBe('Reject this? It ends the work, and a rejection cannot be taken back.')
-  const slot = slotOf('toolu_1', APR_1)
-  // The question holds the moment it was asked.
-  const asked = askedToReject(noPresses, APR_1, slot, ASKED)
-  expect(asked).toEqual({ ...noPresses, rejecting: { [slot]: ASKED } })
-  expect(rejectCancelled(asked, slot)).toEqual(noPresses)
-  // Not while a command of the item is in flight, nor once its block ended.
-  const busy = { ...noPresses, busy: { [APR_1]: true as const } }
-  expect(askedToReject(busy, APR_1, slot, ASKED)).toEqual(busy)
-  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' })
-  expect(askedToReject(ended, APR_1, slot, ASKED)).toEqual(ended)
 })
 
-test('a confirming Reject pressed within the wait after its question starts nothing, and the question still stands', async () => {
-  expect(rejectWaitMs).toBe(1_000)
+// --- R1, by time: for a second after any press of the strip, no deciding press acts -------------------------------
+
+test('a deciding press within the wait after the last press of the strip does nothing; the clock is strict', () => {
+  expect(decideWaitMs).toBe(1_000)
+  const last = 5_000_000
+  // No press has counted yet: nothing to wait for.
+  expect(mayDecideAt(0, last)).toBe(true)
+  // At the press's instant, just after, just before the wait has passed, and on a clock read as earlier: all inside.
+  for (const now of [last, last + 1, last + decideWaitMs - 1, last - 1, last - 86_400_000]) expect(mayDecideAt(last, now)).toBe(false)
+  for (const now of [last + decideWaitMs, last + 60_000]) expect(mayDecideAt(last, now)).toBe(true)
+})
+
+test('a held press does nothing and changes nothing: it does not move the moment of the last press', async () => {
+  const w = world()
+  const block = await opened(w, APR_1)
+  const { run, runs } = fakeJason(w)
+  const p = presses()
+  const at = 7_000_000
+  // Any press of the strip, here a Cancel of another block.
+  await p.change(held => rejectCancelled(held, slotOf('toolu_9', APR_2), at))
+  for (const t of [at, at + 500, at + decideWaitMs - 1]) {
+    expect(await pressApproval(run, p.change, pressOf(block, 'toolu_1', t), 'approve')).toEqual({ kind: 'busy' })
+  }
+  expect(runs).toEqual([])
+  expect(p.now()).toEqual({ ...noPresses, pressed: at })
+  // Not moved by the held presses, the wait ends a second after the Cancel.
+  expect(await pressApproval(run, p.change, pressOf(block, 'toolu_1', at + decideWaitMs), 'approve'))
+    .toEqual({ kind: 'decided', status: 'approved', line: 'Approved by ada' })
+})
+
+test('a deciding press that acts counts: the next one, of any block or call, waits a second after it', async () => {
+  const w = world()
+  const one = await opened(w, APR_1)
+  const two = await opened(w, APR_2)
+  const three = await opened(w, DEC_1)
+  const { run, runs } = fakeJason(w)
+  const p = presses()
+  const at = 9_000_000
+  expect((await pressApproval(run, p.change, pressOf(one, 'toolu_1', at), 'approve')).kind).toBe('decided')
+  expect(p.now().pressed).toBe(at)
+  expect(await pressApproval(run, p.change, pressOf(two, 'toolu_2', at + 300), 'approve')).toEqual({ kind: 'busy' })
+  expect(await pressDecision(run, p.change, pressOf(three, 'toolu_3', at + 999), 0)).toEqual({ kind: 'busy' })
+  expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1])
+  expect((await pressApproval(run, p.change, pressOf(two, 'toolu_2', at + decideWaitMs), 'approve')).kind).toBe('decided')
+  expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1, APR_2])
+})
+
+test('the first Reject and Cancel decide nothing, are never held, and count as presses', () => {
+  const slot = slotOf('toolu_1', APR_1)
+  const at = 11_000_000
+  // Asked at the very instant of another press: never held, and its moment is the last press now.
+  const asked = askedToReject({ ...noPresses, pressed: at }, APR_1, slot, at)
+  expect(asked).toEqual({ ...noPresses, rejecting: { [slot]: true }, pressed: at })
+  // Cancelled at once: never held either.
+  expect(rejectCancelled(asked, slot, at + 1)).toEqual({ ...noPresses, pressed: at + 1 })
+  // A first Reject on a block not free asks nothing, but it was pressed.
+  const busy = { ...noPresses, busy: { [APR_1]: true as const } }
+  expect(askedToReject(busy, APR_1, slot, at)).toEqual({ ...busy, pressed: at })
+  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' })
+  expect(askedToReject(ended, APR_1, slot, at)).toEqual({ ...ended, pressed: at })
+})
+
+test('the confirming Reject waits a second after the question by the same rule, the question being a press', async () => {
   const w = world()
   const block = await opened(w, APR_1)
   const { run, runs } = fakeJason(w)
   const p = presses()
   const slot = slotOf('toolu_1', APR_1)
-  await p.change(held => askedToReject(held, APR_1, slot, ASKED))
-  // The second click of a double click, a click repeated on a slow screen, and a clock that went back: all inside.
-  for (const at of [ASKED, ASKED + 1, ASKED + rejectWaitMs - 1, ASKED - 60_000]) {
+  const asked = 13_000_000
+  await p.change(held => askedToReject(held, APR_1, slot, asked))
+  // The second click of a double click, a click repeated on a slow screen, and a clock read as earlier: all inside.
+  for (const at of [asked, asked + 1, asked + decideWaitMs - 1, asked - 60_000]) {
     expect(await pressApproval(run, p.change, pressOf(block, 'toolu_1', at), 'reject')).toEqual({ kind: 'busy' })
   }
   expect(runs).toEqual([])
-  expect(p.now()).toEqual({ ...noPresses, rejecting: { [slot]: ASKED } })
-})
-
-test('on Reject a clock read as earlier than the question keeps the confirmation held: Cancel and a new question recover it', () => {
-  // What this wait guards cannot be taken back, so it holds strictly, where the connect strip's wait lets a press
-  // through on a clock set back (connect-core.ts, mayPressAfter).
-  for (const now of [ASKED - 1, ASKED - 60_000, ASKED - 86_400_000]) expect(mayConfirmAt(ASKED, now)).toBe(false)
-  expect(mayConfirmAt(ASKED, ASKED + rejectWaitMs)).toBe(true)
-  expect(mayConfirmAt(null, ASKED + rejectWaitMs)).toBe(false)
-})
-
-test('a confirming Reject pressed once the wait has passed rejects', async () => {
-  const w = world()
-  const block = await opened(w, APR_1)
-  const { run, runs } = fakeJason(w)
-  const p = presses()
-  await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1), ASKED))
-  expect(await pressApproval(run, p.change, pressOf(block, 'toolu_1', ASKED + rejectWaitMs), 'reject'))
+  expect(p.now()).toEqual({ ...noPresses, rejecting: { [slot]: true }, pressed: asked })
+  expect(await pressApproval(run, p.change, pressOf(block, 'toolu_1', asked + decideWaitMs), 'reject'))
     .toEqual({ kind: 'decided', status: 'rejected', line: 'Rejected by ada' })
   expect(deciding(runs)).toEqual([['jason', 'approval', 'reject', APR_1, '--actor', 'human:ada']])
   expect(p.now().rejecting).toEqual({})
 })
 
-test('Cancel takes the question back at any moment, inside the wait too: it is never held back', () => {
+test('a question and a last press are read by their shapes: a moment where a question was is none, odd moments are no press', () => {
   const slot = slotOf('toolu_1', APR_1)
-  const asked = askedToReject(noPresses, APR_1, slot, ASKED)
-  expect(rejectCancelled(asked, slot)).toEqual(noPresses)
-  expect(rejectCancelled(rejectCancelled(asked, slot), slot)).toEqual(noPresses)
-})
-
-test('a question stored by the earlier shape, true, reads as none: a Reject starts nothing and Approve decides', async () => {
-  const w = world()
-  const block = await opened(w, APR_1)
-  const { run, runs } = fakeJason(w)
-  const slot = slotOf('toolu_1', APR_1)
-  // A value written by the strip before the wait existed, met after a reload.
-  let held = { ...noPresses, rejecting: { [slot]: true } } as unknown as Presses
-  const change: Change = async fn => (held = fn(held))
-  expect(await pressApproval(run, change, pressOf(block), 'reject')).toEqual({ kind: 'busy' })
-  expect(runs).toEqual([])
-  expect(await pressApproval(run, change, pressOf(block), 'approve')).toEqual({ kind: 'decided', status: 'approved', line: 'Approved by ada' })
-  expect(deciding(runs)).toEqual([['jason', 'approval', 'approve', APR_1, '--actor', 'human:ada']])
+  expect(isAsking({ ...noPresses, rejecting: { [slot]: true } }, slot)).toBe(true)
+  // The shape before this one kept the question's moment there: met after a reload, it is no question.
+  expect(isAsking({ ...noPresses, rejecting: { [slot]: 13_000_000 } } as unknown as Presses, slot)).toBe(false)
+  expect(lastPressOf({ ...noPresses, pressed: 5 })).toBe(5)
+  for (const odd of [undefined, null, 'x', -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    expect(lastPressOf({ ...noPresses, pressed: odd } as unknown as Presses)).toBe(0)
+  }
 })
 
 test('Reject decides nothing unless its own block asked first, and Approve decides nothing while the question stands', async () => {
@@ -451,7 +474,7 @@ test('Reject decides nothing unless its own block asked first, and Approve decid
   const p = presses()
   expect(await pressApproval(run, p.change, pressOf(block), 'reject')).toEqual({ kind: 'busy' })
   expect(runs).toEqual([])
-  await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1), ASKED))
+  await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1), later()))
   expect(await pressApproval(run, p.change, pressOf(block), 'approve')).toEqual({ kind: 'busy' })
   expect(await pressApproval(run, p.change, pressOf(block, 'toolu_2'), 'reject')).toEqual({ kind: 'busy' })
   expect(runs).toEqual([])

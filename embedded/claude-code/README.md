@@ -46,12 +46,13 @@ A press runs in the button's handler, as the person, with no model in between:
 
 - Approve and an option are one press. Reject is two, as in Jason Desktop, since a rejection ends the work and nothing
   in the runtime takes it back: the first press runs nothing and turns the block to Desktop's own question ("Reject
-  this? It ends the work, and a rejection cannot be taken back.") with "Cancel, keep it waiting" and then Reject, in one
-  row that does not wrap, neither with a focus of its own; Cancel puts Approve and Reject back; only the second Reject
-  runs the command. So that a double click never rejects, Cancel stands across the place of both first buttons (its
-  label at least as long as theirs together and eight characters more, a rule the tests hold), the confirming Reject
-  beside it where no button stood, and a second Reject pressed within a second of the question, by the engine's clock,
-  starts nothing and leaves the question standing; Cancel is never held back;
+  this? It ends the work, and a rejection cannot be taken back."). At the question the row, one row that does not
+  wrap, is Approve, Cancel, Reject, none with a focus of its own: Approve is the first row's button, and there only takes
+  the question away, as Cancel does; Cancel stands where the first Reject stood; only the Reject at its end confirms. In
+  one block a place never changes its meaning to a different decision;
+- for a second after any press of the strip, by the engine's clock, whichever block or call it came from, no deciding
+  press (Approve, the confirming Reject, an option) acts: it does nothing and moves nothing. The first Reject, Cancel
+  and Approve at the question decide nothing, are never held, and count as presses;
 - it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
 - it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
   otherwise it decides nothing and says the item changed;

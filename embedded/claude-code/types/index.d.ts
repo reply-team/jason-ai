@@ -37,14 +37,15 @@ export type JasonOutcome =
   | { readonly kind: 'held'; readonly note: string }
 
 /**
- * The presses of the session: items with a command in flight, each block's last outcome by its slot, and the blocks
- * that stand at Desktop's question before a Reject, by slot, each with the moment the question was asked in the engine
- * clock's milliseconds (a confirming Reject within a second of it starts nothing).
+ * The presses of the session: items with a command in flight, each block's last outcome by its slot, the blocks that
+ * stand at Desktop's question before a Reject, by slot, and the moment of the last press of any button of the strip
+ * that counted, in the engine clock's milliseconds, 0 for none (for a second after it no deciding press acts).
  */
 export type JasonPresses = {
   readonly busy: { readonly [id: string]: true }
   readonly settled: { readonly [slot: string]: JasonOutcome }
-  readonly rejecting: { readonly [slot: string]: number }
+  readonly rejecting: { readonly [slot: string]: true }
+  readonly pressed: number
 }
 
 /** One call of the strip, fixed when the model made it. */

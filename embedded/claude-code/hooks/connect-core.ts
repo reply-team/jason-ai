@@ -460,8 +460,11 @@ export function isThisMachine(info: { readonly platform?: string; readonly isHos
   return info.isHosted !== true && !ssh && info.platform !== undefined && openingPlatforms.includes(info.platform)
 }
 
-/** Whether a busy mark, the moment an act began, still holds at `now`. */
-export const isBusyAt = (mark: number, now: number): boolean => mark > 0 && now - mark < busyLimitMs
+/**
+ * Whether a busy mark, the moment an act began, still holds at `now`. A mark read as later than now is no act under
+ * way: a clock set back must not hide the strip's buttons until it catches up.
+ */
+export const isBusyAt = (mark: number, now: number): boolean => mark > 0 && now >= mark && now - mark < busyLimitMs
 
 /**
  * How long every button of the strip is held back after the strip's last act ended. A row drawn again after an act

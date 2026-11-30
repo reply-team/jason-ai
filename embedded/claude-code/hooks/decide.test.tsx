@@ -3,7 +3,7 @@ import type { On, ProcessRunResult } from 'claude-code'
 
 import { decideTool } from './decide'
 import { markOf } from './decide-mark'
-import { IN_WORDS, NOT_THROUGH, REJECT_QUESTION, rejectWaitMs } from './decide-core'
+import { decideWaitMs, IN_WORDS, NOT_THROUGH, REJECT_QUESTION } from './decide-core'
 import type { Item } from './decide-core'
 import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 
@@ -377,10 +377,12 @@ test('the settled lines name the person by their account name alone, while every
   const { world, runs, clock } = setUp(on, { env: { USERNAME: 'Ada Lovelace', USER: 'bob' }, platform: 'windows' })
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!), await marked(world.decisions[DEC_1]!)] } as never)
   const ui = await $.ui.mount(row('desktop'))
+  // Each deciding press a full wait after the press before it.
   await ui.press({ key: `${APR_1}:approve` })
   await ui.press({ key: `${APR_2}:reject` })
-  await clock.advance(rejectWaitMs)
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${APR_2}:reject:confirm` })
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${DEC_1}:option:0` })
   // The command names the actor in its own form; what is drawn names the person.
   expect(deciding(runs).map(r => r.argv.slice(-2))).toEqual([['--actor', 'human:Ada Lovelace'], ['--actor', 'human:Ada Lovelace'], ['--actor', 'human:Ada Lovelace']])
@@ -391,27 +393,14 @@ test('the settled lines name the person by their account name alone, while every
 })
 
 // --- Reject takes Desktop's second step: a rejection ends the work, and nothing in the runtime takes it back ---
+// R2, by place: in one block a place never changes its meaning to a different decision. R1, by time: for a second
+// after any press of the strip, no deciding press acts.
 
 const noFocusOfItsOwn = (button: { props: Record<string, unknown> }) => {
   expect(button.props['hotkey']).toBeUndefined()
   expect(button.props['autoFocus']).toBeUndefined()
   expect(button.props['action']).toBeUndefined()
 }
-
-test('one press of Reject records nothing: the block asks Desktop question, with Cancel, keep it waiting, then Reject', async ($, on) => {
-  const { world, runs } = setUp(on)
-  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
-  const called = runs.length
-  const ui = await $.ui.mount(row('desktop'))
-  await ui.press({ key: `${APR_1}:reject` })
-  expect(runs.slice(called)).toEqual([])
-  expect(await ui.find({ type: 'Text', text: 'Reject this? It ends the work, and a rejection cannot be taken back.' })).toBeDefined()
-  const buttons = await ui.findAll({ type: 'Button' })
-  expect(buttons.map(b => [b.key, b.text])).toEqual([[`${APR_1}:reject:cancel`, 'Cancel, keep it waiting'], [`${APR_1}:reject:confirm`, 'Reject']])
-  buttons.forEach(noFocusOfItsOwn)
-  expect(world.approvals[APR_1]!['status']).toBe('pending')
-  await ui.unmount()
-})
 
 /** A child of a found element as the tree describes it: its key among its props. */
 const keyOf = (child: unknown): string | undefined => (child as { props?: { key?: string } }).props?.key
@@ -420,39 +409,154 @@ const keyOf = (child: unknown): string | undefined => (child as { props?: { key?
 const rowOf = async (ui: { findAll: (q: { type: string }) => Promise<{ props: Record<string, unknown>; children: unknown[] }[]> }, key: string) =>
   (await ui.findAll({ type: 'Box' })).find(box => box.children.some(child => keyOf(child) === key))
 
-test('the confirmation stands where no button of the first row stood: one row that never wraps, Cancel across both places', async ($, on) => {
-  const { world } = setUp(on)
+/** A drawing's buttons as [key, label, look]. */
+const buttonsOf = async (ui: { findAll: (q: { type: string }) => Promise<{ key: string | undefined; text: string; props: Record<string, unknown> }[]> }) =>
+  (await ui.findAll({ type: 'Button' })).map(b => [b.key, b.text, b.props['variant'] ?? null])
+
+const FIRST_ROW = [[`${APR_1}:approve`, 'Approve', 'primary'], [`${APR_1}:reject`, 'Reject', null]]
+const QUESTION_ROW = [[`${APR_1}:approve`, 'Approve', 'primary'], [`${APR_1}:reject:cancel`, 'Cancel', null], [`${APR_1}:reject:confirm`, 'Reject', null]]
+
+test('the two rows: Approve and Reject, then at the question Approve, Cancel and Reject, each one row that never wraps', async ($, on) => {
+  const { world, runs } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
   const ui = await $.ui.mount(row('desktop'))
-  const first = await ui.findAll({ type: 'Button' })
-  expect(first.map(b => [b.key, b.text])).toEqual([[`${APR_1}:approve`, 'Approve'], [`${APR_1}:reject`, 'Reject']])
+  expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
   expect((await rowOf(ui, `${APR_1}:reject`))?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
   await ui.press({ key: `${APR_1}:reject` })
-  const asked = await ui.findAll({ type: 'Button' })
-  // Cancel first, its label at least the first row's labels together and eight characters more: it stands across the
-  // place of both Approve and the first Reject, and the confirming Reject beside it, where no button stood.
-  expect(asked.map(b => b.key)).toEqual([`${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`])
-  expect(asked[0]!.text.length).toBeGreaterThanOrEqual(first.reduce((sum, b) => sum + b.text.length, 0) + 8)
-  const question = await rowOf(ui, `${APR_1}:reject:cancel`)
+  expect(runs.slice(called)).toEqual([])
+  expect(await ui.find({ type: 'Text', text: 'Reject this? It ends the work, and a rejection cannot be taken back.' })).toBeDefined()
+  // The first place is the same Approve, the second is Cancel where the first Reject stood, and the confirming Reject
+  // stands third, where no button of the first row stood.
+  expect(await buttonsOf(ui)).toEqual(QUESTION_ROW)
+  const question = await rowOf(ui, `${APR_1}:reject:confirm`)
   expect(question?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
-  expect(question?.children.map(keyOf)).toEqual([`${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`])
+  expect(question?.children.map(keyOf)).toEqual(QUESTION_ROW.map(([key]) => key))
+  ;(await ui.findAll({ type: 'Button' })).forEach(noFocusOfItsOwn)
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
   await ui.unmount()
 })
 
-test('a double click on Reject rejects nothing: a second press inside the wait starts nothing, and the question stands', async ($, on) => {
+test('Approve at the question only takes the question away, as Cancel does, and runs nothing, at once or after the wait', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  for (const wait of [0, decideWaitMs, 10 * decideWaitMs]) {
+    await ui.press({ key: `${APR_1}:reject` })
+    await clock.advance(wait)
+    await ui.press({ key: `${APR_1}:approve` })
+    expect(runs.slice(called)).toEqual([])
+    expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
+    expect(await ui.findAll({ type: 'Text', text: /Reject this\?/ })).toEqual([])
+    // The next deciding press waits a second after it: it counted as a press.
+    await clock.advance(decideWaitMs)
+  }
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('a double click on Reject: its second click lands on Cancel, and nothing is decided', async ($, on) => {
+  const { world, runs } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  await ui.press({ key: `${APR_1}:reject:cancel` })
+  expect(runs.slice(called)).toEqual([])
+  expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('a double click on Cancel: its second click lands on the first Reject, which asks again, and nothing is decided', async ($, on) => {
   const { world, runs, clock } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   const called = runs.length
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${APR_1}:reject` })
-  // The second click of a double click, at the same instant; then a click repeated on a slow screen, still inside.
-  for (const wait of [0, rejectWaitMs - 1]) {
+  await clock.advance(5 * decideWaitMs)
+  await ui.press({ key: `${APR_1}:reject:cancel` })
+  await ui.press({ key: `${APR_1}:reject` })
+  expect(runs.slice(called)).toEqual([])
+  expect(await buttonsOf(ui)).toEqual(QUESTION_ROW)
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.unmount()
+})
+
+test('a double click on Approve at the question: the second click lands on Approve and is held inside the wait', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  await clock.advance(5 * decideWaitMs)
+  await ui.press({ key: `${APR_1}:approve` })
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(runs.slice(called)).toEqual([])
+  expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
+  // A deliberate Approve a second later decides.
+  await clock.advance(decideWaitMs)
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(deciding(runs).map(r => r.argv.slice(1, 4))).toEqual([['approval', 'approve', APR_1]])
+  await ui.unmount()
+})
+
+test('a Reject pressed by mistake, then Approve inside the wait or after it: nothing is decided until an Approve meant', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  for (const wait of [300, decideWaitMs + 500]) {
+    await ui.press({ key: `${APR_1}:reject` })
+    await clock.advance(wait)
+    // Approve, where the person aimed it, now at the question: it takes the question away.
+    await ui.press({ key: `${APR_1}:approve` })
+    expect(runs.slice(called)).toEqual([])
+    expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
+    // And a click on Approve again at once, now in the first row, is held.
+    await ui.press({ key: `${APR_1}:approve` })
+    expect(runs.slice(called)).toEqual([])
+    await clock.advance(decideWaitMs)
+  }
+  expect(world.approvals[APR_1]!['status']).toBe('pending')
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(world.approvals[APR_1]!['status']).toBe('approved')
+  await ui.unmount()
+})
+
+test('a block settling above a question: a second click that lands on its option inside the wait answers nothing', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.decisions[DEC_1]!)] } as never)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:approve` })
+  expect(world.approvals[APR_1]!['status']).toBe('approved')
+  // The letter's block settled and the question's row slid under the pointer: the double click's second click.
+  await ui.press({ key: `${DEC_1}:option:0` })
+  await clock.advance(decideWaitMs - 1)
+  await ui.press({ key: `${DEC_1}:option:0` })
+  expect(world.decisions[DEC_1]!['status']).toBe('pending')
+  expect(deciding(runs).map(r => r.argv[2])).toEqual(['approve'])
+  await clock.advance(1)
+  await ui.press({ key: `${DEC_1}:option:0` })
+  expect(world.decisions[DEC_1]!['status']).toBe('answered')
+  await ui.unmount()
+})
+
+test('a double click on the confirming Reject inside the wait after the question starts nothing, and the question stands', async ($, on) => {
+  const { world, runs, clock } = setUp(on)
+  await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
+  const called = runs.length
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: `${APR_1}:reject` })
+  // At the question's instant; then a click repeated on a slow screen, still inside.
+  for (const wait of [0, decideWaitMs - 1]) {
     await clock.advance(wait)
     await ui.press({ key: `${APR_1}:reject:confirm` })
     expect(runs.slice(called)).toEqual([])
     expect(world.approvals[APR_1]!['status']).toBe('pending')
     expect(await ui.find({ type: 'Text', text: REJECT_QUESTION })).toBeDefined()
-    expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_1}:reject:cancel`, `${APR_1}:reject:confirm`])
+    expect(await buttonsOf(ui)).toEqual(QUESTION_ROW)
   }
   await ui.unmount()
 })
@@ -462,7 +566,7 @@ test('a confirming Reject pressed once the wait has passed rejects that item', a
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!)] } as never)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${APR_1}:reject` })
-  await clock.advance(rejectWaitMs)
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${APR_1}:reject:confirm` })
   expect(deciding(runs)).toEqual([{ argv: [EXE, 'approval', 'reject', APR_1, '--actor', 'human:ada'], env: { JASON_DATA_DIR: DATA } }])
   expect(world.approvals[APR_1]!['status']).toBe('rejected')
@@ -477,7 +581,7 @@ test('Cancel puts the two buttons back at any moment, inside the wait too, and r
   // No time passes between the two presses: Cancel is never held back.
   await ui.press({ key: `${APR_1}:reject` })
   await ui.press({ key: `${APR_1}:reject:cancel` })
-  expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`])
+  expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
   expect(await ui.findAll({ type: 'Text', text: /Reject this\?/ })).toEqual([])
   expect(runs.slice(called)).toEqual([])
   await ui.unmount()
@@ -489,7 +593,7 @@ test('the second Reject runs approval reject for that id alone, after the same r
   const called = runs.length
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${APR_1}:reject` })
-  await clock.advance(rejectWaitMs)
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${APR_1}:reject:confirm` })
   expect(runs.slice(called).map(r => r.argv.slice(1, 4).join(' '))).toEqual([`approval get ${APR_1}`, `workitem get ${WI_1}`, `approval reject ${APR_1}`])
   expect(deciding(runs)).toEqual([{ argv: [EXE, 'approval', 'reject', APR_1, '--actor', 'human:ada'], env: { JASON_DATA_DIR: DATA } }])
@@ -519,11 +623,12 @@ for (const flag of ['isErrored', 'isInterrupted'] as const) {
 }
 
 test('a decision is drawn in green, and an item gone for another reason plainly', async ($, on) => {
-  const { world } = setUp(on)
+  const { world, clock } = setUp(on)
   await $.tool.call({ tool: TOOL, tool_use_id: 'toolu_1', items: [await marked(world.approvals[APR_1]!), await marked(world.approvals[APR_2]!)] } as never)
   world.approvals[APR_2]!['status'] = 'superseded'
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${APR_1}:approve` })
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${APR_2}:approve` })
   expect((await ui.find({ type: 'Text', text: 'Approved by ada' }))?.props['color']).toBe('green')
   const gone = await ui.find({ type: 'Text', text: 'No longer waiting: superseded.' })
@@ -539,8 +644,9 @@ test('a rejection is said in the plain text colour, while an approval and an ans
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: `${APR_1}:approve` })
   await ui.press({ key: `${APR_2}:reject` })
-  await clock.advance(rejectWaitMs)
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${APR_2}:reject:confirm` })
+  await clock.advance(decideWaitMs)
   await ui.press({ key: `${DEC_1}:option:1` })
   expect((await ui.find({ type: 'Text', text: 'Approved by ada' }))?.props['color']).toBe('green')
   expect((await ui.find({ type: 'Text', text: 'Answered by ada: Continue' }))?.props['color']).toBe('green')

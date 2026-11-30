@@ -101,6 +101,12 @@ test('G29: the busy mark is a moment, free past the longest act; the "another ac
   expect(shownLine('Finish in your browser, then Check again.', false)).toBe('Finish in your browser, then Check again.')
 })
 
+test('a busy mark read as later than now is no act under way: a clock set back never hides the strip\'s buttons', () => {
+  const now = 10_000_000
+  for (const mark of [now + 1, now + 60_000, now + busyLimitMs * 10]) expect(isBusyAt(mark, now)).toBe(false)
+  expect(isBusyAt(now, now)).toBe(true)
+})
+
 test('a press within the wait after the strip\'s last act ended starts nothing; one after the wait may', () => {
   expect(actWaitMs).toBe(1_000)
   const ended = 10_000_000

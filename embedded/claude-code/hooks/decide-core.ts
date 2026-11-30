@@ -443,19 +443,20 @@ const ended = (item: Item, note?: string): Outcome => {
 export const isDrawnAsSuccess = (outcome: Outcome | undefined): boolean => outcome?.kind === 'decided' && outcome.status !== 'rejected'
 
 /**
- * What a press answers: its outcome, or `busy` when it may not start: another press of the item is under way, its
- * block is done, or (Reject) its block did not ask Desktop's question first.
+ * What a press answers: its outcome, or `busy` when it may not start: inside the wait after the last press of the
+ * strip (R1), another press of the item under way, its block done, or (Reject) its block not standing at the question.
  */
 export type Pressed = Outcome | { readonly kind: 'busy' }
 
 /**
  * The presses of the session: which items have a command in flight, whichever block the press came from; how each
- * block's last press of an item ended (`settled`, by the block's slot); and which blocks stand at Desktop's question
- * before a Reject (`rejecting`, by slot).
+ * block's last press of an item ended (`settled`, by the block's slot); which blocks stand at Desktop's question before
+ * a Reject (`rejecting`, by slot); and the moment of the last press of any button of the strip that counted
+ * (`pressed`, in the engine clock's milliseconds, 0 for none).
  */
 export type Presses = JasonPresses
 
-export const noPresses: Presses = { busy: {}, settled: {}, rejecting: {} }
+export const noPresses: Presses = { busy: {}, settled: {}, rejecting: {}, pressed: 0 }
 
 /** The slot of one item in one block: the strip's call and the item. */
 export const slotOf = (call: string, id: string): string => `${call} ${id}`
@@ -479,72 +480,70 @@ const without = <T>(values: { readonly [key: string]: T }, key: string): { reado
  */
 export const REJECT_QUESTION = 'Reject this? It ends the work, and a rejection cannot be taken back.'
 
-/** The first row's buttons, Approve then Reject, and the confirming Reject of the question's row. */
+/**
+ * The buttons' words, as Jason Desktop has them. The first row is Approve then Reject; the question's row is Approve,
+ * Cancel and Reject, in which Approve is the same button, Cancel stands where the first Reject stood, and only the last
+ * Reject confirms (R2, by place: in one block a place never changes its meaning to a different decision).
+ */
 export const APPROVE_LABEL = 'Approve'
 export const REJECT_LABEL = 'Reject'
+export const CANCEL_LABEL = 'Cancel'
 
 /**
- * The question row's Cancel. It comes first in that row, and its label is long enough to stand across the place of
- * both buttons of the first row, so the confirming Reject beside it stands where no button stood: a second click aimed
- * at the first Reject, or at Approve on a screen too slow to show the question yet, falls on Cancel.
+ * R1, by time: how long a deciding press (Approve, the confirming Reject, an option of a question) is held after the
+ * last press of any button of the strip in the session, whichever block or call it came from. The second click of a
+ * double click, a click repeated on a slow screen, or one that lands on a row that slid under the pointer comes well
+ * inside it; a press meant a second later decides. The question is a press, so Reject's own wait is this same rule.
  */
-export const CANCEL_LABEL = 'Cancel, keep it waiting'
+export const decideWaitMs = 1_000
 
-/**
- * Whether a first button of the question's row stands across the place of every button of the first row: its label is
- * at least the first row's labels together and eight characters more, the room a button takes beyond its letters and
- * the gap between two. Pixels cannot be held by a test; this rule can, with each row drawn in one line (no wrap).
- */
-export const coversFirstRow = (first: string, firstRow: readonly string[]): boolean =>
-  first.length >= firstRow.reduce((sum, label) => sum + label.length, 0) + 8
+const isMoment = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 
-/**
- * How long a confirming Reject is held back after its question was asked. The second click of a double click, or a
- * click repeated on a slow screen, lands well inside it; a person who means it presses again once it has passed.
- */
-export const rejectWaitMs = 1_000
-
-/**
- * The moment the block asked its question, in the engine clock's milliseconds, or null where it stands at none. A
- * value of an earlier shape (`true`, from before the wait) reads as no question.
- */
-export const askedAt = (presses: Presses, slot: string): number | null => {
-  const at: unknown = presses.rejecting[slot]
-  return typeof at === 'number' && Number.isFinite(at) ? at : null
+/** The moment of the last press that counted, read by its shape: anything but a moment reads as no press yet. */
+export const lastPressOf = (presses: Presses): number => {
+  const at: unknown = presses.pressed
+  return isMoment(at) ? at : 0
 }
 
-/** Whether the block stands at the question: Reject and Cancel are drawn in place of Approve and Reject. */
-export const isAsking = (presses: Presses, slot: string): boolean => askedAt(presses, slot) !== null
-
 /**
- * Whether a confirming Reject pressed at `now` may start: its block asked the question, and the wait has passed since.
- * A clock read as earlier than the question is inside the wait, unlike on the connect strip (connect-core.ts,
- * mayPressAfter): here what the wait guards cannot be taken back, and a clock set back is recovered by Cancel and a new
- * question, which take no wait.
+ * Whether a deciding press at `now` may start by R1: no press of the strip has counted yet, or `decideWaitMs` has
+ * passed since the last one. The clock is strict: a clock read as earlier than that press is inside the wait, as what
+ * the wait guards cannot be taken back; a press that decides nothing (a first Reject, Cancel) is never held and moves
+ * the moment, so it recovers a clock set back. (The connect strip's wait lets such a press through: connect-core.ts.)
  */
-export const mayConfirmAt = (asked: number | null, now: number): boolean => asked !== null && now - asked >= rejectWaitMs
+export const mayDecideAt = (last: number, now: number): boolean => last <= 0 || (now >= last && now - last >= decideWaitMs)
+
+/** A press that counted: its moment is the last press's now, whatever it did. */
+const counted = (presses: Presses, now: number): Presses => ({ ...presses, pressed: now })
+
+/** Whether the block stands at the question. Only `true` is the question; a value of an earlier shape is none. */
+export const isAsking = (presses: Presses, slot: string): boolean => presses.rejecting[slot] === true
 
 /**
- * The first press of Reject, at `now`: its block asks the question and nothing runs, no read and no command. Not while
- * a command of the item is in flight, nor once the block ended for it.
+ * The first press of Reject, at `now`: its block asks the question and nothing runs, no read and no command. It decides
+ * nothing, so it is never held, and it counts as a press. It asks nothing while a command of the item is in flight or
+ * once the block ended for it.
  */
 export const askedToReject = (presses: Presses, id: string, slot: string, now: number): Presses =>
-  isFree(presses, id, slot) ? { ...presses, rejecting: { ...presses.rejecting, [slot]: now } } : presses
+  counted(isFree(presses, id, slot) ? { ...presses, rejecting: { ...presses.rejecting, [slot]: true } } : presses, now)
 
-/** Cancel, at any moment, never held back: the question goes, and the block's Approve and Reject come back. */
-export const rejectCancelled = (presses: Presses, slot: string): Presses => ({ ...presses, rejecting: without(presses.rejecting, slot) })
+/**
+ * Cancel, or Approve at the question, at `now`: the question goes, and the block's Approve and Reject come back. It
+ * decides nothing, is never held, and counts as a press.
+ */
+export const rejectCancelled = (presses: Presses, slot: string, now: number): Presses =>
+  counted({ ...presses, rejecting: without(presses.rejecting, slot) }, now)
 
-/** What a press stands for: one of an approval's verdicts, or a question's answer. */
+/** What a deciding press stands for: one of an approval's verdicts, or a question's answer. */
 type Step = 'approve' | 'reject' | 'answer'
 
 /**
- * Whether a press made at `now` may start: the item is free; a Reject only from a block that asked the question, once
- * the wait has passed, and an Approve only from one that does not stand at it (a drawing older than the question is
- * no press of the person's). A Reject inside the wait starts nothing and leaves the question standing.
+ * Whether a deciding press, past R1's wait, may start: the item is free; a Reject only from a block that stands at the
+ * question, and an Approve only from one that does not (a drawing older than the question is no press of the person's).
  */
-const mayStart = (presses: Presses, id: string, slot: string, step: Step, now: number): boolean => {
+const mayStart = (presses: Presses, id: string, slot: string, step: Step): boolean => {
   if (!isFree(presses, id, slot)) return false
-  if (step === 'reject') return mayConfirmAt(askedAt(presses, slot), now)
+  if (step === 'reject') return isAsking(presses, slot)
   if (step === 'approve') return !isAsking(presses, slot)
   return true
 }
@@ -565,11 +564,19 @@ export function settledWith(presses: Presses, id: string, slot: string, outcome:
  */
 export type Change = (fn: (presses: Presses) => Presses) => Promise<Presses>
 
+/**
+ * One guarded update, R1 first: a deciding press inside the wait does nothing and changes nothing, so it never moves
+ * the moment and a quick hand still gets through a second after the press before. Past it the press counts, whether
+ * or not the item may start, and only then is the item taken.
+ */
 async function claim(change: Change, id: string, slot: string, step: Step, now: number): Promise<boolean> {
   let won = false
   await change(presses => {
-    won = mayStart(presses, id, slot, step, now)
-    return won ? claimed(presses, id, slot) : presses
+    won = false
+    if (!mayDecideAt(lastPressOf(presses), now)) return presses
+    const pressed = counted(presses, now)
+    won = mayStart(pressed, id, slot, step)
+    return won ? claimed(pressed, id, slot) : pressed
   })
   return won
 }
@@ -615,8 +622,8 @@ export type Press = {
 /**
  * One press of Approve, or the second press of Reject: the approval is read again whole, and so is its letter's work
  * item, and the deciding command runs only when it still waits, still has the card's mark and holds what the block
- * was fixed from. One press per item at a time, none once the block ended for it, and a Reject only after its block
- * asked Desktop's question (`askedToReject`) and the wait since has passed (`rejectWaitMs`).
+ * was fixed from. One press per item at a time, none once the block ended for it, none inside R1's wait after the last
+ * press of the strip (`decideWaitMs`), and a Reject only from a block that stands at Desktop's question (`askedToReject`).
  */
 export function pressApproval(run: Run, change: Change, { call, block, account, at }: Press, verdict: 'approve' | 'reject'): Promise<Pressed> {
   const id = held(approvalId, block.id)
