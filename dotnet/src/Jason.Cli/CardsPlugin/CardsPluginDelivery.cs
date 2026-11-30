@@ -185,7 +185,12 @@ internal static class CardsPluginDelivery
 
         if (StandsDown(env) is { } why)
         {
-            return new CardsPluginOutcome(CardsPluginStates.StoodDown, $"Claude Code's plugin jason was neither registered nor taken off: {why}, which never changes Claude Code's configuration. The skills are deployed as ever.");
+            // A dry run deploys no skill, so it ends on the dry run's own closing words rather than the real run's.
+            return new CardsPluginOutcome(
+                CardsPluginStates.StoodDown,
+                dryRun
+                    ? $"Claude Code's plugin jason would be neither registered nor taken off: {why}, which never changes Claude Code's configuration. Nothing was written or run."
+                    : $"Claude Code's plugin jason was neither registered nor taken off: {why}, which never changes Claude Code's configuration. The skills are deployed as ever.");
         }
 
         var folder = CardsPluginFolder.Of(env.Paths);
