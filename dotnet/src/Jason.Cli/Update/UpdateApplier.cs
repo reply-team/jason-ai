@@ -306,7 +306,8 @@ public sealed class UpdateApplier(CliEnvironment env, UpdatePaths update, TimePr
                     env with { BuildVersion = to.ToString(), Out = said, Error = complained },
                     progress,
                     cancellationToken,
-                    request.Feed == UpdateFeed.Default ? null : request.Feed)
+                    request.Feed == UpdateFeed.Default ? null : request.Feed,
+                    env.Error)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -345,6 +346,13 @@ public sealed class UpdateApplier(CliEnvironment env, UpdatePaths update, TimePr
             Say(Skills, group.Exit == ExitCodes.Success
                 ? group.Line
                 : $"{group.Pack} in {string.Join(", ", group.Roots)} not updated — {ReasonSaid(group.Refused)}; run: jason skills update");
+        }
+
+        // Claude Code's plugin rides in the skills: its line says what became of it, a refusal naming its repair, and it
+        // never fails the update.
+        if (outcome.CardsPlugin is { } cards)
+        {
+            Say(Skills, cards.Line);
         }
 
         // And where the verb stopped outside any group's own refusal — a record it could not read before it reached one, a

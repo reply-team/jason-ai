@@ -1,0 +1,134 @@
+// The page the host draws for every card: it shakes hands with the host, waits for the tool's result, and paints the
+// card it names. Light or dark as the host says (the system's choice where it says nothing), as tall as its content so
+// the conversation never holds a scroll inside a scroll, and moved into the pane on "Expand" where the host offers it.
+import '../console/console.css';
+import '../console/chat-cards.css';
+import './cards.css';
+import { define, listen } from '../console/actions';
+import { paint } from '../console/html';
+import { startLocale } from '../platform/i18n';
+import { readAnswer, type Answer, type Refusal } from './answer';
+import { Bridge, type HostContext, type ToolResult } from './bridge';
+import { pageView } from './page';
+import { frameFollower } from './frame';
+import { portOf, pressesOf } from './press';
+
+const root = document.getElementById('card')!;
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+let answer: Answer | null = null;
+let failure: Refusal | null = null;
+/** The host refused the last press: one muted line says so until the next answer. */
+let refused = false;
+/** The host refused the pane: Expand is not drawn again. */
+let expandRefused = false;
+/** The card is taller than the height the host names. */
+let tall = false;
+
+/** The text blocks of a result, joined: what a host that reads text would show. */
+function textOf(result: ToolResult): string {
+    const blocks = Array.isArray(result.content) ? (result.content as unknown[]) : [];
+    return blocks
+        .map((block) =>
+            typeof block === 'object' && block !== null && (block as { type?: unknown }).type === 'text'
+                ? String((block as { text?: unknown }).text ?? '')
+                : '',
+        )
+        .filter((each) => each !== '')
+        .join('\n');
+}
+
+const port = portOf(window, (message) => window.parent.postMessage(message, '*'));
+
+const bridge = new Bridge(port, {
+    toolResult: (result) => {
+        answer = readAnswer(result.structuredContent);
+        failure = answer === null ? { code: null, message: textOf(result) || 'The tool answered with no card.' } : null;
+        refused = false;
+        draw();
+    },
+    toolCancelled: (reason) => {
+        failure = { code: null, message: reason ?? 'The call was cancelled.' };
+        draw();
+    },
+    context: (context) => {
+        theme(context);
+        draw();
+        follower.contextChanged();
+    },
+});
+
+function theme(context: HostContext): void {
+    const element = document.documentElement;
+    if (context.theme === 'light' || context.theme === 'dark') element.dataset['theme'] = context.theme;
+    else delete element.dataset['theme'];
+    element.dataset['mode'] = context.displayMode === 'fullscreen' ? 'fullscreen' : 'inline';
+}
+
+function draw(): void {
+    const wide = bridge.hostContext.displayMode === 'fullscreen';
+    const context = bridge.hostContext;
+    paint(
+        root,
+        pageView({
+            answer,
+            failure,
+            wide,
+            canExpand: !expandRefused && bridge.offers('fullscreen'),
+            canSend: bridge.takesMessages(),
+            now: Date.now(),
+            zone: typeof context['timeZone'] === 'string' ? context['timeZone'] : zone,
+            refused,
+            tall,
+        }),
+    );
+}
+
+/**
+ * Follows the frame: the page's size is said whenever its box changes, so the host fits the frame to the card and nothing
+ * scrolls inside it; and whether the card is taller than the height the host names is measured by one function both when
+ * the box changes and when the host's context does.
+ */
+const follower = frameFollower(
+    // The card's own box, not the document's: a document is never shorter than its frame, so it could never shrink.
+    { context: () => bridge.hostContext, box: () => root.getBoundingClientRect() },
+    {
+        size: (width, height) => bridge.sizeChanged(width, height),
+        tall: (now) => {
+            tall = now;
+            draw();
+        },
+    },
+);
+
+function follow(): void {
+    new ResizeObserver(() => follower.resized()).observe(root);
+}
+
+// Every press goes through the pure presses: a sentence of closed words and ids of the runtime's shape, or the pane.
+const presses = pressesOf(bridge, {
+    refused: () => {
+        refused = true;
+        draw();
+    },
+    expanded: (mode) => {
+        bridge.hostContext.displayMode = mode;
+        theme(bridge.hostContext);
+        draw();
+    },
+    expandRefused: () => {
+        expandRefused = true;
+        draw();
+    },
+});
+for (const [name, press] of Object.entries(presses)) define(name, (args) => press(args));
+
+startLocale();
+theme({});
+listen(root);
+draw();
+follow();
+void bridge.start().catch(() => {
+    failure = { code: null, message: 'The host did not answer the page.' };
+    draw();
+});

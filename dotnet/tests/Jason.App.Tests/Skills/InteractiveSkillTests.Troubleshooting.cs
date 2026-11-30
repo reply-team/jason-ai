@@ -632,4 +632,16 @@ public partial class InteractiveSkillTests
         Assert.Contains("Do not cancel, recreate or resume a parked item", skill, StringComparison.Ordinal);
         Assert.Contains("Work a block holds does not end here: it waits on the block, which is state 11.", skill, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Without it an agent asked why Jason's cards do not appear in Claude Code reads the plugins Jason loaded, or edits
+    /// Claude Code's files, rather than the check that says what the last deployment left and the repair it names.
+    /// </summary>
+    [Fact]
+    public void The_troubleshooting_skill_reads_the_claude_code_plugin_check_when_the_cards_do_not_appear()
+    {
+        var skill = Flattened("troubleshooting-jason");
+        Assert.Contains("read the `claude_code_plugin` check of `jason status --human`", skill, StringComparison.Ordinal);
+        Assert.Contains("The repair the check names is a deployment and not a repair of work: it is `operating-the-installation`'s, run on the person's word.", skill, StringComparison.Ordinal);
+    }
 }

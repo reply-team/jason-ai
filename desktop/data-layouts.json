@@ -15,7 +15,8 @@
     "ui",
     "desktop",
     "layout.json",
-    "setup"
+    "setup",
+    "claude-code"
   ],
   "layouts": {
     "1": {
