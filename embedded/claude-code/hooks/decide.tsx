@@ -3,9 +3,9 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonDecideCall } from '../types'
 import {
-  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, EARLIER_SESSION, IN_WORDS, isDecidingSurface,
-  isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision, REJECT_QUESTION,
-  rejectCancelled, slotOf,
+  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, EARLIER_SESSION, IN_WORDS, isAsking,
+  isDecidingSurface, isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision,
+  REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -21,7 +21,8 @@ export const DECIDE_TOOL = 'mcp__jason__decide'
 
 // A call stored by an earlier shape of the strip (one with no data directory, say) reads as no call: no button.
 const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-2' })
-const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-2' })
+// The question holds the moment it was asked since decide-presses-3; a value of an earlier shape reads as none.
+const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-3' })
 
 const DESCRIPTION = [
   'Call this right after show_needs drew the Needs you card, with the items that card showed and the mark it gave',
@@ -128,13 +129,21 @@ export const registerDecide = (on: On): void => {
       async (press: UiPressArgument): Promise<void> => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
         const slot = slotOf(e.requestId, block.id)
-        // The first Reject and Cancel run nothing: they only move the block to Desktop's question and back.
-        if (act === 'ask' || act === 'cancel') {
-          await change(now => act === 'ask' ? askedToReject(now, block.id, slot) : rejectCancelled(now, slot))
+        // Cancel runs nothing and is never held back: the question goes, and Approve and Reject come back.
+        if (act === 'cancel') {
+          await change(state => rejectCancelled(state, slot))
+          return
+        }
+        // The press's moment by the engine's clock: the question holds when it was asked, and a confirming Reject
+        // within rejectWaitMs of it starts nothing (decide-core.ts, mayConfirmAt).
+        const at = await $.clock.now()
+        // The first Reject runs nothing either: it only turns the block to Desktop's question.
+        if (act === 'ask') {
+          await change(state => askedToReject(state, block.id, slot, at))
           return
         }
         const run = runnerFor({ ok: true, ...call.installation }, processRun($))
-        const one = { call: e.requestId, block, account: call.account }
+        const one = { call: e.requestId, block, account: call.account, at }
         if (act === 'approve' || act === 'reject') await pressApproval(run, change, one, act)
         else await pressDecision(run, change, one, act.index)
       }
@@ -144,14 +153,17 @@ export const registerDecide = (on: On): void => {
       if (held.busy[block.id] === true) return <Text dimColor>Recording…</Text>
       // No hotkey, no autoFocus and no action on a deciding button: only a click or the person's own Enter presses it.
       if (block.id.startsWith('apr_')) {
-        if (held.rejecting[slotOf(e.requestId, block.id)] === true) {
-          // Desktop's second step, its words and its order: a rejection ends the work and cannot be taken back.
+        if (isAsking(held, slotOf(e.requestId, block.id))) {
+          // Desktop's second step and its words, but not its order: a rejection ends the work and cannot be taken back,
+          // and the row is drawn where Approve and Reject stood, so the second click of a double click, or a click
+          // repeated on a slow screen, lands where the first Reject was. Cancel stands there and the confirmation
+          // where Approve stood, never under the pointer; and a confirmation within rejectWaitMs starts nothing.
           return (
             <Box flexDirection="column">
               <Text>{REJECT_QUESTION}</Text>
               <Box flexDirection="row" gap={1}>
-                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>Cancel</Button>
                 <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>Reject</Button>
+                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>Cancel</Button>
               </Box>
             </Box>
           )

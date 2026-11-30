@@ -32,12 +32,13 @@ export type JasonOutcome =
 
 /**
  * The presses of the session: items with a command in flight, each block's last outcome by its slot, and the blocks
- * that stand at Desktop's question before a Reject, by slot.
+ * that stand at Desktop's question before a Reject, by slot, each with the moment the question was asked in the engine
+ * clock's milliseconds (a confirming Reject within a second of it starts nothing).
  */
 export type JasonPresses = {
   readonly busy: { readonly [id: string]: true }
   readonly settled: { readonly [slot: string]: JasonOutcome }
-  readonly rejecting: { readonly [slot: string]: true }
+  readonly rejecting: { readonly [slot: string]: number }
 }
 
 /** One call of the strip, fixed when the model made it. */

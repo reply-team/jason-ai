@@ -460,26 +460,52 @@ const without = <T>(values: { readonly [key: string]: T }, key: string): { reado
 export const REJECT_QUESTION = 'Reject this? It ends the work, and a rejection cannot be taken back.'
 
 /**
- * The first press of Reject: its block asks the question and nothing runs, no read and no command. Not while a
- * command of the item is in flight, nor once the block ended for it.
+ * How long a confirming Reject is held back after its question was asked. The second click of a double click, or a
+ * click repeated on a slow screen, lands well inside it; a person who means it presses again once it has passed.
  */
-export const askedToReject = (presses: Presses, id: string, slot: string): Presses =>
-  isFree(presses, id, slot) ? { ...presses, rejecting: { ...presses.rejecting, [slot]: true } } : presses
+export const rejectWaitMs = 1_000
 
-/** Cancel: the question goes, and the block's Approve and Reject come back. */
+/**
+ * The moment the block asked its question, in the engine clock's milliseconds, or null where it stands at none. A
+ * value of an earlier shape (`true`, from before the wait) reads as no question.
+ */
+export const askedAt = (presses: Presses, slot: string): number | null => {
+  const at: unknown = presses.rejecting[slot]
+  return typeof at === 'number' && Number.isFinite(at) ? at : null
+}
+
+/** Whether the block stands at the question: Reject and Cancel are drawn in place of Approve and Reject. */
+export const isAsking = (presses: Presses, slot: string): boolean => askedAt(presses, slot) !== null
+
+/**
+ * Whether a confirming Reject pressed at `now` may start: its block asked the question, and the wait has passed since.
+ * A clock read as earlier than the question is inside the wait.
+ */
+export const mayConfirmAt = (asked: number | null, now: number): boolean => asked !== null && now - asked >= rejectWaitMs
+
+/**
+ * The first press of Reject, at `now`: its block asks the question and nothing runs, no read and no command. Not while
+ * a command of the item is in flight, nor once the block ended for it.
+ */
+export const askedToReject = (presses: Presses, id: string, slot: string, now: number): Presses =>
+  isFree(presses, id, slot) ? { ...presses, rejecting: { ...presses.rejecting, [slot]: now } } : presses
+
+/** Cancel, at any moment, never held back: the question goes, and the block's Approve and Reject come back. */
 export const rejectCancelled = (presses: Presses, slot: string): Presses => ({ ...presses, rejecting: without(presses.rejecting, slot) })
 
 /** What a press stands for: one of an approval's verdicts, or a question's answer. */
 type Step = 'approve' | 'reject' | 'answer'
 
 /**
- * Whether a press may start: the item is free; a Reject only from a block that asked the question, and an Approve
- * only from one that does not stand at it (a drawing older than the question is no press of the person's).
+ * Whether a press made at `now` may start: the item is free; a Reject only from a block that asked the question, once
+ * the wait has passed, and an Approve only from one that does not stand at it (a drawing older than the question is
+ * no press of the person's). A Reject inside the wait starts nothing and leaves the question standing.
  */
-const mayStart = (presses: Presses, id: string, slot: string, step: Step): boolean => {
+const mayStart = (presses: Presses, id: string, slot: string, step: Step, now: number): boolean => {
   if (!isFree(presses, id, slot)) return false
-  const asking = presses.rejecting[slot] === true
-  return step === 'reject' ? asking : step === 'approve' ? !asking : true
+  if (step === 'reject') return mayConfirmAt(askedAt(presses, slot), now)
+  if (step === 'approve') return !isAsking(presses, slot)
+  return true
 }
 
 /** The item taken for one press: in flight, and its block's question gone with the press. */
@@ -498,17 +524,17 @@ export function settledWith(presses: Presses, id: string, slot: string, outcome:
  */
 export type Change = (fn: (presses: Presses) => Presses) => Promise<Presses>
 
-async function claim(change: Change, id: string, slot: string, step: Step): Promise<boolean> {
+async function claim(change: Change, id: string, slot: string, step: Step, now: number): Promise<boolean> {
   let won = false
   await change(presses => {
-    won = mayStart(presses, id, slot, step)
+    won = mayStart(presses, id, slot, step, now)
     return won ? claimed(presses, id, slot) : presses
   })
   return won
 }
 
-async function once(change: Change, id: string, slot: string, step: Step, press: () => Promise<Outcome>): Promise<Pressed> {
-  if (!(await claim(change, id, slot, step))) return { kind: 'busy' }
+async function once(change: Change, id: string, slot: string, step: Step, now: number, press: () => Promise<Outcome>): Promise<Pressed> {
+  if (!(await claim(change, id, slot, step, now))) return { kind: 'busy' }
   let outcome: Outcome = { kind: 'held', note: 'The press did not finish, so nothing is known to be decided.' }
   try {
     outcome = await press()
@@ -534,18 +560,26 @@ async function after(decided: Said, reread: () => Promise<Said>): Promise<Outcom
   return { kind: 'held', note: `${refusal} It still waits.` }
 }
 
-/** A press of one block: the block as fixed at the call, the call it belongs to and the account it decides as. */
-export type Press = { readonly call: string; readonly block: Extract<Block, { kind: 'open' }>; readonly account: string }
+/**
+ * A press of one block: the block as fixed at the call, the call it belongs to, the account it decides as, and the
+ * moment it was pressed, in the engine clock's milliseconds.
+ */
+export type Press = {
+  readonly call: string
+  readonly block: Extract<Block, { kind: 'open' }>
+  readonly account: string
+  readonly at: number
+}
 
 /**
  * One press of Approve, or the second press of Reject: the approval is read again whole, and so is its letter's work
  * item, and the deciding command runs only when it still waits, still has the card's mark and holds what the block
  * was fixed from. One press per item at a time, none once the block ended for it, and a Reject only after its block
- * asked Desktop's question (`askedToReject`).
+ * asked Desktop's question (`askedToReject`) and the wait since has passed (`rejectWaitMs`).
  */
-export function pressApproval(run: Run, change: Change, { call, block, account }: Press, verdict: 'approve' | 'reject'): Promise<Pressed> {
+export function pressApproval(run: Run, change: Change, { call, block, account, at }: Press, verdict: 'approve' | 'reject'): Promise<Pressed> {
   const id = held(approvalId, block.id)
-  return once(change, id, slotOf(call, id), verdict, async () => {
+  return once(change, id, slotOf(call, id), verdict, at, async () => {
     const fresh = await readApproval(run, id)
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
@@ -569,9 +603,9 @@ export function pressApproval(run: Run, change: Change, { call, block, account }
  * One press of an option: the question is read again, and the answer runs only when it still waits, still has the
  * card's mark, holds what the block was fixed from, and the option at `index` is the one the button showed.
  */
-export function pressDecision(run: Run, change: Change, { call, block, account }: Press, index: number): Promise<Pressed> {
+export function pressDecision(run: Run, change: Change, { call, block, account, at }: Press, index: number): Promise<Pressed> {
   const id = held(decisionId, block.id)
-  return once(change, id, slotOf(call, id), 'answer', async () => {
+  return once(change, id, slotOf(call, id), 'answer', at, async () => {
     const fresh = await readDecision(run, id)
     if (!fresh.ok) return unread(fresh)
     if (fresh.item['id'] !== id) return { kind: 'held', note: 'The read answered another item, so nothing was decided.' }
