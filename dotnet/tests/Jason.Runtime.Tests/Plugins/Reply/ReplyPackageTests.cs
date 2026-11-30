@@ -1702,7 +1702,8 @@ public class ReplyPackageTests
             {
                 $"Needs reply-cli {ReplyCliRelease.Version} or newer", "`reply auth logout`", "sign-in server",
                 "a token refresh fails for a passing reason",
-                "one process at a time", "on Windows", "`executable_incompatible`", "`unavailable`", "npm install -g reply-cli",
+                "one process at a time refresh it, from 0.23.1", "on Windows", "another program holds, from 0.23.2",
+                "`executable_incompatible`", "`unavailable`", "npm install -g reply-cli",
                 "`cli_title`", "status 200", "Reply did not import the contact.", "where Reply's item gave one", "`reply.refused`",
             },
             word => Assert.Contains(word, section, StringComparison.Ordinal));

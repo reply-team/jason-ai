@@ -65,7 +65,7 @@ public partial class PageClaimsTests
         ("journal-forwarder", "1.9.0 sha256:51db65380756347c600f018304c558c3b81152b415df51da10424cec46708a01"),
         ("reply", "0.19.1 sha256:3d462c58f6826657cfa331c2522d40c29c5ef3dfa8e1ca81acbd12820fc11491"),
         ("reply", "0.20.0 sha256:89579c646fef5f4f9b18818347fc3a9625337beae89c1a35cd8600dbaf2c926c"),
-        ("reply", "0.20.1 sha256:0108de27545bbb9a8214518d0ea0bc77fcaca2c2fe9fa742347a16f7e80677ad"),
+        ("reply", "0.20.1 sha256:cec3316680992d8c65d9fd9a8593a408fe53ae0398505131f86f2a59172d7ac8"),
     ];
 
     /// <summary>

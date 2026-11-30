@@ -6,12 +6,12 @@ absorbed by a release of this package alone.
 ## 0.20.1
 
 - Needs reply-cli 0.24.0 or newer, the release whose sign-out, `reply auth logout`, ends the sign-in at Reply's
-  sign-in server too, where an older one only removed it from the computer; Jason Desktop's Sign out runs it. From
-  0.23.2 reply-cli also keeps the sign-in when a token refresh fails for a passing reason (a 429, a 5xx, a timeout or a
-  network error), lets one process at a time refresh it, and on Windows waits a few seconds for a credentials file
-  another program holds. Jason runs several `reply` commands at once, most of all right after it starts, and a reply-cli
-  before 0.23.1 signed the person out on any refresh that failed, two of them refreshing one expired sign-in together
-  among them. With an older reply-cli the reload refuses the program, `executable_incompatible`, and
+  sign-in server too, where an older one only removed it from the computer; Jason Desktop's Sign out runs it. reply-cli
+  also keeps the sign-in when a token refresh fails for a passing reason (a 429, a 5xx, a timeout or a network error)
+  and lets one process at a time refresh it, from 0.23.1, and on Windows waits a few seconds for a credentials file
+  another program holds, from 0.23.2. Jason runs several `reply` commands at once, most of all right after it starts,
+  and a reply-cli before 0.23.1 signed the person out on any refresh that failed, two of them refreshing one expired
+  sign-in together among them. With an older reply-cli the reload refuses the program, `executable_incompatible`, and
   the package is `unavailable` until reply-cli is updated (`npm install -g reply-cli`), which Jason Desktop tries once
   as it starts where npm is on the computer; the other packages load as before.
 - A failure's trace carries the CLI's own sentence for the ending (`cli_title`) beside its code and the status. A refusal
