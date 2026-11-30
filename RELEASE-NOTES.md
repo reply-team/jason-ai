@@ -19,12 +19,12 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.0-rc.2
+# Jason 0.52.0-rc.3
 
 Jason 0.52.0 brings Jason's cards into Claude Code's desktop app: when you ask your agent what waits for you, how an
 agent is doing or how today went, it can answer with a card in the conversation instead of a list in text, and put your
 own decisions on buttons right under it. To draw them, this release registers a plugin in Claude Code, Claude Code's
-plugin `jason`, wherever Jason's skills go into Claude Code. This is the second candidate, 0.52.0-rc.2: it is
+plugin `jason`, wherever Jason's skills go into Claude Code. This is the third candidate, 0.52.0-rc.3: it is
 published as a pre-release for a look before 0.52.0.
 
 ## What is new since 0.51.1
@@ -50,8 +50,8 @@ published as a pre-release for a look before 0.52.0.
   your name, with no model in between, through the same commands a terminal runs, and the strip then says who decided:
   "Approved by", "Rejected by" or "Answered by" and your account name. A first Reject runs nothing and asks "Reject this?
   It ends the work, and a rejection cannot be taken back." over Approve, Cancel and Reject, where only the Reject at the
-  end confirms; for a second after any press of the strip, and after a block of it settles, no deciding button acts, so a double click never rejects. The
-  strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
+  end confirms. For a second after any press of the strip, and after a block of it settles, no button of it acts, so a
+  double click is one click. The strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
 - **Your first steps under the Start card.** The connect strip under it reads the Reply CLI on the computer the session
   runs on: whether Reply is signed in and the state of its accounts, with Sign in with Reply, Add Gmail, Add Outlook,
   Add LinkedIn and Check again; its buttons hold for a second after an act ends, so a double click never opens a second
@@ -71,6 +71,8 @@ published as a pre-release for a look before 0.52.0.
   so `jason plugin list` never shows it. A Claude Code session started after the registration loads it. `jason skills
   install --dry-run` names the lines and runs none; in a chat turn of Jason Desktop or a run Jason launched, it says
   the plugin would be neither registered nor taken off, and that nothing was written or run.
+- **Auto mode.** In Claude Code's auto mode the plugin answers the classifier's question for its own two strip calls,
+  since they only read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 - **One registration an account.** Where another installation's stands, a deployment takes its place by adding its own
   folder and then `claude plugin update jason@jason-cards -s user`, taking nothing off first, and says whose it was.
 - **Off stays off.** One you took off, or turned off, in Claude Code stays off at every update and set-up. A typed
