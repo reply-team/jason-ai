@@ -11,7 +11,7 @@ import type { Act, Press, Tools } from './connect-core'
 import { findOnPath, launchOf, openerArgv } from './connect-launch'
 import { isDecidingSurface, isLaunchedRun } from './decide-core'
 import type { Environment, Platform } from './decide-core'
-import { INSTALLATION_FILE, installationOf } from './installation'
+import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
 
 // The connect strip: a tool the model calls right after the Start card, and under its row one line of the provider
 // program's state, the connections waiting to be finished, and the person's own buttons: Sign in with Reply, Add
@@ -24,14 +24,16 @@ import { INSTALLATION_FILE, installationOf } from './installation'
 export const CONNECT = 'connect'
 export const CONNECT_TOOL = 'mcp__jason__connect'
 
-const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-2' })
+// A call stored by an earlier shape (one whose facts name no Reply account, say) reads as no call: no button.
+const calls = atom({ plugin: 'jason', key: 'connectCalls' } as const, null, { shape: 'connect-call-3' })
 // The act under way and the end of the last one, since connect-busy-3; a mark of an earlier shape reads as none.
 const busy = atom({ plugin: 'jason', key: 'connectBusy' } as const, noActs, { shape: 'connect-busy-3' })
 const told = atom({ plugin: 'jason', key: 'connectTold' } as const, null, { shape: 'connect-told-1' })
 
 const DESCRIPTION = [
-  'Call this right after show_start drew the Start card. It reads the Reply CLI on the computer this session runs',
-  'on: whether it is installed and signed in, and the connections made and not finished yet. In Claude Code\'s',
+  'Call this right after show_start drew the Start card. It reads the Reply account Jason uses, its default, in the',
+  'Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
+  'and the connections made and not finished yet. In Claude Code\'s',
   'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
   'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
   'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
@@ -67,7 +69,8 @@ async function installationIn($: Engine, platform: Platform | undefined) {
 
 /**
  * The core's tools over this machine: the PATH read through `$`, every program started by argv, never a shell, and in
- * the plugin's own folder, never the project the session stands in.
+ * the plugin's own folder, never the project the session stands in; `jason` is the installation's own, as the decide
+ * strip runs it, read afresh from `installation.json` at each run.
  */
 async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools> {
   // Windows writes these names in whatever case it likes (Path, PathExt), and Desktop reads them in any case; the engine
@@ -87,9 +90,18 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
     isFile: (file: string) => $.fs.stat(file).then(stat => stat.kind === 'file', () => false),
     readText: (file: string) => $.fs.read(file).then(text => text, () => null),
   }
+  const jason: Tools['jason'] = async argv => {
+    const installation = await installationIn($, platform)
+    if (!installation.ok) throw new Error(installation.sentence)
+    return runnerFor(installation, async (each, init) => {
+      const ran = await $.process.run(each, { ...init, cwd: $.plugin.root })
+      return { exitCode: ran.exitCode, stdout: ran.isStdoutTruncated ? '' : ran.stdout, stderr: ran.stderr }
+    })(argv)
+  }
   return {
     find: () => launchOf(PROGRAM, lookup),
     run,
+    jason,
     open: async link => {
       const xdgOpen = platform === 'linux' ? await findOnPath('xdg-open', lookup) : null
       const argv = openerArgv(platform, SystemRoot ?? SYSTEMROOT, link, xdgOpen)
@@ -103,16 +115,16 @@ export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchem
 
 /** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
 export const CONNECT_JUDGED =
-  'Jason\'s connect strip only reads the Reply CLI\'s sign-in and accounts and draws the person\'s own buttons under the card; it signs in and connects nothing.'
+  'Jason\'s connect strip only reads which Reply account Jason uses and that account\'s sign-in and connections in the Reply CLI, and draws the person\'s own buttons under the card; it signs in and connects nothing.'
 
 export const registerConnect = (on: On): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
-  // below never reads its input, and it only reads the Reply CLI (`--version`, `auth status`, `account list`, `account
-  // pending`) and fixes what the row draws; a sign-in and an added account are the person's own presses. Never in a
-  // person's place: this event is raised only where the classifier would be asked, after every rule, hook and check a
-  // person may answer. An organization's ceiling, or one that cannot be read, is answered by what lies beneath, and so
-  // is every call where the module registers no tool. No `.catch`: a hook that fails is skipped, and the classifier
-  // decides.
+  // below never reads its input, and it only reads Jason's routes (`jason route list`) and the Reply CLI (`--version`,
+  // `profile list`, `auth status`, `account list`, `account pending`) and fixes what the row draws; a sign-in and a
+  // connected mailbox or LinkedIn account are the person's own presses. Never in a person's place: this event is raised
+  // only where the classifier would be asked, after every rule, hook and check a person may answer. An organization's
+  // ceiling, or one that cannot be read, is answered by what lies beneath, and so is every call where the module
+  // registers no tool. No `.catch`: a hook that fails is skipped, and the classifier decides.
   on('tool.judge', { tool: CONNECT_TOOL }, async ($, e, next) =>
     e.ceiling !== undefined || e.isCeilingUnread === true || (await inert($)) ? next(e) : { decision: 'allow', reason: CONNECT_JUDGED })
 
@@ -126,7 +138,7 @@ export const registerConnect = (on: On): void => {
     const call: JasonConnectCall = { unset, facts, line: null, naming: false, here }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     return { result: answerSentence(facts, { unset, desktop: surfaces.some(isDecidingSurface), here }) }
-  }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and add accounts in Jason Desktop.' }))
+  }).catch(() => ({ deny: 'The connect strip could not be drawn. Ask the person to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (e.props.tool !== CONNECT_TOOL) return next(e)
@@ -190,8 +202,11 @@ export const registerConnect = (on: On): void => {
       if (waiting) return
       try {
         const { platform } = await $.session.info()
+        // An act is made as the Reply account the row names, read at the call or by the last read since: the account
+        // the person sees above the button.
+        const account = (await read($, member))?.facts?.account ?? null
         await update($, member, held => (held === null ? held : { ...held, line: null }))
-        const done = await perform(await toolsOn($, platform as Platform | undefined), press)
+        const done = await perform(await toolsOn($, platform as Platform | undefined), press, account)
         await update($, member, held => (held === null ? held : { ...held, facts: done.facts ?? held.facts, line: done.line, naming: false }))
         // Check again alone is told only when its sentence differs from the last one told: four presses that find the
         // same are one turn, not four. Any other act that ran (a sign-in, an add that made a link) clears the mark, so

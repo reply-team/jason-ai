@@ -32,6 +32,22 @@ type Answer = { exitCode: number; stdout?: string; stderr?: string }
 type Replies = Record<string, Answer>
 const json = (value: unknown): string => JSON.stringify(value)
 
+/** What `jason route list` prints: the runtime's `route.list` answer (docs/api/fixtures/route.list/), its global default as given. */
+const routes = (fallback: unknown): Answer => ({
+  exitCode: 0,
+  stdout: json({ routing_snapshot_id: 'rts_1', plugin_snapshot_id: 'snp_1', global: { default: fallback, operations: {}, channels: {} }, campaigns: [] }),
+})
+
+/** A profile's sign-in and lists as the Reply CLI answers them, signed in as `username`. */
+const signedInAs = (profile: string, username: string): Replies => ({
+  '--version': { exitCode: 0, stdout: '0.24.1\n' },
+  'auth status --json': { exitCode: 0, stdout: json({ authenticated: true, profile, user: { username } }) },
+  'account list --channel email --json': { exitCode: 0, stdout: json({ items: [] }) },
+  'account list --channel linkedin --json': { exitCode: 0, stdout: json({ items: [] }) },
+  'account pending --channel email --json': { exitCode: 0, stdout: json({ items: [], supported: true, unsupported_channels: [] }) },
+  'account pending --channel linkedin --json': { exitCode: 0, stdout: json({ items: [], supported: true, unsupported_channels: [] }) },
+})
+
 const signedIn: Replies = {
   '--version': { exitCode: 0, stdout: '0.24.1\n' },
   'auth status --json': { exitCode: 0, stdout: json({ authenticated: true, profile: 'default', user: { username: 'robin@example.test' } }) },
@@ -44,10 +60,18 @@ const signedIn: Replies = {
   'account pending --channel linkedin --json': { exitCode: 0, stdout: json({ items: [], supported: true, unsupported_channels: [] }) },
 }
 
-const signedOut: Replies = {
+const signedOutAs = (profile: string): Replies => ({
   '--version': { exitCode: 0, stdout: '0.24.1\n' },
-  'auth status --json': { exitCode: 1, stdout: json({ authenticated: false, profile: 'default' }) },
-}
+  'auth status --json': { exitCode: 1, stdout: json({ authenticated: false, profile }) },
+})
+
+const signedOut: Replies = signedOutAs('default')
+
+/**
+ * The world where the strip and Jason's work part: Jason's global default names the profile `work`, signed in as robin,
+ * while the Reply CLI is set to `default`, signed in as ada. A run that names no profile reads ada's.
+ */
+const parted = { account: 'work', current: 'default', profiles: { default: signedInAs('default', 'ada@example.test') } } as const
 
 const connected = (link: string, channel = 'email'): Answer => ({
   exitCode: 0,
@@ -73,12 +97,24 @@ type Setting = {
   openerExit?: number
   /** A run of `reply` with these arguments answers with its stdout said to be cut. */
   cut?: string
+  /** The profile the Reply account Jason uses is: what `replies` answers for. `default` unless said. */
+  account?: string
+  /** The profile the Reply CLI is set to, which a run that names none acts as; the account's unless said. */
+  current?: string
+  /** The answers of the Reply CLI's other profiles, by profile. */
+  profiles?: Record<string, Replies>
+  /** What the installation's `jason route list` answers, or `deny` where it cannot be started; a global default to `reply` naming the account unless said. */
+  routes?: Answer | 'deny'
+  /** What `reply profile list --json` answers; the account and the current profile, the current one current, unless said. */
+  profileList?: Answer
 }
 
 /**
  * A machine whose `reply` answers from `replies`, which a test may change between presses (empty: no `reply` can be
  * started). Linux unless a test says otherwise, where `reply` is started by its name; on Windows it is the executable
- * on the PATH. Every other program (the opener) is recorded and answers 0.
+ * on the PATH. The Reply CLI answers each profile from its own table: a run that names one with `--profile` is that
+ * profile's, a run that names none the current profile's, and `replies` is the table of the account's profile. The
+ * installation's `jason` answers `route list`. Every other program (the opener) is recorded and answers 0.
  */
 function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
   const platform = setting.platform ?? 'linux'
@@ -87,7 +123,10 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
   const reply = isWindows
     ? Object.keys(files).find(file => /reply\.(exe|cmd)$/.test(file)) ?? WINDOWS_REPLY
     : Object.keys(files).find(file => file.endsWith('/reply')) ?? POSIX_REPLY
-  const runs: { argv: string[]; timeoutMs: number | undefined; cwd: string | undefined }[] = []
+  const runs: { argv: string[]; timeoutMs: number | undefined; cwd: string | undefined; env: Record<string, string> | undefined }[] = []
+  const account = setting.account ?? 'default'
+  const current = setting.current ?? account
+  const jason = isWindows ? EXE : '/opt/jason/jason'
   const prompts: string[] = []
   const registered: unknown[] = []
   const variables: Record<string, string> = setting.env ?? (isWindows
@@ -113,7 +152,13 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
   on('fs.stat', (_, e) => (asked.push(pathOf(e.path)), Object.hasOwn(files, pathOf(e.path)) ? { value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } as never } : { deny: 'ENOENT' }))
   on('process.run', async (_, e) => {
     const argv = [...e.argv]
-    runs.push({ argv, timeoutMs: e.init?.timeoutMs, cwd: e.init?.cwd })
+    runs.push({ argv, timeoutMs: e.init?.timeoutMs, cwd: e.init?.cwd, env: e.init?.env as Record<string, string> | undefined })
+    const fallback: Answer = { exitCode: 1, stderr: json({ error: { code: 'not_stood_in' } }) }
+    if (argv[0] === jason) {
+      const said = argv.slice(1).join(' ') === 'route list' ? setting.routes ?? routes({ plugin_id: 'reply', binding: { profile: account } }) : fallback
+      if (said === 'deny') return { deny: 'spawn jason ENOENT' }
+      return { value: { exitCode: said.exitCode, stdout: said.stdout ?? '', stderr: said.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     const isReply = argv[0] === reply || (argv[1] === SCRIPT)
     const args = argv.slice(argv[1] === SCRIPT ? 2 : 1).join(' ')
     if (isReply && setting.hold?.args === args) {
@@ -121,8 +166,14 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
       await setting.hold.until
     }
     if (isReply && Object.keys(replies.current).length === 0) return { deny: 'spawn reply ENOENT' }
-    const fallback: Answer = { exitCode: 1, stderr: json({ error: { code: 'not_stood_in' } }) }
-    const answer = isReply ? replies.current[args] ?? fallback : { exitCode: setting.openerExit ?? 0 }
+    const named = /^--profile (\S+) (.+)$/.exec(args)
+    const [profile, verb] = named === null ? [current, args] : [named[1]!, named[2]!]
+    const table = profile === account ? replies.current : setting.profiles?.[profile] ?? {}
+    const listed = setting.profileList ?? { exitCode: 0, stdout: json({ current, available: [...new Set(['default', account, current])] }) }
+    const answer = !isReply ? { exitCode: setting.openerExit ?? 0 }
+      : args === '--version' ? replies.current[args] ?? fallback
+        : args === 'profile list --json' ? listed
+          : table[verb] ?? fallback
     const result: ProcessRunResult = { exitCode: answer.exitCode, stdout: answer.stdout ?? '', stderr: answer.stderr ?? '', isStdoutTruncated: isReply && setting.cut === args, isStderrTruncated: false }
     return { value: result }
   })
@@ -134,8 +185,9 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   const replyArgs = () => runs.filter(run => run.argv[0] === reply || run.argv[1] === SCRIPT).map(run => run.argv.slice(run.argv[1] === SCRIPT ? 2 : 1).join(' '))
-  const others = () => runs.filter(run => run.argv[0] !== reply && run.argv[1] !== SCRIPT).map(run => run.argv)
-  return { runs, prompts, registered, replyArgs, others, asked, root: () => root, clock }
+  const jasonRuns = () => runs.filter(run => run.argv[0] === jason)
+  const others = () => runs.filter(run => run.argv[0] !== reply && run.argv[1] !== SCRIPT && run.argv[0] !== jason).map(run => run.argv)
+  return { runs, prompts, registered, replyArgs, jasonRuns, others, asked, root: () => root, clock }
 }
 
 type Flags = { isRunning?: boolean; isErrored?: boolean; isInterrupted?: boolean }
@@ -188,10 +240,10 @@ for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as 
 test('not signed in, on the desktop app: the one line, Sign in with Reply and Check again, keyed, with no hotkey, autoFocus or action', async ($, on) => {
   setUp(on, { current: signedOut })
   const said = await call($)
-  expect(said).toContain('Reply: not signed in.')
+  expect(said).toContain('Reply account “default”: not signed in.')
   expect(said).toContain('under this call in Claude Code\'s desktop app')
   const ui = await $.ui.mount(row('desktop'))
-  expect(await texts(ui)).toContain('Reply: not signed in.')
+  expect(await texts(ui)).toContain('Reply account “default”: not signed in.')
   expect(await keys(ui)).toEqual(['connect:sign-in', 'connect:check'])
   for (const button of await ui.findAll({ type: 'Button' })) {
     const props = (button as { props?: Record<string, unknown> }).props ?? {}
@@ -203,32 +255,64 @@ test('not signed in, on the desktop app: the one line, Sign in with Reply and Ch
   await ui.unmount()
 })
 
+for (const [named, answer] of [
+  ['a store error, printed on stderr alone', { exitCode: 1, stderr: json({ error: { code: 'store.read', title: 'The credentials could not be read.' } }) }],
+  ['an answer that is no object', { exitCode: 0, stdout: 'Signed in.\n' }],
+  ['an exit no sign-in ends with', { exitCode: 4, stdout: json({ authenticated: false, profile: 'default' }) }],
+] as const) {
+  test(`a sign-in that could not be read (${named}) is said as that, with Check again and no Sign in, which would replace one the strip cannot see`, async ($, on) => {
+    setUp(on, { current: { ...signedIn, 'auth status --json': answer } })
+    const said = await call($)
+    expect(said).toContain('Reply account “default”: the sign-in could not be read.')
+    expect(said).not.toContain('signing it in')
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await texts(ui)).toContain('Reply account “default”: the sign-in could not be read.')
+    expect(await keys(ui)).toEqual(['connect:check'])
+    await ui.unmount()
+  })
+}
+
+test('a Reply account the Reply CLI does not hold is not signed in, offers no Sign in, and is sent to Jason Desktop\'s Accounts page', async ($, on) => {
+  // reply-cli refuses a run that names a profile it does not hold (src/profile.ts, resolve_profile): exit 2, and on
+  // --json this one line on stderr.
+  const unknown = { exitCode: 2, stderr: json({ error: { code: 'usage.profile', title: 'Unknown profile \'work\'.', hint: 'Create it with `profile add work`, or omit --profile for the default.' } }) }
+  const { replyArgs } = setUp(on, { current: { ...signedInAs('work', 'robin@example.test'), 'auth status --json': unknown } }, parted)
+  const said = await call($)
+  expect(said).toContain('Reply account “work”: not signed in. The person signs it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.')
+  expect(replyArgs().filter(args => args.includes('account '))).toEqual([])
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain('Reply account “work”: not signed in. Sign it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.')
+  expect(await keys(ui)).toEqual(['connect:check'])
+  await ui.unmount()
+})
+
 for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} the line is drawn and no button: the person goes to Jason Desktop`, async ($, on) => {
     setUp(on, { current: signedOut }, { surfaces: [surface] })
     const said = await call($)
     expect(said).toContain('not open in Claude Code\'s desktop app')
+    expect(said).toContain('the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.')
     const ui = await $.ui.mount(row(surface))
-    expect(await texts(ui)).toContain('Reply: not signed in.')
-    expect(await texts(ui)).toContain('No buttons are drawn here: sign in to Reply and add accounts in Jason Desktop.')
+    expect(await texts(ui)).toContain('Reply account “default”: not signed in.')
+    expect(await texts(ui)).toContain('No buttons are drawn here: sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.')
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
     await ui.unmount()
   })
 }
 
-test('Sign in with Reply runs reply auth login with Desktop\'s limit, reads again, and tells the model one sentence', async ($, on) => {
-  const replies = { current: signedOut }
-  const { runs, prompts, replyArgs } = setUp(on, replies)
+test('Sign in with Reply signs in the Reply account Jason uses, never the CLI\'s current profile: reply auth login with its profile and Desktop\'s limit, read again, one sentence told', async ($, on) => {
+  const replies = { current: signedOutAs('work') }
+  const { runs, prompts, replyArgs } = setUp(on, replies, parted)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
-  replies.current = { ...signedIn, 'auth login': { exitCode: 0 } }
+  replies.current = { ...signedInAs('work', 'robin@example.test'), 'auth login': { exitCode: 0 } }
   runs.length = 0
   await ui.press({ key: 'connect:sign-in' })
-  expect(runs.find(run => run.argv.join(' ') === `${POSIX_REPLY} auth login`)?.timeoutMs).toBe(300_000)
-  const after = replyArgs().slice(replyArgs().indexOf('auth login') + 1)
-  expect(after.slice(0, 2)).toEqual(['--version', 'auth status --json'])
-  expect(prompts).toEqual(['Signed in to Reply.'])
-  expect(await texts(ui)).toContain('Reply: signed in as robin@example.test.')
+  expect(runs.find(run => run.argv.join(' ') === `${POSIX_REPLY} --profile work auth login`)?.timeoutMs).toBe(300_000)
+  const after = replyArgs().slice(replyArgs().indexOf('--profile work auth login') + 1)
+  expect(after.slice(0, 2)).toEqual(['--version', '--profile work auth status --json'])
+  expect(prompts).toEqual(['Signed in to Reply account “work”.'])
+  expect(await texts(ui)).toContain('Reply account “work”: signed in as robin@example.test.')
   expect(await ui.find({ type: 'Button', key: 'connect:sign-in' })).toBeUndefined()
   expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:add-linkedin', 'connect:check'])
   await ui.unmount()
@@ -248,15 +332,16 @@ test('a sign-in Reply refused: its own last line, the button stays, and the mode
 })
 
 test('signed in: the line, the connections waiting with Desktop\'s words, no account listed, and the add buttons', async ($, on) => {
-  setUp(on, { current: signedIn })
+  const unnamed = { channel: 'linkedin', id: 6, name: '', kind: 'connect', account_id: null, expires_at: null, expired: false }
+  setUp(on, { current: { ...signedIn, 'account pending --channel linkedin --json': { exitCode: 0, stdout: json({ items: [unnamed], supported: true, unsupported_channels: [] }) } } })
   const said = await call($)
-  // The model is told signed in without the account's name; the drawing keeps it.
-  expect(said).toContain('Reply: signed in. 1 connection made and not finished yet.')
+  // The model is told the Reply account and that it is signed in, without the login; the drawing keeps it.
+  expect(said).toContain('Reply account “default”: signed in. 2 connections made and not finished yet.')
   expect(said).not.toContain('Robin Vale')
   const ui = await $.ui.mount(row('desktop'))
   const shown = await texts(ui)
-  for (const words of ['Reply: signed in as robin@example.test.', 'New Gmail', 'Link valid until 2026-12-01 10:00 UTC', 'Waiting',
-    'A link here is not shown again: add the account again to make a new link.']) expect(shown).toContain(words)
+  for (const words of ['Reply account “default”: signed in as robin@example.test.', 'New Gmail', 'Link valid until 2026-12-01 10:00 UTC', 'Waiting',
+    'A new LinkedIn account', 'A link here is not shown again: connect the mailbox or LinkedIn account again to make a new link.']) expect(shown).toContain(words)
   // The accounts are the Start card's, read by Jason for the campaign: the strip draws none.
   expect(shown.join(' ')).not.toContain('Robin Vale')
   expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:add-linkedin', 'connect:check'])
@@ -269,21 +354,34 @@ test('a channel the Reply account lacks says so in Desktop\'s words and offers n
   })
   const said = await call($)
   expect(said).toContain('This Reply account has no LinkedIn.')
-  expect(replyArgs()).not.toContain('account pending --channel linkedin --json')
+  expect(replyArgs()).toContain('--profile default account pending --channel email --json')
+  expect(replyArgs()).not.toContain('--profile default account pending --channel linkedin --json')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toContain('This Reply account has no LinkedIn.')
   expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:check'])
   await ui.unmount()
 })
 
-test('a Reply CLI below the minimum Desktop holds: one line, no button, nothing read past its version and sign-in', async ($, on) => {
-  const { replyArgs } = setUp(on, { current: { ...signedIn, '--version': { exitCode: 0, stdout: 'reply-cli 0.22.9' } } })
-  const said = await call($)
-  expect(said).toContain('older than 0.23.0')
-  expect(said).toContain('npm install -g reply-cli')
-  expect(replyArgs().filter(args => args.startsWith('account'))).toEqual([])
+test('a channel whose links still waiting could not be read says so in Desktop\'s words, and is never drawn as none waiting', async ($, on) => {
+  setUp(on, { current: { ...signedIn, 'account pending --channel email --json': { exitCode: 1, stderr: json({ error: { code: 'store.read' } }) } } })
+  await call($)
   const ui = await $.ui.mount(row('desktop'))
-  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.23.0 or later: update the Reply CLI.')
+  const shown = await texts(ui)
+  expect(shown).toContain('Email links still waiting could not be read. Check again.')
+  expect(shown).not.toContain('LinkedIn links still waiting could not be read. Check again.')
+  expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:add-linkedin', 'connect:check'])
+  await ui.unmount()
+})
+
+test('a Reply CLI below Desktop\'s minimum, 0.24.0: one line, no button, nothing read past its version and no account learned', async ($, on) => {
+  const { replyArgs, jasonRuns } = setUp(on, { current: { ...signedIn, '--version': { exitCode: 0, stdout: 'reply-cli 0.23.5' } } })
+  const said = await call($)
+  expect(said).toContain('The Reply CLI 0.23.5 is older than 0.24.0, the oldest Jason uses')
+  expect(said).toContain('npm install -g reply-cli')
+  expect(replyArgs()).toEqual(['--version'])
+  expect(jasonRuns()).toEqual([])
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.')
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   await ui.unmount()
 })
@@ -311,6 +409,25 @@ test('a Reply CLI started by its name that cannot be run, or does not answer, is
   await ui.unmount()
 })
 
+for (const [named, setting, read] of [
+  ['the runtime not answering', { routes: { exitCode: 3, stderr: 'Jason is not running. Start it with jason runtime start.' } }, []],
+  ['an answer of no shape the runtime gives', { routes: { exitCode: 0, stdout: json({ global: {} }) } }, []],
+  ['a jason that cannot be started', { routes: 'deny' }, []],
+  ['a default naming no profile, with the Reply CLI\'s profiles unread', { routes: routes({ plugin_id: 'reply', binding: null }), profileList: { exitCode: 1, stderr: json({ error: { code: 'config.read' } }) } }, ['profile list --json']],
+] as const) {
+  test(`which Reply account Jason uses could not be read (${named}): said as that, Check again alone, and never the CLI's current profile read in its place`, async ($, on) => {
+    const { replyArgs } = setUp(on, { current: signedOutAs('work') }, { ...parted, ...setting })
+    const said = await call($)
+    expect(said).toContain('Which Reply account is the default could not be read.')
+    expect(said).not.toContain('ada@example.test')
+    expect(replyArgs()).toEqual(['--version', ...read])
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await texts(ui)).toContain('Which Reply account is the default could not be read.')
+    expect(await keys(ui)).toEqual(['connect:check'])
+    await ui.unmount()
+  })
+}
+
 test('with no installation file the strip runs nothing, draws no button and says Jason is not set up', async ($, on) => {
   const { runs } = setUp(on, { current: signedIn }, { installation: null })
   const said = await call($)
@@ -336,15 +453,15 @@ for (const [platform, opener] of [
   ['linux', [XDG_OPEN, LINK]],
   ['macos', ['/usr/bin/open', LINK]],
 ] as const) {
-  test(`Add Gmail on ${platform}: the connect, then the link to the opener by argv, and the link nowhere else`, async ($, on) => {
-    const replies = { current: signedIn }
-    const { runs, prompts } = setUp(on, replies, { platform })
+  test(`Add Gmail on ${platform}: the connect, as the Reply account Jason uses and not the CLI's current profile, then the link to the opener by argv, and the link nowhere else`, async ($, on) => {
+    const replies = { current: signedInAs('work', 'robin@example.test') }
+    const { runs, prompts } = setUp(on, replies, { platform, ...parted })
     const said = await call($)
     const ui = await $.ui.mount(row('desktop'))
-    replies.current = { ...signedIn, 'account connect --channel email --provider gmail --json': connected(LINK) }
+    replies.current = { ...signedInAs('work', 'robin@example.test'), 'account connect --channel email --provider gmail --json': connected(LINK) }
     runs.length = 0
     await ui.press({ key: 'connect:add-gmail' })
-    expect(runs.map(run => run.argv)).toEqual([[POSIX_REPLY, '--version'], [POSIX_REPLY, 'account', 'connect', '--channel', 'email', '--provider', 'gmail', '--json'], [...opener]])
+    expect(runs.map(run => run.argv)).toEqual([[POSIX_REPLY, '--version'], [POSIX_REPLY, '--profile', 'work', 'account', 'connect', '--channel', 'email', '--provider', 'gmail', '--json'], [...opener]])
     expect(await texts(ui)).toContain('Finish in your browser, then Check again.')
     expect(JSON.stringify(await ui.drawn())).not.toContain('connect.example.test')
     expect(said).not.toContain('connect.example.test')
@@ -353,17 +470,17 @@ for (const [platform, opener] of [
   })
 }
 
-test('Add Outlook on Windows: the connect names office365, and rundll32 from the system folder opens the link', async ($, on) => {
-  const replies = { current: signedIn }
-  const { runs } = setUp(on, replies, { platform: 'windows' })
+test('Add Outlook on Windows: the connect names office365 and the Reply account Jason uses, and rundll32 from the system folder opens the link', async ($, on) => {
+  const replies = { current: signedInAs('work', 'robin@example.test') }
+  const { runs } = setUp(on, replies, { platform: 'windows', ...parted })
   await call($)
   const ui = await $.ui.mount(row('desktop'))
-  replies.current = { ...signedIn, 'account connect --channel email --provider office365 --json': connected(LINK) }
+  replies.current = { ...signedInAs('work', 'robin@example.test'), 'account connect --channel email --provider office365 --json': connected(LINK) }
   runs.length = 0
   await ui.press({ key: 'connect:add-outlook' })
   expect(runs.map(run => run.argv)).toEqual([
     [WINDOWS_REPLY, '--version'],
-    [WINDOWS_REPLY, 'account', 'connect', '--channel', 'email', '--provider', 'office365', '--json'],
+    [WINDOWS_REPLY, '--profile', 'work', 'account', 'connect', '--channel', 'email', '--provider', 'office365', '--json'],
     ['C:\\Windows\\System32\\rundll32.exe', 'C:\\Windows\\System32\\url.dll,FileProtocolHandler', LINK],
   ])
   await ui.unmount()
@@ -377,7 +494,7 @@ for (const [named, env] of [
     const replies = { current: signedIn }
     const { runs } = setUp(on, replies, { platform: 'windows', env: { ...env } })
     const said = await call($)
-    expect(said).toContain('Reply: signed in.')
+    expect(said).toContain('Reply account “default”: signed in.')
     expect(runs[0]?.argv).toEqual([WINDOWS_REPLY, '--version'])
     const ui = await $.ui.mount(row('desktop'))
     replies.current = { ...signedIn, 'account connect --channel email --provider gmail --json': connected(LINK) }
@@ -392,7 +509,7 @@ test('npm\'s batch file on Windows: its script is started with the Node beside i
   const { runs } = setUp(on, { current: signedOut }, { platform: 'windows', files: { [`${NPM}\\reply.cmd`]: npmShim, [`${NPM}\\node.exe`]: '' } })
   await call($)
   expect(runs[0]?.argv).toEqual([`${NPM}\\node.exe`, SCRIPT, '--version'])
-  expect(runs[1]?.argv).toEqual([`${NPM}\\node.exe`, SCRIPT, 'auth', 'status', '--json'])
+  expect(runs.filter(run => run.argv[1] === SCRIPT)[1]?.argv).toEqual([`${NPM}\\node.exe`, SCRIPT, '--profile', 'default', 'auth', 'status', '--json'])
 })
 
 test('npm\'s batch file with no Node beside it: Node from the PATH', async ($, on) => {
@@ -469,9 +586,9 @@ test('a connect Reply refused for the plan: Desktop\'s sentence, nothing opened'
   await ui.unmount()
 })
 
-test('Add LinkedIn asks one field, the name, then connects by it as one argument', async ($, on) => {
-  const replies = { current: signedIn }
-  const { runs } = setUp(on, replies)
+test('Add LinkedIn asks one field, the name, then connects by it as one argument, as the Reply account Jason uses', async ($, on) => {
+  const replies = { current: signedInAs('work', 'robin@example.test') }
+  const { runs } = setUp(on, replies, parted)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   expect(await ui.find({ type: 'Input', key: 'connect:linkedin-name' })).toBeUndefined()
@@ -483,10 +600,10 @@ test('Add LinkedIn asks one field, the name, then connects by it as one argument
   expect(await texts(ui)).toContain('Name the LinkedIn account in one line of up to 100 characters.')
   expect(runs.filter(run => run.argv.includes('connect'))).toEqual([])
 
-  replies.current = { ...signedIn, 'account connect --channel linkedin --name=Robin --rest --json': connected(LINK, 'linkedin') }
+  replies.current = { ...signedInAs('work', 'robin@example.test'), 'account connect --channel linkedin --name=Robin --rest --json': connected(LINK, 'linkedin') }
   runs.length = 0
   await ui.input({ key: 'connect:linkedin-name', text: ' Robin --rest ' })
-  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, 'account', 'connect', '--channel', 'linkedin', '--name=Robin --rest', '--json'])
+  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, '--profile', 'work', 'account', 'connect', '--channel', 'linkedin', '--name=Robin --rest', '--json'])
   expect(runs.map(run => run.argv)).toContainEqual([XDG_OPEN, LINK])
   expect(await ui.find({ type: 'Input', key: 'connect:linkedin-name' })).toBeUndefined()
   expect(await texts(ui)).toContain('Finish in your browser, then Check again.')
@@ -500,8 +617,8 @@ test('Check again reads again, redraws, and tells the model the state in one sen
   const ui = await $.ui.mount(row('desktop'))
   replies.current = { ...signedIn, 'account pending --channel email --json': { exitCode: 0, stdout: json({ items: [] }) } }
   await ui.press({ key: 'connect:check' })
-  expect(await texts(ui)).toContain('Reply: signed in as robin@example.test.')
-  expect(prompts).toEqual(['Checked Reply again: signed in, and no connection is waiting to be finished.'])
+  expect(await texts(ui)).toContain('Reply account “default”: signed in as robin@example.test.')
+  expect(prompts).toEqual(['Checked Reply account “default” again: signed in, and no connection is waiting to be finished.'])
   await ui.unmount()
 })
 
@@ -517,14 +634,28 @@ test('a press the chain says came from another surface than the desktop app runs
   await ui.unmount()
 })
 
-test('the model\'s call runs no act: it only reads', async ($, on) => {
-  const { replyArgs, others, prompts } = setUp(on, { current: signedIn })
-  await call($)
-  expect(replyArgs()).toEqual(['--version', 'auth status --json', 'account list --channel email --json', 'account list --channel linkedin --json',
-    'account pending --channel email --json', 'account pending --channel linkedin --json'])
-  expect(others()).toEqual([])
-  expect(prompts).toEqual([])
-})
+for (const [named, setting, profile, read] of [
+  ['a global default naming the profile work, the CLI set to default', parted, 'work', []],
+  ['no global default, the CLI set to work', { ...parted, current: 'work', profiles: { work: signedInAs('work', 'ada@example.test') }, routes: routes(null) }, 'default', []],
+  ['a global default to another plugin', { ...parted, current: 'work', profiles: { work: signedInAs('work', 'ada@example.test') }, routes: routes({ plugin_id: 'smtp', binding: { profile: 'work' } }) }, 'default', []],
+  ['a global default to reply naming no profile, the CLI set to other', { ...parted, current: 'other', profiles: { default: signedInAs('default', 'ada@example.test') }, routes: routes({ plugin_id: 'reply', binding: null }) }, 'other', ['profile list --json']],
+] as const) {
+  test(`the model's call only reads, each read naming the Reply account Jason uses, never the CLI's current profile: ${named}`, async ($, on) => {
+    const { replyArgs, jasonRuns, others, prompts } = setUp(on, { current: signedInAs(profile, 'robin@example.test') }, { ...setting, account: profile })
+    const said = await call($)
+    // Which account is learned from the installation's own jason, as the decide strip runs it.
+    expect(jasonRuns().map(run => [run.argv, run.env])).toEqual([[['/opt/jason/jason', 'route', 'list'], { JASON_DATA_DIR: '/srv/jason' }]])
+    expect(replyArgs()).toEqual(['--version', ...read, ...['auth status --json', 'account list --channel email --json', 'account list --channel linkedin --json',
+      'account pending --channel email --json', 'account pending --channel linkedin --json'].map(args => `--profile ${profile} ${args}`)])
+    expect(said).toContain(`Reply account “${profile}”: signed in.`)
+    expect(said).not.toContain('ada@example.test')
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await texts(ui)).toContain(`Reply account “${profile}”: signed in as robin@example.test.`)
+    await ui.unmount()
+    expect(others()).toEqual([])
+    expect(prompts).toEqual([])
+  })
+}
 
 test('each call keeps its own read: a second call\'s row is drawn from its own facts', async ($, on) => {
   const replies = { current: signedOut }
@@ -533,10 +664,10 @@ test('each call keeps its own read: a second call\'s row is drawn from its own f
   replies.current = signedIn
   await call($, 'toolu_2')
   const first = await $.ui.mount(row('desktop', 'toolu_1'))
-  expect(await texts(first)).toContain('Reply: not signed in.')
+  expect(await texts(first)).toContain('Reply account “default”: not signed in.')
   await first.unmount()
   const second = await $.ui.mount(row('desktop', 'toolu_2'))
-  expect(await texts(second)).toContain('Reply: signed in as robin@example.test.')
+  expect(await texts(second)).toContain('Reply account “default”: signed in as robin@example.test.')
   await second.unmount()
 })
 
@@ -568,7 +699,7 @@ test('while one act runs no button is drawn in any row, and the strip says it is
   const until = new Promise<void>(resolve => { release = resolve })
   let reached: () => void = () => {}
   const running = new Promise<void>(resolve => { reached = resolve })
-  setUp(on, replies, { hold: { args: 'auth login', until, reached } })
+  setUp(on, replies, { hold: { args: '--profile default auth login', until, reached } })
   await call($, 'toolu_1')
   await call($, 'toolu_2')
   const first = await $.ui.mount(row('desktop', 'toolu_1'))
@@ -591,7 +722,7 @@ test('while one act runs no button is drawn in any row, and the strip says it is
 // --- The zone critics' rulings: this machine, this program, the link, the program's words ----------------------------
 
 const HERE_LINE = 'A link opens in the browser of the computer this session runs on.'
-const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and add accounts in Jason Desktop.'
+const NOT_HERE = 'No buttons are drawn here: this session does not run on the computer in front of you, so a link would open elsewhere. Sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop’s Accounts page.'
 
 for (const [named, setting] of [
   ['a hosted session', { info: { isHosted: true } }],
@@ -609,7 +740,7 @@ for (const [named, setting] of [
     const ui = await $.ui.mount(row('desktop'))
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
     expect(await texts(ui)).toContain(NOT_HERE)
-    expect(runs.map(run => run.argv.slice(1).join(' '))).not.toContain('auth login')
+    expect(runs.filter(run => run.argv.includes('login'))).toEqual([])
     await ui.unmount()
   })
 }
@@ -779,13 +910,13 @@ test('F26: a failed sign-in\'s line carries no link and no control character, an
   }
 })
 
-test('F27: the model is told signed in without the account\'s name; the drawing keeps it', async ($, on) => {
+test('F27: the model is told the Reply account and that it is signed in, never the login; the drawing keeps it', async ($, on) => {
   setUp(on, { current: signedIn })
   const said = await call($)
-  expect(said).toContain('Reply: signed in.')
+  expect(said).toContain('Reply account “default”: signed in.')
   expect(said).not.toContain('robin@example.test')
   const ui = await $.ui.mount(row('desktop'))
-  expect(await texts(ui)).toContain('Reply: signed in as robin@example.test.')
+  expect(await texts(ui)).toContain('Reply account “default”: signed in as robin@example.test.')
   await ui.unmount()
 })
 
@@ -849,7 +980,7 @@ test('G28 (M02): the name field opened on the desktop app is drawn on no other s
 
 test('G28 (M03): a cut answer of the connect is no link', async ($, on) => {
   const replies = { current: signedIn }
-  const { others } = setUp(on, replies, { cut: 'account connect --channel email --provider gmail --json' })
+  const { others } = setUp(on, replies, { cut: '--profile default account connect --channel email --provider gmail --json' })
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   replies.current = { ...signedIn, 'account connect --channel email --provider gmail --json': connected(LINK) }
@@ -877,8 +1008,8 @@ test('G28 (M23): a program below the minimum at the press does nothing, though i
   replies.current = { ...signedIn, '--version': { exitCode: 0, stdout: '0.22.9' } }
   runs.length = 0
   await ui.press({ key: 'connect:add-gmail' })
-  expect(runs.map(run => run.argv.slice(1).join(' ')).filter(args => args.startsWith('account connect'))).toEqual([])
-  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.23.0 or later: update the Reply CLI.')
+  expect(runs.filter(run => run.argv.includes('connect'))).toEqual([])
+  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.')
   await ui.unmount()
 })
 
@@ -904,7 +1035,7 @@ test('G28 (M10 to M12): every run but the sign-in has its own bound', async ($, 
   await ui.press({ key: 'connect:add-gmail' })
   const bound = (args: string) => runs.find(run => run.argv.slice(1).join(' ') === args)?.timeoutMs
   expect(bound('--version')).toBe(15_000)
-  expect(bound('account connect --channel email --provider gmail --json')).toBe(30_000)
+  expect(bound('--profile default account connect --channel email --provider gmail --json')).toBe(30_000)
   expect(runs.find(run => run.argv[0] === XDG_OPEN)?.timeoutMs).toBe(15_000)
   await ui.unmount()
 })
@@ -933,7 +1064,7 @@ test('G29: at a press a program that cannot be run is said to be that, and the r
   replies.current = {}
   await ui.press({ key: 'connect:sign-in' })
   const shown = await texts(ui)
-  expect(shown).not.toContain('Managing Reply accounts here needs the Reply CLI 0.23.0 or later: update the Reply CLI.')
+  expect(shown).not.toContain('Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.')
   expect(shown).toContain('The Reply CLI could not be run: it is not installed, or it did not answer in time.')
   expect(await keys(ui)).toEqual(['connect:check'])
   await ui.unmount()
@@ -946,8 +1077,9 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
   expect(tool).toEqual(connectTool)
   expect(connectTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
   expect(connectTool.description).toBe([
-    'Call this right after show_start drew the Start card. It reads the Reply CLI on the computer this session runs',
-    'on: whether it is installed and signed in, and the connections made and not finished yet. In Claude Code\'s',
+    'Call this right after show_start drew the Start card. It reads the Reply account Jason uses, its default, in the',
+    'Reply CLI on the computer this session runs on: whether the CLI is installed, whether that account is signed in,',
+    'and the connections made and not finished yet. In Claude Code\'s',
     'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
     'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
     'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
@@ -971,8 +1103,8 @@ test('F27: an act clears the told mark, so the first Check again after it is alw
     await clock.advance(actWaitMs)
   }
   expect(prompts).toEqual([
-    'Checked Reply again: signed in, and 1 connection is waiting to be finished.',
-    'Checked Reply again: signed in, and 1 connection is waiting to be finished.',
+    'Checked Reply account “default” again: signed in, and 1 connection is waiting to be finished.',
+    'Checked Reply account “default” again: signed in, and 1 connection is waiting to be finished.',
   ])
   await ui.unmount()
 })
@@ -983,7 +1115,7 @@ test('M08: a second press while an act runs is refused by the handler: one conne
   const until = new Promise<void>(resolve => { release = resolve })
   let reached: () => void = () => {}
   const running = new Promise<void>(resolve => { reached = resolve })
-  const { runs } = setUp(on, replies, { hold: { args: 'account connect --channel email --provider gmail --json', until, reached } })
+  const { runs } = setUp(on, replies, { hold: { args: '--profile default account connect --channel email --provider gmail --json', until, reached } })
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   replies.current = { ...signedIn, 'account connect --channel email --provider gmail --json': connected(LINK) }
@@ -994,7 +1126,7 @@ test('M08: a second press while an act runs is refused by the handler: one conne
   await running
   release()
   await Promise.all([first, second])
-  const connects = runs.filter(run => run.argv.slice(1).join(' ') === 'account connect --channel email --provider gmail --json')
+  const connects = runs.filter(run => run.argv.slice(1).join(' ') === '--profile default account connect --channel email --provider gmail --json')
   expect(connects).toHaveLength(1)
   expect(runs.filter(run => run.argv[0] === XDG_OPEN)).toHaveLength(1)
   await ui.unmount()
@@ -1045,7 +1177,7 @@ test('a press once the wait after an act has passed acts: Add Outlook makes its 
   runs.length = 0
   await clock.advance(actWaitMs)
   await ui.press({ key: 'connect:add-outlook' })
-  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, 'account', 'connect', '--channel', 'email', '--provider', 'office365', '--json'])
+  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, '--profile', 'default', 'account', 'connect', '--channel', 'email', '--provider', 'office365', '--json'])
   expect(runs.map(run => run.argv)).toContainEqual([XDG_OPEN, LINK])
   await ui.unmount()
 })
@@ -1085,7 +1217,7 @@ test('the name field\'s submit inside the wait is held by the press\'s own rule 
   expect(runs).toEqual([])
   await clock.advance(actWaitMs)
   await two.input({ key: 'connect:linkedin-name', text: 'Robin' })
-  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, 'account', 'connect', '--channel', 'linkedin', '--name=Robin', '--json'])
+  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, '--profile', 'default', 'account', 'connect', '--channel', 'linkedin', '--name=Robin', '--json'])
   await one.unmount()
   await two.unmount()
 })
