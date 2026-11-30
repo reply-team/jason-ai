@@ -110,7 +110,8 @@ public static class UninstallReader
             linkUnreadable,
             desktop,
             bases,
-            bases is null ? null : elsewhere);
+            bases is null ? null : elsewhere,
+            CardsPlugin.CardsPluginRemoval.Read(env.Paths));
     }
 
     /// <summary>

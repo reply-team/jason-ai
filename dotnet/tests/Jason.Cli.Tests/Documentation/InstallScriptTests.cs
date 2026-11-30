@@ -684,8 +684,9 @@ public partial class InstallScriptTests
     /// No reading the Windows proof makes of the whole process table, and no new shell it starts, can hang or fail unnamed.
     /// Every reading of <c>Win32_Process</c> carries its own bound, a reading of windows is bounded too - here over a window
     /// of this row's own, off the screen, whose thread answers nothing - no walk over the processes a program started goes
-    /// round a table with a cycle, as an id given again makes one, and every shell given a new environment is started
-    /// by one helper. That helper, run as the proof runs it, tries a start again only where it failed with "The operation
+    /// round a table with a cycle, as an id given again makes one, or takes for a child a process created before its parent,
+    /// as a dead parent's id kept on its children and given again makes one, and every shell given a new environment is
+    /// started by one helper. That helper, run as the proof runs it, tries a start again only where it failed with "The operation
     /// completed successfully", which says no process was started, at most three in all, and throws by its place anything
     /// else. The setup's watcher, run as the proof runs it over a program that ends by itself, its first reading of the
     /// table overrunning its bound, says the call, goes on to the program's end and exit code, and gives the overrun in its
@@ -744,6 +745,7 @@ public partial class InstallScriptTests
         Assert.True(Line("the tree of a cycle") == "2 listed", $"the tree of a table with a cycle is not each process once:{output}");
         Assert.True(Line("a wait over a cycle") == "the program had not ended after 1 seconds", $"a wait's bound over a table with a cycle does not fail by its own sentence:{output}");
         Assert.True(Line("a watch over a cycle") == "ended True, exit 3, 0 overran", $"a watch over a table with a cycle does not go on to the setup's end:{output}");
+        Assert.True(Line("the tree of an older child") == "1000000021", $"the tree of a program takes a process created before it, whose parent's id is the program's, for its child:{output}");
         Assert.True(Line("a wait for an uninstaller").StartsWith("Get-CimInstance Win32_Process, the whole process table, had not returned after ", StringComparison.Ordinal), $"a wait for an uninstaller whose reading overran does not name the call:{output}");
         Assert.True(Line("a leg watched throughout") == "0 failures", $"a leg watched throughout, that did as expected, failed:{output}");
         Assert.True(Line("a leg not watched throughout").StartsWith("1 failures, a leg was not watched throughout, so that it showed no window is not proved: Get-CimInstance Win32_Process, ", StringComparison.Ordinal), $"a leg whose watch overran did not fail by it alone:{output}");
@@ -835,10 +837,13 @@ public partial class InstallScriptTests
         [Console]::Out.WriteLine("a wait for an uninstaller: $seen")
 
         # A table with a cycle: the program, one it started, one that one started, and the program again under the last. A
-        # walk that goes round it reads past any use: the table then ends it, and it is said.
+        # walk that goes round it reads past any use: the table then ends it, and it is said. Every row is created at one
+        # moment, as a row of the real table carries its creation, so the walk's check that a child is not older than its
+        # parent lets the cycle stand.
         $script:reads = 0
+        $script:created = [datetime]::new(2026, 1, 1)
         function New-Row([int] $id, [int] $under) {
-            $row = [pscustomobject]@{ ProcessId = $id; Under = $under; Name = 'row'; CommandLine = "row $id"; ExecutablePath = '' }
+            $row = [pscustomobject]@{ ProcessId = $id; Under = $under; Name = 'row'; CommandLine = "row $id"; ExecutablePath = ''; CreationDate = $script:created }
             $row | Add-Member -MemberType ScriptProperty -Name ParentProcessId -Value { if ((++$script:reads) -gt 5000) { return 0 }; $this.Under } -PassThru
         }
         function Get-Round { if ($script:reads -gt 5000) { ', a walk without end' } }
@@ -858,6 +863,16 @@ public partial class InstallScriptTests
         $seen = try { $watched = Watch-Setup @SETUP@ @('2000', '3') 30; "ended $($watched.Ended), exit $($watched.Exit), $($watched.Overran.Count) overran" } catch { $_.Exception.Message }
         [Console]::Out.WriteLine("a watch over a cycle: $seen$(Get-Round)")
         Set-Item -Path function:script:Get-EveryProcess -Value $first
+        $script:table = $null
+
+        # Under the program's id, one row created after the program and one created before it, as Windows keeps a dead
+        # parent's id on its children and gives the id to a later process: the tree takes the later one alone.
+        $script:table = @(
+            [pscustomobject]@{ ProcessId = $program.Id; ParentProcessId = 1; Name = 'row'; CommandLine = 'the program'; ExecutablePath = ''; CreationDate = $script:created },
+            [pscustomobject]@{ ProcessId = 1000000021; ParentProcessId = $program.Id; Name = 'row'; CommandLine = 'started by the program'; ExecutablePath = ''; CreationDate = $script:created.AddSeconds(1) },
+            [pscustomobject]@{ ProcessId = 1000000022; ParentProcessId = $program.Id; Name = 'row'; CommandLine = 'older than the program'; ExecutablePath = ''; CreationDate = $script:created.AddSeconds(-1) })
+        $seen = try { @(Write-ProcessTree $program 6>&1 | Where-Object { "$_" -match ', started by ' } | ForEach-Object { "$_".Trim().Split(',')[0] }) -join ' ' } catch { $_.Exception.Message }
+        [Console]::Out.WriteLine("the tree of an older child: $seen")
         $script:table = $null
 
         $script:windows = @()
@@ -1210,6 +1225,34 @@ public partial class InstallScriptTests
         Assert.True(exit == 0, stdout + stderr);
         return File.ReadAllBytes(output);
     });
+
+    /// <summary>
+    /// Windows gives a freed process id to a later process, so every process the Windows proof keeps and asks of again later
+    /// is kept by its id and its start: the window's processes <c>Open-Window</c> gives, asked after the update's installer,
+    /// whose --force-run has started the new application by then; the helpers a clean begin stops; the uninstaller runs a
+    /// wait has already taken and the runs the terminal's uninstall watched; the main windows ended or read seconds after
+    /// they were listed; and the waiter a removal's report names by its id alone, which is no process started after the
+    /// verb had ended.
+    /// </summary>
+    [Fact]
+    public void The_Windows_proof_knows_a_process_it_keeps_by_its_id_and_its_start()
+    {
+        var script = File.ReadAllText(Path.Combine(RepositoryRoot(), ".github", "scripts", "Test-InstallationWindows.ps1")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.Contains("[pscustomobject]@{ ProcessId = [int] $_.ProcessId; CreationDate = $_.CreationDate }", WindowsProofFunction(script, "Open-Window("), StringComparison.Ordinal);
+        Assert.Contains("$stillOpen = @($opened | Where-Object { Test-SameProcess $_ })", WindowsProofStep(script, "InstallOverPrevious"), StringComparison.Ordinal);
+        Assert.Contains("$now[0].CreationDate -eq $kept.CreationDate", WindowsProofFunction(script, "Test-SameProcess("), StringComparison.Ordinal);
+        Assert.Contains("created = $created; command_line = $started", WindowsProofFunction(script, "Register-Scratch("), StringComparison.Ordinal);
+        Assert.Contains("$now[0].CreationDate.ToUniversalTime().Ticks -eq [long] $record.created", WindowsProofFunction(script, "Get-RunningScratch {"), StringComparison.Ordinal);
+        var wait = WindowsProofFunction(script, "Wait-UninstallerEnded(");
+        Assert.Contains("$seen.Add(\"$($process.Id)@$(try { $process.StartTime.Ticks } catch { '?' })\")", wait, StringComparison.Ordinal);
+        Assert.Contains("$seen.Add(\"$id@$($process.StartTime.Ticks)\")", wait, StringComparison.Ordinal);
+        var terminal = WindowsProofStep(script, "UninstallFromTerminal");
+        Assert.Contains("$key = \"$id@$(if ($run.CreationDate) { $run.CreationDate.ToUniversalTime().Ticks } else { '?' })\"", terminal, StringComparison.Ordinal);
+        Assert.Contains("Wait-Until { -not (Test-SameProcess $asked) } 30 'the asking uninstaller ending'", terminal, StringComparison.Ordinal);
+        Assert.Contains("$main | Where-Object { Test-SameProcess $_ } | ForEach-Object { Stop-Process", WindowsProofStep(script, "InstallOverOpenWindow"), StringComparison.Ordinal);
+        Assert.Contains("@($main | Where-Object { Test-SameProcess $_ } | ForEach-Object { Get-VisibleWindows", WindowsProofStep(script, "SilentUpdateLegs"), StringComparison.Ordinal);
+        Assert.Contains("$process = Get-Process -Id $waiter -ErrorAction SilentlyContinue | Where-Object { try { $_.StartTime -le $removedBy } catch { $false } }", script, StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// The line over a running command-line install on Windows: the setup's own <c>jason install</c> retires that install and

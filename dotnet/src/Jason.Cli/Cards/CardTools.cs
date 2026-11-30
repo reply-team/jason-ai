@@ -1,0 +1,286 @@
+using System.Text.Json.Nodes;
+using Jason.Contracts.Execution;
+
+namespace Jason.Cli.Cards;
+
+/// <summary>What a card's builder gives: the card, or a sentence that says why there is none.</summary>
+internal sealed record CardAnswer(JsonObject? Card, string? Refusal)
+{
+    public static CardAnswer Of(JsonObject card) => new(card, null);
+
+    public static CardAnswer Refused(string sentence) => new(null, sentence);
+}
+
+/// <summary>
+/// The four tools <c>jason mcp-server</c> offers, every one a read: each answer is ONE object, <c>structuredContent</c>,
+/// that the model and the page read alike — the card's name, a summary sentence for the model, the moment it was read
+/// and the card's facts — with the summary repeated as the text content for a host that reads only text. Each tool names
+/// the page that draws it, <see cref="CardsPage.Uri"/>; nothing here asks whether the client draws pages.
+/// </summary>
+internal sealed class CardTools(CliEnvironment env)
+{
+    public const string Today = "show_today";
+
+    public const string Agent = "show_agent";
+
+    public const string Needs = "show_needs";
+
+    public const string Start = "show_start";
+
+    private static readonly string[] Names = [Today, Agent, Needs, Start];
+
+    /// <summary>What a tool says with no runtime to read: what <c>jason status</c> says of a runtime that is not running, and its fix.</summary>
+    public const string NotRunning =
+        "Jason's runtime is not running, so there is nothing to show. `jason runtime start` starts it (opening Jason Desktop does too); `jason status` checks the installation.";
+
+    /// <summary>What a tool says where the runtime's descriptor is there and closed to this account.</summary>
+    public const string DescriptorDenied =
+        "Jason's runtime cannot be asked: its descriptor is there, but this account may not read it. `jason status` checks the installation.";
+
+    /// <summary>What a tool says where the runtime refused the descriptor's token.</summary>
+    public const string TokenRefused =
+        "Jason's runtime refused this installation's token, so there is nothing to show. `jason status` checks the installation.";
+
+    public const string InertRefusal =
+        "Jason's cards are not offered inside a run Jason launched or a chat turn of Jason Desktop.";
+
+    public static bool Knows(string name) => Names.Contains(name, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Inside a run Jason launched (<c>JASON_ATTEMPT_ID</c>), a confined call (<c>JASON_CONFINED</c>) or a chat turn of Jason
+    /// Desktop (<c>JASON_CHAT_TURN</c>) the server offers nothing: a card is for a person's own session, and the session that
+    /// started the server passed its whole environment on.
+    /// </summary>
+    public bool Inert => env.ChatTurn() || env.Confined() || Confinement.Confines(env.AttemptFromEnvironment());
+
+    public JsonArray List()
+    {
+        if (Inert)
+        {
+            return [];
+        }
+
+        return
+        [
+            Tool(
+                Today,
+                "Today",
+                "Show Jason's Today card: what waits for the person's decision (approvals and questions) and the last 14 days of outreach across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced; all but bounced with the last 24 hours against the 24 before. Call it when the person asks how things are going, what is new today, or for an overview. Read-only. After it, say one sentence; the card shows the rest.",
+                []),
+            Tool(
+                Agent,
+                "Agent report",
+                "Show the report card of one Jason agent (a campaign): its status, where its people stand now, the last 30 days of activity with Contacted and Replied by day, how its messages are decided, and what waits in it. Call it when the person asks how one agent or campaign is doing. Read-only. After it, say one sentence; the card shows the rest.",
+                new JsonObject { ["campaign_id"] = Property("The agent's campaign id, cmp_...") },
+                "campaign_id"),
+            Tool(
+                Needs,
+                "Needs you",
+                "Show the Needs you card: the approvals and questions waiting for the person's decision, in every agent or in one, with one item opened whole: a letter with its sender, recipient, channel, the thread it follows, subject, body and the reviewers' doubts, or a question with its options; every other item is a row. Call it when the person asks what waits for them or wants to see an item. Right after it, and only when its decide member holds an item, call mcp__jason__decide with exactly that member, so the person decides under the card; never approve, reject or answer yourself. Read-only.",
+                new JsonObject
+                {
+                    ["campaign_id"] = Property("Only this agent's items: a campaign id, cmp_..."),
+                    ["item_id"] = Property("The item to open whole: an approval apr_... or a question dec_...; the first waiting item when absent."),
+                }),
+            Tool(
+                Start,
+                "Start",
+                "Show the Start card: which plugin each of the plan's channels sends through and whether it can send now, the accounts Jason reads for the draft agent on each channel with their states, the plan in the words you give, and the draft's status. Call it when the person is setting up or about to start an agent, with the plan's words; with no campaign_id it shows the plugin and the plan, and accounts are read once there is a draft agent. Right after it, call mcp__jason__connect so the person can sign in to the provider or add an account under the card; call show_start again when they say they did. Read-only.",
+                new JsonObject
+                {
+                    ["campaign_id"] = Property("The draft agent's campaign id, cmp_..., when there is one."),
+                    ["who"] = Property("Who the agent writes to, in the plan's words."),
+                    ["offer"] = Property("What we offer, in the plan's words."),
+                    ["written_as"] = Property("Who the messages are written as."),
+                    ["channels"] = Property("The channels it writes on, such as Email and LinkedIn."),
+                }),
+        ];
+    }
+
+    public async Task<JsonObject> CallAsync(string name, JsonObject arguments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (Inert)
+        {
+            return Failure(InertRefusal);
+        }
+
+        var checkedArguments = Arguments(name, arguments);
+        if (checkedArguments.Refusal is { } wrong)
+        {
+            return Failure(wrong);
+        }
+
+        CardReads? opened;
+        try
+        {
+            opened = CardReads.Open(env, out var denied);
+            if (opened is null)
+            {
+                return Failure(denied ? DescriptorDenied : NotRunning);
+            }
+        }
+        catch (Exception unusable) when (unusable is ArgumentException or UriFormatException or InvalidOperationException)
+        {
+            // A descriptor cut short or written by another version: no address to ask, so no runtime to show anything from.
+            return Failure(NotRunning);
+        }
+
+        using var reads = opened;
+
+        var clock = env.Clock ?? TimeProvider.System;
+        var now = clock.GetUtcNow();
+        var zone = clock.LocalTimeZone;
+        CardAnswer answer;
+        try
+        {
+            var given = checkedArguments.Values;
+            answer = name switch
+            {
+                Today => await TodayCard.BuildAsync(reads, now, zone, cancellationToken).ConfigureAwait(false),
+                Agent => await AgentCard.BuildAsync(reads, given["campaign_id"]!, now, zone, cancellationToken).ConfigureAwait(false),
+                Needs => await NeedsCard.BuildAsync(reads, given.GetValueOrDefault("campaign_id"), given.GetValueOrDefault("item_id"), now, cancellationToken).ConfigureAwait(false),
+                _ => await StartCard.BuildAsync(reads, given, now, cancellationToken).ConfigureAwait(false),
+            };
+        }
+        catch (RuntimeGoneException)
+        {
+            return Failure(NotRunning);
+        }
+        catch (TokenRefusedException)
+        {
+            return Failure(TokenRefused);
+        }
+        catch (Exception unforeseen) when (unforeseen is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // One call ends, never the server: the host would lose every card for the rest of its session. Its type alone
+            // is said, since a message may carry what a read held.
+            await env.Error.WriteLineAsync($"mcp-server: {name} failed with {unforeseen.GetType().Name}.").ConfigureAwait(false);
+            return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
+        }
+
+        if (answer.Refusal is { } refusal)
+        {
+            return Failure(refusal);
+        }
+
+        var card = answer.Card!;
+        return new JsonObject
+        {
+            ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = card["summary"]!.DeepClone() }),
+            ["structuredContent"] = card,
+            ["isError"] = false,
+        };
+    }
+
+    /// <summary>Whether every argument given is one the tool's schema lists.</summary>
+    public static bool TakesAll(string name, JsonObject arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        var takes = Takes(name);
+        return arguments.All(pair => takes.Contains(pair.Key, StringComparer.Ordinal));
+    }
+
+    private static string[] Takes(string name) => name switch
+    {
+        Agent => ["campaign_id"],
+        Needs => ["campaign_id", "item_id"],
+        Start => ["campaign_id", "who", "offer", "written_as", "channels"],
+        _ => [],
+    };
+
+    /// <summary>The tool's arguments as text, each one it takes; a missing required one or one that is not text refuses the call.</summary>
+    private static (Dictionary<string, string?> Values, string? Refusal) Arguments(string name, JsonObject arguments)
+    {
+        var takes = Takes(name);
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var key in takes)
+        {
+            var node = arguments[key];
+            if (node is null)
+            {
+                continue;
+            }
+
+            if (McpServer.Text(node) is not { } text)
+            {
+                return (values, $"{key} is text.");
+            }
+
+            values[key] = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+
+        if (name == Agent && values.GetValueOrDefault("campaign_id") is null)
+        {
+            return (values, "show_agent needs campaign_id, the agent's campaign id (cmp_...); `jason campaign list` lists them.");
+        }
+
+        // An id the model gives is held to the runtime's shape on arrival, and refused otherwise with a fixed sentence: what
+        // it gave is never repeated in the server's voice.
+        if (values.GetValueOrDefault("campaign_id") is { } campaign && !IsId(campaign, "cmp_"))
+        {
+            return (values, "campaign_id names an agent by its id: cmp_ and 26 letters and digits; `jason campaign list` lists them.");
+        }
+
+        if (values.GetValueOrDefault("item_id") is { } item && !IsId(item, "apr_") && !IsId(item, "dec_"))
+        {
+            return (values, "item_id names an approval (apr_ and 26 letters and digits) or a question (dec_ and 26 letters and digits).");
+        }
+
+        return (values, null);
+    }
+
+    /// <summary>Whether a value is an id of the runtime's shape: its prefix and a ULID, 26 characters of Crockford's base 32 in capitals.</summary>
+    internal static bool IsId(string value, string prefix) =>
+        value.Length == prefix.Length + 26
+        && value.StartsWith(prefix, StringComparison.Ordinal)
+        && value.AsSpan(prefix.Length).IndexOfAnyExcept("0123456789ABCDEFGHJKMNPQRSTVWXYZ") < 0;
+
+    private static JsonObject Failure(string sentence) => new()
+    {
+        ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = sentence }),
+        ["isError"] = true,
+    };
+
+    private static JsonObject Property(string description) => new() { ["type"] = "string", ["description"] = description };
+
+    private static JsonObject Tool(string name, string title, string description, JsonObject properties, params string[] required)
+    {
+        var schema = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = properties,
+            ["additionalProperties"] = false,
+        };
+        if (required.Length > 0)
+        {
+            schema["required"] = new JsonArray(required.Select(each => (JsonNode)each).ToArray());
+        }
+
+        return new JsonObject
+        {
+            ["name"] = name,
+            ["title"] = title,
+            ["description"] = description,
+            ["inputSchema"] = schema,
+            ["annotations"] = new JsonObject
+            {
+                ["title"] = title,
+                ["readOnlyHint"] = true,
+                ["destructiveHint"] = false,
+                ["idempotentHint"] = true,
+                ["openWorldHint"] = false,
+            },
+            ["_meta"] = new JsonObject
+            {
+                ["ui"] = new JsonObject
+                {
+                    ["resourceUri"] = CardsPage.Uri,
+                    ["visibility"] = new JsonArray("model", "app"),
+                },
+                // The flat key the MCP Apps specification still names for hosts that read it.
+                ["ui/resourceUri"] = CardsPage.Uri,
+            },
+        };
+    }
+}

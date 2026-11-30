@@ -17,14 +17,16 @@ namespace Jason.ReplyCliStub;
 /// whether a send bounced, its kind and its moment, on <c>direct-send get</c>, from 0.22.0; and the first that sends a
 /// direct email as a follow-up in the thread of an earlier one, <c>contact send-email --follows</c>, with a code of its own
 /// for each refusal of it, and prints the email a send follows on <c>direct-send get</c>, from 0.23.0; and the first that
-/// keeps the sign-in when a token refresh fails for a passing reason, lets one process at a time refresh it, and on Windows
-/// waits a few seconds for a credentials file another program holds, from 0.23.2, which this stand-in, refreshing no
-/// token, has nothing of. It is named once, here; the tests hold the package's manifest, its README and its changelog to
-/// it, so moving the release is this line and the sentences they read.
+/// keeps the sign-in when a token refresh fails for a passing reason and lets one process at a time refresh it, from
+/// 0.23.1, and the first that on Windows waits a few seconds for a credentials file another program holds, from 0.23.2,
+/// which this stand-in, refreshing no token, has nothing of; and the first whose <c>auth logout</c> ends the sign-in at
+/// Reply's sign-in server too, from 0.24.0, which it has nothing of either, answering no <c>auth logout</c>. It is named
+/// once, here; the tests hold the package's manifest, its README and its changelog to it, so moving the release is this
+/// line and the sentences they read.
 /// </summary>
 public static partial class ReplyCliRelease
 {
-    public const string Version = "0.23.2";
+    public const string Version = "0.24.0";
 
     /// <summary>
     /// The User-Agent this release sends to Reply: <c>reply-cli/&lt;version&gt;</c>, with the program named by

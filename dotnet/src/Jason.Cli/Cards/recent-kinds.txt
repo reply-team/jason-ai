@@ -1,0 +1,17 @@
+# The journal kinds the Today card's recent activity asks for, one a line: exactly those Desktop's feed has words for
+# (ui/src/console/feed.ts), so the newest lines the card is given are lines it can word. The page's tests hold this
+# file to the feed's own list.
+inbound_reply_observed
+approval_requested
+decision_raised
+campaign_created
+campaign_started
+campaign_paused
+workitem_failed
+workitem_expired
+provider_blocked
+approval_approved
+approval_rejected
+decision_answered
+campaign_archived
+workitem_succeeded

@@ -4,6 +4,7 @@ import type {
     DesktopAccounts,
     DesktopBoundTeam,
     DesktopReply,
+    DesktopReplyDone,
     DesktopReplyOrg,
     DesktopReplySignIn,
     DesktopReplyTeam,
@@ -166,6 +167,8 @@ const accountSignIn = { user: true, team: true } as const satisfies Record<keyof
 // The organization a bound team belongs to, as Reply named it after a sign-in; absent where Reply has not said it.
 const boundTeam = { id: true, name: true, org: true } as const satisfies Record<keyof DesktopBoundTeam, true>;
 const replyOrg = { id: true, name: true } as const satisfies Record<keyof DesktopReplyOrg, true>;
+// An act done, and the desktop's one sentence where its end needs more: a Sign out that Reply did not confirm.
+const replyDone = { done: true, warning: true } as const satisfies Record<keyof DesktopReplyDone, true>;
 
 const held: [
     Exactly<keyof typeof top, keyof JasonDesktop>,
@@ -184,13 +187,15 @@ const held: [
     Exactly<keyof typeof accountSignIn, keyof DesktopReplySignIn>,
     Exactly<keyof typeof boundTeam, keyof DesktopBoundTeam>,
     Exactly<keyof typeof replyOrg, keyof DesktopReplyOrg>,
+    Exactly<keyof typeof replyDone, keyof DesktopReplyDone>,
     Exactly<keyof typeof links, keyof JasonDesktop['links']>,
     Exactly<keyof typeof pairing, keyof JasonDesktop['pairing']>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 
 describe('the desktop seam', () => {
     it('is exactly the members the desktop implements', () => {
         expect(held).toEqual([
+            true,
             true,
             true,
             true,
@@ -344,5 +349,6 @@ describe('the desktop seam', () => {
         expect(Object.keys(accountSignIn)).toEqual(['user', 'team']);
         expect(Object.keys(boundTeam)).toEqual(['id', 'name', 'org']);
         expect(Object.keys(replyOrg)).toEqual(['id', 'name']);
+        expect(Object.keys(replyDone)).toEqual(['done', 'warning']);
     });
 });

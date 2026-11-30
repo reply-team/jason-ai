@@ -32,6 +32,7 @@ public sealed class FakeInstallation : HttpMessageHandler
 {
     private readonly TempTree _tree = new();
     private readonly FakeRelease _release;
+    private readonly string _dataFolder;
 
     /// <param name="from">The version installed.</param>
     /// <param name="to">The version the release offers.</param>
@@ -43,8 +44,13 @@ public sealed class FakeInstallation : HttpMessageHandler
     /// Where under the test's own tree the executable is installed: <c>install</c> when not given, or the folder an application
     /// carries its jason in, for an installation Jason Desktop carries (<see cref="FakeDesktop"/>).
     /// </param>
-    public FakeInstallation(SemanticVersion? from = null, SemanticVersion? to = null, IReadOnlyDictionary<string, string>? releaseNotices = null, string? installedIn = null)
+    /// <param name="dataFolder">
+    /// Where under the test's own tree the data directory is: <c>data</c> when not given, or <c>home/.jason</c> for the
+    /// account's own installation, whose data directory is the one the account's home names.
+    /// </param>
+    public FakeInstallation(SemanticVersion? from = null, SemanticVersion? to = null, IReadOnlyDictionary<string, string>? releaseNotices = null, string? installedIn = null, string? dataFolder = null)
     {
+        _dataFolder = dataFolder ?? "data";
         _installedIn = installedIn ?? "install";
         From = from ?? SemanticVersion.Current;
         To = to ?? SemanticVersion.Parse("9.9.9");
@@ -187,7 +193,7 @@ public sealed class FakeInstallation : HttpMessageHandler
         }
     }
 
-    public JasonPaths Paths => new(Path.Combine(_tree.Root, "data"));
+    public JasonPaths Paths => new(Path.Combine(_tree.Root, _dataFolder));
 
     /// <summary>The test's own tree, for a fake that lays things beside the installation.</summary>
     public string Root => _tree.Root;

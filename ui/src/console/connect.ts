@@ -428,6 +428,8 @@ interface ActDialog {
     /** A link the desktop put on the clipboard for the person to hand on; the card never holds the link itself. */
     copied: DesktopReplyCopied | null;
     done: boolean;
+    /** The desktop's sentence where a done needs a warning, said under it: a Sign out that Reply did not confirm. */
+    warning: string | null;
     refused: DesktopReplyRefusal | null;
     /** The sender the act was on, for a Reconnect a signed-out refusal offers; null for a new one. */
     sender: { channel: Channel; id: string } | null;
@@ -457,6 +459,17 @@ const signedOut = signal<readonly string[]>([]);
 const cardRefused = signal<{ place: Place; account: string; said: string; read: number; signIn?: string } | null>(null);
 /** Moves on at each ask and each close, so an answer that comes after its dialog was closed or replaced is dropped. */
 let asked = 0;
+/**
+ * The asks the desktop has not answered yet, by their number: the card each was asked on and the account it drew then.
+ * A card that goes takes its asks with it, so a done's warning whose dialog was closed first opens only on a card still
+ * drawn (`ask`).
+ */
+const waitingAsks = new Map<number, { place: Place; account: string }>();
+
+/** Forgets the asks of the cards `gone` names: they went before the desktop answered. */
+function forgetAsks(gone: (place: Place) => boolean): void {
+    for (const [each, waiting] of waitingAsks) if (gone(waiting.place)) waitingAsks.delete(each);
+}
 
 const mailboxProviders: readonly (readonly ['gmail' | 'office365', string])[] = [
     ['gmail', 'Gmail'],
@@ -482,6 +495,7 @@ export function dropDialogs(place: Place): void {
     if (naming.peek() === place) naming.value = null;
     if (limiting.peek()?.place === place) limiting.value = null;
     if (cardRefused.peek()?.place === place) cardRefused.value = null;
+    forgetAsks((each) => each === place);
 }
 
 /** The place whose dialog the card holds open; null when none is. */
@@ -497,6 +511,7 @@ export function resetDialogs(): void {
     copying.value = false;
     cardRefused.value = null;
     addingAccount.value = { asking: false, refused: null };
+    waitingAsks.clear();
 }
 
 /** The card's account, and the sender of it a control names by channel and id, as the last read listed them. */
@@ -529,7 +544,10 @@ interface AskOptions {
 
 /**
  * Opens a dialog that asks the desktop for one act and says how it ended. A refusal that says the list may have changed
- * reads it again, as does an act done; nothing is ever repeated without the person's click.
+ * reads it again, as does an act done; nothing is ever repeated without the person's click. An answer whose dialog was
+ * closed or replaced meanwhile is dropped, but for a done's warning (a Sign out Reply did not confirm), which opens a
+ * dialog of its own once the list is read again: on the card it was asked on, where that card is still drawn, draws the
+ * account it was asked as and holds no other act still asked.
  */
 async function ask(
     place: Place,
@@ -554,51 +572,90 @@ async function ask(
         opened: null,
         copied: null,
         done: false,
+        warning: null,
         refused: null,
         sender,
         again: null,
         signedIn,
     };
-    let answer:
-        DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null };
+    const drawn = accountAt(place);
+    waitingAsks.set(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
     try {
-        answer = await run();
-    } catch (error) {
-        answer = { refused: messageOf(error), code: null, offer: null, reread: false };
-    }
-    if (mine !== asked || actDialog.value === null) {
-        // The dialog went while the act was asked; the list is still read again where the act was done or said to.
-        if (!('refused' in answer) || answer.reread) void reload();
-        return;
-    }
-    if ('refused' in answer) {
-        if (answer.offer === 'reconnect' && sender !== null && !signedOut.value.includes(sender.id))
-            signedOut.value = [...signedOut.value, sender.id];
-        actDialog.value = { ...actDialog.value, asking: false, refused: answer, again: again(answer) };
-        if (answer.reread) void reload();
-        return;
-    }
-    if ('daily' in answer) {
-        // A limit read: shown in its field for a change, and the dialog that read it closed.
-        actDialog.value = null;
-        if (sender !== null) {
-            typed.set(`limit:${sender.id}`, answer.daily === null ? '' : String(answer.daily));
-            limiting.value = { place, id: sender.id, daily: answer.daily };
+        let answer:
+            DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null };
+        try {
+            answer = await run();
+        } catch (error) {
+            answer = { refused: messageOf(error), code: null, offer: null, reread: false };
         }
-        return;
+        const warning =
+            'done' in answer && typeof answer.warning === 'string' && answer.warning !== '' ? answer.warning : null;
+        // A warning outlives a dialog closed before it was said, once the list is read again, where its card is still
+        // drawn as the account it was asked as and asks nothing else; a plain Done does not.
+        const sayLate = (): void => {
+            const owed = waitingAsks.get(mine);
+            const view = accountAt(place);
+            if (warning === null || owed === undefined || view === null || accountKey(view) !== owed.account) return;
+            if (actDialog.value?.asking === true) return;
+            asked += 1;
+            actDialog.value = {
+                place,
+                title,
+                asking: false,
+                waiting,
+                opened: null,
+                copied: null,
+                done: true,
+                warning,
+                refused: null,
+                sender,
+                again: null,
+                signedIn,
+            };
+        };
+        if (mine !== asked || actDialog.value === null) {
+            // The dialog went while the act was asked; the list is still read again where the act was done or said to.
+            if (warning !== null) {
+                await reload();
+                sayLate();
+            } else if (!('refused' in answer) || answer.reread) void reload();
+            return;
+        }
+        if ('refused' in answer) {
+            if (answer.offer === 'reconnect' && sender !== null && !signedOut.value.includes(sender.id))
+                signedOut.value = [...signedOut.value, sender.id];
+            actDialog.value = { ...actDialog.value, asking: false, refused: answer, again: again(answer) };
+            if (answer.reread) void reload();
+            return;
+        }
+        if ('daily' in answer) {
+            // A limit read: shown in its field for a change, and the dialog that read it closed.
+            actDialog.value = null;
+            if (sender !== null) {
+                typed.set(`limit:${sender.id}`, answer.daily === null ? '' : String(answer.daily));
+                limiting.value = { place, id: sender.id, daily: answer.daily };
+            }
+            return;
+        }
+        if ('done' in answer) {
+            // Said once the accounts are read again, so no card still offers what the act changed under its Done.
+            await reload();
+            if (mine !== asked || actDialog.value === null) {
+                sayLate();
+                return;
+            }
+        } else void reload();
+        actDialog.value = {
+            ...actDialog.value,
+            asking: false,
+            opened: 'opened' in answer ? answer : null,
+            copied: 'copied' in answer ? answer : null,
+            done: 'done' in answer,
+            warning,
+        };
+    } finally {
+        waitingAsks.delete(mine);
     }
-    if ('done' in answer) {
-        // Said once the accounts are read again, so no card still offers what the act changed under its Done.
-        await reload();
-        if (mine !== asked || actDialog.value === null) return;
-    } else void reload();
-    actDialog.value = {
-        ...actDialog.value,
-        asking: false,
-        opened: 'opened' in answer ? answer : null,
-        copied: 'copied' in answer ? answer : null,
-        done: 'done' in answer,
-    };
 }
 
 /** A link act: connect or reconnect, copied instead of opened where the person asked so. */
@@ -917,6 +974,7 @@ function dialogView(shown: ActDialog, busy: Html | null): Html {
                 : null
         }
         ${shown.done ? html`<div class="meta" role="status">Done.</div>` : null}
+        ${shown.warning !== null ? html`<div class="note am" role="note">${shown.warning}</div>` : null}
         <div class="setrow"><button class="btn sm" type="button" ${act('connect.closeLink')}>Close</button></div>
     </div>`;
 }
@@ -1986,6 +2044,7 @@ export function accountsReplyGone(): void {
     if (ours(naming.peek())) naming.value = null;
     if (ours(limiting.peek()?.place)) limiting.value = null;
     if (ours(cardRefused.peek()?.place)) cardRefused.value = null;
+    forgetAsks(ours);
     addingAccount.value = { ...addingAccount.peek(), refused: null };
 }
 

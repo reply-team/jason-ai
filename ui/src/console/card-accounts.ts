@@ -1,6 +1,7 @@
 import type { Plugin, RouteResolution, Routes } from '../api/types';
 import { pluginLabel } from './unavailable-model';
-import type { DesktopReplyChannel, DesktopReplySender, DesktopSetup } from '../platform/desktop';
+import type { DesktopReplySender, DesktopSetup } from '../platform/desktop';
+import { channelOf, isReady, replyReadyStatus, statusWord } from './accounts-words';
 import { act, define } from './actions';
 import { cardAt, cardHead, drawn, frame, type Said, saidOf, saidView, startRead } from './card-frame';
 import { placeOf, planChannels, type AccountsCard, type PlanChannel } from './cards';
@@ -92,16 +93,9 @@ define('card.accounts.open', () => {
     here().dock.page({ screen: 'accounts' });
 });
 
-const channelWords: Readonly<Record<DesktopReplyChannel, string>> = { email: 'Email', linkedin: 'LinkedIn' };
-const channelOf = (channel: string): string =>
-    Object.hasOwn(channelWords, channel) ? channelWords[channel as DesktopReplyChannel] : channel;
-
 /** What an agent sends on a channel, as a sentence of the card names it: its email, its LinkedIn messages. */
 const sendsWords: Readonly<Record<PlanChannel, string>> = { email: 'email', linkedin: 'LinkedIn messages' };
 const sendsOf = (channels: readonly PlanChannel[]): string => channels.map((each) => sendsWords[each]).join(' and ');
-
-/** The statuses Reply gives a sender that mean it can be used; any other word is shown as given, with no tone. */
-const readyStatus: ReadonlySet<string> = new Set(['connected', 'enabled']);
 
 function senderRow(sender: DesktopReplySender): Html {
     const glyph = sender.channel === 'email' ? 'mail' : sender.channel === 'linkedin' ? 'linkedin' : null;
@@ -114,8 +108,8 @@ function senderRow(sender: DesktopReplySender): Html {
             <span class="acct-chan">${glyph === null ? null : svg(glyph, 14)}${channelOf(sender.channel)}</span>
         </td>
         <td>
-            <span class="acct-chip ${readyStatus.has(sender.status) ? 'ready' : ''}"
-                >${sender.status === '' ? 'none given' : sender.status}</span
+            <span class="acct-chip ${isReady(sender.status, replyReadyStatus) ? 'ready' : ''}"
+                >${statusWord(sender.status)}</span
             >
         </td>
     </tr>`;

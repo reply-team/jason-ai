@@ -11,7 +11,7 @@ with your own agent, started for you on this computer (Claude Code or Codex, eac
 where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your notification
 channels and your AI provider's key. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
-Jason's skills, by the `jason install` the application carries, and the Command Line item of its menu says what that
+Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
 
 This page is for the person using it. [desktop/README.md](../desktop/README.md) is the builder's view of the same
@@ -470,7 +470,9 @@ updated from an earlier version open where they did.
 place the application runs from, runs the application's own `jason install` (on Linux the one the deb carries, or an
 AppImage's copy under `<data>/desktop/bundle/<version>/`, never the one in its mount) ([release-and-update.md](release-and-update.md) §9) once, in Demo as in Live and before
 you choose: it puts `jason` where a new terminal finds it, deploys Jason's skills for Claude Code and Codex where they are
-installed, and retires an older command-line install of Jason. Then it runs the command line's finishing step,
+installed, registers Claude Code's plugin `jason` where Claude Code is and the data directory holds an installation (its
+folder in the data directory, its registration through Claude Code's own program, which the set-up looks up on the PATH
+your login shell printed), and retires an older command-line install of Jason. Then it runs the command line's finishing step,
 `jason update apply --finish` (§7, "The finishing step"): with no update in flight it brings the plugin packages, the
 skills deployments and the UI up to the version installed and starts no runtime; with an update a terminal's
 `jason update apply` handed to the application still in flight and the application now its version, it finishes that
@@ -784,7 +786,15 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   first in a box of Jason Desktop's own that names the Reply account and says that it is done in the Reply CLI itself,
   so `reply` in a terminal loses the sign-in, or the profile and its sign-in, too, and, where a route names the Reply
   account, that campaigns sending through it stop; a removed Reply account a route names keeps its card, not signed in.
-  They run `reply --profile <name> auth logout` and `reply profile delete <name> --yes`, and change no route. A refusal
+  They run `reply --profile <name> auth logout` and `reply profile delete <name> --yes`, and change no route. From
+  reply-cli 0.24.0 a sign-out first asks Reply's sign-in server to end a browser's sign-in, then removes it from this
+  computer. Where that server does not confirm it, unreachable or answering otherwise, the Reply CLI removes the
+  sign-in from this computer all the same, and the card says Done with one more sentence: "Signed out on this
+  computer, but Reply did not confirm that the sign-in ended, so it may still be valid there." It stays until **Close**,
+  the next act on a Reply account, or the card goes. A **Close** pressed while the card still says it is signing out
+  does not drop it: the sentence opens on that card once the answer comes, where the card is still shown for that Reply
+  account. Sign out is given 90 seconds, the time the Reply CLI may wait itself for another `reply` and for Reply's
+  sign-in server. A refusal
   is said on the card in Jason Desktop's sentence, then the reason the Reply CLI gives; a pick Reply refuses, in Jason
   Desktop's sentence alone, which names no team. The acts on a Reply account, these, its sign-ins, Choose, Make default,
   Keep it and the acts on its mailboxes and LinkedIn accounts, run one at a time: one asked while another runs is
@@ -1274,7 +1284,7 @@ asks only about a change and about a few of Jason's own commands:
   the command a role will be run by is such a source too: `jason profile create` and `jason profile update` keep a card
   with `--program`, `--cli-command` or `--file`. A `jason` whose words do not begin with a verb of the CLI, or with a
   noun's help, is a card too: one with another word before the noun, and the executable's own modes that are no verb
-  (`runtime run`, `plugin-host`, `toast-host`, `host-hook` and a link it is handed). Full access runs them, as it runs
+  (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, `mcp-server` and a link it is handed). Full access runs them, as it runs
   any program. An act of your word
   is written as the chat's instructions say, `--actor human:<you>` and a `--reason` in the agent's own words, each in
   single quotes where it holds letters outside ASCII. `jason --help`, `jason -h`, `jason --version` and the help of any

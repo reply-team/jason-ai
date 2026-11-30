@@ -307,7 +307,7 @@ test('the data rules refuse every entry of the data directory but desktop, and e
     const plain = targetsOf(rules).filter((target) => !target.startsWith('//System/Volumes/Data/'));
     assert.deepEqual(targetsOf(rules).filter((target) => target.startsWith('//System/Volumes/Data/')), plain.map((target) => `//System/Volumes/Data${target.slice(1)}`));
     assert.deepEqual(plain, [
-        ...['config', 'run', 'state', 'logs', 'plugins', 'ui', 'work', 'skills', 'update', 'doctor', 'autostart', 'setup', 'layout.json'].map((name) => `//Users/a/.jason/${name}`),
+        ...['config', 'run', 'state', 'logs', 'plugins', 'ui', 'work', 'skills', 'update', 'doctor', 'autostart', 'setup', 'layout.json', 'claude-code'].map((name) => `//Users/a/.jason/${name}`),
         '//Users/a/.jason/jason.db',
         ...['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'reply-account-notes.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'].map((name) => `//Users/a/.jason/desktop/${name}`),
         '//Users/a/.jason/desktop/notes.txt',
@@ -320,7 +320,7 @@ test('the data rules refuse every entry of the data directory but desktop, and e
 
 test('the data rules name the known entries even before they exist, so one made during a turn is refused too', () => {
     assert.deepEqual(targetsOf(dataRules('linux', '/home/a/.jason', [], [])), [
-        ...['config', 'run', 'state', 'logs', 'plugins', 'ui', 'work', 'skills', 'update', 'doctor', 'autostart', 'setup', 'layout.json'].map((name) => `//home/a/.jason/${name}`),
+        ...['config', 'run', 'state', 'logs', 'plugins', 'ui', 'work', 'skills', 'update', 'doctor', 'autostart', 'setup', 'layout.json', 'claude-code'].map((name) => `//home/a/.jason/${name}`),
         ...['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'reply-account-notes.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'].map((name) => `//home/a/.jason/desktop/${name}`),
     ]);
 });
@@ -383,17 +383,18 @@ test('the known data entries are the names JasonPaths puts in the data directory
     const expected = [...layouts.own_entries.filter((name) => name !== 'desktop'), 'doctor'];
     assert.deepEqual([...knownDataEntries].sort(), [...expected].sort());
     assert.equal(new Set(knownDataEntries).size, knownDataEntries.length);
-    for (const name of ['setup', 'layout.json']) assert.ok(knownDataEntries.includes(name), name);
+    for (const name of ['setup', 'layout.json', 'claude-code']) assert.ok(knownDataEntries.includes(name), name);
 });
 
-test('the host\'s own rules refuse Read and Edit of setup/ and layout.json, and of everything under them, in every mode, before either exists', () => {
+test('the host\'s own rules refuse Read and Edit of setup/, layout.json and claude-code/, and of everything under them, in every mode, before any exists', () => {
     for (const platform of ['linux', 'darwin', 'win32'] as const) {
         const data = platform === 'win32' ? 'C:\\Users\\a\\.jason' : '/home/a/.jason';
         const rules = dataRules(platform, data, [], []);
         for (const mode of ['ask_first', 'plan_only', 'auto_edit', 'full_access'] as const) {
             const args = claudeArguments({ ...turn, mode, dataRules: rules, ...(mode === 'full_access' ? { settingsFile: '/data/desktop/turns/turn-1.settings.json' } : {}) });
             const refused = args.slice(args.indexOf('--disallowedTools'), args.indexOf('--settings'));
-            for (const name of ['setup', 'layout.json']) {
+            // claude-code/ holds the file that names the program a press under Claude Code's cards starts: no turn writes it.
+            for (const name of ['setup', 'layout.json', 'claude-code']) {
                 const rule = rulePath(platform, platform === 'win32' ? `${data}\\${name}` : `${data}/${name}`);
                 for (const each of [`Read(${rule})`, `Read(${rule}/**)`, `Edit(${rule})`, `Edit(${rule}/**)`]) assert.ok(refused.includes(each), `${platform} ${mode}: ${each}`);
             }

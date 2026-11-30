@@ -174,6 +174,26 @@ public sealed class ThirdPartyNoticesTests
         Assert.Contains("  Embeds: SQLite — public domain (no licence text; see https://sqlite.org/copyright.html)\n", entry.Value, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The executable embeds the cards page its MCP server serves, and the page carries the Latin part of the Inter
+    /// font: the font is named at the version the UI's lockfile pins, with the text of the licence it is used under.
+    /// </summary>
+    [Fact]
+    public void The_font_the_cards_page_carries_is_noticed_with_its_licence_text()
+    {
+        using var lockfile = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "ui", "package-lock.json")));
+        var font = lockfile.RootElement.GetProperty("packages").GetProperty("node_modules/@fontsource-variable/inter");
+        var version = Regex.Escape(font.GetProperty("version").GetString()!);
+        var notices = Notices();
+
+        var entry = Regex.Match(notices, $@"^@fontsource-variable/inter {version}\n(  [^\n]*\n)*", RegexOptions.Multiline);
+        Assert.True(entry.Success, "@fontsource-variable/inter, at the version ui/package-lock.json pins, has no entry.");
+        Assert.Contains("  Licence: OFL-1.1\n", entry.Value, StringComparison.Ordinal);
+        Assert.Contains("  Copyright: Copyright 2016 The Inter Project Authors", entry.Value, StringComparison.Ordinal);
+        Assert.Matches(new Regex($@"^Licence text: OFL-1\.1\n-+\nUsed by:\n(  [^\n]+\n)*  @fontsource-variable/inter {version}\n", RegexOptions.Multiline), notices);
+        Assert.Contains("SIL OPEN FONT LICENSE", notices, StringComparison.Ordinal);
+    }
+
     private static string Notices()
     {
         var path = Path.Combine(RepositoryRoot(), ThirdPartyNotices.FileName);

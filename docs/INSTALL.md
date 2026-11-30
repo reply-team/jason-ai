@@ -239,8 +239,8 @@ system decides the form:
 Either way it changes nothing while Jason Desktop runs and the install would change it: it says to quit Jason first.
 Then, as on a Mac, the `jason` the application carries runs `jason install --roles` and the script shows its report:
 `jason` in the terminal — for the deb the package's `/usr/bin/jason`, with no PATH line; for an AppImage the wrapper
-`~/.local/bin/jason` and the PATH lines below — Jason's skills for Claude Code and Codex where each is found, an older
-command-line install retired, and the role skills, read from the folder beside the carried `jason` with no network. It
+`~/.local/bin/jason` and the PATH lines below — Jason's skills for Claude Code and Codex where each is found, Claude
+Code's plugin `jason` where Claude Code is, an older command-line install retired, and the role skills, read from the folder beside the carried `jason` with no network. It
 ends non-zero, saying which act failed, when `jason` was not put in the terminal, and its last line is the full path of
 `jason`. The command-line archive, `jason-linux-x64.tar.gz`, is still published, for the update of a command-line install
 made before; the script does not install it.
@@ -321,14 +321,14 @@ before 0.49.1 still takes them on Linux, where it installs the command line:
 A one-liner takes them like this:
 
 ```sh
-curl -fsSL https://get.jasonharness.ai/releases/download/v0.51.2/install.sh | sh -s -- --version 0.51.2
+curl -fsSL https://get.jasonharness.ai/releases/download/v0.52.1/install.sh | sh -s -- --version 0.52.1
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://get.jasonharness.ai/releases/download/v0.51.2/install.ps1))) -Version 0.51.2
+& ([scriptblock]::Create((irm https://get.jasonharness.ai/releases/download/v0.52.1/install.ps1))) -Version 0.52.1
 ```
 
-These install 0.51.2 with 0.51.2's own script: a pinned install fetches the script from the release it installs.
+These install 0.52.1 with 0.52.1's own script: a pinned install fetches the script from the release it installs.
 
 **A directory of its own.** `jason uninstall` takes a directory's PATH entry off only where the directory holds
 nothing but Jason. Installed into a directory other programs share, the entry stays, and so does everything else it
@@ -437,7 +437,8 @@ AppImage elsewhere. Each is also one download, `jason-desktop-linux-x64.deb` (`s
 file. Installed by hand, the deb puts `jason` in every terminal as `/usr/bin/jason` and adds Jason's apt repository,
 and the application's first start of each version runs the `jason install` it carries, as on macOS and Windows: for an
 AppImage the wrapper `~/.local/bin/jason` and the PATH lines (§2), for the deb nothing more in the terminal, and Jason's
-skills for Claude Code and Codex where each is found; its Command Line item says what that placed
+skills for Claude Code and Codex where each is found, and Claude Code's plugin `jason` once there is an installation;
+its Command Line item says what that placed
 ([desktop.md](desktop.md#the-command-line-and-the-login-items)). The Linux packages are not signed.
 
 On Linux, where an agent's harness refuses the install script (§1, *If an agent installs it*), the route by hand is
@@ -523,6 +524,17 @@ jason skills install --dry-run
 jason skills install
 ```
 
+Where those packs go into Claude Code's own root, the same verb also places and registers **Claude Code's plugin
+`jason`**, a plugin of Claude Code's and not one of Jason's (`jason plugin list` never shows it): the server that
+draws Jason's cards in Claude Code's conversation, and the buttons under them. Its folder is written in the data
+directory, `<data>/claude-code/`, naming this installation's `jason` and its data directory; then Claude Code's own
+program registers it for your account, each line printed in full before it runs, and `--dry-run` runs none; the list
+is read again after it, and only a list that names this installation's folder counts as registered. Every session of
+the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude` program is not found
+nothing is registered and the skills are deployed all the same. Typing it is your word to register: where it could
+not finish, the next update or set-up finishes it. `--roles-only`, `--root`, a `--host` naming another host and a
+`--pack` naming the business pack register nothing, and nor does a chat turn or a launched run.
+
 **From a working tree.**
 A build from source knows no published tag. Its version names the release it is on its way to, so the repair
 `jason status` prints for `role_skills` — `jason skills install --roles-only`, with no `--source` — asks for a
@@ -548,6 +560,10 @@ installation taught with `--roles-only` stays that way, and a harness installed 
 from another. A deployment made at the tag of the build that installed it moves to the tag this build carries. One
 made with `--ref` stays at its ref, a directory is read where it stands, and a development build keeps the ref the
 record names, because the tag its own version names is not published yet.
+Claude Code's plugin is written and registered again where this installation's own record says a deployment placed
+it. Where no record of it is here, an update places the plugin for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update. One Claude Code no longer lists, or lists turned off, since this
+installation registered it stays off until Claude Code lists it turned on again, or a typed `jason skills install`
+registers it.
 
 From 0.20.0, Jason's own installation on 0.18.x or earlier updates through 0.19.0: `jason update apply --version 0.19.0`,
 then `jason update apply`. Its own `jason update check` names 0.19.0 as `install_first` and its apply as
@@ -623,6 +639,7 @@ Desktop — and it cannot be otherwise: half of what it reports is not the runti
 | | a default execution profile is named for the AI roles to run on, and is enabled |
 | | autostart is registered |
 | | notifications reach you |
+| | Claude Code's plugin for Jason's cards is registered for this installation |
 | | a UI is installed, and the default one is this release's |
 | | the harness root can take the first project or campaign |
 
@@ -828,7 +845,12 @@ Linux for the deb just after its package, so a password not given leaves it in p
 stop — or is running and does not answer — nothing after that is removed; then, on Windows, the notification
 registration — the AppUserModelID key the toast was shown under, the two entries Windows made for it at the
 first toast, and the `jason:` link where its command names this executable — after the runtime, so its next toast
-cannot write them back; then the recorded skills; then the
+cannot write them back; then the recorded skills, and Claude Code's plugin `jason` where its registration names this
+installation (Claude Code's own program lists it reading from this installation's folder, or from none it could read
+while the marketplace `jason-cards` names this installation's folder), taken off through that program and then its
+folder in the data directory; one of another installation's is kept and named (where the `claude`
+program is not found the folder goes, and the two lines that take the registration off are named:
+`claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`); then the
 PATH entry, only where the installer wrote it; then the executable, its two notice files, its install directory,
 and the native libraries a release unpacks the first time it runs — under the temporary directory on Windows, under
 `~/.net` on macOS and Linux. On Windows what every other build of Jason unpacked beside them goes too: the versions
@@ -987,7 +1009,8 @@ folders, and the runtime refuses to link a folder that is present elsewhere (`ha
 written), when the runtime did not start (the files are in place; start it with `jason runtime start`), or when a
 project folder was not linked (everything is placed and the whole answer is still printed; `link_refused` names each
 one, and `next` carries the line that links it), and 2 on a usage error. Three things are left to you, in this order:
-`jason skills install`, `jason runtime autostart enable` if the runtime should start at logon here and the import did
+`jason skills install`, which also registers Claude Code's plugin `jason` here (no archive carries its folder, which names
+the other machine's paths), `jason runtime autostart enable` if the runtime should start at logon here and the import did
 not register it, and `jason status`. A turn-off made with `jason runtime autostart disable` does not travel: the archive
 leaves `data/autostart/` out, and an import is a new machine, where the default holds.
 

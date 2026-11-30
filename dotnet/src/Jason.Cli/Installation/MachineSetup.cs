@@ -95,6 +95,14 @@ public sealed record InstallRetired(string Executable, string? Aside, IReadOnlyL
 /// and <c>unsupported</c> where this environment names no registrar. Never a problem: a start at logon that
 /// could not be made is said in <paramref name="Left"/> and never fails the run.
 /// </param>
+/// <param name="ClaudeCodePlugin">
+/// What became of Claude Code's plugin jason (<see cref="CardsPlugin.CardsPluginStates"/>): <c>registered</c>, <c>already</c>,
+/// <c>taken_over</c> from another installation, <c>off</c> where Claude Code no longer lists or has turned off the plugin
+/// this installation registered, <c>not_found</c> where Claude Code's program is not, <c>no_installation</c> where the data
+/// directory holds none yet, <c>not_named</c> where no jason a new terminal runs could be named for it, <c>stood_down</c> in a
+/// chat turn or a launched run, and <c>refused</c> where a line of the program failed or the delivery refused; null where no
+/// skills went into Claude Code's root. Never a problem.
+/// </param>
 public sealed record InstallReport(
     string Version,
     string Executable,
@@ -106,7 +114,8 @@ public sealed record InstallReport(
     IReadOnlyList<string> Done,
     IReadOnlyList<string> Left,
     IReadOnlyList<string> Problems,
-    string? Logon = null)
+    string? Logon = null,
+    string? ClaudeCodePlugin = null)
 {
     /// <summary>Whether everything it set out to do is done.</summary>
     public bool Completed => Problems.Count == 0;
@@ -178,6 +187,7 @@ public static class MachineSetup
         IReadOnlyList<InstallSkillsOutcome> skills = [];
         InstallSkillsOutcome? roles = null;
         string? logon = null;
+        string? claudeCodePlugin = null;
 
         // Read before anything of this run can write there: whether the data directory held an installation.
         var hadInstallation = File.Exists(env.Paths.DatabaseFile);
@@ -292,6 +302,10 @@ public static class MachineSetup
             await run.Step("Deploying the role skills", async () => roles = await run.RoleSkillsAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         }
 
+        // Claude Code's plugin, with the skills Claude Code reads and by the same rule as the start at logon: where the data
+        // directory holds an installation or the run is --roles. Never a problem: what it came to is said under done or left.
+        await run.Step("Registering Claude Code's plugin", async () => claudeCodePlugin = await run.CardsPluginAsync(hadInstallation, skills, command, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+
         // The images earlier updates moved out of the application, taken away where nothing runs from them any more; quietly,
         // and never while an update is in flight, nor once the run is cancelled.
         if (!cancellationToken.IsCancellationRequested)
@@ -299,7 +313,7 @@ public static class MachineSetup
             CarriedUpdate.SweepWhereNothingIsInFlight(CarriedUpdate.Store(places), new UpdatePaths(env.Paths));
         }
 
-        return new InstallReport(carried.Version, carried.Executable, command, skills, roles, retired, runtime, run.Done, run.Left, run.Problems, logon);
+        return new InstallReport(carried.Version, carried.Executable, command, skills, roles, retired, runtime, run.Done, run.Left, run.Problems, logon, claudeCodePlugin);
     }
 
     /// <summary>The words the <c>logon</c> member takes.</summary>
@@ -1279,6 +1293,36 @@ public static class MachineSetup
             Done.Add($"Registered the runtime to start at logon, naming {carried.Executable}. Nothing is started now: the runtime runs from the next logon, from Jason Desktop, or from `jason runtime start`.{once}");
         }
 
+        // --- Claude Code's plugin ---------------------------------------------------------------------------
+
+        /// <summary>
+        /// Claude Code's plugin jason, placed and registered as <c>jason skills install</c> registers it, where the harness skills
+        /// went into Claude Code's root and the data directory holds an installation or the run is --roles; null where they did
+        /// not go there. Its program is looked up on the PATH a terminal of this account has, never the application's own.
+        /// </summary>
+        public async Task<string?> CardsPluginAsync(bool hadInstallation, IReadOnlyList<InstallSkillsOutcome> skills, InstallCommandOutcome? command, CancellationToken cancellationToken)
+        {
+            // Claude Code's root counts only where this run's deployment into it succeeded: a refused plan, or one whose files
+            // could not all be written, put no skills there for the plugin to go with.
+            var claudeCode = Jason.Contracts.Hosts.AgentHosts.Word(AgentHostKind.ClaudeCode);
+            if (!skills.Any(root => root.Hosts.Contains(claudeCode, StringComparer.Ordinal) && _deployed.Contains(root.Root)))
+            {
+                return null;
+            }
+
+            if (!hadInstallation && !options.Roles)
+            {
+                Left.Add("Claude Code's plugin jason was not registered: the data directory holds no installation yet, so a card would have nothing to show. A run once one is set up registers it.");
+                return CardsPlugin.CardsPluginStates.NoInstallation;
+            }
+
+            var executable = command is { FindsThis: true, Finds: { } finds } ? finds : carried.Executable;
+            var searchPath = options.TerminalPath is "" ? string.Empty : TerminalPath();
+            var outcome = await CardsPlugin.CardsPluginDelivery.PlaceAsync(env, CardsPlugin.CardsPluginAct.Setup, Path.GetFullPath(executable), searchPath, dryRun: false, env.Error, cancellationToken).ConfigureAwait(false);
+            (outcome.State is CardsPlugin.CardsPluginStates.Registered or CardsPlugin.CardsPluginStates.Already or CardsPlugin.CardsPluginStates.TakenOver ? Done : Left).Add(outcome.Line);
+            return outcome.State;
+        }
+
         // --- the skills --------------------------------------------------------------------------------------
 
         /// <summary>
@@ -1343,6 +1387,9 @@ public static class MachineSetup
 
         private StagedSource? _staged;
 
+        /// <summary>The roots this run's deployment succeeded in, which alone count for Claude Code's plugin.</summary>
+        private readonly HashSet<string> _deployed = new(StringComparer.Ordinal);
+
         private async Task<StagedSource?> StageAsync(CancellationToken cancellationToken)
         {
             if (_staged is not null)
@@ -1379,6 +1426,11 @@ public static class MachineSetup
             foreach (var problem in report.Problems)
             {
                 Problems.Add($"{root}: {problem}");
+            }
+
+            if (report.Succeeded)
+            {
+                _deployed.Add(root);
             }
 
             if (report.Edited.Count > 0)

@@ -32,6 +32,7 @@ import {
     readDone,
     readLink,
     readPending,
+    readRevocation,
     readState,
     reconnectArguments,
     replyCliCodes,
@@ -240,6 +241,15 @@ test('the prints the CLI’s own tests pin are read, and a print of any other sh
     assert.equal(readDone(json(printed.deleteEmail), 'deleted'), true);
     assert.equal(readDone(json(printed.deleteLinkedIn), 'deleted'), true);
     assert.equal(readDone(json({ deleted: 'yes' }), 'deleted'), false);
+    // A sign-out the sign-in server did not confirm is read only from `"revoked": false` beside `logged_out`: an answer
+    // of any other shape is never taken for one, so the card never says a sign-in may live on when the CLI did not say so.
+    assert.equal(readRevocation(json(printed.logoutConfirmed)), 'confirmed');
+    assert.equal(readRevocation(`${json(printed.logoutUnconfirmed)}\n`), 'unconfirmed');
+    assert.equal(readRevocation(json(printed.logoutKey)), 'none');
+    assert.equal(readRevocation(json(printed.logoutNothing)), 'none');
+    for (const bad of ['', 'Logged out.', '[false]', json({ revoked: false }), json({ ...printed.logoutUnconfirmed, logged_out: 'yes' }), json({ ...printed.logoutUnconfirmed, revoked: 'false' }), json({ ...printed.logoutUnconfirmed, revoked: null })]) {
+        assert.equal(readRevocation(bad), 'unread', bad);
+    }
 });
 
 test('an ending is read from the exit and the code of the last JSON line on stderr, never from the CLI’s words', () => {
@@ -645,11 +655,11 @@ test('the opener is the only way out: with none, or one that fails, the page is 
 });
 
 test('below the Reply CLI the acts need, the card says to update it and offers nothing: no list is read and no act runs', async (t) => {
-    const b = bench(t, { programs: ['reply'], env: { ...listed, STUB_REPLY_VERSION: '0.23.0', STUB_REPLY_ACCOUNT_CONNECT: print(printed.connectLinkedIn) } });
+    const b = bench(t, { programs: ['reply'], env: { ...listed, STUB_REPLY_VERSION: '0.23.2', STUB_REPLY_ACCOUNT_CONNECT: print(printed.connectLinkedIn) } });
     const h = harness(b);
     const { reply } = await h.setup.status();
     assert.equal(reply.belowMinimum, belowMinimumSentence(replyMinimumVersion));
-    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.');
+    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.');
     assert.deepEqual([reply.accounts, reply.pending], [[], []]);
     assert.deepEqual(await h.setup.replyConnect('linkedin', { name: 'x' }), { refused: reply.belowMinimum, code: null, offer: null, reread: false });
     assert.deepEqual(await h.setup.replyDelete('email', '12'), { refused: said.badId, code: null, offer: null, reread: false }, 'nothing listed, so nothing to name');
@@ -688,7 +698,7 @@ test('an act clicked while the list is being read again names the accounts the l
 
 test('below the minimum the Reply CLI’s version is read again at each read, so an update made elsewhere is seen', async (t) => {
     const b = bench(t, { programs: ['reply'], env: listed });
-    let version = '0.23.0';
+    let version = '0.23.2';
     let asked = 0;
     const programs: Programs = {
         find: (name) => b.programs.find(name),
@@ -704,7 +714,7 @@ test('below the minimum the Reply CLI’s version is read again at each read, so
     assert.notEqual((await h.setup.status()).reply.belowMinimum, null);
     assert.notEqual((await h.setup.status()).reply.belowMinimum, null);
     assert.equal(asked, 2, 'read again while below');
-    version = '0.23.2';
+    version = '0.24.0';
     const { reply } = await h.setup.status();
     assert.equal(reply.belowMinimum, null);
     assert.equal(reply.accounts.length, 2);

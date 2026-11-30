@@ -754,9 +754,14 @@ export interface DesktopReplyCopied {
     pendingId: number | null;
 }
 
-/** An act on a Reply account that the CLI did. */
+/**
+ * An act on a Reply account that the CLI did. `warning` is the desktop's one sentence where the act's end needs one, said
+ * on the card under its Done: a Sign out that Reply's sign-in server did not confirm. Absent from a desktop of an earlier
+ * version.
+ */
 export interface DesktopReplyDone {
     done: true;
+    warning?: string;
 }
 
 /**
@@ -1229,7 +1234,9 @@ export interface JasonDesktop {
         /**
          * Sign out of a Reply account `DesktopSetup.accounts` lists, after the person's yes in the desktop's own box, which
          * says that the Reply CLI itself signs it out and, where a route names it, that campaigns sending through it stop
-         * (`reply --profile <name> auth logout`). No route changes. Absent from a desktop of an earlier version.
+         * (`reply --profile <name> auth logout`). No route changes. Done with a `warning` where Reply's sign-in server did not
+         * confirm that it ended the sign-in, which the CLI removes on this computer all the same. Absent from a desktop of
+         * an earlier version.
          */
         signOut(account: DesktopAccountRef): Promise<DesktopReplyDone | DesktopReplyRefusal>;
         /**

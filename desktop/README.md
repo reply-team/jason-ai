@@ -32,7 +32,7 @@ that a person needs.
 | Act on a sender of a Reply account, a mailbox or a LinkedIn account, on its card's ask | one verb of `reply account` each (`src/reply-cli-account.ts`), run with the card's `--profile` before it: `connect` (a LinkedIn account by the typed name, a mailbox by its provider), `reconnect`, `pending` (also read with the senders), `limits` (a mailbox's daily limit), `pause` and `resume` (LinkedIn), `unblock` (a mailbox) and `delete`, each with `--json`; an act the page asks with no account, as a page of an earlier version does, is the default account's |
 | Choose a team for a Reply account whose sign-in can act in more than one and is bound to none of them, on the card's ask | only a team the account's last read offered, and never for an account whose change is not answered; `reply --profile <name> auth status --json`, a team offered pinned since that read refused as bound; else `reply --profile <name> team use <id> --json`, with no box, over the pin that read saw; then `reply --profile <name> auth whoami --json` in that team, as a look's bind asks it, and the pick noted at once in `<data>/desktop/reply-account-notes.json` as the login and id Reply names, else the card's, with the team's name and organization Reply gives and the Reply CLI's record as that read saw it: the check of a sign-in made on the card before it; a refusal is the desktop's sentence, then the Reply CLI's detail, else its title, and a team the Reply CLI refuses (`usage.team`), whose words number it, the desktop's sentence alone |
 | Add a Reply account, on the Reply section's ask | a name refused before anything runs where it is empty after trimming, longer than 64 characters, begins with a hyphen, holds a control character or a line break, or is `default`; `reply profile list --json`, a name it holds refused; `reply profile add <name> --json`, with no other argument |
-| Sign a Reply account out, on its card's ask | after the person's yes in the main process's box, `reply --profile <name> auth logout --json`; no route written |
+| Sign a Reply account out, on its card's ask | after the person's yes in the main process's box, `reply --profile <name> auth logout --json`, given 90 s, what reply-cli 0.24.0 may wait itself (45 s for a credentials lock another `reply` holds, then up to 20 s for its revocation and about 5 s for its write); an answer of exit 0 whose `revoked` is `false` (`readRevocation`), the sign-in server not confirming that it ended the sign-in, is done with the desktop's sentence that it may still be valid at Reply (`warning`), never the CLI's warning, and any other exit-0 answer, an unreadable one among them, a plain done; logged as `reply_signed_out` with the exit and the revocation as one word (`confirmed`, `unconfirmed`, `none`, `unread`); no route written |
 | Remove a Reply account whose profile the Reply CLI holds, never `default`, on its card's ask | `jason route list` and `reply profile list --json`, a profile a route naming no profile follows as the Reply CLI's current one refused, and the current one wherever the routes could not be read; after the person's yes in the main process's box, `reply profile delete <name> --yes --json`, then its note taken out of `<data>/desktop/reply-account-notes.json`, which a look begun before it does not write back; no route written |
 | Keep a change of a Reply account's login or team, on its card's ask | nothing run: found in another of its teams, the account as the last read showed it, its user's id beside the login and the Reply CLI's record as that read saw it, written into `<data>/desktop/reply-account-notes.json`; otherwise its note replaced by one that its team is picked afresh, so the next read sets the pin aside and binds it as a first sign-in is bound, and the pick, by itself or by Choose, is noted |
 
@@ -115,6 +115,13 @@ switches them off, since the turn's settings set it to `false` to keep Jason's c
 there only where their own `allowedHttpHookUrls` names its address, since the turn's list, merged with theirs, is never
 empty. A hook or a rule a Full access
 turn leaves in the person's Claude Code configuration acts in every later Full access turn and in their own terminal.
+Claude Code's plugin `jason`, which a deployment registers for the person's account, arrives with that configuration,
+and its two halves stand down there: its server lists no tool and its hooks module registers none where
+`JASON_CHAT_TURN` is set, which every turn's `env` sets, so the chat gets no second set of cards and no second road to a
+decision beside its own `decide` tool; and a deployment typed in a turn registers nothing and takes nothing off. The
+plugin's folder in the data directory, `claude-code/`, holds the file that names the program a press of its buttons
+starts, so it is one of the data directory's own entries (`knownDataEntries`): every turn's rules refuse to read or
+edit it, whether a deployment has placed it yet or not.
 The settings file of every turn the hook rides sets, as `env`, what the desktop decides of the turn's environment
 (`pinnedEnvironment`): PATH, the data directory, `JASON_CHAT_TURN`, the folder and background variables, the label for
 reply-cli, and empty values for what it withholds, a session's markers among them: every name `hostEnvironment` sets or
@@ -168,8 +175,9 @@ succeeded, on the click and at the start alike, or at the start ended badly with
 reloaded, and at the start the version the runtime found is read back from `jason plugin list`. One line of npm's, the
 one that names its error where one does (`npmLine`), goes to the card (`startUpdate` in the setup state, in memory for
 this run) and never to the log. What the CLI prints and the codes it ends with are read in one module,
-`src/reply-cli-account.ts`, held to a fixture taken from the CLI's own tests (`test/reply-cli-account-fixture.ts`); what
-the desktop does with each code is `src/reply-senders.ts`. A link the CLI makes for connecting or reconnecting an
+`src/reply-cli-account.ts`, what its `auth logout` says of the sign-in at Reply among them, held to a fixture taken from
+the CLI's own tests (`test/reply-cli-account-fixture.ts`); what the desktop does with each code is
+`src/reply-senders.ts`. A link the CLI makes for connecting or reconnecting an
 account is the person's secret: the main process checks it (https, a host name, no user, port or anything but printable
 ASCII) and hands it to the system browser through the navigation lock's one way out, or, where the page asked for a copy
 and the link is one that expires and connects one account, writes it to the clipboard itself. Nothing else of the
@@ -1077,8 +1085,9 @@ ends the install or the uninstall before a file is replaced, and a person is tol
 with another data directory. Where PowerShell is not available nothing is looked for: a person is asked to stop the
 runtime, and an update goes on without a look. Once the files are in place, at every install and every update, silent
 or not, the installer sets the machine up through the carried `jason install` with no flags, run with no window and
-waited for (`customInstall`): `jason` on this account's Path, the skills for Claude Code and Codex where each is found, and an older
-command-line install retired, with nothing written under the data directory and no runtime started; what it did not get
+waited for (`customInstall`): `jason` on this account's Path, the skills for Claude Code and Codex where each is found, Claude
+Code's plugin for Jason's cards where the data directory holds an installation, and an older command-line install
+retired, with nothing written under the data directory where it holds none, and no runtime started; what it did not get
 done never fails the install. On macOS, Windows and Linux, Jason is one installation: the Jason Desktop application, which
 carries `jason`, the command line your terminal and your agents use. It is removed once, by the one uninstall, the
 carried `jason uninstall` (`docs/release-and-update.md` §9), which takes off what Jason and Jason Desktop placed and

@@ -172,7 +172,7 @@ export interface LayoutParts {
 export const layoutTable = {
     stamp: 'layout.json',
     thisBuildRuns: 1,
-    ownEntries: ['state', 'config', 'plugins', 'run', 'logs', 'work', 'skills', 'update', 'autostart', 'ui', 'desktop', 'layout.json', 'setup'],
+    ownEntries: ['state', 'config', 'plugins', 'run', 'logs', 'work', 'skills', 'update', 'autostart', 'ui', 'desktop', 'layout.json', 'setup', 'claude-code'],
     layouts: {
         1: {
             pluginsDirectory: 'plugins',

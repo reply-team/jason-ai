@@ -134,6 +134,26 @@ These are the rules both verbs keep:
   which is what a deployment writes before its record lands: that is adopted — recorded as Jason's, nothing
   written — and said. A skill whose record never landed cannot be told from yours by what is on disk, and is
   left alone and named in the same words.
+- **Claude Code's plugin `jason` goes with the runtime pack into Claude Code's own root, and only there.** It is a
+  plugin of Claude Code's, not one of Jason's (`jason plugin list` never shows it and `jason plugin install` never
+  places it): it carries the server that draws Jason's cards in Claude Code's conversation and the buttons under
+  them. A deployment brings its folder, `<data>/claude-code/`, to what the executable carries, naming the installed
+  `jason` a new terminal runs by its full path and the data directory, always; then it runs Claude Code's own
+  program, each line printed in full before it runs (`claude plugin list --json`, then
+  `claude plugin marketplace add <data>/claude-code --json` and `claude plugin install jason@jason-cards -s user --json`
+  where none of this installation's stands, and the list again, which must then name this installation's folder).
+  Jason edits no file of Claude Code's. `--dry-run` names the lines and
+  runs none. Never with `--roles-only`, `--root`, `--host` naming another host, or `--pack` naming the business
+  pack. Where the `claude` program is not found nothing is registered and the skills are deployed all the same; a
+  line that fails is a problem of the typed verb, with the skills deployed. Claude Code holds one registration of
+  it an account, from the marketplace `jason-cards`: one Claude Code lists reading from another folder, or from none
+  it could read, is another installation's, and this one takes its place and names whose it was, by the marketplace's
+  add, which points the installed plugin at this folder, and the plugin's update, never taking it off first; another
+  installation's turned off is left as it is by every act but a typed `jason skills install`. `update` carries it
+  where this installation's own record says a deployment placed it; where no record of it is here, an update places it for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update.
+  One Claude Code no longer lists, or lists turned off, stays off until Claude Code lists it turned on again, or
+  `jason skills install` registers it. A typed install that could not finish is finished by the next update. A chat
+  turn's run and a launched run register nothing and take nothing off.
 
 ### What a pack has to look like
 
@@ -162,6 +182,11 @@ This repository also offers both packs through the **skills marketplace** at
 is installable with no network. That is a different thing from the **plugin marketplace** under
 [`plugins/`](../plugins/README.md), which holds the JavaScript packages that execute provider
 operations in the plugin host.
+
+A third thing is neither: **Claude Code's plugin `jason`**, which no marketplace of this repository offers, since
+its registration names an installed executable and its data directory. `jason skills install` places and registers
+it; by hand, `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`,
+take it off.
 
 ## Taking the business pack without the runtime
 

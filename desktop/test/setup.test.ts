@@ -37,7 +37,7 @@ import { claudeCodeModels } from '../src/chat-models.ts';
 import { accountsOf, defaultReason, readProfiles, readReplyWhoami, readRoutes, readTeams } from '../src/accounts.ts';
 import { belowMinimumSentence, type ReplyBox } from '../src/reply-senders.ts';
 import { bench, fakeBox, memoryLog, snapshot, written, type Bench } from './harness.ts';
-import { printed } from './reply-cli-account-fixture.ts';
+import { logoutWarning, printed } from './reply-cli-account-fixture.ts';
 import { dataLayout } from '../src/paths.ts';
 import { claudeWithSecrets, codexWithSecrets, plantedSecrets } from './own-servers-fixture.ts';
 
@@ -1016,6 +1016,50 @@ test('Sign out asks first in the desktop’s own box, naming the Reply account, 
     const refused = new Setup({ ...setupDeps(refusing), confirm: () => Promise.resolve(true) });
     await refused.status();
     assert.deepEqual(await refused.signOut(outbound), no('The Reply CLI did not sign it out. Could not write the credential store.', 'store.write', true));
+    // reply-cli 0.24.0 asks Reply's sign-in server to end a browser's sign-in before it removes it here; where the
+    // server did not confirm, it removes it all the same, warns on stderr and ends 0. Breaks if that Sign out is said as
+    // a plain done, or as a refusal, or carries the CLI's words; if a confirmed one, a key's, one with nothing stored, or
+    // an answer the desktop cannot read says more than done; if the log cannot tell them apart; or if the act is stopped
+    // at the default thirty seconds, where the CLI may wait 45 s for a lock another `reply` holds, then up to 20 s for
+    // the revocation and about 5 s for its write.
+    const world = {
+        profiles: { outbound: { team_id: 9 }, keyed: { team_id: 9 }, empty: { team_id: 9 } },
+        credentials: { outbound: 'bea@example.test', keyed: { login: 'bea@example.test', key: 9 } },
+        seats: { 'bea@example.test': [9] },
+    };
+    const ended = async (name: string, logout?: unknown) => {
+        const log = memoryLog();
+        const at = replyBench(t, world, logout === undefined ? {} : { STUB_REPLY_AUTH_LOGOUT: JSON.stringify(logout) });
+        const limits: (number | undefined)[] = [];
+        const programs: Programs = {
+            find: (each) => at.programs.find(each),
+            run: (each, args, options) => {
+                if (args.includes('logout')) limits.push(options?.timeoutMs);
+                return at.programs.run(each, args, options);
+            },
+        };
+        const acting = new Setup({ ...setupDeps(at, log), programs, confirm: () => Promise.resolve(true) });
+        await acting.status();
+        const answer = await acting.signOut({ type: 'reply', name });
+        const signedIn = (await acting.status()).accounts?.accounts.find((each) => each.name === name)?.signedIn;
+        return { answer, signedIn, logged: log.lines.filter((line) => line.name === 'reply_signed_out').map((line) => line.fields), limits };
+    };
+    const unconfirmed = await ended('outbound', { exit: 0, stdout: `${JSON.stringify(printed.logoutUnconfirmed)}\n`, stderr: `${logoutWarning}\n` });
+    assert.deepEqual(unconfirmed, {
+        answer: { done: true, warning: 'Signed out on this computer, but Reply did not confirm that the sign-in ended, so it may still be valid there.' },
+        signedIn: false,
+        logged: [{ Exit: 0, Revocation: 'unconfirmed' }],
+        limits: [90_000],
+    });
+    for (const [name, logout, revocation] of [
+        ['outbound', undefined, 'confirmed'],
+        ['keyed', undefined, 'none'],
+        ['empty', undefined, 'none'],
+        ['outbound', { exit: 0, stdout: 'Logged out.\n', stderr: `${logoutWarning}\n` }, 'unread'],
+        ['outbound', { exit: 0, stdout: `${JSON.stringify({ ...printed.logoutUnconfirmed, revoked: 'false' })}\n` }, 'unread'],
+    ] as const) {
+        assert.deepEqual(await ended(name, logout), { answer: { done: true }, signedIn: false, logged: [{ Exit: 0, Revocation: revocation }], limits: [90_000] }, `${name} ${revocation}`);
+    }
 });
 
 test('Remove, never for the Reply CLI’s own default nor for the account a route that names no profile follows, asks first in the desktop’s own box, naming the Reply account, saying that the Reply CLI itself deletes its profile and sign-in and, where a route names it, that campaigns sending through it stop and its card stays; on a yes it deletes that profile and changes no route', async (t) => {
@@ -2216,7 +2260,7 @@ test('the members a page of an earlier version reads are the default account’s
     assert.equal((await setupOn(b).status()).reply.wired, false, 'valid, but no route names it');
     writeInstallationSettings(b, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'default' } } } });
     const { reply } = await setupOn(b).status();
-    assert.deepEqual(reply, { cli: { found: true, version: '0.23.2', install: null }, signedIn: true, user: 'someone@example.com', wired: true, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: 'pending' });
+    assert.deepEqual(reply, { cli: { found: true, version: '0.24.0', install: null }, signedIn: true, user: 'someone@example.com', wired: true, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: 'pending' });
     const asked = b.record().filter((entry) => entry.name === 'reply').map((entry) => entry.args.join(' '));
     assert.ok(asked.includes('--profile default account list --channel email --json') && asked.includes('--profile default account list --channel linkedin --json'));
     assert.equal(asked.some((said) => said.endsWith('account list --json')), false, 'one read per channel, never the unsplit list');
@@ -2267,7 +2311,7 @@ test('the members a page of an earlier version reads are the default account’s
     const several = replyBench(t, twoSignIns);
     writeInstallationSettings(several, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'outbound' } } } });
     assert.deepEqual((await setupOn(several).status()).reply, {
-        cli: { found: true, version: '0.23.2', install: null },
+        cli: { found: true, version: '0.24.0', install: null },
         signedIn: true,
         user: 'bea@example.test',
         wired: true,
@@ -2671,7 +2715,7 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
     assert.deepEqual(accounts, { accounts: [], notRead: [], noDefault: false }, 'no account, and nothing said of one');
     assert.deepEqual(reply.cli, { found: true, version: '0.11.0', install: 'reply' });
     assert.deepEqual(reply.accounts, []);
-    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.');
+    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.');
     // Nothing was asked of a sign-in, so a page of an earlier version says it was not read, never that nobody is signed in.
     assert.deepEqual(reply.notRead, ['auth'], 'a version that was read, below the minimum, is no failed read');
     assert.equal(reply.signedIn, false);
@@ -2697,7 +2741,7 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
         assert.deepEqual(unreadSetup.lookedAccounts(), { cli: 'unusable' }, why);
         assert.deepEqual(state.cli, { found: true, version: null, install: 'reply' }, why);
         assert.deepEqual(state.notRead, ['version', 'auth'], why);
-        assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.23.2 or later: update the Reply CLI.', why);
+        assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.', why);
         assert.equal(state.signedIn, false, why);
         assert.deepEqual(replyRuns(unread), ['--version'], why);
     }
@@ -3304,11 +3348,11 @@ test('one try for each minimum, whatever came of it: the same one runs nothing a
     assert.equal(await same.setup.updateReplyAtStart(), 'tried');
     assert.deepEqual(npmRuns(same), []);
     assert.deepEqual(await checked(same), ended);
-    const higher = startUpdate(t, { mark: '0.23.0' });
+    const higher = startUpdate(t, { mark: '0.23.2' });
     assert.equal(await higher.setup.updateReplyAtStart(), 'updated');
     assert.deepEqual(higher.markAtNpm, [replyMinimumVersion]);
 
-    // Compared as versions, never as text: a mark above the minimum has been tried, and 0.9.0 is below 0.23.2.
+    // Compared as versions, never as text: a mark above the minimum has been tried, and 0.9.0 is below 0.24.0.
     for (const [mark, outcome] of [['0.100.0', 'tried'], ['1.0.0', 'tried'], ['0.9.0', 'updated']] as const) {
         assert.equal(await startUpdate(t, { mark }).setup.updateReplyAtStart(), outcome, mark);
     }
