@@ -54,10 +54,11 @@ A press runs in the button's handler, as the person, with no model in between:
   meaning to a different decision;
 - for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
   second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
-  after an act ended), no deciding press (Approve, the confirming Reject, an option) acts: it does nothing and moves
-  nothing. The first Reject, Cancel and Approve at the question decide nothing, are never held, and count as presses.
-  A deciding press by a clock read as earlier than that moment, a clock set back, decides nothing either, and its own
-  moment becomes the strip's, so a press a second later acts, in a strip of questions too;
+  after an act ended), no button of it acts, the first Reject, Cancel and Approve at the question included: a press
+  then does nothing and moves nothing, so a double click is one click wherever the row stands, as on the connect
+  strip. A press by a clock read as earlier than that moment, a clock set back, does nothing either, and its own moment
+  becomes the strip's, so a press a second later acts, whichever the button. One press is never held: Cancel, or
+  Approve at the question, whose moment cannot be read at all still takes the question away, and does nothing else;
 - it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
 - it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
   otherwise it decides nothing and says the item changed;

@@ -490,12 +490,13 @@ export const REJECT_LABEL = 'Reject'
 export const CANCEL_LABEL = 'Cancel'
 
 /**
- * R1, by time: how long a deciding press (Approve, the confirming Reject, an option of a question) is held after the
- * strip's moment: the last press of any button of the strip in the session, whichever block or call it came from, or
- * the end of the strip's last deciding command, whichever is later (a block is drawn again, and the rows under it
- * move, only when its command ends). The second click of a double click, a click repeated on a slow screen, or one
- * that lands on a row that slid under the pointer comes well inside it; a press meant a second later decides. The
- * question is a press, so Reject's own wait is this same rule.
+ * R1, by time, one rule for every button of the strip: how long any press (Approve, the first Reject, Cancel, the
+ * confirming Reject, an option of a question) is held after the strip's moment: the last press of any button of the
+ * strip in the session, whichever block or call it came from, or the end of the strip's last deciding command,
+ * whichever is later (a block is drawn again, and the rows under it move, only when its command ends). The second
+ * click of a double click, a click repeated on a slow screen, or one that lands on a row that slid under the pointer
+ * comes well inside it, so a double click is one click wherever the row stands; a press meant a second later acts.
+ * The question is a press, so Reject's own wait is this same rule.
  */
 export const decideWaitMs = 1_000
 
@@ -511,42 +512,60 @@ export const lastPressOf = (presses: Presses): number => {
 }
 
 /**
- * Whether a deciding press at `now` may start by R1: the strip has no moment yet, or `decideWaitMs` has passed since
- * it. The clock is strict: a press by a clock read as earlier than the moment never decides, as what the wait guards
- * cannot be taken back. Such a press still sets the moment to its own (`isSetBack`), as a press that decides nothing
- * (a first Reject, Cancel) always does, so a clock set back costs one press and a second, never the hour.
- * (The connect strip's wait lets such a press through: connect-core.ts.)
+ * Whether a press at `now`, of any button of the strip, may act by R1: the strip has no moment yet, or `decideWaitMs`
+ * has passed since it. The clock is strict: a press by a clock read as earlier than the moment never acts, as what the
+ * wait guards cannot be taken back; it only sets the moment to its own (`isSetBack`), so a clock set back costs one
+ * press and a second, never the hour. (The connect strip's wait lets such a press through: connect-core.ts.)
  */
 export const mayDecideAt = (last: number, now: number): boolean => last <= 0 || (now >= last && now - last >= decideWaitMs)
 
 /**
- * S3: whether a press at `now` comes by a clock read as earlier than the strip's moment, a clock set back. A deciding
- * press then decides nothing, and its own moment becomes the strip's, so the next deciding press a second later acts.
- * The moment only moves back this way, never forward, so a held press still never keeps a quick hand out, and a strip
- * of questions, which has no harmless button, recovers by itself.
+ * S3: whether a press at `now` comes by a clock read as earlier than the strip's moment, a clock set back. A press of
+ * any button then does nothing, and its own moment becomes the strip's, so a press a second later acts. The moment only
+ * moves back this way, never forward, so a held press still never keeps a quick hand out, and the strip recovers by
+ * itself, a strip of questions too.
  */
 export const isSetBack = (last: number, now: number): boolean => last > 0 && now < last
 
 /** A press that counted: its moment is the last press's now, whatever it did. */
 const counted = (presses: Presses, now: number): Presses => ({ ...presses, pressed: now })
 
+/**
+ * R1 for one press of any button at `now`, in the one guarded update that makes it: inside the wait it does nothing and
+ * changes nothing, the moment included, so a quick hand still gets through a second after the press before; by a clock
+ * set back it does nothing and its moment becomes the strip's (S3); past the wait it counts, whatever else it does, and
+ * `acts` says what that is.
+ */
+function byTime(presses: Presses, now: number, acts: (pressed: Presses) => Presses): Presses {
+  const last = lastPressOf(presses)
+  if (isSetBack(last, now)) return counted(presses, now)
+  if (!mayDecideAt(last, now)) return presses
+  return acts(counted(presses, now))
+}
+
 /** Whether the block stands at the question. Only `true` is the question; a value of an earlier shape is none. */
 export const isAsking = (presses: Presses, slot: string): boolean => presses.rejecting[slot] === true
 
 /**
- * The first press of Reject, at `now`: its block asks the question and nothing runs, no read and no command. It decides
- * nothing, so it is never held, and it counts as a press. It asks nothing while a command of the item is in flight or
- * once the block ended for it.
+ * The first press of Reject, at `now`: its block asks the question and nothing runs, no read and no command. R1 holds
+ * it as it holds every button. Past the wait it counts as a press, and asks nothing while a command of the item is in
+ * flight or once the block ended for it.
  */
 export const askedToReject = (presses: Presses, id: string, slot: string, now: number): Presses =>
-  counted(isFree(presses, id, slot) ? { ...presses, rejecting: { ...presses.rejecting, [slot]: true } } : presses, now)
+  byTime(presses, now, pressed => (isFree(pressed, id, slot) ? { ...pressed, rejecting: { ...pressed.rejecting, [slot]: true } } : pressed))
 
 /**
- * Cancel, or Approve at the question, at `now`: the question goes, and the block's Approve and Reject come back. It
- * decides nothing, is never held, and counts as a press.
+ * Cancel, or Approve at the question, at `now`: the question goes, and the block's Approve and Reject come back.
+ * R1 holds it as it holds every button; past the wait it counts as a press.
  */
 export const rejectCancelled = (presses: Presses, slot: string, now: number): Presses =>
-  counted({ ...presses, rejecting: without(presses.rejecting, slot) }, now)
+  byTime(presses, now, pressed => ({ ...pressed, rejecting: without(pressed.rejecting, slot) }))
+
+/**
+ * The one press R1 does not hold: Cancel, or Approve at the question, whose moment cannot be read at all. The question
+ * goes, and nothing else changes, the strip's moment included. Every other button does nothing with no moment.
+ */
+export const questionWithdrawn = (presses: Presses, slot: string): Presses => ({ ...presses, rejecting: without(presses.rejecting, slot) })
 
 /** What a deciding press stands for: one of an approval's verdicts, or a question's answer. */
 type Step = 'approve' | 'reject' | 'answer'
@@ -569,7 +588,7 @@ const claimed = (presses: Presses, id: string, slot: string): Presses =>
 /**
  * The press's command ended at `ended`: the item is let go, the outcome kept unless the block already ended for it, and
  * the strip's moment is the later of the last press and this end. The block is drawn again only now, and the rows under
- * it move, so R1 counts from here too: for a second after a block settles no deciding button of the strip acts.
+ * it move, so R1 counts from here too: for a second after a block settles no button of the strip acts.
  */
 export function settledWith(presses: Presses, id: string, slot: string, outcome: Outcome, ended: number): Presses {
   const kept = isFinal(presses.settled[slot])
@@ -588,21 +607,18 @@ export function settledWith(presses: Presses, id: string, slot: string, outcome:
 export type Change = (fn: (presses: Presses) => Presses) => Promise<Presses>
 
 /**
- * One guarded update, R1 first: a deciding press inside the wait does nothing and changes nothing, so it never moves
- * the moment and a quick hand still gets through a second after the press before. By a clock set back, the press
- * decides nothing and only sets the moment back to its own (S3, `isSetBack`). Past the wait the press counts, whether
- * or not the item may start, and only then is the item taken.
+ * One guarded update, R1 first, by the rule every button keeps (`byTime`): inside the wait the press does nothing and
+ * changes nothing, and by a clock set back it only sets the moment back to its own. Past the wait the press counts,
+ * whether or not the item may start, and only then is the item taken.
  */
 async function claim(change: Change, id: string, slot: string, step: Step, now: number): Promise<boolean> {
   let won = false
   await change(presses => {
     won = false
-    const last = lastPressOf(presses)
-    if (isSetBack(last, now)) return counted(presses, now)
-    if (!mayDecideAt(last, now)) return presses
-    const pressed = counted(presses, now)
-    won = mayStart(pressed, id, slot, step)
-    return won ? claimed(pressed, id, slot) : pressed
+    return byTime(presses, now, pressed => {
+      won = mayStart(pressed, id, slot, step)
+      return won ? claimed(pressed, id, slot) : pressed
+    })
   })
   return won
 }

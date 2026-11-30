@@ -4,8 +4,8 @@ import {
   accountOf, answerArgv, answerSentence, APPROVE_LABEL, approvalAsDrawn, askedOf, askedToReject, blockOf, CANCEL_LABEL,
   CHANGED_SENTENCE, decidedLine, decideWaitMs, isApprovalId, isAsking, isDecidingArgv, isDecidingSurface, isDecisionId,
   isFinal, isLaunchedRun, lastPressOf, mayDecideAt, messageMoved, nameLine, noPresses, NOT_A_LETTER, NOT_AN_ID,
-  pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, refusalSentence, saidBy, settledWith,
-  slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
+  pressApproval, pressDecision, questionWithdrawn, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, refusalSentence, saidBy,
+  settledWith, slotOf, STALE_SENTENCE, usableAccount, verdictArgv,
 } from './decide-core'
 import type { Block, Change, Item, Presses, Run, RunResult } from './decide-core'
 import { markOf } from './decide-mark'
@@ -129,11 +129,11 @@ async function opened(w: World, id: string): Promise<Open> {
   return block
 }
 /**
- * The moments presses are made at in these tests: each a full wait after the one before, so no press is held by time
- * unless a test names a moment of its own.
+ * The moments presses are made at in these tests: each two full waits after the one before, so no press is held by time
+ * unless a test names a moment of its own, and a Reject asked a wait before its press (`verdictOf`) is held by none.
  */
 let moment = 1_000_000
-const later = (): number => (moment += decideWaitMs)
+const later = (): number => (moment += 2 * decideWaitMs)
 /** A press at `at`; its command's end is read from `clock`, by default the press's own moment (a command that takes no time). */
 const pressOf = (block: Open, call = 'toolu_1', at = later(), clock: () => Promise<number> = async () => at) =>
   ({ call, block, account: 'ada', at, clock })
@@ -377,7 +377,7 @@ test('the buttons are labelled as Desktop labels them: Approve, Reject, and Canc
   expect(REJECT_QUESTION).toBe('Reject this? It ends the work, and a rejection cannot be taken back.')
 })
 
-// --- R1, by time: for a second after any press of the strip, no deciding press acts -------------------------------
+// --- R1, by time: for a second after any press of the strip, no button of it acts ---------------------------------
 
 test('a deciding press within the wait after the last press of the strip does nothing; the clock is strict', () => {
   expect(decideWaitMs).toBe(1_000)
@@ -424,19 +424,52 @@ test('a deciding press that acts counts: the next one, of any block or call, wai
   expect(deciding(runs).map(argv => argv[3])).toEqual([APR_1, APR_2])
 })
 
-test('the first Reject and Cancel decide nothing, are never held, and count as presses', () => {
+test('R1 holds every button: the first Reject and Cancel inside the wait do nothing and move nothing, and count past it', () => {
   const slot = slotOf('toolu_1', APR_1)
   const at = 11_000_000
-  // Asked at the very instant of another press: never held, and its moment is the last press now.
-  const asked = askedToReject({ ...noPresses, pressed: at }, APR_1, slot, at)
-  expect(asked).toEqual({ ...noPresses, rejecting: { [slot]: true }, pressed: at })
-  // Cancelled at once: never held either.
-  expect(rejectCancelled(asked, slot, at + 1)).toEqual({ ...noPresses, pressed: at + 1 })
-  // A first Reject on a block not free asks nothing, but it was pressed.
+  const last = { ...noPresses, pressed: at }
+  const asking = { ...last, rejecting: { [slot]: true as const } }
+  // At the instant of another press, just after, and just before the wait has passed: nothing changes, the moment
+  // included, whichever button.
+  for (const t of [at, at + 1, at + decideWaitMs - 1]) {
+    expect(askedToReject(last, APR_1, slot, t)).toEqual(last)
+    expect(rejectCancelled(asking, slot, t)).toEqual(asking)
+  }
+  // Past it the first Reject asks, and its moment is the strip's now.
+  const asked = askedToReject(last, APR_1, slot, at + decideWaitMs)
+  expect(asked).toEqual({ ...noPresses, rejecting: { [slot]: true }, pressed: at + decideWaitMs })
+  // A Cancel a second after it takes the question away, and is the moment then.
+  expect(rejectCancelled(asked, slot, at + 2 * decideWaitMs)).toEqual({ ...noPresses, pressed: at + 2 * decideWaitMs })
+  // A first Reject on a block not free, past the wait, asks nothing, but it was pressed.
   const busy = { ...noPresses, busy: { [APR_1]: true as const } }
   expect(askedToReject(busy, APR_1, slot, at)).toEqual({ ...busy, pressed: at })
-  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' }, at - 5)
+  const ended = settledWith(noPresses, APR_1, slot, { kind: 'decided', status: 'approved', line: 'Approved by ada' }, at - decideWaitMs)
   expect(askedToReject(ended, APR_1, slot, at)).toEqual({ ...ended, pressed: at })
+})
+
+test('S3 for every button: a first Reject or a Cancel by a clock set back does nothing and sets the moment to its own', () => {
+  const slot = slotOf('toolu_1', APR_1)
+  const at = 12_000_000
+  const back = at - 3_600_000
+  const last = { ...noPresses, pressed: at }
+  const asking = { ...last, rejecting: { [slot]: true as const } }
+  // Nothing is asked and nothing is cancelled; only the moment moves, back to the press's own.
+  expect(askedToReject(last, APR_1, slot, back)).toEqual({ ...last, pressed: back })
+  expect(rejectCancelled(asking, slot, back)).toEqual({ ...asking, pressed: back })
+  // From there the rule is as ever: inside the second nothing, a second after it the press acts.
+  expect(askedToReject({ ...last, pressed: back }, APR_1, slot, back + decideWaitMs - 1)).toEqual({ ...last, pressed: back })
+  expect(askedToReject({ ...last, pressed: back }, APR_1, slot, back + decideWaitMs))
+    .toEqual({ ...noPresses, rejecting: { [slot]: true }, pressed: back + decideWaitMs })
+  expect(rejectCancelled({ ...asking, pressed: back }, slot, back + decideWaitMs)).toEqual({ ...noPresses, pressed: back + decideWaitMs })
+})
+
+test('the one press R1 does not hold: one whose moment cannot be read at all only takes the question away', () => {
+  const slot = slotOf('toolu_1', APR_1)
+  const other = slotOf('toolu_2', APR_2)
+  const held = { ...noPresses, busy: { [APR_2]: true as const }, rejecting: { [slot]: true as const, [other]: true as const }, pressed: 13_000_000 }
+  // The question of this block goes; nothing else changes, the moment included.
+  expect(questionWithdrawn(held, slot)).toEqual({ ...held, rejecting: { [other]: true } })
+  expect(questionWithdrawn({ ...noPresses, pressed: 5 }, slot)).toEqual({ ...noPresses, pressed: 5 })
 })
 
 test('R1 counts from the end of the last deciding command too: for a second after a block settles, nothing decides', async () => {
@@ -551,7 +584,8 @@ test('S3, a clock set back an hour: the first deciding press decides nothing and
       ? pressDecision(run, p.change, pressOf(block, call, t), 0)
       : pressApproval(run, p.change, pressOf(block, call, t), kind === 'reject' ? 'reject' : 'approve')
     if (kind === 'reject') {
-      await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1), at - decideWaitMs))
+      // Each question a wait after the last press, as R1 holds every button.
+      await p.change(held => askedToReject(held, APR_1, slotOf('toolu_1', APR_1), at - 2 * decideWaitMs))
       await p.change(held => askedToReject(held, APR_2, slotOf('toolu_2', APR_2), at - decideWaitMs))
     }
     expect((await decide(first, 'toolu_1', at)).kind).toBe('decided')
