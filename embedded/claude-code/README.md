@@ -54,10 +54,10 @@ A press runs in the button's handler, as the person, with no model in between:
   meaning to a different decision;
 - for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
   second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
-  after an act ended), no deciding press (Approve, the confirming Reject, an option) acts: it does nothing and moves
-  nothing. The first Reject, Cancel and Approve at the question decide nothing, are never held, and count as presses.
-  A deciding press by a clock read as earlier than that moment, a clock set back, decides nothing either, and its own
-  moment becomes the strip's, so a press a second later acts, in a strip of questions too;
+  after an act ended), no button of it acts, the first Reject, Cancel and Approve at the question included: a press
+  then does nothing and moves nothing, so a double click is one click wherever the row stands, as on the connect
+  strip. A press by a clock read as earlier than that moment, a clock set back, does nothing either, and its own moment
+  becomes the strip's, so a press a second later acts, whichever the button;
 - it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
 - it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
   otherwise it decides nothing and says the item changed;
@@ -146,11 +146,12 @@ last line, cut to 300 characters, with its control characters dropped and anythi
 
 In Claude Code's permission mode Auto, a call that no rule, hook or check settled is put to auto mode's classifier,
 and its verdict on the model's call of a strip's tool is not stable: a refused call leaves no strip under the card. So
-the module hooks `tool.judge`, the event raised just before the classifier is asked, and for the model's call of its
-two tools answers allow in the classifier's place, with a sentence saying why: whatever the input, the decide strip's
-run only reads (`jason approval get`, `jason decision get`, through the installation's own program), the connect
-strip's run never reads its input and only reads the Reply CLI (`--version`, `auth status`, `account list`, `account
-pending`), each fixes what its row draws, and every decision, sign-in and added account is the person's own press.
+the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its two tools
+that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
+Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
+installation's own program); the connect strip's run never reads its input and only runs the Reply CLI's own read
+verbs (`--version`, `auth status`, `account list`, `account pending`), and what those do to their own sign-in is the
+CLI's. Each run fixes what its row draws, and every decision, sign-in and added account is the person's own press.
 Three conditions hold it:
 
 - only its own two tools, each heard by its full name, `mcp__jason__decide` and `mcp__jason__connect`; the question
