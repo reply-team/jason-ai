@@ -1,6 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actsOf, answerSentence, busyLimitMs, checkedSentence, isBusyAt, isOpenableLink, isThisMachine, linkedInNameProblem, parseAuth, perform, readFacts, sentences, shownLine, words } from './connect-core'
+import {
+  actsOf, actWaitMs, answerSentence, busyLimitMs, checkedSentence, isBusyAt, isOpenableLink, isThisMachine, linkedInNameProblem,
+  actsFrom, mayPressAfter, noActs, parseAuth, perform, readFacts, sentences, shownLine, words,
+} from './connect-core'
 import type { Facts, Tools } from './connect-core'
 import { npmScript, openerArgv } from './connect-launch'
 
@@ -96,6 +99,41 @@ test('G29: the busy mark is a moment, free past the longest act; the "another ac
   expect(shownLine(sentences.busy, true)).toBe(sentences.busy)
   expect(shownLine(sentences.busy, false)).toBeNull()
   expect(shownLine('Finish in your browser, then Check again.', false)).toBe('Finish in your browser, then Check again.')
+})
+
+test('a busy mark read as later than now is no act under way: a clock set back never hides the strip\'s buttons', () => {
+  const now = 10_000_000
+  for (const mark of [now + 1, now + 60_000, now + busyLimitMs * 10]) expect(isBusyAt(mark, now)).toBe(false)
+  expect(isBusyAt(now, now)).toBe(true)
+})
+
+test('a press within the wait after the strip\'s last act ended starts nothing; one after the wait may', () => {
+  expect(actWaitMs).toBe(1_000)
+  const ended = 10_000_000
+  // No act has ended yet: nothing to wait for.
+  expect(mayPressAfter(0, ended)).toBe(true)
+  // At the end's instant, just after, and just before the wait has passed: all inside.
+  for (const now of [ended, ended + 1, ended + actWaitMs - 1]) expect(mayPressAfter(ended, now)).toBe(false)
+  for (const now of [ended + actWaitMs, ended + 60_000]) expect(mayPressAfter(ended, now)).toBe(true)
+  expect(noActs).toEqual({ began: 0, ended: 0 })
+})
+
+test('on the connect strip a clock read as earlier than the last act\'s end lets the press through', () => {
+  // The strip has no Cancel, its state outlives a reload, and its wait guards something mild: a clock set back, by a
+  // second or by a day, must not kill its buttons. (Reject's wait holds strictly the other way: decide-core.ts.)
+  const ended = 10_000_000
+  for (const now of [ended - 1, ended - 60_000, ended - 86_400_000]) expect(mayPressAfter(ended, now)).toBe(true)
+})
+
+test('the strip\'s mark is read by its shape alone: anything but two moments reads as no act at all', () => {
+  expect(actsFrom({ began: 5, ended: 7 })).toEqual({ began: 5, ended: 7 })
+  expect(actsFrom({ began: 0, ended: 0, more: 'x' })).toEqual({ began: 0, ended: 0 })
+  for (const odd of [
+    undefined, null, 0, 1_000_000, 'busy', [], { began: 0 }, { ended: 7 }, { began: '5', ended: 7 }, { began: 5, ended: null },
+    { began: Number.NaN, ended: 0 }, { began: 0, ended: Number.POSITIVE_INFINITY }, { began: -1, ended: 0 }, { began: 0, ended: -1 },
+  ]) {
+    expect(actsFrom(odd)).toEqual(noActs)
+  }
 })
 
 test('E20: this machine is the one the session runs on, not hosted, not reached over SSH, on a platform with a browser to open', () => {

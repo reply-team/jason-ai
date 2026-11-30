@@ -6,7 +6,7 @@
 // so the rules are tested apart from any surface. Desktop's parsers and sentences are copied so the strip says what
 // Jason Desktop's Reply card says; each block names the file of `desktop/src` or `ui/src/console` it was copied from.
 
-import type { JasonConnectChannel, JasonConnectFacts, JasonConnectPending } from '../types'
+import type { JasonConnectActs, JasonConnectChannel, JasonConnectFacts, JasonConnectPending } from '../types'
 import type { Launch } from './connect-launch'
 import type { RunResult } from './decide-core'
 
@@ -460,8 +460,51 @@ export function isThisMachine(info: { readonly platform?: string; readonly isHos
   return info.isHosted !== true && !ssh && info.platform !== undefined && openingPlatforms.includes(info.platform)
 }
 
-/** Whether a busy mark, the moment an act began, still holds at `now`. */
-export const isBusyAt = (mark: number, now: number): boolean => mark > 0 && now - mark < busyLimitMs
+/**
+ * Whether a busy mark, the moment an act began, still holds at `now`. A mark read as later than now is no act under
+ * way: a clock set back must not hide the strip's buttons until it catches up.
+ */
+export const isBusyAt = (mark: number, now: number): boolean => mark > 0 && now >= mark && now - mark < busyLimitMs
+
+/**
+ * How long every button of the strip is held back after the strip's last act ended. A row drawn again after an act
+ * can put another button under the pointer (Add Outlook where Check again stood, say), and a second click the person
+ * aimed at the first must never press it: Add Gmail and Add Outlook make a connection link at the provider and open a
+ * browser. A press a second later costs the person nothing, Check again's included.
+ */
+export const actWaitMs = 1_000
+
+/**
+ * The strip's acts, whichever row they came from, in the engine clock's milliseconds: when the one under way began
+ * (the busy mark) and when the last one ended; 0 for none of either.
+ */
+export type Acts = JasonConnectActs
+
+export const noActs: Acts = { began: 0, ended: 0 }
+
+const isMoment = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
+/**
+ * The strip's mark as it is stored, read by its shape alone: two moments, or no act at all. Anything else (a value
+ * another writer left, or one of another shape kept under the same tag) reads as `noActs`, so no stored value can hold
+ * the strip's buttons, a missing end that `mayPressAfter` would read as a wait that never passes included. Every read of
+ * the mark goes through it.
+ */
+export function actsFrom(value: unknown): Acts {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return noActs
+  const { began, ended } = value as { began?: unknown; ended?: unknown }
+  return isMoment(began) && isMoment(ended) ? { began, ended } : noActs
+}
+
+/**
+ * Whether a press at `now` is past the wait after the strip's last act, as `mayDecideAt` is for the decide strip: no
+ * act has ended yet, or `actWaitMs` has passed since the last one did. A press inside the wait starts nothing and leaves
+ * the row as it stands. Unlike the decide strip, where a press by a clock read as earlier decides nothing and only sets
+ * the strip's moment back (`isSetBack`), here such a clock lets the press through: this strip has no Cancel, its state
+ * outlives a reload, and what its wait guards is mild (a link opened, a read), so a clock set back must not kill its
+ * buttons.
+ */
+export const mayPressAfter = (ended: number, now: number): boolean => ended <= 0 || now < ended || now - ended >= actWaitMs
 
 /** The last press's line as a row draws it: the "another act is going" line only while one is. */
 export const shownLine = (line: string | null, busy: boolean): string | null => (line === sentences.busy && !busy ? null : line)

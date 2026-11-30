@@ -46,17 +46,30 @@ A press runs in the button's handler, as the person, with no model in between:
 
 - Approve and an option are one press. Reject is two, as in Jason Desktop, since a rejection ends the work and nothing
   in the runtime takes it back: the first press runs nothing and turns the block to Desktop's own question ("Reject
-  this? It ends the work, and a rejection cannot be taken back.") with Cancel and Reject, neither with a focus of its
-  own; Cancel puts Approve and Reject back; only the second Reject runs the command;
+  this? It ends the work, and a rejection cannot be taken back."). At the question the row, one row that does not
+  wrap, is Approve, Cancel, Reject, none with a focus of its own: Approve is the first row's button, and there only takes
+  the question away, as Cancel does; Cancel stands where the first Reject stood; only the Reject at its end confirms,
+  and it stands further from Cancel than the row's gap, by a margin of three gaps, so a Cancel drawn a little narrower
+  than the first Reject never brings the confirmation under that Reject's place. In one block a place never changes its
+  meaning to a different decision;
+- for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
+  second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
+  after an act ended), no deciding press (Approve, the confirming Reject, an option) acts: it does nothing and moves
+  nothing. The first Reject, Cancel and Approve at the question decide nothing, are never held, and count as presses.
+  A deciding press by a clock read as earlier than that moment, a clock set back, decides nothing either, and its own
+  moment becomes the strip's, so a press a second later acts, in a strip of questions too;
 - it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
 - it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
   otherwise it decides nothing and says the item changed;
 - one command, one item: `jason approval approve|reject <id> --actor human:<account>` or
   `jason decision answer <id> --answer=<label> --option=<label> --actor human:<account>`;
 - one command in flight per item, and a recorded decision is never overwritten; after a refusal the item is read
-  again and the block shows who decided it, in the runtime's own fields and with the actor's type (`human:ada`), or
-  that it still waits. A refusal is shown as the runtime said it, with its code and, where it names a field, its
-  first detail;
+  again and the block shows who decided it, from the runtime's own fields, or that it still waits. A person is named
+  by their account name alone ("Approved by ada"; the command still runs as `human:ada`), and anything else, an id
+  that could not stand as a person, or an account named like an actor type or "someone", by the runtime's form
+  (`role:manager`, `human:system`). An approval and an answer are drawn in the
+  success colour, a rejection in the plain one. A refusal is shown as the runtime said it, with its code and, where it
+  names a field, its first detail;
 - `<account>` is the system account's name (`USERNAME` on Windows, `USER` elsewhere) under Jason Desktop's rule for a
   usable name; with no usable name there are no buttons. It is a label read from the environment, which other code in
   the session can set;
@@ -97,7 +110,9 @@ the buttons:
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
   button is drawn while one runs. The busy mark is the moment the act began, read as free past the longest act, so a
-  press that never reached its end cannot hold the strip;
+  press that never reached its end cannot hold the strip. For a second after an act ended, by the engine's clock, a
+  press of any button, Check again's and Add LinkedIn's included, starts nothing and leaves the row as it stands: the
+  row drawn again may hold another button under the pointer, and a double click's second click must not press it;
 - a press reads again where it came from, inert, `installation.json` and the session's facts, and runs nothing where
   any of them no longer holds.
 

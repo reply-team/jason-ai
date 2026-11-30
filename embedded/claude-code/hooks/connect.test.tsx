@@ -1,8 +1,8 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { On, ProcessRunResult } from 'claude-code'
 
 import { connectTool } from './connect'
-import { NO_BUTTONS_HERE } from './connect-core'
+import { actWaitMs, NO_BUTTONS_HERE } from './connect-core'
 import { NO_DATA_DIR, NOT_SET_UP } from './installation'
 
 // The connect strip. Every child process stands in: a fake `reply` answers by its arguments, the opener records its
@@ -95,6 +95,8 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
     : { PATH: '/usr/local/bin:/usr/bin', USER: 'robin' })
   // Read at each get, so a test may change the environment between the call and a press.
   on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
+  // The engine's clock, which moves only when a test moves it: two presses with no advance between them are one instant.
+  const clock = mock.clock(on, { now: 1_000_000 })
   on('session.info', () => ({ value: { platform, ...(setting.info ?? {}) } as never }))
   on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
   let root: string | null = null
@@ -133,7 +135,7 @@ function setUp(on: On, replies: { current: Replies }, setting: Setting = {}) {
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   const replyArgs = () => runs.filter(run => run.argv[0] === reply || run.argv[1] === SCRIPT).map(run => run.argv.slice(run.argv[1] === SCRIPT ? 2 : 1).join(' '))
   const others = () => runs.filter(run => run.argv[0] !== reply && run.argv[1] !== SCRIPT).map(run => run.argv)
-  return { runs, prompts, registered, replyArgs, others, asked, root: () => root }
+  return { runs, prompts, registered, replyArgs, others, asked, root: () => root, clock }
 }
 
 type Flags = { isRunning?: boolean; isErrored?: boolean; isInterrupted?: boolean }
@@ -789,10 +791,14 @@ test('F27: the model is told signed in without the account\'s name; the drawing 
 
 test('F27: Check again tells the model only a sentence that differs from the last one told', async ($, on) => {
   const replies = { current: signedIn }
-  const { prompts } = setUp(on, replies)
+  const { prompts, clock } = setUp(on, replies)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
-  for (let n = 0; n < 4; n++) await ui.press({ key: 'connect:check' })
+  // Four checks, each after the wait that follows the one before it.
+  for (let n = 0; n < 4; n++) {
+    await ui.press({ key: 'connect:check' })
+    await clock.advance(actWaitMs)
+  }
   expect(prompts).toHaveLength(1)
   replies.current = { ...signedIn, 'account pending --channel email --json': { exitCode: 0, stdout: json({ items: [] }) } }
   await ui.press({ key: 'connect:check' })
@@ -951,7 +957,7 @@ test('G30: the connect tool\'s description and schema are pinned', async ($, on)
 
 test('F27: an act clears the told mark, so the first Check again after it is always told', async ($, on) => {
   const replies = { current: signedIn }
-  const { prompts } = setUp(on, replies)
+  const { prompts, clock } = setUp(on, replies)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   replies.current = {
@@ -959,10 +965,11 @@ test('F27: an act clears the told mark, so the first Check again after it is alw
     'account connect --channel email --provider gmail --json': connected(LINK),
     'account connect --channel email --provider office365 --json': connected(LINK),
   }
-  await ui.press({ key: 'connect:add-gmail' })
-  await ui.press({ key: 'connect:check' })
-  await ui.press({ key: 'connect:add-outlook' })
-  await ui.press({ key: 'connect:check' })
+  // Each press after the wait that follows the act before it.
+  for (const key of ['connect:add-gmail', 'connect:check', 'connect:add-outlook', 'connect:check']) {
+    await ui.press({ key })
+    await clock.advance(actWaitMs)
+  }
   expect(prompts).toEqual([
     'Checked Reply again: signed in, and 1 connection is waiting to be finished.',
     'Checked Reply again: signed in, and 1 connection is waiting to be finished.',
@@ -991,6 +998,96 @@ test('M08: a second press while an act runs is refused by the handler: one conne
   expect(connects).toHaveLength(1)
   expect(runs.filter(run => run.argv[0] === XDG_OPEN)).toHaveLength(1)
   await ui.unmount()
+})
+
+// --- The wait after an act: a second click never presses another button drawn under the pointer meanwhile ---------
+
+/** A signed-out row's Check again finds the account signed in, so the row is drawn again with other buttons. */
+const afterCheck: Replies = {
+  ...signedIn,
+  'account connect --channel email --provider gmail --json': connected(LINK),
+  'account connect --channel email --provider office365 --json': connected(LINK),
+}
+const addRow = ['connect:add-gmail', 'connect:add-outlook', 'connect:add-linkedin', 'connect:check']
+
+test('a second click inside the wait after an act opens no link, runs no program, and leaves the row as it stands', async ($, on) => {
+  const replies = { current: signedOut }
+  const { runs, prompts, clock } = setUp(on, replies)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await keys(ui)).toEqual(['connect:sign-in', 'connect:check'])
+  replies.current = afterCheck
+  await ui.press({ key: 'connect:check' })
+  // Where Check again stood, second in the row, Add Outlook now stands.
+  expect(await keys(ui)).toEqual(addRow)
+  runs.length = 0
+  const before = { keys: await keys(ui), texts: await texts(ui), prompts: [...prompts] }
+  // The second click of a double click on Check again lands on Add Outlook, at the same instant; then a click repeated
+  // on a slow screen, still inside the wait; and every other button of the row, Check again and Add LinkedIn's field.
+  for (const [wait, key] of [[0, 'connect:add-outlook'], [actWaitMs - 1, 'connect:add-outlook'], [0, 'connect:add-gmail'], [0, 'connect:check'], [0, 'connect:add-linkedin']] as const) {
+    await clock.advance(wait)
+    await ui.press({ key })
+    expect(runs).toEqual([])
+    expect({ keys: await keys(ui), texts: await texts(ui), prompts: [...prompts] }).toEqual(before)
+  }
+  expect(await ui.find({ type: 'Input', key: 'connect:linkedin-name' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a press once the wait after an act has passed acts: Add Outlook makes its link and opens it', async ($, on) => {
+  const replies = { current: signedOut }
+  const { runs, clock } = setUp(on, replies)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  replies.current = afterCheck
+  await ui.press({ key: 'connect:check' })
+  expect(await keys(ui)).toEqual(addRow)
+  runs.length = 0
+  await clock.advance(actWaitMs)
+  await ui.press({ key: 'connect:add-outlook' })
+  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, 'account', 'connect', '--channel', 'email', '--provider', 'office365', '--json'])
+  expect(runs.map(run => run.argv)).toContainEqual([XDG_OPEN, LINK])
+  await ui.unmount()
+})
+
+test('a mark of another shape under the current tag reads as no act: it never holds the strip\'s buttons', async ($, on) => {
+  const replies = { current: signedIn }
+  const { replyArgs, clock } = setUp(on, replies)
+  // What another writer, or code of another shape under the same tag, could leave: a mark with no moment of its end.
+  on('state.set', { plugin: 'jason', key: 'connectBusy' } as never, ((_: unknown, e: Record<string, unknown>, next: (e: unknown) => unknown) =>
+    next({ ...e, value: { shape: 'connect-busy-3', value: { began: 0 } } })) as never)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: 'connect:check' })
+  await clock.advance(actWaitMs)
+  const checked = replyArgs().length
+  await ui.press({ key: 'connect:check' })
+  expect(replyArgs().length).toBeGreaterThan(checked)
+  expect(await keys(ui)).toEqual(addRow)
+  await ui.unmount()
+})
+
+test('the name field\'s submit inside the wait is held by the press\'s own rule alone: no act, and a wrong name still told', async ($, on) => {
+  const replies = { current: signedIn }
+  const { runs, clock } = setUp(on, replies)
+  await call($, 'toolu_1')
+  await call($, 'toolu_2')
+  const one = await $.ui.mount(row('desktop', 'toolu_1'))
+  const two = await $.ui.mount(row('desktop', 'toolu_2'))
+  // The field opens in the second row, which runs no act; then an act of the first row ends, and the wait begins.
+  await two.press({ key: 'connect:add-linkedin' })
+  await one.press({ key: 'connect:check' })
+  replies.current = { ...signedIn, 'account connect --channel linkedin --name=Robin --json': connected(LINK, 'linkedin') }
+  runs.length = 0
+  await two.input({ key: 'connect:linkedin-name', text: '   ' })
+  expect(await texts(two)).toContain('Name the LinkedIn account in one line of up to 100 characters.')
+  await two.input({ key: 'connect:linkedin-name', text: 'Robin' })
+  expect(runs).toEqual([])
+  await clock.advance(actWaitMs)
+  await two.input({ key: 'connect:linkedin-name', text: 'Robin' })
+  expect(runs.map(run => run.argv)).toContainEqual([POSIX_REPLY, 'account', 'connect', '--channel', 'linkedin', '--name=Robin', '--json'])
+  await one.unmount()
+  await two.unmount()
 })
 
 test('E23: PATHEXT is read in its PathExt spelling: with .CMD first, the npm shim is found before the executable beside it', async ($, on) => {

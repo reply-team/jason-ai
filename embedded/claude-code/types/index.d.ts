@@ -25,19 +25,28 @@ export type JasonBlock =
 
 /** How a press ended, as its block is drawn after it. */
 export type JasonOutcome =
-  | { readonly kind: 'decided'; readonly line: string; readonly note?: string }
+  | {
+    readonly kind: 'decided'
+    /** The runtime's status of the item: a rejection's line is drawn plainly, the others in the success colour. */
+    readonly status: 'approved' | 'rejected' | 'answered'
+    readonly line: string
+    readonly note?: string
+  }
   | { readonly kind: 'gone'; readonly line: string; readonly note?: string }
   | { readonly kind: 'changed'; readonly note: string }
   | { readonly kind: 'held'; readonly note: string }
 
 /**
- * The presses of the session: items with a command in flight, each block's last outcome by its slot, and the blocks
- * that stand at Desktop's question before a Reject, by slot.
+ * The presses of the session: items with a command in flight, each block's last outcome by its slot, the blocks that
+ * stand at Desktop's question before a Reject, by slot, and the strip's moment: the later of the last press of any
+ * button of the strip that counted and the end of its last deciding command, in the engine clock's milliseconds, 0 for
+ * none (for a second after it no deciding press acts).
  */
 export type JasonPresses = {
   readonly busy: { readonly [id: string]: true }
   readonly settled: { readonly [slot: string]: JasonOutcome }
   readonly rejecting: { readonly [slot: string]: true }
+  readonly pressed: number
 }
 
 /** One call of the strip, fixed when the model made it. */
@@ -99,6 +108,12 @@ export type JasonConnectCall = {
   /** The session ran on the computer in front of the person at the call, as far as its facts could say. */
   readonly here: boolean
 }
+
+/**
+ * The strip's acts on the provider's accounts, whichever row they came from, in the engine clock's milliseconds, 0 for
+ * none: when the one under way began (one at a time), and when the last one ended (every button waits a second after).
+ */
+export type JasonConnectActs = { readonly began: number; readonly ended: number }
 // --- end of Connect strip ---
 
 declare module 'claude-code' {
@@ -109,8 +124,8 @@ declare module 'claude-code' {
       decidePresses: Shaped<JasonPresses>
       /** One member per call of the connect strip, by the call's tool_use_id. */
       connectCalls: StateFamily<Shaped<JasonConnectCall | null>>
-      /** The moment an act on the provider's accounts began, 0 for none: one at a time, whichever row it came from. */
-      connectBusy: Shaped<number>
+      /** When the act under way began and when the last one ended: one at a time, and a second's wait after each. */
+      connectBusy: Shaped<JasonConnectActs>
       /** The last sentence a press told the model, so a Check again that finds the same says nothing. */
       connectTold: Shaped<string | null>
     }

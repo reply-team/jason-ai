@@ -3,9 +3,9 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonDecideCall } from '../types'
 import {
-  accountOf, answerSentence, askedOf, askedLimit, askedToReject, blockOf, EARLIER_SESSION, IN_WORDS, isDecidingSurface,
-  isFinal, isItemId, isLaunchedRun, noPresses, NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision, REJECT_QUESTION,
-  rejectCancelled, slotOf,
+  accountOf, answerSentence, APPROVE_LABEL, askedOf, askedLimit, askedToReject, blockOf, CANCEL_LABEL, EARLIER_SESSION,
+  IN_WORDS, isAsking, isDecidingSurface, isDrawnAsSuccess, isFinal, isItemId, isLaunchedRun, lastPressOf, noPresses,
+  NOT_AN_ID, NOT_THROUGH, pressApproval, pressDecision, REJECT_LABEL, REJECT_QUESTION, rejectCancelled, slotOf,
 } from './decide-core'
 import type { Block, Change, Environment, Platform, RunResult } from './decide-core'
 import { INSTALLATION_FILE, installationOf, runnerFor } from './installation'
@@ -21,7 +21,17 @@ export const DECIDE_TOOL = 'mcp__jason__decide'
 
 // A call stored by an earlier shape of the strip (one with no data directory, say) reads as no call: no button.
 const calls = atom({ plugin: 'jason', key: 'decideCalls' } as const, null, { shape: 'decide-call-2' })
-const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-2' })
+// Since decide-presses-4 the presses hold the strip's moment, one for the session (its last press, or its last deciding
+// command's end, whichever is later), and the question is a plain flag; a value of an earlier shape reads as none.
+const presses = atom({ plugin: 'jason', key: 'decidePresses' } as const, noPresses, { shape: 'decide-presses-4' })
+
+/** The space between the buttons of a row, in cells. */
+const ROW_GAP = 1
+/**
+ * The confirming Reject's margin before it, beside the row's gap: three gaps more, so the confirmation stands well
+ * clear of the place the first Reject took, whatever the face draws Cancel at.
+ */
+const CONFIRM_GAP = 3 * ROW_GAP
 
 const DESCRIPTION = [
   'Call this right after show_needs drew the Needs you card, with the items that card showed and the mark it gave',
@@ -128,13 +138,26 @@ export const registerDecide = (on: On): void => {
       async (press: UiPressArgument): Promise<void> => {
         if (!isDecidingSurface(press.surface) || call.account === null || call.installation === null) return
         const slot = slotOf(e.requestId, block.id)
-        // The first Reject and Cancel run nothing: they only move the block to Desktop's question and back.
-        if (act === 'ask' || act === 'cancel') {
-          await change(now => act === 'ask' ? askedToReject(now, block.id, slot) : rejectCancelled(now, slot))
+        // Every press's moment, by the engine's clock: R1 holds a deciding press for decideWaitMs after the strip's
+        // moment, the last press or the last deciding command's end (decide-core.ts, mayDecideAt). A press with no
+        // moment decides nothing.
+        const at = await $.clock.now().catch(() => null)
+        // Cancel, and Approve at the question, run nothing and are never held: the question goes, and Approve and
+        // Reject come back. Even with no moment to count, the question still goes.
+        if (act === 'cancel') {
+          await change(state => rejectCancelled(state, slot, at ?? lastPressOf(state)))
+          return
+        }
+        if (at === null) return
+        // The first Reject runs nothing either: it only turns the block to Desktop's question.
+        if (act === 'ask') {
+          await change(state => askedToReject(state, block.id, slot, at))
           return
         }
         const run = runnerFor({ ok: true, ...call.installation }, processRun($))
-        const one = { call: e.requestId, block, account: call.account }
+        // The command's end is read by the same clock and moves the strip's moment: the block is drawn again, and the
+        // rows under it move, only when it ends (decide-core.ts, settledWith).
+        const one = { call: e.requestId, block, account: call.account, at, clock: () => $.clock.now() }
         if (act === 'approve' || act === 'reject') await pressApproval(run, change, one, act)
         else await pressDecision(run, change, one, act.index)
       }
@@ -144,27 +167,37 @@ export const registerDecide = (on: On): void => {
       if (held.busy[block.id] === true) return <Text dimColor>Recording…</Text>
       // No hotkey, no autoFocus and no action on a deciding button: only a click or the person's own Enter presses it.
       if (block.id.startsWith('apr_')) {
-        if (held.rejecting[slotOf(e.requestId, block.id)] === true) {
-          // Desktop's second step, its words and its order: a rejection ends the work and cannot be taken back.
+        if (isAsking(held, slotOf(e.requestId, block.id))) {
+          // Desktop's second step and its words, in a row of the strip's own. R2, by place: in one block a place never
+          // changes its meaning to a different decision, for a click that comes later than a second on a screen that
+          // has not shown the change yet. The question's row keeps the first row's Approve, the same button (its label
+          // and look, so the places beside it do not move), which here only takes the question away, as Cancel does;
+          // Cancel stands where the first Reject stood; and the confirming Reject stands third, where no button of the
+          // first row stood, a wider gap away (`CONFIRM_GAP`), so a Cancel drawn a little narrower than the first Reject
+          // in some face never brings it under that Reject's right edge. Neither row wraps. R1, by time, holds every
+          // faster second click.
           return (
             <Box flexDirection="column">
               <Text>{REJECT_QUESTION}</Text>
-              <Box flexDirection="row" gap={1}>
-                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>Cancel</Button>
-                <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>Reject</Button>
+              <Box flexDirection="row" flexWrap="nowrap" gap={ROW_GAP}>
+                <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'cancel')}>{APPROVE_LABEL}</Button>
+                <Button key={`${block.id}:reject:cancel`} onPress={handler(block, 'cancel')}>{CANCEL_LABEL}</Button>
+                <Box marginLeft={CONFIRM_GAP}>
+                  <Button key={`${block.id}:reject:confirm`} onPress={handler(block, 'reject')}>{REJECT_LABEL}</Button>
+                </Box>
               </Box>
             </Box>
           )
         }
         return (
-          <Box flexDirection="row" gap={1}>
-            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'approve')}>Approve</Button>
-            <Button key={`${block.id}:reject`} onPress={handler(block, 'ask')}>Reject</Button>
+          <Box flexDirection="row" flexWrap="nowrap" gap={ROW_GAP}>
+            <Button key={`${block.id}:approve`} variant="primary" onPress={handler(block, 'approve')}>{APPROVE_LABEL}</Button>
+            <Button key={`${block.id}:reject`} onPress={handler(block, 'ask')}>{REJECT_LABEL}</Button>
           </Box>
         )
       }
       return (
-        <Box flexDirection="row" gap={1}>
+        <Box flexDirection="row" gap={ROW_GAP}>
           {block.options.map((label, index) => label === null ? null : (
             <Button key={`${block.id}:option:${index}`} label={label} onPress={handler(block, { index })} />
           ))}
@@ -186,8 +219,11 @@ export const registerDecide = (on: On): void => {
       return (
         <Box key={`block:${place}`} flexDirection="column">
           <Text bold>{block.line}</Text>
-          {outcome?.kind === 'decided' ? <Text color="green">{outcome.line}</Text> : null}
-          {outcome?.kind === 'gone' ? <Text>{outcome.line}</Text> : null}
+          {/* An approval and an answer in the success colour; a rejection, which ended the work, and an item gone
+              for another reason in the plain one: on a slow screen the colour is what a person reads first. */}
+          {outcome !== undefined && (outcome.kind === 'decided' || outcome.kind === 'gone')
+            ? isDrawnAsSuccess(outcome) ? <Text color="green">{outcome.line}</Text> : <Text>{outcome.line}</Text>
+            : null}
           {outcome !== undefined && 'note' in outcome && outcome.note !== undefined ? <Text dimColor>{outcome.note}</Text> : null}
           {isFinal(outcome) ? null : buttons(block)}
         </Box>
