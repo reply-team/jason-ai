@@ -10,6 +10,20 @@ body,
     height: auto;
     margin: 0;
 }
+/* The root carries the scheme of the theme the page applies, chosen as the console chooses it. A framed root that
+   declares none is light to the browser, and in a dark host Chromium then paints the frame an opaque light canvas,
+   which shows as a white rim around the card. With the schemes alike the canvas stays clear. */
+:root {
+    color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        color-scheme: dark;
+    }
+}
+:root[data-theme='dark'] {
+    color-scheme: dark;
+}
 html,
 body {
     /* Where the host gives less height than the card needs, the page scrolls: no line of a letter is ever unreachable. */
