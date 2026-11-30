@@ -19,13 +19,12 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.0-rc.3
+# Jason 0.52.0
 
 Jason 0.52.0 brings Jason's cards into Claude Code's desktop app: when you ask your agent what waits for you, how an
 agent is doing or how today went, it can answer with a card in the conversation instead of a list in text, and put your
 own decisions on buttons right under it. To draw them, this release registers a plugin in Claude Code, Claude Code's
-plugin `jason`, wherever Jason's skills go into Claude Code. This is the third candidate, 0.52.0-rc.3: it is
-published as a pre-release for a look before 0.52.0.
+plugin `jason`, wherever Jason's skills go into Claude Code.
 
 ## What is new since 0.51.1
 
