@@ -46,8 +46,10 @@ A press runs in the button's handler, as the person, with no model in between:
 
 - Approve and an option are one press. Reject is two, as in Jason Desktop, since a rejection ends the work and nothing
   in the runtime takes it back: the first press runs nothing and turns the block to Desktop's own question ("Reject
-  this? It ends the work, and a rejection cannot be taken back.") with Cancel and Reject, neither with a focus of its
-  own; Cancel puts Approve and Reject back; only the second Reject runs the command;
+  this? It ends the work, and a rejection cannot be taken back.") with Reject and Cancel, neither with a focus of its
+  own; Cancel puts Approve and Reject back; only the second Reject runs the command. So that a double click never
+  rejects, Cancel stands where the first Reject stood (not Desktop's order), and a second Reject pressed within a second
+  of the question, by the engine's clock, starts nothing and leaves the question standing; Cancel is never held back;
 - it reads the item again (and, for a letter, its work item, as Jason Desktop does before it approves);
 - it decides only when the item still waits, still has the card's mark and still holds what the block was read from;
   otherwise it decides nothing and says the item changed;
