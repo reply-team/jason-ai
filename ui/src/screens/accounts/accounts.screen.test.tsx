@@ -835,6 +835,31 @@ describe('Reply accounts, one card per profile', () => {
             ['setup.removeAccount', outbound],
             ['setup.removeAccount', outbound],
         ]);
+        // A Close while Sign out is asked: a plain done stays closed, as every act's does, but a done with a warning opens
+        // on the card it was asked on once it answers. Breaks if a Close before the answer leaves a sign-out Reply did not
+        // confirm unsaid, or if the warning opens on another card, or a plain done opens at all.
+        const reads = () => desktop.calls.filter((call) => call.name === 'setup.status').length;
+        for (const late of [{ done: true } as const, { done: true, warning: notConfirmed } as const]) {
+            fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Sign out' }));
+            const asking = await waitFor(() => within(card('outbound')).getByRole('dialog'));
+            expect(words(asking)).toContain('Signing it out…');
+            fireEvent.click(within(asking).getByRole('button', { name: 'Close' }));
+            expect(within(card('outbound')).queryByRole('dialog')).toBeNull();
+            const before = reads();
+            held(late);
+            await waitFor(() => expect(reads()).toBeGreaterThan(before));
+            if ('warning' in late)
+                await waitFor(() =>
+                    expect(words(within(card('outbound')).getByRole('dialog'))).toBe(
+                        `Sign out Done. ${notConfirmed} Close`,
+                    ),
+                );
+            else {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                expect(within(card('outbound')).queryByRole('dialog')).toBeNull();
+            }
+            expect(within(card('default')).queryByRole('dialog')).toBeNull();
+        }
         cleanup();
         // Where the routes could not be read, the desktop takes the Reply CLI's current profile as followed: its card
         // offers no Remove, and every other card whose profile the Reply CLI holds still does.
