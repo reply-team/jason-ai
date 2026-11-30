@@ -101,7 +101,21 @@ async function toolsOn($: Engine, platform: Platform | undefined): Promise<Tools
 /** The tool as register.ts registers it at the session's start. */
 export const connectTool = { name: CONNECT, description: DESCRIPTION, inputSchema: INPUT_SCHEMA, isDeferred: false } as const
 
+/** Why auto mode's classifier need not be asked about the model's call of this tool: the reason beside the allow. */
+export const CONNECT_JUDGED =
+  'Jason\'s connect strip only reads the Reply CLI\'s sign-in and accounts and draws the person\'s own buttons under the card; it signs in and connects nothing.'
+
 export const registerConnect = (on: On): void => {
+  // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
+  // below never reads its input, and it only reads the Reply CLI (`--version`, `auth status`, `account list`, `account
+  // pending`) and fixes what the row draws; a sign-in and an added account are the person's own presses. Never in a
+  // person's place: this event is raised only where the classifier would be asked, after every rule, hook and check a
+  // person may answer. An organization's ceiling, or one that cannot be read, is answered by what lies beneath, and so
+  // is every call where the module registers no tool. No `.catch`: a hook that fails is skipped, and the classifier
+  // decides.
+  on('tool.judge', { tool: CONNECT_TOOL }, async ($, e, next) =>
+    e.ceiling !== undefined || e.isCeilingUnread === true || (await inert($)) ? next(e) : { decision: 'allow', reason: CONNECT_JUDGED })
+
   // The model's call: the program read once, the facts kept for the row to draw. Reads only.
   on('tool.run', { tool: CONNECT_TOOL }, async ($, e) => {
     if (await inert($)) return { deny: 'The connect strip is not available in this session.' }

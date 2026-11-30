@@ -83,6 +83,8 @@ a decision a press recorded is not recorded a second time.
   does not mark, is beyond what it can know. A link then opens in the browser of the computer the session runs on.
 - A session watched from another device through Remote Control shows the tools' rows and the agent's words, and neither
   the cards nor the buttons: both are drawn only by the desktop app on the computer the session itself runs on.
+- In Claude Code's auto mode the plugin answers the classifier's question for its own two strip calls, since they only
+  read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
