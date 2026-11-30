@@ -447,6 +447,7 @@ for (const [named, setting, read] of [
     expect(replyArgs()).toEqual(['--version', ...read])
     const ui = await $.ui.mount(row('desktop'))
     expect(await texts(ui)).toContain('Which Reply account is the default could not be read.')
+    expect((await texts(ui)).join(' ')).not.toContain('ada@example.test')
     expect(await keys(ui)).toEqual(['connect:check'])
     await ui.unmount()
   })
@@ -477,14 +478,18 @@ for (const [platform, opener] of [
   ['linux', [XDG_OPEN, LINK]],
   ['macos', ['/usr/bin/open', LINK]],
 ] as const) {
-  test(`Add Gmail on ${platform}: the connect, as the Reply account Jason uses and not the CLI's current profile, then the link to the opener by argv, and the link nowhere else`, async ($, on) => {
+  test(`Add Gmail on ${platform}: the connect, as the Reply account the row names and not the CLI's current profile nor a default moved since, then the link to the opener by argv, and the link nowhere else`, async ($, on) => {
     const replies = { current: signedInAs('work', 'robin@example.test') }
-    const { runs, prompts } = setUp(on, replies, { platform, ...parted })
+    const setting: Setting = { platform, ...parted, profiles: { ...parted.profiles, other: signedInAs('other', 'ada@example.test') } }
+    const { runs, prompts, jasonRuns } = setUp(on, replies, setting)
     const said = await call($)
     const ui = await $.ui.mount(row('desktop'))
     replies.current = { ...signedInAs('work', 'robin@example.test'), 'account connect --channel email --provider gmail --json': connected(LINK) }
+    // Jason's default moves to another Reply account after the row was drawn: the press still acts as the row's.
+    setting.routes = routes({ plugin_id: 'reply', binding: { profile: 'other' } })
     runs.length = 0
     await ui.press({ key: 'connect:add-gmail' })
+    expect(jasonRuns()).toEqual([])
     expect(runs.map(run => run.argv)).toEqual([[POSIX_REPLY, '--version'], [POSIX_REPLY, '--profile', 'work', 'account', 'connect', '--channel', 'email', '--provider', 'gmail', '--json'], [...opener]])
     expect(await texts(ui)).toContain('Finish in your browser, then Check again.')
     expect(JSON.stringify(await ui.drawn())).not.toContain('connect.example.test')
@@ -663,6 +668,8 @@ for (const [named, setting, profile, read] of [
   ['no global default, the CLI set to work', { ...parted, current: 'work', profiles: { work: signedInAs('work', 'ada@example.test') }, routes: routes(null) }, 'default', []],
   ['a global default to another plugin', { ...parted, current: 'work', profiles: { work: signedInAs('work', 'ada@example.test') }, routes: routes({ plugin_id: 'smtp', binding: { profile: 'work' } }) }, 'default', []],
   ['a global default to reply naming no profile, the CLI set to other', { ...parted, current: 'other', profiles: { default: signedInAs('default', 'ada@example.test') }, routes: routes({ plugin_id: 'reply', binding: null }) }, 'other', ['profile list --json']],
+  // Jason Desktop names the profile alone, never a team: a team the binding carries reaches no run of the strip.
+  ['a global default naming work in team 222', { ...parted, routes: routes({ plugin_id: 'reply', binding: { profile: 'work', team_id: '222' } }) }, 'work', []],
 ] as const) {
   test(`the model's call only reads, each read naming the Reply account Jason uses, never the CLI's current profile: ${named}`, async ($, on) => {
     const { replyArgs, jasonRuns, others, prompts } = setUp(on, { current: signedInAs(profile, 'robin@example.test') }, { ...setting, account: profile })
@@ -675,6 +682,7 @@ for (const [named, setting, profile, read] of [
     expect(said).not.toContain('ada@example.test')
     const ui = await $.ui.mount(row('desktop'))
     expect(await texts(ui)).toContain(`Reply account “${profile}”: signed in as robin@example.test.`)
+    expect((await texts(ui)).join(' ')).not.toContain('ada@example.test')
     await ui.unmount()
     expect(others()).toEqual([])
     expect(prompts).toEqual([])
