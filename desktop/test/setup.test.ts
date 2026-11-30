@@ -37,7 +37,7 @@ import { claudeCodeModels } from '../src/chat-models.ts';
 import { accountsOf, defaultReason, readProfiles, readReplyWhoami, readRoutes, readTeams } from '../src/accounts.ts';
 import { belowMinimumSentence, type ReplyBox } from '../src/reply-senders.ts';
 import { bench, fakeBox, memoryLog, snapshot, written, type Bench } from './harness.ts';
-import { printed } from './reply-cli-account-fixture.ts';
+import { logoutWarning, printed } from './reply-cli-account-fixture.ts';
 import { dataLayout } from '../src/paths.ts';
 import { claudeWithSecrets, codexWithSecrets, plantedSecrets } from './own-servers-fixture.ts';
 
@@ -1016,6 +1016,50 @@ test('Sign out asks first in the desktop’s own box, naming the Reply account, 
     const refused = new Setup({ ...setupDeps(refusing), confirm: () => Promise.resolve(true) });
     await refused.status();
     assert.deepEqual(await refused.signOut(outbound), no('The Reply CLI did not sign it out. Could not write the credential store.', 'store.write', true));
+    // reply-cli 0.24.0 asks Reply's sign-in server to end a browser's sign-in before it removes it here; where the
+    // server did not confirm, it removes it all the same, warns on stderr and ends 0. Breaks if that Sign out is said as
+    // a plain done, or as a refusal, or carries the CLI's words; if a confirmed one, a key's, one with nothing stored, or
+    // an answer the desktop cannot read says more than done; if the log cannot tell them apart; or if the act is stopped
+    // at the default thirty seconds, where the CLI may wait 45 s for a lock another `reply` holds, then up to 20 s for
+    // the revocation and about 5 s for its write.
+    const world = {
+        profiles: { outbound: { team_id: 9 }, keyed: { team_id: 9 }, empty: { team_id: 9 } },
+        credentials: { outbound: 'bea@example.test', keyed: { login: 'bea@example.test', key: 9 } },
+        seats: { 'bea@example.test': [9] },
+    };
+    const ended = async (name: string, logout?: unknown) => {
+        const log = memoryLog();
+        const at = replyBench(t, world, logout === undefined ? {} : { STUB_REPLY_AUTH_LOGOUT: JSON.stringify(logout) });
+        const limits: (number | undefined)[] = [];
+        const programs: Programs = {
+            find: (each) => at.programs.find(each),
+            run: (each, args, options) => {
+                if (args.includes('logout')) limits.push(options?.timeoutMs);
+                return at.programs.run(each, args, options);
+            },
+        };
+        const acting = new Setup({ ...setupDeps(at, log), programs, confirm: () => Promise.resolve(true) });
+        await acting.status();
+        const answer = await acting.signOut({ type: 'reply', name });
+        const signedIn = (await acting.status()).accounts?.accounts.find((each) => each.name === name)?.signedIn;
+        return { answer, signedIn, logged: log.lines.filter((line) => line.name === 'reply_signed_out').map((line) => line.fields), limits };
+    };
+    const unconfirmed = await ended('outbound', { exit: 0, stdout: `${JSON.stringify(printed.logoutUnconfirmed)}\n`, stderr: `${logoutWarning}\n` });
+    assert.deepEqual(unconfirmed, {
+        answer: { done: true, warning: 'Signed out on this computer, but Reply did not confirm that the sign-in ended, so it may still be valid there.' },
+        signedIn: false,
+        logged: [{ Exit: 0, Revocation: 'unconfirmed' }],
+        limits: [90_000],
+    });
+    for (const [name, logout, revocation] of [
+        ['outbound', undefined, 'confirmed'],
+        ['keyed', undefined, 'none'],
+        ['empty', undefined, 'none'],
+        ['outbound', { exit: 0, stdout: 'Logged out.\n', stderr: `${logoutWarning}\n` }, 'unread'],
+        ['outbound', { exit: 0, stdout: `${JSON.stringify({ ...printed.logoutUnconfirmed, revoked: 'false' })}\n` }, 'unread'],
+    ] as const) {
+        assert.deepEqual(await ended(name, logout), { answer: { done: true }, signedIn: false, logged: [{ Exit: 0, Revocation: revocation }], limits: [90_000] }, `${name} ${revocation}`);
+    }
 });
 
 test('Remove, never for the Reply CLI’s own default nor for the account a route that names no profile follows, asks first in the desktop’s own box, naming the Reply account, saying that the Reply CLI itself deletes its profile and sign-in and, where a route names it, that campaigns sending through it stop and its card stays; on a yes it deletes that profile and changes no route', async (t) => {

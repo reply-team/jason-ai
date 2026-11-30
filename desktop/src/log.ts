@@ -45,7 +45,7 @@ export const templates = {
     reply_team_chosen: 'reply team use for a Reply account’s profile exited {Exit}',
     reply_team_bound: 'reply team use binding a Reply account’s profile with no question, to its sign-in’s one team or back to its noted team, exited {Exit}',
     reply_account_added: 'reply profile add for Add Reply account exited {Exit}',
-    reply_signed_out: 'reply auth logout for a Reply account exited {Exit}',
+    reply_signed_out: 'reply auth logout for a Reply account exited {Exit}; its revocation at Reply: {Revocation}',
     reply_account_removed: 'reply profile delete for a Reply account exited {Exit}',
     reply_account_noted: 'The desktop’s note of a Reply account’s last sign-in, at {Moment}: written {Written}',
     program_installed: 'npm install of {Program} exited {Exit}',

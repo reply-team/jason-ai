@@ -115,6 +115,7 @@ import {
     readDone,
     readLink,
     readPending,
+    readRevocation,
     readState,
     reconnectArguments,
     replyCliEnding,
@@ -402,9 +403,10 @@ export interface ReplyCopied {
     pendingId: number | null;
 }
 
-/** An act on an account that the CLI did. */
+/** An act on an account that the CLI did, and the desktop's one sentence where its end needs a warning (`signOut`). */
 export interface ReplyDone {
     done: true;
+    warning?: string;
 }
 
 export type { ReplyRefusal } from './reply-senders.ts';
@@ -502,6 +504,13 @@ export interface SetupDeps {
 }
 
 const signInLimit = 5 * 60_000;
+/**
+ * How long Sign out is given: what reply-cli 0.24.0's `auth logout` may wait itself (src/credentials/lock.ts,
+ * CONTRIBUTING.md), 45 s for a credentials lock another `reply` holds, then under it a revocation of up to 20 s and a
+ * write of about 5 s, so 70 s, with time for the CLI's start besides. Stopped sooner, it may have ended the sign-in at
+ * Reply while the card says it did not sign it out.
+ */
+const signOutLimit = 90_000;
 /** How long `jason profile create` is given. */
 const profileLimit = 60_000;
 /** The reason the runtime journals with the default the desktop names; fixed text, never a person's. */
@@ -1824,16 +1833,20 @@ export class Setup {
 
     /**
      * Sign out, on the person's yes to the box that names the Reply account (`accountBox`): its sign-in removed in the Reply
-     * CLI itself (`reply --profile <name> auth logout`). No route changes.
+     * CLI itself (`reply --profile <name> auth logout`), which from reply-cli 0.24.0 first asks Reply's sign-in server to
+     * end a browser's sign-in. Where the server did not confirm, the CLI removes it here all the same and ends 0, and Sign
+     * out is done with the desktop's warning that the sign-in may still be valid at Reply. No route changes.
      */
     signOut(named: unknown): Promise<ReplyDone | ReplyRefusal> {
         const account = named === undefined ? null : this.#accountOf(named);
         if (account === null) return Promise.resolve(refusal(accountSentences.badAccount));
         return this.#acting(async () => {
             if (!(await this.#confirmed(accountBox('signOut', account.name, this.#routed?.has(account.name) ?? true)))) return refusal(senderSentences.notConfirmed);
-            const result = await this.#run('reply', 'auth logout', [...accountArguments(account), 'auth', 'logout', '--json']);
-            this.#deps.log.info('reply_signed_out', { Exit: result.exit });
-            return result.exit === 0 ? this.#announced({ done: true }) : cliRefusal(result, accountSentences.notSignedOut);
+            const result = await this.#run('reply', 'auth logout', [...accountArguments(account), 'auth', 'logout', '--json'], { timeoutMs: signOutLimit });
+            const revocation = readRevocation(result.stdout);
+            this.#deps.log.info('reply_signed_out', { Exit: result.exit, Revocation: revocation });
+            if (result.exit !== 0) return cliRefusal(result, accountSentences.notSignedOut);
+            return this.#announced(revocation === 'unconfirmed' ? { done: true, warning: accountSentences.signedOutHereOnly } : { done: true });
         });
     }
 

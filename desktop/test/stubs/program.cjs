@@ -296,13 +296,19 @@ if (process.env.STUB_HANG === name) {
     // The sign-in kept under the profile the run names goes, and nothing else; exit 0 whether there was one or not
     // (src/commands/auth.ts `handle_logout`). reply-cli 0.24.0 ends a browser's sign-in at Reply's sign-in server first
     // and says whether the server confirmed it as `revoked`, which the stand-in, calling nothing, answers as confirmed;
-    // a key's sign-in, and none, carry no `revoked`. STUB_REPLY_AUTH_LOGOUT names another ending.
-    if (process.env.STUB_REPLY_AUTH_LOGOUT) answer(JSON.parse(process.env.STUB_REPLY_AUTH_LOGOUT));
-    else if (world === null) answer({ print: process.env.STUB_REPLY_SIGNED_IN === 'yes' ? { logged_out: true, revoked: true } : { logged_out: false } });
-    else {
-        const { [inUse()]: credential, ...credentials } = world.credentials ?? {};
+    // a key's sign-in, and none, carry no `revoked`. STUB_REPLY_AUTH_LOGOUT names another ending; one that ends 0, as
+    // an unconfirmed revocation does, removes the sign-in here all the same, as 0.24.0 does whatever the server answered.
+    const given = process.env.STUB_REPLY_AUTH_LOGOUT ? JSON.parse(process.env.STUB_REPLY_AUTH_LOGOUT) : null;
+    let credential;
+    if (world !== null && (given === null || (given.code === undefined && (given.exit ?? 0) === 0))) {
+        const { [inUse()]: removed, ...credentials } = world.credentials ?? {};
+        credential = removed;
         world.credentials = credentials;
         keepWorld();
+    }
+    if (given !== null) answer(given);
+    else if (world === null) answer({ print: process.env.STUB_REPLY_SIGNED_IN === 'yes' ? { logged_out: true, revoked: true } : { logged_out: false } });
+    else {
         const key = typeof credential === 'object' && credential !== null && credential.key !== undefined;
         answer({ print: credential === undefined ? { logged_out: false } : key ? { logged_out: true } : { logged_out: true, revoked: true } });
     }

@@ -32,6 +32,7 @@ import {
     readDone,
     readLink,
     readPending,
+    readRevocation,
     readState,
     reconnectArguments,
     replyCliCodes,
@@ -240,6 +241,15 @@ test('the prints the CLI’s own tests pin are read, and a print of any other sh
     assert.equal(readDone(json(printed.deleteEmail), 'deleted'), true);
     assert.equal(readDone(json(printed.deleteLinkedIn), 'deleted'), true);
     assert.equal(readDone(json({ deleted: 'yes' }), 'deleted'), false);
+    // A sign-out the sign-in server did not confirm is read only from `"revoked": false` beside `logged_out`: an answer
+    // of any other shape is never taken for one, so the card never says a sign-in may live on when the CLI did not say so.
+    assert.equal(readRevocation(json(printed.logoutConfirmed)), 'confirmed');
+    assert.equal(readRevocation(`${json(printed.logoutUnconfirmed)}\n`), 'unconfirmed');
+    assert.equal(readRevocation(json(printed.logoutKey)), 'none');
+    assert.equal(readRevocation(json(printed.logoutNothing)), 'none');
+    for (const bad of ['', 'Logged out.', '[false]', json({ revoked: false }), json({ ...printed.logoutUnconfirmed, logged_out: 'yes' }), json({ ...printed.logoutUnconfirmed, revoked: 'false' }), json({ ...printed.logoutUnconfirmed, revoked: null })]) {
+        assert.equal(readRevocation(bad), 'unread', bad);
+    }
 });
 
 test('an ending is read from the exit and the code of the last JSON line on stderr, never from the CLI’s words', () => {

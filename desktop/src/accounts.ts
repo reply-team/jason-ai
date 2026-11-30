@@ -390,6 +390,7 @@ export const accountSentences = {
     profilesUnreadAtAdd: 'The Reply accounts could not be read, so none was added.',
     notAdded: 'The Reply CLI did not make the profile.',
     notSignedOut: 'The Reply CLI did not sign it out.',
+    signedOutHereOnly: 'Signed out on this computer, but Reply did not confirm that the sign-in ended, so it may still be valid there.',
     notRemoved: 'The Reply CLI did not remove the profile.',
     defaultKept: 'The Reply CLI’s own profile default is always there, so nothing was removed.',
     notHeld: 'The Reply CLI holds no profile for this Reply account, so nothing was removed.',

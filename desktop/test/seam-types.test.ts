@@ -139,11 +139,14 @@ type DoneIsTheSeam = Holds<Equal<Extract<ChatEvent, { kind: 'done' }>, Extract<D
 // A refusal reaches the page as the value the desktop answers it with.
 type RefusalIsTheSeam = Holds<Equal<ChatRefusal, DesktopRefusal>>;
 
-// A Reply act's answer reaches the page as the desktop answers it: that a link was opened, never the link.
+// A Reply act's answer reaches the page as the desktop answers it: that a link was opened, never the link; and a done
+// with at most one sentence of the desktop's own, which a Sign out that Reply did not confirm carries.
 type ReplyLinkIsTheSeam = [
     Holds<Equal<ReplyOpened, DesktopReplyOpened>>,
     Holds<Equal<ReplyRefusal, DesktopReplyRefusal>>,
     Holds<Equal<ReplyDone, DesktopReplyDone>>,
+    Holds<Equal<keyof DesktopReplyDone, 'done' | 'warning'>>,
+    Holds<Equal<DesktopReplyDone['warning'], string | undefined>>,
     Holds<Equal<ReplyCopied, DesktopReplyCopied>>,
     Holds<Equal<keyof DesktopReplyCopied, 'copied' | 'channel' | 'kind' | 'linkKind' | 'expiresAt' | 'pendingId'>>,
     Holds<Equal<keyof DesktopReplyOpened, 'opened' | 'channel' | 'kind' | 'linkKind' | 'expiresAt' | 'pendingId'>>,
