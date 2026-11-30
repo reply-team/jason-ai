@@ -203,6 +203,26 @@ public class ReplyPackageTests
     }
 
     [Fact]
+    public void Claude_Codes_connect_strip_asks_for_the_reply_cli_the_desktop_asks_for()
+    {
+        // The connect strip copies the desktop's minimum rather than import it: the plugin's files are carried inside
+        // the executable alone. A strip that asked for less would draw the buttons for a reply-cli the package refuses;
+        // one that asked for more would refuse a reply-cli the desktop calls current.
+        var root = Documentation.Workflows.RepositoryRoot();
+        string MinimumIn(params string[] path)
+        {
+            var source = File.ReadAllText(Path.Combine([root, .. path]));
+            var found = Regex.Match(source, @"export const replyMinimumVersion = '(?<version>[0-9]+\.[0-9]+\.[0-9]+)'");
+            Assert.True(found.Success, $"{string.Join('/', path)} declares no replyMinimumVersion of the form 'X.Y.Z'.");
+            return found.Groups["version"].Value;
+        }
+
+        var desktop = MinimumIn("desktop", "src", "setup-model.ts");
+        var strip = MinimumIn("embedded", "claude-code", "hooks", "connect-core.ts");
+        Assert.True(strip == desktop, $"The connect strip asks for reply-cli {strip} and the desktop for {desktop}: they are one minimum.");
+    }
+
+    [Fact]
     public async Task The_program_it_declares_resolves_to_the_stand_in_and_answers_the_version_it_asks_for()
     {
         await using var api = await ReplyPlugins.StartAsync(Ct);
