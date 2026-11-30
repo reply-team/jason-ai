@@ -58,9 +58,9 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   connections waiting to be finished ("Reply account “work”: signed in as …"), read from the Reply CLI on the computer
   the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name first) and Check again.
   It is the account Jason Desktop's Reply card outside Accounts shows: the one Jason's default sends through, or the
-  profile `default` where Jason has no default. Every read and press names it, whatever profile the Reply CLI is set
-  to; where which account it is could not be read, or its sign-in could not be read, the strip says so and offers only
-  Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session runs on,
+  profile `default` where Jason has no global default to `reply`. Every read and press names it, whatever profile the
+  Reply CLI is set to; where which account it is could not be read, or its sign-in could not be read, the strip says so
+  and offers only Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session runs on,
   since a press opens that computer's browser: never where the session is hosted or reached over SSH. Elsewhere a line
   says to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop's Accounts page. A link a press
   makes is handed to the system's own opener and never shown or kept.

@@ -37,7 +37,7 @@ const DESCRIPTION = [
   'desktop app, on that same computer, the person\'s own buttons then stand right under the card: Sign in with Reply,',
   'Add Gmail, Add Outlook, Add LinkedIn and Check again; a link opens in that computer\'s browser. It is read-only and',
   'signs in or connects nothing itself; never run those steps yourself. You are told in one sentence when the person',
-  'signs in or checks again; call show_start again then to read the accounts.',
+  'signs in or checks again; call show_start again then to read the agent\'s mailboxes and LinkedIn accounts.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const

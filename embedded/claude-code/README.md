@@ -294,6 +294,9 @@ Named here, not mended:
   `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
   plain drive path, names the folder whose `rundll32.exe` and `url.dll` open a link. Every child gets the session's
   whole environment; the link stands in the opener's argument list while it runs.
+- The connect strip's `--profile` decides which Reply CLI profile a run acts as, `REPLY_PROFILE` in the session's
+  environment included, but `REPLY_API_KEY`, `REPLY_TEAM_ID`, `REPLY_CONFIG_DIR` or `XDG_CONFIG_HOME` there still
+  reach the Reply CLI: another credential, another team or another configuration than Jason's work uses.
 - "Desktop only" is not "this machine only": the strip reads the session's facts (hosted, an SSH session's marks, the
   platform), and a session reached by any other means (a remote desktop, a tunnel the environment does not mark) is
   beyond what it can know. A link then opens in the browser of the computer the session runs on, as the strip's line
