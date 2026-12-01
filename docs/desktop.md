@@ -654,8 +654,9 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   first (`reply profile add`), and a profile the Reply CLI holds never is. From reply-cli 0.25.0, which Jason needs, a
   browser's sign-in shows Reply's sign-in form every time, even where the browser is signed in to Reply already, so a
   second Reply account signed in from it is whoever you name there; and a sign-in clears the profile's team pin where the
-  new sign-in cannot use that team, which Jason Desktop's log says. While a browser's sign-in waits on the browser, its
-  card offers **Cancel** in Sign in with Reply's place, the one act on: Jason Desktop stops the Reply CLI's `auth login`,
+  new sign-in cannot use that team, which Jason Desktop's log says. From the click on Sign in with Reply, its card offers
+  **Cancel** in that act's place, the one act on. A sign-in still waiting its turn behind another of Jason Desktop's
+  changes ends with nothing run and no browser opened; one under way, Jason Desktop stops the Reply CLI's `auth login`,
   as it would at the sign-in's limit of five minutes, waits for it to end, and reads the Reply account as it stands, so a
   sign-in the browser finished as you cancelled is a sign-in as any, and one it did not leaves the card as it was, with
   nothing said; the log says the sign-in was cancelled. A key's sign-in waits on no browser and offers no Cancel. A
@@ -683,11 +684,15 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   card's main act, pins that team on the profile, with no question, since nothing is lost by it; a Choose for a Reply
   account bound already is refused. A ready card whose login is in more than one team, a browser's sign-in, offers
   **Change team** among its acts: its dialog lists the login's teams by name, the organization after each as Reply names
-  it there (`reply auth whoami --team-id <id>`, which pins nothing), the current one marked, and says that campaigns
-  sending through this Reply account will send in the team you pick from now on; a pick pins that team on the profile
-  (`reply team use`) with no question, and Jason Desktop notes it as the Reply account's at once, so no change is said
-  and the Team row names it. A key's sign-in acts in the key's own team and offers no Change team. To know where to
-  offer it, a look reads each bound sign-in's teams once in a run of Jason Desktop. Where the Reply CLI
+  it there (`reply auth whoami --team-id <id>`, which pins nothing), or that it could not be read where Reply's answer
+  there could not be, the current one marked, and says that campaigns sending through this Reply account will send in
+  the team you pick from now on; a pick pins that team on the profile (`reply team use`) with no question, and Jason
+  Desktop notes it as the Reply account's at once, so no change is said and the Team row names it. Where Reply then
+  names another login in that team than the one noted, as after a sign-in in a terminal meanwhile, the team stays
+  changed but nothing is noted: Jason Desktop says so, and the card says the change as a change. Where the note cannot
+  be written, the move is said done with a warning that the card may ask whether to keep it. A key's sign-in acts in the
+  key's own team and offers no Change team. To know where to offer it, a look reads each bound browser's sign-in's teams
+  once in a run of Jason Desktop, and again at the next look where that read failed. Where the Reply CLI
   holds no login for a sign-in, as for a browser's sign-in of a login in several teams, the card shows no Login row,
   and once it has a team Jason Desktop asks the Reply CLI who it is; where that could not be read, the card says so
   ("The login of this sign-in could not be read."). The team's name is the one Reply's list of the sign-in's teams gives
@@ -711,7 +716,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   not write it back. The note is never used to tell which Reply accounts there are. A card that is not signed in says
   who it was last signed in as. With no sign-in since, nothing is taken to have changed: a look that finds the noted
   record and the noted pinned team in the Reply CLI's own files asks Reply for no teams but for a team's name the note
-  never read, and, once in a run, to know whether to offer Change team, and names the team from the note. A sign-in is
+  never read, and, once in a run (again after a read that failed), to know whether to offer Change team, and names the
+  team from the note. A sign-in is
   one made on the card (the browser decides who signs in),
   one made in a terminal that the Reply CLI's files show by another record or another pinned team, or one Reply gives
   away by refusing the Reply account's own read because the sign-in cannot act in its pinned team, or by naming another
