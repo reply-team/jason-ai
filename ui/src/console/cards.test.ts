@@ -1007,6 +1007,12 @@ describe('the chat’s instructions', () => {
             'with no list when the person asks which account a campaign sends from or which accounts can send',
         );
         expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
+        // The card shows its accounts as the Accounts page draws them, and the runtime's plugin only where something is
+        // wrong with it. Breaks if the AI is told the card always names the plugin, which it does not draw when it sends.
+        expect(rule).toContain(
+            "Each shows its Reply accounts in the Accounts page's words: each one's name, what it is used for, its status, its login and team, and its mailboxes and LinkedIn accounts; it names the plugin the runtime sends messages through only where something is wrong with it. An accounts card may end a reply in any conversation",
+        );
+        expect(rule).not.toContain('and the plugin the runtime sends messages through,');
         expect(rule).toContain(`at most ${accountsLimit} on a card`);
         // The first paragraph is the desktop's last read, and the card reads afresh: a name the person asks for that the
         // paragraph does not list goes on the card as they gave it, and is never said to be no account. The comma keeps
