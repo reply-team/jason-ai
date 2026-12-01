@@ -1599,8 +1599,9 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // profile still pins it, and a route that names no team sends in it: the card says which (`sends`).
         ['another login, by a key', room, bea, byKey('k-cy'), null, [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} 4 [] same last ${cy} 4 pin 4`, `${cy} 4 [] same last ${cy} 4 pin 4`]],
         ['another login in several teams, the old pin among them, by a browser', { ...room, browser: cy }, bea, byBrowser, '5', [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted unread same choose 4,5 sends 5 Made-up Five last - pin 5`, `${cy} 5 [12] same last ${cy} 5 pin 5`]],
-        // Signed in in a terminal, which leaves the pin of a team the login is not in: Reply refuses its runs there, so no
-        // team is said to be sent in. Breaks if the card names a pin outside the login's teams.
+        // Signed in in a terminal with the pin of a team the login is not in left standing, as a Reply CLI that could not
+        // check the sign-in's teams leaves it: Reply refuses its runs there, so no team is said to be sent in. Breaks if the
+        // card names a pin outside the login's teams.
         ['another login in several teams, the old pin not among them, signed in in a terminal', { ...room, seats: { ...room.seats, [dee]: [6, 7] }, credentials: { web: bea } }, bea, pinned({ ...room, seats: { ...room.seats, [dee]: [6, 7] }, credentials: { web: dee } }), '7', [`${dee} - [] unlisted login last ${bea} 5 pin 5`, `${dee} - [] unlisted login last ${bea} 5 pin 5`, `${dee} - [] unlisted unread same choose 6,7 last - pin 5`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
         ['another login not in the pinned team, by a key', room, bea, byKey('k-dee'), null, [`${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
         // The Reply CLI clears the pin of a team the new sign-in is not in, so Reply names it in its one team.
