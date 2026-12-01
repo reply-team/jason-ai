@@ -2772,7 +2772,7 @@ test('each account is read under its own profile’s name alone, a profile only 
     assert.deepEqual(await marked(), ['outbound-nine']);
 });
 
-test('a listing asked while one is read is answered by that read, and one asked after a change ended is read afresh, whatever the change', async (t) => {
+test('a listing asked while one is read is answered by that read, and one asked after a change ended is read afresh, whatever the change; acts and a chat’s turn go by the read that began last', async (t) => {
     const b = replyBench(t, twoSignIns, {
         STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'routed-only' })]),
         STUB_REPLY_ACCOUNT_LIMITS: JSON.stringify({ print: printed.limitsEmail }),
@@ -2839,6 +2839,8 @@ test('a listing asked while one is read is answered by that read, and one asked 
     release();
     assert.equal((await older).accounts?.accounts.some((each) => each.name === 'later'), false, 'the older read answers its own asker');
     assert.deepEqual(await ordered.removeAccount({ type: 'reply', name: 'later' }), no('Nothing was done.'), 'an act on an account the later read listed');
+    const looked = ordered.lookedAccounts();
+    assert.ok(looked !== null && looked.cli === 'usable' && looked.accounts.accounts.some((each) => each.name === 'later'), 'a chat’s turn is handed the accounts of the read that began last');
     // A window's start: its first listing goes while, in the setup's queue, the start puts the agents' roles on the AI
     // the chat runs on and finds nothing to do there (no host found), then looks at the Reply CLI, finds it at the
     // minimum and runs nothing; told that the check ended, the window asks again, as it does over the seam, a moment
@@ -2860,7 +2862,7 @@ test('a listing asked while one is read is answered by that read, and one asked 
     assert.deepEqual([listed(from), answers.map((state) => state.reply.startCheck)], [1, ['ended', 'ended']]);
 });
 
-test('what could not be read of the accounts is said, never drawn as a state: the profiles, the routes, a sign-in; and a default that is not set is told from one that is another plugin’s', async (t) => {
+test('what could not be read of the accounts is said, never drawn as a state: the profiles, the routes, a sign-in; and a default that is not set is told from one that is another plugin’s; and a chat’s turn is handed what the last whole look gave, the very accounts the page draws, and nothing before one', async (t) => {
     const read = async (env: Record<string, string>, routes: unknown = { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'outbound' } } } }) => {
         const b = replyBench(t, twoSignIns, env);
         writeInstallationSettings(b, routes);
@@ -2893,6 +2895,21 @@ test('what could not be read of the accounts is said, never drawn as a state: th
     assert.deepEqual(unreadSignIn.accounts, ['outbound (default) [auth]', 'default [auth]', 'quiet [auth]']);
     assert.deepEqual(unreadSignIn.reply, { signedIn: false, user: null, wired: true, notRead: ['auth'] });
     assert.equal(unreadSignIn.runs.some((run) => run.includes(' account ')), false);
+
+    // What a turn names is the last whole look's, so the paragraph and the card cannot disagree; no look, nothing.
+    const b = replyBench(t, twoSignIns);
+    writeInstallationSettings(b, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'outbound' } } } });
+    const looking = setupOn(b);
+    assert.equal(looking.lookedAccounts(), null, 'before a look ended in this run, nothing is handed');
+    const { accounts } = await looking.status();
+    assert.deepEqual(looking.lookedAccounts(), { cli: 'usable', accounts });
+    assert.ok(accounts !== undefined && accounts.accounts.length === 3);
+    const corruptBench = replyBench(t, twoSignIns, { STUB_REPLY_PROFILE_LIST: JSON.stringify({ code: 'config.corrupt' }) });
+    const unreadLook = setupOn(corruptBench);
+    const unreadAccounts = (await unreadLook.status()).accounts;
+    assert.deepEqual(unreadLook.lookedAccounts(), { cli: 'usable', accounts: unreadAccounts });
+    assert.deepEqual(unreadAccounts?.accounts, []);
+    assert.deepEqual(unreadAccounts?.notRead, ['profiles']);
 });
 
 test('the Reply card keeps three outcomes per channel: listed, not in the plan or role, and could not be read; and of a listed one, whether its links still waiting could be read', async (t) => {
@@ -3003,9 +3020,11 @@ test('a channel read is the plan-or-role refusal only by the code reply-cli give
     assert.deepEqual(readReplyChannel({ exit: 0, stdout: '{"items":[]}', stderr: '' }), { kind: 'listed', senders: [] });
 });
 
-test('with no usable Reply CLI there is no account: one older than Jason’s Reply plugin requires is offered the update and asked nothing more; one whose version could not be read is named so, and asked nothing either; a missing one is asked nothing', async (t) => {
+test('with no usable Reply CLI there is no account: one older than Jason’s Reply plugin requires is offered the update and asked nothing more; one whose version could not be read is named so, and asked nothing either; a missing one is asked nothing; and a chat’s turn is handed which', async (t) => {
     const b = bench(t, { programs: ['reply', 'npm'], env: { STUB_REPLY_SIGNED_IN: 'yes', STUB_REPLY_VERSION: '0.11.0' } });
-    const { reply, accounts } = await setupOn(b).status();
+    const old = setupOn(b);
+    const { reply, accounts } = await old.status();
+    assert.deepEqual(old.lookedAccounts(), { cli: 'unusable' });
     assert.deepEqual(accounts, { accounts: [], notRead: [], noDefault: false }, 'no account, and nothing said of one');
     assert.deepEqual(reply.cli, { found: true, version: '0.11.0', install: 'reply' });
     assert.deepEqual(reply.accounts, []);
@@ -3015,7 +3034,9 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
     assert.equal(reply.signedIn, false);
     assert.deepEqual(replyRuns(b), ['--version'], 'that version is asked nothing of the accounts');
     const missing = bench(t);
-    assert.deepEqual((await setupOn(missing).status()).accounts, { accounts: [], notRead: [], noDefault: false });
+    const none = setupOn(missing);
+    assert.deepEqual((await none.status()).accounts, { accounts: [], notRead: [], noDefault: false });
+    assert.deepEqual(none.lookedAccounts(), { cli: 'missing' });
     assert.deepEqual(missing.record().filter((entry) => entry.name === 'jason' && entry.args[0] === 'route'), [], 'nor are the routes, which name no account without the CLI');
 
     const current = bench(t, { programs: ['reply', 'npm'], env: { STUB_REPLY_SIGNED_IN: 'yes' } });
@@ -3027,8 +3048,10 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
     // sentence below the minimum stays for a page of an earlier version, which reads no name and offers no act.
     for (const ending of [{ exit: 1, stderr: "Error: Cannot find module '/made/up/reply-cli/dist/index.js'\n" }, { exit: 127, stderr: "/usr/bin/env: 'node': No such file or directory\n" }, { exit: 0, stdout: '' }]) {
         const unread = bench(t, { programs: ['reply', 'npm'], env: { STUB_REPLY_SIGNED_IN: 'yes', STUB_REPLY_VERSION_ENDS: JSON.stringify(ending) } });
-        const { reply: state } = await setupOn(unread).status();
+        const unreadSetup = setupOn(unread);
+        const { reply: state } = await unreadSetup.status();
         const why = JSON.stringify(ending);
+        assert.deepEqual(unreadSetup.lookedAccounts(), { cli: 'unusable' }, why);
         assert.deepEqual(state.cli, { found: true, version: null, install: 'reply' }, why);
         assert.deepEqual(state.notRead, ['version', 'auth'], why);
         assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.25.0 or later: update the Reply CLI.', why);

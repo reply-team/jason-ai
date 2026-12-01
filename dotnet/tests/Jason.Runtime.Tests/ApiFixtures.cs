@@ -56,6 +56,16 @@ public static class ApiFixtures
     //   no route:         route.resolve card-plan-no-route|-no-route-email, campaign.get|summary card-plan-unrouted,
     //                     sender.list card-sender-unread.
     //   accounts (Reply): plugin.list|route.list|sender.list card-accounts-reply.
+    //   accounts by route: plugin.list card-accounts-routes (the Reply package beside two bare stand-ins, other-tool,
+    //                     which sends messages, and records-tool, which sends none), and route.resolve
+    //                     card-accounts-spring|autumn|winter-email|-linkedin, one campaign each: two Reply accounts by
+    //                     profile (cmp_1), a route that names no profile and one that names a team (cmp_2), and a channel
+    //                     to the stand-in and one routed nowhere (cmp_3), with no global route; then route.list
+    //                     card-accounts-linkedin-route, a global route for LinkedIn messages alone, and after a global
+    //                     default to records-tool and cmp_3's email route taken away, route.resolve
+    //                     card-accounts-winter-later-email|-linkedin. Held back by an old Reply CLI: plugin.list|route.list
+    //                     reply-unavailable, the route list after a global route for LinkedIn messages was written beside
+    //                     the default.
     //   own list:         campaign.get own-list (a draft), campaign.add_contacts own-list|-again, campaign.get
     //                     own-list-running|-automatic|-paused|-archived, and campaign.add_contacts own-list-archived
     //                     (refused whole).
@@ -539,6 +549,7 @@ public static class ApiFixtures
         "operation.describe/unknown-channel",
         "plugin.list/card-accounts",
         "plugin.list/card-accounts-reply",
+        "plugin.list/card-accounts-routes",
         "plugin.list/none",
         "plugin.list/reply-unavailable",
         "preference.list/mode-automatic-voice-unset",
@@ -597,12 +608,22 @@ public static class ApiFixtures
         "rolenote.set/project",
         "rolenote.set/two-levels",
         "route.list/card-accounts",
+        "route.list/card-accounts-linkedin-route",
         "route.list/card-accounts-reply",
         "route.list/card-plan-global-channels",
         "route.list/channel-routes",
         "route.list/empty",
+        "route.list/reply-unavailable",
         "route.resolve/archive-pause",
         "route.resolve/archive-pause-unusable",
+        "route.resolve/card-accounts-autumn-email",
+        "route.resolve/card-accounts-autumn-linkedin",
+        "route.resolve/card-accounts-spring-email",
+        "route.resolve/card-accounts-spring-linkedin",
+        "route.resolve/card-accounts-winter-email",
+        "route.resolve/card-accounts-winter-later-email",
+        "route.resolve/card-accounts-winter-later-linkedin",
+        "route.resolve/card-accounts-winter-linkedin",
         "route.resolve/card-plan-email",
         "route.resolve/card-plan-linkedin",
         "route.resolve/card-plan-message-send",

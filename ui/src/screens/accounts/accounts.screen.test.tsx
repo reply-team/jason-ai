@@ -410,7 +410,7 @@ describe('Reply accounts, one card per profile', () => {
                 ],
             },
             {
-                // The walk's own: LinkedIn messages and LinkedIn invitations set to one Reply account.
+                // LinkedIn messages and LinkedIn invitations, both set to one Reply account.
                 ...three.accounts!.accounts[2]!,
                 defaultFor: [
                     { kind: 'channel', operation: 'message.send', channel: 'linkedin' },

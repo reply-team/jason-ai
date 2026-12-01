@@ -116,8 +116,8 @@ const cap = (text: string): string => {
 // route to Jason's Reply plugin names, the default first. A desktop of an earlier version sends none, and its one Reply
 // state is drawn as one account whose name it cannot give, with the acts of its version, which name no account.
 
-/** One Reply account as the page draws it, from either desktop. */
-interface AccountView {
+/** One Reply account as the page draws it, from either desktop; the chat's accounts card draws it in the same words. */
+export interface AccountView {
     /** How the page names it to the desktop; null for an earlier desktop's one account, whose name it cannot give. */
     ref: DesktopAccountRef | null;
     isDefault: boolean;
@@ -157,13 +157,13 @@ interface AccountView {
 const listOf = <T>(value: readonly T[] | undefined): readonly T[] => (Array.isArray(value) ? value : []);
 
 /** Whether the desktop sent the accounts at all, which a desktop of an earlier version does not. */
-const accountsSent = (state: DesktopSetup): boolean => Array.isArray(state.accounts?.accounts);
+export const accountsSent = (state: DesktopSetup): boolean => Array.isArray(state.accounts?.accounts);
 
 /**
  * The accounts the page draws: the desktop's, in its order; or, from a desktop of an earlier version, its one Reply state
  * as one account, where its Reply CLI was found.
  */
-function accountViews(state: DesktopSetup): AccountView[] {
+export function accountViews(state: DesktopSetup): AccountView[] {
     if (accountsSent(state))
         return state.accounts!.accounts.map((each) => ({
             ref: { type: each.type, name: each.name },
@@ -287,7 +287,7 @@ function teamWords(team: DesktopBoundTeam): Html | null {
 }
 
 /** A sign-in as a sentence of the card says it: the login, and the team it is bound to where the card can name it. */
-function signInWords(signIn: DesktopReplySignIn): Html {
+export function signInWords(signIn: DesktopReplySignIn): Html {
     const team = teamWords(signIn.team);
     return html`<strong>${signIn.user}</strong>${team === null ? null : html` in ${team}`}`;
 }
@@ -304,7 +304,7 @@ const signInRow = (label: string, value: string): Html =>
  * the card can name it; a team whose name was not read says that, one Reply gives no name is not named. Where the sign-in
  * could not be read, that sentence instead. None for a card not signed in, which its status says.
  */
-function signInView(view: AccountView): Html | null {
+export function signInView(view: AccountView): Html | null {
     if (view.authUnread)
         return html`<div class="setrow reply-state">
             <div class="grow">The Reply sign-in could not be read.</div>
@@ -1990,7 +1990,7 @@ const offersDefault = (state: DesktopSetup, status: AccountStatus): boolean =>
  * production, the marks of the global routes that name it, then at its right its one status, in the same place on every
  * card. An earlier desktop's account has no name.
  */
-function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html {
+export function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html {
     const [words, tone] = statusWords[statusOf(view, place)];
     return html`<div class="acct-head">
         <span class="acct-title"

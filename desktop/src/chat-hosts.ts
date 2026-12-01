@@ -8,7 +8,7 @@ import { isEffort, type Effort } from './chat-models.ts';
 import { allowRules, denyRules, helpNouns, helpRules, withoutRequestFiles } from './chat-deny.ts';
 import type { ChatMode } from './chat-modes.ts';
 import { isTurnServerName, promptToolName } from './chat-permission-endpoint.ts';
-import { attemptVariable, chatTurnVariable, confinedVariable, guardedNames, replyNoCardForms, searchVariables, type Platform } from './chat-permission-model.ts';
+import { attemptVariable, chatTurnVariable, confinedVariable, guardedNames, searchVariables, type Platform } from './chat-permission-model.ts';
 import { compareVersions, noChromeFrom } from './host-version.ts';
 import { replyClientVariable, withReplyClient } from './reply-client.ts';
 import { isSessionMarker, sessionMarkers } from './session-markers.ts';
@@ -16,8 +16,8 @@ import { isSessionMarker, sessionMarkers } from './session-markers.ts';
 /**
  * What Claude Code runs without asking anyone, beside what its own rules already let run and the allow list's jason verbs
  * (`allowRules`): the skills, web search, subagents (`Agent`, `Task` before the tool was renamed), the task list
- * (`TodoWrite`, and the `Task*` tools that replace it on newer models), and of `reply` two read commands in their exact forms. Every
- * other tool use the host would ask about goes to the permission tool, a jason command none of the verbs begins included,
+ * (`TodoWrite`, and the `Task*` tools that replace it on newer models), and no `reply` command. Every other tool use the
+ * host would ask about goes to the permission tool, a jason command none of the verbs begins included,
  * and so does opening a web page: the agent reads text outsiders wrote, and a fetch could carry what it sees out in a URL.
  */
 export const claudeAllowedTools: readonly string[] = [
@@ -30,15 +30,12 @@ export const claudeAllowedTools: readonly string[] = [
     'TaskGet',
     'TaskList',
     'TaskUpdate',
-    // Of reply, the exact forms alone (`replyNoCardForms`): a rule with no `:*` matches the command as written and no
-    // longer one.
-    ...replyNoCardForms.map((form) => `Bash(${form})`),
 ];
 
 /**
  * The tools taken out of a turn by a bare rule, which removes a tool from the model's context. PowerShell is on by
  * default on Windows for claude.ai accounts with Git Bash, and Monitor runs a command in the background; the fence (the
- * deny rules and the `jason`/`reply` allow rules) names the Bash tool, so with both gone the one shell a turn has is the
+ * deny rules and the `jason` allow rules) names the Bash tool, so with both gone the one shell a turn has is the
  * fenced one. Git Bash is Claude Code's own prerequisite on Windows. A turn in Full access, the host's own bypass, keeps
  * the PowerShell tool as a terminal's session does (`fullAccessRemovedTools`): the turn's hook reads its commands as it
  * reads Bash's. The permission model reads any tool input that carries a command as a shell command.

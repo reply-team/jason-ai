@@ -57,7 +57,7 @@ import {
 } from './chat-conversations.ts';
 import { agentActor, agentKey, agentName, agentRefused, agentRuntimeAway, clickIdShape, nextAgentNumber, notAClick } from './chat-agent.ts';
 import { ExportRefused, exportInto, exportName, exportNotTyped, exportStart } from './chat-export.ts';
-import { feedBlock, givenTitle, header, nameOf, recap, titleOf, turnInput, type About } from './chat-header.ts';
+import { feedBlock, givenTitle, header, nameOf, recap, titleOf, turnInput, type About, type AccountsLook } from './chat-header.ts';
 import { digestsOf, memoryBlock, memoryReadLimitMs, memorySecondLookMs, memoryToGive, type GivenDigests, type MemoryGiving, type MemoryLevel, type MemoryPlace, type MemoryRead } from './chat-memory.ts';
 import { readMemoryFile, readMemoryWithin } from './chat-memory-files.ts';
 import { currentModel, effortRefusal, haikuEffortFrom, isEffort, modelRefusal, modelShape, type Effort, type KeptLists } from './chat-models.ts';
@@ -303,6 +303,11 @@ export interface ChatOptions {
      * drew the mode a turn runs in: null when it could not be read, undefined before a listing read it.
      */
     handedClaudeVersion?(): string | null | undefined;
+    /**
+     * The Reply accounts as the desktop's last whole look gave them (`Setup.lookedAccounts`), which every turn's first
+     * paragraph names: null before a look ended in this run. Absent, the paragraph says nothing of them.
+     */
+    replyAccounts?(): AccountsLook | null;
     /**
      * Asks the page to read the hosts again (`setup.changed`): a turn found Claude Code on the other side of the floor of
      * Full access from the last listing, or found Claude Code's bypass not available here.
@@ -1993,8 +1998,10 @@ export class Chat {
         const fullAccessFollows = () =>
             running.mode === 'full_access' ||
             (this.#modeOf(conversation) !== 'full_access' && this.#fullAccessOffered() && this.bypassUnavailable() === null && fullAccessSentence(version) === null);
+        // The Reply accounts as the desktop's last look gave them, taken once for the turn: a resumed session hears the same.
+        const accounts = this.#options.replyAccounts === undefined ? undefined : this.#options.replyAccounts();
         const headFor = (resumed: string | undefined): string =>
-            [header(about, this.#options.account, { mode: running.mode, program: resolved.program, sealed: claudeSealed(running.mode, resolved.keyed), fullAccess: fullAccessFollows() }), memoryBlock(giving(resumed)), block].filter((part): part is string => part !== null).join('\n\n');
+            [header(about, this.#options.account, { mode: running.mode, program: resolved.program, sealed: claudeSealed(running.mode, resolved.keyed), fullAccess: fullAccessFollows() }, accounts), memoryBlock(giving(resumed)), block].filter((part): part is string => part !== null).join('\n\n');
         // Every turn of a conversation runs in its folder, in every mode and on every host: its own, or the shared chat
         // folder for one an earlier desktop made.
         const own = conversation.folder === 'own';
