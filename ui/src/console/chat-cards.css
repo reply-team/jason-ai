@@ -453,18 +453,24 @@
     text-decoration: underline;
 }
 
-/* The accounts card: Reply's part under its own label above the runtime's facts, one section for each Reply account,
-   headed as the Accounts page heads its card, its mailboxes and LinkedIn accounts as a table of what Reply wrote; the
-   runtime's facts as label and value. */
-.jc-console .chat-accounts .card-acct + .card-acct,
-.jc-console .chat-accounts .card-provider > .ask-w + .card-acct,
-.jc-console .chat-accounts .card-provider > .card-note + .card-acct {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
+/* The accounts card: Reply's part first, one block for each Reply account, its own box set apart from the next by a gap,
+   headed as the Accounts page heads its card; inside it, its mailboxes and LinkedIn accounts as rows of what Reply wrote,
+   divided by a lighter line than the box's edge. Under the blocks, the runtime's facts as label and value, where one is
+   wrong. */
+.jc-console .chat-accounts .card-acct {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.jc-console .chat-accounts .card-provider > .card-acct:first-child {
+    margin-top: 0;
 }
 .jc-console .chat-accounts .card-acct .acct-head {
-    margin-bottom: 4px;
+    margin-bottom: 6px;
+}
+.jc-console .chat-accounts .card-acct .card-tbl td {
+    border-bottom-color: var(--line2);
 }
 /* The sign-in line reads as one sentence, its login and team set bold within it, as on the Accounts page. */
 .jc-console .chat-accounts .card-signin {
@@ -509,7 +515,7 @@
     margin-bottom: 6px;
 }
 .jc-console .chat-data .card-tbl .acct-name {
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ink);
 }
 .jc-console .chat-data .card-tbl .acct-sub {

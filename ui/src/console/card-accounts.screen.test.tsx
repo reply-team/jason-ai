@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act as flush, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
@@ -30,7 +31,7 @@ import { chats, conversations, feedId, feedUnseen } from './state';
 import { forgetWaiting } from './waiting';
 
 // The accounts card the chat's AI asks for, as a person meets it: under its header, when it was read and a Refresh, the
-// provider's part as the desktop reads Reply now, one section for each Reply account it shows (the accounts the AI named,
+// provider's part as the desktop reads Reply now, one block for each Reply account it shows (the accounts the AI named,
 // or the conversation's own: the ones its agent's sends go through, or the default), each headed and signed in as the
 // Accounts page says it, with its mailboxes and LinkedIn accounts in Reply's own words for their state, and the channels
 // Reply did not list and why; and under them, only where it says something wrong, the plugin the runtime routes the
@@ -193,7 +194,7 @@ const count = (desktop: StubDesktop, name: string) => desktop.calls.filter((each
 const asked = (fake: FakeApi, operation: string) => callsBeyondStart(fake, operation).length;
 const rows = (shown: HTMLElement) =>
     [...shown.querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('td')].map((cell) => words(cell)));
-/** The sections of Reply's part, one per Reply account shown. */
+/** The blocks of Reply's part, one per Reply account shown. */
 const sections = (part: HTMLElement) => [...part.querySelectorAll<HTMLElement>('.card-acct')];
 /** Each section's head: Reply, the account's name and its marks, as the Accounts page heads its card. */
 const heads = (part: HTMLElement) => sections(part).map((each) => words(each.querySelector('.acct-head')!));
@@ -238,7 +239,7 @@ async function openFeed(): Promise<HTMLElement> {
 }
 
 describe('the accounts card', () => {
-    it('in a chat about no campaign shows the default Reply account as the Accounts page heads and signs in its card, its mailboxes and LinkedIn accounts each in Reply’s own word, and nothing of the route the runtime holds while it is well', async () => {
+    it('in a chat about no campaign shows the default Reply account as the Accounts page heads and signs in its card, its mailboxes and LinkedIn accounts each in Reply’s own word with no header row, and nothing of the route the runtime holds while it is well', async () => {
         renderConsole([setUp(turn())], stubDesktop(accountsState));
         const pane = await openChat('Sending');
         const shown = await read(pane);
@@ -255,11 +256,8 @@ describe('the accounts card', () => {
         // Whether the runtime's plugin uses the sign-in is not the card's to say: the account is there as the default.
         expect(words(provider)).not.toMatch(/uses this sign-in|does not use/);
         expect(words(provider)).not.toMatch(bareAccount);
-        expect([...provider.querySelectorAll('th')].map((each) => words(each))).toEqual([
-            'Mailbox or LinkedIn account',
-            'Channel',
-            'Status at Reply',
-        ]);
+        // The rows read without a header row: a name over its address, a channel by its glyph and word, a state as a chip.
+        expect(provider.querySelectorAll('thead, th')).toHaveLength(0);
         expect(rows(provider)).toEqual([
             ['Sales inbox sales@example.test', 'Email', 'connected'],
             ['Old inbox old@example.test', 'Email', 'disconnected'],
@@ -771,7 +769,7 @@ describe('which Reply accounts the card shows', () => {
         expect(sections(profiles)).toEqual([]);
     });
 
-    it('with a list shows exactly the Reply accounts named, in the list’s order, each as the Accounts page heads and signs in its card, and says a name that is no account in its place', async () => {
+    it('with a list shows exactly the Reply accounts named, in the list’s order, each a block of its own headed and signed in as the Accounts page heads and signs in its card, and says a name that is no account in its place', async () => {
         // One more account, whose team's name, teams and login could not be read: each said as that.
         const unread = replyAccount('unread', {
             signedIn: true,
@@ -815,9 +813,33 @@ describe('which Reply accounts the card shows', () => {
         expect(notes(provider)).toEqual(['Last signed in as old@example.test in Old Team.']);
         expect(rows(provider)).toEqual([['Social Seat social-li', 'LinkedIn', 'enabled']]);
         expect(words(provider)).not.toMatch(bareAccount);
+        // Each Reply account is a block of its own, its head first, side by side in Reply's part and never one inside
+        // another; a name that is no account is a line between them, not a block. Breaks if accounts run on in one column.
+        const blocks = sections(provider);
+        expect(blocks.map((each) => each.parentElement)).toEqual(blocks.map(() => provider));
+        expect(blocks.map((each) => each.firstElementChild?.classList.contains('acct-head'))).toEqual([
+            true,
+            true,
+            true,
+            true,
+        ]);
+        expect(blocks.map((each) => each.querySelector('.card-acct'))).toEqual([null, null, null, null]);
+        // The block's own edge and a gap divide two accounts, and only a lighter line divides the rows inside one. Breaks if
+        // the line between two accounts is drawn as the lines inside one. Read from the file: the test run hands a
+        // stylesheet import back empty; the run starts in ui/.
+        const sheet = readFileSync('src/console/chat-cards.css', 'utf8').replace(/[/][*][^]*?[*][/]/g, '');
+        const ruled = (selector: string) =>
+            Array.from(sheet.matchAll(/([^{}@]+)[{]([^{}]*)[}]/g))
+                .filter((rule) => rule[1]!.split(',').some((each) => each.trim() === selector))
+                .map((rule) => rule[2]!.replace(/\s+/g, ' ').trim())
+                .join(' ');
+        expect(ruled('.jc-console .chat-accounts .card-acct')).toMatch(
+            /margin-top: \d+px;.*border: 1px solid var\(--line\);.*border-radius: \d+px;/,
+        );
+        expect(ruled('.jc-console .chat-accounts .card-acct .card-tbl td')).toBe('border-bottom-color: var(--line2);');
     });
 
-    it('in an agent’s chat with no list shows the Reply accounts its sends go through, one section each, saying which channel it sends; and nothing of the plugin those sends go to while it is well', async () => {
+    it('in an agent’s chat with no list shows the Reply accounts its sends go through, one block each, saying which channel it sends, each list of mailboxes and LinkedIn accounts with no header row; and nothing of the plugin those sends go to while it is well', async () => {
         const fake = new FakeApi()
             .answer(
                 'route.resolve',
@@ -838,6 +860,16 @@ describe('which Reply accounts the card shows', () => {
         expect(signIns(provider)).toEqual([
             'Signed in as owner@example.test in Default Team (Example Org)',
             'Signed in as social@example.test in Social Team',
+        ]);
+        // Each account lists its own, and no list repeats a header row. Breaks if a header row is drawn for each account.
+        expect(
+            sections(provider).map((each) => [
+                each.querySelectorAll('tbody tr').length > 0,
+                each.querySelectorAll('thead tr').length,
+            ]),
+        ).toEqual([
+            [true, 0],
+            [true, 0],
         ]);
         // The runtime's part follows the same conversation: the plugin this agent's sends go to, not the global routes,
         // which is listed and valid, so it says nothing of it.

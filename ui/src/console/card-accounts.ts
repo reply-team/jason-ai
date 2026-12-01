@@ -14,7 +14,7 @@ import { here } from './state';
 // The accounts card the chat's AI asks for. Its one member is the AI's list of the Reply accounts to show, by type and
 // name; everything it shows is read by the shared frame's rule (when it is the conversation's last card that reads, and
 // again on its Refresh), from two readers, each in its own part, neither under a caption. Reply's part is the desktop's
-// read of the accounts now (`setup.status()`, the read the Accounts page draws), one section for each account shown, in the
+// read of the accounts now (`setup.status()`, the read the Accounts page draws), one block for each account shown, in the
 // Accounts page's words: the accounts named, in their order; with none named, the conversation's own, the accounts its
 // agent's sends go through on each channel as the runtime resolves them, or the default account where it is about no
 // agent. The runtime's part, under it, is the plugin those sends go to (the global routes' where there is no agent) and
@@ -178,10 +178,10 @@ function unlistedLines(view: AccountView): Html[] {
 }
 
 /**
- * One account's section: its head as the Accounts page heads its card (none for an earlier desktop's one account, which has
+ * One account's block: its head as the Accounts page heads its card (none for an earlier desktop's one account, which has
  * no name), what the agent sends through it, its sign-in line or that it could not be read, who it was last signed in as,
- * a change of its sign-in or a team to choose said in one line that points to Accounts, its mailboxes and LinkedIn accounts,
- * and what of them could not be read.
+ * a change of its sign-in or a team to choose said in one line that points to Accounts, its mailboxes and LinkedIn accounts
+ * as rows that read without a header, and what of them could not be read.
  */
 function section(view: AccountView, routed: Routed | null): Html {
     // A change not answered yet, or a team to choose, is the Accounts page's to answer: one line, and no act here.
@@ -212,13 +212,6 @@ function section(view: AccountView, routed: Routed | null): Html {
             view.senders.length === 0 || choosing
                 ? null
                 : html`<table class="card-tbl">
-                      <thead>
-                          <tr>
-                              <th>Mailbox or LinkedIn account</th>
-                              <th>Channel</th>
-                              <th>Status at Reply</th>
-                          </tr>
-                      </thead>
                       <tbody>
                           ${view.senders.map(senderRow)}
                       </tbody>
@@ -261,7 +254,7 @@ const ownRoute = (route: RouteResolution): boolean =>
     typeof route.scope === 'string' && route.scope.startsWith('campaign_');
 
 /**
- * An agent's sends, by account: one section for each distinct Reply account a channel's route names, in the channels'
+ * An agent's sends, by account: one block for each distinct Reply account a channel's route names, in the channels'
  * order, then a line for each channel that goes through another plugin or whose route could not be read. A channel no
  * route sends is said in the runtime's part alone: an agent that sends nothing on it is at no fault.
  */
