@@ -1,6 +1,7 @@
 {
   "name": "jason-desktop",
   "productName": "Jason",
+  "desktopName": "jason-desktop-app.desktop",
   "private": true,
   "version": "0.0.0",
   "description": "Jason as a desktop application: a window on the installation the jason command line uses.",
