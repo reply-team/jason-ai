@@ -533,7 +533,8 @@ describe('Reply accounts, one card per profile', () => {
             { id: '9', name: 'Made-up Nine' },
         ];
         const ada3 = { user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
-        // Each state the page knows: the status it gives, and the main buttons the card offers.
+        // Each state the page knows: the status it gives, and the main buttons the card offers. Breaks if a state gives
+        // another status or none, or the act it waits for is not the card's main button.
         const rows: [DesktopAccount, string, string[]][] = [
             [replyAccount('ready', { ...adaIn3, senders: [mailbox] }), 'Ready', []],
             // Lists, links still waiting and the login that could not be read are sentences of a card that works.

@@ -559,6 +559,11 @@ describe('the Reply card, its acts', () => {
         card = replyCard(await openConnect());
         expect(words(card.querySelector('.acct-head')!)).toBe('Reply account “default” Ready');
         expect(Array.from(card.querySelectorAll('.acct-acts button'), words)).toEqual(['Sign out', 'Make default']);
+        // The one card here asks for its own account to be made the default. Breaks if it points at "these" cards, as the
+        // Accounts page's section does, where there is one.
+        expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([
+            'Campaigns have no Reply account to send through yet. Make it the default.',
+        ]);
         expect(signInRows(card)).toEqual([
             ['Login', 'ada@example.test'],
             ['Team', 'Made-up Three'],
@@ -994,14 +999,17 @@ describe('the Reply card, its acts', () => {
                     button.classList.contains('check-again'),
                     words(button.querySelector('.check-again-hint')!),
                 ]),
-        ).toEqual([['Check again', true, 'Reads the Reply CLI’s version again.']]);
+        ).toEqual([['Check the Reply CLI’s version again', true, 'Reads the Reply CLI’s version again.']]);
+        // Its name is its own: a screen reader, which the hint is hidden from, never hears two buttons of one name. Breaks
+        // if the version's icon is named Check again beside the accounts' one.
+        expect(within(unread()).getAllByRole('button', { name: 'Check again' })).toHaveLength(1);
         expect(unread().querySelector('.below-minimum')).toBeNull();
         expect(words(unread())).not.toContain('or later');
         expect(within(unread()).queryByRole('button', { name: 'Update' })).toBeNull();
         expect(within(unread()).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
         expect(buttonsOf(rowOf(unread, 'Account 2'))).toEqual([]);
         const reads = statusReads(asked);
-        fireEvent.click(within(row).getByRole('button', { name: 'Check again' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Check the Reply CLI’s version again' }));
         await waitFor(() => expect(statusReads(asked)).toBe(reads + 1));
         expect(asked.calls.filter((call) => call.name === 'setup.installProgram')).toEqual([]);
         cleanup();

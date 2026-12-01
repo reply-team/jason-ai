@@ -1692,11 +1692,12 @@ function keyPanel(providers: readonly DesktopHost[], busy: Html | null): Html | 
 }
 
 /**
- * Check again, as an icon: named Check again, with a hint saying what it reads, shown while the pointer is over it or the
- * keyboard's focus is on it. It only reads, so no act being asked turns it off.
+ * Check again, as an icon: named Check again, or by what it reads where another icon beside it reads something else, with
+ * a hint saying what it reads, shown while the pointer is over it or the keyboard's focus is on it. It only reads, so no
+ * act being asked turns it off.
  */
-const checkAgain = (hint: string): Html =>
-    html`<button class="btn sm check-again" type="button" aria-label="Check again" ${act('connect.check')}>
+const checkAgain = (hint: string, name = 'Check again'): Html =>
+    html`<button class="btn sm check-again" type="button" aria-label="${name}" ${act('connect.check')}>
         ${svg('refresh', 14)}<span class="check-again-hint" aria-hidden="true">${hint}</span>
     </button>`;
 
@@ -1740,7 +1741,7 @@ function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
         reply.cli.found && notRead.includes('version')
             ? html`<div class="setrow version-unread">
                   <div class="grow meta">The Reply CLI’s version could not be read.</div>
-                  ${checkAgain('Reads the Reply CLI’s version again.')}
+                  ${checkAgain('Reads the Reply CLI’s version again.', 'Check the Reply CLI’s version again')}
               </div>`
             : reply.cli.found && below !== null
               ? html`<div class="setrow below-minimum">
@@ -1775,10 +1776,11 @@ const firstSignInHint = (state: DesktopSetup): boolean =>
 
 /**
  * What of the accounts as a whole the desktop could not read, said as that and never as a state; and, where the routes
- * were read and name no default while accounts are signed in, that one of them is to be made the default (with none signed
- * in, the first card says what its first sign-in does instead): from a desktop of this version alone.
+ * were read and name no default while accounts are signed in, that one of them is to be made the default, or the one
+ * card's account where the page draws one (with none signed in, the first card says what its first sign-in does
+ * instead): from a desktop of this version alone.
  */
-function accountsLines(state: DesktopSetup): Html | null {
+function accountsLines(state: DesktopSetup, one: boolean): Html | null {
     if (!accountsSent(state)) return null;
     const notRead = listOf(state.accounts!.notRead);
     return html`${
@@ -1792,7 +1794,8 @@ function accountsLines(state: DesktopSetup): Html | null {
     ${
         state.accounts!.noDefault && anySignedIn(state)
             ? html`<div class="setrow meta no-default" role="note">
-                  Campaigns have no Reply account to send through yet. Make one of these the default.
+                  Campaigns have no Reply account to send through yet.
+                  ${one ? 'Make it the default.' : 'Make one of these the default.'}
               </div>`
             : null
     }`;
@@ -2203,7 +2206,7 @@ function replyCard(
             ${notInDemo()}
             ${notes && setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${notes && failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
-            ${cliLines(state.reply, real)} ${accountsLines(state)}
+            ${cliLines(state.reply, real)} ${accountsLines(state, true)}
             ${view === null ? null : html`${accountHead(state, view, place)}${accountBody(state, view, busy, place, true)}`}
             ${manageInReply()}
         </div>
@@ -2222,8 +2225,8 @@ function replySection(state: DesktopSetup, busy: Html | null): Html {
             ${notInDemo()}
             ${setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
-            ${cliLines(state.reply, realBusy(busy))} ${accountsLines(state)} ${addAccountView(state, realBusy(busy))}
-            ${manageInReply()}
+            ${cliLines(state.reply, realBusy(busy))} ${accountsLines(state, false)}
+            ${addAccountView(state, realBusy(busy))} ${manageInReply()}
         </div>
     </div>`;
 }
