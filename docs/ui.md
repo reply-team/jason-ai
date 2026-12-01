@@ -564,30 +564,40 @@ knows of a version it has not installed ([desktop.md](desktop.md#updating)); the
 
 One screen for what you have connected. **Provider** is the Reply section, with **Add Reply account** wherever the Reply
 accounts were read, and one card per Reply account, each one profile of the Reply CLI ([desktop.md](desktop.md#connect),
-Reply). A card's head names its Reply account, with a small mark beside the name where its profile is not on Reply's
-production, whose hint, shown under the pointer and under the keyboard's focus alike, gives the address; then a mark for
-the default and one for every other global route that names it. Below the head is its sign-in with the team it is bound
-to, by the team's name and never a number (no team where Reply gives it no name), then in brackets the organization the
-team belongs to where Reply named one; or, where it is not signed in, who it was last signed in as. The cards are drawn
-by the same code as the one Reply card of the desktop's Connect panel and act through the same acts of the desktop. A
+Reply). A card's head reads "Reply account" and its name in quotes, with a small mark beside the name where its profile
+is not on Reply's production, whose hint, shown under the pointer and under the keyboard's focus alike, gives the
+address; then its marks, at most one a channel: **Used for campaigns** for the default, **Used for email** or **Used for
+LinkedIn** for every other global route of that channel's work, **Used for other work** for those of work with no
+channel, each with a hint, shown the same way, that says it in a sentence; and at the head's right, in the same place on
+every card, one status: **Ready**, **Choose a team**, **Your answer needed**, **Not signed in**, **Signing in…** or
+**Could not be read**, never "Signed in" alone. Below the head is its sign-in as two short rows, **Login** and **Team**,
+the team by its name and never a number (no Team row where Reply gives it no name), then in brackets the organization the
+team belongs to where Reply named one; or, where it is not signed in, who it was last signed in as. No name on a card is
+set in a code font. The cards are drawn by the same code as the one Reply card of the desktop's Connect panel and act
+through the same acts of the desktop. The acts on a Reply account as a whole are a row of their own under its sign-in: a
 card offers **Sign in with Reply** and a key only while it is not signed in, and neither where its sign-in could not be
 read; **Sign out** once it is signed in; and **Remove** where the Reply CLI holds its profile, it is not `default` and
 no route that names no profile follows it as the Reply CLI's current profile, nor might, the routes not read. Adding a
 mailbox or a LinkedIn account and reconnecting one go straight to the provider's link, with no box, and the desktop
 opens or copies that link, which the page never shows or keeps. Signing out, removing, pausing and resuming, unblocking,
 changing a daily limit and deleting each ask in a box of the desktop's own. **Add Reply account**, **Make default**, on
-every card while Jason has no default, **Choose**, on a card whose sign-in can act in more than one Reply team and is
-bound to none of them, and **Keep it** act with no box. A card whose sign-in changed since the desktop noted it says the
-change the desktop found and offers **Keep it** and **Sign out** there, its one Sign out, and nothing else to do in the
-Reply account, no connect and no act on a mailbox or a LinkedIn account, until one of the two is chosen. One act runs at
+a ready card while Jason has no default, **Choose**, on a card whose sign-in can act in more than one Reply team and is
+bound to none of them, and **Keep it** act with no box. While Jason has no default and no Reply account is signed in,
+the first card says that the first Reply account signed in is the one campaigns send through; while one is signed in,
+the Reply section asks for one of them to be made the default. **Check again** is one icon at the top of the Reply
+section, its hint saying it reads the Reply accounts again; no card has one of its own. A card whose sign-in changed
+since the desktop noted it says the change the desktop found and offers **Keep it** and **Sign out** there, its one Sign
+out, and nothing else to do in the Reply account, no connect and no act on a mailbox or a LinkedIn account, until one of
+the two is chosen. One act runs at
 a time, and the cards' acts, the sign-ins among them, are off until the desktop has answered the one asked, its dialog
 closed or not, its card gone or not; an act is said done once the accounts are read again after it, so no card still
 offers what it changed. A done the desktop answers with a warning of its own (`warning`), as it answers a Sign out whose
 end Reply did not confirm, has that sentence under its Done, on that card alone, until **Close**, a sign-in on that
 card, the next act asked in a dialog on any card, or the card going; a sign-in on another card, which opens no dialog,
-leaves it. An answer whose dialog was closed before it came is dropped, but for that
-warning: it opens on its card once the answer comes, where the card is still drawn for the same account and no other act
-is being asked. Add Reply account's refusal, an empty name's among them, is said under its
+leaves it. Every other finished act's panel on a card closes once a read shows that card's account changed under it:
+another sign-in or login, another team, or a change to answer. An answer whose dialog was closed before it came is
+dropped, but for that warning: it opens on its card once the answer comes, where the card is still drawn for the same
+account and no other act is being asked. Add Reply account's refusal, an empty name's among them, is said under its
 field, every other act's on its card. The page writes no setting and adds no provider. The notification channels are not
 here: they are the **Notifications** section of Settings.
 

@@ -623,9 +623,16 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
 - **Reply.** A Reply account is one profile of the Reply CLI, named exactly as the Reply CLI names it, `default`
   included. The Reply accounts are every profile the Reply CLI holds and every profile a route to Jason's Reply plugin
   names, global or a campaign's; the Accounts screen draws the Reply section, then one card for each Reply account, the
-  default first. A card's head names its Reply account exactly as the Reply CLI names it, with its marks. Where its
-  profile points at another Reply than production, an address set on the profile other than the one the Reply CLI ships
-  with, `https://api.reply.io`, however it is written (`reply profile show`, which asks Reply nothing), a small mark
+  default first. A card's head reads "Reply account" and its name in quotes, exactly as the Reply CLI names it, then its
+  marks, and at the head's right, in the same place on every card, one status: **Ready** (signed in and bound to a team,
+  whatever of its mailboxes and LinkedIn accounts could not be read), **Choose a team**, **Your answer needed** (a
+  change of its sign-in waits for Keep it or Sign out), **Not signed in**, **Signing in…** (while a sign-in or a key
+  runs on that card) or **Could not be read** (its sign-in could not be read, or it is signed in and bound to no team
+  with none to choose, as where its teams could not be read). "Signed in" alone is never a card's status, and the act a
+  status waits for is the card's main button: Sign in with Reply, Choose, Keep it. No name on a card is set in a code
+  font. Where its profile points at another Reply than production, an address set on the profile other than the one the
+  Reply CLI ships with, `https://api.reply.io`, however it is written (`reply profile show`, which asks Reply nothing),
+  a small mark
   beside the name says so, here and on the one card outside the Accounts screen: its hint, shown under the pointer and
   under the keyboard's focus alike, says it is not Reply's production and gives that address. A profile on production
   shows nothing, and where that could not be read nothing is said of it. A Reply account has no team of its own in
@@ -636,9 +643,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   is set to nor Jason Desktop's own environment decides what a card shows. What the desktop tells Reply about itself is
   one label in the User-Agent of `reply`'s requests and nothing else: `jason-harness/<the bundle's version>`. Jason
   keeps no list of the Reply accounts: they are read again at each look, and where the Reply CLI's profiles could not be
-  read, no card is drawn and the Reply section says so ("The Reply accounts could not be read.")
-  with **Check again**. Jason takes the computer to have one Reply CLI configuration; a runtime started with another
-  `XDG_CONFIG_HOME` than Jason Desktop's would read other profiles and sign-ins than the cards show.
+  read, no card is drawn and the Reply section says so ("The Reply accounts could not be read."). **Check again**, an
+  icon at the top of the Reply section whose hint, under the pointer and under the keyboard's focus, says it reads the
+  Reply accounts again, reads them at once; the one Reply card outside the Accounts screen carries the same icon at its
+  top, and no card has one of its own. Jason takes the computer to have one Reply CLI configuration; a runtime started
+  with another `XDG_CONFIG_HOME` than Jason Desktop's would read other profiles and sign-ins than the cards show.
   A card that is not signed in signs its own profile in, with **Sign in with Reply** (`reply auth login`) or with a key
   on standard input that only the Reply CLI keeps (**Use key**); a profile only a route names is made in the Reply CLI
   first (`reply profile add`), and a profile the Reply CLI holds never is. A signed-in card offers neither: another
@@ -646,34 +655,36 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   CLI says is signed in, as a window of an earlier version may still ask. A sign-in or a key that is refused is said on
   the card it was asked on, in Jason Desktop's sentence, then the reason the Reply CLI gives, until your next act or a
   look that shows that Reply account's sign-in changed. A sign-in a card could not read is said on it ("The Reply
-  sign-in could not be read.") with **Check again**, in place of the sign-in: a card says "Not signed in" only where the
-  Reply CLI answers that the profile holds no credential, or does not hold the profile. Such a card offers no sign-in and
-  no key, since either would replace a sign-in it cannot see, and Jason Desktop refuses a sign-in for a Reply account
+  sign-in could not be read."), in place of the sign-in, and the card's status is Could not be read: a card's status is
+  Not signed in only where the Reply CLI answers that the profile holds no credential, or does not hold the profile.
+  Such a card offers no sign-in and no key, since either would replace a sign-in it cannot see, and Jason Desktop
+  refuses a sign-in for a Reply account
   whose sign-in the Reply CLI, asked just before, could not say ("This Reply account's sign-in could not be read, so
   nobody was signed in: check again.").
-  Every signed-in Reply account is bound to one Reply team, which its profile pins in the Reply CLI, and its card says
-  it beside the sign-in ("Signed in as ada@example.com in Sales (Acme)"), by the name Reply gives the team, never by a
-  number, then in brackets the organization the team belongs to. Where Reply gives the team no name, the card names no
-  team ("Signed in as ada@example.com"); only where the teams could not be read and no name is known does it say that
-  the team's name could not be read. A key acts in its own team, whatever team is pinned: the team Reply named it in
+  Every signed-in Reply account is bound to one Reply team, which its profile pins in the Reply CLI, and its card shows
+  the sign-in as two short rows, **Login** (ada@example.com) and **Team** (Sales (Acme)): the team by the name Reply
+  gives it, never by a number, then in brackets the organization it belongs to. Where Reply gives the team no name, the
+  card shows no Team row; only where the teams could not be read and no name is known does the Team row say that its
+  name could not be read. A key acts in its own team, whatever team is pinned: the team Reply named it in
   when it signed in, as the Reply CLI keeps it. A sign-in bound to none of its own teams, whether its profile pins none
   or pins a team the sign-in does not act in, is bound as a first sign-in is: one that acts in one team, as a key always
   does, is bound to it at the look that finds it (`reply team use`), with no question, since it may have two tomorrow,
-  and Jason Desktop's log says so; one that can act in several is one Reply will not list: its card says so and shows
-  the teams by their names in place of its mailboxes and LinkedIn accounts, and **Choose** pins that team on the
-  profile, with no question, since nothing is lost by it. Nothing in the window changes the team a sign-in is bound to,
-  and no page says how it is changed elsewhere: a pick for a Reply account bound already is refused. Where the Reply CLI
-  holds no login for a sign-in, as for a browser's sign-in of a login in several teams, the card says it is signed in,
+  and Jason Desktop's log says so; one that can act in several is one Reply will not list: its status is Choose a team,
+  it says so and shows the teams by their names in place of its mailboxes and LinkedIn accounts, and **Choose**, the
+  card's main act, pins that team on the profile, with no question, since nothing is lost by it. Nothing in the window
+  changes the team a sign-in is bound to, and no page says how it is changed elsewhere: a pick for a Reply account bound
+  already is refused. Where the Reply CLI
+  holds no login for a sign-in, as for a browser's sign-in of a login in several teams, the card shows no Login row,
   and once it has a team Jason Desktop asks the Reply CLI who it is; where that could not be read, the card says so
-  ("The login of this sign-in could not be read.") with **Check again**.
-  The team's name is the one Reply's list of the sign-in's teams gives (`reply team list`), the name it was offered
+  ("The login of this sign-in could not be read."). The team's name is the one Reply's list of the sign-in's teams gives
+  (`reply team list`), the name it was offered
   under. The organization the team belongs to, and a team's name that list gives none for, come from what Reply says of
   the sign-in (`reply auth whoami`, which prints Reply's answer as it comes), and are remembered with the team. Jason
   Desktop asks that after a sign-in, at every look until the sign-in is answered (a look while a notice waits is one),
   since who it is must be known anyway; and with no sign-in since, once in a run of Jason Desktop for a team whose
   organization the note does not hold, or for a sign-in the Reply CLI does not name, which nothing else could give away.
   Reply is asked in the team the sign-in works in, or, where Jason Desktop binds it, once that team is pinned, as at
-  **Choose**. The organization follows the team in brackets wherever a team is named to you: on the sign-in line, in a
+  **Choose**. The organization follows the team in brackets wherever a team is named to you: in the Team row, in a
   notice of a change and in who a card was last signed in as; the teams to choose from show their names alone. A team
   outside an organization, of an organization Reply gives no name, or on a Reply whose answer does not carry the
   organization, stands alone, and nothing is said of it. The organization decides nothing: no notice says that an
@@ -715,11 +726,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   even where the new sign-in acts in it, one team is bound by itself, and several are offered with **Choose**, which
   writes over that pin; the Reply account is noted once it is bound. Until you answer, the card says it at every look.
   Where the teams could not be read, nothing is rebound: the card says so ("The teams of this sign-in could not be
-  read.") with **Check again**, its other reads standing. Nothing prevents such a change: the Reply CLI is yours.
+  read."), its other reads standing. Nothing prevents such a change: the Reply CLI is yours.
   A signed-in card lists its Reply account's mailboxes and LinkedIn accounts, each channel read on its own, so a Reply
   account without LinkedIn still shows its mailboxes. A channel that Reply account's plan or role does not have says so
-  ("This Reply account has no LinkedIn."), and one that could not be read says that and offers **Check again**; what the
-  other channel lists stays in every case. A channel that was read and holds no mailbox or LinkedIn account and no link
+  ("This Reply account has no LinkedIn."), and one that could not be read says that; what the other channel lists stays
+  in every case. A channel that was read and holds no mailbox or LinkedIn account and no link
   still waiting shows no line: the card says what it could not read, never that a channel is empty. The list is read
   again when the window takes the focus back, at most once in 30 seconds.
   **Connect a mailbox or LinkedIn** offers Gmail, Outlook and LinkedIn (a channel the Reply account does not have is not
@@ -740,21 +751,28 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   nothing is repeated by itself. The card lists the links made and not used yet under their channel, with Waiting or
   Expired and their expiry; such a link is not shown again, so connecting the mailbox or LinkedIn account again makes a
   new one. They are read for each channel whose mailboxes or LinkedIn accounts were listed, and a read of them that
-  fails says so ("Email links still waiting could not be read.") and offers **Check again**; what the channel lists
-  stays. A Reply that issues no such links, or a plan or role that does not include them, shows no line. Finishing a
+  fails says so ("Email links still waiting could not be read."); what the channel lists stays. A Reply that issues no
+  such links, or a plan or role that does not include them, shows no line. Finishing a
   connection happens on Reply's side, so the card learns of it by **Check now**, **Check again** or a focus. Other
   mailboxes (SMTP/IMAP), signatures and a LinkedIn account's limits are set in Reply, which the window links to.
-  One Reply account is the default, marked **Default**: the one the global default route names, the route a campaign's
-  work falls back to last. Every other global route to Jason's Reply plugin is marked on the card of the Reply account
-  it names: "Default for LinkedIn" or "Default for email" for a channel's sends, and for any other work the operation's
-  name as Jason has it, with its channel where the route is one channel's ("Default for audience.search"). Where the
-  routes could not be read, the cards stay, none is marked and none offers Make default, and the Reply section says so
-  ("Which Reply account is the default could not be read.").
-  Jason Desktop makes a default only where Jason has none, and never replaces one: a campaign with no route of its own
+  One Reply account is the default, marked **Used for campaigns**: the one the global default route names, the route a
+  campaign's work falls back to last. Every other global route to Jason's Reply plugin marks the card of the Reply
+  account it names, at most once a channel: every route of one channel's work, its messages, its invitations or any
+  other of its operations, as one **Used for email** or **Used for LinkedIn**; every route of work with no channel as
+  one **Used for other work**, but on the default's card, which carries that work already. Each mark's hint, under the
+  pointer and under the keyboard's focus, says it in a sentence ("Agents with no route of their own send LinkedIn
+  through this Reply account."), the hint of Used for other work naming that work in words ("… use this Reply account
+  for finding people and reading replies."); no operation's name shows on a card. Where the routes could not be read,
+  the cards stay, none is marked and none offers Make default, and the Reply section says so ("Which Reply account is
+  the default could not be read."). Jason Desktop makes a default only where Jason has none, and never replaces one: a
+  campaign with no route of its own
   follows the default at every step, so another default would carry running campaigns with it, and whoever means that
   does it with `jason route set --global`. Where no default is set, the first sign-in on a card makes that Reply account
-  the default, and every card offers **Make default** until one is; the Reply section says meanwhile that no Reply
-  account is the default yet and that campaigns have nothing to send through until you make one the default. A Make
+  the default, and a card whose status is Ready offers **Make default** among its acts until one is: never a card that
+  is not signed in, whose first sign-in makes it the default by itself, nor one that waits for a team or an answer.
+  Meanwhile, while no Reply account is signed in, the first card says "The first Reply account you sign in is the one
+  campaigns send through."; while one is signed in and none is the default, the Reply section says "Campaigns have no
+  Reply account to send through yet. Make one of these the default." A Make
   default that finds a default set, at its click or once it has placed the plugin, changes nothing and says so, and so
   does a sign-in, whatever that default's plugin or binding. The runtime writes the route (`jason route set --global`,
   by the Reply account's profile, journaled as yours, with a reason that tells a click on Make default from a default
@@ -797,14 +815,18 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   the card is still shown for that Reply account. Sign out is given 90 seconds, the time the Reply CLI may wait itself
   for another `reply` and for Reply's sign-in server. A refusal
   is said on the card in Jason Desktop's sentence, then the reason the Reply CLI gives; a pick Reply refuses, in Jason
-  Desktop's sentence alone, which names no team. The acts on a Reply account, these, its sign-ins, Choose, Make default,
+  Desktop's sentence alone, which names no team. Any other finished act's panel on a card, its Done, a link opened or
+  copied, a refusal and what it offers, closes once a look shows that card's Reply account changed under it: another
+  sign-in or login, another team, or a change to answer; a look that changes nothing of it, or changes another card,
+  leaves it. The acts on a Reply account, these, its sign-ins, Choose, Make default,
   Keep it and the acts on its mailboxes and LinkedIn accounts, run one at a time: one asked while another runs is
   refused, and the cards' acts are off meanwhile.
   The acts that run the Reply CLI are offered only from the Reply CLI that has them. Below that version the Reply
   section says to update the Reply CLI and offers **Update**, where npm is there to update it with; a Reply CLI whose
-  version could not be read is said as that ("The Reply CLI's version could not be read.") with **Check again**, never
-  as one below it. In both cases no Reply account is drawn, nor where the Reply CLI is not found, since only the Reply
-  CLI can read one. An update, and an install, has the runtime read its plugins again, so the Reply plugin takes the new
+  version could not be read is said as that ("The Reply CLI's version could not be read.") with its own **Check again**
+  icon, never as one below it. In both cases no Reply account is drawn, nor where the Reply CLI is not found, since only
+  the Reply CLI can read one. An update, and an install, has the runtime read its plugins again, so the Reply plugin
+  takes the new
   CLI at once; that reload, like any reload of plugins, also takes up what was edited by hand since the last one:
   routes, grants and packages.
   Jason Desktop makes that update of an installed Reply CLI by itself when it starts, in Live and never in the Demo: in
