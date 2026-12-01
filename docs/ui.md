@@ -582,12 +582,17 @@ mailbox or a LinkedIn account and reconnecting one go straight to the provider's
 opens or copies that link, which the page never shows or keeps. Signing out, removing, pausing and resuming, unblocking,
 changing a daily limit and deleting each ask in a box of the desktop's own. **Add Reply account**, **Make default**, on
 a ready card while Jason has no default, **Choose**, on a card whose sign-in can act in more than one Reply team and is
-bound to none of them, and **Keep it** act with no box. While Jason has no default and no Reply account is signed in,
+bound to none of them, **Change team**, on a ready card whose login is in more than one team, and **Keep it** act with
+no box. Change team opens the card's dialog with the login's teams by name, the organization after each, the current
+one marked, and what a pick does; a pick moves the Reply account to that team, and the card's Team row names it, with no
+change said. While a browser's sign-in runs on a card, **Cancel** takes Sign in with Reply's place, the one act on: the
+desktop stops it, and the card is read again as it stands. While Jason has no default and no Reply account is signed in,
 the first card says that the first Reply account signed in is the one campaigns send through; while one is signed in,
 the Reply section asks for one of them to be made the default. **Check again** is one icon at the top of the Reply
 section, its hint saying it reads the Reply accounts again; no card has one of its own. A card whose sign-in changed
 since the desktop noted it says the change the desktop found and offers **Keep it** and **Sign out** there, its one Sign
-out, and nothing else to do in the Reply account, no connect and no act on a mailbox or a LinkedIn account, until one of
+out, but where who signed in could not be read, which it says as that, with Sign out alone, and nothing else to do in
+the Reply account, no connect and no act on a mailbox or a LinkedIn account, until one of
 the two is chosen. One act runs at
 a time, and the cards' acts, the sign-ins among them, are off until the desktop has answered the one asked, its dialog
 closed or not, its card gone or not; an act is said done once the accounts are read again after it, so no card still

@@ -627,8 +627,9 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   marks, and at the head's right, in the same place on every card, one status: **Ready** (signed in and bound to a team,
   whatever of its mailboxes and LinkedIn accounts could not be read), **Choose a team**, **Your answer needed** (a
   change of its sign-in waits for Keep it or Sign out), **Not signed in**, **Signing in…** (while a sign-in or a key
-  runs on that card) or **Could not be read** (its sign-in could not be read, or it is signed in and bound to no team
-  with none to choose, as where its teams could not be read). "Signed in" alone is never a card's status, and the act a
+  runs on that card) or **Could not be read** (its sign-in could not be read, it is signed in and bound to no team
+  with none to choose, as where its teams could not be read, or who signed in since the note could not be read). "Signed
+  in" alone is never a card's status, and the act a
   status waits for is the card's main button: Sign in with Reply, Choose, Keep it. No name on a card is set in a code
   font. Where its profile points at another Reply than production, an address set on the profile other than the one the
   Reply CLI ships with, `https://api.reply.io`, however it is written (`reply profile show`, which asks Reply nothing),
@@ -650,7 +651,15 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   with another `XDG_CONFIG_HOME` than Jason Desktop's would read other profiles and sign-ins than the cards show.
   A card that is not signed in signs its own profile in, with **Sign in with Reply** (`reply auth login`) or with a key
   on standard input that only the Reply CLI keeps (**Use key**); a profile only a route names is made in the Reply CLI
-  first (`reply profile add`), and a profile the Reply CLI holds never is. A signed-in card offers neither: another
+  first (`reply profile add`), and a profile the Reply CLI holds never is. From reply-cli 0.25.0, which Jason needs, a
+  browser's sign-in shows Reply's sign-in form every time, even where the browser is signed in to Reply already, so a
+  second Reply account signed in from it is whoever you name there; and a sign-in clears the profile's team pin where the
+  new sign-in cannot use that team, which Jason Desktop's log says. While a browser's sign-in waits on the browser, its
+  card offers **Cancel** in Sign in with Reply's place, the one act on: Jason Desktop stops the Reply CLI's `auth login`,
+  as it would at the sign-in's limit of five minutes, waits for it to end, and reads the Reply account as it stands, so a
+  sign-in the browser finished as you cancelled is a sign-in as any, and one it did not leaves the card as it was, with
+  nothing said; the log says the sign-in was cancelled. A key's sign-in waits on no browser and offers no Cancel. A
+  signed-in card offers neither: another
   login is another Reply account, or a sign-out first, and Jason Desktop refuses a sign-in for a Reply account the Reply
   CLI says is signed in, as a window of an earlier version may still ask. A sign-in or a key that is refused is said on
   the card it was asked on, in Jason Desktop's sentence, then the reason the Reply CLI gives, until your next act or a
@@ -671,9 +680,14 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   does, is bound to it at the look that finds it (`reply team use`), with no question, since it may have two tomorrow,
   and Jason Desktop's log says so; one that can act in several is one Reply will not list: its status is Choose a team,
   it says so and shows the teams by their names in place of its mailboxes and LinkedIn accounts, and **Choose**, the
-  card's main act, pins that team on the profile, with no question, since nothing is lost by it. Nothing in the window
-  changes the team a sign-in is bound to, and no page says how it is changed elsewhere: a pick for a Reply account bound
-  already is refused. Where the Reply CLI
+  card's main act, pins that team on the profile, with no question, since nothing is lost by it; a Choose for a Reply
+  account bound already is refused. A ready card whose login is in more than one team, a browser's sign-in, offers
+  **Change team** among its acts: its dialog lists the login's teams by name, the organization after each as Reply names
+  it there (`reply auth whoami --team-id <id>`, which pins nothing), the current one marked, and says that campaigns
+  sending through this Reply account will send in the team you pick from now on; a pick pins that team on the profile
+  (`reply team use`) with no question, and Jason Desktop notes it as the Reply account's at once, so no change is said
+  and the Team row names it. A key's sign-in acts in the key's own team and offers no Change team. To know where to
+  offer it, a look reads each bound sign-in's teams once in a run of Jason Desktop. Where the Reply CLI
   holds no login for a sign-in, as for a browser's sign-in of a login in several teams, the card shows no Login row,
   and once it has a team Jason Desktop asks the Reply CLI who it is; where that could not be read, the card says so
   ("The login of this sign-in could not be read."). The team's name is the one Reply's list of the sign-in's teams gives
@@ -697,7 +711,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   not write it back. The note is never used to tell which Reply accounts there are. A card that is not signed in says
   who it was last signed in as. With no sign-in since, nothing is taken to have changed: a look that finds the noted
   record and the noted pinned team in the Reply CLI's own files asks Reply for no teams but for a team's name the note
-  never read, and names the team from the note. A sign-in is one made on the card (the browser decides who signs in),
+  never read, and, once in a run, to know whether to offer Change team, and names the team from the note. A sign-in is
+  one made on the card (the browser decides who signs in),
   one made in a terminal that the Reply CLI's files show by another record or another pinned team, or one Reply gives
   away by refusing the Reply account's own read because the sign-in cannot act in its pinned team, or by naming another
   login than the noted one when Jason Desktop asks who the sign-in is. Like is compared with like: the Reply CLI keeps
@@ -714,13 +729,19 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   is put back. Another login: the card says what the Reply account was and who it is now, and that campaigns sending
   through it now send as the new one. The same login, no longer in the noted team: the card says that the Reply account
   was in that team and that this sign-in can no longer
-  work in it. A sign-in the Reply CLI does not name, with no pinned team it acts in to be named in: the card says what
-  the Reply account was, and that who is signed in now cannot be known until it has a team; no pin is written before it
-  is known. For these three the card shows no team, and Reply is asked for none of its mailboxes and LinkedIn accounts,
-  until you answer. The same login in another of its teams: the card says the Reply account's team changed, and lists it
-  as it now is. Each offers **Keep it** and **Sign out**, which keeps the note, so the card then says who it was. Until
+  work in it. A sign-in the Reply CLI does not name, with no pinned team it acts in to be named in, as a browser's
+  sign-in under the old login's pin: Jason Desktop asks Reply who it is in one of the sign-in's own teams (`reply auth
+  whoami --team-id <id>`), which pins nothing, and the card says what that answer shows, another login or the same one;
+  only where its teams or that answer could not be read does it say what the Reply account was, and that who is signed
+  in now could not be read, its status Could not be read, with **Sign out** and no **Keep it**, since nothing is bound to
+  a login nobody named, and Jason Desktop refuses a Keep it there. For these three the card shows no team, and Reply is
+  asked for none of its mailboxes and LinkedIn accounts, until you answer. The same login in another of its teams: the
+  card says the Reply account's team changed, and lists it
+  as it now is. Each offers **Keep it** and **Sign out**, but one whose new login could not be read, which offers Sign
+  out alone; Sign out keeps the note, so the card then says who it was. Until
   you answer, the card offers nothing to do in the Reply account, and Jason Desktop refuses a connect, an act on a
-  mailbox or a LinkedIn account and a **Choose** for it ("The sign-in of this Reply account changed: keep it or sign it
+  mailbox or a LinkedIn account, a **Choose** and a **Change team** for it ("The sign-in of this Reply account changed:
+  keep it or sign it
   out on its card first, so nothing was changed."). **Keep it** makes the Reply account as it now is the noted one,
   where it is in another of its teams; otherwise its team is picked afresh: the pin its profile holds no longer stands,
   even where the new sign-in acts in it, one team is bound by itself, and several are offered with **Choose**, which
@@ -818,7 +839,7 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   Desktop's sentence alone, which names no team. Any other finished act's panel on a card, its Done, a link opened or
   copied, a refusal and what it offers, closes once a look shows that card's Reply account changed under it: another
   sign-in or login, another team, or a change to answer; a look that changes nothing of it, or changes another card,
-  leaves it. The acts on a Reply account, these, its sign-ins, Choose, Make default,
+  leaves it. The acts on a Reply account, these, its sign-ins, Choose, Change team, Make default,
   Keep it and the acts on its mailboxes and LinkedIn accounts, run one at a time: one asked while another runs is
   refused, and the cards' acts are off meanwhile.
   The acts that run the Reply CLI are offered only from the Reply CLI that has them. Below that version the Reply
