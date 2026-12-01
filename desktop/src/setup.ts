@@ -1519,13 +1519,19 @@ export class Setup {
         );
     }
 
-    /** A sign-in, one act at a time (`#oneAct`), in the setup's queue, since it ends in a write of the settings file. */
-    #signingInAct(work: () => Promise<void>): Promise<void> {
+    /**
+     * A sign-in, one act at a time (`#oneAct`), in the setup's queue, since it ends in a write of the settings file;
+     * `queued` runs once no other act runs, before the sign-in waits its turn in the queue.
+     */
+    #signingInAct(work: () => Promise<void>, queued: () => void = () => undefined): Promise<void> {
         return this.#oneAct(
             () => {
                 throw new Refused(senderSentences.busy);
             },
-            () => this.#serial(work),
+            () => {
+                queued();
+                return this.#serial(work);
+            },
         );
     }
 
@@ -1699,32 +1705,42 @@ export class Setup {
      * account), then places Jason's Reply plugin and, where no default is set, makes it the default (`#signedIn`).
      */
     connectReply(named?: unknown): Promise<void> {
-        return this.#signingInAct(async () => {
-            // Refused before the sign-in, since the sign-in ends in the plugin's wiring and the skills' deploy.
-            this.#writableLayout();
-            // Cancel is taken from here, while the profile is still checked, until the Reply CLI's sign-in has ended.
-            const stop = new AbortController();
-            const listed = this.#accountOf(named);
-            this.#browserSignIn = listed === null ? null : { account: { type: listed.type, name: listed.name }, stop };
-            let account: AccountRef;
-            let result: RunResult | null;
-            try {
-                account = await this.#signingIn(named);
-                result = stop.signal.aborted ? null : await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
-            } finally {
-                this.#browserSignIn = null;
-            }
-            if (result !== null) this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
-            if (stop.signal.aborted) {
-                // Cancelled: the Reply CLI has ended by now, so what it stored before it ended is read as it stands. A sign-in
-                // it finished as the cancel came, ending 0 or stored before it was stopped, is a sign-in as any; none, and the
-                // account is as it was, nothing refused.
-                const signedIn = result?.exit === 0 || (await this.#pinned(account))?.signedIn === true;
-                this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: signedIn });
-                if (!signedIn) return this.#changed();
-            } else if (result !== null && result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
-            await this.#signedIn(account);
-        });
+        const stop = new AbortController();
+        return this.#signingInAct(
+            async () => {
+                let account: AccountRef;
+                let result: RunResult | null;
+                try {
+                    // Cancelled while it waited its turn in the setup's queue: nothing is run.
+                    if (stop.signal.aborted) {
+                        this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: false });
+                        return this.#changed();
+                    }
+                    // Refused before the sign-in, since the sign-in ends in the plugin's wiring and the skills' deploy.
+                    this.#writableLayout();
+                    account = await this.#signingIn(named);
+                    result = stop.signal.aborted ? null : await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
+                } finally {
+                    this.#browserSignIn = null;
+                }
+                if (result !== null) this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
+                if (stop.signal.aborted) {
+                    // Cancelled: the Reply CLI has ended by now, so what it stored before it ended is read as it stands. A
+                    // sign-in it finished as the cancel came, ending 0 or stored before it was stopped, is a sign-in as any;
+                    // none, and the account is as it was, nothing refused.
+                    const signedIn = result?.exit === 0 || (await this.#pinned(account))?.signedIn === true;
+                    this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: signedIn });
+                    if (!signedIn) return this.#changed();
+                } else if (result !== null && result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
+                await this.#signedIn(account);
+            },
+            // Cancel is taken from the click on, once no other act runs: while the sign-in waits its turn in the setup's
+            // queue, while the profile is checked, and until the Reply CLI's sign-in has ended.
+            () => {
+                const listed = this.#accountOf(named);
+                this.#browserSignIn = listed === null ? null : { account: { type: listed.type, name: listed.name }, stop };
+            },
+        );
     }
 
     /**

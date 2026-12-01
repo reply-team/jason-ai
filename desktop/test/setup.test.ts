@@ -1009,6 +1009,44 @@ test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is 
     assert.equal(await earlySignIn, 'ended');
     assert.deepEqual(runsAfter(early, from, 'reply').filter((run) => run.includes('login')), []);
     assert.deepEqual(earlyLog.lines.filter((line) => line.name === 'reply_sign_in_cancelled' || line.name === 'reply_connected').map((line) => [line.name, line.fields]), [['reply_sign_in_cancelled', { SignedIn: false }]], 'no sign-in is logged as run');
+    // Cancelled while it waits its turn behind another act in the setup's queue, here an install of the Reply CLI asked
+    // first: taken at once, and the sign-in then ends with nothing run on the account and no browser opened. Breaks if the
+    // cancel is refused until the queue frees, and the browser opens afterwards.
+    const queued = replyBench(t, { profiles: { web: {} }, seats: { 'bea@example.test': [5] }, browser: 'bea@example.test' }, { STUB_REPLY_PLUGIN: 'absent' });
+    writeInstallationSettings(queued, {});
+    let holdingVersion = false;
+    let reached: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const queuedLog = memoryLog();
+    const queuedSetup = new Setup({
+        ...setupDeps(queued, queuedLog),
+        programs: {
+            // npm is found, as on a computer that has it; the Reply CLI is current, so the install runs no npm.
+            find: (name) => (name === 'npm' ? join(tmpdir(), 'made-up-npm') : queued.programs.find(name)),
+            run: async (name, args, options) => {
+                if (holdingVersion && name === 'reply' && args.join(' ') === '--version') {
+                    holdingVersion = false;
+                    reached();
+                    await released;
+                }
+                return queued.programs.run(name, args, options);
+            },
+        },
+    });
+    await queuedSetup.status();
+    const ahead = new Promise<void>((resolve) => (reached = resolve));
+    holdingVersion = true;
+    const queuedFrom = queued.record().length;
+    const installing = queuedSetup.installProgram('reply');
+    await ahead;
+    const queuedSignIn = queuedSetup.connectReply({ type: 'reply', name: 'web' }).then(() => 'ended', (error: unknown) => String(error));
+    const queuedCancel = await queuedSetup.cancelSignIn({ type: 'reply', name: 'web' });
+    release();
+    await installing;
+    assert.deepEqual([queuedCancel, await queuedSignIn], [{ done: true }, 'ended']);
+    assert.deepEqual(runsAfter(queued, queuedFrom, 'reply').filter((run) => run.startsWith('--profile web')), [], 'nothing run on the account');
+    assert.deepEqual(queuedLog.lines.filter((line) => line.name === 'reply_sign_in_cancelled' || line.name === 'reply_connected').map((line) => [line.name, line.fields]), [['reply_sign_in_cancelled', { SignedIn: false }]]);
     // Completed by the browser as the cancel came: a sign-in, placed and made the default as any, however its Reply CLI
     // ended. Stored before the stop killed it in its later reads, as 0.25.0 stores a sign-in before it reads the teams for
     // its pin check: ended by the signal, it is a sign-in by what the Reply CLI holds. Breaks if the desktop takes only an
