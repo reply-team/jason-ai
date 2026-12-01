@@ -1674,23 +1674,88 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
-    /// Quick start is within the first screen: it begins within the first sixty lines, and nothing between the centred
-    /// header and it is an image or an HTML block, so a walkthrough is placed after the install and never above it.
+    /// Quick start is within the first screen, and above it the README draws nothing but its text and the shields.io
+    /// badges. It opens with the centred header's <c>&lt;div align="center"&gt;</c> on its first line, and the header's
+    /// other lines, up to its <c>&lt;/div&gt;</c>, hold text, links, <c>&lt;br&gt;</c> and shields.io badges alone: no
+    /// other image, Markdown's or HTML's, no other HTML tag, no fence and no attachment's address; a badge's alt text
+    /// holds no bracket, so no image hides behind one. Quick start begins within the first sixty lines, and between the
+    /// header's <c>&lt;/div&gt;</c> and it the README holds Markdown text alone: no image, Markdown's or HTML's, no HTML
+    /// tag or comment of any kind (a <c>&lt;picture&gt;</c>, <c>&lt;video&gt;</c>, <c>&lt;p&gt;</c> or <c>&lt;a&gt;</c>
+    /// block as much as an <c>&lt;img&gt;</c>), no line holding <c>```</c> or <c>~~~</c> anywhere, so no fenced block in
+    /// a quote or a list either, which GitHub draws as a diagram or a map when it names <c>mermaid</c> or
+    /// <c>geojson</c>, and no address of a file attached through GitHub's editor, a picture or a video. So a picture, a
+    /// GIF or a walkthrough is placed after the install and never above it: an agent once read a video above Quick start
+    /// and missed the install address.
     /// </summary>
     [Fact]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
     public void The_readme_s_quick_start_is_in_its_first_sixty_lines_with_no_image_above_it()
     {
+        static bool Fence(string line) => line.Contains("```", StringComparison.Ordinal) || line.Contains("~~~", StringComparison.Ordinal);
+
         var lines = Page("README.md").Split('\n');
+        Assert.True(lines[0] == "<div align=\"center\">", $"The README's first line is not the centred header's <div align=\"center\">: {lines[0]}");
         var quickStart = Array.IndexOf(lines, "## Quick start");
         Assert.True(quickStart >= 0 && quickStart < 60, $"The README's \"## Quick start\" is at line {quickStart + 1}, not within the first 60.");
 
         var header = Array.IndexOf(lines, "</div>");
         Assert.True(header >= 0 && header < quickStart, "the README has no centred header above Quick start.");
-        var between = lines[(header + 1)..quickStart];
+        for (var index = 1; index < header; index++)
+        {
+            var line = lines[index];
+            var text = ShieldsBadge().Replace(BreakTag().Replace(line, string.Empty), string.Empty);
+            Assert.False(
+                text.Contains("![", StringComparison.Ordinal) || HtmlTag().IsMatch(text) || Fence(line) || line.Contains("/user-attachments/", StringComparison.Ordinal),
+                $"Inside the centred header, line {index + 1} of the README holds more than text, links, <br> and shields.io badges (an image, an HTML tag, a fence or an attachment): {line}");
+        }
+
+        for (var index = header + 1; index < quickStart; index++)
+        {
+            var line = lines[index];
+            Assert.False(
+                line.Contains("![", StringComparison.Ordinal) || HtmlTag().IsMatch(line) || Fence(line) || line.Contains("/user-attachments/", StringComparison.Ordinal),
+                $"Between the centred header and Quick start, line {index + 1} of the README is more than Markdown text (an image, an HTML tag, a fence or an attachment): {line}");
+        }
+    }
+
+    /// <summary>
+    /// Every picture the README draws with a tag names a file the tree holds wherever its address is a path of this
+    /// repository: the <c>src</c> of an <c>&lt;img&gt;</c>, <c>&lt;image&gt;</c>, <c>&lt;source&gt;</c> or
+    /// <c>&lt;video&gt;</c>, each candidate of a <c>srcset</c>, and a <c>poster</c>, read across quoted values that hold a
+    /// <c>&gt;</c>. A path that climbs out of the repository's root fails rather than being looked up beside it. The link
+    /// check reads Markdown's links and pictures and no HTML attribute, so without this a renamed or mistyped picture in
+    /// such a tag, the star picture's say, would ship as a broken picture on a green run.
+    /// </summary>
+    [Fact]
+    public void Every_picture_the_readme_draws_with_a_tag_names_a_file_the_tree_holds()
+    {
+        static IEnumerable<string> Addresses(Match attribute) =>
+            attribute.Groups["name"].Value.Equals("srcset", StringComparison.OrdinalIgnoreCase)
+                ? SrcsetCandidate().Matches(attribute.Groups["address"].Value).Select(candidate => candidate.Groups["address"].Value)
+                : [attribute.Groups["address"].Value];
+
+        var root = Path.GetFullPath(Root());
+        var addresses = PictureTag().Matches(Page("README.md"))
+            .SelectMany(tag => SourceAttribute().Matches(tag.Value))
+            .SelectMany(Addresses)
+            .ToList();
         Assert.True(
-            between.All(line => !line.Contains("![", StringComparison.Ordinal) && !line.Contains("<img", StringComparison.Ordinal) && !line.Contains("<div", StringComparison.Ordinal)),
-            "Between the centred header and Quick start the README has an image or an HTML block.");
+            addresses.Count > 0,
+            "The README draws no picture with a tag, so this row holds nothing: it is here for the star picture's <img>, and a row that reads no address passes whatever the page names.");
+
+        foreach (var address in addresses)
+        {
+            var own = OwnAddress().Match(address);
+            if (!own.Success && (Scheme().IsMatch(address) || address.StartsWith("//", StringComparison.Ordinal) || address.StartsWith('#')))
+            {
+                continue;
+            }
+
+            var path = Uri.UnescapeDataString((own.Success ? own.Groups["path"].Value : address).Split('?', '#')[0].TrimStart('/'));
+            var full = Path.GetFullPath(Path.Combine([root, .. path.Split('/')]));
+            Assert.True(full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal), $"The README draws {address} with a tag, and {path} leads out of the repository.");
+            Assert.True(File.Exists(full), $"The README draws {address} with a tag, and the tree holds no {path}.");
+        }
     }
 
     /// <summary>
@@ -3180,6 +3245,35 @@ public partial class PageClaimsTests
 
     [GeneratedRegex(@"(?m)^#{1,6} ")]
     private static partial Regex NextHeading();
+
+    /// <summary>An HTML tag that opens, closes or comments, on one line: not an autolink such as <c>&lt;https://…&gt;</c>.</summary>
+    [GeneratedRegex(@"<(?:[A-Za-z][A-Za-z0-9-]*(?=[\s/>]|$)|/[A-Za-z]|!--)")]
+    private static partial Regex HtmlTag();
+
+    /// <summary>A shields.io badge whose alt text holds no bracket, so it cannot sit inside another image's alt text.</summary>
+    [GeneratedRegex(@"!\[[^\][]*\]\(https://img\.shields\.io/[^)\s]*\)")]
+    private static partial Regex ShieldsBadge();
+
+    [GeneratedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase)]
+    private static partial Regex BreakTag();
+
+    /// <summary>A tag that draws a picture, read to its end across quoted values that hold a <c>&gt;</c>.</summary>
+    [GeneratedRegex(@"<(?:img|image|source|video)(?=[\s/>])(?:""[^""]*""|'[^']*'|[^'"">])*>", RegexOptions.IgnoreCase)]
+    private static partial Regex PictureTag();
+
+    [GeneratedRegex(@"(?<![\w-])(?<name>srcset|src|poster)\s*=\s*(?:""(?<address>[^""]*)""|'(?<address>[^']*)'|(?<address>[^\s>""']+))", RegexOptions.IgnoreCase)]
+    private static partial Regex SourceAttribute();
+
+    /// <summary>The address of each candidate of a <c>srcset</c>: its first token, which may itself hold a comma.</summary>
+    [GeneratedRegex(@"(?:^|,)\s*(?<address>[^\s,](?:\S*[^\s,])?)")]
+    private static partial Regex SrcsetCandidate();
+
+    /// <summary>An address of this repository's own files, on GitHub or its raw host, after the ref.</summary>
+    [GeneratedRegex(@"^https://(?:github\.com/reply-team/jason-ai/(?:raw|blob)|raw\.githubusercontent\.com/reply-team/jason-ai)/[^/]+/(?<path>[^?#]+)")]
+    private static partial Regex OwnAddress();
+
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.-]*:")]
+    private static partial Regex Scheme();
 
     /// <summary>A pinned install's version: in a release's address, after the option that names it, or in the sentence that says so.</summary>
     [GeneratedRegex(@"releases/download/v(?<version>[0-9]+\.[0-9]+\.[0-9]+)/|(?:--version|-Version) (?<version>[0-9]+\.[0-9]+\.[0-9]+)|These install (?<version>[0-9]+\.[0-9]+\.[0-9]+) with (?<version>[0-9]+\.[0-9]+\.[0-9]+)'s own script")]

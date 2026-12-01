@@ -9,7 +9,7 @@
 Describe your idea. Jason finds the contacts, plans a line for every person, writes, sends, reads the replies<br>
 and keeps going after the chat ends. Nine specialists, and you choose how much they ask you.
 
-[![Release](https://img.shields.io/github/v/release/reply-team/jason-ai)](https://github.com/reply-team/jason-ai/releases/latest)
+[![Release](https://img.shields.io/github/v/release/reply-team/jason-ai?cacheSeconds=86400)](https://github.com/reply-team/jason-ai/releases/latest)
 [![Runs on](https://img.shields.io/badge/runs%20on-Claude%20Code%20%2B%205%20more-D97757)](#quick-start)
 [![Platforms](https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-local--first-2F6FEB)](#quick-start)
 [![License](https://img.shields.io/badge/license-MIT%2C%20runtime%20included-3DA639)](#license)
@@ -63,6 +63,8 @@ start of each version puts `jason` in your terminal and Jason's skills where Cla
 it is found. Everything about installing: [docs/INSTALL.md](docs/INSTALL.md).
 
 <div align="center">
+
+[![An animation of Jason at work, from a goal to replies: research, personalized outreach by email and LinkedIn, handled replies, memory in plain files, your rules and your approval](docs/assets/demo-value.gif)](https://youtu.be/TySK_Iez8Ds)
 
 [![Watch the Jason AI GTM Harness walkthrough on YouTube](https://img.youtube.com/vi/TySK_Iez8Ds/hqdefault.jpg)](https://youtu.be/TySK_Iez8Ds)
 
@@ -161,7 +163,7 @@ contact, and nothing sent.
 
 <div align="center">
 
-![A cursor clicks Star at the top of the reply-team/jason-ai page, and the button turns to Starred](docs/assets/star-us.gif)
+<img src="docs/assets/star-us.gif" width="720" alt="A cursor clicks Star at the top of the reply-team/jason-ai page, and the button turns to Starred">
 
 </div>
 
@@ -615,8 +617,8 @@ Most open-source AI SDR projects are scripts, templates or skill packs. Jason is
 state, specialist roles, approvals and a supported sending provider, all MIT, built and maintained by the team at
 Reply.io.
 
-Next to named projects, open-source and hosted: Sellbird (formerly Harvey), OpenOutreach, AgentSDR, SalesGPT, Franco
-and the closed AI SDRs, each with when it fits better than Jason, in
+Next to named projects, open-source and hosted: Sellbird (formerly Harvey), OpenOutreach, AgentSDR, SalesGPT, Franco,
+AI Sales Team for Claude Code and the closed AI SDRs, each with when it fits better than Jason, in
 [docs/comparison.md](docs/comparison.md).
 
 ---

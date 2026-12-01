@@ -18,7 +18,7 @@ Key facts:
 
 - [README](https://github.com/reply-team/jason-ai/blob/main/README.md): what Jason is, quick start, pricing, FAQ
 - [Install guide](https://github.com/reply-team/jason-ai/blob/main/docs/INSTALL.md): installing, updating and removing Jason
-- [How Jason compares](https://github.com/reply-team/jason-ai/blob/main/docs/comparison.md): next to Sellbird (formerly Harvey), Franco, OpenOutreach, AgentSDR, SalesGPT, closed AI SDRs and sequencers
+- [How Jason compares](https://github.com/reply-team/jason-ai/blob/main/docs/comparison.md): next to Sellbird (formerly Harvey), Franco, OpenOutreach, AgentSDR, SalesGPT, AI Sales Team for Claude Code, closed AI SDRs and sequencers
 - [Philosophy](https://github.com/reply-team/jason-ai/blob/main/docs/philosophy.md): why Jason exists, and who it is not for
 
 ## Using it
@@ -27,6 +27,7 @@ Key facts:
 - [Execution profiles](https://github.com/reply-team/jason-ai/blob/main/docs/execution-profiles.md): which agent host runs the background roles
 - [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md): the business, runtime and role skills
 - [Responsible use](https://github.com/reply-team/jason-ai/blob/main/docs/responsible-use.md): what leaves your machine, and what stays your job
+- [Discussions](https://github.com/reply-team/jason-ai/discussions): questions and ideas, in public; a problem goes to an issue with the file `jason doctor` writes
 
 ## Building on it
 
