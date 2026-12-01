@@ -1,7 +1,7 @@
 // Pure: what the Start card says of its answer. The proposal's labels, the sending lines, the account rows, the draft's
 // status and how messages go are the words Jason Desktop's plan card, accounts card and status card write, taken from
 // the pure modules that keep them apart from markup; only what is left before Go, the line for an agent not yet created
-// or with no provider yet, the Reply account each channel goes through, and the sentence Go puts into the composer are
+// or with no provider yet, the account each channel goes through, and the sentence Go puts into the composer are
 // the card's own. Every fact is Jason's own, as the server read it from the runtime: the provider's program is the
 // connect strip's, under the card.
 import { accountsWord, channelOf, isReady, statusWord } from '../console/accounts-words';
@@ -203,25 +203,27 @@ function profileWords(profile: string): string {
 }
 
 /**
- * A Reply account as the connect strip under the card names it; where the route names no profile, the sends follow the
- * Reply CLI's current profile, which the card never reads, so it names none.
+ * An account under its plugin's own name, as the connect strip under the card names a Reply account; where the route names
+ * no profile, the sends go through whichever of its accounts is current, which the card never reads, so it names none.
  */
-const replyAccountWords = (account: { profile: string | null }): string =>
-    account.profile === null
-        ? 'whichever Reply account the Reply CLI is set to'
-        : `Reply account “${profileWords(account.profile)}”`;
+const accountWords = (plugin: StartPlugin, account: { profile: string | null }): string => {
+    const name = plugin.name !== null && plugin.name !== '' ? plugin.name : plugin.id;
+    return account.profile === null
+        ? `whichever ${name} account is current`
+        : `${name} account “${profileWords(account.profile)}”`;
+};
 
 /** What the channels' messages are, with their verb: "email goes", "LinkedIn messages go", "email and LinkedIn messages go". */
 const goesOf = (channels: string[]): string =>
     `${channels.map(sendWordsOf).join(' and ')} ${channels.length === 1 && channels[0] === 'email' ? 'goes' : 'go'}`;
 
-/** Under Sending, the Reply account each channel's messages go through: the channels of one account on one line. */
+/** Under Sending, the account each channel's messages go through: the channels of one account on one line. */
 export function sendingAccounts(facts: StartFacts): string[] {
     const whose = facts.campaign === null ? 'A new agent’s' : 'This agent’s';
     const byAccount = new Map<string, string[]>();
     for (const each of facts.sending) {
-        if (each.plugin === null || each.replyAccount === null) continue;
-        const words = replyAccountWords(each.replyAccount);
+        if (each.plugin === null || each.account === null) continue;
+        const words = accountWords(each.plugin, each.account);
         byAccount.set(words, [...(byAccount.get(words) ?? []), each.channel]);
     }
     return [...byAccount].map(([words, channels]) => `${whose} ${goesOf(channels)} through ${words}.`);

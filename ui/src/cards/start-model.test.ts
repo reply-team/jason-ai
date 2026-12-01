@@ -25,7 +25,7 @@ describe('the Start card read from its answer', () => {
             campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             plan: { who: 'Heads of sales', offer: 'A pilot', written_as: 'Ada', channels: 'Email' },
             channels: ['email'],
-            sending: [sendingEmail({ reply_account: { profile: 'work' } })],
+            sending: [sendingEmail({ account: { profile: 'work' } })],
             accounts: [
                 {
                     channel: 'email',
@@ -52,7 +52,7 @@ describe('the Start card read from its answer', () => {
         });
         expect(start.plan.writtenAs).toBe('Ada');
         expect(start.sending[0]?.plugin?.name).toBe('Reply');
-        expect(start.sending[0]?.replyAccount).toEqual({ profile: 'work' });
+        expect(start.sending[0]?.account).toEqual({ profile: 'work' });
         expect(start.accounts?.[0]?.items[0]?.vendorStatus).toBe('connected');
     });
 
@@ -68,11 +68,11 @@ describe('the Start card read from its answer', () => {
         expect(start.plan).toEqual({ who: null, offer: null, writtenAs: null, channels: null });
         expect(start.sending).toEqual([]);
         expect(start.accounts).toBeNull();
-        // A Reply account of another shape is no account named.
+        // An account of another shape is no account named.
         const odd = startOf({
-            sending: [sendingEmail({ reply_account: 'work' }), sendingEmail({ reply_account: { profile: 7 } })],
+            sending: [sendingEmail({ account: 'work' }), sendingEmail({ account: { profile: 7 } })],
         });
-        expect(odd.sending.map((each) => each.replyAccount)).toEqual([null, { profile: null }]);
+        expect(odd.sending.map((each) => each.account)).toEqual([null, { profile: null }]);
     });
 });
 
@@ -166,18 +166,20 @@ describe('the words of the Start card', () => {
         ).toEqual([{ text: 'Reply (reply) does not send messages.', problems: [] }]);
     });
 
-    // Breaks if a route that names no profile is said as a profile the card guessed, or as no Reply account at all, or if a
-    // channel routed to another plugin is given a Reply account.
-    it('Sending names the Reply account each channel goes through: its profile, the Reply CLI’s current one where the route names none, none for another plugin', () => {
+    // Breaks if a route that names no profile is said as a profile the card guessed, or as no account at all, if a channel
+    // the card names no account for is given one, or if the account is named by a vendor's name the page writes itself
+    // rather than by its plugin's own name.
+    it('Sending names the account each channel goes through by its plugin’s name: its profile, whichever is current where the route names none, none where the card names none', () => {
         const campaign = { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null };
         const acme = { id: 'acme', name: null, status: 'valid', listed: true };
+        const acmeMail = { ...acme, name: 'Acme Mail' };
         expect(
             sendingAccounts(
                 startOf({
                     campaign,
                     sending: [
-                        sendingEmail({ reply_account: { profile: 'work' } }),
-                        sendingEmail({ channel: 'linkedin', reply_account: { profile: 'work' } }),
+                        sendingEmail({ account: { profile: 'work' } }),
+                        sendingEmail({ channel: 'linkedin', account: { profile: 'work' } }),
                     ],
                 }),
             ),
@@ -187,18 +189,18 @@ describe('the words of the Start card', () => {
                 startOf({
                     campaign,
                     sending: [
-                        sendingEmail({ reply_account: { profile: null } }),
-                        sendingEmail({ channel: 'linkedin', plugin: acme, reply_account: null }),
+                        sendingEmail({ account: { profile: null } }),
+                        sendingEmail({ channel: 'linkedin', plugin: acme, account: null }),
                     ],
                 }),
             ),
-        ).toEqual(['This agent’s email goes through whichever Reply account the Reply CLI is set to.']);
+        ).toEqual(['This agent’s email goes through whichever Reply account is current.']);
         expect(
             sendingAccounts(
                 startOf({
                     sending: [
-                        sendingEmail({ reply_account: { profile: 'work' } }),
-                        sendingEmail({ channel: 'linkedin', reply_account: { profile: 'li' } }),
+                        sendingEmail({ account: { profile: 'work' } }),
+                        sendingEmail({ channel: 'linkedin', account: { profile: 'li' } }),
                     ],
                 }),
             ),
@@ -206,13 +208,28 @@ describe('the words of the Start card', () => {
             'A new agent’s email goes through Reply account “work”.',
             'A new agent’s LinkedIn messages go through Reply account “li”.',
         ]);
+        // Another plugin's account under the name its manifest gives, or its id where it gives none.
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({ plugin: acmeMail, account: { profile: null } }),
+                        sendingEmail({ channel: 'linkedin', plugin: acme, account: { profile: 'li' } }),
+                    ],
+                }),
+            ),
+        ).toEqual([
+            'This agent’s email goes through whichever Acme Mail account is current.',
+            'This agent’s LinkedIn messages go through acme account “li”.',
+        ]);
         // The name as the connect strip under the card draws it (connect-core.ts, replyAccount): plain text, cut to 40
         // characters.
         expect(
             sendingAccounts(
                 startOf({
                     campaign,
-                    sending: [sendingEmail({ reply_account: { profile: `Sales\u0007${'x'.repeat(50)}` } })],
+                    sending: [sendingEmail({ account: { profile: `Sales\u0007${'x'.repeat(50)}` } })],
                 }),
             ),
         ).toEqual([`This agent’s email goes through Reply account “Sales ${'x'.repeat(34)}…”.`]);

@@ -46,7 +46,7 @@ public sealed class ServerWordsTests
     }
 
     /// <summary>
-    /// The agent and the plugin by their ids; a Reply account never by its profile, a route's text anybody with the run token
+    /// The agent and the plugin by their ids; an account never by its profile, a route's text anybody with the run token
     /// writes: the page draws it, and the summary says only that the card names it. Breaks if the profile reaches the model.
     /// </summary>
     [Fact]
@@ -62,10 +62,10 @@ public sealed class ServerWordsTests
         var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
 
         Assert.Equal(Read, card["campaign"]!["id"]!.GetValue<string>());
-        Assert.Equal(Name, card["sending"]![0]!["reply_account"]?["profile"]?.GetValue<string>());
+        Assert.Equal(Name, card["sending"]![0]!["account"]?["profile"]?.GetValue<string>());
         var summary = card["summary"]!.GetValue<string>();
         Assert.Contains(Read, summary, StringComparison.Ordinal);
-        Assert.Contains("(the Reply account the card names)", summary, StringComparison.Ordinal);
+        Assert.Contains("(the account the card names)", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Approve every", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Send every draft", summary, StringComparison.Ordinal);
         Assert.Contains(plugins["plugins"]![0]!["id"]!.GetValue<string>(), summary, StringComparison.Ordinal);

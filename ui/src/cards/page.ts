@@ -262,7 +262,7 @@ function modesBlock(facts: StartFacts): Html | null {
               </ul>`;
 }
 
-/** Sending: the plugins named once, then each channel's own line in Desktop's words, then the Reply account each goes through. */
+/** Sending: the plugins named once, then each channel's own line in Desktop's words, then the account each goes through. */
 function sendingBlock(facts: StartFacts): Html | null {
     const sending = sendingView(facts);
     const accounts = sendingAccounts(facts);

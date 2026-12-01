@@ -10,7 +10,7 @@ namespace Jason.Cli.Cards;
 /// The Start card, <c>show_start</c>: Jason's own facts about whether an agent can start, every one from an operation a
 /// verb has. The plan in the model's words; which plugin each of the plan's channels sends through and whether it can
 /// (<c>route.resolve</c> for a campaign, <c>route.list</c> without one, the plugin's name and state from
-/// <c>plugin.list</c>, whose manifest names it), and for Reply the profile the route's binding names; the accounts
+/// <c>plugin.list</c>, whose manifest names it), and the account the route's binding names; the accounts
 /// <c>sender.list</c> reads for the campaign, a page per channel; and the draft's status. The provider's own program,
 /// whether it is installed or signed in and its pending connections, is never read here and never named: that is the
 /// connect strip's, under the card.
@@ -21,9 +21,6 @@ internal static class StartCard
     private static readonly string[] Channels = ["email", "linkedin"];
 
     private const string Sends = "message.send";
-
-    /// <summary>The Reply package's id: a route to it names a Reply account, the profile its binding names.</summary>
-    private const string ReplyPlugin = "reply";
 
     public static async Task<CardAnswer> BuildAsync(CardReads reads, IReadOnlyDictionary<string, string?> given, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -265,7 +262,7 @@ internal static class StartCard
     /// <summary>The plugin as the card names it: its id, the name its manifest gives, its state and its problems as <c>plugin.list</c> lists them.</summary>
     private static JsonObject Plugin(string id, CardRead plugins)
     {
-        var listed = (plugins.Body?["plugins"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(each => CardFacts.Text(each["id"]) == id);
+        var listed = Listed(id, plugins);
         return new JsonObject
         {
             ["id"] = id,
@@ -277,22 +274,29 @@ internal static class StartCard
         };
     }
 
+    private static JsonObject? Listed(string id, CardRead plugins) =>
+        (plugins.Body?["plugins"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(each => CardFacts.Text(each["id"]) == id);
+
     private static JsonArray Problems(JsonNode? problems) =>
         new((problems as JsonArray ?? []).OfType<JsonObject>()
             .Select(each => (JsonNode)new JsonObject { ["code"] = CardFacts.Text(each["code"]), ["message"] = CardFacts.Text(each["message"]) })
             .ToArray());
 
     private static JsonObject Unrouted(string channel, JsonObject? said) =>
-        new() { ["channel"] = channel, ["plugin"] = null, ["usable"] = null, ["problems"] = new JsonArray(), ["said"] = said, ["reply_account"] = null };
+        new() { ["channel"] = channel, ["plugin"] = null, ["usable"] = null, ["problems"] = new JsonArray(), ["said"] = said, ["account"] = null };
 
     /// <summary>
-    /// The Reply account a route to the Reply package sends as: the profile its binding names, or null for a binding that
-    /// names none, whose sends follow the Reply CLI's current profile, which the card never reads. Null for any other plugin.
+    /// The account a route sends as, whichever plugin it names: the profile its binding names. Where it names none, a null
+    /// profile for a plugin whose binding schema, as <c>plugin.list</c> lists it, takes one, whose sends then go through
+    /// whichever of its accounts is current, which the card never reads; and no account for a plugin whose binding takes
+    /// no profile, or one <c>plugin.list</c> does not list.
     /// </summary>
-    private static JsonObject? ReplyAccount(string pluginId, JsonNode? binding) =>
-        pluginId != ReplyPlugin
-            ? null
-            : new JsonObject { ["profile"] = binding is JsonObject named && CardFacts.Text(named["profile"]) is { Length: > 0 } profile ? profile : null };
+    private static JsonObject? Account(JsonNode? binding, JsonObject? listed) =>
+        binding is JsonObject named && CardFacts.Text(named["profile"]) is { Length: > 0 } profile
+            ? new JsonObject { ["profile"] = profile }
+            : listed?["binding_schema"] is JsonObject schema && schema["properties"] is JsonObject properties && properties.ContainsKey("profile")
+                ? new JsonObject { ["profile"] = null }
+                : null;
 
     /// <summary>
     /// Where a campaign's sends on a channel go, as the claim reads it: the plugin and whether it can send now with each
@@ -312,7 +316,7 @@ internal static class StartCard
             ["usable"] = route["usable"] is JsonValue usable && usable.TryGetValue<bool>(out var can) ? can : null,
             ["problems"] = Problems(route["problems"]),
             ["said"] = null,
-            ["reply_account"] = ReplyAccount(pluginId, route["binding"]),
+            ["account"] = Account(route["binding"], Listed(pluginId, plugins)),
         };
     }
 
@@ -343,7 +347,7 @@ internal static class StartCard
             ["usable"] = plugins.Body is null ? null : CardFacts.Text(plugin["status"]) == "valid" && plugin["sends"]!.GetValue<bool>(),
             ["problems"] = plugin["problems"]!.DeepClone(),
             ["said"] = plugins.Body is null ? Said(plugins) : null,
-            ["reply_account"] = ReplyAccount(pluginId, level!["binding"]),
+            ["account"] = Account(level!["binding"], Listed(pluginId, plugins)),
         };
     }
 
@@ -453,7 +457,7 @@ internal static class StartCard
                     false => problems.Length == 0 ? "cannot send now" : $"cannot send now ({problems})",
                     null => "whose state could not be read",
                 };
-                said.Add($"Sends on {channel} go through {name}{(each["reply_account"] is JsonObject reply ? $" ({ReplyAccountWords(reply)})" : string.Empty)}, which {can}.");
+                said.Add($"Sends on {channel} go through {name}{(each["account"] is JsonObject named ? $" ({AccountWords(named)})" : string.Empty)}, which {can}.");
             }
             else if (each["said"] is JsonObject refused && CardFacts.Text(refused["code"]) != "no_route")
             {
@@ -535,11 +539,11 @@ internal static class StartCard
     }
 
     /// <summary>
-    /// A Reply account as the model is told it: never by its profile, text anybody with the run token writes into a route,
-    /// which the page draws; a binding that names none follows the Reply CLI's current profile.
+    /// An account as the model is told it: never by its profile, text anybody with the run token writes into a route, which
+    /// the page draws.
     /// </summary>
-    private static string ReplyAccountWords(JsonObject reply) =>
-        CardFacts.Text(reply["profile"]) is null ? "whichever Reply account the Reply CLI is set to" : "the Reply account the card names";
+    private static string AccountWords(JsonObject account) =>
+        CardFacts.Text(account["profile"]) is null ? "whichever of its accounts is current" : "the account the card names";
 
     private static string AccountsSentence(JsonObject each)
     {

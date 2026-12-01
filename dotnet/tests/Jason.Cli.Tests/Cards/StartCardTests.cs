@@ -43,19 +43,35 @@ public sealed class StartCardTests
         Assert.Empty(runtime.Bodies("route.resolve"));
         Assert.Single(runtime.Bodies("route.list"));
 
-        // A route to Reply that names no profile: its sends follow the Reply CLI's current profile, which the card never
-        // reads, so it names none. Breaks if such a route is drawn as no Reply account, or as a profile of the card's guess.
-        Assert.NotNull(email["reply_account"]);
-        Assert.Null(email["reply_account"]!["profile"]);
-        Assert.Contains("Sends on email go through reply (whichever Reply account the Reply CLI is set to), which can send now.", summary, StringComparison.Ordinal);
+        // A route that names no profile, to a plugin whose binding takes one: its sends go through whichever of its accounts
+        // is current, which the card never reads, so it names none. Breaks if such a route is drawn as no account, or as a
+        // profile of the card's guess.
+        Assert.NotNull(email["account"]);
+        Assert.Null(email["account"]!["profile"]);
+        Assert.Contains("Sends on email go through reply (whichever of its accounts is current), which can send now.", summary, StringComparison.Ordinal);
 
-        // A channel routed to a plugin other than Reply names no Reply account.
+        // A route that names no profile, to a plugin whose binding takes none, names no account; where plugin.list was not
+        // read, nothing says what the binding takes, so none either. Breaks if every route that names no profile is given an
+        // account line whatever its plugin's binding takes.
         runtime.Answer("route.list", CopyPromptTests.Fixture("route.list", "card-plan-global-channels"));
+        runtime.Answer("plugin.list", PluginsWithOtherTool(takesProfile: false));
         var channels = (await runtime.CallAsync("{}"))["structuredContent"]!;
         Assert.Equal("other-tool", channels["sending"]![1]!["plugin"]!["id"]!.GetValue<string>());
-        Assert.Null(channels["sending"]![1]!["reply_account"]);
-        Assert.NotNull(channels["sending"]![0]!["reply_account"]);
+        Assert.Null(channels["sending"]![1]!["account"]);
+        Assert.NotNull(channels["sending"]![0]!["account"]);
         Assert.Contains("Sends on LinkedIn go through other-tool, which", channels["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        runtime.Answer("plugin.list", (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Not read.\",\"retryable\":true}}"));
+        var unlisted = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.Equal([true, true], unlisted["sending"]!.AsArray().Select(each => each!["account"] is null));
+
+        // The account is the route's, for any plugin, never a vendor's id: a plugin other than reply whose binding takes a
+        // profile is named by the profile its route names, and with none named its line says whichever of its accounts is
+        // current. Breaks if the card tells an account only for one plugin it knows by id.
+        runtime.Answer("plugin.list", PluginsWithOtherTool(takesProfile: true));
+        var other = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.NotNull(other["sending"]![1]!["account"]);
+        Assert.Null(other["sending"]![1]!["account"]!["profile"]);
+        Assert.Contains("Sends on LinkedIn go through other-tool (whichever of its accounts is current), which", other["summary"]!.GetValue<string>(), StringComparison.Ordinal);
 
         // Each channel names the profile of the route that names its plugin: the default's for email, LinkedIn's own route's
         // for LinkedIn, and the model is told neither name. Breaks if every channel takes the default's binding, or if the
@@ -64,17 +80,36 @@ public sealed class StartCardTests
         named["global"]!["default"]!["binding"] = new JsonObject { ["profile"] = "work" };
         named["global"]!["default"]!["binding_identity"] = "sha256:recorded-work";
         var linkedin = named["global"]!["channels"]!["message.send"]!["linkedin"]!;
-        linkedin["plugin_id"] = "reply";
         linkedin["binding"] = new JsonObject { ["profile"] = "li" };
         linkedin["binding_identity"] = "sha256:recorded-li";
         runtime.Answer("route.list", named.ToJsonString());
         var accounts = (await runtime.CallAsync("{}"))["structuredContent"]!;
-        Assert.Equal(["work", "li"], accounts["sending"]!.AsArray().Select(each => each!["reply_account"]?["profile"]?.GetValue<string>()));
+        Assert.Equal(["work", "li"], accounts["sending"]!.AsArray().Select(each => each!["account"]?["profile"]?.GetValue<string>()));
         var told = accounts["summary"]!.GetValue<string>();
-        Assert.Contains("Sends on email go through reply (the Reply account the card names), which can send now.", told, StringComparison.Ordinal);
-        Assert.Contains("Sends on LinkedIn go through reply (the Reply account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.Contains("Sends on email go through reply (the account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.Contains("Sends on LinkedIn go through other-tool (the account the card names), which can send now.", told, StringComparison.Ordinal);
         Assert.DoesNotContain("work", told, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\bli\b", told);
+    }
+
+    /// <summary>
+    /// plugin.list as recorded, with other-tool listed beside the recorded plugin: a copy of its entry under that id and
+    /// name, whose binding schema takes a profile or, with that property removed, takes none.
+    /// </summary>
+    private static string PluginsWithOtherTool(bool takesProfile)
+    {
+        var plugins = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"))!;
+        var other = plugins["plugins"]![0]!.DeepClone();
+        other["id"] = "other-tool";
+        other["name"] = "Other Tool";
+        if (!takesProfile)
+        {
+            other["binding_schema"]!["properties"]!.AsObject().Remove("profile");
+        }
+
+        plugins["plugins"]!.AsArray().Add(other);
+        plugins["snapshot"]!["plugin_count"] = 2;
+        return plugins.ToJsonString();
     }
 
     /// <summary>The provider's name is data from its manifest as plugin.list answers it: a plugin named otherwise is drawn by that name.</summary>
@@ -255,10 +290,11 @@ public sealed class StartCardTests
         Assert.Equal(100, asked["limit"]!.GetValue<int>());
         Assert.Equal(0, asked["offset"]!.GetValue<int>());
 
-        // The recorded route's binding names no profile: the sends follow the Reply CLI's current one, said as that.
-        Assert.NotNull(card["sending"]![0]!["reply_account"]);
-        Assert.Null(card["sending"]![0]!["reply_account"]!["profile"]);
-        Assert.Contains("Sends on email go through reply (whichever Reply account the Reply CLI is set to), which can send now.", summary, StringComparison.Ordinal);
+        // The recorded route's binding names no profile, and the plugin's binding takes one: the sends go through whichever
+        // of its accounts is current, said as that.
+        Assert.NotNull(card["sending"]![0]!["account"]);
+        Assert.Null(card["sending"]![0]!["account"]!["profile"]);
+        Assert.Contains("Sends on email go through reply (whichever of its accounts is current), which can send now.", summary, StringComparison.Ordinal);
     }
 
     /// <summary>A provider account with email alone: the read names no channel, so LinkedIn comes back as not_included and draws its own line, never a failure.</summary>

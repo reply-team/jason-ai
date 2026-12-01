@@ -76,8 +76,9 @@ describe('the Start card', () => {
         expect(page).toContain('Go waits for');
     });
 
-    // Breaks if the page does not say which Reply account each channel sends through, or draws its name unescaped.
-    it('names under Sending the Reply account each channel goes through, escaped', () => {
+    // Breaks if the page does not say which account each channel sends through, names it by a vendor's name of its own
+    // rather than the plugin's, or draws the profile or the plugin's name unescaped.
+    it('names under Sending the account each channel goes through, by its plugin’s own name, escaped', () => {
         const page = view({
             answer: start({
                 channels: ['email', 'linkedin'],
@@ -88,23 +89,24 @@ describe('the Start card', () => {
                         usable: true,
                         problems: [],
                         said: null,
-                        reply_account: { profile: 'work <b>' },
+                        account: { profile: 'work <b>' },
                     },
                     {
                         channel: 'linkedin',
-                        plugin: reply,
+                        plugin: { id: 'acme', name: 'Acme <i>', status: 'valid', listed: true },
                         usable: true,
                         problems: [],
                         said: null,
-                        reply_account: { profile: 'li' },
+                        account: { profile: 'li' },
                     },
                 ],
             }),
         });
         expect(page).toContain('This agent’s email goes through Reply account “work &lt;b&gt;”.');
-        expect(page).toContain('This agent’s LinkedIn messages go through Reply account “li”.');
-        expect(page.indexOf('<div class="card-lab">Sending</div>')).toBeLessThan(page.indexOf('Reply account “li”.'));
+        expect(page).toContain('This agent’s LinkedIn messages go through Acme &lt;i&gt; account “li”.');
+        expect(page.indexOf('<div class="card-lab">Sending</div>')).toBeLessThan(page.indexOf('account “li”.'));
         expect(page).not.toContain('work <b>');
+        expect(page).not.toContain('Acme <i>');
     });
 
     it('hides Go where the host takes no message', () => {

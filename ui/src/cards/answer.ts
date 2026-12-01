@@ -105,10 +105,11 @@ export interface StartSending {
     problems: StartProblem[];
     said: StartSaid | null;
     /**
-     * The Reply account the sends go through, for a route to Reply alone: the profile its binding names, or null where it
-     * names none and the sends follow the Reply CLI's current profile.
+     * The account the sends go through, whichever plugin the route names: the profile its binding names, or null where it
+     * names none and the plugin's binding takes one, so the sends go through whichever of its accounts is current; none
+     * where the card names no account.
      */
-    replyAccount: { profile: string | null } | null;
+    account: { profile: string | null } | null;
 }
 
 /** One account Jason reads for the campaign: Jason's status word (active, inactive, disconnected, other), the provider's own beside it. */
@@ -549,12 +550,12 @@ function sendingOf(value: unknown): StartSending[] {
             usable: flag(read['usable']),
             problems: problemsOf(read['problems']),
             said: saidOf(read['said']),
-            replyAccount: replyAccountOf(read['reply_account']),
+            account: accountOf(read['account']),
         },
     ];
 }
 
-function replyAccountOf(value: unknown): { profile: string | null } | null {
+function accountOf(value: unknown): { profile: string | null } | null {
     const account = bag(value);
     return account === null ? null : { profile: text(account['profile']) };
 }
