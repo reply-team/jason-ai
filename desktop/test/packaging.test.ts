@@ -144,12 +144,17 @@ test('Linux gets an AppImage and a deb for x64 alone, under names with no versio
     assert.equal('artifactName' in built.linux, false);
 });
 
-test('on Linux the program is jason-desktop-app, so the deb’s /usr/bin link never takes the PATH command’s fallback name', () => {
+test('on Linux the program is jason-desktop-app, so the deb’s /usr/bin link never takes the PATH command’s fallback name, and its window names the deb’s menu entry', () => {
     // The deb links /usr/bin/<executable> (app-builder-lib's after-install.tpl); without a name of its own the
     // executable is the package's name lowercased, jason-desktop, which is the name the PATH command falls back to.
     assert.equal(built.linux.executableName, 'jason-desktop-app');
     assert.equal(planCommand('/usr/local/bin/jason', null).name, 'jason-desktop');
     assert.notEqual(built.linux.executableName, planCommand('/usr/local/bin/jason', null).name);
+    // The deb installs the menu entry as <executable>.desktop (linux.syncDesktopName unset), and Electron names the window,
+    // its Wayland app_id, by desktopName, else by a slug of productName: unequal, GNOME docks it under a generic icon.
+    assert.equal('syncDesktopName' in built.linux, false);
+    const { desktopName } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { desktopName?: string };
+    assert.equal(desktopName, `${built.linux.executableName}.desktop`);
 });
 
 test('the AppImage is packed with the static runtime, which needs no libfuse2, and nothing it starts carries --no-sandbox', () => {

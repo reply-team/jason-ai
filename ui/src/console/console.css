@@ -370,7 +370,8 @@
 .jc-console .chat-accounts .acct-head .acct-mark {
     position: relative;
 }
-/* Each hint, words of the page under its mark, shown alike under the pointer and under the keyboard's focus. */
+/* Each hint, words of the page under its mark, shown alike under the pointer and under the keyboard's focus. It wraps
+   within its width, which a mark that is a pill would not let it do. */
 .jc-console .reply-card .acct-head .acct-elsewhere-hint,
 .jc-console .chat-accounts .acct-head .acct-elsewhere-hint,
 .jc-console .reply-card .acct-head .acct-mark-hint,
@@ -390,6 +391,7 @@
     font-size: 12px;
     font-weight: 400;
     line-height: 1.4;
+    white-space: normal;
     overflow-wrap: anywhere;
 }
 .jc-console .reply-card .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
