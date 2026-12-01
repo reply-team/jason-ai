@@ -131,9 +131,28 @@ public sealed class StartCardTests
         // A route that names a plugin which cannot be used now is not the state before set-up. Breaks if the model is told
         // that no provider is connected and sent to wire a plugin and a route, which would write over the route there is.
         Assert.Contains("Before Go: reply is routed but cannot be used now;", summary, StringComparison.Ordinal);
-        Assert.Contains("Next: the route already names reply, which cannot be used now (executable_incompatible): `jason plugin list` says what to fix, and you write no route.", summary, StringComparison.Ordinal);
+        Assert.Contains("Next: the route already names reply, which cannot be used now (executable_incompatible): `jason plugin list` says what to fix, and you write no route over it.", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("no provider is connected", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("wire its plugin", summary, StringComparison.Ordinal);
+
+        // A probe that did not finish at a start holds the plugin back too, under a code of no executable: its state says so.
+        var probed = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "reply-unavailable"))!;
+        probed["plugins"]![0]!["problems"]![0]!["code"] = "probe_timed_out";
+        runtime.Answer("plugin.list", probed.ToJsonString());
+        var timedOut = (await runtime.CallAsync("{\"channels\":\"email\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+        Assert.Contains("Next: the route already names reply, which cannot be used now (probe_timed_out): `jason plugin list` says what to fix, and you write no route over it.", timedOut, StringComparison.Ordinal);
+
+        // A plugin that is valid and does not send messages is not held back by the machine: the route that names it is
+        // what to fix, and with no agent no resolve can be asked. Breaks if the model is sent to `jason plugin list` to
+        // repair a plugin that is fine, or told to write no route where a route is the fix.
+        var plugins = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"))!;
+        plugins["plugins"]![0]!["operations"] = new JsonArray(plugins["plugins"]![0]!["operations"]!.AsArray()
+            .Where(each => each!.GetValue<string>() != "message.send").Select(each => each!.DeepClone()).ToArray());
+        runtime.Answer("plugin.list", plugins.ToJsonString());
+        var silent = (await runtime.CallAsync("{\"channels\":\"email\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+        Assert.Contains("Before Go: the route to reply cannot send now;", silent, StringComparison.Ordinal);
+        Assert.Contains("Next: the route names reply, which cannot send now: `jason route list` shows the route and `jason plugin list` what reply performs.", silent, StringComparison.Ordinal);
+        Assert.DoesNotContain("write no route", silent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,6 +171,40 @@ public sealed class StartCardTests
         Assert.Equal("message.send", resolve["operation"]!.GetValue<string>());
         Assert.Equal("email", resolve["channel"]!.GetValue<string>());
         Assert.Empty(runtime.Bodies("route.list"));
+
+        // For a draft, the next step fits the cause. A hold of the machine: `jason plugin list` names the repair, and no
+        // route is written over the one there is, while LinkedIn, which no route sends, is never told it may not get one.
+        // Any other cause is the route's: its resolve, for this agent and this channel, says what to fix, and no route is
+        // forbidden. Breaks if a cause the route holds is sent to `jason plugin list` or told to write no route, or if a
+        // channel with no route is told it may not get one.
+        var draft = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+        draft["status"] = "draft";
+        runtime.Answer("campaign.get", draft.ToJsonString());
+        foreach (var code in new[] { "plugin_unavailable", "plugin_operation_unsupported", "binding_invalid", "plugin_not_loaded", "contract_incompatible" })
+        {
+            var held = JsonNode.Parse(StartRuntime.Recorded("route.resolve", "archive-pause-unusable").Item2)!;
+            held["problems"]![0]!["code"] = code;
+            runtime.Answer("route.resolve", asked => asked["channel"]!.GetValue<string>() == "email"
+                ? (HttpStatusCode.OK, held.ToJsonString())
+                : StartRuntime.Recorded("route.resolve", "card-plan-no-route-email"));
+
+            var summary = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"Email and LinkedIn\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+
+            Assert.Contains("No plugin is routed to send LinkedIn for this agent yet.", summary, StringComparison.Ordinal);
+            Assert.DoesNotContain("you write no route.", summary, StringComparison.Ordinal);
+            if (code == "plugin_unavailable")
+            {
+                Assert.Contains("Before Go: reply is routed but cannot be used now;", summary, StringComparison.Ordinal);
+                Assert.Contains("Next: the route already names reply, which cannot be used now (plugin_unavailable): `jason plugin list` says what to fix, and you write no route over it.", summary, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("Before Go: the route to reply cannot send now;", summary, StringComparison.Ordinal);
+                Assert.Contains($"Next: the route names reply, which cannot send now ({code}): `jason route resolve --campaign cmp_1 --operation message.send --channel email` says what to fix.", summary, StringComparison.Ordinal);
+                Assert.DoesNotContain("write no route", summary, StringComparison.Ordinal);
+                Assert.DoesNotContain("jason plugin list", summary, StringComparison.Ordinal);
+            }
+        }
     }
 
     /// <summary>

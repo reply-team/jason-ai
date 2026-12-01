@@ -28,9 +28,12 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   on record, and that every message waits for your yes, with Go. Where a channel's sends go through Reply, the card
   names the Reply account they go out as, the profile the route names ("This agent's email goes through Reply account
   “work”."); a route that names no profile follows whichever profile the Reply CLI is set to, which the card does not
-  read, and it says just that. A route that names a plugin which cannot be used now is said as that ("Reply cannot be
-  used now"), never as no provider connected. The agent is told all of this too, but never a profile's name: anyone who
-  can write a route can write that name, so the card draws it and the agent's summary only says that the card names it.
+  read, and it says just that. A route that names a plugin which cannot be used now is said as that, never as no
+  provider connected: "Reply cannot be used now" where something on this machine holds the plugin back, such as a
+  program it needs that is missing or too old, and "The route to Reply cannot send now" where the route is the cause,
+  such as a plugin that does not send messages or a binding it refuses. The agent is told all of this too, with where to
+  look for the fix, but never a profile's name: anyone who can write a route can write that name, so the card draws it
+  and the agent's summary only says that the card names it.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons that steer the conversation, Open, Review, More, Go and Refresh, never act. Each puts a sentence of fixed

@@ -48,9 +48,21 @@ export interface ReadyFact {
     text: string;
 }
 
-/** A plugin a route names that cannot be used now: never said as no provider, which would send the person to connect one. */
-const unusablePlugin = (facts: StartFacts): StartPlugin | null =>
-    facts.sending.find((each) => each.plugin !== null && each.usable === false)?.plugin ?? null;
+/**
+ * A plugin a route names that cannot be used now: never said as no provider, which would send the person to connect one.
+ * `held` says whether the machine holds it back (the plugin unavailable, or a problem of its environment); any other
+ * cause is the route's.
+ */
+function unusablePlugin(facts: StartFacts): { plugin: StartPlugin; held: boolean } | null {
+    const unusable = facts.sending.find((each) => each.plugin !== null && each.usable === false);
+    if (unusable === undefined || unusable.plugin === null) return null;
+    const held =
+        unusable.plugin.status === 'unavailable' ||
+        unusable.problems.some(
+            ({ code }) => code !== null && (code === 'plugin_unavailable' || code.startsWith('executable_')),
+        );
+    return { plugin: unusable.plugin, held };
+}
 
 /**
  * What is left before Go, as three facts each with a tick or a dash: a provider is connected (named by its manifest),
@@ -63,9 +75,11 @@ export function readyFacts(facts: StartFacts): ReadyFact[] {
     return [
         provider
             ? { done: true, text: `${providerName ?? 'A provider'} is connected` }
-            : unusable !== null
-              ? { done: false, text: `${unusable.name ?? unusable.id} cannot be used now` }
-              : { done: false, text: 'No provider is connected yet' },
+            : unusable === null
+              ? { done: false, text: 'No provider is connected yet' }
+              : unusable.held
+                ? { done: false, text: `${unusable.plugin.name ?? unusable.plugin.id} cannot be used now` }
+                : { done: false, text: `The route to ${unusable.plugin.name ?? unusable.plugin.id} cannot send now` },
         account === true
             ? { done: true, text: 'An account can send' }
             : {
@@ -102,7 +116,7 @@ export function goOf(facts: StartFacts): Go {
     if (!provider && unusable !== null)
         return {
             sentence: null,
-            missing: `Go waits for ${unusable.name ?? unusable.id} to be usable${account === true ? '' : ', and for an account that can send'}.`,
+            missing: `Go waits for ${unusable.held ? `${unusable.plugin.name ?? unusable.plugin.id} to be usable` : 'a route that can send'}${account === true ? '' : ', and for an account that can send'}.`,
         };
     const wanting = [provider ? null : 'a connected provider', account === true ? null : 'an account that can send'];
     return { sentence: null, missing: `Go waits for ${wanting.filter((each) => each !== null).join(' and ')}.` };

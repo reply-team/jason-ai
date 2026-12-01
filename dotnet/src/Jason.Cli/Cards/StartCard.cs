@@ -416,8 +416,9 @@ internal static class StartCard
             said.Add(string.Join("; ", new[]
             {
                 connected ? $"Before Go: a provider is connected ({provider})"
-                    : unusableId is not null ? $"Before Go: {unusableId} is routed but cannot be used now"
-                    : "Before Go: no provider is connected",
+                    : unusableId is null ? "Before Go: no provider is connected"
+                    : HeldByMachine(unusable!) ? $"Before Go: {unusableId} is routed but cannot be used now"
+                    : $"Before Go: the route to {unusableId} cannot send now",
                 account switch { true => "an account can send", false => "no account can send", null => "the accounts are read once there is a draft agent" },
                 draft ? "the draft is on record." : "no draft is on record yet.",
             }));
@@ -429,7 +430,7 @@ internal static class StartCard
             said.Add(failed is not null && !connected
                 ? $"Next: where sends go could not be read ({failed}); call show_start again, and `jason status` checks the installation."
                 : !connected && unusableId is not null
-                ? $"Next: the route already names {unusableId}, which cannot be used now{(problems.Count == 0 ? string.Empty : $" ({string.Join(", ", problems)})")}: `jason plugin list` says what to fix, and you write no route."
+                ? UnusableNext(campaign, unusable!, unusableId, problems.Count == 0 ? string.Empty : $" ({string.Join(", ", problems)})")
                 : !connected
                 ? "Next: the person signs in to the provider with the buttons under the card (call mcp__jason__connect), then you wire its plugin, the plugin's grant and its route."
                 : !draft
@@ -486,6 +487,28 @@ internal static class StartCard
 
         return string.Join(' ', said);
     }
+
+    /// <summary>
+    /// Whether a routed plugin that cannot be used now is held back by the machine alone, as <c>plugin.list</c> and the claim
+    /// say it: the plugin unavailable, or a problem of its environment. Any other cause is the route's.
+    /// </summary>
+    private static bool HeldByMachine(JsonObject sending) =>
+        CardFacts.Text(sending["plugin"]?["status"]) == "unavailable"
+        || (sending["problems"] as JsonArray ?? []).Any(problem => CardFacts.Text(problem?["code"]) is { } code
+            && (code == "plugin_unavailable" || code.StartsWith("executable_", StringComparison.Ordinal)));
+
+    /// <summary>
+    /// The next step where a route names a plugin that cannot be used now. A hold of the machine is repaired where
+    /// <c>jason plugin list</c> names it, and no route is written over the one there is; any other cause is the route's, which
+    /// the agent's resolve on that channel names, or with no agent the routes and the plugins' operations. A channel no route
+    /// sends is never told it may not get one.
+    /// </summary>
+    private static string UnusableNext(JsonObject? campaign, JsonObject unusable, string pluginId, string codes) =>
+        HeldByMachine(unusable)
+            ? $"Next: the route already names {pluginId}, which cannot be used now{codes}: `jason plugin list` says what to fix, and you write no route over it."
+            : campaign is null
+                ? $"Next: the route names {pluginId}, which cannot send now{codes}: `jason route list` shows the route and `jason plugin list` what {pluginId} performs."
+                : $"Next: the route names {pluginId}, which cannot send now{codes}: `jason route resolve --campaign {CardFacts.Text(campaign["id"]) ?? "<id>"} --operation {Sends} --channel {CardFacts.Text(unusable["channel"])}` says what to fix.";
 
     /// <summary>How messages go, as the send modes in force say: a first message, then one to someone who replied.</summary>
     private static string? ModesSentence(JsonObject? modes)
