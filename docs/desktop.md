@@ -1133,8 +1133,10 @@ a card that does not hold what its kind needs is drawn as one line saying so, an
 - **Agent**: how one agent is doing, its counts now and over the last thirty days.
 - **Waiting for your decision**: how many approvals and questions wait for you, in one agent or in all of them; a read
   that finds nothing waiting is headed **Your decisions** instead.
-- **Accounts**: Reply accounts, each in a box of its own, headed and signed in as its card on the Accounts page, with its
-  mailboxes and LinkedIn accounts as rows under it. Below the accounts, with no caption, the card says the plugin the
+- **Accounts**: Reply accounts, each in a box of its own, headed as its card on the Accounts page: "Reply account" and
+  its name, its marks (Used for campaigns, email, LinkedIn or other work) and its one status, with its sign-in as the
+  Login and Team rows and its mailboxes and LinkedIn accounts as rows under it, and none of that page's acts. Below the
+  accounts, with no caption, the card says the plugin the
   conversation's messages go to only where something is wrong with it: the runtime does not list it, it does not send
   messages, or its state is not valid; and a route that could not be read. The agent names the accounts to show, or
   names none: then the card shows the conversation's own, in an agent's chat the Reply account each channel's messages go
