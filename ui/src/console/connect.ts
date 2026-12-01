@@ -300,7 +300,6 @@ function signInView(view: AccountView): Html | null {
     if (view.authUnread)
         return html`<div class="setrow reply-state">
             <div class="grow">The Reply sign-in could not be read.</div>
-            <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
         </div>`;
     if (!view.signedIn) return null;
     const team = view.team;
@@ -365,18 +364,15 @@ function noteView(view: AccountView, place: Place, real: Html | null): Html | nu
  * The one line for each read the desktop did not wholly make, from its lists of closed words: the teams of the sign-in
  * that could not be read, the channels the CLI says are not in the plan or role, the channels that could not be read,
  * then the listed channels whose links still waiting could not be read. A channel read and empty has none: an error is
- * said, an empty state is not. Only the card's own sentences, never the CLI's.
+ * said, an empty state is not. Only the card's own sentences, never the CLI's; Check again is the card's or the section's.
  */
 const unlisted = (view: AccountView): string[] => [
-    ...(view.signedIn && view.teamsUnread ? ['The teams of this sign-in could not be read. Check again.'] : []),
-    ...(view.signedIn && view.loginUnread ? ['The login of this sign-in could not be read. Check again.'] : []),
+    ...(view.signedIn && view.teamsUnread ? ['The teams of this sign-in could not be read.'] : []),
+    ...(view.signedIn && view.loginUnread ? ['The login of this sign-in could not be read.'] : []),
     ...view.absent.map((channel) => `This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`),
-    ...view.unread.map(
-        (channel) => `${channel === 'linkedin' ? 'LinkedIn accounts' : 'Mailboxes'} could not be read. Check again.`,
-    ),
+    ...view.unread.map((channel) => `${channel === 'linkedin' ? 'LinkedIn accounts' : 'Mailboxes'} could not be read.`),
     ...view.pendingUnread.map(
-        (channel) =>
-            `${channel === 'linkedin' ? 'LinkedIn' : 'Email'} links still waiting could not be read. Check again.`,
+        (channel) => `${channel === 'linkedin' ? 'LinkedIn' : 'Email'} links still waiting could not be read.`,
     ),
 ];
 
@@ -1587,6 +1583,18 @@ function keyPanel(providers: readonly DesktopHost[], busy: Html | null): Html | 
     </div>`;
 }
 
+/**
+ * Check again, as an icon: named Check again, with a hint saying what it reads, shown while the pointer is over it or the
+ * keyboard's focus is on it. It only reads, so no act being asked turns it off.
+ */
+const checkAgain = (hint: string): Html =>
+    html`<button class="btn sm check-again" type="button" aria-label="Check again" ${act('connect.check')}>
+        ${svg('refresh', 14)}<span class="check-again-hint" aria-hidden="true">${hint}</span>
+    </button>`;
+
+/** The Reply accounts' one Check again, at the top of the Reply section and of the one card outside the Accounts page. */
+const checkAccounts = (): Html => checkAgain('Reads the Reply accounts again.');
+
 /** What Reply is, as the head of the Reply section and of the one card drawn outside the Accounts page. */
 const replyHead = (): Html =>
     html`<div class="reply-name"><b>Reply</b> <span class="pillc green">Recommended</span></div>
@@ -1597,7 +1605,8 @@ const replyHead = (): Html =>
 
 /**
  * The Reply CLI's state, only where there is something to say: not found and Install, or what to install where npm is
- * missing too; what came of the update at the start; a version not read and Check again; below the minimum and Update.
+ * missing too; what came of the update at the start; a version not read, with its own Check again; below the minimum and
+ * Update.
  */
 function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
     const below = typeof reply.belowMinimum === 'string' ? reply.belowMinimum : null;
@@ -1623,7 +1632,7 @@ function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
         reply.cli.found && notRead.includes('version')
             ? html`<div class="setrow version-unread">
                   <div class="grow meta">The Reply CLI’s version could not be read.</div>
-                  <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
+                  ${checkAgain('Reads the Reply CLI’s version again.')}
               </div>`
             : reply.cli.found && below !== null
               ? html`<div class="setrow below-minimum">
@@ -1668,7 +1677,6 @@ function accountsLines(state: DesktopSetup): Html | null {
         notRead.includes('profiles')
             ? html`<div class="setrow accounts-unread">
                   <div class="grow">The Reply accounts could not be read.</div>
-                  <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
               </div>`
             : null
     }
@@ -1865,7 +1873,7 @@ function teamChoice(teams: readonly DesktopReplyTeam[], place: Place, asks: Html
 /**
  * An account's body: its sign-in as rows, or who it was last and the notice of a change; the teams to choose from; the acts
  * on the account as a whole and the key for a sign-in; its senders (its mailboxes and LinkedIn accounts) with their acts,
- * what of them could not be read, its Connect a mailbox or LinkedIn and Check again, and the dialog an act on it opened.
+ * what of them could not be read, its Connect a mailbox or LinkedIn, and the dialog an act on it opened.
  */
 function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, place: Place, first: boolean): Html {
     const reply = state.reply;
@@ -1937,7 +1945,6 @@ function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, 
                       <button class="btn sm" type="button" ${asks} ${act('connect.connectSender', place)}>
                           Connect a mailbox or LinkedIn
                       </button>
-                      <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
                   </div>
                   <label class="setrow meta link-copy">
                       <input type="checkbox" data-change="connect.copyLinks" ${copying.value ? html`checked` : null} />
@@ -2029,6 +2036,7 @@ function replyCard(
         <div class="bd">
             <div class="reply-top">
                 <div class="grow">${replyHead()}</div>
+                ${checkAccounts()}
             </div>
             ${notInDemo()}
             ${notes && setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
@@ -2045,7 +2053,10 @@ function replySection(state: DesktopSetup, busy: Html | null): Html {
     const failure = setupError.value;
     return html`<div class="card reply-card reply-section" role="region" aria-label="Reply">
         <div class="bd">
-            <div class="reply-top"><div class="grow">${replyHead()}</div></div>
+            <div class="reply-top">
+                <div class="grow">${replyHead()}</div>
+                ${checkAccounts()}
+            </div>
             ${notInDemo()}
             ${setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${failure ? html`<div class="note am" role="alert">${failure}</div>` : null}

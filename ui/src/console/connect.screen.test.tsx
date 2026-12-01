@@ -297,28 +297,25 @@ describe('the Reply card, a channel it did not list', () => {
     it('says a channel that could not be read in its own fixed sentence, never as an absent one', async () => {
         const card = replyCard((renderConnect(with_([], ['linkedin'])), await openConnect()));
         expect(rows(card)).toEqual([['Email', 'Account em1', 'Connected']]);
-        expect(noted(card)).toEqual(['LinkedIn accounts could not be read. Check again.']);
+        expect(noted(card)).toEqual(['LinkedIn accounts could not be read.']);
         expect(card.textContent).not.toContain('has no LinkedIn');
     });
 
     it('says the unread sentence for email too, and one line for each channel when both ended so', async () => {
         const card = replyCard((renderConnect(with_(['linkedin'], ['email'])), await openConnect()));
-        expect(noted(card)).toEqual([
-            'This Reply account has no LinkedIn.',
-            'Mailboxes could not be read. Check again.',
-        ]);
+        expect(noted(card)).toEqual(['This Reply account has no LinkedIn.', 'Mailboxes could not be read.']);
     });
 
     it('says a listed channel whose links still waiting could not be read in its own line, its mailboxes or LinkedIn accounts staying', async () => {
         const card = replyCard((renderConnect(with_([], ['linkedin'], ['email'])), await openConnect()));
         expect(rows(card)).toEqual([['Email', 'Account em1', 'Connected']]);
         expect(noted(card)).toEqual([
-            'LinkedIn accounts could not be read. Check again.',
-            'Email links still waiting could not be read. Check again.',
+            'LinkedIn accounts could not be read.',
+            'Email links still waiting could not be read.',
         ]);
         cleanup();
         const linkedin = replyCard((renderConnect(with_([], [], ['linkedin'])), await openConnect()));
-        expect(noted(linkedin)).toEqual(['LinkedIn links still waiting could not be read. Check again.']);
+        expect(noted(linkedin)).toEqual(['LinkedIn links still waiting could not be read.']);
         expect(within(linkedin).getByRole('button', { name: 'Check again' })).toBeTruthy();
     });
 
@@ -346,9 +343,21 @@ describe('the Reply card, a channel it did not list', () => {
 describe('the Reply card, reading again', () => {
     afterEach(() => vi.useRealTimers());
 
-    it('has a Check again button that reads the list again', async () => {
+    it('has one Check again, an icon at the top of the card, that reads the list again', async () => {
         const desktop = renderConnect(withSenders([sender('em1', 'email', 'connected')]));
         const card = replyCard(await openConnect());
+        // Named Check again, its hint saying what it reads; none among the card's acts or its rows. Breaks if the card draws
+        // a Check again button of its own again.
+        const again = within(card).getAllByRole('button', { name: 'Check again' });
+        expect(
+            again.map((button) => [
+                button.closest('.reply-top') !== null,
+                button.classList.contains('check-again'),
+                button.querySelector('svg') !== null,
+                words(button.querySelector('.check-again-hint')!),
+            ]),
+        ).toEqual([[true, true, true, 'Reads the Reply accounts again.']]);
+        expect(words(card)).not.toContain('Check again');
         const before = statusReads(desktop);
         fireEvent.click(within(card).getByRole('button', { name: 'Check again' }));
         await waitFor(() => expect(statusReads(desktop)).toBe(before + 1));
@@ -455,7 +464,7 @@ describe('the Reply card, its acts', () => {
         ).toBeTruthy();
         cleanup();
 
-        // A sign-in the desktop could not read is said as that, in the sign-in's place, with Check again in its row:
+        // A sign-in the desktop could not read is said as that, in the sign-in's place, beside the card's Check again:
         // neither "Not signed in" nor "Signed in as". No sign-in and no key field are offered, since either could replace
         // a sign-in the card cannot see; nor any act on an account.
         const signedOut = { ...setupFound.reply, signedIn: false, user: null, accounts: [] };
@@ -464,13 +473,13 @@ describe('the Reply card, its acts', () => {
         const row = unread.querySelector<HTMLElement>('.reply-state')!;
         expect(words(row.querySelector('.grow')!)).toBe('The Reply sign-in could not be read.');
         expect(statusOf(unread)).toBe('Could not be read');
-        expect(within(row).getAllByRole('button').map(words)).toEqual(['Check again']);
+        expect(within(row).queryAllByRole('button')).toEqual([]);
         expect(words(unread)).not.toMatch(/not signed in|signed in as|uses this sign-in|does not use it yet/i);
         expect(within(unread).queryByRole('button', { name: 'Sign in with Reply' })).toBeNull();
         expect(within(unread).queryByPlaceholderText('Or paste a Reply API key')).toBeNull();
         expect(within(unread).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
         const reads = statusReads(desktop);
-        fireEvent.click(within(row).getByRole('button', { name: 'Check again' }));
+        fireEvent.click(within(unread).getByRole('button', { name: 'Check again' }));
         await waitFor(() => expect(statusReads(desktop)).toBe(reads + 1));
         cleanup();
 
@@ -938,7 +947,8 @@ describe('the Reply card, its acts', () => {
         );
         cleanup();
 
-        // A version the desktop could not read: said as that with Check again, in place of the sentence below the
+        // A version the desktop could not read: said as that with the Check again icon in its row, its hint saying it
+        // reads the version again, in place of the sentence below the
         // minimum and its Update, which it still sends for a page of an earlier version; no act is offered.
         const unreadVersion = {
             ...setupFound.reply,
@@ -951,7 +961,15 @@ describe('the Reply card, its acts', () => {
         const unread = () => replyCard(again);
         const row = unread().querySelector<HTMLElement>('.version-unread')!;
         expect(words(row.querySelector('.grow')!)).toBe('The Reply CLI’s version could not be read.');
-        expect(within(row).getAllByRole('button').map(words)).toEqual(['Check again']);
+        expect(
+            within(row)
+                .getAllByRole('button')
+                .map((button) => [
+                    button.getAttribute('aria-label'),
+                    button.classList.contains('check-again'),
+                    words(button.querySelector('.check-again-hint')!),
+                ]),
+        ).toEqual([['Check again', true, 'Reads the Reply CLI’s version again.']]);
         expect(unread().querySelector('.below-minimum')).toBeNull();
         expect(words(unread())).not.toContain('or later');
         expect(within(unread()).queryByRole('button', { name: 'Update' })).toBeNull();

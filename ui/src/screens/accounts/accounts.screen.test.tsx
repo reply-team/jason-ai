@@ -318,8 +318,23 @@ describe('Reply accounts, one card per profile', () => {
         ]);
         expect(words(bea.querySelector('.acct')!)).toContain('Made-up Bea');
         expect(Array.from(bea.querySelectorAll('.acct-none')).map((line) => words(line))).toEqual([
-            'The teams of this sign-in could not be read. Check again.',
+            'The teams of this sign-in could not be read.',
         ]);
+        // One Check again for the Reply accounts: an icon at the top of the Reply section, named Check again, its hint
+        // saying it reads them again; no card has one of its own. Breaks if a Check again comes back among a card's acts,
+        // or a sentence still ends asking for it.
+        const againAt = (where: HTMLElement) =>
+            within(where)
+                .queryAllByRole('button', { name: 'Check again' })
+                .map((button) => [
+                    button.closest('.reply-top') !== null,
+                    button.classList.contains('check-again'),
+                    button.querySelector('svg') !== null,
+                    words(button.querySelector('.check-again-hint')!),
+                ]);
+        expect(againAt(section(page))).toEqual([[true, true, true, 'Reads the Reply accounts again.']]);
+        expect([ada, bea, cardOf(page, 'Reply account routed-only')].flatMap(againAt)).toEqual([]);
+        expect(words(page)).not.toContain('Check again');
         // A profile pointed at another Reply than production: a mark beside its name, which says so and gives the address,
         // as its hint and to a screen reader, and which the keyboard reaches. Its hint is words of the page, shown while the
         // pointer is over the mark and while the keyboard's focus is on it, never a browser's title, which shows only under
@@ -743,7 +758,9 @@ describe('Reply accounts, one card per profile', () => {
         inDesktop(withReplyAccounts(setupFound, [], { notRead: ['profiles'] }));
         let page = await openAccounts('.reply-section');
         expect(words(section(page))).toContain('The Reply accounts could not be read.');
-        expect(within(section(page)).getByRole('button', { name: 'Check again' })).toBeTruthy();
+        // Said beside the section's own Check again, which reads them again: the sentence offers none of its own.
+        expect(within(section(page)).getAllByRole('button', { name: 'Check again' })).toHaveLength(1);
+        expect(section(page).querySelector('.accounts-unread button')).toBeNull();
         expect(page.querySelector('.reply-account')).toBeNull();
         cleanup();
 
@@ -846,8 +863,7 @@ describe('Reply accounts, one card per profile', () => {
             });
             fireEvent.click(within(card(name)).getByRole('button', { name: 'Use key' }));
         };
-        const checkAgain = () =>
-            fireEvent.click(within(card('default')).getAllByRole('button', { name: 'Check again' })[0]!);
+        const checkAgain = () => fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         const refused = (name: string) => {
             const line = within(card(name)).queryByRole('alert');
             return line === null ? null : words(line);
@@ -968,16 +984,12 @@ describe('Reply accounts, one card per profile', () => {
             'setup.status',
             "Error invoking remote method 'jason:setup.status': Error: This window may not ask that.",
         );
-        fireEvent.click(
-            within(cardOf(page, 'Reply account default')).getAllByRole('button', { name: 'Check again' })[0]!,
-        );
+        fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         await waitFor(() =>
             expect(words(within(section(page)).getByRole('alert'))).toBe('This window may not ask that.'),
         );
         reading.refuse.delete('setup.status');
-        fireEvent.click(
-            within(cardOf(page, 'Reply account default')).getAllByRole('button', { name: 'Check again' })[0]!,
-        );
+        fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         await waitFor(() => expect(within(section(page)).queryByRole('alert')).toBeNull());
         expect(words(page)).not.toContain('Error invoking remote method');
     });
@@ -1082,7 +1094,8 @@ describe('Reply accounts, one card per profile', () => {
         // A Close while Sign out is asked: a plain done stays closed, as every act's does, but a done with a warning opens
         // on the card it was asked on once it answers. Breaks if a Close before the answer leaves a sign-out Reply did not
         // confirm unsaid, or if the warning opens on another card, or a plain done opens at all.
-        // While it is asked every card's acts are off, the sign-ins among them, but Check again, which only reads. The
+        // While it is asked every card's acts are off, the sign-ins among them; Check again, which only reads, is the
+        // section's and stays on. The
         // desktop still runs the act after the Close: they stay off as while it was asked, and are on again once it
         // answered. Breaks if an act is offered while asked, if the Close turns them on before the answer, or they stay
         // off after it.
@@ -1098,11 +1111,10 @@ describe('Reply accounts, one card per profile', () => {
             expect(words(asking)).toContain('Signing it out…');
             const actsAsked = acts();
             expect(actsAsked).not.toEqual(actsBefore);
-            expect(actsAsked.filter((each) => !each.endsWith(' (off)'))).toEqual([
-                'Check again',
-                'Check again',
-                'Check again',
-            ]);
+            expect(actsAsked.filter((each) => !each.endsWith(' (off)'))).toEqual([]);
+            expect(
+                (within(section(page)).getByRole('button', { name: 'Check again' }) as HTMLButtonElement).disabled,
+            ).toBe(false);
             fireEvent.click(within(asking).getByRole('button', { name: 'Close' }));
             expect(within(card('outbound')).queryByRole('dialog')).toBeNull();
             expect(acts()).toEqual(actsAsked);
@@ -1131,7 +1143,7 @@ describe('Reply accounts, one card per profile', () => {
                 each.name === 'outbound' ? { ...each, signedIn: false, user: null } : each,
             ),
         );
-        fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Check again' }));
+        fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         await waitFor(() => within(card('outbound')).getByRole('button', { name: 'Use key' }));
         const readsBefore = reads();
         fireEvent.click(within(card('spare')).getByRole('button', { name: 'Sign in with Reply' }));
@@ -1261,7 +1273,7 @@ describe('Reply accounts, one card per profile', () => {
             unnamed: 'Ready',
             outbound: 'Not signed in',
         });
-        expect(words(card('unnamed'))).toContain('The login of this sign-in could not be read. Check again.');
+        expect(words(card('unnamed'))).toContain('The login of this sign-in could not be read.');
         const changed: [string, string][] = [
             [
                 'default',

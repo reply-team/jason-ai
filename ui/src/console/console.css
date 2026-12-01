@@ -238,6 +238,38 @@
 .jc-console .reply-card .reply-top > .btn {
     flex: none;
 }
+/* Check again, an icon whose hint says what it reads, shown alike under the pointer and under the keyboard's focus. */
+.jc-console .reply-card .check-again {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+.jc-console .reply-card .check-again-hint {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: 260px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--panel);
+    font-family: var(--f);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: normal;
+}
+.jc-console .reply-card .check-again:hover .check-again-hint,
+.jc-console .reply-card .check-again:focus-visible .check-again-hint {
+    display: block;
+}
 .jc-console .reply-card .reply-name {
     display: flex;
     flex-wrap: wrap;
