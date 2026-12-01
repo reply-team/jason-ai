@@ -784,7 +784,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   channel takes; every route of other work as one **Used for other work**, but on the default's card, which carries
   that work already. Each mark's hint, under the pointer and under the keyboard's focus, says it in a sentence ("Agents
   with no route of their own use this Reply account for LinkedIn."), the hint of Used for other work naming that work in
-  words ("… use this Reply account for finding people and running campaigns."); no operation's name shows on a card. Where the routes could not be read,
+  words ("… use this Reply account for finding people and running campaigns."); no operation's name shows on a card.
+  Where the routes could not be read,
   the cards stay, none is marked and none offers Make default, and the Reply section says so ("Which Reply account is
   the default could not be read."). Jason Desktop makes a default only where Jason has none, and never replaces one: a
   campaign with no route of its own
@@ -847,8 +848,9 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   The acts that run the Reply CLI are offered only from the Reply CLI that has them. Below that version the Reply
   section says to update the Reply CLI and offers **Update**, where npm is there to update it with; a Reply CLI whose
   version could not be read is said as that ("The Reply CLI's version could not be read.") with its own icon, named
-  **Check the Reply CLI's version again**, never as one below it. In both cases no Reply account is drawn, nor where the Reply CLI is not found, since only
-  the Reply CLI can read one. An update, and an install, has the runtime read its plugins again, so the Reply plugin
+  **Check the Reply CLI's version again**, never as one below it. In both cases no Reply account is drawn, nor where the
+  Reply CLI is not found, since only the Reply CLI can read one. An update, and an install, has the runtime read its
+  plugins again, so the Reply plugin
   takes the new
   CLI at once; that reload, like any reload of plugins, also takes up what was edited by hand since the last one:
   routes, grants and packages.
