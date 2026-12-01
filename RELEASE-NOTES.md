@@ -49,7 +49,8 @@ is published as a pre-release for a look before 0.52.1.
   route names a team of its own: that one keeps sending in its route's team. Where a sign-in changes whom an account
   sends as, another login or a team it can no longer work in, the card says what the account was and what it is now, and
   offers Keep it and Sign out. After Keep it on another login in several teams, the card asks which one; until you
-  choose, campaigns still send in the team its profile is pinned to where that login is in it, and the card names it.
+  choose, campaigns whose route names no team of its own still send in the team its profile is pinned to where that
+  login is in it, and the card names it.
 - **The default.** Where Jason has no global default, the first account signed in on a card becomes it. Make default is
   offered for an account signed in elsewhere before a default was made, while nothing is the default. Jason Desktop sets
   a default once and never moves it: moving it stays `jason route set --global`'s.
@@ -67,9 +68,10 @@ is published as a pre-release for a look before 0.52.1.
 
 - **The connect strip acts on the Reply account Jason uses:** the profile the global default route names; for a default
   that names no profile, the one the Reply CLI is set to; with no default to Reply, `default`. Every read, the sign-in
-  and each connect name that profile, and the strip's line names the account. Where it cannot learn which account that
-  is, or that account's name is one Jason Desktop would not take for a Reply account, it says so, runs nothing as that
-  profile and offers Check again alone. Its minimum Reply CLI is Jason Desktop's.
+  and each connect name that profile, one whose name begins with a hyphen included, and the strip's line names the
+  account. Where it cannot learn which account that is, it says so and offers Check again alone. A name it cannot show
+  (blank, or holding a control character or a line break) is said as that too: nothing runs for it, and the line points
+  to Jason Desktop's Accounts page. Its minimum Reply CLI is Jason Desktop's.
 - **The Start card names the account each channel sends through** ("This agent’s email goes through Reply account
   “work”."), taken from the route that sends the channel and shown under the plugin's own name. Where the route names no
   profile and the plugin's binding takes one, the messages go through "whichever Reply account is current"; a plugin
@@ -87,8 +89,8 @@ is published as a pre-release for a look before 0.52.1.
   one its login, its team and its organization, never a mailbox, a key or an address. Its facts about an account come
   from Jason (`jason route resolve`, `jason sender list`), never from `reply`.
 - **The chat runs no `reply` command without your Full access.** `reply auth status` and `reply account list` no longer
-  run on their own: outside Full access any `reply` command is refused, with no card to allow it, in a sentence that
-  says where the answer is.
+  run on their own: outside Full access a `reply` command the chat recognizes is refused, with no card to allow it, in a
+  sentence that says where the answer is, and any other spelling of one is asked on a card.
 
 **The Reply CLI**
 
