@@ -118,6 +118,10 @@ public sealed class McpServerTests
 
         Assert.Contains("mcp__jason__decide", tools[2]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Contains("mcp__jason__connect", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        // The model learns that the card names the Reply account each channel sends as, and lists accounts only where they
+        // are that account's: without it, a channel said as not listed reads as a channel with no account.
+        Assert.Contains("the Reply account it sends as", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("listed only where they were read through the same route", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(["campaign_id"], tools[1]!["inputSchema"]!["required"]!.AsArray().Select(each => each!.GetValue<string>()));
     }
 

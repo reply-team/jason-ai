@@ -89,9 +89,9 @@ public sealed class StartFinishTests
     {
         using var runtime = new StartRuntime();
         Draft(runtime);
-        runtime.Answer("route.resolve", body => body["channel"]!.GetValue<string>() == "email"
-            ? (HttpStatusCode.OK, CopyPromptTests.Fixture("route.resolve", "card-plan-email"))
-            : StartRuntime.Recorded("route.resolve", "card-plan-no-route-email"));
+        runtime.Answer("route.resolve", body => body["channel"]?.GetValue<string>() == "linkedin"
+            ? StartRuntime.Recorded("route.resolve", "card-plan-no-route-email")
+            : StartRuntime.Route(body));
         runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(("email", "inactive"), ("linkedin", "active"))));
 
         var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;

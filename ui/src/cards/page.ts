@@ -21,6 +21,7 @@ import {
     planRows,
     readyFacts,
     recordLines,
+    sendingAccounts,
     sendingView,
     showsProposal,
     type SendingLine,
@@ -261,17 +262,19 @@ function modesBlock(facts: StartFacts): Html | null {
               </ul>`;
 }
 
-/** Sending: the plugins named once, then each channel's own line in Desktop's words. */
+/** Sending: the plugins named once, then each channel's own line in Desktop's words, then the Reply account each goes through. */
 function sendingBlock(facts: StartFacts): Html | null {
     const sending = sendingView(facts);
-    if (sending.through.length === 0 && sending.lines.length === 0) return null;
+    const accounts = sendingAccounts(facts);
+    if (sending.through.length === 0 && sending.lines.length === 0 && accounts.length === 0) return null;
     return html`<div class="card-lab">Sending</div>
         ${sending.through.map((line) => html`<div class="card-line">${line}</div>`)}
         ${sending.lines.map(
             (each) =>
                 html`<div class="card-line">${each.text}</div>
                     ${problemsView(each.problems)}`,
-        )}`;
+        )}
+        ${accounts.map((line) => html`<div class="card-line">${line}</div>`)}`;
 }
 
 function start(facts: StartFacts, view: View): Html {

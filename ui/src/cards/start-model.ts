@@ -1,7 +1,8 @@
 // Pure: what the Start card says of its answer. The proposal's labels, the sending lines, the account rows, the draft's
 // status and how messages go are the words Jason Desktop's plan card, accounts card and status card write, taken from
 // the pure modules that keep them apart from markup; only what is left before Go, the line for an agent not yet created
-// or with no provider yet, and the sentence Go puts into the composer are the card's own. Every fact is Jason's own, as
+// or with no provider yet, the Reply account each channel goes through, the line for a channel whose accounts were read
+// through another route, and the sentence Go puts into the composer are the card's own. Every fact is Jason's own, as
 // the server read it from the runtime: the provider's program is the connect strip's, under the card.
 import { accountsWord, channelOf, isReady, statusWord } from '../console/accounts-words';
 import { modesInForce, statusSentence } from '../console/card-model';
@@ -14,7 +15,7 @@ import {
     whoseWords,
 } from '../console/sending-words';
 import { pluginLabel } from '../console/unavailable-model';
-import type { StartFacts, StartPlugin, StartProblem } from './answer';
+import type { StartFacts, StartPlugin, StartProblem, StartSending } from './answer';
 import { isId } from './press';
 
 /** The plan's rows, in Desktop's labels and order; a row only where the model gave words. */
@@ -47,6 +48,14 @@ export interface ReadyFact {
     text: string;
 }
 
+/** Whether a channel a usable plugin sends had its accounts read through another route: none of them is listed. */
+const sentElsewhere = (facts: StartFacts): boolean =>
+    (facts.accounts ?? []).some(
+        (each) =>
+            each.sameAccount === false &&
+            facts.sending.some((sends) => sends.channel === each.channel && sends.usable === true),
+    );
+
 /**
  * What is left before Go, as three facts each with a tick or a dash: a provider is connected (named by its manifest),
  * an account can send, the draft is on record. None for an agent already running.
@@ -62,7 +71,12 @@ export function readyFacts(facts: StartFacts): ReadyFact[] {
             ? { done: true, text: 'An account can send' }
             : {
                   done: false,
-                  text: account === null ? 'Accounts are read once there is a draft agent' : 'No account can send yet',
+                  text:
+                      account === null
+                          ? 'Accounts are read once there is a draft agent'
+                          : sentElsewhere(facts)
+                            ? 'No account listed here can send'
+                            : 'No account can send yet',
               },
         draft ? { done: true, text: 'The draft is on record' } : { done: false, text: 'No draft is on record yet' },
     ];
@@ -161,6 +175,59 @@ export function sendingView(facts: StartFacts): SendingView {
     return { through, lines };
 }
 
+/** A profile's name as a line draws it, as Jason Desktop's Accounts page does: plain text, cut to 40 characters. */
+function profileWords(profile: string): string {
+    const plain = profile
+        .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
+        .replace(/ {2,}/g, ' ')
+        .trim();
+    const characters = [...plain];
+    return characters.length > 40 ? `${characters.slice(0, 40).join('')}…` : plain;
+}
+
+/**
+ * A Reply account as the connect strip under the card names it; where the route names no profile, the sends follow the
+ * Reply CLI's current profile, which the card never reads, so it names none.
+ */
+const replyAccountWords = (account: { profile: string | null }): string =>
+    account.profile === null
+        ? 'whichever Reply account the Reply CLI is set to'
+        : `Reply account “${profileWords(account.profile)}”`;
+
+/** What the channels' messages are, with their verb: "email goes", "LinkedIn messages go", "email and LinkedIn messages go". */
+const goesOf = (channels: string[]): string =>
+    `${channels.map(sendWordsOf).join(' and ')} ${channels.length === 1 && channels[0] === 'email' ? 'goes' : 'go'}`;
+
+/** Under Sending, the Reply account each channel's messages go through: the channels of one account on one line. */
+export function sendingAccounts(facts: StartFacts): string[] {
+    const whose = facts.campaign === null ? 'A new agent’s' : 'This agent’s';
+    const byAccount = new Map<string, string[]>();
+    for (const each of facts.sending) {
+        if (each.plugin === null || each.replyAccount === null) continue;
+        const words = replyAccountWords(each.replyAccount);
+        byAccount.set(words, [...(byAccount.get(words) ?? []), each.channel]);
+    }
+    return [...byAccount].map(([words, channels]) => `${whose} ${goesOf(channels)} through ${words}.`);
+}
+
+/** What a channel's own accounts are called: mailboxes for email, LinkedIn accounts for LinkedIn. */
+const kindOf = (channel: string): string =>
+    channel === 'email' ? 'mailboxes' : channel === 'linkedin' ? 'LinkedIn accounts' : `${channel} accounts`;
+
+/**
+ * The line for a channel whose messages go through another route than the accounts were read through: the account or
+ * plugin they go through, that its own are not listed here, and, for a Reply account, where they are shown.
+ */
+function notListed(channel: string, sends: StartSending | undefined): string {
+    const said = goesOf([channel]);
+    const subject = `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+    if (sends?.replyAccount)
+        return `${subject} through ${replyAccountWords(sends.replyAccount)}, whose ${kindOf(channel)} are not listed here: Jason Desktop’s Accounts page shows them.`;
+    return sends?.plugin
+        ? `${subject} through ${named(sends.plugin)}, whose ${kindOf(channel)} are not listed here.`
+        : `${channelOf(channel)}: its ${kindOf(channel)} are not listed here.`;
+}
+
 /** One account row of the one grid: its channel, its name and address, Jason's status word, and the provider's own. */
 export interface AccountRow {
     channel: string;
@@ -175,7 +242,7 @@ export interface AccountRow {
 /** The accounts as the card draws them: one grid, the lines that stand for a channel, or the one line instead. */
 export interface AccountsView {
     rows: AccountRow[];
-    /** A channel with no account, one the provider account lacks, or one read in part. */
+    /** A channel with no account, one the provider account lacks, one read in part, or one whose messages another account sends. */
     notes: string[];
     /** A real failure of the read, once where both channels failed alike: the runtime's code and its sentence. */
     failures: { code: string | null; message: string }[];
@@ -210,6 +277,15 @@ export function accountsView(facts: StartFacts): AccountsView {
     if (facts.accountsUnread === 'no_provider' || facts.accounts === null) return { ...view, line: noProviderYet };
     for (const each of facts.accounts) {
         const heading = channelOf(each.channel);
+        if (each.sameAccount === false) {
+            view.notes.push(
+                notListed(
+                    each.channel,
+                    facts.sending.find((sends) => sends.channel === each.channel),
+                ),
+            );
+            continue;
+        }
         if (each.said !== null) {
             // A plugin's read carries no words of the plugin's: its class's meaning stands in their place, in the server's words.
             const failure = {

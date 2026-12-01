@@ -10,9 +10,11 @@ namespace Jason.Cli.Cards;
 /// The Start card, <c>show_start</c>: Jason's own facts about whether an agent can start, every one from an operation a
 /// verb has. The plan in the model's words; which plugin each of the plan's channels sends through and whether it can
 /// (<c>route.resolve</c> for a campaign, <c>route.list</c> without one, the plugin's name and state from
-/// <c>plugin.list</c>, whose manifest names it); the accounts <c>sender.list</c> reads for the campaign, a page per
-/// channel; and the draft's status. The provider's own program, whether it is installed or signed in and its pending
-/// connections, is never read here and never named: that is the connect strip's, under the card.
+/// <c>plugin.list</c>, whose manifest names it), and for Reply the profile the route's binding names; the accounts
+/// <c>sender.list</c> reads for the campaign, a page per channel, each channel's only where its sends go through the
+/// plugin and binding <c>sender.list</c>'s own route names; and the draft's status. The provider's own program, whether it
+/// is installed or signed in and its pending connections, is never read here and never named: that is the connect
+/// strip's, under the card.
 /// </summary>
 internal static class StartCard
 {
@@ -20,6 +22,9 @@ internal static class StartCard
     private static readonly string[] Channels = ["email", "linkedin"];
 
     private const string Sends = "message.send";
+
+    /// <summary>The Reply package's id: a route to it names a Reply account, the profile its binding names.</summary>
+    private const string ReplyPlugin = "reply";
 
     public static async Task<CardAnswer> BuildAsync(CardReads reads, IReadOnlyDictionary<string, string?> given, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -99,11 +104,19 @@ internal static class StartCard
             }
             else
             {
-                var (pages, failed) = await SendersAsync(reads, campaignId, cancellationToken).ConfigureAwait(false);
+                // Whose accounts sender.list reads: its own route, resolved as the read is routed, with no channel. A list
+                // whose route cannot be read is not read either, since nothing could say whose accounts it holds.
+                var listing = await reads.ReadAsync(
+                    Operations.RouteResolve,
+                    RequestBody.Empty().Set("campaign_id", campaignId).Set("operation", Operations.SenderList),
+                    cancellationToken).ConfigureAwait(false);
+                var from = RouteOf(listing);
+                var (pages, failed) = from is null ? ([], null) : await SendersAsync(reads, campaignId, cancellationToken).ConfigureAwait(false);
+                var said = from is null ? Said(listing) ?? Said(CardRead.Failed) : failed is null ? null : Said(failed, Operations.SenderList);
                 accounts = [];
-                foreach (var channel in channels)
+                for (var at = 0; at < channels.Count; at++)
                 {
-                    accounts.Add(AccountsOf(channel, pages, failed));
+                    accounts.Add(AccountsOf(channels[at], pages, said, SameRoute(from, RouteOf(await resolved[at].ConfigureAwait(false)))));
                 }
             }
         }
@@ -127,8 +140,9 @@ internal static class StartCard
 
     /// <summary>
     /// What is left before Go, as three facts from the reads above: a provider is connected (a usable plugin is routed for
-    /// a channel of the plan, named as its manifest names it); an account can send (an active account on such a channel;
-    /// null with no agent, whose accounts are not read); and the draft is on record.
+    /// a channel of the plan, named as its manifest names it); an account can send (an active account on such a channel,
+    /// read through the same plugin and binding as the channel's sends; null with no agent, whose accounts are not read);
+    /// and the draft is on record.
     /// </summary>
     private static JsonObject Ready(JsonObject? campaign, JsonArray sending, JsonArray? accounts)
     {
@@ -138,6 +152,7 @@ internal static class StartCard
         bool? account = campaign is null
             ? null
             : (accounts ?? []).OfType<JsonObject>().Any(each => routed.Contains(CardFacts.Text(each["channel"]))
+                && Flag(each["same_account"]) == true
                 && (each["items"] as JsonArray ?? []).Any(item => CardFacts.Text(item?["status"]) == "active"));
         return new JsonObject
         {
@@ -279,7 +294,26 @@ internal static class StartCard
             .ToArray());
 
     private static JsonObject Unrouted(string channel, JsonObject? said) =>
-        new() { ["channel"] = channel, ["plugin"] = null, ["usable"] = null, ["problems"] = new JsonArray(), ["said"] = said };
+        new() { ["channel"] = channel, ["plugin"] = null, ["usable"] = null, ["problems"] = new JsonArray(), ["said"] = said, ["reply_account"] = null };
+
+    /// <summary>
+    /// The Reply account a route to the Reply package sends as: the profile its binding names, or null for a binding that
+    /// names none, whose sends follow the Reply CLI's current profile, which the card never reads. Null for any other plugin.
+    /// </summary>
+    private static JsonObject? ReplyAccount(string pluginId, JsonNode? binding) =>
+        pluginId != ReplyPlugin
+            ? null
+            : new JsonObject { ["profile"] = binding is JsonObject named && CardFacts.Text(named["profile"]) is { Length: > 0 } profile ? profile : null };
+
+    /// <summary>A resolved route by what tells two accounts apart, as the runtime tells them: the plugin's id and the binding's identity.</summary>
+    private static (string PluginId, string? Identity)? RouteOf(CardRead resolved) =>
+        resolved.Body is JsonObject route && CardFacts.Text(route["plugin_id"]) is { } pluginId
+            ? (pluginId, CardFacts.Text(route["binding_identity"]))
+            : null;
+
+    /// <summary>Whether a channel's sends go through the route sender.list was read through; null where either is not known.</summary>
+    private static bool? SameRoute((string PluginId, string? Identity)? listed, (string PluginId, string? Identity)? sends) =>
+        listed is null || sends is null ? null : listed == sends;
 
     /// <summary>
     /// Where a campaign's sends on a channel go, as the claim reads it: the plugin and whether it can send now with each
@@ -299,6 +333,7 @@ internal static class StartCard
             ["usable"] = route["usable"] is JsonValue usable && usable.TryGetValue<bool>(out var can) ? can : null,
             ["problems"] = Problems(route["problems"]),
             ["said"] = null,
+            ["reply_account"] = ReplyAccount(pluginId, route["binding"]),
         };
     }
 
@@ -314,10 +349,9 @@ internal static class StartCard
             return Unrouted(channel, Said(routes));
         }
 
-        var pluginId = CardFacts.Text(global["channels"]?[Sends]?[channel]?["plugin_id"])
-            ?? CardFacts.Text(global["operations"]?[Sends]?["plugin_id"])
-            ?? CardFacts.Text(global["default"]?["plugin_id"]);
-        if (pluginId is null)
+        var level = new[] { global["channels"]?[Sends]?[channel], global["operations"]?[Sends], global["default"] }
+            .FirstOrDefault(each => CardFacts.Text(each?["plugin_id"]) is not null);
+        if (CardFacts.Text(level?["plugin_id"]) is not { } pluginId)
         {
             return Unrouted(channel, null);
         }
@@ -330,15 +364,20 @@ internal static class StartCard
             ["usable"] = plugins.Body is null ? null : CardFacts.Text(plugin["status"]) == "valid" && plugin["sends"]!.GetValue<bool>(),
             ["problems"] = plugin["problems"]!.DeepClone(),
             ["said"] = plugins.Body is null ? Said(plugins) : null,
+            ["reply_account"] = ReplyAccount(pluginId, level!["binding"]),
         };
     }
 
-    /// <summary>One channel's accounts as <c>sender.list</c> read them for the campaign, or the failure's code and class as the runtime and the contract give them.</summary>
-    private static JsonObject AccountsOf(string channel, List<JsonObject> pages, CardRead? failed)
+    /// <summary>
+    /// One channel's accounts as <c>sender.list</c> read them for the campaign, or the failure's code and class as the
+    /// runtime and the contract give them. A channel whose sends go through another route than the one the accounts were
+    /// read through lists none of them: they are another account's, so they are neither drawn nor counted as its own.
+    /// </summary>
+    private static JsonObject AccountsOf(string channel, List<JsonObject> pages, JsonObject? said, bool? same)
     {
-        if (failed is not null)
+        if (same == false || said is not null)
         {
-            return new JsonObject { ["channel"] = channel, ["plugin_id"] = null, ["state"] = null, ["items"] = new JsonArray(), ["has_more"] = false, ["said"] = Said(failed, Operations.SenderList) };
+            return new JsonObject { ["channel"] = channel, ["plugin_id"] = null, ["state"] = null, ["items"] = new JsonArray(), ["has_more"] = false, ["said"] = same == false ? null : said, ["same_account"] = same };
         }
 
         var page = pages.LastOrDefault();
@@ -368,6 +407,7 @@ internal static class StartCard
             ["items"] = items,
             ["has_more"] = Flag(page?["has_more"]) == true,
             ["said"] = null,
+            ["same_account"] = same,
         };
     }
 
@@ -392,6 +432,13 @@ internal static class StartCard
         var provider = CardFacts.Text(ready["provider"]?["id"]);
         var account = Flag(ready["account"]);
         var draft = Flag(ready["draft"]) == true;
+        // The channels a usable plugin sends whose accounts were read through another route: none of them is listed.
+        var elsewhere = (accounts ?? []).OfType<JsonObject>()
+            .Where(each => Flag(each["same_account"]) == false)
+            .Select(each => sending.OfType<JsonObject>().FirstOrDefault(sends => CardFacts.Text(sends["channel"]) == CardFacts.Text(each["channel"])))
+            .OfType<JsonObject>()
+            .Where(each => Flag(each["usable"]) == true)
+            .ToList();
         // What is left before Go is said for two states alone, no agent yet and a draft: every other status, paused among
         // them, is told no Go and no next step, since resuming is the person's own word.
         if (campaign is null || CardFacts.Text(campaign["status"]) == "draft")
@@ -399,7 +446,12 @@ internal static class StartCard
             said.Add(string.Join("; ", new[]
             {
                 connected ? $"Before Go: a provider is connected ({provider})" : "Before Go: no provider is connected",
-                account switch { true => "an account can send", false => "no account can send", null => "the accounts are read once there is a draft agent" },
+                account switch
+                {
+                    true => "an account can send",
+                    false => elsewhere.Count > 0 ? "no account listed here can send" : "no account can send",
+                    null => "the accounts are read once there is a draft agent",
+                },
                 draft ? "the draft is on record." : "no draft is on record yet.",
             }));
             var failed = sending.OfType<JsonObject>().Select(each => each["said"]).OfType<JsonObject>()
@@ -410,6 +462,8 @@ internal static class StartCard
                 ? "Next: the person signs in to the provider with the buttons under the card (call mcp__jason__connect), then you wire its plugin, the plugin's grant and its route."
                 : !draft
                     ? "Next: create the draft agent from the proposal, once the person says Go."
+                    : account != true && elsewhere.Count > 0
+                        ? $"Next: the card does not list the accounts this agent's {Sent(elsewhere)} through, so whether one can send is not known here{(elsewhere.Any(each => each["reply_account"] is JsonObject) ? "; the person checks them on Jason Desktop's Accounts page" : string.Empty)}."
                     : account != true
                         ? "Next: the person adds an account with the buttons under the card (call mcp__jason__connect), then call show_start again."
                         : "Next: the person presses Go on the card.");
@@ -428,7 +482,7 @@ internal static class StartCard
                     false => problems.Length == 0 ? "cannot send now" : $"cannot send now ({problems})",
                     null => "whose state could not be read",
                 };
-                said.Add($"Sends on {channel} go through {name}, which {can}.");
+                said.Add($"Sends on {channel} go through {name}{(each["reply_account"] is JsonObject reply ? $" ({ReplyAccountWords(reply)})" : string.Empty)}, which {can}.");
             }
             else if (each["said"] is JsonObject refused && CardFacts.Text(refused["code"]) != "no_route")
             {
@@ -450,7 +504,7 @@ internal static class StartCard
         {
             foreach (var each in accounts.OfType<JsonObject>())
             {
-                said.Add(AccountsSentence(each));
+                said.Add(AccountsSentence(each, sending));
             }
         }
 
@@ -487,9 +541,32 @@ internal static class StartCard
         return $"A first message {Goes(cold)}; a message to someone who replied {Goes(warm)}.";
     }
 
-    private static string AccountsSentence(JsonObject each)
+    /// <summary>
+    /// A Reply account as the model is told it: never by its profile, text anybody with the run token writes into a route,
+    /// which the page draws; a binding that names none follows the Reply CLI's current profile.
+    /// </summary>
+    private static string ReplyAccountWords(JsonObject reply) =>
+        CardFacts.Text(reply["profile"]) is null ? "whichever Reply account the Reply CLI is set to" : "the Reply account the card names";
+
+    /// <summary>What the channels' sends are, with their verb: "email goes", "LinkedIn messages go", "email and LinkedIn messages go".</summary>
+    private static string Sent(IReadOnlyList<JsonObject> sending)
+    {
+        var words = sending.Select(each => CardFacts.Text(each["channel"]) == "linkedin" ? "LinkedIn messages" : "email").ToList();
+        return $"{string.Join(" and ", words)} {(words is ["email"] ? "goes" : "go")}";
+    }
+
+    private static string AccountsSentence(JsonObject each, JsonArray sending)
     {
         var channel = ChannelWord(CardFacts.Text(each["channel"]));
+        if (Flag(each["same_account"]) == false
+            && sending.OfType<JsonObject>().FirstOrDefault(sends => CardFacts.Text(sends["channel"]) == CardFacts.Text(each["channel"])) is { } sends)
+        {
+            var kind = CardFacts.Text(each["channel"]) == "linkedin" ? "LinkedIn accounts" : "mailboxes";
+            return sends["reply_account"] is JsonObject reply
+                ? $"This agent's {Sent([sends])} through {ReplyAccountWords(reply)}, whose {kind} are not listed here, since the card's accounts are read through another route: Jason Desktop's Accounts page shows them."
+                : $"This agent's {Sent([sends])} through {CardFacts.Text(sends["plugin"]?["id"]) ?? "another plugin"}, whose {kind} are not listed here, since the card's accounts are read through another route.";
+        }
+
         if (each["said"] is JsonObject failed)
         {
             var again = CardFacts.Text(failed["class"]) is { } failure

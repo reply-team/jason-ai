@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type StartFacts } from './answer';
-import { accountsView, planRows, recordLines, sendingView } from './start-model';
+import { accountsView, planRows, recordLines, sendingAccounts, sendingView } from './start-model';
 
 const reply = { id: 'reply', name: 'Reply', status: 'valid', listed: true };
 
@@ -25,7 +25,7 @@ describe('the Start card read from its answer', () => {
             campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             plan: { who: 'Heads of sales', offer: 'A pilot', written_as: 'Ada', channels: 'Email' },
             channels: ['email'],
-            sending: [sendingEmail()],
+            sending: [sendingEmail({ reply_account: { profile: 'work' } })],
             accounts: [
                 {
                     channel: 'email',
@@ -42,6 +42,7 @@ describe('the Start card read from its answer', () => {
                     ],
                     has_more: false,
                     said: null,
+                    same_account: true,
                 },
             ],
         });
@@ -52,7 +53,9 @@ describe('the Start card read from its answer', () => {
         });
         expect(start.plan.writtenAs).toBe('Ada');
         expect(start.sending[0]?.plugin?.name).toBe('Reply');
+        expect(start.sending[0]?.replyAccount).toEqual({ profile: 'work' });
         expect(start.accounts?.[0]?.items[0]?.vendorStatus).toBe('connected');
+        expect(start.accounts?.[0]?.sameAccount).toBe(true);
     });
 
     it('reads a field of another type as absent, never as a fact', () => {
@@ -67,6 +70,13 @@ describe('the Start card read from its answer', () => {
         expect(start.plan).toEqual({ who: null, offer: null, writtenAs: null, channels: null });
         expect(start.sending).toEqual([]);
         expect(start.accounts).toBeNull();
+        // A Reply account of another shape is no account named, and a same_account of another type is not known.
+        const odd = startOf({
+            sending: [sendingEmail({ reply_account: 'work' }), sendingEmail({ reply_account: { profile: 7 } })],
+            accounts: [{ channel: 'email', items: [], same_account: 'yes' }],
+        });
+        expect(odd.sending.map((each) => each.replyAccount)).toEqual([null, { profile: null }]);
+        expect(odd.accounts?.[0]?.sameAccount).toBeNull();
     });
 });
 
@@ -152,6 +162,117 @@ describe('the words of the Start card', () => {
                 startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, status: 'unavailable' } })] }),
             ).lines,
         ).toEqual([{ text: 'Reply (reply): its state is unavailable.', problems: [] }]);
+    });
+
+    // Breaks if a route that names no profile is said as a profile the card guessed, or as no Reply account at all, or if a
+    // channel routed to another plugin is given a Reply account.
+    it('Sending names the Reply account each channel goes through: its profile, the Reply CLI’s current one where the route names none, none for another plugin', () => {
+        const campaign = { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null };
+        const acme = { id: 'acme', name: null, status: 'valid', listed: true };
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({ reply_account: { profile: 'work' } }),
+                        sendingEmail({ channel: 'linkedin', reply_account: { profile: 'work' } }),
+                    ],
+                }),
+            ),
+        ).toEqual(['This agent’s email and LinkedIn messages go through Reply account “work”.']);
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({ reply_account: { profile: null } }),
+                        sendingEmail({ channel: 'linkedin', plugin: acme, reply_account: null }),
+                    ],
+                }),
+            ),
+        ).toEqual(['This agent’s email goes through whichever Reply account the Reply CLI is set to.']);
+        expect(
+            sendingAccounts(
+                startOf({
+                    sending: [
+                        sendingEmail({ reply_account: { profile: 'work' } }),
+                        sendingEmail({ channel: 'linkedin', reply_account: { profile: 'li' } }),
+                    ],
+                }),
+            ),
+        ).toEqual([
+            'A new agent’s email goes through Reply account “work”.',
+            'A new agent’s LinkedIn messages go through Reply account “li”.',
+        ]);
+        // The name as Jason Desktop's Accounts page draws it: plain text, cut to 40 characters.
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [sendingEmail({ reply_account: { profile: `Sales\u0007${'x'.repeat(50)}` } })],
+                }),
+            ),
+        ).toEqual([`This agent’s email goes through Reply account “Sales ${'x'.repeat(34)}…”.`]);
+    });
+
+    // Breaks if a channel whose messages another account sends lists the sender list's own accounts as its own, or says it
+    // has none.
+    it('a channel whose messages go through another account than the list was read through lists none, and says where they are shown', () => {
+        const acme = { id: 'acme', name: 'Acme', status: 'valid', listed: true };
+        const linkedin = {
+            channel: 'linkedin',
+            state: 'listed',
+            items: [{ name: 'Ada on LinkedIn', address: null, status: 'active', vendor_status: 'enabled' }],
+            has_more: false,
+            said: null,
+            same_account: false,
+        };
+        const start = startOf({
+            campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
+            sending: [
+                sendingEmail({ reply_account: { profile: 'work' } }),
+                sendingEmail({ channel: 'linkedin', reply_account: { profile: 'li' } }),
+            ],
+            accounts: [
+                {
+                    channel: 'email',
+                    state: 'listed',
+                    items: [{ name: 'Ada', address: 'ada@example.test', status: 'active', vendor_status: null }],
+                    has_more: false,
+                    said: null,
+                    same_account: true,
+                },
+                linkedin,
+            ],
+        });
+        const view = accountsView(start);
+        expect(view.rows.map((row) => row.channel)).toEqual(['Email']);
+        expect(view.notes).toEqual([
+            'LinkedIn messages go through Reply account “li”, whose LinkedIn accounts are not listed here: Jason Desktop’s Accounts page shows them.',
+        ]);
+        expect(
+            accountsView(
+                startOf({
+                    campaign: {
+                        id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01',
+                        name: 'Spring launch',
+                        status: 'draft',
+                        said: null,
+                    },
+                    sending: [
+                        sendingEmail({ reply_account: { profile: null } }),
+                        sendingEmail({ channel: 'linkedin', plugin: acme, reply_account: null }),
+                    ],
+                    accounts: [
+                        { channel: 'email', state: null, items: [], has_more: false, said: null, same_account: false },
+                        linkedin,
+                    ],
+                }),
+            ).notes,
+        ).toEqual([
+            'Email goes through whichever Reply account the Reply CLI is set to, whose mailboxes are not listed here: Jason Desktop’s Accounts page shows them.',
+            'LinkedIn messages go through Acme (acme), whose LinkedIn accounts are not listed here.',
+        ]);
     });
 
     it('says there are more accounts than it lists where the provider holds more, as Desktop counts with a plus', () => {

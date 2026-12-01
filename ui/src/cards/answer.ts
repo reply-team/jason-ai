@@ -102,6 +102,11 @@ export interface StartSending {
     usable: boolean | null;
     problems: StartProblem[];
     said: StartSaid | null;
+    /**
+     * The Reply account the sends go through, for a route to Reply alone: the profile its binding names, or null where it
+     * names none and the sends follow the Reply CLI's current profile.
+     */
+    replyAccount: { profile: string | null } | null;
 }
 
 /** One account Jason reads for the campaign: Jason's status word (active, inactive, disconnected, other), the provider's own beside it. */
@@ -120,6 +125,11 @@ export interface StartChannelAccounts {
     items: StartAccount[];
     hasMore: boolean;
     said: StartSaid | null;
+    /**
+     * Whether the channel's sends go through the route the accounts were read through: false lists none of them, as they
+     * are another account's; null where either route is not known.
+     */
+    sameAccount: boolean | null;
 }
 
 export interface StartFacts {
@@ -541,8 +551,14 @@ function sendingOf(value: unknown): StartSending[] {
             usable: flag(read['usable']),
             problems: problemsOf(read['problems']),
             said: saidOf(read['said']),
+            replyAccount: replyAccountOf(read['reply_account']),
         },
     ];
+}
+
+function replyAccountOf(value: unknown): { profile: string | null } | null {
+    const account = bag(value);
+    return account === null ? null : { profile: text(account['profile']) };
 }
 
 function channelAccountsOf(value: unknown): StartChannelAccounts[] {
@@ -568,6 +584,7 @@ function channelAccountsOf(value: unknown): StartChannelAccounts[] {
             }),
             hasMore: read['has_more'] === true,
             said: saidOf(read['said']),
+            sameAccount: flag(read['same_account']),
         },
     ];
 }
