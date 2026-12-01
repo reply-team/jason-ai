@@ -23,8 +23,8 @@ export type Pending = JasonConnectPending
 /** The provider's program, by the name it is installed under. */
 export const PROGRAM = 'reply'
 
-/** setup-model.ts:402: the oldest Reply CLI the Reply card's acts use. A guard holds the two equal. */
-export const replyMinimumVersion = '0.24.0'
+/** setup-model.ts:405: the oldest Reply CLI the Reply card's acts use. A guard holds the two equal. */
+export const replyMinimumVersion = '0.25.0'
 /** setup.ts:305: how long a browser sign-in may take. */
 export const signInLimitMs = 5 * 60_000
 /** reply-accounts.ts:15: how long one account verb may take. */

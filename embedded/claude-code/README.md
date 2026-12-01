@@ -115,7 +115,7 @@ could not be read, then the buttons:
   session's marks (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`), or where the platform is one the strip cannot open a
   browser on (WSL, or one it does not know). Under its buttons the strip says that a link opens in the browser of the
   computer the session runs on;
-- none at all where the program is missing, is older than 0.24.0 (the minimum Jason Desktop holds, and a guard holds the
+- none at all where the program is missing, is older than 0.25.0 (the minimum Jason Desktop holds, and a guard holds the
   two equal), or is a batch file npm did not write; there the line alone says so, and the model is told how the program
   is installed. A program that cannot be run, or does not answer in time, says so and keeps Check again;
 - Check again alone where which Reply account Jason uses could not be learned, where its sign-in could not be read (a

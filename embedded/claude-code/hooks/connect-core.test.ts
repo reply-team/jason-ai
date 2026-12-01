@@ -10,7 +10,7 @@ import { npmScript, openerArgv } from './connect-launch'
 // The core alone: no engine, every program a function the test holds.
 
 const facts = (over: Partial<Facts> = {}): Facts => ({
-  program: 'current', refused: null, version: '0.24.1', account: 'default', notRead: [], unheld: false, signedIn: true, user: 'robin@example.test',
+  program: 'current', refused: null, version: '0.25.0', account: 'default', notRead: [], unheld: false, signedIn: true, user: 'robin@example.test',
   absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0, ...over,
 })
 
@@ -67,7 +67,7 @@ test('an opener that throws is a link not opened: the list is read again and not
     run: async argv => {
       runs.push(argv.slice(1).join(' '))
       const args = argv.slice(1).join(' ')
-      if (args === '--version') return { exitCode: 0, stdout: '0.24.1', stderr: '' }
+      if (args === '--version') return { exitCode: 0, stdout: '0.25.0', stderr: '' }
       if (args === '--profile default auth status --json') return { exitCode: 0, stdout: '{"authenticated":true,"profile":"default"}', stderr: '' }
       if (args.startsWith('--profile default account connect')) return { exitCode: 0, stdout: '{"channel":"email","link":"https://a.test/l","kind":"connect","link_kind":"connection_link"}', stderr: '' }
       return { exitCode: 0, stdout: '{"items":[]}', stderr: '' }

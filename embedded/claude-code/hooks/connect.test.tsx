@@ -40,7 +40,7 @@ const routes = (fallback: unknown): Answer => ({
 
 /** A profile's sign-in and lists as the Reply CLI answers them, signed in as `username`. */
 const signedInAs = (profile: string, username: string): Replies => ({
-  '--version': { exitCode: 0, stdout: '0.24.1\n' },
+  '--version': { exitCode: 0, stdout: '0.25.0\n' },
   'auth status --json': { exitCode: 0, stdout: json({ authenticated: true, profile, user: { username } }) },
   'account list --channel email --json': { exitCode: 0, stdout: json({ items: [] }) },
   'account list --channel linkedin --json': { exitCode: 0, stdout: json({ items: [] }) },
@@ -49,7 +49,7 @@ const signedInAs = (profile: string, username: string): Replies => ({
 })
 
 const signedIn: Replies = {
-  '--version': { exitCode: 0, stdout: '0.24.1\n' },
+  '--version': { exitCode: 0, stdout: '0.25.0\n' },
   'auth status --json': { exitCode: 0, stdout: json({ authenticated: true, profile: 'default', user: { username: 'robin@example.test' } }) },
   'account list --channel email --json': { exitCode: 0, stdout: json({ items: [{ id: '11', channel: 'email', name: 'Robin Vale', address: 'robin@example.test', reply_status: 'connected' }] }) },
   'account list --channel linkedin --json': { exitCode: 0, stdout: json({ items: [] }) },
@@ -61,7 +61,7 @@ const signedIn: Replies = {
 }
 
 const signedOutAs = (profile: string): Replies => ({
-  '--version': { exitCode: 0, stdout: '0.24.1\n' },
+  '--version': { exitCode: 0, stdout: '0.25.0\n' },
   'auth status --json': { exitCode: 1, stdout: json({ authenticated: false, profile }) },
 })
 
@@ -397,15 +397,15 @@ test('a channel whose links still waiting could not be read says so in Desktop\'
   await ui.unmount()
 })
 
-test('a Reply CLI below Desktop\'s minimum, 0.24.0: one line, no button, nothing read past its version and no account learned', async ($, on) => {
-  const { replyArgs, jasonRuns } = setUp(on, { current: { ...signedIn, '--version': { exitCode: 0, stdout: 'reply-cli 0.23.5' } } })
+test('a Reply CLI below Desktop\'s minimum, 0.25.0: one line, no button, nothing read past its version and no account learned', async ($, on) => {
+  const { replyArgs, jasonRuns } = setUp(on, { current: { ...signedIn, '--version': { exitCode: 0, stdout: 'reply-cli 0.24.1' } } })
   const said = await call($)
-  expect(said).toContain('The Reply CLI 0.23.5 is older than 0.24.0, the oldest Jason uses')
+  expect(said).toContain('The Reply CLI 0.24.1 is older than 0.25.0, the oldest Jason uses')
   expect(said).toContain('npm install -g reply-cli')
   expect(replyArgs()).toEqual(['--version'])
   expect(jasonRuns()).toEqual([])
   const ui = await $.ui.mount(row('desktop'))
-  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.')
+  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.25.0 or later: update the Reply CLI.')
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   await ui.unmount()
 })
@@ -1041,7 +1041,7 @@ test('G28 (M23): a program below the minimum at the press does nothing, though i
   runs.length = 0
   await ui.press({ key: 'connect:add-gmail' })
   expect(runs.filter(run => run.argv.includes('connect'))).toEqual([])
-  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.')
+  expect(await texts(ui)).toContain('Managing Reply accounts here needs the Reply CLI 0.25.0 or later: update the Reply CLI.')
   await ui.unmount()
 })
 
@@ -1096,7 +1096,7 @@ test('G29: at a press a program that cannot be run is said to be that, and the r
   replies.current = {}
   await ui.press({ key: 'connect:sign-in' })
   const shown = await texts(ui)
-  expect(shown).not.toContain('Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.')
+  expect(shown).not.toContain('Managing Reply accounts here needs the Reply CLI 0.25.0 or later: update the Reply CLI.')
   expect(shown).toContain('The Reply CLI could not be run: it is not installed, or it did not answer in time.')
   expect(await keys(ui)).toEqual(['connect:check'])
   await ui.unmount()
