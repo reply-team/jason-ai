@@ -1007,10 +1007,12 @@ describe('the chat’s instructions', () => {
             'with no list when the person asks which account a campaign sends from or which accounts can send',
         );
         expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
-        // The card shows its accounts as the Accounts page draws them, and the runtime's plugin only where something is
-        // wrong with it. Breaks if the AI is told the card always names the plugin, which it does not draw when it sends.
+        // The card shows its accounts as the Accounts page draws them, a channel sent through another plugin named with that
+        // plugin, and the state of the plugin that sends only where something is wrong with it. Breaks if the AI is told the
+        // card always names the plugin, which it does not draw when it sends, or never names one, which it does for a channel
+        // another plugin sends.
         expect(rule).toContain(
-            "Each shows its Reply accounts in the Accounts page's words: each one's name, what it is used for, its status, its login and team, and its mailboxes and LinkedIn accounts; it names the plugin the runtime sends messages through only where something is wrong with it. An accounts card may end a reply in any conversation",
+            "Each shows its Reply accounts in the Accounts page's words: each one's name, what it is used for, its status, its login and team, and its mailboxes and LinkedIn accounts; it names a channel a campaign sends through another plugin, with that plugin, and says the state of the plugin that sends messages only where something is wrong with it. An accounts card may end a reply in any conversation",
         );
         expect(rule).not.toContain('and the plugin the runtime sends messages through,');
         expect(rule).toContain(`at most ${accountsLimit} on a card`);
