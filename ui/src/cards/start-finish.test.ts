@@ -163,19 +163,6 @@ describe('2. what is left before Go', () => {
         expect(drawn).toContain('Reply cannot be used now');
         expect(drawn).not.toContain('No provider is connected');
     });
-
-    // Breaks if "an account can send" is said false of a channel whose sending account the card did not read.
-    it('where a channel’s messages go through another account than the list, no account listed here can send', () => {
-        const elsewhere = startOf({
-            sending: [routed('email'), { ...routed('linkedin'), reply_account: { profile: 'li' } }],
-            ready: { provider: { connected: true, name: 'Reply' }, account: false, draft: true },
-            accounts: [
-                { channel: 'email', state: 'listed', items: [], has_more: false, said: null, same_account: true },
-                { channel: 'linkedin', state: null, items: [], has_more: false, said: null, same_account: false },
-            ],
-        });
-        expect(readyFacts(elsewhere)[1]).toEqual({ done: false, text: 'No account listed here can send' });
-    });
 });
 
 describe('3. Go only where it is true', () => {

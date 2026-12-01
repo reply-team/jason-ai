@@ -125,11 +125,6 @@ export interface StartChannelAccounts {
     items: StartAccount[];
     hasMore: boolean;
     said: StartSaid | null;
-    /**
-     * Whether the channel's sends go through the route the accounts were read through: false lists none of them, as they
-     * are another account's; null where either route is not known.
-     */
-    sameAccount: boolean | null;
 }
 
 export interface StartFacts {
@@ -584,7 +579,6 @@ function channelAccountsOf(value: unknown): StartChannelAccounts[] {
             }),
             hasMore: read['has_more'] === true,
             said: saidOf(read['said']),
-            sameAccount: flag(read['same_account']),
         },
     ];
 }

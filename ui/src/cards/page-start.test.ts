@@ -76,9 +76,8 @@ describe('the Start card', () => {
         expect(page).toContain('Go waits for');
     });
 
-    // Breaks if the page does not say which Reply account each channel sends through, or draws a channel's accounts that
-    // another account than the sending one holds.
-    it('names under Sending the Reply account each channel goes through, escaped, and lists no accounts another account holds', () => {
+    // Breaks if the page does not say which Reply account each channel sends through, or draws its name unescaped.
+    it('names under Sending the Reply account each channel goes through, escaped', () => {
         const page = view({
             answer: start({
                 channels: ['email', 'linkedin'],
@@ -100,35 +99,11 @@ describe('the Start card', () => {
                         reply_account: { profile: 'li' },
                     },
                 ],
-                accounts: [
-                    {
-                        channel: 'email',
-                        state: 'listed',
-                        items: [
-                            { name: 'Ada', address: 'ada@example.test', status: 'active', vendor_status: 'connected' },
-                        ],
-                        has_more: false,
-                        said: null,
-                        same_account: true,
-                    },
-                    {
-                        channel: 'linkedin',
-                        state: 'listed',
-                        items: [{ name: 'Not li’s', address: null, status: 'active', vendor_status: null }],
-                        has_more: false,
-                        said: null,
-                        same_account: false,
-                    },
-                ],
             }),
         });
         expect(page).toContain('This agent’s email goes through Reply account “work &lt;b&gt;”.');
         expect(page).toContain('This agent’s LinkedIn messages go through Reply account “li”.');
         expect(page.indexOf('<div class="card-lab">Sending</div>')).toBeLessThan(page.indexOf('Reply account “li”.'));
-        expect(page).toContain(
-            'LinkedIn messages go through Reply account “li”, whose LinkedIn accounts are not listed here: Jason Desktop’s Accounts page shows them.',
-        );
-        expect(page).not.toContain('Not li’s');
         expect(page).not.toContain('work <b>');
     });
 

@@ -129,7 +129,8 @@ public sealed class StartCardTests
         Assert.False(email["usable"]!.GetValue<bool>());
         Assert.Equal("plugin_operation_unsupported", email["problems"]![0]!["code"]!.GetValue<string>());
         Assert.Equal("Reply", email["plugin"]!["name"]!.GetValue<string>());
-        var resolve = Assert.Single(runtime.Bodies("route.resolve"), body => body["operation"]!.GetValue<string>() == "message.send");
+        var resolve = Assert.Single(runtime.Bodies("route.resolve"));
+        Assert.Equal("message.send", resolve["operation"]!.GetValue<string>());
         Assert.Equal("email", resolve["channel"]!.GetValue<string>());
         Assert.Empty(runtime.Bodies("route.list"));
     }
@@ -174,54 +175,10 @@ public sealed class StartCardTests
         Assert.Equal(100, asked["limit"]!.GetValue<int>());
         Assert.Equal(0, asked["offset"]!.GetValue<int>());
 
-        // Whose accounts these are: sender.list's own route, resolved as the read is routed, with no channel; every channel
-        // here sends through that same route, so each lists its accounts. The recorded binding names no profile.
-        var listing = Assert.Single(runtime.Bodies("route.resolve"), body => body["operation"]!.GetValue<string>() == "sender.list");
-        Assert.Equal(Campaign, listing["campaign_id"]!.GetValue<string>());
-        Assert.False(listing.ContainsKey("channel"));
-        Assert.All(accounts, each => Assert.True(each!["same_account"]!.GetValue<bool>()));
+        // The recorded route's binding names no profile: the sends follow the Reply CLI's current one, said as that.
         Assert.NotNull(card["sending"]![0]!["reply_account"]);
         Assert.Null(card["sending"]![0]!["reply_account"]!["profile"]);
         Assert.Contains("Sends on email go through reply (whichever Reply account the Reply CLI is set to), which can send now.", summary, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// LinkedIn messages go through another Reply account than the one sender.list is routed to, as a channel route for
-    /// LinkedIn on Jason Desktop's Accounts page sends them, while email goes through the default's. The card names each
-    /// channel's account, draws none of the listed account's LinkedIn accounts as LinkedIn's, and counts none of them.
-    /// Breaks if an active LinkedIn account of the default is said to send LinkedIn messages another account sends.
-    /// </summary>
-    [Fact]
-    public async Task A_channel_whose_sends_go_through_another_reply_account_lists_and_counts_none_of_the_listed_accounts()
-    {
-        using var runtime = new StartRuntime();
-        var draft = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
-        draft["status"] = "draft";
-        runtime.Answer("campaign.get", draft.ToJsonString());
-        runtime.Answer("route.resolve", asked => StartRuntime.Route(asked, asked["channel"]?.GetValue<string>() == "linkedin" ? "li" : "work"));
-        runtime.Answer("sender.list", _ => (HttpStatusCode.OK, Page(
-            Account("email", "Ada Example", "ada@example.test", "inactive", "paused"),
-            Account("linkedin", "Ada on LinkedIn", null, "active", "enabled"))));
-
-        var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"))["structuredContent"]!;
-
-        Assert.Equal(["work", "li"], card["sending"]!.AsArray().Select(each => each!["reply_account"]?["profile"]?.GetValue<string>()));
-        var email = card["accounts"]![0]!;
-        Assert.True(email["same_account"]!.GetValue<bool>());
-        Assert.Single(email["items"]!.AsArray());
-        var linkedin = card["accounts"]![1]!;
-        Assert.False(linkedin["same_account"]!.GetValue<bool>());
-        Assert.Empty(linkedin["items"]!.AsArray());
-        Assert.Null(linkedin["state"]);
-        Assert.False(card["ready"]!["account"]!.GetValue<bool>());
-
-        var summary = card["summary"]!.GetValue<string>();
-        Assert.Contains("Sends on LinkedIn go through reply (the Reply account the card names), which can send now.", summary, StringComparison.Ordinal);
-        Assert.Contains("no account listed here can send", summary, StringComparison.Ordinal);
-        Assert.Contains("This agent's LinkedIn messages go through the Reply account the card names, whose LinkedIn accounts are not listed here, since the card's accounts are read through another route: Jason Desktop's Accounts page shows them.", summary, StringComparison.Ordinal);
-        Assert.Contains("Next: the card does not list the accounts this agent's LinkedIn messages go through, so whether one can send is not known here; the person checks them on Jason Desktop's Accounts page.", summary, StringComparison.Ordinal);
-        Assert.DoesNotContain("LinkedIn account, 1 active", summary, StringComparison.Ordinal);
-        Assert.DoesNotContain("adds an account with the buttons", summary, StringComparison.Ordinal);
     }
 
     /// <summary>A provider account with email alone: the read names no channel, so LinkedIn comes back as not_included and draws its own line, never a failure.</summary>
@@ -395,7 +352,7 @@ internal sealed class StartRuntime : IDisposable
         ["campaign.get"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("campaign.get", "card-status")),
         ["plugin.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("plugin.list", "card-accounts-reply")),
         ["route.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("route.list", "card-accounts-reply")),
-        ["route.resolve"] = asked => Route(asked),
+        ["route.resolve"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("route.resolve", "card-plan-email")),
         ["sender.list"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("sender.list", "card-accounts-reply")),
         ["system.info"] = _ => (HttpStatusCode.OK, CopyPromptTests.Fixture("system.info", "without-ui")),
     };
@@ -438,15 +395,14 @@ internal sealed class StartRuntime : IDisposable
     }
 
     /// <summary>
-    /// route.resolve's answer to what was asked: the recorded answer for the channel asked, or for no channel, with the
-    /// operation asked; given a profile, the binding is the Reply package's naming it, with an identity of its own. Only
-    /// values change, so the members are the recording's.
+    /// route.resolve's answer to a message.send read: the recorded answer for the channel asked, or for none; given a
+    /// profile, the binding is the Reply package's naming it, with an identity of its own. Only values change, so the
+    /// members are the recording's.
     /// </summary>
     public static (HttpStatusCode, string) Route(JsonObject asked, string? profile = null)
     {
         var channel = asked["channel"]?.GetValue<string>();
         var answer = JsonNode.Parse(CopyPromptTests.Fixture("route.resolve", channel is null ? "card-plan-message-send" : "card-plan-" + channel))!;
-        answer["operation"] = asked["operation"]!.GetValue<string>();
         if (profile is not null)
         {
             answer["binding"] = new JsonObject { ["profile"] = profile };
