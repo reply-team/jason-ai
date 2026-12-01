@@ -386,8 +386,10 @@ describe('Reply accounts, one card per profile', () => {
         // words: every route of one channel's work, by its channel or, as LinkedIn invitations, by its nature, as one mark
         // of that channel; every route of work with no channel as one mark of other work, but on the default's card,
         // which is used for all of it already. The routes are as the desktop sends them: invitations take no channel, so
-        // their route is an operation's. Breaks if a card marks an operation by its name, marks one channel twice, or
-        // says LinkedIn invitations as other work.
+        // their route is an operation's. A route of messages, replies or the list of mailboxes and LinkedIn accounts that
+        // names no channel is the work of each channel it serves: every channel no route of that operation's own channel
+        // takes. Breaks if a card marks an operation by its name, marks one channel twice, says LinkedIn invitations or a
+        // channel's messages as other work, or claims a channel another Reply account's route of that work takes.
         const marked = withReplyAccounts(setupFound, [
             {
                 ...three.accounts!.accounts[0]!,
@@ -401,7 +403,8 @@ describe('Reply accounts, one card per profile', () => {
                 defaultFor: [
                     { kind: 'operation', operation: 'audience.search' },
                     { kind: 'operation', operation: 'conversation.list' },
-                    { kind: 'channel', operation: 'message.send', channel: 'email' },
+                    // Messages on every channel but LinkedIn, whose own route names routed-only.
+                    { kind: 'operation', operation: 'message.send' },
                     { kind: 'operation', operation: 'audience.preview' },
                     { kind: 'operation', operation: 'contact.find' },
                 ],
@@ -447,8 +450,8 @@ describe('Reply accounts, one card per profile', () => {
                 ],
                 [
                     'img',
-                    `Used for LinkedIn: ${agents} send LinkedIn through this Reply account.`,
-                    `${agents} send LinkedIn through this Reply account.`,
+                    `Used for LinkedIn: ${agents} use this Reply account for LinkedIn.`,
+                    `${agents} use this Reply account for LinkedIn.`,
                     0,
                     false,
                 ],
@@ -456,8 +459,8 @@ describe('Reply accounts, one card per profile', () => {
             [
                 [
                     'img',
-                    `Used for email: ${agents} send email through this Reply account.`,
-                    `${agents} send email through this Reply account.`,
+                    `Used for email: ${agents} use this Reply account for email.`,
+                    `${agents} use this Reply account for email.`,
                     0,
                     false,
                 ],
@@ -472,8 +475,8 @@ describe('Reply accounts, one card per profile', () => {
             [
                 [
                     'img',
-                    `Used for LinkedIn: ${agents} send LinkedIn through this Reply account.`,
-                    `${agents} send LinkedIn through this Reply account.`,
+                    `Used for LinkedIn: ${agents} use this Reply account for LinkedIn.`,
+                    `${agents} use this Reply account for LinkedIn.`,
                     0,
                     false,
                 ],
@@ -490,6 +493,24 @@ describe('Reply accounts, one card per profile', () => {
                 '.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint',
             ]),
         );
+        cleanup();
+        // Where no route of its own channel takes any of them, a route of that work naming no channel marks the account for
+        // every channel: the list of mailboxes and LinkedIn accounts read from one account, here. Breaks if such a route is
+        // other work, or marks one channel alone.
+        inDesktop(
+            withReplyAccounts(setupFound, [
+                three.accounts!.accounts[0]!,
+                { ...three.accounts!.accounts[1]!, defaultFor: [{ kind: 'operation', operation: 'sender.list' }] },
+            ]),
+        );
+        const listing = await openAccounts('.reply-account');
+        expect(cards(listing)).toEqual([
+            'Reply account “default” Used for campaigns Ready',
+            'Reply account “outbound” Used for email Used for LinkedIn Ready',
+        ]);
+        expect(
+            Array.from(cardOf(listing, 'Reply account outbound').querySelectorAll('.acct-mark-hint'), words),
+        ).toEqual([`${agents} use this Reply account for email.`, `${agents} use this Reply account for LinkedIn.`]);
     });
 
     it('says one status per card at the right of its head, one for each state the page knows, and draws the act it waits for as the card’s main act', async () => {

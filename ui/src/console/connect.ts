@@ -1812,7 +1812,10 @@ const manageInReply = (): Html =>
 /** A channel as a mark names it. */
 const channelWords = (channel: string): string => (channel === 'linkedin' ? 'LinkedIn' : cap(channel));
 
-/** The work of Jason's operations as the hint of a mark names it; an operation not here is "other work". */
+/**
+ * The work of Jason's operations as the hint of Used for other work names it; an operation not here is "other work". A
+ * channel's work (`servedBy`) is its channel's mark instead, so it has no words here.
+ */
 const workWords: Readonly<Record<string, string>> = {
     'campaign.get': 'running sequences',
     'campaign.create': 'running sequences',
@@ -1828,13 +1831,10 @@ const workWords: Readonly<Record<string, string>> = {
     'conversation.classify': 'reading replies',
     'conversation.close': 'reading replies',
     'conversation.reopen': 'reading replies',
-    'conversation.reply': 'answering replies',
     'optout.record': 'recording opt-outs',
     'contact.update': 'keeping contacts',
     'contact.delete': 'keeping contacts',
-    'sender.list': 'listing mailboxes and LinkedIn accounts',
     'schedule.list': 'reading sending schedules',
-    'message.send': 'sending messages',
     'message.status': 'sending messages',
     'message.cancel': 'sending messages',
     'audience.preview': 'finding people',
@@ -1851,6 +1851,37 @@ const workWords: Readonly<Record<string, string>> = {
  */
 const channelOfWork: Readonly<Record<string, string>> = { 'social_invitation.send': 'linkedin' };
 
+/**
+ * The operations a route may name a channel of (their document's `route_channel_argument`): a route of theirs that names
+ * none is the work of each channel no route of that operation's own channel takes.
+ */
+const channelRouted: ReadonlySet<string> = new Set(['message.send', 'conversation.reply', 'sender.list']);
+
+/** Every global route to Reply of one operation's own channel, as `<operation> <channel>`, whichever account it names. */
+const channelRoutes = (state: DesktopSetup): ReadonlySet<string> =>
+    new Set(
+        accountsSent(state)
+            ? state.accounts!.accounts.flatMap((account) =>
+                  account.defaultFor.flatMap((mark) =>
+                      mark.kind === 'channel' ? [`${mark.operation} ${mark.channel}`] : [],
+                  ),
+              )
+            : [],
+    );
+
+/**
+ * The channels a route that names the account serves: its own channel; the channel its work belongs to by its nature;
+ * for a route of a channel's work that names none, each channel no route of that operation's own channel takes. Null
+ * for a route of other work.
+ */
+function servedBy(mark: DesktopDefaultFor, taken: ReadonlySet<string>): string[] | null {
+    if (mark.kind === 'channel') return [mark.channel];
+    if (Object.hasOwn(channelOfWork, mark.operation)) return [channelOfWork[mark.operation]!];
+    if (channelRouted.has(mark.operation))
+        return channels.map(([channel]) => channel).filter((channel) => !taken.has(`${mark.operation} ${channel}`));
+    return null;
+}
+
 /** Words in one sentence: "a", "a and b", "a, b and c". */
 const listed = (each: readonly string[]): string =>
     each.length < 2 ? (each[0] ?? '') : `${each.slice(0, -1).join(', ')} and ${each.at(-1)!}`;
@@ -1863,35 +1894,29 @@ interface Mark {
 
 /**
  * The marks of the global routes that name the account, at most one a channel, in plain words: the default route as
- * "Used for campaigns"; every route of one channel's work, by its channel or by its nature (`channelOfWork`), whatever its
+ * "Used for campaigns"; every route of one channel's work, by the channels it serves (`servedBy`), whatever its
  * operations, as one "Used for email" or "Used for LinkedIn", email first; every route of other work as one "Used for
- * other work", whose hint names that work in words, but on the default's card, which carries that work already. No
- * operation's name is shown.
+ * other work", whose hint names that work in words, but on the default's card, which carries that work already. `taken`
+ * holds every route of an operation's own channel (`channelRoutes`). No operation's name is shown.
  */
-function marksOf(view: AccountView): Mark[] {
+function marksOf(view: AccountView, taken: ReadonlySet<string>): Mark[] {
     const agents = 'Agents with no route of their own';
     const marks: Mark[] = view.isDefault
         ? [{ words: 'Used for campaigns', hint: `${agents} send through this Reply account.` }]
         : [];
-    const routed = view.defaultFor.flatMap((mark) =>
-        mark.kind === 'channel'
-            ? [mark.channel]
-            : Object.hasOwn(channelOfWork, mark.operation)
-              ? [channelOfWork[mark.operation]!]
-              : [],
-    );
+    const routed = view.defaultFor.flatMap((mark) => servedBy(mark, taken) ?? []);
     const ordered = [...new Set([...channels.map(([channel]) => channel), ...routed])].filter((channel) =>
         routed.includes(channel),
     );
     for (const channel of ordered)
         marks.push({
             words: `Used for ${channelWords(channel)}`,
-            hint: `${agents} send ${channelWords(channel)} through this Reply account.`,
+            hint: `${agents} use this Reply account for ${channelWords(channel)}.`,
         });
     const work = view.isDefault
         ? []
         : view.defaultFor.flatMap((mark) =>
-              mark.kind === 'operation' && !Object.hasOwn(channelOfWork, mark.operation)
+              servedBy(mark, taken) === null
                   ? [Object.hasOwn(workWords, mark.operation) ? workWords[mark.operation]! : 'other work']
                   : [],
           );
@@ -1945,12 +1970,12 @@ function statusOf(view: AccountView, place: Place): AccountStatus {
  * production, the marks of the global routes that name it, then at its right its one status, in the same place on every
  * card. An earlier desktop's account has no name.
  */
-function accountHead(view: AccountView, place: Place): Html {
+function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html {
     const [words, tone] = statusWords[statusOf(view, place)];
     return html`<div class="acct-head">
         <span class="acct-title"
             >Reply account${view.ref === null ? null : html` “<span class="acct-name">${view.ref.name}</span>”`}</span
-        >${elsewhereMark(view)} ${marksOf(view).map((mark) => html` ${markView(mark)}`)}
+        >${elsewhereMark(view)} ${marksOf(view, channelRoutes(state)).map((mark) => html` ${markView(mark)}`)}
         <span class="pillc ${tone} acct-status">${words}</span>
     </div>`;
 }
@@ -2179,7 +2204,7 @@ function replyCard(
             ${notes && setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${notes && failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
             ${cliLines(state.reply, real)} ${accountsLines(state)}
-            ${view === null ? null : html`${accountHead(view, place)}${accountBody(state, view, busy, place, true)}`}
+            ${view === null ? null : html`${accountHead(state, view, place)}${accountBody(state, view, busy, place, true)}`}
             ${manageInReply()}
         </div>
     </div>`;
@@ -2208,7 +2233,7 @@ function accountCard(state: DesktopSetup, view: AccountView, busy: Html | null, 
     const place = accountPlace(view);
     const label = view.ref === null ? 'Reply account' : `Reply account ${view.ref.name}`;
     return html`<div class="card reply-card reply-account" role="region" aria-label="${label}">
-        <div class="bd">${accountHead(view, place)} ${accountBody(state, view, busy, place, first)}</div>
+        <div class="bd">${accountHead(state, view, place)} ${accountBody(state, view, busy, place, first)}</div>
     </div>`;
 }
 
