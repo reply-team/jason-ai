@@ -13,13 +13,14 @@ import { here } from './state';
 
 // The accounts card the chat's AI asks for. Its one member is the AI's list of the Reply accounts to show, by type and
 // name; everything it shows is read by the shared frame's rule (when it is the conversation's last card that reads, and
-// again on its Refresh), from two readers, each in its own part. Reply's part is the desktop's read of the accounts now
-// (`setup.status()`, the read the Accounts page draws), one section for each account shown, in the Accounts page's words:
-// the accounts named, in their order; with none named, the conversation's own, the accounts its agent's sends go through
-// on each channel as the runtime resolves them, or the default account where it is about no agent. The runtime's part,
-// under "On record now", is the plugin those sends go to (the global routes' where there is no agent) and its state as
-// `plugin.list` answers it. The card follows neither the journal nor the desktop's changes, and acts on nothing: its
-// buttons are Refresh and Open Accounts.
+// again on its Refresh), from two readers, each in its own part, neither under a caption. Reply's part is the desktop's
+// read of the accounts now (`setup.status()`, the read the Accounts page draws), one section for each account shown, in the
+// Accounts page's words: the accounts named, in their order; with none named, the conversation's own, the accounts its
+// agent's sends go through on each channel as the runtime resolves them, or the default account where it is about no
+// agent. The runtime's part, under it, is the plugin those sends go to (the global routes' where there is no agent) and
+// its state as `plugin.list` answers it, said only where something is wrong: a plugin not listed, not said to send or not
+// valid, a route that could not be read or that sends nothing. The card follows neither the journal nor the desktop's
+// changes, and acts on nothing: its buttons are Refresh and Open Accounts.
 
 /** What one reader answered: its value, or what it said when it did not. */
 type Part<T> = { ok: true; value: T } | { ok: false; said: Said };
@@ -262,7 +263,7 @@ const ownRoute = (route: RouteResolution): boolean =>
 /**
  * An agent's sends, by account: one section for each distinct Reply account a channel's route names, in the channels'
  * order, then a line for each channel that goes through another plugin or whose route could not be read. A channel no
- * route sends is said under "On record now" alone: an agent that sends nothing on it is at no fault.
+ * route sends is said in the runtime's part alone: an agent that sends nothing on it is at no fault.
  */
 function agentSections(sending: readonly Sending[], views: readonly AccountView[], plugins: Part<Listed[]>): Html[] {
     const byName = new Map<string, Routed>();
@@ -370,22 +371,21 @@ function replyFacts(card: AccountsCard, read: AccountsRead): Html {
     return html`${first} ${defaultSection(state, views)}`;
 }
 
-/** Reply's part, under its own label above the runtime's facts. */
+/** Reply's part, first, with no caption: the Reply accounts are what the card is for. */
 function outside(card: AccountsCard, read: AccountsRead): Html {
-    return html`<div class="card-facts card-provider">
-        <div class="card-rec">Read from Reply now</div>
-        ${replyFacts(card, read)}
-    </div>`;
+    return html`<div class="card-facts card-provider">${replyFacts(card, read)}</div>`;
 }
 
 /**
- * The plugin a route for messages names, by its manifest's name and its id, and its state as the runtime lists it. It
- * is said to send only where the list names `message.send` among its operations.
+ * The plugin a route for messages names, by its manifest's name and its id, and its state as the runtime lists it, where
+ * something is wrong with it: the runtime does not list it, its operations do not include `message.send`, or its state is
+ * not valid. A plugin that can send says nothing.
  */
-function routed(where: string, pluginId: string, plugins: readonly Listed[]): Html {
+function routed(where: string, pluginId: string, plugins: readonly Listed[]): Html | null {
     const plugin = plugins.find((each) => each.id === pluginId);
     const name = pluginLabel(pluginId, plugin?.name);
     const sends = Array.isArray(plugin?.operations) && plugin.operations.includes('message.send');
+    if (sends && plugin?.status === 'valid') return null;
     const label = sends ? `Plugin that sends messages ${where}` : `Plugin the route for messages names ${where}`;
     return html`<div class="card-fact">
         <span class="meta">${label}</span>
@@ -417,8 +417,9 @@ const pluginsUnread = (plugins: Part<Listed[]>): Html | null =>
               ${saidView(plugins.said)}`;
 
 /**
- * An agent's facts: the plugin each of its channels' sends go to, the channels that share one said once; a channel no
- * route sends; a channel whose route could not be read, with what the runtime said.
+ * An agent's facts, where something is wrong: the plugin each of its channels' sends go to where it cannot send, the
+ * channels that share one said once; a channel no route sends; a channel whose route could not be read, with what the
+ * runtime said.
  */
 function agentFacts(sending: readonly Sending[], plugins: Part<Listed[]>): Html {
     if (!plugins.ok) return html`${pluginsUnread(plugins)}`;
@@ -450,8 +451,9 @@ function agentFacts(sending: readonly Sending[], plugins: Part<Listed[]>): Html 
 }
 
 /**
- * The runtime's facts with no agent: the plugin the global routes name for messages, an operation's own route over the
- * default, and any route of a channel beside it; each read that failed is said.
+ * The runtime's facts with no agent, where something is wrong: the plugin the global routes name for messages, an
+ * operation's own route over the default, and any route of a channel beside it, where it cannot send; no route at all;
+ * each read that failed.
  */
 function routeFacts(read: AccountsRead): Html {
     const { routes, plugins } = read;
@@ -487,5 +489,6 @@ export function accountsCard(chat: Chat, index: number, card: AccountsCard, last
         stub,
         outside: (read) => outside(card, read),
         facts: runtimeFacts,
+        recorded: false,
     });
 }

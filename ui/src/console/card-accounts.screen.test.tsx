@@ -33,9 +33,9 @@ import { forgetWaiting } from './waiting';
 // provider's part as the desktop reads Reply now, one section for each Reply account it shows (the accounts the AI named,
 // or the conversation's own: the ones its agent's sends go through, or the default), each headed and signed in as the
 // Accounts page says it, with its mailboxes and LinkedIn accounts in Reply's own words for their state, and the channels
-// Reply did not list and why; and, under "On record now", the plugin the runtime routes the conversation's sends to and
-// its state as the runtime answers it. It reads once when drawn and again only on its Refresh, never on a journal line or
-// a change the desktop reports; it acts on nothing.
+// Reply did not list and why; and under them, only where it says something wrong, the plugin the runtime routes the
+// conversation's sends to and its state as the runtime answers it. Neither part has a caption. It reads once when drawn
+// and again only on its Refresh, never on a journal line or a change the desktop reports; it acts on nothing.
 
 const setupChat = 'conv_01JDACCOUNTS00000000000000S';
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -176,13 +176,13 @@ const read = (pane: HTMLElement) =>
         return shown;
     });
 const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
-/** Reply's part of a card: the facts read from Reply now, under their own label. */
+/** Reply's part of a card: the facts read from Reply now. */
 const fromReply = (shown: HTMLElement): HTMLElement => {
     const part = shown.querySelector<HTMLElement>('.card-facts.card-provider');
     expect(part).not.toBeNull();
     return part!;
 };
-/** The runtime's part of a card: its facts under "On record now". */
+/** The runtime's part of a card: what is wrong with where its sends go, and the way to the Accounts page. */
 const onRecord = (shown: HTMLElement): HTMLElement => {
     const part = shown.querySelector<HTMLElement>('.card-facts:not(.card-provider)');
     expect(part).not.toBeNull();
@@ -238,7 +238,7 @@ async function openFeed(): Promise<HTMLElement> {
 }
 
 describe('the accounts card', () => {
-    it('in a chat about no campaign shows the default Reply account as the Accounts page heads and signs in its card, its mailboxes and LinkedIn accounts each in Reply’s own word, and the route the runtime holds', async () => {
+    it('in a chat about no campaign shows the default Reply account as the Accounts page heads and signs in its card, its mailboxes and LinkedIn accounts each in Reply’s own word, and nothing of the route the runtime holds while it is well', async () => {
         renderConsole([setUp(turn())], stubDesktop(accountsState));
         const pane = await openChat('Sending');
         const shown = await read(pane);
@@ -288,20 +288,22 @@ describe('the accounts card', () => {
         expect(provider.querySelectorAll('tbody .acct-chan svg')).toHaveLength(9);
         expect(provider.querySelector('tbody tr .acct-name')?.textContent).toBe('Sales inbox');
         expect(provider.querySelector('tbody tr .acct-sub')?.textContent).toBe('sales@example.test');
-        const record = onRecord(shown);
-        expect(words(record)).toContain('Plugin that sends messages by default Reply (reply)');
-        expect(words(record)).toContain('Its state: valid');
-        // Nothing of the provider's stands under the runtime's facts, and nothing of the runtime's under Reply's.
-        expect(words(record)).not.toContain('example.test');
+        // The default route sends through Reply's plugin, listed and valid: nothing is wrong, so the runtime's part has no
+        // line of its own, only the way to the Accounts page; and nothing of the runtime's stands among Reply's facts.
+        expect(words(onRecord(shown))).toBe('Open Accounts');
         expect(words(provider)).not.toContain('Its state');
     });
 
-    it('draws its captions at plain weight: its header and the label of each part', async () => {
+    it('draws its header at plain weight and no caption over its parts: Reply’s accounts come first, with nothing over them, and the runtime’s part after them has none either', async () => {
         renderConsole([setUp(turn())]);
         const pane = await openChat('Sending');
         const shown = await read(pane);
-        const captions = [...shown.querySelectorAll('.card-head, .card-rec')];
-        expect(captions.map((each) => words(each))).toEqual(['Accounts', 'Read from Reply now', 'On record now']);
+        // Breaks if "Read from Reply now" or "On record now" comes back over this card's parts: they meant nothing to a
+        // person reading it. The other data cards keep "On record now".
+        const captions = [...shown.querySelectorAll('.card-head, .card-rec, .card-lab')];
+        expect(captions.map((each) => words(each))).toEqual(['Accounts']);
+        expect(words(shown)).not.toMatch(/Read from Reply now|On record now/i);
+        expect(fromReply(shown).firstElementChild?.classList.contains('card-acct')).toBe(true);
         for (const caption of captions) {
             expect(caption.closest('b, strong')).toBeNull();
             expect(caption.querySelector('b, strong')).toBeNull();
@@ -465,11 +467,11 @@ describe('the accounts card', () => {
         renderConsole([setUp(turn())], stubDesktop(everyState), fake);
         const pane = await openChat('Sending');
         expect(words(onRecord(await read(pane)))).toBe(
-            'On record now No route sends messages: the runtime routes no plugin to send them. Open Accounts',
+            'No route sends messages: the runtime routes no plugin to send them. Open Accounts',
         );
     });
 
-    it('says when the runtime does not list the plugin a route names, and does not say it sends', async () => {
+    it('says the plugin a route names only where it is wrong: one the runtime does not list, not said to send, or one whose state is not valid; and nothing of it once it is well', async () => {
         const fake = new FakeApi().answer('plugin.list', 'plugin.list/none');
         renderConsole([setUp(turn())], stubDesktop(everyState), fake);
         const pane = await openChat('Sending');
@@ -477,6 +479,17 @@ describe('the accounts card', () => {
         expect(record).toContain('reply');
         expect(record).toContain('The runtime does not list this plugin.');
         expect(record).not.toContain('sends messages');
+        // Each answer below is read on Refresh. Breaks if a plugin that cannot send is not said, or if a usable one is.
+        const again = (answer: 'plugin.list/reply-unavailable' | 'plugin.list/card-accounts-reply', says: string) => {
+            fake.answer('plugin.list', answer);
+            fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
+            return waitFor(() => expect(words(onRecord(card(pane)))).toBe(says));
+        };
+        await again(
+            'plugin.list/reply-unavailable',
+            'Plugin that sends messages by default Reply (reply) Its state: unavailable Open Accounts',
+        );
+        await again('plugin.list/card-accounts-reply', 'Open Accounts');
     });
 
     it('does not read again when Plan only marks its words as the plan, or takes the mark off', async () => {
@@ -688,7 +701,8 @@ describe('the accounts card', () => {
         const again = await read(pane);
         expect(words(fromReply(again))).toContain('Reply could not be read: The Reply CLI did not answer.');
         expect(within(again).queryByText('sales@example.test')).toBeNull();
-        expect(words(onRecord(again))).toContain('Plugin that sends messages by default Reply (reply)');
+        // The runtime's routes, read again, are well: its part says nothing wrong, and the reading is over.
+        expect(words(onRecord(again))).toBe('Open Accounts');
     });
 });
 
@@ -803,7 +817,7 @@ describe('which Reply accounts the card shows', () => {
         expect(words(provider)).not.toMatch(bareAccount);
     });
 
-    it('in an agent’s chat with no list shows the Reply accounts its sends go through, one section each, saying which channel it sends; and under On record now the plugin those sends go to', async () => {
+    it('in an agent’s chat with no list shows the Reply accounts its sends go through, one section each, saying which channel it sends; and nothing of the plugin those sends go to while it is well', async () => {
         const fake = new FakeApi()
             .answer(
                 'route.resolve',
@@ -825,10 +839,9 @@ describe('which Reply accounts the card shows', () => {
             'Signed in as owner@example.test in Default Team (Example Org)',
             'Signed in as social@example.test in Social Team',
         ]);
-        // The runtime's part follows the same conversation: the plugin this agent's sends go to, not the global routes.
-        expect(words(onRecord(shown))).toBe(
-            'On record now Plugin that sends messages for this agent Reply (reply) Its state: valid Open Accounts',
-        );
+        // The runtime's part follows the same conversation: the plugin this agent's sends go to, not the global routes,
+        // which is listed and valid, so it says nothing of it.
+        expect(words(onRecord(shown))).toBe('Open Accounts');
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect([asked(fake, 'route.resolve'), asked(fake, 'route.list'), asked(fake, 'plugin.list')]).toEqual([
             2, 0, 1,
@@ -892,7 +905,7 @@ describe('which Reply accounts the card shows', () => {
         expect(notes(provider)).toEqual(['This agent sends email and LinkedIn messages through this Reply account.']);
     });
 
-    it('says a channel an agent sends through another plugin in Reply’s part and in the runtime’s, and one no route sends in the runtime’s alone', async () => {
+    it('says a channel an agent sends through another plugin in Reply’s part, that plugin being well, and one no route sends in the runtime’s alone', async () => {
         const fake = new FakeApi()
             .answer(
                 'route.resolve',
@@ -909,7 +922,7 @@ describe('which Reply accounts the card shows', () => {
         expect(notes(provider)).toEqual(['This agent sends email through another plugin, other-tool.']);
         expect(warned(provider)).toEqual([]);
         expect(words(onRecord(shown))).toBe(
-            'On record now Plugin that sends messages for this agent on Email other-tool Its state: valid No route sends this agent’s messages on LinkedIn: the runtime routes no plugin to send them. Open Accounts',
+            'No route sends this agent’s messages on LinkedIn: the runtime routes no plugin to send them. Open Accounts',
         );
     });
 
