@@ -1914,9 +1914,10 @@ const statusWords: Record<AccountStatus, readonly [string, Tone]> = {
 /**
  * A card's status, from what the page knows of its account. While a sign-in runs on the card it is signing in; a sign-in
  * that could not be read cannot be said; one not signed in is that; a change of its sign-in waits for an answer, but one
- * whose new login could not be read cannot be said, and a sign-in in several teams waits for a pick; a sign-in bound to a team is ready, whatever of its lists could not be read, and one
- * bound to none with nothing to choose, its teams or its login not read or its pin not written, cannot be said either. A
- * desktop of an earlier version binds no team: its one account is ready once signed in.
+ * whose new login could not be read cannot be said, and a sign-in in several teams waits for a pick; a sign-in bound to a
+ * team is ready, whatever of its lists could not be read, and one bound to none with nothing to choose, its teams or its
+ * login not read or its pin not written, cannot be said either. A desktop of an earlier version binds no team: its one
+ * account is ready once signed in.
  */
 function statusOf(view: AccountView, place: Place): AccountStatus {
     if (signingIn.value?.place === place) return 'signing';
