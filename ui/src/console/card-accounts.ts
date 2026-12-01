@@ -20,8 +20,8 @@ import { here } from './state';
 // agent's sends go through on each channel as the runtime resolves them, or the default account where it is about no
 // agent. The runtime's part, under it, is the plugin those sends go to (the global routes' where there is no agent) and
 // its state as `plugin.list` answers it, said only where something is wrong: a plugin not listed, not said to send or not
-// valid, a route that could not be read or that sends nothing. The card follows neither the journal nor the desktop's
-// changes, and acts on nothing: its buttons are Refresh and Open Accounts.
+// valid, a route that could not be read, and each channel no route sends. The card follows neither the journal nor the
+// desktop's changes, and acts on nothing: its buttons are Refresh and Open Accounts.
 
 /** What one reader answered: its value, or what it said when it did not. */
 type Part<T> = { ok: true; value: T } | { ok: false; said: Said };
@@ -98,6 +98,10 @@ define('card.accounts.open', () => {
 /** What an agent sends on a channel, as a sentence of the card names it: its email, its LinkedIn messages. */
 const sendsWords: Readonly<Record<PlanChannel, string>> = { email: 'email', linkedin: 'LinkedIn messages' };
 const sendsOf = (channels: readonly PlanChannel[]): string => channels.map((each) => sendsWords[each]).join(' and ');
+
+/** Whether the runtime lists a plugin as one that performs `message.send`. */
+const sendsMessages = (plugin: Listed | undefined): boolean =>
+    Array.isArray(plugin?.operations) && plugin.operations.includes('message.send');
 
 function senderRow(sender: DesktopReplySender): Html {
     const glyph = sender.channel === 'email' ? 'mail' : sender.channel === 'linkedin' ? 'linkedin' : null;
@@ -272,9 +276,13 @@ function agentSections(
         if (resolved === null || resolved.plugin_id === null) continue;
         if (resolved.plugin_id !== 'reply') {
             const plugin = plugins.ok ? plugins.value.find((each) => each.id === resolved.plugin_id) : undefined;
+            const label = pluginLabel(resolved.plugin_id, plugin?.name);
+            // A plugin the runtime does not list as sending messages is only what the route names; the runtime's part says why.
             elsewhere.push(
                 note(
-                    `This agent sends ${sendsWords[channel]} through another plugin, ${pluginLabel(resolved.plugin_id, plugin?.name)}.`,
+                    !plugins.ok || sendsMessages(plugin)
+                        ? `This agent sends ${sendsWords[channel]} through another plugin, ${label}.`
+                        : `This agent’s route for ${sendsWords[channel]} names another plugin, ${label}.`,
                 ),
             );
             continue;
@@ -379,7 +387,7 @@ function outside(card: AccountsCard, read: AccountsRead): Html {
 function routed(where: string, pluginId: string, plugins: readonly Listed[]): Html | null {
     const plugin = plugins.find((each) => each.id === pluginId);
     const name = pluginLabel(pluginId, plugin?.name);
-    const sends = Array.isArray(plugin?.operations) && plugin.operations.includes('message.send');
+    const sends = sendsMessages(plugin);
     if (sends && plugin?.status === 'valid') return null;
     const label = sends ? `Plugin that sends messages ${where}` : `Plugin the route for messages names ${where}`;
     return html`<div class="card-fact">
@@ -405,6 +413,19 @@ function runtimeFacts(read: AccountsRead): Html {
         </div>`;
 }
 
+/**
+ * The channels no route sends, in one line: email, LinkedIn messages or both, of this agent or of every agent with none of
+ * its own. Never "messages" alone: a channel's route may send the other.
+ */
+function unroutedLine(channels: readonly PlanChannel[], whose: 'this agent’s ' | ''): Html | null {
+    if (channels.length === 0) return null;
+    const them = channels.length === 1 && channels[0] === 'email' ? 'it' : 'them';
+    return html`<div class="ask-w">
+        No route sends ${whose}${channels.map((each) => sendsWords[each]).join(' or ')}: the runtime routes no plugin to
+        send ${them}.
+    </div>`;
+}
+
 const pluginsUnread = (plugins: Part<Listed[]>): Html | null =>
     plugins.ok
         ? null
@@ -413,15 +434,17 @@ const pluginsUnread = (plugins: Part<Listed[]>): Html | null =>
 
 /**
  * An agent's facts, where something is wrong: the plugin each of its channels' sends go to where it cannot send, the
- * channels that share one said once; a channel no route sends; a channel whose route could not be read, with what the
- * runtime said.
+ * channels that share one said once; the channels no route sends, in one line; a channel whose route could not be read,
+ * with what the runtime said.
  */
 function agentFacts(sending: readonly Sending[], plugins: Part<Listed[]>): Html {
     if (!plugins.ok) return html`${pluginsUnread(plugins)}`;
     const byPlugin = new Map<string, PlanChannel[]>();
+    const unrouted: PlanChannel[] = [];
     for (const { channel, route } of sending) {
-        if (route.ok && route.value !== null && route.value.plugin_id !== null)
-            byPlugin.set(route.value.plugin_id, [...(byPlugin.get(route.value.plugin_id) ?? []), channel]);
+        if (!route.ok) continue;
+        if (route.value === null || route.value.plugin_id === null) unrouted.push(channel);
+        else byPlugin.set(route.value.plugin_id, [...(byPlugin.get(route.value.plugin_id) ?? []), channel]);
     }
     return html`${[...byPlugin].map(([pluginId, channels]) =>
         routed(
@@ -432,23 +455,19 @@ function agentFacts(sending: readonly Sending[], plugins: Part<Listed[]>): Html 
             plugins.value,
         ),
     )}
+    ${unroutedLine(unrouted, 'this agent’s ')}
     ${sending.map(({ channel, route }) =>
-        !route.ok
-            ? html`<div class="ask-w">Where this agent’s messages on ${channelOf(channel)} go could not be read:</div>
-                  ${saidView(route.said)}`
-            : route.value === null || route.value.plugin_id === null
-              ? html`<div class="ask-w">
-                    No route sends this agent’s messages on ${channelOf(channel)}: the runtime routes no plugin to send
-                    them.
-                </div>`
-              : null,
+        route.ok
+            ? null
+            : html`<div class="ask-w">Where this agent’s messages on ${channelOf(channel)} go could not be read:</div>
+                  ${saidView(route.said)}`,
     )}`;
 }
 
 /**
- * The runtime's facts with no agent, where something is wrong: the plugin the global routes name for messages, an
- * operation's own route over the default, and any route of a channel beside it, where it cannot send; no route at all;
- * each read that failed.
+ * The runtime's facts with no agent, where something is wrong: the channels no global route sends, the plugin the global
+ * routes name for messages, an operation's own route over the default, and any route of a channel beside it, where it
+ * cannot send; each read that failed.
  */
 function routeFacts(read: AccountsRead): Html {
     const { routes, plugins } = read;
@@ -462,13 +481,12 @@ function routeFacts(read: AccountsRead): Html {
         }${pluginsUnread(plugins)}`;
     const global = routes.value.global;
     const sends = global.operations['message.send'] ?? global.default;
-    const byChannel = Object.entries(global.channels['message.send'] ?? {});
-    return html`${
-        sends === null
-            ? html`<div class="ask-w">No route sends messages: the runtime routes no plugin to send them.</div>`
-            : routed('by default', sends.plugin_id, plugins.value)
-    }
-    ${byChannel.map(([channel, route]) => routed(`on ${channelOf(channel)}`, route.plugin_id, plugins.value))}`;
+    const byChannel = global.channels['message.send'] ?? {};
+    // A channel with no route of its own goes by message.send's route or the default; with neither, nowhere.
+    const unrouted = sends === null ? planChannels.filter((channel) => !Object.hasOwn(byChannel, channel)) : [];
+    return html`${unroutedLine(unrouted, '')}
+    ${sends === null ? null : routed('by default', sends.plugin_id, plugins.value)}
+    ${Object.entries(byChannel).map(([channel, route]) => routed(`on ${channelOf(channel)}`, route.plugin_id, plugins.value))}`;
 }
 
 /** The accounts card, read when it is drawn as the conversation's last card that reads, and on its Refresh. */

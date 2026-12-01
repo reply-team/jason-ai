@@ -25,9 +25,10 @@ import { clock } from '../time/format';
 import { acts } from './card-acts';
 import { cardReads } from './card-frame';
 import * as consoleCampaigns from './campaigns';
+import { resetDialogs } from './connect';
 import { Console } from './console';
 import { attention } from './needs';
-import { chats, conversations, feedId, feedUnseen } from './state';
+import { chats, conversations, feedId, feedUnseen, setupBusy } from './state';
 import { forgetWaiting } from './waiting';
 
 // The accounts card the chat's AI asks for, as a person meets it: under its header, when it was read and a Refresh, the
@@ -233,6 +234,9 @@ beforeEach(() => {
     forgetWaiting();
     feedId.value = null;
     feedUnseen.value = false;
+    // A sign-in a row starts on the Accounts page is the page's state, which outlives the row.
+    resetDialogs();
+    setupBusy.value = null;
 });
 
 afterEach(() => {
@@ -485,13 +489,42 @@ describe('the accounts card', () => {
         expect([asked(fake, 'route.list'), asked(fake, 'plugin.list')]).toEqual([3, 3]);
     });
 
-    it('says when no route sends messages', async () => {
+    it('says which channels no route sends, and never that no route sends messages where a channel’s route does', async () => {
         const fake = new FakeApi().answer('route.list', 'route.list/empty');
-        renderConsole([setUp(turn())], stubDesktop(everyState), fake);
+        const desktop = stubDesktop(everyState);
+        renderConsole([setUp(turn())], desktop, fake);
         const pane = await openChat('Sending');
         expect(words(onRecord(await read(pane)))).toBe(
-            'No route sends messages: the runtime routes no plugin to send them. Open Accounts',
+            'No route sends email or LinkedIn messages: the runtime routes no plugin to send them. Open Accounts',
         );
+        // No default and no route of message.send's own, but a route for LinkedIn messages to Reply's plugin, listed and
+        // valid: email alone goes nowhere. Breaks if the card says no route sends messages while LinkedIn messages have one.
+        desktop.setup.status = () =>
+            Promise.resolve(
+                withReplyAccounts(
+                    setupFound,
+                    [
+                        replyAccount('social', {
+                            defaultFor: [{ kind: 'channel', operation: 'message.send', channel: 'linkedin' }],
+                            signedIn: true,
+                            user: 'social@example.test',
+                            team: { id: '2003', name: 'Social Team', org: null },
+                        }),
+                    ],
+                    { noDefault: true },
+                ),
+            );
+        fake.answer('route.list', 'route.list/card-accounts-linkedin-route').answer(
+            'plugin.list',
+            'plugin.list/card-accounts-routes',
+        );
+        fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
+        await waitFor(() =>
+            expect(words(onRecord(card(pane)))).toBe(
+                'No route sends email: the runtime routes no plugin to send it. Open Accounts',
+            ),
+        );
+        expect(notes(fromReply(card(pane)))).toEqual(['No Reply account is the default yet.']);
     });
 
     it('says the plugin a route names only where it is wrong: one the runtime does not list, not said to send, or one whose state is not valid; and nothing of it once it is well', async () => {
@@ -502,17 +535,25 @@ describe('the accounts card', () => {
         expect(record).toContain('reply');
         expect(record).toContain('The runtime does not list this plugin.');
         expect(record).not.toContain('sends messages');
-        // Each answer below is read on Refresh. Breaks if a plugin that cannot send is not said, or if a usable one is.
-        const again = (answer: 'plugin.list/reply-unavailable' | 'plugin.list/card-accounts-reply', says: string) => {
-            fake.answer('plugin.list', answer);
+        // Each pair of answers below, recorded together, is read on Refresh. Breaks if a plugin that cannot send is not said,
+        // or if a usable one is.
+        const again = (
+            [routes, plugins]:
+                | ['route.list/reply-unavailable', 'plugin.list/reply-unavailable']
+                | ['route.list/card-accounts-reply', 'plugin.list/card-accounts-reply'],
+            says: string,
+        ) => {
+            fake.answer('route.list', routes).answer('plugin.list', plugins);
             fireEvent.click(within(card(pane)).getByRole('button', { name: 'Refresh' }));
             return waitFor(() => expect(words(onRecord(card(pane)))).toBe(says));
         };
+        // Held back by an old Reply CLI, the plugin the default and the route for LinkedIn messages both name, each said.
+        // Breaks if a channel's route is not read, or its plugin not said where it cannot send.
         await again(
-            'plugin.list/reply-unavailable',
-            'Plugin that sends messages by default Reply (reply) Its state: unavailable Open Accounts',
+            ['route.list/reply-unavailable', 'plugin.list/reply-unavailable'],
+            'Plugin that sends messages by default Reply (reply) Its state: unavailable Plugin that sends messages on LinkedIn Reply (reply) Its state: unavailable Open Accounts',
         );
-        await again('plugin.list/card-accounts-reply', 'Open Accounts');
+        await again(['route.list/card-accounts-reply', 'plugin.list/card-accounts-reply'], 'Open Accounts');
     });
 
     it('does not read again when Plan only marks its words as the plan, or takes the mark off', async () => {
@@ -690,8 +731,8 @@ describe('the accounts card', () => {
         expect(within(await read(pane)).getByText('sales@example.test')).toBeTruthy();
     });
 
-    it('acts on nothing: its only buttons are Refresh and Open Accounts, which opens the Accounts page', async () => {
-        const { desktop } = renderConsole([setUp(turn())]);
+    it('acts on nothing: its only buttons are Refresh and Open Accounts, which opens the Accounts page; a sign-in that runs there is never said on it', async () => {
+        const { desktop } = renderConsole([setUp(naming('default'))], stubDesktop(accountsState));
         const pane = await openChat('Sending');
         const shown = await read(pane);
         expect(
@@ -706,6 +747,24 @@ describe('the accounts card', () => {
         expect(desktop.calls.filter((each) => /^setup\.(reply|connect|configure|disconnect)/.test(each.name))).toEqual(
             acted,
         );
+        // A sign-in started on the Accounts page's card of the same Reply account, and still running. Breaks if the chat's
+        // card is drawn at that card's place: it would say "Signing in…" and offer the page's Cancel.
+        let finish: () => void = () => undefined;
+        desktop.setup.connectReply = () => new Promise<void>((resolve) => (finish = resolve));
+        const onPage = () => within(document.body).getByRole('region', { name: 'Reply account default' });
+        await waitFor(() => fireEvent.click(within(onPage()).getByRole('button', { name: 'Sign in with Reply' })));
+        await waitFor(() => expect(words(onPage().querySelector('.acct-status')!)).toBe('Signing in…'));
+        const again = await openChat('Sending');
+        fireEvent.click(within(card(again)).getByRole('button', { name: 'Refresh' }));
+        const after = await read(again);
+        expect(heads(fromReply(after))).toEqual(['Reply account “default” Not signed in']);
+        expect(
+            within(after)
+                .getAllByRole('button')
+                .map((each) => words(each)),
+        ).toEqual(['Refresh', 'Open Accounts']);
+        finish();
+        await waitFor(() => expect(setupBusy.value).toBeNull());
     });
 
     it('draws each part it could read when the other’s read failed, with the reason in the reader’s own words', async () => {
@@ -1000,12 +1059,14 @@ describe('which Reply accounts the card shows', () => {
         expect(notes(provider)).toEqual(['This agent sends email and LinkedIn messages through this Reply account.']);
     });
 
-    it('says a channel an agent sends through another plugin in Reply’s part, that plugin being well, and one no route sends in the runtime’s alone', async () => {
+    it('says a channel an agent sends through another plugin in Reply’s part, and in the runtime’s part only where that plugin cannot send it, and a channel no route sends in the runtime’s part alone', async () => {
         const fake = new FakeApi()
             .answer(
                 'route.resolve',
                 'route.resolve/card-accounts-winter-email',
                 'route.resolve/card-accounts-winter-linkedin',
+                'route.resolve/card-accounts-winter-later-email',
+                'route.resolve/card-accounts-winter-later-linkedin',
             )
             .answer('plugin.list', 'plugin.list/card-accounts-routes');
         renderConsole([agentChat('cmp_3', 'Summer referrals')], stubDesktop(accountsState), fake);
@@ -1017,7 +1078,25 @@ describe('which Reply accounts the card shows', () => {
         expect(notes(provider)).toEqual(['This agent sends email through another plugin, other-tool.']);
         expect(warned(provider)).toEqual([]);
         expect(words(onRecord(shown))).toBe(
-            'No route sends this agent’s messages on LinkedIn: the runtime routes no plugin to send them. Open Accounts',
+            'No route sends this agent’s LinkedIn messages: the runtime routes no plugin to send them. Open Accounts',
+        );
+
+        // Read again on Refresh once its email route is gone: email by the global default to a plugin listed and valid that
+        // performs no message.send, LinkedIn messages by the global route to the Reply account social. Breaks if a plugin
+        // that cannot send this agent's messages is not said, whether because it does not send or because an agent's
+        // plugins go unsaid, or if Reply's part says the agent sends email through a plugin that cannot send it.
+        fireEvent.click(within(shown).getByRole('button', { name: 'Refresh' }));
+        const later = await waitFor(() => {
+            const each = card(pane);
+            expect(heads(fromReply(each))).toEqual(['Reply account “social” Used for LinkedIn Ready']);
+            return each;
+        });
+        expect(notes(fromReply(later))).toEqual([
+            'This agent sends LinkedIn messages through this Reply account.',
+            'This agent’s route for email names another plugin, records-tool.',
+        ]);
+        expect(words(onRecord(later))).toBe(
+            'Plugin the route for messages names for this agent on Email records-tool Its state: valid. Its operations do not include message.send. Open Accounts',
         );
     });
 

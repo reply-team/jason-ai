@@ -1137,18 +1137,19 @@ a card that does not hold what its kind needs is drawn as one line saying so, an
 - **Accounts**: Reply accounts, each in a box of its own, headed as its card on the Accounts page: "Reply account" and
   its name, its marks (Used for campaigns, email, LinkedIn or other work) and its one status, with its sign-in as the
   Login and Team rows and its mailboxes and LinkedIn accounts as rows under it, and none of that page's acts. Below the
-  accounts, with no caption, the card says the plugin the
-  conversation's messages go to only where something is wrong with it: the runtime does not list it, it does not send
-  messages, or its state is not valid; and a route that could not be read. The agent names the accounts to show, or
-  names none: then the card shows the conversation's own, in an agent's chat the Reply account each channel's messages go
-  through, as the agent's routes resolve, and elsewhere the default one, or says that no Reply account is the default
-  yet. A name that is no Reply account is said as that; where Jason's routes could not be read, which the card says
-  first, a name it did not list is said as not known, and an agent's account it did not list keeps its line of what the
-  agent sends through it. An agent's route that names no profile, and so follows the Reply CLI's current one, and one
-  that names a Reply team, are said in a line each; a channel sent through another plugin is said as that, and one no
-  route of the agent sends on only below the accounts; a Reply account whose sign-in changed and is not answered yet, or
-  that waits for a team to be chosen, says so and points to Accounts, where that is answered. A desktop of an earlier
-  version draws its one Reply state, with no name.
+  accounts, with no caption, the card says the plugin the conversation's messages go to only where something is wrong
+  with it: the runtime does not list it, it does not send messages, or its state is not valid; the channels no route
+  sends, each by its name, email or LinkedIn messages; and a route that could not be read. The agent names the accounts
+  to show, or names none: then the card shows the conversation's own, in an agent's chat the Reply account each
+  channel's messages go through, as the agent's routes resolve, and elsewhere the default one, or says that no Reply
+  account is the default yet. A name that is no Reply account is said as that; where Jason's routes could not be read,
+  which the card says first, a name it did not list is said as not known, and an agent's account it did not list keeps
+  its line of what the agent sends through it. An agent's route that names no profile, and so follows the Reply CLI's
+  current one, and one that names a Reply team, are said in a line each; a channel sent through another plugin is said
+  as that, or as the plugin its route names where that plugin does not send messages, and one no route of the agent
+  sends on only below the accounts; a Reply account whose sign-in changed and is not answered yet, or that waits for a
+  team to be chosen, says so and points to Accounts, where that is answered. A desktop of an earlier version draws its
+  one Reply state, with no name.
 - **AI**, the card that opens Connect: it only leads there, where the AI hosts and the model keys are, with **Open
   Connect**.
 - **Reply**, the card that opens Accounts: it only leads to the Accounts page, where Reply's sign-in and its accounts
