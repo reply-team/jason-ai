@@ -62,8 +62,10 @@ is published as a pre-release for a look before 0.52.1.
   that names no profile, the one the Reply CLI is set to; with no default to Reply, `default`. Every read, the sign-in
   and each connect name that profile, and the strip's line names the account. Where it cannot learn which account that
   is, it says so and offers Check again alone. Its minimum Reply CLI is Jason Desktop's.
-- **The Start card names the Reply account each channel sends through** ("This agent’s email goes through Reply account
-  “work”."). Where the route names no profile, it says the messages follow whichever profile the Reply CLI is set to.
+- **The Start card names the account each channel sends through** ("This agent’s email goes through Reply account
+  “work”."), taken from the route that sends the channel and shown under the plugin's own name. Where the route names no
+  profile and the plugin's binding takes one, the messages go through "whichever Reply account is current"; a plugin
+  whose binding takes no profile gets no account line.
   [The connect strip](https://github.com/reply-team/jason-ai/blob/v{{version}}/embedded/claude-code/README.md) and
   [the cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 
@@ -71,7 +73,8 @@ is published as a pre-release for a look before 0.52.1.
 
 - **A chat's accounts card shows the Reply accounts the conversation is about:** in a campaign's chat, the accounts its
   sends go through, channel by channel; in a chat about no campaign, the default; or exactly the accounts the AI names.
-  It draws each in the Accounts page's words, and names the runtime's plugin only where something is wrong with it.
+  It draws each in the Accounts page's words, says which channels no route sends, and names the runtime's plugin only
+  where something is wrong with it.
 - **The chat's AI is told the accounts** at each turn: each by type and name, which is the default, and for a signed-in
   one its login, its team and its organization, never a mailbox, a key or an address. Its facts about an account come
   from Jason (`jason route resolve`, `jason sender list`), never from `reply`.
