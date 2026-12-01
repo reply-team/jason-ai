@@ -623,9 +623,11 @@ describe('the Reply card, its acts', () => {
         expect(Array.from(card.querySelectorAll('.default-unread'), words)).toEqual([
             'Which Reply account is the default could not be read.',
         ]);
-        expect(within(card).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
-            'Check again',
-        ]);
+        expect(
+            within(card)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual(['Check again']);
     });
 
     it('says a key’s refusal for the account it was asked for: not once the card shows another account, nor when it shows that one again, nor where the default moved while the key was asked', async () => {
