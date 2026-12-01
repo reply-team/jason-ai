@@ -266,7 +266,8 @@ public static class MachineSetup
             }).ConfigureAwait(false);
 
             // An earlier version's line or move wrote its menu entry in an earlier form, which an update of the file leaves as
-            // it was: brought to this version's, so the system hands this Jason Desktop its links.
+            // it was: brought to this version's, so the system hands this Jason Desktop its links and the dock shows its window
+            // under its icon.
             await run.Step("Bringing Jason Desktop's menu entry up to date", () => run.MenuEntryAsync(cancellationToken)).ConfigureAwait(false);
         }
 
