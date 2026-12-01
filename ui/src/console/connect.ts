@@ -1607,9 +1607,21 @@ function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
     }`;
 }
 
+/** Whether any Reply account is signed in, as the last read found them. */
+const anySignedIn = (state: DesktopSetup): boolean =>
+    accountsSent(state) && state.accounts!.accounts.some((each) => each.signedIn);
+
 /**
- * What of the accounts as a whole the desktop could not read, said as that and never as a state; and that no account is
- * the default yet where the routes were read and name none: from a desktop of this version alone.
+ * Whether the first card says that its first sign-in makes it the account campaigns send through: while no account is the
+ * default and none is signed in, as a first sign-in on a card makes that account the default by itself.
+ */
+const firstSignInHint = (state: DesktopSetup): boolean =>
+    accountsSent(state) && state.accounts!.noDefault && !anySignedIn(state);
+
+/**
+ * What of the accounts as a whole the desktop could not read, said as that and never as a state; and, where the routes
+ * were read and name no default while accounts are signed in, that one of them is to be made the default (with none signed
+ * in, the first card says what its first sign-in does instead): from a desktop of this version alone.
  */
 function accountsLines(state: DesktopSetup): Html | null {
     if (!accountsSent(state)) return null;
@@ -1624,10 +1636,9 @@ function accountsLines(state: DesktopSetup): Html | null {
     }
     ${notRead.includes('routes') ? html`<div class="setrow meta default-unread">Which Reply account is the default could not be read.</div>` : null}
     ${
-        state.accounts!.noDefault
+        state.accounts!.noDefault && anySignedIn(state)
             ? html`<div class="setrow meta no-default" role="note">
-                  No Reply account is the default yet. Campaigns have nothing to send through until you make one the
-                  default.
+                  Campaigns have no Reply account to send through yet. Make one of these the default.
               </div>`
             : null
     }`;
@@ -1742,7 +1753,7 @@ function teamChoice(teams: readonly DesktopReplyTeam[], place: Place, asks: Html
  * on the account as a whole and the key for a sign-in; its senders (its mailboxes and LinkedIn accounts) with their acts,
  * what of them could not be read, its Connect a mailbox or LinkedIn and Check again, and the dialog an act on it opened.
  */
-function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, place: Place): Html {
+function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, place: Place, first: boolean): Html {
     const reply = state.reply;
     const shown = actDialog.value?.place === place ? actDialog.value : null;
     // Below the Reply CLI the acts need, the card offers no act: only a desktop of an earlier version draws an account then.
@@ -1755,8 +1766,15 @@ function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, 
     const shownRefusal = cardRefused.value;
     const refused =
         shownRefusal?.place === place && shownRefusal.account === accountKey(view) ? shownRefusal.said : null;
-    const acts = accountActs(state, view, place, asks);
+    const acts = accountActs(state, view, place, asks, statusOf(view, place));
     return html`${signInView(view)} ${noteView(view, place, asks)}
+    ${
+        first && firstSignInHint(state)
+            ? html`<div class="setrow meta acct-first" role="note">
+                  The first Reply account you sign in is the one campaigns send through.
+              </div>`
+            : null
+    }
     ${choosing ? teamChoice(view.teams!, place, asks) : null}
     ${acts.length > 0 ? html`<div class="setrow acct-acts">${acts}</div>` : null}
     ${
@@ -1821,10 +1839,17 @@ function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, 
 /**
  * The acts on the card's account as a whole, in a row of their own under its sign-in: Sign in with Reply while it is not
  * signed in, Sign out once it is, but where the notice of a change offers it, Remove where the Reply CLI holds its profile,
- * it is not the Reply CLI's own `default` and no route that names no profile follows it, and Make default where the
- * desktop has it and the routes were read and name no default at all; each only where the desktop has it.
+ * it is not the Reply CLI's own `default` and no route that names no profile follows it, and Make default on a ready card
+ * where the desktop has it and the routes were read and name no default at all, since a card's first sign-in makes it the
+ * default by itself; each only where the desktop has it.
  */
-function accountActs(state: DesktopSetup, view: AccountView, place: Place, real: Html | null): Html[] {
+function accountActs(
+    state: DesktopSetup,
+    view: AccountView,
+    place: Place,
+    real: Html | null,
+    status: AccountStatus,
+): Html[] {
     const signIn = signInButton(view, place, real);
     const acts = signIn === null ? [] : [signIn];
     if (view.ref === null) return acts;
@@ -1834,7 +1859,7 @@ function accountActs(state: DesktopSetup, view: AccountView, place: Place, real:
         acts.push(
             html`<button class="btn" type="button" ${real} ${act('connect.removeAccount', place)}>Remove</button>`,
         );
-    if (state.accounts?.noDefault === true && makesDefault())
+    if (status === 'ready' && state.accounts?.noDefault === true && makesDefault())
         acts.push(
             html`<button class="btn" type="button" ${real} ${act('connect.makeDefault', place)}>Make default</button>`,
         );
@@ -1895,7 +1920,7 @@ function replyCard(
             ${notes && setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${notes && failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
             ${cliLines(state.reply, real)} ${accountsLines(state)}
-            ${view === null ? null : html`${accountHead(view, place)}${accountBody(state, view, busy, place)}`}
+            ${view === null ? null : html`${accountHead(view, place)}${accountBody(state, view, busy, place, true)}`}
             ${manageInReply()}
         </div>
     </div>`;
@@ -1917,11 +1942,11 @@ function replySection(state: DesktopSetup, busy: Html | null): Html {
 }
 
 /** One account's card on the Accounts page, at a place of its own. */
-function accountCard(state: DesktopSetup, view: AccountView, busy: Html | null): Html {
+function accountCard(state: DesktopSetup, view: AccountView, busy: Html | null, first: boolean): Html {
     const place = accountPlace(view);
     const label = view.ref === null ? 'Reply account' : `Reply account ${view.ref.name}`;
     return html`<div class="card reply-card reply-account" role="region" aria-label="${label}">
-        <div class="bd">${accountHead(view, place)} ${accountBody(state, view, busy, place)}</div>
+        <div class="bd">${accountHead(view, place)} ${accountBody(state, view, busy, place, first)}</div>
     </div>`;
 }
 
@@ -2084,7 +2109,7 @@ export function accountsReplyView(): Html {
     }
     const busy = setupBusy.value === null ? null : html`disabled`;
     return html`<div class="reply-accounts" role="region" aria-label="Reply accounts">
-        ${replySection(state, busy)} ${accountViews(state).map((view) => accountCard(state, view, busy))}
+        ${replySection(state, busy)} ${accountViews(state).map((view, at) => accountCard(state, view, busy, at === 0))}
     </div>`;
 }
 

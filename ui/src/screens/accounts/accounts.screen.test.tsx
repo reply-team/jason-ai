@@ -558,7 +558,7 @@ describe('Reply accounts, one card per profile', () => {
         ]);
     });
 
-    it('offers Make default in a card’s acts while no account is the default, asks the desktop by that account, says on its card what the desktop answered, and waits on the default being made', async () => {
+    it('offers Make default in the acts of a ready card alone while no account is the default, asks the desktop by that account, says on its card what the desktop answered, and waits on the default being made', async () => {
         const none = withReplyAccounts(
             setupFound,
             three.accounts!.accounts.map((each) => ({ ...each, default: false })),
@@ -577,10 +577,12 @@ describe('Reply accounts, one card per profile', () => {
             'Reply account “routed-only” Not signed in',
         ]);
         const named = (name: string) => cardOf(page, `Reply account ${name}`);
+        // Not on a card that is not signed in: its first sign-in makes it the default by itself. Breaks if Make default is
+        // drawn on a card that cannot send yet.
         expect(['default', 'outbound', 'routed-only'].map((name) => cardActs(named(name)))).toEqual([
             ['Sign out', 'Make default'],
             ['Sign out', 'Remove', 'Make default'],
-            ['Sign in with Reply', 'Make default'],
+            ['Sign in with Reply'],
         ]);
         const bea = () => named('outbound');
         fireEvent.click(within(bea()).getByRole('button', { name: 'Make default' }));
@@ -625,9 +627,45 @@ describe('Reply accounts, one card per profile', () => {
         );
         await waitFor(() => expect(words(within(bea()).getByRole('dialog'))).toMatch(/Done\./));
         expect(within(page).queryByRole('button', { name: 'Make default' })).toBeNull();
+        cleanup();
+        // A card that waits for a team, for an answer, or whose sign-in or team could not be read offers it neither: only a
+        // ready card can be made the default. Breaks if Make default is offered on any card but a ready one.
+        const ada3 = { user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
+        inDesktop(
+            withReplyAccounts(
+                setupFound,
+                [
+                    replyAccount('ready', { ...adaIn3 }),
+                    replyAccount('choosing', {
+                        signedIn: true,
+                        user: 'bea@example.test',
+                        teams: [
+                            { id: '5', name: 'Made-up Five' },
+                            { id: '9', name: 'Made-up Nine' },
+                        ],
+                    }),
+                    replyAccount('held', {
+                        signedIn: true,
+                        user: 'dee@example.test',
+                        lastSignIn: ada3,
+                        change: 'login',
+                    }),
+                    replyAccount('unbound', { signedIn: true, user: 'bea@example.test', notRead: ['teams'] }),
+                    replyAccount('auth-unread', { notRead: ['auth'] }),
+                    replyAccount('out'),
+                ],
+                { noDefault: true },
+            ),
+        );
+        const waiting = await openAccounts('.reply-account');
+        expect(
+            Array.from(waiting.querySelectorAll<HTMLElement>('.reply-account'))
+                .filter((card) => within(card).queryByRole('button', { name: 'Make default' }) !== null)
+                .map(statusOf),
+        ).toEqual(['Ready']);
     });
 
-    it('says what of the accounts could not be read in the section, never as a state: no account where the profiles were not, no mark and no Make default where the routes were not; and that no account is the default yet', async () => {
+    it('says what of the accounts could not be read in the section, never as a state: no account where the profiles were not, no mark and no Make default where the routes were not; and while no account is the default, to make one signed in the default, or, with none signed in, on the first card alone that its first sign-in makes it the one', async () => {
         inDesktop(withReplyAccounts(setupFound, [], { notRead: ['profiles'] }));
         let page = await openAccounts('.reply-section');
         expect(words(section(page))).toContain('The Reply accounts could not be read.');
@@ -642,28 +680,58 @@ describe('Reply accounts, one card per profile', () => {
         );
         page = await openAccounts('.reply-account');
         expect(words(section(page))).toContain('Which Reply account is the default could not be read.');
-        expect(words(section(page))).not.toContain('No Reply account is the default yet');
+        expect(section(page).querySelector('.no-default')).toBeNull();
         expect(cards(page)).toEqual(['Reply account “default” Ready', 'Reply account “outbound” Not signed in']);
         expect(within(page).queryByRole('button', { name: 'Make default' })).toBeNull();
         cleanup();
 
         inDesktop(
-            withReplyAccounts(setupFound, [replyAccount('default', { ...adaIn3 })], {
+            withReplyAccounts(setupFound, [replyAccount('default', { ...adaIn3 }), replyAccount('outbound')], {
                 noDefault: true,
             }),
         );
         page = await openAccounts('.reply-account');
-        expect(words(section(page))).toContain(
-            'No Reply account is the default yet. Campaigns have nothing to send through until you make one the default.',
-        );
-        expect(cards(page)).toEqual(['Reply account “default” Ready']);
+        // Accounts signed in and none the default: the section asks for one of them to be made it. Breaks if the line
+        // says nothing to do, or is drawn while nothing is signed in.
+        const noneYet = 'Campaigns have no Reply account to send through yet. Make one of these the default.';
+        const firstHint = 'The first Reply account you sign in is the one campaigns send through.';
+        expect(Array.from(section(page).querySelectorAll('.no-default'), words)).toEqual([noneYet]);
+        expect(words(page)).not.toContain('No Reply account is the default yet');
+        expect(words(page)).not.toContain(firstHint);
+        expect(cards(page)).toEqual(['Reply account “default” Ready', 'Reply account “outbound” Not signed in']);
         expect(cardActs(cardOf(page, 'Reply account default'))).toEqual(['Sign out', 'Make default']);
+        cleanup();
+
+        // No account signed in and none the default: no line in the section; the first card says that its first sign-in
+        // makes it the one campaigns send through, the others nothing. Breaks if the section still says it, or every card
+        // repeats it.
+        const notYet = withReplyAccounts(setupFound, [replyAccount('default'), replyAccount('outbound')], {
+            noDefault: true,
+        });
+        const first = inDesktop(notYet);
+        page = await openAccounts('.reply-account');
+        expect(section(page).querySelector('.no-default')).toBeNull();
+        expect(words(page)).not.toContain(noneYet);
+        const hints = () =>
+            ['default', 'outbound'].map((name) =>
+                Array.from(cardOf(page, `Reply account ${name}`).querySelectorAll('.acct-first'), words),
+            );
+        expect(hints()).toEqual([[firstHint], []]);
+        // Gone once an account is signed in, whichever.
+        first.status = withReplyAccounts(
+            setupFound,
+            [replyAccount('default'), replyAccount('outbound', { ...adaIn3, user: 'bea@example.test' })],
+            { noDefault: true },
+        );
+        first.changed();
+        await waitFor(() => expect(hints()).toEqual([[], []]));
         cleanup();
 
         // A default of another plugin: no Reply account is marked, none offers Make default, and nothing is missing.
         inDesktop(withReplyAccounts(setupFound, [replyAccount('default', { ...adaIn3 })]));
         page = await openAccounts('.reply-account');
-        expect(words(section(page))).not.toMatch(/could not be read|no account is the default/i);
+        expect(words(section(page))).not.toMatch(/could not be read/i);
+        expect(page.querySelector('.no-default, .acct-first')).toBeNull();
         expect(cards(page)).toEqual(['Reply account “default” Ready']);
     });
 
