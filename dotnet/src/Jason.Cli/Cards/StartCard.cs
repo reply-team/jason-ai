@@ -489,13 +489,13 @@ internal static class StartCard
     }
 
     /// <summary>
-    /// Whether a routed plugin that cannot be used now is held back by the machine alone, as <c>plugin.list</c> and the claim
-    /// say it: the plugin unavailable, or a problem of its environment. Any other cause is the route's.
+    /// Whether a routed plugin that cannot be used now is held back by the machine alone: its state unavailable, as
+    /// <c>plugin.list</c> lists a plugin with a problem of its environment, or, where that list was not read, the claim's
+    /// <c>plugin_unavailable</c>. Any other cause is the route's.
     /// </summary>
     private static bool HeldByMachine(JsonObject sending) =>
         CardFacts.Text(sending["plugin"]?["status"]) == "unavailable"
-        || (sending["problems"] as JsonArray ?? []).Any(problem => CardFacts.Text(problem?["code"]) is { } code
-            && (code == "plugin_unavailable" || code.StartsWith("executable_", StringComparison.Ordinal)));
+        || (sending["problems"] as JsonArray ?? []).Any(problem => CardFacts.Text(problem?["code"]) == "plugin_unavailable");
 
     /// <summary>
     /// The next step where a route names a plugin that cannot be used now. A hold of the machine is repaired where

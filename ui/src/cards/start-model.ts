@@ -50,17 +50,14 @@ export interface ReadyFact {
 
 /**
  * A plugin a route names that cannot be used now: never said as no provider, which would send the person to connect one.
- * `held` says whether the machine holds it back (the plugin unavailable, or a problem of its environment); any other
- * cause is the route's.
+ * `held` says whether the machine holds it back: its state unavailable, as plugin.list lists a plugin with a problem of
+ * its environment, or, where that list was not read, the claim's `plugin_unavailable`. Any other cause is the route's.
  */
 function unusablePlugin(facts: StartFacts): { plugin: StartPlugin; held: boolean } | null {
     const unusable = facts.sending.find((each) => each.plugin !== null && each.usable === false);
     if (unusable === undefined || unusable.plugin === null) return null;
     const held =
-        unusable.plugin.status === 'unavailable' ||
-        unusable.problems.some(
-            ({ code }) => code !== null && (code === 'plugin_unavailable' || code.startsWith('executable_')),
-        );
+        unusable.plugin.status === 'unavailable' || unusable.problems.some(({ code }) => code === 'plugin_unavailable');
     return { plugin: unusable.plugin, held };
 }
 

@@ -96,25 +96,44 @@ const noProvider = {
     accounts_unread: 'no_provider',
 };
 
-/** A route names Reply for both channels, and Reply cannot be used now: not the state before set-up. */
+/** Reply as the card names it where plugin.list was not read, or does not list it: by its id alone. */
+const unlisted = { id: 'reply', name: null, status: null, listed: false };
+
+/**
+ * A route names Reply for both channels, and Reply cannot be used now: not the state before set-up. As the runtime says
+ * it for an agent: plugin.list lists Reply unavailable, and the claim refuses with plugin_unavailable.
+ */
 const unusable = {
     sending: ['email', 'linkedin'].map((channel) => ({
         ...routed(channel),
+        plugin: { ...reply, status: 'unavailable' },
         usable: false,
-        problems: [{ code: 'executable_incompatible', message: 'The Reply CLI is older than the package needs.' }],
+        problems: [
+            { code: 'plugin_unavailable', message: 'Plugin reply is installed but unavailable on this machine.' },
+        ],
     })),
     ready: { provider: { connected: false, name: null }, account: false, draft: true },
 };
 
-/** The same routes, held back by one problem of the code given, or by none, with Reply in the state given. */
-const unusableFor = (code: string | null, status = 'valid') => ({
+/** The same routes for an agent, refused by the claim with the code given, Reply as plugin.list lists it beside that code. */
+const unusableFor = (code: string, plugin: Record<string, unknown> = reply) => ({
     ...unusable,
     sending: ['email', 'linkedin'].map((channel) => ({
         ...routed(channel),
-        plugin: { ...reply, status },
+        plugin,
         usable: false,
-        problems: code === null ? [] : [{ code, message: 'The runtime says what to fix.' }],
+        problems: [{ code, message: 'The runtime says what to fix.' }],
     })),
+});
+
+/**
+ * The same routes with no agent yet: Reply as plugin.list lists it, with its own problems, which the card cannot use
+ * now, held back by its environment where it is unavailable.
+ */
+const unusableWithNoAgent = (plugin: Record<string, unknown>, problems: { code: string; message: string }[] = []) => ({
+    ...unusable,
+    campaign: null,
+    sending: ['email', 'linkedin'].map((channel) => ({ ...routed(channel), plugin, usable: false, problems })),
 });
 
 describe('1. a person who has not set up yet sees no error', () => {
@@ -174,20 +193,31 @@ describe('2. what is left before Go', () => {
         const unusableDrawn = page(unusable);
         expect(unusableDrawn).toContain('Reply cannot be used now');
         expect(unusableDrawn).not.toContain('No provider is connected');
+        // A hold of the machine as the runtime says it: Reply unavailable in plugin.list, for an agent or with no agent yet,
+        // where with none its problem is its environment's; or, plugin.list not read, the claim's plugin_unavailable alone.
+        // Breaks if either the plugin's state or that code stops saying the hold.
         for (const held of [
-            unusableFor('plugin_unavailable'),
-            unusableFor('executable_missing'),
-            unusableFor(null, 'unavailable'),
+            unusableWithNoAgent({ ...reply, status: 'unavailable' }, [
+                { code: 'executable_missing', message: 'The Reply CLI is not installed.' },
+            ]),
+            unusableFor('plugin_unavailable', { ...reply, status: 'unavailable' }),
         ])
             expect(readyFacts(startOf(held))[0]).toEqual({ done: false, text: 'Reply cannot be used now' });
+        expect(readyFacts(startOf(unusableFor('plugin_unavailable', unlisted)))[0]).toEqual({
+            done: false,
+            text: 'reply cannot be used now',
+        });
         for (const held of [
             unusableFor('plugin_operation_unsupported'),
             unusableFor('binding_invalid'),
-            unusableFor('plugin_not_loaded'),
             unusableFor('contract_incompatible'),
-            unusableFor(null),
+            unusableWithNoAgent({ ...reply, sends: false }),
         ])
             expect(readyFacts(startOf(held))[0]).toEqual({ done: false, text: 'The route to Reply cannot send now' });
+        expect(readyFacts(startOf(unusableFor('plugin_not_loaded', unlisted)))[0]).toEqual({
+            done: false,
+            text: 'The route to reply cannot send now',
+        });
         const drawn = page(unusableFor('binding_invalid'));
         expect(drawn).toContain('The route to Reply cannot send now');
         expect(drawn).not.toContain('Reply cannot be used now');
@@ -249,7 +279,7 @@ describe('3. Go only where it is true', () => {
         expect(
             goOf(
                 startOf({
-                    ...unusableFor(null),
+                    ...unusableFor('binding_invalid'),
                     ready: { provider: { connected: false, name: null }, account: true, draft: true },
                 }),
             ).missing,

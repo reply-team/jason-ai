@@ -145,11 +145,8 @@ public sealed class StartCardTests
         // A plugin that is valid and does not send messages is not held back by the machine: the route that names it is
         // what to fix, and with no agent no resolve can be asked. Breaks if the model is sent to `jason plugin list` to
         // repair a plugin that is fine, or told to write no route where a route is the fix.
-        var plugins = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"))!;
-        plugins["plugins"]![0]!["operations"] = new JsonArray(plugins["plugins"]![0]!["operations"]!.AsArray()
-            .Where(each => each!.GetValue<string>() != "message.send").Select(each => each!.DeepClone()).ToArray());
-        runtime.Answer("plugin.list", plugins.ToJsonString());
-        var silent = (await runtime.CallAsync("{\"channels\":\"email\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+        runtime.Answer("plugin.list", ReplyNotSending());
+        var silent =(await runtime.CallAsync("{\"channels\":\"email\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
         Assert.Contains("Before Go: the route to reply cannot send now;", silent, StringComparison.Ordinal);
         Assert.Contains("Next: the route names reply, which cannot send now: `jason route list` shows the route and `jason plugin list` what reply performs.", silent, StringComparison.Ordinal);
         Assert.DoesNotContain("write no route", silent, StringComparison.Ordinal);
@@ -159,7 +156,8 @@ public sealed class StartCardTests
     public async Task For_a_campaign_the_route_says_whether_it_can_send_and_the_problems_it_would_name()
     {
         using var runtime = new StartRuntime();
-        runtime.Answer("route.resolve", StartRuntime.Recorded("route.resolve", "archive-pause-unusable"));
+        runtime.Answer("plugin.list", ReplyNotSending());
+        runtime.Answer("route.resolve", Refusing("plugin_operation_unsupported"));
 
         var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
         var email = card["sending"]![0]!;
@@ -180,13 +178,23 @@ public sealed class StartCardTests
         var draft = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
         draft["status"] = "draft";
         runtime.Answer("campaign.get", draft.ToJsonString());
-        foreach (var code in new[] { "plugin_unavailable", "plugin_operation_unsupported", "binding_invalid", "plugin_not_loaded", "contract_incompatible" })
+        // Each cause as the runtime answers it: the plugins as plugin.list lists them beside that code. The machine's hold is
+        // said by the plugin's state where plugin.list was read, and by the resolve's code alone where it was refused.
+        var pluginsRefused = (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"The plugins could not be listed.\",\"retryable\":true}}");
+        foreach (var (code, plugins) in new (string, (HttpStatusCode, string))[]
         {
-            var held = JsonNode.Parse(StartRuntime.Recorded("route.resolve", "archive-pause-unusable").Item2)!;
-            held["problems"]![0]!["code"] = code;
+            ("plugin_unavailable", StartRuntime.Recorded("plugin.list", "reply-unavailable")),
+            ("plugin_unavailable", pluginsRefused),
+            ("plugin_operation_unsupported", (HttpStatusCode.OK, ReplyNotSending())),
+            ("binding_invalid", StartRuntime.Recorded("plugin.list", "card-accounts-reply")),
+            ("plugin_not_loaded", StartRuntime.Recorded("plugin.list", "none")),
+            ("contract_incompatible", StartRuntime.Recorded("plugin.list", "card-accounts-reply")),
+        })
+        {
+            runtime.Answer("plugin.list", plugins);
             runtime.Answer("route.resolve", asked => asked["channel"]!.GetValue<string>() == "email"
-                ? (HttpStatusCode.OK, held.ToJsonString())
-                : StartRuntime.Recorded("route.resolve", "card-plan-no-route-email"));
+                ? (HttpStatusCode.OK, Refusing(code))
+                : NoRouteOn(asked["channel"]!.GetValue<string>()));
 
             var summary = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"Email and LinkedIn\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
 
@@ -380,6 +388,55 @@ public sealed class StartCardTests
         await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}");
 
         Assert.Equal(["campaign.get", "plugin.list", "route.resolve", "sender.list"], runtime.Requests.Select(request => request.Operation).Distinct().Order());
+    }
+
+    /// <summary>
+    /// route.resolve's answer to message.send on email where the claim refuses with <paramref name="code"/>: the recorded
+    /// answer to that request, with the plugin's state the runtime gives beside that code (unavailable for a plugin held
+    /// back, none for one not loaded) and the claim's own words. Only values change, so the members are the recording's.
+    /// </summary>
+    private static string Refusing(string code)
+    {
+        var answer = JsonNode.Parse(CopyPromptTests.Fixture("route.resolve", "card-plan-email"))!;
+        answer["usable"] = false;
+        answer["plugin_status"] = code switch { "plugin_unavailable" => "unavailable", "plugin_not_loaded" => null, _ => "valid" };
+        if (code == "plugin_not_loaded")
+        {
+            answer["plugin_version"] = null;
+            answer["digest"] = null;
+        }
+
+        answer["problems"] = new JsonArray(new JsonObject
+        {
+            ["field"] = "Routes:Default",
+            ["code"] = code,
+            ["message"] = code switch
+            {
+                "plugin_unavailable" => "Plugin 'reply' is installed but unavailable on this machine; reload after repairing what it needs.",
+                "plugin_operation_unsupported" => "Plugin 'reply' does not perform 'message.send', and work is never handed to a plugin the route did not name.",
+                "binding_invalid" => "The binding of the route to plugin 'reply' does not satisfy the schema that plugin declares.",
+                "plugin_not_loaded" => "The route for 'message.send' names plugin 'reply', which the active plugin set does not hold.",
+                "contract_incompatible" => "Plugin 'reply' speaks no version of the 'message.send' contract that this runtime publishes, which is version 1.",
+                _ => throw new ArgumentOutOfRangeException(nameof(code), code, "a code the claim's route checks do not give."),
+            },
+        });
+        return answer.ToJsonString();
+    }
+
+    /// <summary>plugin.list as recorded with the Reply package valid, but performing every operation except message.send.</summary>
+    private static string ReplyNotSending()
+    {
+        var plugins = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"))!;
+        plugins["plugins"]![0]!["operations"] = new JsonArray(plugins["plugins"]![0]!["operations"]!.AsArray()
+            .Where(each => each!.GetValue<string>() != "message.send").Select(each => each!.DeepClone()).ToArray());
+        return plugins.ToJsonString();
+    }
+
+    /// <summary>route.resolve's refusal where no route sends message.send on the channel asked: the recorded one, its words naming that channel.</summary>
+    private static (HttpStatusCode, string) NoRouteOn(string channel)
+    {
+        var (status, body) = StartRuntime.Recorded("route.resolve", "card-plan-no-route-email");
+        return (status, body.Replace("on 'email'", $"on '{channel}'", StringComparison.Ordinal));
     }
 
     private static string Account(string channel, string? name, string? address, string status, string? vendor) =>
