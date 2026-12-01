@@ -19,87 +19,129 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.0
+# Jason 0.52.1-rc.1
 
-Jason 0.52.0 brings Jason's cards into Claude Code's desktop app: when you ask your agent what waits for you, how an
-agent is doing or how today went, it can answer with a card in the conversation instead of a list in text, and put your
-own decisions on buttons right under it. To draw them, this release registers a plugin in Claude Code, Claude Code's
-plugin `jason`, wherever Jason's skills go into Claude Code.
+Jason 0.52.1 is about which Reply account Jason works as. Jason Desktop's Accounts page now shows one card for each
+Reply account the Reply CLI holds, each bound to one login and one Reply team and marked with what Jason uses it for,
+and it says what it could not read instead of guessing a state. Claude Code's connect strip acts on the Reply account
+Jason's work uses, the Start card names the account each channel sends through, and a chat's accounts card shows the
+accounts the conversation is about. This version needs reply-cli 0.25.0. This is the first candidate, 0.52.1-rc.1: it
+is published as a pre-release for a look before 0.52.1.
 
-## What is new since 0.51.1
+## What is new since 0.52.0
 
-**Jason's cards**
+**Reply accounts in Jason Desktop**
 
-- **Four cards in the conversation.** Today: what waits for your decision and the last 14 days of outreach across every
-  agent, by day. Agent report: one agent's status, where its people stand, its last 30 days and what waits in it. Needs
-  you: the approvals and questions waiting for you, with one opened whole, a letter with its sender, recipient, channel,
-  thread, subject, body and the reviewers' doubts, or a question with its options; a waiting question's row shows its
-  sentence cut to 160 characters, never through a character, and the opened question carries it whole. Start: the agent's proposal for a
-  first campaign, which provider each channel sends through, the accounts Jason can send from, and what is on record.
-  Each card can move into the pane beside the chat for more room. A letter taller than the conversation shows scrolls
-  inside the card and ends with "End of the letter."; Expand shows it whole.
-- **Where they are drawn.** In the Code tab of the Claude desktop app. Claude Code in a terminal draws no card: the same
-  tools answer there in a sentence, and the agent goes on in text, as Jason's skills teach. No other agent host has
-  cards, and Jason Desktop's own chat keeps the cards it has.
-- **A card is not an act.** Nothing on a card approves, rejects, answers, starts or connects anything. The buttons that
-  steer the conversation, Open, Review, More, Go and Refresh, each put a sentence of fixed words and ids into your
-  message box, never a name or any text of a letter, for you to send or not. Refresh asks for the same card again.
-- **You decide under the card.** Right under the Needs you card, the decide strip shows Approve and Reject for the
-  letter or reply the card opened, or one button per option of a question. A press records your decision at once, under
-  your name, with no model in between, through the same commands a terminal runs, and the strip then says who decided:
-  "Approved by", "Rejected by" or "Answered by" and your account name. A first Reject runs nothing and asks "Reject this?
-  It ends the work, and a rejection cannot be taken back." over Approve, Cancel and Reject, where only the Reject at the
-  end confirms. For a second after any press of the strip, and after a block of it settles, no button of it acts, so a
-  double click is one click. The strip's buttons are drawn in the desktop app only; anywhere else you decide in Jason Desktop or by telling the agent.
-- **Your first steps under the Start card.** The connect strip under it reads the Reply CLI on the computer the session
-  runs on: whether Reply is signed in and the state of its accounts, with Sign in with Reply, Add Gmail, Add Outlook,
-  Add LinkedIn and Check again; its buttons hold for a second after an act ends, so a double click never opens a second
-  link. Since a press opens a browser, its buttons are drawn only in the desktop app and only
-  for a person at the computer the session runs on, never in a hosted session or one reached over SSH; elsewhere a
-  line says to sign in and add accounts in Jason Desktop.
-- **The skills use the cards** where the host draws them, and keep their text road everywhere else.
-  [What each card is, and what it never does](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
+- **One card per Reply account.** A Reply account is a profile of the Reply CLI. The Accounts page shows a card for
+  each profile `reply profile list` gives and for each profile a route to the Reply plugin names, read at every look:
+  Jason keeps no list of accounts of its own. Everything on a card, every read, act and sign-in, runs with
+  `--profile <name>`.
+  [What the Accounts page shows and does](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
+- **What a card says.** Its head reads "Reply account" and the profile's name, its marks, and one status at its right:
+  Ready, Choose a team, Your answer needed, Not signed in, Signing in… or Could not be read. A signed-in card shows its
+  Login and its Team, the team by its name with its organization. The marks, at most one a channel and each with a hint
+  that says it in a sentence: Used for campaigns (the account the global default route names), Used for email, Used for
+  LinkedIn and Used for other work. A profile that is not on Reply's production shows a small mark with its address.
+- **One login and one team per account.** A signed-in card offers no second sign-in: another login is another Reply
+  account. Every signed-in account is bound to one Reply team, pinned on its profile: a sign-in with one team is bound
+  to it, one with several asks on its card. A ready card whose login is in more than one team offers Change team.
+  Where a sign-in changes whom an account sends as, another login or a team it can no longer work in, the card says what
+  the account was and what it is now, and offers Keep it and Sign out.
+- **The default.** Where Jason has no global default, the first account signed in on a card becomes it. Make default is
+  offered for an account signed in elsewhere before a default was made, while nothing is the default. Jason Desktop sets
+  a default once and never moves it: moving it stays `jason route set --global`'s.
+- **Adding, signing in, signing out, removing.** Add Reply account makes a profile under a name. A browser's sign-in can
+  be cancelled. Sign out and Remove ask first and act in the Reply CLI itself, so a terminal's `reply` loses the
+  sign-in or the profile too. Sign out ends a browser's sign-in at Reply as well; where Reply does not confirm it, the
+  card says the sign-in may still be valid there.
+- **Check again** is one ⟳ icon at the top of the Reply section. The acts on Reply accounts run one at a time.
 
-**Claude Code's plugin `jason`**
+**The connect strip and the Start card in Claude Code**
 
-- **This release registers a plugin in Claude Code.** Where Jason's skills go into Claude Code's own folder,
-  `jason skills install`, `jason install` and the install scripts also place Claude Code's plugin `jason`: its folder
-  in Jason's data directory, `claude-code/`, brought to the build's files at every deployment, and a registration for
-  your account through Claude Code's own program, each line printed in full before it runs. Jason edits no file of
-  Claude Code's, and no deployment runs `claude plugin uninstall`. It is a plugin of Claude Code's, not one of Jason's,
-  so `jason plugin list` never shows it. A Claude Code session started after the registration loads it. `jason skills
-  install --dry-run` names the lines and runs none; in a chat turn of Jason Desktop or a run Jason launched, it says
-  the plugin would be neither registered nor taken off, and that nothing was written or run.
-- **Auto mode.** In Claude Code's auto mode the plugin answers the classifier's question for its own two strip calls,
-  since they only read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
-- **One registration an account.** Where another installation's stands, a deployment takes its place by adding its own
-  folder and then `claude plugin update jason@jason-cards -s user`, taking nothing off first, and says whose it was.
-- **Off stays off.** One you took off, or turned off, in Claude Code stays off at every update and set-up. A typed
-  `jason skills install` is your word to register: it registers it again, or turns it on again.
-- **Where it stands.** `jason status` says so in its `claude_code_plugin` check, read from Jason's own record: among its
-  states, a registration Claude Code answered every line of without its list then showing it is said to be
-  unconfirmed, whether it stands not known.
-- **Taking it off.** `jason uninstall` takes it off where its registration names this installation. By hand:
-  `claude plugin uninstall jason@jason-cards -s user`, then `claude plugin marketplace remove jason-cards`.
-  [Where it is placed, kept and taken off](https://github.com/reply-team/jason-ai/blob/v{{version}}/skills/runtime/operating-the-installation/SKILL.md).
+- **The connect strip acts on the Reply account Jason uses:** the profile the global default route names; for a default
+  that names no profile, the one the Reply CLI is set to; with no default to Reply, `default`. Every read, the sign-in
+  and each connect name that profile, and the strip's line names the account. Where it cannot learn which account that
+  is, it says so and offers Check again alone. Its minimum Reply CLI is Jason Desktop's.
+- **The Start card names the Reply account each channel sends through** ("This agent’s email goes through Reply account
+  “work”."). Where the route names no profile, it says the messages follow whichever profile the Reply CLI is set to.
+  [The connect strip](https://github.com/reply-team/jason-ai/blob/v{{version}}/embedded/claude-code/README.md) and
+  [the cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 
-## Upgrading from 0.51.1
+**The chat**
 
-- **Updating from 0.51.1.** On macOS and Windows, Jason Desktop's update item takes this version, and so does
+- **A chat's accounts card shows the Reply accounts the conversation is about:** in a campaign's chat, the accounts its
+  sends go through, channel by channel; in a chat about no campaign, the default; or exactly the accounts the AI names.
+  It draws each in the Accounts page's words, and names the runtime's plugin only where something is wrong with it.
+- **The chat's AI is told the accounts** at each turn: each by type and name, which is the default, and for a signed-in
+  one its login, its team and its organization, never a mailbox, a key or an address. Its facts about an account come
+  from Jason (`jason route resolve`, `jason sender list`), never from `reply`.
+- **The chat runs no `reply` command without your Full access.** `reply auth status` and `reply account list` no longer
+  run without asking, and any `reply` command is refused with a sentence that says where the answer is.
+
+**The Reply CLI**
+
+- **Jason needs reply-cli 0.25.0.** It keeps your Reply sign-in when a token refresh fails for a passing reason, and on
+  Windows while another program holds the credentials file for a few seconds; a sign-out ends a browser's sign-in at
+  Reply's sign-in server; and every browser sign-in shows Reply's sign-in form, so a second Reply account is never
+  signed in as the first, and clears a team pin the new sign-in cannot use.
+
+## Fixed since 0.52.0
+
+- **The Accounts page no longer shows, acts on and calls used an account Jason's work may not use.** Its one Reply card
+  asked the Reply CLI as a terminal would, with no profile and in the desktop's own environment, and said "Jason uses
+  this sign-in" wherever the default route named the Reply plugin, whichever account campaigns sent from.
+- **The connect strip no longer acts on whichever profile the Reply CLI is set to.** Its sign-in, and Add Gmail, Add
+  Outlook and Add LinkedIn, could act on an account Jason's work does not send from.
+- **The Start card no longer says that no provider is connected where a route names one that cannot be used now.** It
+  says "Reply cannot be used now" where something on this machine holds the plugin back, and "The route to Reply cannot
+  send now" where the route is the cause; with no agent yet and a plugin that does not send messages, "Reply (reply)
+  does not send messages.".
+- **Your Reply sign-in is no longer lost when a token refresh fails for a passing reason** (a 429, a 5xx, a timeout, a
+  network error, or two `reply` commands refreshing it at once), since Jason needs a Reply CLI that keeps it.
+- **The Reply cards say what they could not read, never a state in its place.** A sign-in that could not be read is no
+  longer "Not signed in", a version that could not be read no longer asks for an update, routes that could not be read
+  no longer say Jason does not use the sign-in, a failed read of the links still waiting is said, and with no Reply CLI
+  found no sign-in is stated. An empty list is still said by nothing.
+- **The Reply plugin's line no longer flashes at the top of the window while Jason Desktop updates the Reply CLI at its
+  start.** It waits for that update, at most 30 seconds, and shows where the update did not mend the plugin.
+- **A refusal from Reply names the step Reply refused:** the Reply plugin's trace keeps the Reply CLI's own sentence,
+  such as "Reply did not import the contact.", beside its code.
+- **On Linux, the running Jason Desktop is docked under its own icon,** for the deb, and for an AppImage after its next
+  update.
+- **A start deploys Reply's skills where any Reply account is signed in,** not only the Reply CLI's current profile.
+- **What Jason Desktop answers is shown without the window's own wrapper** ("Error invoking remote method…") around it.
+
+## Upgrading from 0.52.0
+
+- **Updating from 0.52.0.** On macOS and Windows, Jason Desktop's update item takes this version, and so does
   `jason update apply` in a terminal. On Linux, a deb takes it with the system's own updates, and an AppImage by its own
   update item or `jason update apply`. The first start of this version then sets Jason up again, as after any update.
-- **The update registers Claude Code's plugin `jason` too.** The version you update from hands its skills step to the
-  new executable, which places the plugin once where that update redeploys Jason's runtime skills into Claude Code's
-  own folder together with this installation's role skills.
-- **An installation on another data directory** than `~/.jason` gets the plugin only from `jason install` or a typed
-  `jason skills install`, never from an update.
-- **A command-line install updated from before 0.52** that did not get it that way gets the plugin from Jason
-  Desktop's finishing step, or from a typed `jason skills install`.
-- **Going back to a version before 0.52** with `jason update rollback` takes the plugin off first.
+- **Reply CLI 0.25.0.** Below it the Reply plugin is unavailable and the Reply card says to update the Reply CLI. A
+  start in Live updates it once for this minimum where npm is on the computer and the update is not turned off;
+  otherwise update it with `npm install -g reply-cli`.
+- **Your Reply accounts after the update.** The Accounts page shows a card for each profile the Reply CLI holds and each
+  one a route names. A signed-in account whose login is in more than one Reply team, and whose profile pins none, asks
+  on its card which team it works in. Your global default is left as it is.
+- **Jason Desktop no longer hands `REPLY_PROFILE`, `REPLY_API_KEY`, `REPLY_TEAM_ID` or `REPLY_CONFIG_DIR` to the Reply
+  CLI it starts:** each card names its profile. A route that names no profile still follows the Reply CLI's current
+  profile.
+- **Jason Desktop keeps a note of each Reply account** as it last saw it, `desktop/reply-account-notes.json` in the data
+  directory.
+- **The Reply plugin package is 0.20.1.**
 - **This version does not migrate the database.**
 
 ## Known issues
 
+- A campaign with no route of its own follows the global default at every step, so moving the default with
+  `jason route set --global` moves running campaigns with it. Jason Desktop never moves a default once it is set.
+- Jason Desktop takes the computer to have one Reply CLI configuration: a runtime started with another `XDG_CONFIG_HOME`
+  than the desktop's reads Reply accounts the Accounts page cannot see.
+- The connect strip reads one Reply account, the default: a campaign whose own route names another profile is not
+  followed by it. The Start card names that campaign's account for each channel.
+- `REPLY_API_KEY`, `REPLY_TEAM_ID`, `REPLY_CONFIG_DIR` or `XDG_CONFIG_HOME` in Claude Code's environment still reach the
+  Reply CLI the connect strip runs.
+- At the first start after an update that leaves the earlier version's runtime running, such as a deb's update on Linux,
+  the Reply plugin's line can still show for about two seconds while Jason Desktop updates the Reply CLI.
 - Another plugin installed in the same Claude Code can hook the jason plugin's presses, its state and the programs it
   runs.
 - Whoever can write the plugin's `installation.json`, in its folder in the data directory, chooses the program a press
