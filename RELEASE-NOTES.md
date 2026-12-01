@@ -19,14 +19,13 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.1-rc.2
+# Jason 0.52.1
 
 Jason 0.52.1 is about which Reply account Jason works as. Jason Desktop's Accounts page now shows one card for each
 Reply account the Reply CLI holds, each bound to one login and one Reply team and marked with what Jason uses it for,
 and it says what it could not read instead of guessing a state. Claude Code's connect strip acts on the Reply account
 Jason's work uses, the Start card names the account each channel sends through, and a chat's accounts card shows the
-accounts the conversation is about. This version needs reply-cli 0.25.0. This is the second candidate, 0.52.1-rc.2: it
-is published as a pre-release for a look before 0.52.1.
+accounts the conversation is about. This version needs reply-cli 0.25.0.
 
 ## What is new since 0.52.0
 
@@ -153,6 +152,8 @@ is published as a pre-release for a look before 0.52.1.
   than the desktop's reads Reply accounts the Accounts page cannot see.
 - The connect strip reads one Reply account, the default: a campaign whose own route names another profile is not
   followed by it. The Start card names that campaign's account for each channel.
+- With no global default to Reply, the connect strip acts on the profile `default`, even where a route for a channel or
+  an operation names another Reply account. The Start card above it names that route's account.
 - `REPLY_API_KEY`, `REPLY_TEAM_ID`, `REPLY_CONFIG_DIR` or `XDG_CONFIG_HOME` in Claude Code's environment still reach the
   Reply CLI the connect strip runs.
 - At the first start after an update that leaves the earlier version's runtime running, such as a deb's update on Linux,
