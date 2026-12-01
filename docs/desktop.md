@@ -787,8 +787,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   sends through is its routes', which `jason route resolve` answers.
   A route to Jason's Reply plugin that names no profile acts as whichever profile the Reply CLI is set to when it runs,
   as the plugin runs it. Its Reply account is that profile's at each look: where the global default is such a route, the
-  card of the Reply CLI's current profile carries the Default mark, whichever profile a `reply profile use` in a
-  terminal sets. A route that names a Reply team sends in that team; the window shows it as the Reply account of its
+  card of the Reply CLI's current profile carries the Used for campaigns mark, whichever profile a `reply profile use`
+  in a terminal sets. A route that names a Reply team sends in that team; the window shows it as the Reply account of its
   profile, or of the current profile where it names none, and nothing of the team, but where such a route is the global
   default and its team is not the one that Reply account is bound to, nothing says that Jason uses that sign-in. Both
   keep working as they are, and every route Jason Desktop writes names its profile and no team.
