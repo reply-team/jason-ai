@@ -87,6 +87,8 @@ export interface StartPlugin {
     name: string | null;
     status: string | null;
     listed: boolean;
+    /** Whether plugin.list lists message.send among its operations; null where the card did not say. */
+    sends: boolean | null;
 }
 
 /** A problem the runtime names: its code and its words. */
@@ -102,6 +104,12 @@ export interface StartSending {
     usable: boolean | null;
     problems: StartProblem[];
     said: StartSaid | null;
+    /**
+     * The account the sends go through, whichever plugin the route names: the profile its binding names, or null where it
+     * names none and the plugin's binding takes one, so the sends go through whichever of its accounts is current; none
+     * where the card names no account.
+     */
+    account: { profile: string | null } | null;
 }
 
 /** One account Jason reads for the campaign: Jason's status word (active, inactive, disconnected, other), the provider's own beside it. */
@@ -537,12 +545,19 @@ function sendingOf(value: unknown): StartSending[] {
                           name: text(plugin?.['name']),
                           status: text(plugin?.['status']),
                           listed: plugin?.['listed'] !== false,
+                          sends: flag(plugin?.['sends']),
                       },
             usable: flag(read['usable']),
             problems: problemsOf(read['problems']),
             said: saidOf(read['said']),
+            account: accountOf(read['account']),
         },
     ];
+}
+
+function accountOf(value: unknown): { profile: string | null } | null {
+    const account = bag(value);
+    return account === null ? null : { profile: text(account['profile']) };
 }
 
 function channelAccountsOf(value: unknown): StartChannelAccounts[] {

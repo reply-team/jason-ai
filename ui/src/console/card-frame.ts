@@ -189,7 +189,7 @@ export const saidView = (said: Said): Html =>
 
 /**
  * A data card: its header in plain weight (a frame's caption is never bold), "As of" and Refresh in the first row; then what stands outside the facts (`before`: the AI's
- * words, labelled as the AI's, or by a caption the card supplies); then "On record now" over the runtime's facts, or "Reading..." while a read is under
+ * words, labelled as the AI's, or by a caption the card supplies); then "On record now" over the runtime's facts (unless `recorded` is false), or "Reading..." while a read is under
  * way; then `after`, the AI's again, likewise with the card's caption (a plan's question; the plan supplies one for `before` and for `after`). A stub is its header and "Show now", and with `kept` the AI's
  * parts too, as a plan's first part is never a stub. `action` is the card's own read, named with the chat and the entry;
  * `kind` a class of the card's own beside the frame's.
@@ -206,12 +206,14 @@ export function frame<T>(view: {
     kept?: boolean;
     kind?: string;
     /**
-     * Facts read from outside the runtime (a provider, as the desktop reads it), drawn once read above "On record now"
-     * under their own label, so nothing the runtime did not say stands under it.
+     * Facts read from outside the runtime (a provider, as the desktop reads it), drawn once read above the runtime's
+     * facts, so nothing the runtime did not say stands among them.
      */
     outside?: (facts: T, at: number) => Html | null;
     /** The facts read, drawn; `at` is the moment the read was answered. */
     facts: (facts: T, at: number) => Html;
+    /** False for a card whose runtime facts say only what is wrong, under the facts `outside` draws: no "On record now". */
+    recorded?: boolean;
 }): Html {
     const { chatId, index, head, held } = view;
     const control = act(view.action, chatId, index);
@@ -232,7 +234,7 @@ export function frame<T>(view: {
         </div>
         ${view.before ?? null} ${read === null || view.outside === undefined ? null : view.outside(read.facts, read.at)}
         <div class="card-facts">
-            <div class="card-rec">On record now</div>
+            ${view.recorded === false ? null : html`<div class="card-rec">On record now</div>`}
             ${read === null ? html`<div class="card-reading" role="status">Reading...</div>` : view.facts(read.facts, read.at)}
         </div>
         ${view.after ?? null}

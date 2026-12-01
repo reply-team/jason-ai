@@ -5,7 +5,7 @@
 import { posix, win32 } from 'node:path';
 import { fileCommandsOf, fileGrammars } from './chat-auto-edit.ts';
 import { askingCardedForms, cliCommandTree } from './chat-deny.ts';
-import { followsLinksIn, heldByWhatRuns, linkOperands, programName, readLiteral, systemLaunchers, type LiteralCommand } from './chat-literal.ts';
+import { followsLinksIn, heldByWhatRuns, linkOperands, programName, readLiteral, reservedWords, systemLaunchers, type LiteralCommand } from './chat-literal.ts';
 import { isOwnTool } from './chat-permission-endpoint.ts';
 
 export type Platform = 'win32' | 'darwin' | 'linux';
@@ -186,20 +186,6 @@ const searchTitle = 'Change where the shell finds programs';
 const windowsNameTitle = 'Use a path Windows reads as another name';
 /** The titles of a card the guard gives: one of them is said as itself, never as a spelling's card. */
 const guardTitles: ReadonlySet<string> = new Set([...guardedNames.map((guarded) => guarded.title), jasonFileTitle]);
-const allowedReply = [['auth', 'status'], ['account', 'list']];
-
-/**
- * The reply commands the chat runs with no card, exactly: `reply auth status` and `reply account list`, each with at most
- * `--json`, and the account list with at most `--channel email` or `--channel linkedin`; nothing else may follow. The
- * host's allow rules name the same forms (`claudeAllowedTools`), and any other word, option or value is a card.
- */
-export const replyNoCardForms: readonly string[] = (() => {
-    const forms = ['reply auth status', 'reply auth status --json', 'reply account list', 'reply account list --json'];
-    for (const channel of ['email', 'linkedin']) {
-        forms.push(`reply account list --channel ${channel}`, `reply account list --channel ${channel} --json`, `reply account list --json --channel ${channel}`);
-    }
-    return forms;
-})();
 
 /**
  * The three kinds the turn's hook refuses in every mode it rides, and the only refusals of Full access (`hookRefusal`):
@@ -269,7 +255,11 @@ export const filesFromRefusal =
 const lengthRefusal = 'That path is longer than the system takes: the chat neither reads nor writes it. Nothing was done.';
 /** The longest path each platform takes: the `\\?\` form's limit on Windows, `PATH_MAX` on macOS and Linux. */
 const pathLimit = (platform: Platform) => (platform === 'win32' ? 32_767 : 4_096);
-const replyRefusal = 'The chat runs only reply auth status and reply account list of reply: provider work goes through jason, and the connection is made on the Connect card. Nothing was run.';
+/**
+ * The refusal of every `reply` command outside Full access: the Reply CLI answers as a terminal's would, not as a campaign's
+ * route acts, so the chat's facts of an account come from Jason, and the sentence says where they are.
+ */
+const replyRefusal = 'The chat runs no reply command: an accounts card shows each Reply account you name and its sign-in, `jason sender list` a campaign\'s mailboxes and LinkedIn accounts, and jason does provider work. Nothing was run.';
 export const commandRefusal = 'That command is a person\'s own act or changes the installation, so the chat never runs it: the person runs it themselves. Nothing was run.';
 /** A jason that starts with an option, or carries a word that begins with @: refused in every mode, by the form to use. */
 export const optionRefusal = 'That command starts jason with an option, or gives it a word that begins with @, which the chat never runs: write the verb first and its options after it, such as `jason approval approve <id> --actor human:<name>`. Nothing was run.';
@@ -2735,28 +2725,80 @@ function isReply(platform: Platform, token: string): boolean {
 }
 
 /**
- * True when any command inside the text, in any part, form or nesting, runs reply with words other than the two the chat
- * runs: `auth status` and `account list`. reply is read as a program only where a program stands: the first token of a
- * part after any `NAME=value` assignments, or a later token of a part in which an earlier token runs another program (a
- * shell, an exec wrapper, a package runner). A quoted word is one token, and one given to such a program is read as a
- * command of its own. So a draft, a message, a search pattern or a folder's name that holds the word is not reply.
+ * Programs read as running the command their words give, where reply is looked for, beside `runsAnotherProgram`: `eval`,
+ * `bunx`, and `script`, whose `-c` takes a command. They stay out of that wider set, which decides more than this refusal.
+ */
+const replyRunners: ReadonlySet<string> = new Set(['eval', 'bunx', 'script']);
+/** find's options after which a program stands, the command it runs for each file. */
+const findRuns: ReadonlySet<string> = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+
+/**
+ * True when any command inside the text, in any part, form or nesting, runs reply, with whatever words. reply is read as a
+ * program only where a program stands: the first token of a part after any `NAME=value` assignments and the shell's
+ * reserved words, bash's and zsh's, each where it puts the program (`reservedWords`: `repeat`'s count skipped, `time`
+ * read as a runner, since its options come first), a later token of a part in which an earlier token runs another
+ * program (a shell, an exec wrapper, a package runner, `eval`, `bunx`, `script`), or the token after find's `-exec` and
+ * its kind. A quoted word is one token, and one given to such a program is read as a command of its own. So a draft, a
+ * message, a search pattern, a folder's name or a loop's name that holds the word is not reply.
  */
 function replyRefused(command: string, scope: ChatScope): boolean {
     for (const part of command.split(/&&|\|\||\$\(|[;|&`\n\r<>(){}]/)) {
         const tokens = (part.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(unquoted).filter((token) => token !== '');
-        const first = tokens.findIndex((token) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(token));
-        let runner = false;
-        for (const [at, token] of tokens.entries()) {
-            if (runner && /\s/.test(token) && replyRefused(token, scope)) return true;
-            if (at !== first && !runner) continue;
-            if (isReply(scope.platform, token)) {
-                const words = tokens.slice(at + 1);
-                if (!allowedReply.some((pair) => pair.every((word, index) => words[index] === word))) return true;
-            }
-            if (runsAnotherProgram(programOf(scope.platform, token))) runner = true;
-        }
+        if (replyInWords(tokens, scope)) return true;
     }
     return false;
+}
+
+/** True when one command's words run reply where a program stands (`replyRefused`). */
+function replyInWords(tokens: readonly string[], scope: ChatScope): boolean {
+    let stands = true;
+    let runner = false;
+    let finding = false;
+    let skipped = 0;
+    for (const token of tokens) {
+        if (runner && /\s/.test(token) && replyRefused(token, scope)) return true;
+        if (skipped > 0) {
+            skipped--;
+            continue;
+        }
+        const reserved = stands ? reservedWords.get(token) : undefined;
+        if (stands && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(token) || reserved === 'next')) continue;
+        if (reserved === 'after_one') {
+            skipped = 1;
+            continue;
+        }
+        if (reserved === 'after_options') {
+            stands = false;
+            runner = true;
+            continue;
+        }
+        const here = stands || runner;
+        stands = false;
+        if (finding && findRuns.has(token)) {
+            stands = true;
+            continue;
+        }
+        if (!here) continue;
+        if (isReply(scope.platform, token)) return true;
+        const program = programOf(scope.platform, token);
+        if (runsAnotherProgram(program) || replyRunners.has(program.toLowerCase())) runner = true;
+        if (program.toLowerCase() === 'find') finding = true;
+    }
+    return false;
+}
+
+/**
+ * True when the command, read as its shell would pass each command's words on (`readLiteral`), runs reply: a quote or an
+ * escape inside the program's name (`"re"ply`, `r\eply`) hides nothing. A command the literal reading holds is a card, as
+ * any other spelling the reading cannot settle.
+ */
+function literalReplyRefused(tool: string, command: string, scope: ChatScope): boolean {
+    try {
+        const reading = readLiteral(tool, command, { platform: scope.platform, home: shellHomeOf(scope) });
+        return !reading.held && reading.commands.some(({ words }) => replyInWords(words, scope));
+    } catch {
+        return false;
+    }
 }
 
 /** A text as paths in it are compared: one slash for any run of slashes or backslashes, case folded where the platform folds it. */
@@ -3123,7 +3165,7 @@ function judgeCommand(tool: string, command: string, scope: ChatScope): Judgemen
     if (respelled !== null) return { verdict: 'deny', message: respelled };
     const own = chatsOwnPlace(places, scope);
     if (own !== null) return { verdict: 'deny', message: own };
-    if (replyRefused(command, scope)) return { verdict: 'deny', message: replyRefusal };
+    if (replyRefused(command, scope) || literalReplyRefused(tool, command, scope)) return { verdict: 'deny', message: replyRefusal };
     // Where the hook rides the turn no read is blocked: a command that reads what no word of it shows is refused, as the
     // hook refuses it (`unseenReadRefusal`), and one that may walk a folder that holds the data directory without naming
     // it, which the hook refuses too, is the person's to answer each time, never covered by a grant (`walksRoot`).
@@ -3165,7 +3207,6 @@ function judgeCommand(tool: string, command: string, scope: ChatScope): Judgemen
     // Only the Bash tool's commands are fenced by the host and may be allowed or remembered; any other tool's command is
     // the person's to answer, each time.
     if (tool !== 'Bash') return { verdict: 'ask', title: 'Run a command', detail: shorten(command), remember: null };
-    if (!isCompound(command) && replyNoCardForms.includes(command.trim().split(/\s+/).join(' '))) return allow;
     // A command that names a folder holding the data directory, or in a demo run one of the person's own directories, may
     // walk it: a card each time, never covered by a grant.
     const prefix = places.some((path) => holdsFenced(scope, path)) ? null : commandPrefix(command);
@@ -3902,7 +3943,7 @@ function refusalOver(text: string, places: readonly string[], scope: ChatScope):
     if (jasonRefused !== null) return jasonRefused;
     const own = chatsOwnPlace(places, scope);
     if (own !== null) return own;
-    // reply with words other than `auth status` or `account list` is refused here as Ask first refuses it.
+    // reply, with whatever words, is refused here as Ask first refuses it.
     return replyRefused(text, scope) ? replyRefusal : null;
 }
 

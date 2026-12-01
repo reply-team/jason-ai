@@ -732,6 +732,7 @@ async function run(links: LinkPost, newInstallation: boolean): Promise<void> {
         // What the page drew a turn's mode from, and its way to draw it again once a turn finds Claude Code on the other
         // side of the floor of Full access, or its bypass not available here.
         handedClaudeVersion: () => setup.handedClaudeVersion(),
+        replyAccounts: () => setup.lookedAccounts(),
         setupChanged: () => setup.announceChange(),
         skillsGate,
         // The Open folder button of the notice that says a Full access grant's folder is kept: the file manager shows the

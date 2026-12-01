@@ -202,6 +202,8 @@ export type RouteResolution = {
     campaign_id: string;
     plugin_id: string | null;
     scope: string | null;
+    /** The account the route names, in the plugin's own words: its binding as the route holds it; null where it names none. */
+    binding: Record<string, unknown> | null;
     usable: boolean;
     /** What the claim would refuse the route for, in the claim's own codes; none when it is usable. */
     problems: ErrorDetail[];

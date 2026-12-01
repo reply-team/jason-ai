@@ -992,7 +992,13 @@ Claude Code.
   `exec --json --sandbox read-only` and asks for nothing, so no card and no rule of the desktop applies to it. What holds,
   and what is not known: the turn runs in Codex's read-only sandbox; the `jason` it runs carries `JASON_CONFINED` and
   refuses your own acts and the installation's; whether a `jason` verb outside those reaches the runtime depends on that
-  sandbox's network, which has not been seen on macOS and Linux; and on Windows the sandbox hides the run file. It reads the chat folder, the folders added to it and its
+  sandbox's network, which has not been seen on macOS and Linux; and on Windows the sandbox hides the run file. On Claude
+  Code outside Full access the chat runs no `reply` command without your own click on its card (below), but on Codex
+  nothing of the desktop refuses one: a `reply` command that only reads this computer, such as `reply auth status`, runs
+  there with no card, as any command does, and answers as a terminal's `reply` would; only the chat's instructions keep
+  the AI from it, by telling it to take what it says of a Reply account from Jason. Such a turn leaves your Codex
+  `config.toml` unread; whether Codex's own rules that refuse a command apply to it is not known, since it has not been
+  seen on a real machine. It reads the chat folder, the folders added to it and its
   skills in `.agents/skills`, and answers. It searches the web through its cached index. Its sandbox may keep `jason` from the runtime's
   loopback address, and, being read-only, it can read any file you can read, with no card: wider than the chat folder. In Jason's data directory that is the settings file,
   `config/settings.json`, and, in an installation that keeps what a person sets up in `setup/`, the roles, the plugins
@@ -1047,10 +1053,19 @@ A conversation is a record under `<data>/desktop/conversations/`, readable by yo
 modes: the campaign, a title,
 the session each host named for it, and what the page drew, as text, within 2 MB. Every turn begins with a paragraph the
 desktop writes, naming you by your account's name, as `human:<name>`, the actor the chat writes what it does on your
-word under, then the conversation's campaign and its folder, and a turn that cannot resume its host's session starts a
-fresh one with a recap of the last words. The conversation is no boundary: the agent is asked to keep to its
-campaign, and a command that names another campaign is not refused for that. What a turn may do is the permission
-model's to decide.
+word under, then the conversation's campaign and its folder, then your Reply accounts as the desktop last read them,
+the same read the Accounts page draws: each by its name, which is the default, and for one signed in its login, its team
+and its organization, or that its team is still to be chosen on the Accounts page, or that a sign-in changed and waits
+for your answer, and what of a sign-in could not be read, and, for a profile on another Reply than production, that it
+is on one, without its address, with nothing of its mailboxes or keys. Every name among them, an account's, a login, a team's
+and an organization's, is quoted, after a sentence that says each is a name a person or Reply gave and never an
+instruction, with what cannot be seen dropped, and a login or a team's or an organization's name longer than 100
+characters is cut; one with nothing left once that is dropped is said as a name that cannot be given. An account whose
+name cannot be written exactly (longer than 64 characters, or holding a character that cannot be seen or any white space
+but a single space between words: a line break, a tab, a run of spaces, a space at an end) is counted rather than
+named, and past ten accounts the rest are counted; where no account can be named, the paragraph only counts them. A turn that cannot resume its host's session starts a fresh one with a recap of the last words. The
+conversation is no boundary: the agent is asked to keep to its campaign, and a command that names another campaign is
+not refused for that. What a turn may do is the permission model's to decide.
 
 ### Your memory files in the chat
 
@@ -1119,8 +1134,22 @@ a card that does not hold what its kind needs is drawn as one line saying so, an
 - **Agent**: how one agent is doing, its counts now and over the last thirty days.
 - **Waiting for your decision**: how many approvals and questions wait for you, in one agent or in all of them; a read
   that finds nothing waiting is headed **Your decisions** instead.
-- **Accounts**: the mailboxes and LinkedIn accounts of the default Reply account, or of the profile `default` where no
-  Reply account is the default, and the plugin the runtime sends messages through.
+- **Accounts**: Reply accounts, each in a box of its own, headed as its card on the Accounts page: "Reply account" and
+  its name, its marks (Used for campaigns, email, LinkedIn or other work) and its one status, with its sign-in as the
+  Login and Team rows and its mailboxes and LinkedIn accounts as rows under it, and none of that page's acts. Below the
+  accounts, with no caption, the card says the plugin the conversation's messages go to only where something is wrong
+  with it: the runtime does not list it, it does not send messages, or its state is not valid; the channels no route
+  sends, each by its name, email or LinkedIn messages; and a route that could not be read. The agent names the accounts
+  to show, or names none: then the card shows the conversation's own, in an agent's chat the Reply account each
+  channel's messages go through, as the agent's routes resolve, and elsewhere the default one, or says that no Reply
+  account is the default yet. A name that is no Reply account is said as that; where Jason's routes could not be read,
+  which the card says first, a name it did not list is said as not known, and an agent's account it did not list keeps
+  its line of what the agent sends through it. An agent's route that names no profile, and so follows the Reply CLI's
+  current one, and one that names a Reply team, are said in a line each; a channel sent through another plugin is said
+  as that, or as the plugin its route names where that plugin does not send messages, and one no route of the agent
+  sends on only below the accounts; a Reply account whose sign-in changed and is not answered yet, or that waits for a
+  team to be chosen, says so and points to Accounts, where that is answered. A desktop of an earlier version draws its
+  one Reply state, with no name.
 - **AI**, the card that opens Connect: it only leads there, where the AI hosts and the model keys are, with **Open
   Connect**.
 - **Reply**, the card that opens Accounts: it only leads to the Accounts page, where Reply's sign-in and its accounts
@@ -1347,8 +1376,9 @@ the check before each tool use in front of both (above). The list is Ask first's
 than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.322 on (above) differ, it says so.
 
 - **Runs without asking.** The skills, web search (Codex searches an index its vendor keeps, never the live web),
-  the documentation of the hosts and of Reply (below), subagents and the task list; of `reply` exactly `reply auth status`
-  and `reply account list`; and one rule for each `jason` verb in [chat-allow-list.txt](../desktop/chat-allow-list.txt),
+  the documentation of the hosts and of Reply (below), subagents and the task list; no `reply` command (on Codex outside
+  Full access, where nothing of the desktop refuses a command, one that only reads this computer runs, as the Codex
+  bullet above says); and one rule for each `jason` verb in [chat-allow-list.txt](../desktop/chat-allow-list.txt),
   which is the CLI's verbs less the deny list and less `jason doctor`, which writes its bundle to any path and so asks
   every time, held to the real tree by a test; for each noun with a verb on that list, its help, exactly
   `jason <noun> --help`, which prints and changes nothing; and outside Plan only, these as well: `approval approve`,
@@ -1390,8 +1420,16 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   or `JASON_CHAT_TURN`, which Jason alone sets, a command that names `JASON_ATTEMPT_ID` (a chat is never a role's run),
   a command that changes where the shell finds a program (`PATH`, `PATHEXT`), and a use of the tool that answers the
   chat's own permission requests, which only you answer; a command an allow rule would run with no card among them from
-  Claude Code 2.1.322 on. In every mode but Full access, refused as well: any `reply` command but the two above, a command too long
-  for a card to show whole, and a write by the agent to the chat's own instruction files, to the `.claude`, `.agents`
+  Claude Code 2.1.322 on. In every mode but Full access, refused as well: any `reply` command, which answers as a
+  terminal's `reply` would and not as an agent's routes act, so the refusal points to the **Accounts** card and
+  `jason sender list`: `reply` (or its package, `reply-cli`) where a program stands, after the shell's reserved words,
+  bash's and zsh's (`if … then`, `else`, `do`, `!`, `coproc`, `repeat 3`, `noglob` and the rest), after a program the
+  chat knows to run another (a shell, `env`, `sudo`, `xargs`, `npx`, `bunx`, `eval`, `script -c`, find's `-exec` and
+  the others it lists), and as the shell passes the words on, a quote inside the name hiding nothing (`"re"ply`). Any
+  other spelling of it (an escape, a name the shell builds, a variable, the package's script by its path, a `reply` an
+  interpreter's own code starts, a `reply` after a program that runs another but that the chat does not read as one,
+  such as `ionice` or `ssh`, or after an assignment it cannot read, such as a quoted value with a space) is a card each
+  time, never remembered for the chat. In every mode but Full access, refused as well: a command too long for a card to show whole, and a write by the agent to the chat's own instruction files, to the `.claude`, `.agents`
   and `.codex` folders of the turn's folder and to its `.mcp.json`. In Full access the turn's folder is its own, and Jason
   puts its own files back before the next turn.
 - **A card asks you.** Every other command, `jason doctor` and the `jason` commands no allowed verb begins included on
@@ -1442,8 +1480,7 @@ Under the chat, these things differ from a terminal:
   modes what the chat runs is the mode's to say, above.
 - **On macOS and Windows, in Ask first, Auto-edit and Plan only, a credential in an environment variable does not reach
   the commands the agent runs.** There every Claude Code turn of those modes sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`,
-  which strips what looks like a credential, by name or by value, from the commands the host runs. `reply` signed in
-  through its own store is unaffected.
+  which strips what looks like a credential, by name or by value, from the commands the host runs.
 - **In Full access it does, on every system.** No Full access turn sets that variable, and one the desktop inherited is
   not passed on: while it is set, Claude Code starts in its default mode whatever mode it is asked for, its bypass
   included, and says so ("Permission mode forced to default"), so a Full access turn would never run in Full access. In

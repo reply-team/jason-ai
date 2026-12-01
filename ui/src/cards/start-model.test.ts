@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer, type StartFacts } from './answer';
-import { accountsView, planRows, recordLines, sendingView } from './start-model';
+import { accountsView, planRows, recordLines, sendingAccounts, sendingView } from './start-model';
 
 const reply = { id: 'reply', name: 'Reply', status: 'valid', listed: true };
 
@@ -25,7 +25,7 @@ describe('the Start card read from its answer', () => {
             campaign: { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null },
             plan: { who: 'Heads of sales', offer: 'A pilot', written_as: 'Ada', channels: 'Email' },
             channels: ['email'],
-            sending: [sendingEmail()],
+            sending: [sendingEmail({ account: { profile: 'work' } })],
             accounts: [
                 {
                     channel: 'email',
@@ -52,6 +52,7 @@ describe('the Start card read from its answer', () => {
         });
         expect(start.plan.writtenAs).toBe('Ada');
         expect(start.sending[0]?.plugin?.name).toBe('Reply');
+        expect(start.sending[0]?.account).toEqual({ profile: 'work' });
         expect(start.accounts?.[0]?.items[0]?.vendorStatus).toBe('connected');
     });
 
@@ -67,6 +68,11 @@ describe('the Start card read from its answer', () => {
         expect(start.plan).toEqual({ who: null, offer: null, writtenAs: null, channels: null });
         expect(start.sending).toEqual([]);
         expect(start.accounts).toBeNull();
+        // An account of another shape is no account named.
+        const odd = startOf({
+            sending: [sendingEmail({ account: 'work' }), sendingEmail({ account: { profile: 7 } })],
+        });
+        expect(odd.sending.map((each) => each.account)).toEqual([null, { profile: null }]);
     });
 });
 
@@ -152,6 +158,81 @@ describe('the words of the Start card', () => {
                 startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, status: 'unavailable' } })] }),
             ).lines,
         ).toEqual([{ text: 'Reply (reply): its state is unavailable.', problems: [] }]);
+        // A valid plugin that does not send messages, with no agent: the line says why the route cannot send. Breaks if the
+        // page drops what the card read of the plugin's operations and says only that its state is valid.
+        expect(
+            sendingView(startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, sends: false } })] }))
+                .lines,
+        ).toEqual([{ text: 'Reply (reply) does not send messages.', problems: [] }]);
+    });
+
+    // Breaks if a route that names no profile is said as a profile the card guessed, or as no account at all, if a channel
+    // the card names no account for is given one, or if the account is named by a vendor's name the page writes itself
+    // rather than by its plugin's own name.
+    it('Sending names the account each channel goes through by its plugin’s name: its profile, whichever is current where the route names none, none where the card names none', () => {
+        const campaign = { id: 'cmp_01ARZ3NDEKTSV4RRFFQ69G5F01', name: 'Spring launch', status: 'draft', said: null };
+        const acme = { id: 'acme', name: null, status: 'valid', listed: true };
+        const acmeMail = { ...acme, name: 'Acme Mail' };
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({ account: { profile: 'work' } }),
+                        sendingEmail({ channel: 'linkedin', account: { profile: 'work' } }),
+                    ],
+                }),
+            ),
+        ).toEqual(['This agent’s email and LinkedIn messages go through Reply account “work”.']);
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({ account: { profile: null } }),
+                        sendingEmail({ channel: 'linkedin', plugin: acme, account: null }),
+                    ],
+                }),
+            ),
+        ).toEqual(['This agent’s email goes through whichever Reply account is current.']);
+        expect(
+            sendingAccounts(
+                startOf({
+                    sending: [
+                        sendingEmail({ account: { profile: 'work' } }),
+                        sendingEmail({ channel: 'linkedin', account: { profile: 'li' } }),
+                    ],
+                }),
+            ),
+        ).toEqual([
+            'A new agent’s email goes through Reply account “work”.',
+            'A new agent’s LinkedIn messages go through Reply account “li”.',
+        ]);
+        // Another plugin's account under the name its manifest gives, or its id where it gives none.
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [
+                        sendingEmail({ plugin: acmeMail, account: { profile: null } }),
+                        sendingEmail({ channel: 'linkedin', plugin: acme, account: { profile: 'li' } }),
+                    ],
+                }),
+            ),
+        ).toEqual([
+            'This agent’s email goes through whichever Acme Mail account is current.',
+            'This agent’s LinkedIn messages go through acme account “li”.',
+        ]);
+        // The name as the connect strip under the card draws it (connect-core.ts, replyAccount): plain text, cut to 40
+        // characters.
+        expect(
+            sendingAccounts(
+                startOf({
+                    campaign,
+                    sending: [sendingEmail({ account: { profile: `Sales\u0007${'x'.repeat(50)}` } })],
+                }),
+            ),
+        ).toEqual([`This agent’s email goes through Reply account “Sales ${'x'.repeat(34)}…”.`]);
     });
 
     it('says there are more accounts than it lists where the provider holds more, as Desktop counts with a plus', () => {

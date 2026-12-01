@@ -63,7 +63,7 @@ import {
     type SignIn,
     type SignInFiles,
 } from './account-notes.ts';
-import { usableAccount } from './chat-header.ts';
+import { usableAccount, type AccountsLook } from './chat-header.ts';
 import { AgentFolderUnowned } from './chat-agent-folder.ts';
 import { offeredModels, type KeptLists, type ModelOffer } from './chat-models.ts';
 import type { Cli, CliResult } from './cli.ts';
@@ -765,6 +765,8 @@ export class Setup {
     #listedSignIns = new Map<string, ListedSignIn>();
     /** The profiles a route named at the last read, at any level; null where the routes were not read, or none was read. */
     #routed: Set<string> | null = null;
+    /** What the read that gave `#listed` found of the accounts as a whole, for a chat's turn (`lookedAccounts`); null before one. */
+    #looked: AccountsLook | null = null;
     /** How many reads of the setup have begun, and which of them gave `#listed` and `#routed`. */
     #readsBegun = 0;
     #listedBy = 0;
@@ -895,6 +897,15 @@ export class Setup {
      */
     handedClaudeVersion(): string | null | undefined {
         return this.#handedClaude;
+    }
+
+    /**
+     * The Reply accounts as the last whole look gave them, the very read the page draws: no Reply CLI, one not usable, or the
+     * accounts and what of them could not be read; null before a look ended in this run. Every turn of the chat names them
+     * in its first paragraph from this, and asks the Reply CLI nothing itself.
+     */
+    lookedAccounts(): AccountsLook | null {
+        return this.#looked;
     }
 
     /**
@@ -1079,7 +1090,7 @@ export class Setup {
         const none: AccountsState = { accounts: [], notRead: [], noDefault: false };
         const found = this.#deps.programs.find('reply') !== null;
         if (!found) {
-            this.#keepListing(begun, [], null);
+            this.#keepListing(begun, [], null, new Map(), { cli: 'missing' });
             return {
                 reply: { cli: { found, version: null, install: this.#installable('reply') }, signedIn: false, user: null, wired: false, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: this.#startCheck() },
                 accounts: none,
@@ -1098,7 +1109,7 @@ export class Setup {
         const tail = { belowMinimum: current ? null : belowMinimumSentence(replyMinimumVersion), ...(startUpdate === null ? {} : { startUpdate }), startCheck: this.#startCheck() };
         const nobody = { signedIn: false, user: null, wired: false, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [] };
         if (!current) {
-            this.#keepListing(begun, [], null);
+            this.#keepListing(begun, [], null, new Map(), { cli: 'unusable' });
             // Nothing was asked of a sign-in: an earlier page says so, never that nobody is signed in.
             return { reply: { cli, ...nobody, notRead: [...(version === null ? ['version' as const] : []), 'auth'], ...tail }, accounts: none };
         }
@@ -1125,8 +1136,13 @@ export class Setup {
         }
         // Noted in the listing's order once every account is read, so the note is written in one order.
         const accounts = read.map(({ account, noted, userId, record }) => (begun <= (this.#removed.get(account.name) ?? 0) ? account : this.#noted(account, noted, userId, record)));
+        const whole: AccountsState = {
+            accounts,
+            notRead: [...(profiles === null ? ['profiles' as const] : []), ...(routes === null ? ['routes' as const] : [])],
+            noDefault: routes !== null && routes.globalDefault === null,
+        };
         // Kept once the read is whole: an act clicked while a read is going names the accounts the last one listed.
-        this.#keepListing(begun, accounts, listing?.routed ?? null, new Map(read.map(({ account, pin, userId, record, keyed }) => [account.name, { pin, userId, record, keyed }])));
+        this.#keepListing(begun, accounts, listing?.routed ?? null, new Map(read.map(({ account, pin, userId, record, keyed }) => [account.name, { pin, userId, record, keyed }])), { cli: 'usable', accounts: whole });
         const acting = actingOf(accounts);
         const routeUnread = valid === null || routes === null ? ['route' as const] : [];
         // The team the global default sends in, where it names one; a key acts in its own team whatever team is asked.
@@ -1148,14 +1164,7 @@ export class Setup {
                       notRead: [...acting.notRead.filter((fact) => fact === 'auth'), ...routeUnread],
                       ...tail,
                   };
-        return {
-            reply,
-            accounts: {
-                accounts,
-                notRead: [...(profiles === null ? ['profiles' as const] : []), ...(routes === null ? ['routes' as const] : [])],
-                noDefault: routes !== null && routes.globalDefault === null,
-            },
-        };
+        return { reply, accounts: whole };
     }
 
     /**
@@ -1460,12 +1469,13 @@ export class Setup {
      * Keeps a read's accounts as the ones acts are checked against, unless a read that began after it gave them already: an
      * older read that ends last answers its own asker and changes nothing here.
      */
-    #keepListing(begun: number, accounts: AccountState[], routed: Set<string> | null, signIns: Map<string, ListedSignIn> = new Map()): void {
+    #keepListing(begun: number, accounts: AccountState[], routed: Set<string> | null, signIns: Map<string, ListedSignIn>, looked: AccountsLook): void {
         if (begun < this.#listedBy) return;
         this.#listedBy = begun;
         this.#listed = accounts;
         this.#routed = routed;
         this.#listedSignIns = signIns;
+        this.#looked = looked;
     }
 
     #startCheck(): 'pending' | 'ended' {
