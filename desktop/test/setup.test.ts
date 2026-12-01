@@ -2298,6 +2298,26 @@ test('Change team, on a ready account whose login is in more than one team: the 
         await reading.status();
         return { each, eachLog, reading };
     };
+    // Where Reply's answer in a team could not be read, that team's organization is left unsaid, told from one Reply
+    // answered for with no organization, which is none. Breaks if an organization that could not be read is said as none.
+    const orgs = await oneLogin();
+    const unanswered = new Setup({
+        ...setupDeps(orgs.each),
+        programs: {
+            find: (name) => orgs.each.programs.find(name),
+            run: (name, args, options) =>
+                name === 'reply' && args.join(' ') === '--profile web auth whoami --team-id 6 --json'
+                    ? Promise.resolve({ exit: 1, stdout: '', stderr: 'Reply could not be reached.\n' })
+                    : orgs.each.programs.run(name, args, options),
+        },
+    });
+    await unanswered.status();
+    assert.deepEqual(await unanswered.changeTeam(web), {
+        teams: [
+            { id: '5', name: 'Made-up Five', org: null, current: true },
+            { id: '6', name: 'Made-up Six', current: false },
+        ],
+    });
     // Another login signed in in a terminal between the dialog's read and the pick, in both teams, so the pin stays: the
     // move is made, but Reply then names that login in the new team, so nothing is noted and the next look says the
     // change as a change. Breaks if Change team notes another login with no word.

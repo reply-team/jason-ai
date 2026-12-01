@@ -698,8 +698,8 @@ export interface DesktopAccount extends DesktopAccountRef {
 
 /**
  * A team of a Reply account's login, as Change team offers it: its id, its name as Reply's list of the login's teams gives
- * it, empty where it gives none, the organization Reply names when asked in that team, null for a team outside one and
- * absent where Reply did not say, and whether the account is in it now.
+ * it, empty where it gives none, the organization Reply names when asked in that team, null for a team outside one or
+ * where Reply's answer names none, and absent where that answer could not be read, and whether the account is in it now.
  */
 export interface DesktopLoginTeam {
     id: string;

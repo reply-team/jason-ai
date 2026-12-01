@@ -1053,10 +1053,18 @@ function changeTeamView(teams: readonly DesktopLoginTeam[], place: Place, busy: 
             Campaigns sending through this Reply account will send in the team you pick from now on.
         </div>
         ${teams.map((team) => {
-            const org = team.org === undefined || team.org === null || team.org.name === '' ? null : team.org.name;
+            // An organization not read is said as that, never as none.
+            const org =
+                team.org === undefined ? undefined : team.org === null || team.org.name === '' ? null : team.org.name;
             return html`<div class="setrow change-team-row">
                 <div class="grow">
-                    ${team.name === '' ? 'A team with no name' : html`<strong>${team.name}</strong>`}${org === null ? null : html` (<strong>${org}</strong>)`}
+                    ${team.name === '' ? 'A team with no name' : html`<strong>${team.name}</strong>`}${
+                        org === undefined
+                            ? html` <span class="meta">(its organization could not be read)</span>`
+                            : org === null
+                              ? null
+                              : html` (<strong>${org}</strong>)`
+                    }
                 </div>
                 ${
                     team.current

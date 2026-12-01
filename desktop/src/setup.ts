@@ -306,7 +306,10 @@ export interface LoginTeam {
     id: string;
     /** As Reply's list of the login's teams names it; empty where it gives none. */
     name: string;
-    /** As Reply names it, asked in that team: null for a team outside one; absent where Reply did not say. */
+    /**
+     * As Reply names it, asked in that team: null for a team outside one, or where Reply's answer names none; absent where
+     * that answer could not be read.
+     */
     org?: ReplyOrg | null;
     current: boolean;
 }
@@ -1951,7 +1954,7 @@ export class Setup {
                 const listed: LoginTeam[] = [];
                 for (const each of teams) {
                     const said = await this.#whoamiIn(account, each.id);
-                    listed.push({ id: each.id, name: each.name, ...(said?.org === undefined ? {} : { org: said.org }), current: each.id === current.id });
+                    listed.push({ id: each.id, name: each.name, ...(said === null ? {} : { org: said.org ?? null }), current: each.id === current.id });
                 }
                 return { teams: listed };
             }

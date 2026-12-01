@@ -1615,8 +1615,9 @@ describe('Reply accounts, one card per profile', () => {
             expect(shown.querySelector('.change-team')).not.toBeNull();
             return shown;
         });
-        // The teams by name, then the organization in brackets where Reply named one, the current one marked and offered
-        // nothing, each other one a pick; and what the pick does, in a sentence.
+        // The teams by name, then the organization in brackets where Reply named one, or that it could not be read where
+        // Reply's answer in that team could not be, the current one marked and offered nothing, each other one a pick; and
+        // what the pick does, in a sentence. Breaks if an organization that could not be read is drawn as none.
         expect(words(dialog.querySelector('.change-team-why')!)).toBe(
             'Campaigns sending through this Reply account will send in the team you pick from now on.',
         );
@@ -1624,7 +1625,7 @@ describe('Reply accounts, one card per profile', () => {
         expect(rows().map(words)).toEqual([
             'Made-up Five (Made-up Org) Current',
             'Made-up Nine Choose',
-            'A team with no name Choose',
+            'A team with no name (its organization could not be read) Choose',
         ]);
         expect(inCodeFont(card())).toEqual([]);
         desktop.status = withReplyAccounts(setupFound, [bea(nine), solo]);
