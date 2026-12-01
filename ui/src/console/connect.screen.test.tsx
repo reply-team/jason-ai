@@ -576,6 +576,27 @@ describe('the Reply card, its acts', () => {
             'm_1',
             { type: 'reply', name: 'default' },
         ]);
+        cleanup();
+
+        // Where the account signed in is not the one the card draws, or the card draws none, the line sends the person to
+        // Accounts. Breaks if it asks for "it" to be made the default where the card offers no Make default.
+        const elsewhere = 'Campaigns have no Reply account to send through yet: make one the default on Accounts.';
+        const outbound = replyAccount('outbound', {
+            signedIn: true,
+            user: 'ada@example.test',
+            team: { id: '3', name: 'Made-up Three' },
+        });
+        renderConnect(withReplyAccounts(setupFound, [replyAccount('default'), outbound], { noDefault: true }));
+        card = replyCard(await openConnect());
+        expect(words(card.querySelector('.acct-head')!)).toBe('Reply account “default” Not signed in');
+        expect(Array.from(card.querySelectorAll('.acct-acts button'), words)).toEqual(['Sign in with Reply']);
+        expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([elsewhere]);
+        cleanup();
+
+        renderConnect(withReplyAccounts(setupFound, [replyAccount('sales'), outbound], { noDefault: true }));
+        card = replyCard(await openConnect());
+        expect(card.querySelector('.acct-head')).toBeNull();
+        expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([elsewhere]);
     });
 
     it('says a key’s refusal for the account it was asked for: not once the card shows another account, nor when it shows that one again, nor where the default moved while the key was asked', async () => {

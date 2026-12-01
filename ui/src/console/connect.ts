@@ -1784,11 +1784,11 @@ const firstSignInHint = (state: DesktopSetup): boolean =>
 
 /**
  * What of the accounts as a whole the desktop could not read, said as that and never as a state; and, where the routes
- * were read and name no default while accounts are signed in, that one of them is to be made the default, or the one
- * card's account where the page draws one (with none signed in, the first card says what its first sign-in does
- * instead): from a desktop of this version alone.
+ * were read and name no default while accounts are signed in, that one of them is to be made the default: on the one
+ * card outside Accounts, its own account where it `offers` Make default, else one on Accounts (with none signed in, the
+ * first card says what its first sign-in does instead): from a desktop of this version alone.
  */
-function accountsLines(state: DesktopSetup, one: boolean): Html | null {
+function accountsLines(state: DesktopSetup, one: boolean, offers = false): Html | null {
     if (!accountsSent(state)) return null;
     const notRead = listOf(state.accounts!.notRead);
     return html`${
@@ -1802,8 +1802,13 @@ function accountsLines(state: DesktopSetup, one: boolean): Html | null {
     ${
         state.accounts!.noDefault && anySignedIn(state)
             ? html`<div class="setrow meta no-default" role="note">
-                  Campaigns have no Reply account to send through yet.
-                  ${one ? 'Make it the default.' : 'Make one of these the default.'}
+                  ${
+                      !one
+                          ? 'Campaigns have no Reply account to send through yet. Make one of these the default.'
+                          : offers
+                            ? 'Campaigns have no Reply account to send through yet. Make it the default.'
+                            : 'Campaigns have no Reply account to send through yet: make one the default on Accounts.'
+                  }
               </div>`
             : null
     }`;
@@ -1975,6 +1980,10 @@ function statusOf(view: AccountView, place: Place): AccountStatus {
     if (view.teams !== null && choosesTeam()) return 'team';
     return view.ref === null || view.team !== null ? 'ready' : 'unread';
 }
+
+/** Whether a card of this status offers Make default: ready, where the desktop has it and the routes name no default. */
+const offersDefault = (state: DesktopSetup, status: AccountStatus): boolean =>
+    status === 'ready' && state.accounts?.noDefault === true && makesDefault();
 
 /**
  * An account's head: "Reply account" and its name exactly as the Reply CLI has it, the mark of a profile not on
@@ -2153,7 +2162,7 @@ function accountActs(
         acts.push(
             html`<button class="btn" type="button" ${real} ${act('connect.changeTeam', place)}>Change team</button>`,
         );
-    if (status === 'ready' && state.accounts?.noDefault === true && makesDefault())
+    if (offersDefault(state, status))
         acts.push(
             html`<button class="btn" type="button" ${real} ${act('connect.makeDefault', place)}>Make default</button>`,
         );
@@ -2214,7 +2223,8 @@ function replyCard(
             ${notInDemo()}
             ${notes && setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${notes && failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
-            ${cliLines(state.reply, real)} ${accountsLines(state, true)}
+            ${cliLines(state.reply, real)}
+            ${accountsLines(state, true, view !== null && offersDefault(state, statusOf(view, place)))}
             ${view === null ? null : html`${accountHead(state, view, place)}${accountBody(state, view, busy, place, true)}`}
             ${manageInReply()}
         </div>
