@@ -8,7 +8,7 @@ import { isEffort, type Effort } from './chat-models.ts';
 import { allowRules, denyRules, helpNouns, helpRules, withoutRequestFiles } from './chat-deny.ts';
 import type { ChatMode } from './chat-modes.ts';
 import { isTurnServerName, promptToolName } from './chat-permission-endpoint.ts';
-import { attemptVariable, chatTurnVariable, confinedVariable, guardedNames, replyNoCardForms, searchVariables, type Platform } from './chat-permission-model.ts';
+import { attemptVariable, chatTurnVariable, confinedVariable, guardedNames, searchVariables, type Platform } from './chat-permission-model.ts';
 import { compareVersions, noChromeFrom } from './host-version.ts';
 import { replyClientVariable, withReplyClient } from './reply-client.ts';
 import { isSessionMarker, sessionMarkers } from './session-markers.ts';
@@ -16,8 +16,8 @@ import { isSessionMarker, sessionMarkers } from './session-markers.ts';
 /**
  * What Claude Code runs without asking anyone, beside what its own rules already let run and the allow list's jason verbs
  * (`allowRules`): the skills, web search, subagents (`Agent`, `Task` before the tool was renamed), the task list
- * (`TodoWrite`, and the `Task*` tools that replace it on newer models), and of `reply` two read commands in their exact forms. Every
- * other tool use the host would ask about goes to the permission tool, a jason command none of the verbs begins included,
+ * (`TodoWrite`, and the `Task*` tools that replace it on newer models), and no `reply` command. Every other tool use the
+ * host would ask about goes to the permission tool, a jason command none of the verbs begins included,
  * and so does opening a web page: the agent reads text outsiders wrote, and a fetch could carry what it sees out in a URL.
  */
 export const claudeAllowedTools: readonly string[] = [
@@ -30,15 +30,12 @@ export const claudeAllowedTools: readonly string[] = [
     'TaskGet',
     'TaskList',
     'TaskUpdate',
-    // Of reply, the exact forms alone (`replyNoCardForms`): a rule with no `:*` matches the command as written and no
-    // longer one.
-    ...replyNoCardForms.map((form) => `Bash(${form})`),
 ];
 
 /**
  * The tools taken out of a turn by a bare rule, which removes a tool from the model's context. PowerShell is on by
  * default on Windows for claude.ai accounts with Git Bash, and Monitor runs a command in the background; the fence (the
- * deny rules and the `jason`/`reply` allow rules) names the Bash tool, so with both gone the one shell a turn has is the
+ * deny rules and the `jason` allow rules) names the Bash tool, so with both gone the one shell a turn has is the
  * fenced one. Git Bash is Claude Code's own prerequisite on Windows. A turn in Full access, the host's own bypass, keeps
  * the PowerShell tool as a terminal's session does (`fullAccessRemovedTools`): the turn's hook reads its commands as it
  * reads Bash's. The permission model reads any tool input that carries a command as a shell command.
@@ -501,15 +498,16 @@ export const knownDataEntries: readonly string[] = ['config', 'run', 'state', 'l
  * The desktop folder's own entries but the chat folder, named the same way; `turns` holds every turn's configuration,
  * `rollback` the application an update kept aside and the record the next start acts on, `bundle` an AppImage's copy of
  * the jason it carries, `conversations` the record of every conversation, `models.json` the models Codex offered when
- * last asked, `claude-keyed` and `codex-keyed` the hosts' folders for the turns on a provider's key with those turns'
- * transcripts, `skills-records` what the desktop placed in the chat folder's skills folders, `chats` every
+ * last asked, `reply-account-notes.json` who each Reply account was last seen signed in as, `claude-keyed` and
+ * `codex-keyed` the hosts' folders for the turns on a provider's key with those turns' transcripts, `skills-records` what
+ * the desktop placed in the chat folder's skills folders, `chats` every
  * conversation's own folder, `full-access.json` and `full-access-taken-back` what an earlier desktop kept of a standing
  * choice of Full access, removed at each start, and `mode` the record of which installation the desktop runs on, which
  * these rules keep a Claude Code turn from reading or editing. A Codex turn has no fence of the desktop's: outside Full
  * access only its own read-only sandbox, which the desktop does not narrow, holds it, and in Full access nothing does
  * (`codexArguments`).
  */
-export const knownDesktopEntries: readonly string[] = ['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'];
+export const knownDesktopEntries: readonly string[] = ['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'reply-account-notes.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'];
 
 /** The known names, then every name that is there and is not one of them, spelled as it is. */
 function namesOf(known: readonly string[], present: readonly string[], kept: string): string[] {

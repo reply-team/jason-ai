@@ -3,6 +3,27 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.20.1
+
+- Needs reply-cli 0.25.0 or newer, the release whose browser sign-in, `reply auth login`, asks who signs in every time,
+  so a second Reply account signed in from a browser already signed in to Reply is not the first one's login, and which
+  clears the profile's team pin where the new sign-in cannot use that team; Jason Desktop's sign-ins run it. reply-cli
+  also ends the sign-in at Reply's sign-in server, from 0.24.0, at a sign-out, `reply auth logout`, where an older one
+  only removed it from the computer; Jason Desktop's Sign out runs it. It keeps the sign-in when a token refresh fails
+  for a passing reason (a 429, a 5xx, a timeout or a network error)
+  and lets one process at a time refresh it, from 0.23.1, and on Windows waits a few seconds for a credentials file
+  another program holds, from 0.23.2. Jason runs several `reply` commands at once, most of all right after it starts,
+  and a reply-cli before 0.23.1 signed the person out on any refresh that failed, two of them refreshing one expired
+  sign-in together among them. With an older reply-cli the reload refuses the program, `executable_incompatible`, and
+  the package is `unavailable` until reply-cli is updated (`npm install -g reply-cli`), which Jason Desktop tries once
+  as it starts where npm is on the computer; the other packages load as before.
+- A failure's trace carries the CLI's own sentence for the ending (`cli_title`) beside its code and the status. A refusal
+  reply-cli makes of an item in Reply's answer, at status 200, says which step Reply refused there and nowhere else:
+  "Reply did not import the contact." is a refusal of the import a send makes first, for a person Reply holds nobody
+  for, and not of the send, and Reply's own code and sentence are in the trace only where Reply's item gave one and the
+  CLI passed it on. The row of `reply.refused` and the message of a refusal this version has no word for now say so,
+  where they promised Reply's code and sentence every time.
+
 ## 0.20.0
 
 - Needs reply-cli 0.23.0 or newer, the release that sends a direct email as a follow-up in the thread of an earlier one,

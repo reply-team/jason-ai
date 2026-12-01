@@ -83,29 +83,49 @@ nothing.
 
 The model calls `mcp__jason__connect` (no input) right after the Start card. The Start card draws Jason's own facts:
 which plugin the campaign's sends are routed to, and the accounts Jason reads for the campaign. What is the provider
-program's own lives here alone: whether the Reply CLI is installed and signed in, the connections made and not finished
-yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers the model one sentence; it signs in and
-connects nothing.
+program's own lives here alone: whether the Reply CLI is installed, whether the Reply account Jason uses is signed in,
+its connections made and not finished yet, and the buttons of Jason Desktop's Reply card. The tool reads and answers
+the model one sentence; it signs in and connects nothing.
 
-Under the call's row: one line of the program's state ("Reply: signed in as ...", "Reply: not signed in.", or why the
-program cannot be used), each connection waiting to be finished with Desktop's words (never its link; ten drawn and the
-rest counted, twenty kept, each name cut to a hundred characters), a line for a channel the account's plan lacks, then
-the buttons:
+The strip is about one Reply account, the one Jason Desktop's Reply card outside its Accounts page shows: the profile
+Jason's global default route names; for a global default to `reply` whose binding names no profile, the profile the
+Reply CLI is set to (`reply profile list --json`), which that route follows; with no global default to `reply`, the
+profile `default`. The strip learns it at each read from the installation's own `jason route list`, run as the decide
+strip runs its commands (`installation.json`, below). Every `reply` run but `--version` and `profile list` names that
+profile with `--profile`, and no team: the reads, the sign-in and each connect. Where it could not be learned (the
+runtime did not answer, `jason` could not be started, the answer had another shape, or the profiles could not be read
+for a binding that names none), the strip says "Which Reply account is the default could not be read." and draws Check
+again alone: it never reads the Reply CLI's current profile in its place. Where the profile learned has a name the
+strip cannot show as it is (blank, or holding a control character or a line break), the strip says so, gives that name
+to no run, sends the person to Jason Desktop's Accounts page and draws Check again alone; any other name, one beginning
+with a hyphen among them, is taken, since `--profile` takes its value whatever it begins with. A press acts as the
+account its row names.
 
-- "Sign in with Reply" (`reply auth login`, which opens the browser itself) while signed out; "Add Gmail", "Add
-  Outlook" and "Add LinkedIn" while signed in, for each channel the account has (Add LinkedIn asks the account's name
-  first, held to Desktop's rule, and passes it as one `--name=` argument); "Check again" for both;
-- drawn on the `desktop` surface alone, as the decide strip's; every other surface says to sign in and add accounts in
-  Jason Desktop;
+Under the call's row: one line of the account's state ("Reply account “work”: signed in as ...", "Reply account
+“work”: not signed in.", that its sign-in could not be read, or why the program or the account cannot be used), each
+connection waiting to be finished with Desktop's words (never its link; ten drawn and the rest counted, twenty kept,
+each name cut to a hundred characters), a line for a channel the Reply account's plan lacks and one for each list that
+could not be read, then the buttons:
+
+- "Sign in with Reply" (`reply --profile <account> auth login`, which opens the browser itself) while signed out; "Add
+  Gmail", "Add Outlook" and "Add LinkedIn" while signed in, for each channel the Reply account has (Add LinkedIn asks
+  the LinkedIn account's name first, held to Desktop's rule, and passes it as one `--name=` argument); "Check again"
+  for both;
+- drawn on the `desktop` surface alone, as the decide strip's; every other surface says to sign in to Reply and connect
+  a mailbox or a LinkedIn account on Jason Desktop's Accounts page;
 - drawn only for a person at the computer the session runs on, since a press opens that computer's browser: "desktop"
   names the application that draws, not the machine. At the call and again at every press the strip reads the
   session's facts and draws no button where the session is hosted (`isHosted`), where the environment carries an SSH
   session's marks (`SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY`), or where the platform is one the strip cannot open a
   browser on (WSL, or one it does not know). Under its buttons the strip says that a link opens in the browser of the
   computer the session runs on;
-- none at all where the program is missing, is older than 0.23.0 (the minimum Jason Desktop holds), or is a batch file
-  npm did not write; there the line alone says so, and the model is told how the program is installed. A program that
-  cannot be run, or does not answer in time, says so and keeps Check again;
+- none at all where the program is missing, is older than 0.25.0 (the minimum Jason Desktop holds, and a guard holds the
+  two equal), or is a batch file npm did not write; there the line alone says so, and the model is told how the program
+  is installed. A program that cannot be run, or does not answer in time, says so and keeps Check again;
+- Check again alone where which Reply account Jason uses could not be learned or has a name the strip cannot show,
+  where its sign-in could not be read (a sign-in would replace one the strip cannot see), and where the Reply CLI
+  does not hold its profile: then the line says to sign it in on Jason Desktop's Accounts page, which also adds it to
+  the Reply CLI;
 - none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
   the same rule as the decide strip's;
 - keyed `connect:<act>`, with no hotkey, `autoFocus` or `action`; one act at a time, whichever row it came from, and no
@@ -134,13 +154,14 @@ system folder, on Windows; `/usr/bin/open` on macOS; on Linux the `xdg-open` the
 opened nowhere and the strip says so). The link is never drawn, never kept in the strip's state, never put in a line and
 never told the model.
 
-A press tells the model one plain sentence where Desktop's card would have moved on: "Signed in to Reply." once Reply
-confirms the sign-in, and after Check again the state as it now reads ("Checked Reply again: signed in, and no
-connection is waiting to be finished."), only where it differs from the last sentence told. The model is told that the
-person is signed in, never as whom. An add tells nothing: it is finished in the browser, and Check again says what
-became of it. A connect's refusal is shown in Desktop's own sentence for its code; a failed sign-in shows the program's
-last line, cut to 300 characters, with its control characters dropped and anything shaped like a link said as
-"(a link)". A press's line is drawn only where the buttons are; it tells the model nothing.
+A press tells the model one plain sentence where Desktop's card would have moved on: "Signed in to Reply account
+“work”." once a read of that account confirms the sign-in, and after Check again the state as it now reads ("Checked
+Reply account “work” again: signed in, and no connection is waiting to be finished."), only where it differs from the
+last sentence told. The model is told which Reply account and whether it is signed in, never as whom. An add tells
+nothing: it is finished in the browser, and Check again says what became of it. A connect's refusal is shown in
+Desktop's own sentence for its code; a failed sign-in shows the program's last line, cut to 300 characters, with its
+control characters dropped and anything shaped like a link said as "(a link)". A press's line is drawn only where the
+buttons are; it tells the model nothing.
 
 ## Auto mode
 
@@ -149,10 +170,10 @@ and its verdict on the model's call of a strip's tool is not stable: a refused c
 the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its two tools
 that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
 Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
-installation's own program); the connect strip's run never reads its input and only runs the Reply CLI's own read
-verbs (`--version`, `auth status`, `account list`, `account pending`), and what those do to their own sign-in is the
-CLI's. Each run fixes what its row draws, and every decision, sign-in and added account is the person's own press.
-Three conditions hold it:
+installation's own program); the connect strip's run never reads its input and only runs `jason route list`, through
+the same program, and the Reply CLI's own read verbs (`--version`, `profile list`, `auth status`, `account list`,
+`account pending`), and what those do to their own sign-in is the CLI's. Each run fixes what its row draws, and every
+decision, sign-in and connected mailbox or LinkedIn account is the person's own press. Three conditions hold it:
 
 - only its own two tools, each heard by its full name, `mcp__jason__decide` and `mcp__jason__connect`; the question
   about any other tool is never the module's;
@@ -249,7 +270,7 @@ is caught even where the hash would not show it.
 
 ## installation.json
 
-The strip runs the Jason of the installation that placed the plugin, never one found on the `PATH`. That
+Each strip runs the Jason of the installation that placed the plugin, never one found on the `PATH`. That
 installation writes, beside `.claude-plugin/`, one file:
 
 ```json
@@ -260,11 +281,12 @@ installation writes, beside `.claude-plugin/`, one file:
   Windows, a `/` root elsewhere; a network path is refused.
 - `data_dir`: the absolute path of the data directory, by the same rule. It is required, the default data directory
   included: a command started without it would take whatever `JASON_DATA_DIR` the session's environment carries, and
-  decide in that Jason. It reaches each command as `JASON_DATA_DIR`.
+  decide in that Jason, or read that Jason's routes. It reaches each command as `JASON_DATA_DIR`.
 - Any other member is ignored.
 
-The file is read at each call of the strip. Absent, unreadable or not this shape, the strip reads nothing, draws no
-button and says that Jason is not set up for this plugin; with no data directory in it, the strip says that.
+The file is read at each call of a strip, and by the connect strip again at each run of `jason`. Absent, unreadable or
+not this shape, the strip reads nothing, draws no button and says that Jason is not set up for this plugin; with no data
+directory in it, the strip says that.
 
 ## Limits
 
@@ -277,6 +299,9 @@ Named here, not mended:
   `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
   plain drive path, names the folder whose `rundll32.exe` and `url.dll` open a link. Every child gets the session's
   whole environment; the link stands in the opener's argument list while it runs.
+- The connect strip's `--profile` decides which Reply CLI profile a run acts as, `REPLY_PROFILE` in the session's
+  environment included, but `REPLY_API_KEY`, `REPLY_TEAM_ID`, `REPLY_CONFIG_DIR` or `XDG_CONFIG_HOME` there still
+  reach the Reply CLI: another credential, another team or another configuration than Jason's work uses.
 - "Desktop only" is not "this machine only": the strip reads the session's facts (hosted, an SSH session's marks, the
   platform), and a session reached by any other means (a remote desktop, a tunnel the environment does not mark) is
   beyond what it can know. A link then opens in the browser of the computer the session runs on, as the strip's line

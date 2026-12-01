@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { replyNoCardForms } from '../src/chat-permission-model.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -75,7 +74,7 @@ test('a Codex turn in Full access acts with no sandbox and reads the person\'s o
     assert.deepEqual(codexArguments({ platform: 'linux', mode: 'full_access', model: 'gpt-5', resume: 'thr-1' }).slice(-5), ['--model', 'gpt-5', 'resume', 'thr-1', '-']);
 });
 
-test('the allowed tools are the skills, web search, subagents, the task list, two reply reads, each allowed jason verb and each noun\'s help; with no hook, below the floor of Full access, no verb that reads a request\'s content', () => {
+test('the allowed tools are the skills, web search, subagents, the task list, each allowed jason verb and each noun\'s help; with no hook, below the floor of Full access, no verb that reads a request\'s content', () => {
     assert.deepEqual(valuesOf(claudeArguments({ ...turn, settingsFile: '/data/desktop/turns/turn-0123456789abcdef01234567.settings.json' }), '--allowedTools'), [
         ...claudeAllowedTools,
         ...fence.allowed.map((verb) => `Bash(jason ${verb}:*)`),
@@ -86,7 +85,7 @@ test('the allowed tools are the skills, web search, subagents, the task list, tw
         ...withoutRequestFiles(fence.allowed).map((verb) => `Bash(jason ${verb}:*)`),
         ...helpNouns(fence.allowed, []).map((noun) => `Bash(jason ${noun} --help)`),
     ]);
-    assert.deepEqual(claudeAllowedTools.filter((tool) => tool.startsWith('Bash(')), replyNoCardForms.map((form) => `Bash(${form})`));
+    assert.deepEqual(claudeAllowedTools.filter((tool) => tool.startsWith('Bash(')), [], 'the host runs no shell command by a rule of its own: of jason the allow list\'s, of reply none');
     assert.ok(!claudeArguments(turn).includes('Bash(jason:*)'));
     for (const tool of ['Skill', 'WebSearch', 'Task', 'TodoWrite']) assert.ok(claudeAllowedTools.includes(tool), tool);
     // A web page is opened by a card: the agent reads text outsiders wrote, and a fetch could carry what it sees out in a URL.
@@ -310,7 +309,7 @@ test('the data rules refuse every entry of the data directory but desktop, and e
     assert.deepEqual(plain, [
         ...['config', 'run', 'state', 'logs', 'plugins', 'ui', 'work', 'skills', 'update', 'doctor', 'autostart', 'setup', 'layout.json', 'claude-code'].map((name) => `//Users/a/.jason/${name}`),
         '//Users/a/.jason/jason.db',
-        ...['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'].map((name) => `//Users/a/.jason/desktop/${name}`),
+        ...['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'reply-account-notes.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'].map((name) => `//Users/a/.jason/desktop/${name}`),
         '//Users/a/.jason/desktop/notes.txt',
     ]);
     assert.deepEqual(rules.slice(0, 4), ['Read(//Users/a/.jason/config)', 'Read(//Users/a/.jason/config/**)', 'Edit(//Users/a/.jason/config)', 'Edit(//Users/a/.jason/config/**)']);
@@ -322,7 +321,7 @@ test('the data rules refuse every entry of the data directory but desktop, and e
 test('the data rules name the known entries even before they exist, so one made during a turn is refused too', () => {
     assert.deepEqual(targetsOf(dataRules('linux', '/home/a/.jason', [], [])), [
         ...['config', 'run', 'state', 'logs', 'plugins', 'ui', 'work', 'skills', 'update', 'doctor', 'autostart', 'setup', 'layout.json', 'claude-code'].map((name) => `//home/a/.jason/${name}`),
-        ...['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'].map((name) => `//home/a/.jason/desktop/${name}`),
+        ...['settings.json', 'provider-keys', 'electron', 'turns', 'rollback', 'bundle', 'conversations', 'conversations-stamped', 'claude-keyed', 'codex-keyed', 'models.json', 'reply-account-notes.json', 'skills-records', 'chats', 'chat-full', 'chat-full-ended', 'chat-full-records', 'full-access.json', 'full-access-taken-back', 'window-pairing.json', 'mode', 'demo-start-over', 'machine-setup.json'].map((name) => `//home/a/.jason/desktop/${name}`),
     ]);
 });
 

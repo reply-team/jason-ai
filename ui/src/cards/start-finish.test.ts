@@ -96,6 +96,46 @@ const noProvider = {
     accounts_unread: 'no_provider',
 };
 
+/** Reply as the card names it where plugin.list was not read, or does not list it: by its id alone. */
+const unlisted = { id: 'reply', name: null, status: null, listed: false };
+
+/**
+ * A route names Reply for both channels, and Reply cannot be used now: not the state before set-up. As the runtime says
+ * it for an agent: plugin.list lists Reply unavailable, and the claim refuses with plugin_unavailable.
+ */
+const unusable = {
+    sending: ['email', 'linkedin'].map((channel) => ({
+        ...routed(channel),
+        plugin: { ...reply, status: 'unavailable' },
+        usable: false,
+        problems: [
+            { code: 'plugin_unavailable', message: 'Plugin reply is installed but unavailable on this machine.' },
+        ],
+    })),
+    ready: { provider: { connected: false, name: null }, account: false, draft: true },
+};
+
+/** The same routes for an agent, refused by the claim with the code given, Reply as plugin.list lists it beside that code. */
+const unusableFor = (code: string, plugin: Record<string, unknown> = reply) => ({
+    ...unusable,
+    sending: ['email', 'linkedin'].map((channel) => ({
+        ...routed(channel),
+        plugin,
+        usable: false,
+        problems: [{ code, message: 'The runtime says what to fix.' }],
+    })),
+});
+
+/**
+ * The same routes with no agent yet: Reply as plugin.list lists it, with its own problems, which the card cannot use
+ * now, held back by its environment where it is unavailable.
+ */
+const unusableWithNoAgent = (plugin: Record<string, unknown>, problems: { code: string; message: string }[] = []) => ({
+    ...unusable,
+    campaign: null,
+    sending: ['email', 'linkedin'].map((channel) => ({ ...routed(channel), plugin, usable: false, problems })),
+});
+
 describe('1. a person who has not set up yet sees no error', () => {
     it('a draft with no provider: one calm line in place of the accounts, and no refusal anywhere', () => {
         const drawn = page(noProvider);
@@ -144,6 +184,51 @@ describe('2. what is left before Go', () => {
         expect(drawn).toContain('No account can send yet');
         expect(drawn).toContain('data-done="false"');
     });
+
+    // Breaks if a route to a plugin that cannot be used now is drawn as no provider connected, which sends the person to
+    // connect one over the route there is; or if a cause the route holds is said as the plugin being unusable, which
+    // sends the person to repair a plugin that is fine, or a hold of the machine as the route's.
+    it('a routed plugin that cannot be used now is said as that, never as no provider; a cause the route holds, as the route', () => {
+        expect(readyFacts(startOf(unusable))[0]).toEqual({ done: false, text: 'Reply cannot be used now' });
+        const unusableDrawn = page(unusable);
+        expect(unusableDrawn).toContain('Reply cannot be used now');
+        expect(unusableDrawn).not.toContain('No provider is connected');
+        // A hold of the machine as the runtime says it: Reply unavailable in plugin.list, for an agent or with no agent yet,
+        // where with none its problem is its environment's; or, plugin.list not read, the claim's plugin_unavailable alone.
+        // Breaks if either the plugin's state or that code stops saying the hold.
+        for (const held of [
+            unusableWithNoAgent({ ...reply, status: 'unavailable' }, [
+                { code: 'executable_missing', message: 'The Reply CLI is not installed.' },
+            ]),
+            unusableFor('plugin_unavailable', { ...reply, status: 'unavailable' }),
+        ])
+            expect(readyFacts(startOf(held))[0]).toEqual({ done: false, text: 'Reply cannot be used now' });
+        expect(readyFacts(startOf(unusableFor('plugin_unavailable', unlisted)))[0]).toEqual({
+            done: false,
+            text: 'reply cannot be used now',
+        });
+        for (const held of [
+            unusableFor('plugin_operation_unsupported'),
+            unusableFor('binding_invalid'),
+            unusableFor('contract_incompatible'),
+            unusableWithNoAgent({ ...reply, sends: false }),
+        ])
+            expect(readyFacts(startOf(held))[0]).toEqual({ done: false, text: 'The route to Reply cannot send now' });
+        expect(readyFacts(startOf(unusableFor('plugin_not_loaded', unlisted)))[0]).toEqual({
+            done: false,
+            text: 'The route to reply cannot send now',
+        });
+        const drawn = page(unusableFor('binding_invalid'));
+        expect(drawn).toContain('The route to Reply cannot send now');
+        expect(drawn).not.toContain('Reply cannot be used now');
+        expect(drawn).not.toContain('No provider is connected');
+        // With no agent, the page says why the route cannot send where the plugin does not send messages: never a bare
+        // "its state is valid" beside the route that cannot send.
+        const notSending = page(unusableWithNoAgent({ ...reply, sends: false }));
+        expect(notSending).toContain('The route to Reply cannot send now');
+        expect(notSending).toContain('Reply (reply) does not send messages.');
+        expect(notSending).not.toContain('its state is valid');
+    });
 });
 
 describe('3. Go only where it is true', () => {
@@ -181,6 +266,30 @@ describe('3. Go only where it is true', () => {
         const drawn = page(noProvider);
         expect(drawn).not.toContain('cards.go');
         expect(drawn).toContain('Go waits for a connected provider and an account that can send.');
+        // A routed plugin that cannot be used now: Go waits for it, never for a provider to be connected.
+        expect(goOf(startOf(unusable)).missing).toBe(
+            'Go waits for Reply to be usable, and for an account that can send.',
+        );
+        expect(
+            goOf(
+                startOf({
+                    ...unusable,
+                    ready: { provider: { connected: false, name: null }, account: true, draft: true },
+                }),
+            ).missing,
+        ).toBe('Go waits for Reply to be usable.');
+        // A cause the route holds: Go waits for a route that can send, never for the plugin to be usable.
+        expect(goOf(startOf(unusableFor('plugin_operation_unsupported'))).missing).toBe(
+            'Go waits for a route that can send, and for an account that can send.',
+        );
+        expect(
+            goOf(
+                startOf({
+                    ...unusableFor('binding_invalid'),
+                    ready: { provider: { connected: false, name: null }, account: true, draft: true },
+                }),
+            ).missing,
+        ).toBe('Go waits for a route that can send.');
     });
 
     it('an agent already active: no button and no proposal', () => {

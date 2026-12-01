@@ -1,8 +1,8 @@
 /**
- * Pure: the Reply CLI's account verbs as the desktop uses them, and nothing of the desktop's own: the arguments each verb
- * is started with, the shapes it prints under `--json` and the codes its refusals carry. This file is the desktop's
- * whole knowledge of that contract, so a change to it at the CLI is a
- * change here; `test/reply-cli-account-fixture.ts` holds what the CLI prints, taken from the CLI's own tests.
+ * Pure: the Reply CLI's account verbs as the desktop uses them, and what its `auth logout` prints, and nothing of the
+ * desktop's own: the arguments each verb is started with, the shapes it prints under `--json` and the codes its
+ * refusals carry. This file is the desktop's whole knowledge of that contract, so a change to it at the CLI is a change
+ * here; `test/reply-cli-account-fixture.ts` holds what the CLI prints, taken from the CLI's own tests.
  *
  * The CLI prints a verb's result as one JSON object on stdout and exits 0; it ends a refusal with one JSON line
  * `{"error":{"code",...}}` on stderr and exits 1, a usage error (a `usage.*` code) exits 2, and a write whose outcome it
@@ -15,6 +15,7 @@ export type ReplyCliProvider = 'gmail' | 'office365';
 /** The codes the desktop does something with; every other code is shown by the code alone. */
 export const replyCliCodes = {
     emailLinkProviderRequired: 'email_link.provider_required',
+    emailLinkNotAvailable: 'email_link.not_available',
     emailAccountNotFound: 'email_account.not_found',
     emailAccountLimitReached: 'email_account.limit_reached',
     emailAccountNoFreeMailboxSlots: 'email_account.no_free_mailbox_slots',
@@ -51,6 +52,12 @@ export function reconnectArguments(channel: ReplyCliChannel, id: string): string
 
 /** `account pending`, one channel at a time, as the accounts are listed. */
 export const pendingArguments = (channel: ReplyCliChannel): string[] => ['account', 'pending', '--channel', channel, json];
+
+/**
+ * The refusals of `account pending` that say a channel has no such links here, not that they could not be read: a Reply
+ * that issues no one-mailbox email links, and a plan or role that does not include them.
+ */
+export const pendingNoneCodes: ReadonlySet<string> = new Set([replyCliCodes.emailLinkNotAvailable, replyCliCodes.accessFeatureUnavailable]);
 
 /** `account limits <id> --channel email`: read without `--daily`, set with it. */
 export const limitsArguments = (id: string, daily?: number): string[] =>
@@ -183,4 +190,33 @@ export function readState(stdout: string): { status: 'active' | 'inactive'; chan
 /** `account unblock`: `{"channel":"email","id","unblocked":true}`; `account delete`: `{"channel","id","deleted":true}`. */
 export function readDone(stdout: string, field: 'unblocked' | 'deleted'): boolean {
     return objectOf(stdout)?.[field] === true;
+}
+
+/**
+ * How a sign-out ended at Reply: the sign-in server `confirmed` it ended the sign-in, or did not (`unconfirmed`);
+ * `none` where no ending was asked of it, for a key's sign-in, for none stored, or by a CLI before 0.24.0; `unread` for
+ * a print of another shape.
+ */
+export type ReplyCliRevocation = 'confirmed' | 'unconfirmed' | 'none' | 'unread';
+
+/**
+ * `auth logout`: `{"logged_out"}`, and from reply-cli 0.24.0 `"revoked"` beside it where the CLI asked Reply's sign-in
+ * server to end a browser's sign-in, `false` where the server did not confirm it. The CLI removes the sign-in here and
+ * exits 0 either way, adding one warning on stderr for the unconfirmed one, which is never read.
+ */
+export function readRevocation(stdout: string): ReplyCliRevocation {
+    const raw = objectOf(stdout);
+    if (raw === null || typeof raw['logged_out'] !== 'boolean') return 'unread';
+    const revoked = raw['revoked'];
+    if (revoked === undefined) return 'none';
+    return revoked === true ? 'confirmed' : revoked === false ? 'unconfirmed' : 'unread';
+}
+
+/**
+ * `auth login` and `auth login --with-token`: whether reply-cli 0.25.0 cleared the profile's team pin, a team the new
+ * sign-in cannot use, which it says as `"cleared_team_id"` beside `"logged_in"`; false for a print of another shape.
+ */
+export function readClearedPin(stdout: string): boolean {
+    const raw = objectOf(stdout);
+    return raw?.['logged_in'] === true && typeof raw['cleared_team_id'] === 'number';
 }

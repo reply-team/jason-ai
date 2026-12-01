@@ -25,7 +25,15 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   the letter ends with "End of the letter.", and Expand shows it whole.
 - **Start** (`show_start`): the agent's proposal for a first campaign (who, what is offered, who it is written as, the
   channels), which provider each channel's sends go through, the accounts Jason can send from on each channel, what is
-  on record, and that every message waits for your yes, with Go.
+  on record, and that every message waits for your yes, with Go. For each channel the card names the account its sends
+  go out as, the profile the route names, under the plugin's own name ("This agent’s email goes through Reply account
+  “work”."); a route to Reply that names no profile follows whichever profile the Reply CLI is set to, which the card
+  does not read, and it says "whichever Reply account is current". A route that names a plugin which cannot be used now
+  is said as that, never as no provider connected: "Reply cannot be used now" where something on this machine holds the
+  plugin back, such as a program it needs that is missing or too old, and "The route to Reply cannot send now" where the
+  route is the cause, such as a plugin that does not send messages or a binding it refuses. The agent is told all of
+  this too, with where to look for the fix, but never a profile's name: anyone who can write a route can write that
+  name, so the card draws it and the agent's summary only says that the card names it.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons that steer the conversation, Open, Review, More, Go and Refresh, never act. Each puts a sentence of fixed
@@ -54,12 +62,16 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   the strip, and after a block of it settles, no button of it acts. The buttons are drawn in the desktop app only:
   elsewhere the strip says in a line that nothing is decided under the card, and you decide in Jason Desktop or by
   telling the agent.
-- **connect**, right under the Start card: whether Reply is signed in and the state of its accounts, read from the Reply
-  CLI on the computer the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name
-  first) and Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session
-  runs on, since a press opens that computer's browser: never where the session is hosted or reached over SSH.
-  Elsewhere a line says to sign in and add accounts in Jason Desktop. A link a press makes is handed to the system's
-  own opener and never shown or kept.
+- **connect**, right under the Start card: the Reply account Jason uses, by its name, whether it is signed in and its
+  connections waiting to be finished ("Reply account “work”: signed in as …"), read from the Reply CLI on the computer
+  the session runs on, with Sign in with Reply, Add Gmail, Add Outlook, Add LinkedIn (its name first) and Check again.
+  It is the account Jason Desktop's Reply card outside Accounts shows: the one Jason's default sends through, or the
+  profile `default` where Jason has no global default to `reply`. Every read and press names it, whatever profile the
+  Reply CLI is set to; where which account it is could not be read, or its sign-in could not be read, the strip says so
+  and offers only Check again. Its buttons are drawn in the desktop app, and only for a person at the computer the session runs on,
+  since a press opens that computer's browser: never where the session is hosted or reached over SSH. Elsewhere a line
+  says to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop's Accounts page. A link a press
+  makes is handed to the system's own opener and never shown or kept.
 
 ## 4. A card is not an act
 

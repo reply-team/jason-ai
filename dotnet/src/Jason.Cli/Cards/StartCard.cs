@@ -10,9 +10,10 @@ namespace Jason.Cli.Cards;
 /// The Start card, <c>show_start</c>: Jason's own facts about whether an agent can start, every one from an operation a
 /// verb has. The plan in the model's words; which plugin each of the plan's channels sends through and whether it can
 /// (<c>route.resolve</c> for a campaign, <c>route.list</c> without one, the plugin's name and state from
-/// <c>plugin.list</c>, whose manifest names it); the accounts <c>sender.list</c> reads for the campaign, a page per
-/// channel; and the draft's status. The provider's own program, whether it is installed or signed in and its pending
-/// connections, is never read here and never named: that is the connect strip's, under the card.
+/// <c>plugin.list</c>, whose manifest names it), and the account the route's binding names; the accounts
+/// <c>sender.list</c> reads for the campaign, a page per channel; and the draft's status. The provider's own program,
+/// whether it is installed or signed in and its pending connections, is never read here and never named: that is the
+/// connect strip's, under the card.
 /// </summary>
 internal static class StartCard
 {
@@ -261,7 +262,7 @@ internal static class StartCard
     /// <summary>The plugin as the card names it: its id, the name its manifest gives, its state and its problems as <c>plugin.list</c> lists them.</summary>
     private static JsonObject Plugin(string id, CardRead plugins)
     {
-        var listed = (plugins.Body?["plugins"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(each => CardFacts.Text(each["id"]) == id);
+        var listed = Listed(id, plugins);
         return new JsonObject
         {
             ["id"] = id,
@@ -273,13 +274,29 @@ internal static class StartCard
         };
     }
 
+    private static JsonObject? Listed(string id, CardRead plugins) =>
+        (plugins.Body?["plugins"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(each => CardFacts.Text(each["id"]) == id);
+
     private static JsonArray Problems(JsonNode? problems) =>
         new((problems as JsonArray ?? []).OfType<JsonObject>()
             .Select(each => (JsonNode)new JsonObject { ["code"] = CardFacts.Text(each["code"]), ["message"] = CardFacts.Text(each["message"]) })
             .ToArray());
 
     private static JsonObject Unrouted(string channel, JsonObject? said) =>
-        new() { ["channel"] = channel, ["plugin"] = null, ["usable"] = null, ["problems"] = new JsonArray(), ["said"] = said };
+        new() { ["channel"] = channel, ["plugin"] = null, ["usable"] = null, ["problems"] = new JsonArray(), ["said"] = said, ["account"] = null };
+
+    /// <summary>
+    /// The account a route sends as, whichever plugin it names: the profile its binding names. Where it names none, a null
+    /// profile for a plugin whose binding schema, as <c>plugin.list</c> lists it, takes one, whose sends then go through
+    /// whichever of its accounts is current, which the card never reads; and no account for a plugin whose binding takes
+    /// no profile, or one <c>plugin.list</c> does not list.
+    /// </summary>
+    private static JsonObject? Account(JsonNode? binding, JsonObject? listed) =>
+        binding is JsonObject named && CardFacts.Text(named["profile"]) is { Length: > 0 } profile
+            ? new JsonObject { ["profile"] = profile }
+            : listed?["binding_schema"] is JsonObject schema && schema["properties"] is JsonObject properties && properties.ContainsKey("profile")
+                ? new JsonObject { ["profile"] = null }
+                : null;
 
     /// <summary>
     /// Where a campaign's sends on a channel go, as the claim reads it: the plugin and whether it can send now with each
@@ -299,6 +316,7 @@ internal static class StartCard
             ["usable"] = route["usable"] is JsonValue usable && usable.TryGetValue<bool>(out var can) ? can : null,
             ["problems"] = Problems(route["problems"]),
             ["said"] = null,
+            ["account"] = Account(route["binding"], Listed(pluginId, plugins)),
         };
     }
 
@@ -314,10 +332,9 @@ internal static class StartCard
             return Unrouted(channel, Said(routes));
         }
 
-        var pluginId = CardFacts.Text(global["channels"]?[Sends]?[channel]?["plugin_id"])
-            ?? CardFacts.Text(global["operations"]?[Sends]?["plugin_id"])
-            ?? CardFacts.Text(global["default"]?["plugin_id"]);
-        if (pluginId is null)
+        var level = new[] { global["channels"]?[Sends]?[channel], global["operations"]?[Sends], global["default"] }
+            .FirstOrDefault(each => CardFacts.Text(each?["plugin_id"]) is not null);
+        if (CardFacts.Text(level?["plugin_id"]) is not { } pluginId)
         {
             return Unrouted(channel, null);
         }
@@ -330,6 +347,7 @@ internal static class StartCard
             ["usable"] = plugins.Body is null ? null : CardFacts.Text(plugin["status"]) == "valid" && plugin["sends"]!.GetValue<bool>(),
             ["problems"] = plugin["problems"]!.DeepClone(),
             ["said"] = plugins.Body is null ? Said(plugins) : null,
+            ["account"] = Account(level!["binding"], Listed(pluginId, plugins)),
         };
     }
 
@@ -392,20 +410,31 @@ internal static class StartCard
         var provider = CardFacts.Text(ready["provider"]?["id"]);
         var account = Flag(ready["account"]);
         var draft = Flag(ready["draft"]) == true;
+        // A plugin a route names that cannot be used now: never said as no provider, which would send the model to route one.
+        var unusable = sending.OfType<JsonObject>().FirstOrDefault(each => each["plugin"] is JsonObject && Flag(each["usable"]) == false);
+        var unusableId = CardFacts.Text(unusable?["plugin"]?["id"]);
         // What is left before Go is said for two states alone, no agent yet and a draft: every other status, paused among
         // them, is told no Go and no next step, since resuming is the person's own word.
         if (campaign is null || CardFacts.Text(campaign["status"]) == "draft")
         {
             said.Add(string.Join("; ", new[]
             {
-                connected ? $"Before Go: a provider is connected ({provider})" : "Before Go: no provider is connected",
+                connected ? $"Before Go: a provider is connected ({provider})"
+                    : unusableId is null ? "Before Go: no provider is connected"
+                    : HeldByMachine(unusable!) ? $"Before Go: {unusableId} is routed but cannot be used now"
+                    : $"Before Go: the route to {unusableId} cannot send now",
                 account switch { true => "an account can send", false => "no account can send", null => "the accounts are read once there is a draft agent" },
                 draft ? "the draft is on record." : "no draft is on record yet.",
             }));
             var failed = sending.OfType<JsonObject>().Select(each => each["said"]).OfType<JsonObject>()
                 .Select(each => CardFacts.Text(each["code"])).FirstOrDefault(code => code is not null && code != "no_route");
+            var problems = sending.OfType<JsonObject>().Where(each => CardFacts.Text(each["plugin"]?["id"]) == unusableId)
+                .SelectMany(each => (each["problems"] as JsonArray ?? []).Select(problem => CardFacts.Text(problem?["code"])).OfType<string>())
+                .Distinct(StringComparer.Ordinal).ToList();
             said.Add(failed is not null && !connected
                 ? $"Next: where sends go could not be read ({failed}); call show_start again, and `jason status` checks the installation."
+                : !connected && unusableId is not null
+                ? UnusableNext(campaign, unusable!, unusableId, problems.Count == 0 ? string.Empty : $" ({string.Join(", ", problems)})")
                 : !connected
                 ? "Next: the person signs in to the provider with the buttons under the card (call mcp__jason__connect), then you wire its plugin, the plugin's grant and its route."
                 : !draft
@@ -428,7 +457,7 @@ internal static class StartCard
                     false => problems.Length == 0 ? "cannot send now" : $"cannot send now ({problems})",
                     null => "whose state could not be read",
                 };
-                said.Add($"Sends on {channel} go through {name}, which {can}.");
+                said.Add($"Sends on {channel} go through {name}{(each["account"] is JsonObject named ? $" ({AccountWords(named)})" : string.Empty)}, which {can}.");
             }
             else if (each["said"] is JsonObject refused && CardFacts.Text(refused["code"]) != "no_route")
             {
@@ -463,6 +492,28 @@ internal static class StartCard
         return string.Join(' ', said);
     }
 
+    /// <summary>
+    /// Whether a routed plugin that cannot be used now is held back by the machine alone: its state unavailable, as
+    /// <c>plugin.list</c> lists a plugin with a problem of its environment, or, where that list was not read, the claim's
+    /// <c>plugin_unavailable</c>. Any other cause is the route's.
+    /// </summary>
+    private static bool HeldByMachine(JsonObject sending) =>
+        CardFacts.Text(sending["plugin"]?["status"]) == "unavailable"
+        || (sending["problems"] as JsonArray ?? []).Any(problem => CardFacts.Text(problem?["code"]) == "plugin_unavailable");
+
+    /// <summary>
+    /// The next step where a route names a plugin that cannot be used now. A hold of the machine is repaired where
+    /// <c>jason plugin list</c> names it, and no route is written over the one there is; any other cause is the route's, which
+    /// the agent's resolve on that channel names, or with no agent the routes and the plugins' operations. A channel no route
+    /// sends is never told it may not get one.
+    /// </summary>
+    private static string UnusableNext(JsonObject? campaign, JsonObject unusable, string pluginId, string codes) =>
+        HeldByMachine(unusable)
+            ? $"Next: the route already names {pluginId}, which cannot be used now{codes}: `jason plugin list` says what to fix, and you write no route over it."
+            : campaign is null
+                ? $"Next: the route names {pluginId}, which cannot send now{codes}: `jason route list` shows the route and `jason plugin list` what {pluginId} performs."
+                : $"Next: the route names {pluginId}, which cannot send now{codes}: `jason route resolve --campaign {CardFacts.Text(campaign["id"]) ?? "<id>"} --operation {Sends} --channel {CardFacts.Text(unusable["channel"])}` says what to fix.";
+
     /// <summary>How messages go, as the send modes in force say: a first message, then one to someone who replied.</summary>
     private static string? ModesSentence(JsonObject? modes)
     {
@@ -486,6 +537,13 @@ internal static class StartCard
         };
         return $"A first message {Goes(cold)}; a message to someone who replied {Goes(warm)}.";
     }
+
+    /// <summary>
+    /// An account as the model is told it: never by its profile, text anybody with the run token writes into a route, which
+    /// the page draws.
+    /// </summary>
+    private static string AccountWords(JsonObject account) =>
+        CardFacts.Text(account["profile"]) is null ? "whichever of its accounts is current" : "the account the card names";
 
     private static string AccountsSentence(JsonObject each)
     {

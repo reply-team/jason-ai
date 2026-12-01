@@ -78,8 +78,20 @@ trace, the key and the moment included.
   Where `npm install -g` is refused with `EACCES`, npm's global prefix is a directory this account does not own:
   install it under a prefix of the account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin`
   on the search path the runtime sees, as "A runtime that can find it" below says.
-- **Version 0.23.0 or newer.** The manifest asks for that, and a reload runs `reply --version` and reads
-  the answer. 0.23.0 is the release that sends a direct email as a follow-up in the thread of an earlier one, `reply
+- **Version 0.25.0 or newer.** The manifest asks for that, and a reload runs `reply --version` and reads
+  the answer. 0.25.0 is the release whose browser sign-in, `reply auth login`, asks who signs in every time, even where
+  the browser is signed in to Reply already, so a second Reply account signed in from it is not the first one's login;
+  and a sign-in clears the profile's team pin where the new sign-in cannot use that team, and says so. Jason Desktop's
+  sign-ins run it.
+  0.24.0 is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply too: it revokes a
+  browser's sign-in at Reply's sign-in server before it removes it from this computer, where an older CLI only
+  removed it here. Jason Desktop's Sign out runs it.
+  0.23.1 is the release that keeps the sign-in when a token refresh fails for a passing reason, a 429, a
+  5xx, a timeout or a network error, and lets one process at a time refresh it; 0.23.2 the one that on Windows waits a
+  few seconds for a credentials file another program holds, such as a virus scan or a backup. Jason runs several
+  `reply` commands at once, most of all right after it starts, and a CLI before 0.23.1 signed you out on any refresh
+  that failed, two of them refreshing one expired sign-in together among them.
+  0.23.0 is the release that sends a direct email as a follow-up in the thread of an earlier one, `reply
   contact send-email --follows`, with a code of its own for each refusal of it, and prints the email a send follows on
   `reply direct-send get`; 0.22.0 the one that prints a mailbox's two limits on a direct email by a code of their own,
   `email.limit_reached`, with which limit under `details.limit`, a mailbox that cannot send direct emails at all as
@@ -521,7 +533,7 @@ route's binding names them.
 | The profile is not signed in, Reply refused the credential (`access.denied`), or Reply says the account lacks a feature where the operation has no code of its own for that (`access.feature_unavailable`). | `unauthorized` | permanent | Sign that profile in again, or issue a key carrying the scope the call needs. |
 | Reply asked to wait longer than the CLI waits on its own (`rate_limited`). | `rate_limited` | transient | Nothing. The runtime waits and repeats the attempt; the wait Reply asked for is in the trace. |
 | A 404 without Reply's code: `reply.refused` at status 404 and no code of Reply's own, which reply-cli passes through as it is on every command but `contact get`, `contact delete`, `contact-list delete`, `inbox get`, `inbox reply`, `live-data delete`, `live-data get`, `live-data start`, `sequence get`, `sequence contacts`, `sequence stats`, `sequence pause` and `sequence start`, which read every 404 as the thing they asked for not being found, and `auth whoami`, which never answers `reply.refused`. Reply's API changed under this package version, and nothing was done. | `provider_call_failed` | permanent | `reply.refused` and the 404 are in the trace, with no code of Reply's. Update the package (`jason update apply`) and, if the ending stays, report it. A repeat whose send itself answers the 404 ends `send_not_settled` instead, and the change feed `events_unsupported`, as their tables say. |
-| Reply refused the call otherwise (`reply.refused`), refused a field no row below names (`reply.invalid_request`), or the CLI answered a code this version does not know. | `provider_call_failed` | permanent | The CLI's code, Reply's own code and its sentence are in the trace. A refusal that recurs belongs in the table. |
+| Reply refused the call otherwise (`reply.refused`), refused a field no row below names (`reply.invalid_request`), or the CLI answered a code this version does not know. | `provider_call_failed` | permanent | The CLI's code and its own sentence, with the status, are in the trace, and Reply's own code and sentence where the CLI passed them on. A refusal at status 200 is one of an item Reply's answer named, such as the contact's import before a send, and carries Reply's code only where Reply's item gave one. A refusal that recurs belongs in the table. |
 | Not reported yet for the account: Reply refused the call for the account's money or plan or a revoked key, and did nothing for it. | `provider_blocked` | blocked | Clear it at Reply where the block says. Pending: the CLI publishes no code for this today, so nothing reaches the row `account_or_sender_blocked` in the table; when the CLI publishes one, its mapping in `rowOf` is where the switch lands, and the failure then carries the block. Until then such a refusal arrives as one of the rows above or below, under the class that row gives it. A sending account Reply refused for its own state is the sender's block, in the two sends' tables. |
 
 A call that runs out of time is the package's to answer, so each call is given what is left of the invocation's
@@ -1032,7 +1044,7 @@ leaves the key as the request left it: still held, answered `in_use`; completed,
 | The root `follows` names a letter to follow, and the message is a LinkedIn format: the manifest takes `follows` on email alone, so the claim hands none there, and the package holds it here too. Nothing is called. | `capability_not_offered` | permanent | The message names the operation and `follows`. A LinkedIn message goes as a message of its own: propose it with `follows` left out. |
 | The root `follows` names a letter by its work item and carries no reference for it — none, null or empty — which the claim refuses before a plugin runs, and the package holds it here too. Nothing is called, and the message is not sent as a letter of its own. | `provider_call_failed` | permanent | Whether to propose the message again is a person's to decide. |
 | The account's plan or role does not include LinkedIn sends outside a sequence (`linkedin.feature_disabled`), or the accounts of the channel (`access.feature_unavailable`). | `feature_unavailable` | permanent | A plan or a role that includes them. |
-| Reply refused a field (`reply.invalid_request`) or the text (`reply.refused`, `contact.unknown` among them) in a way this version has no word for. Nothing is sent. | `provider_call_failed` | permanent | Reply's code, and the fields it names, are in the attempt's trace; correct what it names and propose the message again. |
+| Reply refused a field (`reply.invalid_request`) or the text (`reply.refused`, `contact.unknown` among them) in a way this version has no word for. Nothing is sent. | `provider_call_failed` | permanent | Reply's code, and the fields it names, are in the attempt's trace where the CLI passed them on; correct what it names and propose the message again. |
 
 The same path as the invitation's, in this order and each refusing with nothing sent: the subject and the text are held
 to what Reply would send as written; the sender is read from `reply account list --channel email` or `--channel

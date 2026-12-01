@@ -10,7 +10,8 @@ import { npmScript, openerArgv } from './connect-launch'
 // The core alone: no engine, every program a function the test holds.
 
 const facts = (over: Partial<Facts> = {}): Facts => ({
-  program: 'current', refused: null, version: '0.24.1', signedIn: true, user: 'robin@example.test', absent: [], unread: [], pending: [], pendingMore: 0, ...over,
+  program: 'current', refused: null, version: '0.25.0', account: 'default', notRead: [], unheld: false, nameRefused: false, signedIn: true, user: 'robin@example.test',
+  absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0, ...over,
 })
 
 test('Desktop\'s link check: https to a host name, nothing else', () => {
@@ -27,6 +28,10 @@ test('the buttons follow the program\'s state: none for a program that is missin
   expect(actsOf(facts({ signedIn: false }))).toEqual(['sign-in', 'check'])
   expect(actsOf(facts())).toEqual(['add-gmail', 'add-outlook', 'add-linkedin', 'check'])
   expect(actsOf(facts({ absent: ['email'] }))).toEqual(['add-linkedin', 'check'])
+  // Which Reply account, or its sign-in, could not be read, or the Reply CLI does not hold it: nothing acts on it.
+  expect(actsOf(facts({ account: null, notRead: ['account'], signedIn: false, user: null }))).toEqual(['check'])
+  expect(actsOf(facts({ notRead: ['auth'], signedIn: false, user: null }))).toEqual(['check'])
+  expect(actsOf(facts({ unheld: true, signedIn: false, user: null }))).toEqual(['check'])
 })
 
 test('the model\'s sentences carry no account\'s address and no link', () => {
@@ -34,8 +39,9 @@ test('the model\'s sentences carry no account\'s address and no link', () => {
   const said = answerSentence(facts({ pending }), { unset: null, desktop: true, here: true })
   expect(said).toContain('1 connection made and not finished yet.')
   expect(said).not.toContain('New Gmail')
-  expect(checkedSentence(facts({ pending }))).toBe('Checked Reply again: signed in, and 1 connection is waiting to be finished.')
-  expect(checkedSentence(facts({ signedIn: false }))).toBe('Checked Reply again: not signed in.')
+  expect(checkedSentence(facts({ pending }))).toBe('Checked Reply account “default” again: signed in, and 1 connection is waiting to be finished.')
+  expect(checkedSentence(facts({ signedIn: false }))).toBe('Checked Reply account “default” again: not signed in.')
+  expect(checkedSentence(facts({ account: null, notRead: ['account'] }))).toBe('Checked Reply again: Which Reply account is the default could not be read.')
 })
 
 test('the opener is taken from a system root of a plain drive path only', () => {
@@ -61,14 +67,15 @@ test('an opener that throws is a link not opened: the list is read again and not
     run: async argv => {
       runs.push(argv.slice(1).join(' '))
       const args = argv.slice(1).join(' ')
-      if (args === '--version') return { exitCode: 0, stdout: '0.24.1', stderr: '' }
-      if (args === 'auth status --json') return { exitCode: 0, stdout: '{"authenticated":true}', stderr: '' }
-      if (args.startsWith('account connect')) return { exitCode: 0, stdout: '{"channel":"email","link":"https://a.test/l","kind":"connect","link_kind":"connection_link"}', stderr: '' }
+      if (args === '--version') return { exitCode: 0, stdout: '0.25.0', stderr: '' }
+      if (args === '--profile default auth status --json') return { exitCode: 0, stdout: '{"authenticated":true,"profile":"default"}', stderr: '' }
+      if (args.startsWith('--profile default account connect')) return { exitCode: 0, stdout: '{"channel":"email","link":"https://a.test/l","kind":"connect","link_kind":"connection_link"}', stderr: '' }
       return { exitCode: 0, stdout: '{"items":[]}', stderr: '' }
     },
+    jason: async () => ({ exitCode: 0, stdout: '{"global":{"default":null,"operations":{},"channels":{}},"campaigns":[]}', stderr: '' }),
     open: async () => { throw new Error('no opener') },
   }
-  const done = await perform(tools, { act: 'add-gmail' })
+  const done = await perform(tools, { act: 'add-gmail' }, 'default')
   expect(done.line).toBe('The browser could not be asked to open the link; the list is read again.')
   expect(done.tell).toBeNull()
   expect(done.facts).toEqual(await readFacts(tools))

@@ -298,8 +298,8 @@ and what would change your course. The card shows your proposal beside what Jaso
 agrees nothing for anybody. A press on the strip is the person signing in or adding an account themselves, and the
 card's Go only fills their composer: the direction is agreed when they send their own words. Should your host refuse
 the `connect` call, as Claude Code's auto mode can, tell the person in one sentence why no buttons were drawn, that
-nothing was signed in or connected, and that they sign in and add accounts in Jason Desktop; do not call it again
-unasked or work around it. Without that tool, propose it in text, as the section above says.
+nothing was signed in or connected, and that they sign in and connect mailboxes and LinkedIn accounts on Jason
+Desktop's Accounts page; do not call it again unasked or work around it. Without that tool, propose it in text, as the section above says.
 
 ## Commit it
 

@@ -82,7 +82,13 @@ export const controlWords: readonly string[] = [
     'Reconnect',
     'Disconnect',
     'Sign in with Reply',
-    'Add account',
+    'Connect a mailbox or LinkedIn',
+    'Make default',
+    'Add Reply account',
+    'Sign out',
+    'Keep it',
+    'Change team',
+    'Choose',
     'Make the link',
     'Set',
     'Save key',
@@ -119,7 +125,6 @@ export const passiveWords: readonly string[] = [
     'Something else',
     'Show more',
     'Show the whole message',
-    'Keep it',
     'Check again',
     'Check now',
     'Limits',
@@ -176,6 +181,11 @@ const controlFolded = new Set(controlWords.map(foldLabel));
 /** The counts of `campaign.summary` a people list may keep to (`docs/work-execution.md`). */
 export const standings = ['waiting', 'failed', 'working', 'new', 'idle', 'sequence', 'out', 'removed'] as const;
 export type Standing = (typeof standings)[number];
+
+/** The types of account a card may name: the providers whose accounts the desktop reads. */
+export const accountTypes = ['reply'] as const;
+/** The most accounts an accounts card names: past it the card is refused, as a list over its limit is. */
+export const accountsLimit = 20;
 
 /** The channels a plan's steps may name: the ones `message.send` takes. */
 export const planChannels = ['email', 'linkedin'] as const;
@@ -237,8 +247,16 @@ export interface NeedsCard {
     campaign?: string;
 }
 
+/** An account a card names: its type, the provider, and its name, the profile's as the Reply CLI has it; never a team. */
+export interface CardAccount {
+    type: 'reply';
+    name: string;
+}
+
+/** The accounts the AI names, in its order; with none, the conversation's own. */
 export interface AccountsCard {
     kind: 'accounts';
+    accounts?: CardAccount[];
 }
 
 /** A card that only leads to a place of the window: Connect, where the AI hosts and the model keys are. */
@@ -546,7 +564,17 @@ function cardOf(kind: CardKind, object: Fields, place: CardPlace): Card {
             const id = campaign(fields);
             return id === undefined ? { kind } : { kind, campaign: id };
         }
-        case 'accounts':
+        case 'accounts': {
+            const fields = shaped(object, ['kind', 'accounts']);
+            const accounts = list(fields, 'accounts', 1, accountsLimit, (value): CardAccount => {
+                const account = shaped(value, ['type', 'name']);
+                return { type: oneOf(own(account, 'type'), accountTypes), name: text(account, 'name', 64, true) };
+            });
+            if (accounts === undefined) return { kind };
+            if (new Set(accounts.map((each) => JSON.stringify([each.type, each.name]))).size !== accounts.length)
+                refuse();
+            return { kind, accounts };
+        }
         case 'ai_setup':
         case 'reply_setup':
             // A card of its kind alone: it names no campaign and carries nothing of the AI's.

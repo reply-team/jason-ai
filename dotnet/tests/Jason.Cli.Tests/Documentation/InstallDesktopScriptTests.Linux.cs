@@ -510,7 +510,7 @@ public sealed partial class InstallDesktopScriptTests
         }
 
         /// <summary>The menu entry the AppImage carries, as the release's does in its parts the line reads.</summary>
-        public const string CarriedEntry = "[Desktop Entry]\nName=Jason\nExec=AppRun %U\nTerminal=false\nType=Application\nIcon=jason-desktop-app\n";
+        public const string CarriedEntry = "[Desktop Entry]\nName=Jason\nExec=AppRun %U\nTerminal=false\nType=Application\nIcon=jason-desktop-app\nStartupWMClass=jason-desktop-app\n";
 
         /// <summary>
         /// A feed of the release's deb and AppImage, its manifest and checksums. The AppImage answers --appimage-extract as

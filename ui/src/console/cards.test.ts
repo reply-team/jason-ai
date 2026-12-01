@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    accountsLimit,
     blockLimit,
     cardKinds,
     cardLayout,
@@ -392,6 +393,45 @@ describe('what a block reads as', () => {
         ['the card that opens Accounts naming a campaign', { kind: 'reply_setup', campaign: 'cmp_1' }],
     ])('says schema for %s', (_, value) => expect(failure(object(value))).toMatch(/ schema$/));
 
+    it('reads an accounts card’s list, each account a type and a name in the list’s order, and a card with no list as before', () => {
+        expect(object({ kind: 'accounts' })).toEqual({ state: 'card', card: { kind: 'accounts' } });
+        const two = [
+            { type: 'reply', name: 'outbound' },
+            { type: 'reply', name: 'default' },
+        ];
+        expect(object({ kind: 'accounts', accounts: two })).toEqual({
+            state: 'card',
+            card: { kind: 'accounts', accounts: two },
+        });
+        // A name of 64 characters, any letter or mark a person may give a profile, stands.
+        const long = [{ type: 'reply', name: `Équipe ${'x'.repeat(57)}` }];
+        expect(object({ kind: 'accounts', accounts: long }, agent)).toEqual({
+            state: 'card',
+            card: { kind: 'accounts', accounts: long },
+        });
+        for (const [why, accounts] of [
+            ['an empty list', []],
+            [
+                'more accounts than a card holds',
+                Array.from({ length: 21 }, (_, n) => ({ type: 'reply', name: `a${n}` })),
+            ],
+            ['a type that is not reply', [{ type: 'hubspot', name: 'outbound' }]],
+            ['no type', [{ name: 'outbound' }]],
+            ['no name', [{ type: 'reply' }]],
+            ['an empty name', [{ type: 'reply', name: ' ' }]],
+            ['a name of 65 characters', [{ type: 'reply', name: 'x'.repeat(65) }]],
+            ['a name that breaks a line', [{ type: 'reply', name: 'out\nbound' }]],
+            ['a name with a character that draws as nothing', [{ type: 'reply', name: 'out​bound' }]],
+            ['a name that is no string', [{ type: 'reply', name: 5 }]],
+            ['a team beside the name', [{ type: 'reply', name: 'outbound', team: '2002' }]],
+            ['an account that is no object', ['outbound']],
+            ['the same account twice', [two[0], two[0]]],
+            ['a list that is no list', { type: 'reply', name: 'outbound' }],
+        ] as const) {
+            expect(failure(object({ kind: 'accounts', accounts })), why).toBe(schema('accounts'));
+        }
+    });
+
     it('refuses __proto__, which JSON.parse makes an own key', () => {
         expect(failure(read('{"kind":"accounts","__proto__":{"x":1}}'))).toBe(schema('accounts'));
         expect(failure(read('{"kind":"ai_setup","__proto__":{"x":1}}'))).toBe(schema('ai_setup'));
@@ -574,8 +614,9 @@ describe('a choice’s members', () => {
         'Inbox',
         'Results',
         'Settings',
-        // The words of a permission answered are a sentence beside the card, not a button; the effort dots' words are
-        // only their names for a screen reader, never drawn; neither is held.
+        // The words of a permission answered are a sentence beside the card, not a button; the effort dots' words and
+        // the names the Reply card's Check again icons are given (connect.ts, `checkAgain`) are only names for a screen
+        // reader, never drawn; none is held here.
     ];
 
     it('classes every word the buttons of the files it reads draw as one that acts, one that does not, or a name', () => {
@@ -926,20 +967,22 @@ describe('the chat’s instructions', () => {
         return found;
     }
 
-    it('teaches only the kinds this window draws, a choice, four cards of data, two that lead to a place, a plan and a list, and each example reads as one', () => {
+    it('teaches only the kinds this window draws, a choice, four cards of data, the accounts card in its two forms, two that lead to a place, a plan and a list, and each example reads as one', () => {
         const shown = examples(instructions);
-        expect(shown.map((each) => (JSON.parse(each) as { kind: string }).kind)).toEqual([
+        const kinds = shown.map((each) => (JSON.parse(each) as { kind: string }).kind);
+        expect(kinds).toEqual([
             'choice',
             'people_list',
             'agent_status',
             'needs',
+            'accounts',
             'accounts',
             'ai_setup',
             'reply_setup',
             'plan',
             'own_list',
         ]);
-        expect(shown.map((each) => (JSON.parse(each) as { kind: string }).kind)).toEqual([...cardKinds]);
+        expect([...new Set(kinds)]).toEqual([...cardKinds]);
         // A list stands in an agent's own chat alone, so its example is read there.
         for (const example of shown)
             expect(read(example, example.includes('"own_list"') ? agent : setup).state, example).toBe('card');
@@ -950,6 +993,64 @@ describe('the chat’s instructions', () => {
         expect(rule).toContain('at most 100 rows');
         expect(rule).toContain('Add to this agent');
         for (const key of reservedCustomKeys) expect(rule).toContain(`custom:${key}`);
+    });
+
+    it('teaches the accounts card’s two forms and when each fits, that a card with no list shows only the conversation’s own, its list’s bounds, a name the first paragraph does not list as the person gave it, and that a fact about an account in the AI’s own words is Jason’s, a channel’s sends asked for that channel, a sender list’s account said only as its own route names it and nothing of the sends said from it, a route that names no profile as the Reply CLI’s current one, and a route that names a team as sending in a team of its own, never the Reply CLI’s', () => {
+        const rule = instructions.split('\n').find((line) => line.startsWith('15. ')) ?? '';
+        expect(rule).toContain(
+            '{"kind":"accounts"} shows only the conversation\'s own Reply accounts: in a campaign\'s conversation the ones its sends go through, one for each channel where they differ, and in any other conversation the default one;',
+        );
+        expect(rule).toContain(
+            '{"kind":"accounts","accounts":[{"type":"reply","name":"outbound"}]} shows exactly the Reply accounts it names',
+        );
+        expect(rule).toContain(
+            'with no list when the person asks which account a campaign sends from or which accounts can send',
+        );
+        expect(rule).toContain('every name the first paragraph gives when they ask for all of their accounts');
+        // The card shows its accounts as the Accounts page draws them, a channel sent through another plugin named with that
+        // plugin, and the state of the plugin that sends only where something is wrong with it. Breaks if the AI is told the
+        // card always names the plugin, which it does not draw when it sends, or never names one, which it does for a channel
+        // another plugin sends.
+        expect(rule).toContain(
+            "Each shows its Reply accounts in the Accounts page's words: each one's name, what it is used for, its status, its login and team, and its mailboxes and LinkedIn accounts; it names a channel a campaign sends through another plugin, with that plugin, and says the state of the plugin that sends messages only where something is wrong with it. An accounts card may end a reply in any conversation",
+        );
+        expect(rule).not.toContain('and the plugin the runtime sends messages through,');
+        expect(rule).toContain(`at most ${accountsLimit} on a card`);
+        // The first paragraph is the desktop's last read, and the card reads afresh: a name the person asks for that the
+        // paragraph does not list goes on the card as they gave it, and is never said to be no account. The comma keeps
+        // "as they gave it" off "does not list", so a listed name in another letter case is not read as unlisted.
+        expect(rule).toContain(
+            'never a team; write a name the first paragraph quotes after reply/ as it stands there, and one the person asks for that it does not list, as they gave it,',
+        );
+        expect(rule).toContain("say that Jason Desktop's last read lists none, not that there is none.");
+        expect(rule).not.toContain('the quoted name after reply/');
+        expect(rule).not.toContain('does not list as they gave it');
+        expect(rule).toContain('never from a `reply` command');
+        // A campaign's sends are routed per channel: each channel is asked by its own --channel, an answer asked with
+        // none is no channel's, and a global route answered for one channel is said of that channel alone.
+        expect(rule).toContain(
+            "`jason route resolve` with `--operation message.send` and `--channel email` or `--channel linkedin` the account that channel's sends go through",
+        );
+        expect(rule).toContain(
+            "an answer asked with no channel is no channel's and never says where messages go from, and one from a global route holds for that channel alone",
+        );
+        expect(rule).not.toContain("which account a campaign's sends go through");
+        // A sender list is routed by sender.list, which may name another account than the sends: the account it came
+        // from is said only as that route names it, which the list itself does not print; where both routes name the
+        // same account, as one global default does, saying so is true. What the list or that route answers is the
+        // list's alone: never which accounts the sends use, that one is unused, or what can go out.
+        expect(rule).toContain(
+            "`jason sender list` the mailboxes and LinkedIn accounts Jason lists for the campaign, by a route of its own that may name another account: say which account a list came from only as `jason route resolve` with `--operation sender.list` and the list's `--channel`, if any, names it, and never from the list or that route which accounts the sends use, that one is unused, or what can go out.",
+        );
+        expect(rule).not.toContain('never say a list comes from');
+        // A route whose binding names no profile (`"binding": null`, `Binding: -`) follows the Reply CLI's current
+        // profile, which no jason answer names: never guessed, never asked of reply. One whose binding names a team
+        // (`{"profile":"…","team_id":"…"}`) sends in that team, not the account's bound one, which the first paragraph
+        // names: the AI says so, and gives neither the account's team nor a team's number for those sends.
+        expect(rule).toContain(
+            "Where an answer's binding names no profile, its route follows the Reply CLI's current profile, which an accounts card with no list names for sends that follow it: never guess it or run `reply` for it; where the binding names a team, its route sends in a Reply team of its own, not in the account's: say so, never the account's team or a number.",
+        );
+        expect(instructions).not.toMatch(/reply auth status|reply account list/);
     });
 
     it('tells the AI never to ask in the chat for a key, a password or a sign-in', () => {
