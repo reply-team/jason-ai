@@ -2048,8 +2048,10 @@ function teamChoice(
             pinned === null
                 ? null
                 : html`<div class="setrow acct-teams-pinned">
-                      Until you choose one, campaigns sending through this Reply account still send in
-                      ${pinnedWords(pinned)}.
+                      <div class="grow">
+                          Until you choose one, campaigns sending through this Reply account still send in
+                          ${pinnedWords(pinned)}.
+                      </div>
                   </div>`
         }
         ${teams.map(
