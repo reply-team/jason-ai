@@ -26,7 +26,7 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 - **Start** (`show_start`): the agent's proposal for a first campaign (who, what is offered, who it is written as, the
   channels), which provider each channel's sends go through, the accounts Jason can send from on each channel, what is
   on record, and that every message waits for your yes, with Go. Where a channel's sends go through Reply, the card
-  names the Reply account they go out as, the profile the route names ("This agent's email goes through Reply account
+  names the Reply account they go out as, the profile the route names ("This agent’s email goes through Reply account
   “work”."); a route that names no profile follows whichever profile the Reply CLI is set to, which the card does not
   read, and it says just that. A route that names a plugin which cannot be used now is said as that, never as no
   provider connected: "Reply cannot be used now" where something on this machine holds the plugin back, such as a

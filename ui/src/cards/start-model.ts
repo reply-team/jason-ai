@@ -189,7 +189,10 @@ export function sendingView(facts: StartFacts): SendingView {
     return { through, lines };
 }
 
-/** A profile's name as a line draws it, as Jason Desktop's Accounts page does: plain text, cut to 40 characters. */
+/**
+ * A profile's name as a line draws it, as the connect strip under the card does (`replyAccount` in
+ * `embedded/claude-code/hooks/connect-core.ts`): plain text, cut to 40 characters.
+ */
 function profileWords(profile: string): string {
     const plain = profile
         .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')

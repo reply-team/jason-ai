@@ -200,7 +200,8 @@ describe('the words of the Start card', () => {
             'A new agent’s email goes through Reply account “work”.',
             'A new agent’s LinkedIn messages go through Reply account “li”.',
         ]);
-        // The name as Jason Desktop's Accounts page draws it: plain text, cut to 40 characters.
+        // The name as the connect strip under the card draws it (connect-core.ts, replyAccount): plain text, cut to 40
+        // characters.
         expect(
             sendingAccounts(
                 startOf({
