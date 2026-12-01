@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using Jason.Cli.Installation;
 using Jason.Cli.Link;
 using Jason.Cli.Tests.Process;
@@ -27,7 +28,9 @@ public sealed class AppImageMenuEntryTests : IDisposable
     /// The entry is the carried one with <c>TryExec</c> and <c>MimeType</c> first in its group and <c>Exec</c> starting the
     /// file with <c>--</c> before the address; the path bare where nothing in it needs quoting, else quoted as the
     /// specification reads it. Breaks if a path xdg-open's generic mode can start is quoted, since it then starts nothing and
-    /// hands the address to a browser, or if a path that needs quoting is left bare.
+    /// hands the address to a browser, or if a path that needs quoting is left bare. Breaks too if <c>StartupWMClass</c> is
+    /// not the window's name, desktop/package.json's <c>desktopName</c> without <c>.desktop</c>, where the entry names
+    /// another or none, as an earlier version's does: GNOME then docks the running window under no icon of its own.
     /// </summary>
     [Theory]
     [InlineData("/home/someone/Applications/jason-desktop-linux-x64.AppImage", "/home/someone/Applications/jason-desktop-linux-x64.AppImage")]
@@ -46,13 +49,27 @@ public sealed class AppImageMenuEntryTests : IDisposable
         Assert.Equal($"Exec={exec} -- %U", Assert.Single(entry, line => line.StartsWith("Exec=", StringComparison.Ordinal)));
         Assert.Equal(file, DesktopRemoval.DesktopEntryProgram(string.Join('\n', entry)));
         Assert.Contains("Icon=jason-desktop-app", entry);
+        var named = $"StartupWMClass={WindowName()}";
+        Assert.Equal(
+            ["Name=Jason AI Harness", "Terminal=false", "Type=Application", "Icon=jason-desktop-app", named, "Categories=Office;"],
+            entry.Where(line => line.Length > 0 && !line.StartsWith('[') && !line.StartsWith("TryExec=", StringComparison.Ordinal)
+                && !line.StartsWith("MimeType=", StringComparison.Ordinal) && !line.StartsWith("Exec=", StringComparison.Ordinal)));
+        foreach (var earlier in new[]
+        {
+            carried.Replace("StartupWMClass=Jason AI Harness", "StartupWMClass=Jason", StringComparison.Ordinal),
+            carried.Replace("StartupWMClass=Jason AI Harness\n", string.Empty, StringComparison.Ordinal),
+        })
+        {
+            Assert.Equal(named, Assert.Single(AppImageMenuEntry.Form(earlier, file).Split('\n'), line => line.StartsWith("StartupWMClass=", StringComparison.Ordinal)));
+        }
     }
 
     /// <summary>
     /// An entry 0.49.1's install line or move wrote — quoted <c>Exec</c> with no <c>--</c>, no <c>MimeType</c> — is brought
     /// to this form by <c>jason install</c>, the folder's cache written again, and the Desktop then takes its links, as the
-    /// presence check behind <c>jason ui open</c> and a click reads them. Breaks if an install updated from 0.49.1 keeps an
-    /// entry that takes no link. Where the cache tool is not there, or ran and failed, the words say which.
+    /// presence check behind <c>jason ui open</c> and a click reads them, and it names the window as the desktop names it.
+    /// Breaks if an install updated from 0.49.1 keeps an entry that takes no link, or one GNOME docks under no icon of its
+    /// own. Where the cache tool is not there, or ran and failed, the words say which.
     /// </summary>
     [Theory]
     [InlineData("written", "")]
@@ -78,6 +95,7 @@ public sealed class AppImageMenuEntryTests : IDisposable
 
         Assert.Equal((true, $"Brought Jason Desktop's menu entry {menu} up to date, so the system hands it its links{said}."), brought);
         Assert.Contains($"Exec={file} -- %U", File.ReadAllLines(menu));
+        Assert.Contains($"StartupWMClass={WindowName()}", File.ReadAllLines(menu));
         Assert.Equal(cache == "missing" ? 0 : 1, runner.Requested.Count);
         if (cache != "missing")
         {
@@ -119,6 +137,15 @@ public sealed class AppImageMenuEntryTests : IDisposable
         Assert.Null(await AppImageMenuEntry.BringUpToDateAsync(env, applications, file, Ct));
         Assert.Equal(text, File.Exists(menu) ? File.ReadAllText(menu) : null);
         Assert.Empty(runner.Requested);
+    }
+
+    /// <summary>The name Jason Desktop's window carries on Linux: desktop/package.json's <c>desktopName</c> without <c>.desktop</c>.</summary>
+    private static string WindowName()
+    {
+        using var package = JsonDocument.Parse(File.ReadAllText(Path.Combine(Jason.Cli.Tests.Human.CopyPromptTests.RepositoryRoot(), "desktop", "package.json")));
+        var desktopName = package.RootElement.GetProperty("desktopName").GetString()!;
+        Assert.EndsWith(".desktop", desktopName, StringComparison.Ordinal);
+        return desktopName[..^".desktop".Length];
     }
 
     private LinuxDesktopRegistration Reader() =>

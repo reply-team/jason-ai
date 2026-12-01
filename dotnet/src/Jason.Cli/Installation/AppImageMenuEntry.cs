@@ -7,8 +7,9 @@ namespace Jason.Cli.Installation;
 /// An AppImage's menu entry, in the account's <c>applications</c> folder under <see cref="Name"/>: as the install line
 /// writes it (<c>install/install.sh</c>, <c>install_appimage</c>), as the move writes it from the entry the file carries,
 /// and as <c>jason install</c> brings an earlier one of Jason's to. It is hidden once the file is gone (<c>TryExec</c>),
-/// declares the desktop's link scheme (<c>MimeType=x-scheme-handler/jason-desktop;</c>) and starts the file with
-/// <c>--</c> before the address (<c>Exec=&lt;path&gt; -- %U</c>), so the system hands Jason Desktop its links.
+/// declares the desktop's link scheme (<c>MimeType=x-scheme-handler/jason-desktop;</c>), starts the file with
+/// <c>--</c> before the address (<c>Exec=&lt;path&gt; -- %U</c>), so the system hands Jason Desktop its links, and names
+/// the window it opens (<c>StartupWMClass</c>), so a dock shows that window under the entry's icon.
 /// </summary>
 /// <remarks>
 /// The path is written bare wherever nothing in it needs quoting: xdg-open outside GNOME and KDE takes the first word of
@@ -25,6 +26,13 @@ public static class AppImageMenuEntry
 
     /// <summary>The type the entry declares, the desktop's link scheme.</summary>
     public const string Type = "x-scheme-handler/jason-desktop";
+
+    /// <summary>
+    /// The name Jason Desktop's window carries on Linux, its Wayland app id and X11 class: desktop/package.json's
+    /// <c>desktopName</c> without <c>.desktop</c>, which Electron names the window by. An entry written before the window
+    /// had that name says <c>Jason</c>.
+    /// </summary>
+    public const string WindowName = "jason-desktop-app";
 
     /// <summary>The program that writes an <c>applications</c> folder's cache.</summary>
     public const string CacheTool = "update-desktop-database";
@@ -43,7 +51,8 @@ public static class AppImageMenuEntry
     /// <summary>
     /// The entry made from another one's text, the entry the file carries or one written earlier, for <paramref name="file"/>:
     /// every group kept as it is but <c>[Desktop Entry]</c>, where <c>TryExec</c> and <c>MimeType</c> come first after the
-    /// group's name and <c>Exec</c> is put in the form above.
+    /// group's name, <c>Exec</c> is put in the form above, and <c>StartupWMClass</c> is <see cref="WindowName"/>: in its own
+    /// place where the entry has one, else after <c>MimeType</c>.
     /// </summary>
     public static string Form(string text, string file)
     {
@@ -51,6 +60,8 @@ public static class AppImageMenuEntry
         ArgumentNullException.ThrowIfNull(file);
         var entry = new List<string>();
         var inEntry = false;
+        var named = false;
+        var nameAt = -1;
         foreach (var line in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
         {
             if (line.StartsWith('['))
@@ -61,16 +72,30 @@ public static class AppImageMenuEntry
                 {
                     entry.Add($"TryExec={DesktopRemoval.DesktopEntryString(file)}");
                     entry.Add($"MimeType={Type};");
+                    nameAt = entry.Count;
                 }
             }
             else if (inEntry && (line.StartsWith("TryExec=", StringComparison.Ordinal) || line.StartsWith("MimeType=", StringComparison.Ordinal)))
             {
                 continue;
             }
+            else if (inEntry && line.StartsWith("StartupWMClass=", StringComparison.Ordinal))
+            {
+                if (!named)
+                {
+                    entry.Add($"StartupWMClass={WindowName}");
+                    named = true;
+                }
+            }
             else
             {
                 entry.Add(inEntry && line.StartsWith("Exec=", StringComparison.Ordinal) ? $"Exec={Argument(file)} -- %U" : line);
             }
+        }
+
+        if (nameAt >= 0 && !named)
+        {
+            entry.Insert(nameAt, $"StartupWMClass={WindowName}");
         }
 
         while (entry.Count > 0 && entry[^1].Length == 0)
