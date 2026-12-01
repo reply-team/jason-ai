@@ -12,14 +12,14 @@
     "campaign_id": "cmp_2",
     "plugin_id": "reply",
     "plugin_version": "0.20.1",
-    "digest": "sha256:recorded-2",
+    "digest": "sha256:recorded-3",
     "plugin_status": "valid",
     "scope": "campaign_channel",
     "binding": {
       "profile": "outbound",
       "team_id": "2002"
     },
-    "binding_identity": "sha256:recorded-5",
+    "binding_identity": "sha256:recorded-6",
     "routing_snapshot_id": "rts_1",
     "plugin_snapshot_id": "snp_1",
     "operation_version": 1,

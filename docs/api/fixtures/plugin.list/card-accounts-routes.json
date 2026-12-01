@@ -8,7 +8,7 @@
       "id": "snp_1",
       "loaded_at": "2026-10-16T09:00:00.000Z",
       "source": "startup",
-      "plugin_count": 2
+      "plugin_count": 3
     },
     "routing_snapshot_id": "rts_1",
     "plugins": [
@@ -56,6 +56,47 @@
         "audience_definition": null
       },
       {
+        "id": "records-tool",
+        "version": "1.0.0",
+        "kind": "provider",
+        "name": null,
+        "description": null,
+        "homepage": null,
+        "root": "<data>/plugins/records-tool",
+        "digest": "sha256:recorded-2",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [
+            1
+          ],
+          "events": []
+        },
+        "operations": [
+          "campaign.get"
+        ],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": null,
+          "env": null,
+          "api": null,
+          "subscriptions": null
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": null,
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null
+      },
+      {
         "id": "reply",
         "version": "0.20.1",
         "kind": "provider",
@@ -63,7 +104,7 @@
         "description": "Jason's canonical provider operations, performed against a Reply account through the Reply CLI, which owns the credential and keeps it out of this package entirely.",
         "homepage": "https://reply.io",
         "root": "<data>/plugins/reply",
-        "digest": "sha256:recorded-2",
+        "digest": "sha256:recorded-3",
         "contracts": {
           "protocol": [
             1
@@ -558,6 +599,12 @@
         {
           "directory": "other-tool",
           "id": "other-tool",
+          "status": "valid",
+          "problems": []
+        },
+        {
+          "directory": "records-tool",
+          "id": "records-tool",
           "status": "valid",
           "problems": []
         },

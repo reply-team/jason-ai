@@ -12,13 +12,13 @@
     "campaign_id": "cmp_1",
     "plugin_id": "reply",
     "plugin_version": "0.20.1",
-    "digest": "sha256:recorded-2",
+    "digest": "sha256:recorded-3",
     "plugin_status": "valid",
     "scope": "campaign_channel",
     "binding": {
       "profile": "social"
     },
-    "binding_identity": "sha256:recorded-4",
+    "binding_identity": "sha256:recorded-5",
     "routing_snapshot_id": "rts_1",
     "plugin_snapshot_id": "snp_1",
     "operation_version": 1,

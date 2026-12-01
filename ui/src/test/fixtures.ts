@@ -413,8 +413,14 @@ import routeResolveCardAccountsAutumnEmail from '../../../docs/api/fixtures/rout
 import routeResolveCardAccountsAutumnLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-autumn-linkedin.json';
 import routeResolveCardAccountsWinterEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-email.json';
 import routeResolveCardAccountsWinterLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-linkedin.json';
+// The same story's global routes, as the card in a chat about no campaign reads them: a route for LinkedIn messages alone;
+// then, beside it, a default to a plugin that sends nothing, and the third campaign read again once its email route is gone.
+import routeListCardAccountsLinkedinRoute from '../../../docs/api/fixtures/route.list/card-accounts-linkedin-route.json';
+import routeResolveCardAccountsWinterLaterEmail from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-later-email.json';
+import routeResolveCardAccountsWinterLaterLinkedin from '../../../docs/api/fixtures/route.resolve/card-accounts-winter-later-linkedin.json';
 import pluginListNone from '../../../docs/api/fixtures/plugin.list/none.json';
 import pluginListReplyUnavailable from '../../../docs/api/fixtures/plugin.list/reply-unavailable.json';
+import routeListReplyUnavailable from '../../../docs/api/fixtures/route.list/reply-unavailable.json';
 import replyCountArchivedNamed from '../../../docs/api/fixtures/reply.count/archived-named.json';
 import replyCountEveryCampaign from '../../../docs/api/fixtures/reply.count/every-campaign.json';
 import replyCountPeriodNone from '../../../docs/api/fixtures/reply.count/period-none.json';
@@ -1592,8 +1598,18 @@ export const fixtures = {
         RouteResolveRequest,
         ErrorEnvelope
     >,
+    'route.list/card-accounts-linkedin-route': routeListCardAccountsLinkedinRoute satisfies Exchange<object, Routes>,
+    'route.resolve/card-accounts-winter-later-email': routeResolveCardAccountsWinterLaterEmail satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
+    'route.resolve/card-accounts-winter-later-linkedin': routeResolveCardAccountsWinterLaterLinkedin satisfies Exchange<
+        RouteResolveRequest,
+        RouteResolution
+    >,
     'plugin.list/none': pluginListNone satisfies Exchange<object, object>,
     'plugin.list/reply-unavailable': pluginListReplyUnavailable satisfies Exchange<object, object>,
+    'route.list/reply-unavailable': routeListReplyUnavailable satisfies Exchange<object, Routes>,
     'reply.count/archived-named': replyCountArchivedNamed satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
     'reply.count/every-campaign': replyCountEveryCampaign satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
     'reply.count/period-none': replyCountPeriodNone satisfies Exchange<ReplyCountRequest, ReplyCountResponse>,
