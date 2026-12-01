@@ -107,7 +107,14 @@ public sealed class StartCardTests
         Assert.False(email["usable"]!.GetValue<bool>());
         Assert.Equal("unavailable", email["plugin"]!["status"]!.GetValue<string>());
         Assert.Equal("executable_incompatible", email["problems"]![0]!["code"]!.GetValue<string>());
-        Assert.Contains("cannot send now (executable_incompatible)", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        var summary = card["summary"]!.GetValue<string>();
+        Assert.Contains("cannot send now (executable_incompatible)", summary, StringComparison.Ordinal);
+        // A route that names a plugin which cannot be used now is not the state before set-up. Breaks if the model is told
+        // that no provider is connected and sent to wire a plugin and a route, which would write over the route there is.
+        Assert.Contains("Before Go: reply is routed but cannot be used now;", summary, StringComparison.Ordinal);
+        Assert.Contains("Next: the route already names reply, which cannot be used now (executable_incompatible): `jason plugin list` says what to fix, and you write no route.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("no provider is connected", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("wire its plugin", summary, StringComparison.Ordinal);
     }
 
     [Fact]

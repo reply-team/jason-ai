@@ -48,6 +48,10 @@ export interface ReadyFact {
     text: string;
 }
 
+/** A plugin a route names that cannot be used now: never said as no provider, which would send the person to connect one. */
+const unusablePlugin = (facts: StartFacts): StartPlugin | null =>
+    facts.sending.find((each) => each.plugin !== null && each.usable === false)?.plugin ?? null;
+
 /** Whether a channel a usable plugin sends had its accounts read through another route: none of them is listed. */
 const sentElsewhere = (facts: StartFacts): boolean =>
     (facts.accounts ?? []).some(
@@ -63,10 +67,13 @@ const sentElsewhere = (facts: StartFacts): boolean =>
 export function readyFacts(facts: StartFacts): ReadyFact[] {
     if (!isStartable(facts)) return [];
     const { provider, providerName, account, draft } = facts.ready;
+    const unusable = unusablePlugin(facts);
     return [
         provider
             ? { done: true, text: `${providerName ?? 'A provider'} is connected` }
-            : { done: false, text: 'No provider is connected yet' },
+            : unusable !== null
+              ? { done: false, text: `${unusable.name ?? unusable.id} cannot be used now` }
+              : { done: false, text: 'No provider is connected yet' },
         account === true
             ? { done: true, text: 'An account can send' }
             : {
@@ -104,6 +111,12 @@ export function goOf(facts: StartFacts): Go {
         return isId('campaign', facts.campaign.id)
             ? { sentence: `Go: start the agent ${facts.campaign.id}.`, missing: null }
             : { sentence: null, missing: null };
+    const unusable = unusablePlugin(facts);
+    if (!provider && unusable !== null)
+        return {
+            sentence: null,
+            missing: `Go waits for ${unusable.name ?? unusable.id} to be usable${account === true ? '' : ', and for an account that can send'}.`,
+        };
     const wanting = [provider ? null : 'a connected provider', account === true ? null : 'an account that can send'];
     return { sentence: null, missing: `Go waits for ${wanting.filter((each) => each !== null).join(' and ')}.` };
 }

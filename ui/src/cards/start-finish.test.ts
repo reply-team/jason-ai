@@ -96,6 +96,16 @@ const noProvider = {
     accounts_unread: 'no_provider',
 };
 
+/** A route names Reply for both channels, and Reply cannot be used now: not the state before set-up. */
+const unusable = {
+    sending: ['email', 'linkedin'].map((channel) => ({
+        ...routed(channel),
+        usable: false,
+        problems: [{ code: 'executable_incompatible', message: 'The Reply CLI is older than the package needs.' }],
+    })),
+    ready: { provider: { connected: false, name: null }, account: false, draft: true },
+};
+
 describe('1. a person who has not set up yet sees no error', () => {
     it('a draft with no provider: one calm line in place of the accounts, and no refusal anywhere', () => {
         const drawn = page(noProvider);
@@ -143,6 +153,15 @@ describe('2. what is left before Go', () => {
         expect(drawn).toContain('No provider is connected yet');
         expect(drawn).toContain('No account can send yet');
         expect(drawn).toContain('data-done="false"');
+    });
+
+    // Breaks if a route to a plugin that cannot be used now is drawn as no provider connected, which sends the person to
+    // connect one over the route there is.
+    it('a routed plugin that cannot be used now is said as that, never as no provider', () => {
+        expect(readyFacts(startOf(unusable))[0]).toEqual({ done: false, text: 'Reply cannot be used now' });
+        const drawn = page(unusable);
+        expect(drawn).toContain('Reply cannot be used now');
+        expect(drawn).not.toContain('No provider is connected');
     });
 
     // Breaks if "an account can send" is said false of a channel whose sending account the card did not read.
@@ -194,6 +213,18 @@ describe('3. Go only where it is true', () => {
         const drawn = page(noProvider);
         expect(drawn).not.toContain('cards.go');
         expect(drawn).toContain('Go waits for a connected provider and an account that can send.');
+        // A routed plugin that cannot be used now: Go waits for it, never for a provider to be connected.
+        expect(goOf(startOf(unusable)).missing).toBe(
+            'Go waits for Reply to be usable, and for an account that can send.',
+        );
+        expect(
+            goOf(
+                startOf({
+                    ...unusable,
+                    ready: { provider: { connected: false, name: null }, account: true, draft: true },
+                }),
+            ).missing,
+        ).toBe('Go waits for Reply to be usable.');
     });
 
     it('an agent already active: no button and no proposal', () => {

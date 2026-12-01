@@ -432,6 +432,9 @@ internal static class StartCard
         var provider = CardFacts.Text(ready["provider"]?["id"]);
         var account = Flag(ready["account"]);
         var draft = Flag(ready["draft"]) == true;
+        // A plugin a route names that cannot be used now: never said as no provider, which would send the model to route one.
+        var unusable = sending.OfType<JsonObject>().FirstOrDefault(each => each["plugin"] is JsonObject && Flag(each["usable"]) == false);
+        var unusableId = CardFacts.Text(unusable?["plugin"]?["id"]);
         // The channels a usable plugin sends whose accounts were read through another route: none of them is listed.
         var elsewhere = (accounts ?? []).OfType<JsonObject>()
             .Where(each => Flag(each["same_account"]) == false)
@@ -445,7 +448,9 @@ internal static class StartCard
         {
             said.Add(string.Join("; ", new[]
             {
-                connected ? $"Before Go: a provider is connected ({provider})" : "Before Go: no provider is connected",
+                connected ? $"Before Go: a provider is connected ({provider})"
+                    : unusableId is not null ? $"Before Go: {unusableId} is routed but cannot be used now"
+                    : "Before Go: no provider is connected",
                 account switch
                 {
                     true => "an account can send",
@@ -456,8 +461,13 @@ internal static class StartCard
             }));
             var failed = sending.OfType<JsonObject>().Select(each => each["said"]).OfType<JsonObject>()
                 .Select(each => CardFacts.Text(each["code"])).FirstOrDefault(code => code is not null && code != "no_route");
+            var problems = sending.OfType<JsonObject>().Where(each => CardFacts.Text(each["plugin"]?["id"]) == unusableId)
+                .SelectMany(each => (each["problems"] as JsonArray ?? []).Select(problem => CardFacts.Text(problem?["code"])).OfType<string>())
+                .Distinct(StringComparer.Ordinal).ToList();
             said.Add(failed is not null && !connected
                 ? $"Next: where sends go could not be read ({failed}); call show_start again, and `jason status` checks the installation."
+                : !connected && unusableId is not null
+                ? $"Next: the route already names {unusableId}, which cannot be used now{(problems.Count == 0 ? string.Empty : $" ({string.Join(", ", problems)})")}: `jason plugin list` says what to fix, and you write no route."
                 : !connected
                 ? "Next: the person signs in to the provider with the buttons under the card (call mcp__jason__connect), then you wire its plugin, the plugin's grant and its route."
                 : !draft
