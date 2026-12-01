@@ -94,8 +94,8 @@ export type JasonConnectFacts = {
   /** The Reply CLI holds no profile of the account's name (its `usage.profile`): not signed in, and no sign-in here. */
   readonly unheld: boolean
   /**
-   * The account's profile is named as Jason Desktop would not take a Reply account's name: `account` is null, and no run
-   * of the program names it.
+   * The account's profile has a name the strip cannot show (blank, a control character or a line break): `account` is
+   * null, and no run of the program names it.
    */
   readonly nameRefused: boolean
   readonly signedIn: boolean

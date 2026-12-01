@@ -95,10 +95,11 @@ strip runs its commands (`installation.json`, below). Every `reply` run but `--v
 profile with `--profile`, and no team: the reads, the sign-in and each connect. Where it could not be learned (the
 runtime did not answer, `jason` could not be started, the answer had another shape, or the profiles could not be read
 for a binding that names none), the strip says "Which Reply account is the default could not be read." and draws Check
-again alone: it never reads the Reply CLI's current profile in its place. Where the profile learned has a name Jason
-Desktop would not take for a Reply account (blank, longer than 64 characters, beginning with a hyphen, or holding a
-control character or a line break), the strip says so, gives that name to no run and draws Check again alone. A press
-acts as the account its row names.
+again alone: it never reads the Reply CLI's current profile in its place. Where the profile learned has a name the
+strip cannot show as it is (blank, or holding a control character or a line break), the strip says so, gives that name
+to no run, sends the person to Jason Desktop's Accounts page and draws Check again alone; any other name, one beginning
+with a hyphen among them, is taken, since `--profile` takes its value whatever it begins with. A press acts as the
+account its row names.
 
 Under the call's row: one line of the account's state ("Reply account “work”: signed in as ...", "Reply account
 “work”: not signed in.", that its sign-in could not be read, or why the program or the account cannot be used), each
@@ -121,8 +122,8 @@ could not be read, then the buttons:
 - none at all where the program is missing, is older than 0.25.0 (the minimum Jason Desktop holds, and a guard holds the
   two equal), or is a batch file npm did not write; there the line alone says so, and the model is told how the program
   is installed. A program that cannot be run, or does not answer in time, says so and keeps Check again;
-- Check again alone where which Reply account Jason uses could not be learned or has a name Jason Desktop would not
-  take, where its sign-in could not be read (a sign-in would replace one the strip cannot see), and where the Reply CLI
+- Check again alone where which Reply account Jason uses could not be learned or has a name the strip cannot show,
+  where its sign-in could not be read (a sign-in would replace one the strip cannot see), and where the Reply CLI
   does not hold its profile: then the line says to sign it in on Jason Desktop's Accounts page, which also adds it to
   the Reply CLI;
 - none where `installation.json` is absent, not its shape, or names no data directory: the strip then runs nothing,
