@@ -249,10 +249,17 @@ test('the header names the Reply accounts as the desktop last read them, after t
     const waiting = header({ campaign: null }, 'ada', start, usable([
         looked('outbound', { default: true, signedIn: true, user: 'new@example.test', change: 'login' }),
         looked('picker', { signedIn: true, user: 'pick@example.test', teams: [{ id: '31', name: 'North' }] }),
+        looked('kept', { signedIn: true, user: 'keep@example.test', teams: [{ id: '31', name: 'North' }, { id: '32', name: 'South' }], pinned: { id: '32', name: 'South' } }),
+        looked('kept-nameless', { signedIn: true, user: 'keep@example.test', teams: [{ id: '31', name: 'North' }, { id: '33', name: '' }], pinned: { id: '33', name: '' } }),
         looked('lost', { notRead: ['auth'] }),
     ]));
     assert.ok(waiting.includes('reply/"outbound", the default, its sign-in changed and waits for the person\'s answer on the Accounts page;'), waiting);
     assert.ok(waiting.includes('reply/"picker", signed in as "pick@example.test", in no team yet: the person chooses one on the Accounts page;'), waiting);
+    // After Keep it its team is picked afresh, while its profile still pins one of its teams, which a route that names no
+    // team sends in until one is chosen: said as that, never as no team, and for those routes alone. Breaks if the header
+    // says "in no team yet" there, or that every campaign sends in the pin.
+    assert.ok(waiting.includes('reply/"kept", signed in as "keep@example.test", still sending in the team "South" it was pinned to, for campaigns whose route names no team of its own, until the person chooses one on the Accounts page;'), waiting);
+    assert.ok(waiting.includes('reply/"kept-nameless", signed in as "keep@example.test", still sending in the team it was pinned to, for campaigns whose route names no team of its own, until the person chooses one on the Accounts page;'), waiting);
     assert.ok(waiting.includes('reply/"lost", its sign-in could not be read.'), waiting);
     assert.doesNotMatch(waiting, /new@example/);
     // What of a sign-in could not be read is said as that, as the card says it: its login, its teams, its team's name.

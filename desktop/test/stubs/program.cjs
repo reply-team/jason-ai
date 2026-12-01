@@ -213,10 +213,15 @@ if (process.env.STUB_HANG === name) {
     // configuration it cannot read ends as STUB_REPLY_PROFILE_LIST names it, as `config.read` or `config.corrupt`, exit 1.
     if (process.env.STUB_REPLY_PROFILE_LIST) answer(JSON.parse(process.env.STUB_REPLY_PROFILE_LIST));
     else answer({ print: listedProfiles });
-} else if (name === 'reply' && rest[0] === 'profile' && rest[1] === 'add' && rest.length === 4 && rest[3] === '--json') {
+} else if (name === 'reply' && rest[0] === 'profile' && (rest[1] === 'add' || rest[1] === 'delete') && rest[2]?.startsWith('-') && !rest.includes('--')) {
+    // commander reads a word that begins with a hyphen, given before `--`, as an option: one it does not know ends the run
+    // with exit 2 before the command runs (src/index.ts), so a profile whose name begins with one is reached only after `--`.
+    process.stderr.write(`error: unknown option '${rest[2]}'\n`);
+    process.exitCode = 2;
+} else if (name === 'reply' && rest[0] === 'profile' && rest[1] === 'add' && ((rest.length === 4 && rest[3] === '--json') || (rest.length === 5 && rest[2] === '--json' && rest[3] === '--'))) {
     // `profile add <name>` refuses `default` and a blank name, and replaces a profile of that name whole, with no word,
     // leaving its sign-in, which is kept apart (src/profile.ts `add_profile`). STUB_REPLY_PROFILE_ADD names another ending.
-    const added = rest[2];
+    const added = rest.length === 5 ? rest[4] : rest[2];
     configWrite();
     if (process.env.STUB_REPLY_PROFILE_ADD) answer(JSON.parse(process.env.STUB_REPLY_PROFILE_ADD));
     else if (added.trim() === '' || added === 'default') answer({ code: 'usage.profile' });
@@ -227,11 +232,11 @@ if (process.env.STUB_HANG === name) {
         }
         answer({ print: { added } });
     }
-} else if (name === 'reply' && rest[0] === 'profile' && rest[1] === 'delete' && rest.length === 5 && rest[3] === '--yes' && rest[4] === '--json') {
+} else if (name === 'reply' && rest[0] === 'profile' && rest[1] === 'delete' && ((rest.length === 5 && rest[3] === '--yes' && rest[4] === '--json') || (rest.length === 6 && rest[2] === '--yes' && rest[3] === '--json' && rest[4] === '--'))) {
     // `profile delete <name> --yes` ignores --profile (src/commands/profile.ts `handle_delete`): `default` and a name it
     // does not hold are usage.profile, exit 2; else the profile goes, the current profile is reset to `default` where it
     // was that one, and its sign-in goes too. STUB_REPLY_PROFILE_DELETE names another ending.
-    const deleted = rest[2];
+    const deleted = rest.length === 6 ? rest[5] : rest[2];
     configWrite();
     if (process.env.STUB_REPLY_PROFILE_DELETE) answer(JSON.parse(process.env.STUB_REPLY_PROFILE_DELETE));
     else if (deleted === 'default') answer({ code: 'usage.profile', error: { title: 'The built-in default profile can\'t be deleted.' } });

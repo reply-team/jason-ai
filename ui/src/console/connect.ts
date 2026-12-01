@@ -144,6 +144,8 @@ export interface AccountView {
     pendingUnread: readonly DesktopReplyChannel[];
     /** The teams its sign-in can act in, where Reply would not list it for want of one; null where there is no choice. */
     teams: readonly DesktopReplyTeam[] | null;
+    /** Among `teams`, the one its profile still pins after Keep it, which its sends go to until one is chosen; or null. */
+    pinned: DesktopReplyTeam | null;
     /** Who it was last seen signed in as, as the desktop's note keeps it; null where nothing is noted. */
     lastSignIn: DesktopReplySignIn | null;
     /** How the last read found its sign-in changed from what the note says; null where it did not. */
@@ -183,6 +185,7 @@ export function accountViews(state: DesktopSetup): AccountView[] {
             pending: each.pending,
             pendingUnread: each.pendingUnread,
             teams: each.teams !== undefined && each.teams.length > 0 ? each.teams : null,
+            pinned: each.pinned ?? null,
             lastSignIn: each.lastSignIn,
             change: each.change,
             nonProductionApi: each.nonProductionApi ?? null,
@@ -209,6 +212,7 @@ export function accountViews(state: DesktopSetup): AccountView[] {
             pending: listOf(reply.pending),
             pendingUnread: listOf(reply.pendingUnread),
             teams: null,
+            pinned: null,
             lastSignIn: null,
             change: null,
             nonProductionApi: null,
@@ -219,9 +223,12 @@ export function accountViews(state: DesktopSetup): AccountView[] {
 
 /**
  * The account drawn wherever the page offers Reply outside the Accounts page: the default, else the profile `default`;
- * from a desktop of an earlier version, its one. Null where there is none to draw.
+ * from a desktop of an earlier version, its one. Null where there is none to draw, and where Jason's routes could not be
+ * read: which account is the default is not known then, and an act on `default` in its place could reach an account no
+ * route uses.
  */
 function defaultAccount(state: DesktopSetup): AccountView | null {
+    if (accountsSent(state) && listOf(state.accounts!.notRead).includes('routes')) return null;
     const views = accountViews(state);
     return (
         views.find((each) => each.isDefault) ??
@@ -292,6 +299,13 @@ export function signInWords(signIn: DesktopReplySignIn): Html {
     return html`<strong>${signIn.user}</strong>${team === null ? null : html` in ${team}`}`;
 }
 
+/**
+ * The team a profile still pins, as a sentence of the card names it: by the name Reply gives it, then that it is the one
+ * it was pinned to; where Reply gives it none, as that alone.
+ */
+export const pinnedWords = (team: DesktopReplyTeam): Html =>
+    team.name === '' ? html`the team it was pinned to` : html`<strong>${team.name}</strong>, the team it was pinned to`;
+
 /** One labelled row of a signed-in card: Login or Team, and what it names, in the page's own font. */
 const signInRow = (label: string, value: string): Html =>
     html`<div class="setrow acct-field">
@@ -339,7 +353,8 @@ function changeWords(view: AccountView, last: DesktopReplySignIn): Html {
             const now = view.team === null ? null : teamWords(view.team);
             const inNow = now === null ? html`in another team` : html`in ${now}`;
             return html`This Reply account ${was === null ? null : html`was in ${was}, and `}is now ${inNow}: campaigns
-            sending through it now send in the new team.`;
+            sending through it now send in the new team, except those whose route names a team of its own, which keep
+            sending in that team.`;
         }
         default:
             return html`This Reply account was ${signInWords(last)}, and who is signed in now could not be read.`;
@@ -1050,7 +1065,8 @@ const offers: Record<NonNullable<DesktopReplyRefusal['offer']>, string> = {
 function changeTeamView(teams: readonly DesktopLoginTeam[], place: Place, busy: Html | null): Html {
     return html`<div class="change-team">
         <div class="setrow change-team-why">
-            Campaigns sending through this Reply account will send in the team you pick from now on.
+            Campaigns sending through this Reply account will send in the team you pick from now on, except those whose
+            route names a team of its own, which keep sending in that team.
         </div>
         ${teams.map((team) => {
             // An organization not read is said as that, never as none.
@@ -2015,13 +2031,29 @@ function elsewhereMark(view: AccountView): Html | null {
 
 /**
  * The teams of a sign-in that belongs to more than one, in place of its account's senders, where the profile pins none
- * and Reply would not list it without one: each by its name, or as one Reply gives none, with Choose.
+ * and Reply would not list it without one: each by its name, or as one Reply gives none, with Choose. Where the profile
+ * still pins one of them after Keep it, that its campaigns still send in that one until a team is chosen.
  */
-function teamChoice(teams: readonly DesktopReplyTeam[], place: Place, asks: Html | null): Html {
+function teamChoice(
+    teams: readonly DesktopReplyTeam[],
+    pinned: DesktopReplyTeam | null,
+    place: Place,
+    asks: Html | null,
+): Html {
     return html`<div class="acct-group acct-teams">
         <div class="setrow acct-teams-why">
             This sign-in belongs to more than one Reply team. Choose the one this Reply account works in.
         </div>
+        ${
+            pinned === null
+                ? null
+                : html`<div class="setrow acct-teams-pinned">
+                      <div class="grow">
+                          Until you choose one, campaigns sending through this Reply account still send in
+                          ${pinnedWords(pinned)}, except those whose route names a team of its own.
+                      </div>
+                  </div>`
+        }
         ${teams.map(
             (team) =>
                 html`<div class="setrow acct-team">
@@ -2063,7 +2095,7 @@ function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, 
               </div>`
             : null
     }
-    ${choosing ? teamChoice(view.teams!, place, asks) : null}
+    ${choosing ? teamChoice(view.teams!, view.pinned, place, asks) : null}
     ${acts.length > 0 ? html`<div class="setrow acct-acts">${acts}</div>` : null}
     ${
         view.signedIn || view.authUnread
@@ -2202,7 +2234,8 @@ const signInButton = (view: AccountView, place: Place, real: Html | null): Html 
 /**
  * The one Reply card drawn outside the Accounts page, on the Connect panel and in a chat: what Reply is, the Reply CLI's
  * state and what of the accounts could not be read, then the default account, or the profile `default` where no Reply
- * account is the default, as its card on the Accounts page draws it. With the busy line and the error where `notes`.
+ * account is the default, as its card on the Accounts page draws it; none where Jason's routes could not be read. With
+ * the busy line and the error where `notes`.
  */
 function replyCard(
     state: DesktopSetup,

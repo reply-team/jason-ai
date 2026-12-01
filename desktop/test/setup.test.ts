@@ -857,7 +857,7 @@ test('a sign-in signs in the account its card names: its key on standard input, 
     }
     await assert.rejects(withKey.connectReplyWithKey('   '), Refused);
     // The browser's, as the card's profile.
-    const b = replyBench(t, { profiles: { outbound: {} }, browser: 'ada@example.test' }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'routed-only', team_id: '9' })]) });
+    const b = replyBench(t, { profiles: { outbound: {} }, browser: 'ada@example.test' }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: '-routed', team_id: '9' })]) });
     const setup = await readSetup(b);
     from = b.record().length;
     // No account named, as a page of an earlier version asks: the default account, here none, so the profile default.
@@ -881,10 +881,11 @@ test('a sign-in signs in the account its card names: its key on standard input, 
     assert.equal(runsAfter(authUnread, from, 'reply').some((run) => run.includes('login')), false);
     assert.deepEqual(authUnread.world().credentials, { outbound: 'ada@example.test' });
     from = b.record().length;
-    // A route that names a team beside the profile is the profile's: the sign-in names the profile alone.
-    await setup.connectReply({ type: 'reply', name: 'routed-only' });
-    assert.deepEqual(runsAfter(b, from, 'reply'), ['profile list --json', 'profile add routed-only --json', '--profile routed-only auth login --json', 'skills install adapter --project --agent codex']);
-    assert.deepEqual(b.world().credentials, { default: 'ada@example.test', 'routed-only': 'ada@example.test' });
+    // A route that names a team beside the profile is the profile's: the sign-in names the profile alone. Its name begins
+    // with a hyphen, which the Reply CLI reads as an option before `--`: breaks if the name is given before it.
+    await setup.connectReply({ type: 'reply', name: '-routed' });
+    assert.deepEqual(runsAfter(b, from, 'reply'), ['profile list --json', 'profile add --json -- -routed', '--profile -routed auth login --json', 'skills install adapter --project --agent codex']);
+    assert.deepEqual(b.world().credentials, { default: 'ada@example.test', '-routed': 'ada@example.test' });
     // Made meanwhile in a terminal, the profile is there by the time of the click: never added again, which would replace
     // its settings without a word.
     const again = replyBench(t, { profiles: { outbound: {} }, seats: { 'browser@example.test': [3, 9] } }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'later' })]) });
@@ -1085,7 +1086,7 @@ test('Add Reply account makes the profile in the Reply CLI under exactly the nam
     const setup = await readSetup(b);
     let from = b.record().length;
     assert.deepEqual(await setup.addAccount('Made-up Ops'), { done: true });
-    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'add', 'Made-up Ops', '--json']]);
+    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'add', '--json', '--', 'Made-up Ops']]);
     assert.deepEqual(b.world().profiles?.['Made-up Ops'], {});
     const made = (await setup.status()).accounts?.accounts.find((each) => each.name === 'Made-up Ops');
     assert.deepEqual({ held: made?.held, signedIn: made?.signedIn }, { held: true, signedIn: false });
@@ -1204,8 +1205,8 @@ test('Remove, never for the Reply CLI’s own default nor for the account a rout
     let yes = false;
     const b = replyBench(t, {
         current: 'outbound',
-        profiles: { default: { team_id: 3 }, outbound: { team_id: 9 }, spare: { team_id: 4 } },
-        credentials: { default: 'ada@example.test', outbound: 'bea@example.test', spare: 'cy@example.test' },
+        profiles: { default: { team_id: 3 }, outbound: { team_id: 9 }, '-spare': { team_id: 4 } },
+        credentials: { default: 'ada@example.test', outbound: 'bea@example.test', '-spare': 'cy@example.test' },
         seats: { 'ada@example.test': [3], 'bea@example.test': [5, 9], 'cy@example.test': [4] },
     }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'outbound' })]) });
     writeInstallationSettings(b, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'default' } } } });
@@ -1222,11 +1223,12 @@ test('Remove, never for the Reply CLI’s own default nor for the account a rout
     yes = true;
     from = b.record().length;
     assert.deepEqual(await setup.removeAccount(outbound), { done: true });
-    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'delete', 'outbound', '--yes', '--json']]);
-    assert.deepEqual([b.world().profiles, b.world().credentials], [{ default: { team_id: 3 }, spare: { team_id: 4 } }, { default: 'ada@example.test', spare: 'cy@example.test' }]);
-    // A route names it, so its card stays, not signed in; one no route names is told nothing of campaigns, and goes.
-    await setup.removeAccount({ type: 'reply', name: 'spare' });
-    assert.deepEqual(boxes.at(-1), box('spare', itself));
+    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'delete', '--yes', '--json', '--', 'outbound']]);
+    assert.deepEqual([b.world().profiles, b.world().credentials], [{ default: { team_id: 3 }, '-spare': { team_id: 4 } }, { default: 'ada@example.test', '-spare': 'cy@example.test' }]);
+    // A route names it, so its card stays, not signed in; one no route names is told nothing of campaigns, and goes, here
+    // one whose name begins with a hyphen, which the Reply CLI reads as an option before `--`.
+    await setup.removeAccount({ type: 'reply', name: '-spare' });
+    assert.deepEqual(boxes.at(-1), box('-spare', itself));
     const left = (await setup.status()).accounts?.accounts.map((each) => `${each.name} ${each.held ? 'held' : 'routed'} ${each.signedIn ? 'in' : 'out'}`);
     assert.deepEqual(left, ['default held in', 'outbound routed out']);
     // A Reply account only a route names has no profile to remove: refused, with no box and no run.
@@ -1538,9 +1540,10 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
             const listed = runsAfter(each, from, 'reply').some((run) => run.startsWith('--profile web account list'));
             const last = card?.lastSignIn ? `${card.lastSignIn.user} ${card.lastSignIn.team.id}` : '-';
             const choice = card?.teams === undefined ? '' : ` choose ${card.teams.map((team) => team.id).join()}`;
+            const sends = card?.pinned === undefined ? '' : ` sends ${card.pinned.id} ${card.pinned.name}`;
             const read = `${listed ? '' : ' unlisted'}${card?.unread.length ? ' unread' : ''}`;
             const unreadFacts = (['login', 'teams'] as const).filter((fact) => card?.notRead.includes(fact)).map((fact) => ` ${fact} unread`).join('');
-            return `${card?.user ?? '?'} ${card?.team?.id ?? '-'} [${card?.senders.map((sender) => sender.id).join()}]${read} ${card?.change ?? 'same'}${choice} last ${last} pin ${each.world().profiles?.['web']?.team_id ?? '-'}${unreadFacts}`;
+            return `${card?.user ?? '?'} ${card?.team?.id ?? '-'} [${card?.senders.map((sender) => sender.id).join()}]${read} ${card?.change ?? 'same'}${choice}${sends} last ${last} pin ${each.world().profiles?.['web']?.team_id ?? '-'}${unreadFacts}`;
         };
         const since = each.record().length;
         const looks = async () => {
@@ -1592,9 +1595,14 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
     const cases: [string, ReplyWorld, Noted | null, (setup: Setup, change: (to: ReplyWorld) => void) => Promise<unknown>, string | null, string[], Case?][] = [
         ['the same login, still in the noted team, by a key', room, bea, byKey('k-bea'), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`]],
         ['the same login, still in the noted team, by a browser', { ...room, browser: bea }, bea, byBrowser, null, [`${bea} 5 [12] same last ${bea} 5 pin 5`]],
-        // Keep it picks afresh: the old pin does not stand, even where the new login is in it.
+        // Keep it picks afresh: the old pin does not stand, even where the new login is in it. Until a team is chosen the
+        // profile still pins it, and a route that names no team sends in it: the card says which (`sends`).
         ['another login, by a key', room, bea, byKey('k-cy'), null, [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} 4 [] same last ${cy} 4 pin 4`, `${cy} 4 [] same last ${cy} 4 pin 4`]],
-        ['another login in several teams, the old pin among them, by a browser', { ...room, browser: cy }, bea, byBrowser, '5', [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted unread same choose 4,5 last - pin 5`, `${cy} 5 [12] same last ${cy} 5 pin 5`]],
+        ['another login in several teams, the old pin among them, by a browser', { ...room, browser: cy }, bea, byBrowser, '5', [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted unread same choose 4,5 sends 5 Made-up Five last - pin 5`, `${cy} 5 [12] same last ${cy} 5 pin 5`]],
+        // Signed in in a terminal with the pin of a team the login is not in left standing, as a Reply CLI that could not
+        // check the sign-in's teams leaves it: Reply refuses its runs there, so no team is said to be sent in. Breaks if the
+        // card names a pin outside the login's teams.
+        ['another login in several teams, the old pin not among them, signed in in a terminal', { ...room, seats: { ...room.seats, [dee]: [6, 7] }, credentials: { web: bea } }, bea, pinned({ ...room, seats: { ...room.seats, [dee]: [6, 7] }, credentials: { web: dee } }), '7', [`${dee} - [] unlisted login last ${bea} 5 pin 5`, `${dee} - [] unlisted login last ${bea} 5 pin 5`, `${dee} - [] unlisted unread same choose 6,7 last - pin 5`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
         ['another login not in the pinned team, by a key', room, bea, byKey('k-dee'), null, [`${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
         // The Reply CLI clears the pin of a team the new sign-in is not in, so Reply names it in its one team.
         ['another login not in the pinned team, by a browser', { ...room, browser: dee }, bea, byBrowser, null, [`${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
@@ -1663,7 +1671,7 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         ['another of its teams kept, then a rename at Reply, over two starts', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }), null, [`${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami,team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => ({ ...current, renamed: { [bea]: beaNew }, whoami: { '6': { orgId: 4242, orgName: 'Made-up Org' } } }), starts: 2, note: true }],
         // A rename at Reply and another of its teams pinned at once is another address and another id: another login, as
         // the rule says. Once it is kept and its team picked, nothing more, at that start or the next.
-        ['a rename at Reply and another of its teams pinned at once', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea }, renamed: { [bea]: beaNew } }), '6', [`${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted unread same choose 5,6 last - pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami,team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => current, note: true }],
+        ['a rename at Reply and another of its teams pinned at once', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea }, renamed: { [bea]: beaNew } }), '6', [`${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted unread same choose 5,6 sends 6 Made-up Six last - pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami,team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => current, note: true }],
         // Reply not saying who it is takes nothing of the Reply CLI's older address: a renamed login signed in again on the
         // card, by a key of its own team, is shown and noted as noted.
         ['a renamed login signed in again on the card by a key, Reply not saying who it is', room, { user: beaNew, id: '4205', record: { user: bea, id: '4205' } }, byKey('k-bea'), null, [`${beaNew} 5 [12] same last ${beaNew} 5 pin 5`, `noted ${beaNew} 4205 5 record ${bea} 4205`], { env: { STUB_REPLY_WHOAMI: JSON.stringify({ code: 'reply.unavailable' }) }, note: true }],

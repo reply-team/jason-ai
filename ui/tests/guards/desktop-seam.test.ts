@@ -160,6 +160,8 @@ const account = {
     notRead: true,
     // The teams its sign-in can act in, where its profile has none pinned and Reply would not list it without one.
     teams: true,
+    // Among them, the one its profile still pins after Keep it, which its sends still go to until one is chosen.
+    pinned: true,
     // Who it was last seen signed in as, in which team, and how the last read found its sign-in changed from that.
     lastSignIn: true,
     change: true,
@@ -349,6 +351,7 @@ describe('the desktop seam', () => {
             'pendingUnread',
             'notRead',
             'teams',
+            'pinned',
             'lastSignIn',
             'change',
             'nonProductionApi',

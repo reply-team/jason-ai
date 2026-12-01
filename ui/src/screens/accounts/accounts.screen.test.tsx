@@ -1382,10 +1382,12 @@ describe('Reply accounts, one card per profile', () => {
             outbound: 'Not signed in',
         });
         expect(words(card('unnamed'))).toContain('The login of this sign-in could not be read.');
+        // A change of team moves every campaign sending through the account but one whose route names a team of its own: the
+        // notice says both. Breaks if it says every campaign now sends in the new team.
         const changed: [string, string][] = [
             [
                 'default',
-                'This Reply account was in Made-up Three (Made-up Org), and is now in Made-up Six (Made-up Org): campaigns sending through it now send in the new team. Keep it Sign out',
+                'This Reply account was in Made-up Three (Made-up Org), and is now in Made-up Six (Made-up Org): campaigns sending through it now send in the new team, except those whose route names a team of its own, which keep sending in that team. Keep it Sign out',
             ],
             [
                 'moved',
@@ -1411,7 +1413,7 @@ describe('Reply accounts, one card per profile', () => {
             ],
             [
                 'team-nameless',
-                'This Reply account is now in Made-up Six: campaigns sending through it now send in the new team. Keep it Sign out',
+                'This Reply account is now in Made-up Six: campaigns sending through it now send in the new team, except those whose route names a team of its own, which keep sending in that team. Keep it Sign out',
             ],
         ];
         for (const [name, said] of changed) {
@@ -1546,6 +1548,34 @@ describe('Reply accounts, one card per profile', () => {
             Array.from(bea().querySelectorAll('.acct-team button'), (button) => button.classList.contains('p')),
         ).toEqual([true, true, true]);
         expect(within(bea()).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
+        // Right after a sign-in nothing is pinned, and nothing is said of a pin. After Keep it on another login its team is
+        // picked afresh while its profile still pins one of its teams, which campaigns sending through it send in until one
+        // is chosen: said by that team's name, or as the team it was pinned to where Reply gives it none, Choose a team still
+        // the act; a campaign whose route names a team of its own sends in that team. Breaks if the card reads as in no
+        // team while the pin sends, or as sending every campaign in the pin.
+        expect(bea().querySelector('.acct-teams-pinned')).toBeNull();
+        for (const [pinned, said] of [
+            [
+                teams[0]!,
+                'Until you choose one, campaigns sending through this Reply account still send in Made-up Five, the team it was pinned to, except those whose route names a team of its own.',
+            ],
+            [
+                teams[2]!,
+                'Until you choose one, campaigns sending through this Reply account still send in the team it was pinned to, except those whose route names a team of its own.',
+            ],
+        ] as const) {
+            desktop.status = withReplyAccounts(setupFound, [
+                ada,
+                replyAccount('outbound', { ...signedIn, unread: ['email', 'linkedin'], teams, pinned }),
+            ]);
+            desktop.changed();
+            await waitFor(() => expect(words(bea().querySelector('.acct-teams-pinned') ?? bea())).toBe(said));
+            expect(statusOf(bea())).toBe('Choose a team');
+            expect(teamRows()).toEqual(['Made-up Five Choose', 'Made-up Nine Choose', 'A team with no name Choose']);
+        }
+        desktop.status = teamless;
+        desktop.changed();
+        await waitFor(() => expect(bea().querySelector('.acct-teams-pinned')).toBeNull());
         // A pick asks the desktop by the account and the team's id, with no question, and the card reads as that team.
         const nine = { id: '9', name: 'Made-up Nine' };
         const chosen = replyAccount('outbound', { ...signedIn, team: nine, senders: [linkedIn] });
@@ -1628,9 +1658,10 @@ describe('Reply accounts, one card per profile', () => {
         });
         // The teams by name, then the organization in brackets where Reply named one, or that it could not be read where
         // Reply's answer in that team could not be, the current one marked and offered nothing, each other one a pick; and
-        // what the pick does, in a sentence. Breaks if an organization that could not be read is drawn as none.
+        // what the pick does, in a sentence, which a route that names a team of its own escapes. Breaks if an organization that
+        // could not be read is drawn as none, or if the sentence says every campaign moves to the team picked.
         expect(words(dialog.querySelector('.change-team-why')!)).toBe(
-            'Campaigns sending through this Reply account will send in the team you pick from now on.',
+            'Campaigns sending through this Reply account will send in the team you pick from now on, except those whose route names a team of its own, which keep sending in that team.',
         );
         const rows = () => Array.from(dialog.querySelectorAll<HTMLElement>('.change-team-row'));
         expect(rows().map(words)).toEqual([

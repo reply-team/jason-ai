@@ -597,6 +597,37 @@ describe('the Reply card, its acts', () => {
         card = replyCard(await openConnect());
         expect(card.querySelector('.acct-head')).toBeNull();
         expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([elsewhere]);
+        cleanup();
+
+        // Jason's routes not read (the runtime starting or stopped, `route list` failing): which account Jason's work uses
+        // is not known, so the card draws none and says so, with Check again alone, as the connect strip does then. Breaks
+        // if it draws the profile `default` in its place, whose acts would reach an account no route may use.
+        renderConnect(
+            withReplyAccounts(
+                setupFound,
+                [
+                    replyAccount('default', {
+                        signedIn: true,
+                        user: 'ada@example.test',
+                        team: { id: '3', name: 'Made-up Three' },
+                        senders: [mailbox],
+                    }),
+                    replyAccount('outbound', { signedIn: true, user: 'bea@example.test' }),
+                ],
+                { notRead: ['routes'] },
+            ),
+        );
+        card = replyCard(await openConnect());
+        expect(card.querySelector('.acct-head')).toBeNull();
+        expect(card.querySelector('.acct')).toBeNull();
+        expect(Array.from(card.querySelectorAll('.default-unread'), words)).toEqual([
+            'Which Reply account is the default could not be read.',
+        ]);
+        expect(
+            within(card)
+                .getAllByRole('button')
+                .map((button) => button.getAttribute('aria-label')),
+        ).toEqual(['Check again']);
     });
 
     it('says a key’s refusal for the account it was asked for: not once the card shows another account, nor when it shows that one again, nor where the default moved while the key was asked', async () => {
