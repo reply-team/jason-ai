@@ -278,7 +278,8 @@ function agentSections(
         if (resolved.plugin_id !== 'reply') {
             const plugin = plugins.ok ? plugins.value.find((each) => each.id === resolved.plugin_id) : undefined;
             const label = pluginLabel(resolved.plugin_id, plugin?.name);
-            // A plugin the runtime does not list as sending messages is only what the route names; the runtime's part says why.
+            // A plugin the runtime does not list as sending messages is only what the route names; the runtime's part
+            // says why.
             elsewhere.push(
                 note(
                     !plugins.ok || sendsMessages(plugin)

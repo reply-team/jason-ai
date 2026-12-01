@@ -128,7 +128,9 @@ public class CardAccountsReplyExchangesTests
 
         """;
 
-    /// <summary>A bare package that reads a provider's campaigns and sends nothing, which a default route may still name.</summary>
+    /// <summary>
+    /// A bare package that reads a provider's campaigns and sends nothing, which a default route may still name.
+    /// </summary>
     private const string RecordsOnly =
         """
         manifest_version: 1
