@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { session } from '../../api/session';
 import { Console } from '../../console/console';
@@ -494,23 +494,37 @@ describe('Reply accounts, one card per profile', () => {
             ]),
         );
         cleanup();
-        // Where no route of its own channel takes any of them, a route of that work naming no channel marks the account for
-        // every channel: the list of mailboxes and LinkedIn accounts read from one account, here. Breaks if such a route is
-        // other work, or marks one channel alone.
+        // Every operation of Jason's catalog routed to one account by itself, as `route set --global --operation` makes
+        // each: where no route of its own channel takes any, a route of a channel's work naming no channel marks the account
+        // for every channel, and the hint of other work names each other kind of work in the page's own words, campaigns
+        // and not sequences. Breaks if such a route is other work or marks one channel alone, or if an operation of the
+        // catalog has no words of its own and is said as "other work".
+        const catalog = readdirSync('../docs/contracts/operations')
+            .filter((file) => file.endsWith('.json'))
+            .map((file) => file.slice(0, -'.json'.length))
+            .sort();
+        expect(catalog).toHaveLength(30);
         inDesktop(
             withReplyAccounts(setupFound, [
                 three.accounts!.accounts[0]!,
-                { ...three.accounts!.accounts[1]!, defaultFor: [{ kind: 'operation', operation: 'sender.list' }] },
+                {
+                    ...three.accounts!.accounts[1]!,
+                    defaultFor: catalog.map((operation) => ({ kind: 'operation' as const, operation })),
+                },
             ]),
         );
-        const listing = await openAccounts('.reply-account');
-        expect(cards(listing)).toEqual([
+        const everything = await openAccounts('.reply-account');
+        expect(cards(everything)).toEqual([
             'Reply account “default” Used for campaigns Ready',
-            'Reply account “outbound” Used for email Used for LinkedIn Ready',
+            'Reply account “outbound” Used for email Used for LinkedIn Used for other work Ready',
         ]);
         expect(
-            Array.from(cardOf(listing, 'Reply account outbound').querySelectorAll('.acct-mark-hint'), words),
-        ).toEqual([`${agents} use this Reply account for email.`, `${agents} use this Reply account for LinkedIn.`]);
+            Array.from(cardOf(everything, 'Reply account outbound').querySelectorAll('.acct-mark-hint'), words),
+        ).toEqual([
+            `${agents} use this Reply account for email.`,
+            `${agents} use this Reply account for LinkedIn.`,
+            `${agents} use this Reply account for finding people, running campaigns, adding people to campaigns, updating and deleting contacts, reading replies, reading campaign statistics, checking and cancelling sent messages, recording opt-outs and reading sending schedules.`,
+        ]);
     });
 
     it('says one status per card at the right of its head, one for each state the page knows, and draws the act it waits for as the card’s main act', async () => {
