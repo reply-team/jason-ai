@@ -1658,15 +1658,92 @@ const manageInReply = (): Html =>
 /** A channel as a mark names it. */
 const channelWords = (channel: string): string => (channel === 'linkedin' ? 'LinkedIn' : cap(channel));
 
-/**
- * The mark of a global route other than the default: "Default for LinkedIn" or "Default for email" for a channel's sends,
- * else the work's name as Jason has it, with its channel where the route is one channel's.
- */
-function defaultForWords(mark: DesktopDefaultFor): string {
-    if (mark.kind !== 'channel') return `Default for ${cap(mark.operation)}`;
-    if (mark.operation === 'message.send') return `Default for ${channelWords(mark.channel)}`;
-    return `Default for ${cap(mark.operation)} on ${channelWords(mark.channel)}`;
+/** The work of Jason's operations as the hint of a mark names it; an operation not here is "other work". */
+const workWords: Readonly<Record<string, string>> = {
+    'campaign.get': 'running sequences',
+    'campaign.create': 'running sequences',
+    'campaign.pause': 'running sequences',
+    'campaign.activate': 'running sequences',
+    'list_membership.add': 'enrolling people in sequences',
+    'campaign.enroll': 'enrolling people in sequences',
+    'enrollment.list': 'enrolling people in sequences',
+    'enrollment.stop': 'enrolling people in sequences',
+    'engagement.summarize': 'reading engagement',
+    'conversation.list': 'reading replies',
+    'conversation.get': 'reading replies',
+    'conversation.classify': 'reading replies',
+    'conversation.close': 'reading replies',
+    'conversation.reopen': 'reading replies',
+    'conversation.reply': 'answering replies',
+    'optout.record': 'recording opt-outs',
+    'contact.update': 'keeping contacts',
+    'contact.delete': 'keeping contacts',
+    'sender.list': 'listing mailboxes and LinkedIn accounts',
+    'schedule.list': 'reading sending schedules',
+    'social_invitation.send': 'sending LinkedIn invitations',
+    'message.send': 'sending messages',
+    'message.status': 'sending messages',
+    'message.cancel': 'sending messages',
+    'audience.preview': 'finding people',
+    'audience.search': 'finding people',
+    'audience.search_status': 'finding people',
+    'audience.search_cancel': 'finding people',
+    'audience.filter_values': 'finding people',
+    'audience.availability': 'finding people',
+};
+
+/** Words in one sentence: "a", "a and b", "a, b and c". */
+const listed = (each: readonly string[]): string =>
+    each.length < 2 ? (each[0] ?? '') : `${each.slice(0, -1).join(', ')} and ${each.at(-1)!}`;
+
+/** A mark of a card, and the sentence that says it. */
+interface Mark {
+    words: string;
+    hint: string;
 }
+
+/**
+ * The marks of the global routes that name the account, at most one a channel, in plain words: the default route as
+ * "Used for campaigns"; every route of one channel's work, whatever its operations, as one "Used for email" or "Used for
+ * LinkedIn", email first; every route of work with no channel as one "Used for other work", whose hint names that work in
+ * words, but on the default's card, which carries that work already. No operation's name is shown.
+ */
+function marksOf(view: AccountView): Mark[] {
+    const agents = 'Agents with no route of their own';
+    const marks: Mark[] = view.isDefault
+        ? [{ words: 'Used for campaigns', hint: `${agents} send through this Reply account.` }]
+        : [];
+    const routed = view.defaultFor.flatMap((mark) => (mark.kind === 'channel' ? [mark.channel] : []));
+    const ordered = [...new Set([...channels.map(([channel]) => channel), ...routed])].filter((channel) =>
+        routed.includes(channel),
+    );
+    for (const channel of ordered)
+        marks.push({
+            words: `Used for ${channelWords(channel)}`,
+            hint: `${agents} send ${channelWords(channel)} through this Reply account.`,
+        });
+    const work = view.isDefault
+        ? []
+        : view.defaultFor.flatMap((mark) =>
+              mark.kind === 'operation'
+                  ? [Object.hasOwn(workWords, mark.operation) ? workWords[mark.operation]! : 'other work']
+                  : [],
+          );
+    if (work.length > 0) {
+        const named = [...new Set(work)].sort((a, b) => Number(a === 'other work') - Number(b === 'other work'));
+        marks.push({ words: 'Used for other work', hint: `${agents} use this Reply account for ${listed(named)}.` });
+    }
+    return marks;
+}
+
+/**
+ * A mark as the card draws it: its words, and its sentence as a hint shown while the pointer is over the mark or the
+ * keyboard's focus is on it, and read by a screen reader with the mark's name, never a browser's title.
+ */
+const markView = (mark: Mark): Html =>
+    html`<span class="pillc green acct-mark" role="img" tabindex="0" aria-label="${mark.words}: ${mark.hint}"
+        >${mark.words}<span class="acct-mark-hint" aria-hidden="true">${mark.hint}</span></span
+    >`;
 
 /** What a card's account is, or what it waits for: its one status, said at the right of its head. */
 type AccountStatus = 'ready' | 'team' | 'answer' | 'out' | 'signing' | 'unread';
@@ -1698,16 +1775,15 @@ function statusOf(view: AccountView, place: Place): AccountStatus {
 
 /**
  * An account's head: "Reply account" and its name exactly as the Reply CLI has it, the mark of a profile not on
- * production, the default mark and a mark for each other global route that names it, then at its right its one status, in
- * the same place on every card. An earlier desktop's account has no name.
+ * production, the marks of the global routes that name it, then at its right its one status, in the same place on every
+ * card. An earlier desktop's account has no name.
  */
 function accountHead(view: AccountView, place: Place): Html {
     const [words, tone] = statusWords[statusOf(view, place)];
     return html`<div class="acct-head">
         <span class="acct-title"
             >Reply account${view.ref === null ? null : html` “<span class="acct-name">${view.ref.name}</span>”`}</span
-        >${elsewhereMark(view)} ${view.isDefault ? html`<span class="pillc green acct-default">Default</span>` : null}
-        ${view.defaultFor.map((mark) => html` <span class="pillc green acct-default">${defaultForWords(mark)}</span>`)}
+        >${elsewhereMark(view)} ${marksOf(view).map((mark) => html` ${markView(mark)}`)}
         <span class="pillc ${tone} acct-status">${words}</span>
     </div>`;
 }

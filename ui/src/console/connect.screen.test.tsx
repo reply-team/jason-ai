@@ -83,7 +83,7 @@ const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, 
 /** Words as drawn: the hint of a Reply account’s mark shows only under the pointer or the keyboard’s focus. */
 const drawnWords = (element: Element) => {
     const drawn = element.cloneNode(true) as Element;
-    drawn.querySelectorAll('.acct-elsewhere-hint').forEach((hint) => hint.remove());
+    drawn.querySelectorAll('.acct-elsewhere-hint, .acct-mark-hint').forEach((hint) => hint.remove());
     return words(drawn);
 };
 
@@ -528,7 +528,9 @@ describe('the Reply card, its acts', () => {
             );
         const desktop = renderConnect(twoAccounts('outbound'));
         let card = replyCard(await openConnect());
-        expect(drawnWords(card.querySelector('.acct-head')!)).toBe('Reply account “outbound” Default Not signed in');
+        expect(drawnWords(card.querySelector('.acct-head')!)).toBe(
+            'Reply account “outbound” Used for campaigns Not signed in',
+        );
         // Its profile is not on Reply's production: the card's mark says so, here as on the Accounts page.
         expect(
             within(card.querySelector<HTMLElement>('.acct-head')!)
@@ -552,7 +554,7 @@ describe('the Reply card, its acts', () => {
             ['Login', 'ada@example.test'],
             ['Team', 'Made-up Three'],
         ]);
-        expect(card.querySelector('.acct-head [role="img"]')).toBeNull();
+        expect(card.querySelector('.acct-head .acct-elsewhere')).toBeNull();
         expect(words(card.querySelector('.acct')!)).toContain('Made-up Sales');
         fireEvent.click(within(card.querySelector<HTMLElement>('.acct')!).getByRole('button', { name: 'Unblock' }));
         await waitFor(() => expect(none.calls.some((call) => call.name === 'setup.replyUnblock')).toBe(true));

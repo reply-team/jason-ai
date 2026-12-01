@@ -32,7 +32,7 @@ const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, 
 /** Words as drawn: the hint of a Reply account’s mark shows only under the pointer or the keyboard’s focus. */
 const drawnWords = (element: Element) => {
     const drawn = element.cloneNode(true) as Element;
-    drawn.querySelectorAll('.acct-elsewhere-hint').forEach((hint) => hint.remove());
+    drawn.querySelectorAll('.acct-elsewhere-hint, .acct-mark-hint').forEach((hint) => hint.remove());
     return words(drawn);
 };
 
@@ -273,15 +273,13 @@ describe('Reply accounts, one card per profile', () => {
         ]);
     /** The acts on a card's account as a whole, in their own row. */
     const cardActs = (card: HTMLElement) => Array.from(card.querySelectorAll('.acct-acts button'), words);
-    /**
-     * The selectors of the console's rules that set the code font, read from the file: the test run hands a stylesheet
-     * import back empty. The run starts in ui/.
-     */
-    const codeFont = Array.from(
+    /** The console's rules, each its selectors and its body, read from the file: the test run hands a stylesheet import back empty. The run starts in ui/. */
+    const sheetRules = () =>
         readFileSync('src/console/console.css', 'utf8')
             .replace(/[/][*][^]*?[*][/]/g, '')
-            .matchAll(/([^{}@]+)[{]([^{}]*)[}]/g),
-    )
+            .matchAll(/([^{}@]+)[{]([^{}]*)[}]/g);
+    /** The selectors of the console's rules that set the code font. */
+    const codeFont = Array.from(sheetRules())
         .filter((rule) => /font-family:\s*var\(--m\)/.test(rule[2]!))
         .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
     /** The code-font selectors something on the card matches: none, so no name on it is set as code. */
@@ -291,12 +289,12 @@ describe('Reply accounts, one card per profile', () => {
     const adaIn3 = { signedIn: true, user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
     const refusal = (refused: string) => ({ refused, code: null, offer: null, reread: false });
 
-    it('draws one Reply section, then one card per account in the desktop’s order, each headed as the Reply account the Reply CLI names its profile, with its status at the head’s right, the default marked, one whose profile is not on Reply’s production marked with its address in the mark’s hint, its sign-in as a Login row and a Team row with that team’s organization, no name in a code font, and no Make default once a default is set', async () => {
+    it('draws one Reply section, then one card per account in the desktop’s order, each headed as the Reply account the Reply CLI names its profile, with its status at the head’s right, the default marked as used for campaigns, one whose profile is not on Reply’s production marked with its address in the mark’s hint, its sign-in as a Login row and a Team row with that team’s organization, no name in a code font, and no Make default once a default is set', async () => {
         inDesktop(three);
         const page = await openAccounts('.reply-account');
         expect(words(section(page).querySelector('.reply-name')!)).toBe('Reply Recommended');
         expect(cards(page)).toEqual([
-            'Reply account “default” Default Ready',
+            'Reply account “default” Used for campaigns Ready',
             'Reply account “outbound” Ready',
             'Reply account “routed-only” Not signed in',
         ]);
@@ -334,9 +332,7 @@ describe('Reply accounts, one card per profile', () => {
             words(elsewhere.querySelector('.acct-elsewhere-hint')!),
             elsewhere.tabIndex,
         ]).toEqual([false, 'Not Reply’s production: https://api.example.test', 0]);
-        // Read from the file: the test run hands a stylesheet import back empty. The run starts in ui/.
-        const sheet = readFileSync('src/console/console.css', 'utf8').replace(/[/][*][^]*?[*][/]/g, '');
-        const shownBy = Array.from(sheet.matchAll(/([^{}@]+)[{]([^{}]*)[}]/g))
+        const shownBy = Array.from(sheetRules())
             .filter((rule) => /display: block;/.test(rule[2]!))
             .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
         expect(shownBy).toEqual(
@@ -346,7 +342,7 @@ describe('Reply accounts, one card per profile', () => {
             ]),
         );
         expect(
-            [ada, cardOf(page, 'Reply account routed-only')].map((card) => card.querySelector('[role="img"]')),
+            [ada, cardOf(page, 'Reply account routed-only')].map((card) => card.querySelector('.acct-elsewhere')),
         ).toEqual([null, null]);
         expect(drawnWords(page)).not.toContain('production');
         // A profile only a route names, which the Reply CLI does not hold: not signed in, said once, by its status, with the
@@ -365,29 +361,107 @@ describe('Reply accounts, one card per profile', () => {
         // No card says who uses it.
         expect(words(page)).not.toMatch(/uses this sign-in|does not use it yet|whether jason uses/i);
         cleanup();
-        // Every other global route to Reply is a mark of the card of the account it names, in the words the page gives
-        // the desktop's closed data: a channel's sends by the channel, any other work by its operation's name.
+        // Every other global route to Reply marks the card of the account it names, at most once a channel, in plain
+        // words: every route of one channel's work, its messages, its invitations or any other of its operations, as one
+        // mark of that channel; every route of work with no channel as one mark of other work, but on the default's card,
+        // which is used for all of it already. Breaks if a card marks an operation by its name, or marks one channel
+        // twice.
         const marked = withReplyAccounts(setupFound, [
             {
                 ...three.accounts!.accounts[0]!,
-                defaultFor: [{ kind: 'channel', operation: 'message.send', channel: 'linkedin' }],
+                defaultFor: [
+                    { kind: 'channel', operation: 'message.send', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'audience.search' },
+                ],
             },
             {
                 ...three.accounts!.accounts[1]!,
                 defaultFor: [
-                    { kind: 'operation', operation: 'contact.find' },
+                    { kind: 'operation', operation: 'audience.search' },
+                    { kind: 'channel', operation: 'social_invitation.send', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'conversation.list' },
                     { kind: 'channel', operation: 'message.send', channel: 'email' },
                     { kind: 'channel', operation: 'conversation.reply', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'audience.preview' },
+                    { kind: 'operation', operation: 'contact.find' },
+                    { kind: 'channel', operation: 'message.send', channel: 'linkedin' },
                 ],
             },
             three.accounts!.accounts[2]!,
         ]);
         inDesktop(marked);
-        expect(cards(await openAccounts('.reply-account'))).toEqual([
-            'Reply account “default” Default Default for LinkedIn Ready',
-            'Reply account “outbound” Default for contact.find Default for email Default for conversation.reply on LinkedIn Ready',
+        const markedPage = await openAccounts('.reply-account');
+        expect(cards(markedPage)).toEqual([
+            'Reply account “default” Used for campaigns Used for LinkedIn Ready',
+            'Reply account “outbound” Used for email Used for LinkedIn Used for other work Ready',
             'Reply account “routed-only” Not signed in',
         ]);
+        // Each mark says itself in a sentence: as its hint, shown under the pointer and under the keyboard's focus, and to a
+        // screen reader as the mark's name; other work named in words, never by an operation's name.
+        const agents = 'Agents with no route of their own';
+        const hints = (name: string) =>
+            Array.from(
+                cardOf(markedPage, `Reply account ${name}`).querySelectorAll<HTMLElement>('.acct-mark'),
+                (mark) => [
+                    mark.getAttribute('role'),
+                    mark.getAttribute('aria-label'),
+                    words(mark.querySelector('.acct-mark-hint')!),
+                    mark.tabIndex,
+                    mark.hasAttribute('title'),
+                ],
+            );
+        expect([hints('default'), hints('outbound')]).toEqual([
+            [
+                [
+                    'img',
+                    `Used for campaigns: ${agents} send through this Reply account.`,
+                    `${agents} send through this Reply account.`,
+                    0,
+                    false,
+                ],
+                [
+                    'img',
+                    `Used for LinkedIn: ${agents} send LinkedIn through this Reply account.`,
+                    `${agents} send LinkedIn through this Reply account.`,
+                    0,
+                    false,
+                ],
+            ],
+            [
+                [
+                    'img',
+                    `Used for email: ${agents} send email through this Reply account.`,
+                    `${agents} send email through this Reply account.`,
+                    0,
+                    false,
+                ],
+                [
+                    'img',
+                    `Used for LinkedIn: ${agents} send LinkedIn through this Reply account.`,
+                    `${agents} send LinkedIn through this Reply account.`,
+                    0,
+                    false,
+                ],
+                [
+                    'img',
+                    `Used for other work: ${agents} use this Reply account for finding people, reading replies and other work.`,
+                    `${agents} use this Reply account for finding people, reading replies and other work.`,
+                    0,
+                    false,
+                ],
+            ],
+        ]);
+        for (const operation of ['audience', 'social_invitation', 'conversation', 'contact.find', 'message.send'])
+            expect(words(markedPage), operation).not.toContain(operation);
+        const shown = Array.from(sheetRules())
+            .filter((rule) => /display: block;/.test(rule[2]!))
+            .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
+        expect(shown).toEqual(
+            expect.arrayContaining([
+                '.jc-console .reply-card .acct-head .acct-mark:hover .acct-mark-hint',
+                '.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint',
+            ]),
+        );
     });
 
     it('says one status per card at the right of its head, one for each state the page knows, and draws the act it waits for as the card’s main act', async () => {

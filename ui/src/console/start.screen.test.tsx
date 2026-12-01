@@ -700,14 +700,16 @@ describe('Reply in a chat', () => {
             );
         for (const [defaulted, signedIn, head] of [
             [false, true, 'Reply account “default” Ready'],
-            [true, false, 'Reply account “default” Default Not signed in'],
+            [true, false, 'Reply account “default” Used for campaigns Not signed in'],
         ] as const) {
             const desktop = renderConsole(stubDesktop(accounts(defaulted, signedIn)));
             await waitFor(() => startForm());
             await ready();
             await openCampaignChat(desktop, 'Autumn');
             const card = await waitFor(() => screen.getByRole('region', { name: 'Connect Reply' }));
-            expect(words(card.querySelector('.acct-head')!)).toBe(head);
+            const drawn = card.querySelector('.acct-head')!.cloneNode(true) as Element;
+            drawn.querySelectorAll('.acct-mark-hint').forEach((hint) => hint.remove());
+            expect(words(drawn)).toBe(head);
             cleanup();
         }
         const desktop = renderConsole(stubDesktop(accounts(true, true)));

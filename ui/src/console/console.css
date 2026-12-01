@@ -329,8 +329,13 @@
     color: #e3a03a;
     border-radius: 50%;
 }
-/* Its hint, words of the page under the mark, shown alike under the pointer and under the keyboard's focus. */
-.jc-console .reply-card .acct-head .acct-elsewhere-hint {
+/* The marks of the global routes that name the account, each with a hint that says it in a sentence. */
+.jc-console .reply-card .acct-head .acct-mark {
+    position: relative;
+}
+/* Each hint, words of the page under its mark, shown alike under the pointer and under the keyboard's focus. */
+.jc-console .reply-card .acct-head .acct-elsewhere-hint,
+.jc-console .reply-card .acct-head .acct-mark-hint {
     display: none;
     position: absolute;
     top: calc(100% + 6px);
@@ -349,7 +354,9 @@
     overflow-wrap: anywhere;
 }
 .jc-console .reply-card .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
-.jc-console .reply-card .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint {
+.jc-console .reply-card .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint,
+.jc-console .reply-card .acct-head .acct-mark:hover .acct-mark-hint,
+.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint {
     display: block;
 }
 .jc-console .grow {
