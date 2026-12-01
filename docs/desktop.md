@@ -998,7 +998,7 @@ Claude Code.
   and what is not known: the turn runs in Codex's read-only sandbox; the `jason` it runs carries `JASON_CONFINED` and
   refuses your own acts and the installation's; whether a `jason` verb outside those reaches the runtime depends on that
   sandbox's network, which has not been seen on macOS and Linux; and on Windows the sandbox hides the run file. On Claude
-  Code outside Full access the chat runs no `reply` command without your own click on its card (below), but on Codex
+  Code outside Full access the chat refuses every `reply` command outright, with no card to allow it (below), but on Codex
   nothing of the desktop refuses one: a `reply` command that only reads this computer, such as `reply auth status`, runs
   there with no card, as any command does, and answers as a terminal's `reply` would; only the chat's instructions keep
   the AI from it, by telling it to take what it says of a Reply account from Jason. Such a turn leaves your Codex
