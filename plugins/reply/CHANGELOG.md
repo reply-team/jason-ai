@@ -5,9 +5,12 @@ absorbed by a release of this package alone.
 
 ## 0.20.1
 
-- Needs reply-cli 0.24.0 or newer, the release whose sign-out, `reply auth logout`, ends the sign-in at Reply's
-  sign-in server too, where an older one only removed it from the computer; Jason Desktop's Sign out runs it. reply-cli
-  also keeps the sign-in when a token refresh fails for a passing reason (a 429, a 5xx, a timeout or a network error)
+- Needs reply-cli 0.25.0 or newer, the release whose browser sign-in, `reply auth login`, asks who signs in every time,
+  so a second Reply account signed in from a browser already signed in to Reply is not the first one's login, and which
+  clears the profile's team pin where the new sign-in cannot use that team; Jason Desktop's sign-ins run it. reply-cli
+  also ends the sign-in at Reply's sign-in server, from 0.24.0, at a sign-out, `reply auth logout`, where an older one
+  only removed it from the computer; Jason Desktop's Sign out runs it. It keeps the sign-in when a token refresh fails
+  for a passing reason (a 429, a 5xx, a timeout or a network error)
   and lets one process at a time refresh it, from 0.23.1, and on Windows waits a few seconds for a credentials file
   another program holds, from 0.23.2. Jason runs several `reply` commands at once, most of all right after it starts,
   and a reply-cli before 0.23.1 signed the person out on any refresh that failed, two of them refreshing one expired
