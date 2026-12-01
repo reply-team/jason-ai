@@ -2225,6 +2225,25 @@ test('Change team, on a ready account whose login is in more than one team: the 
     // know whether its login is in more than one. Breaks if a look with no sign-in since asks Reply for the teams at every
     // look, or never.
     await new Setup({ ...setupDeps(b) }).status();
+    // A desktop whose first look could not read the login's teams, as one started before the network is up: no Change
+    // team then, and the teams read again at the next look, which offers it. Breaks if a failed read hides Change team for
+    // the whole run.
+    let unreachable = true;
+    const offline = new Setup({
+        ...setupDeps(b),
+        programs: {
+            find: (name) => b.programs.find(name),
+            run: async (name, args, options) => {
+                if (unreachable && name === 'reply' && args.join(' ') === '--profile web team list --json') {
+                    unreachable = false;
+                    return { exit: 1, stdout: '', stderr: 'Reply could not be reached.\n' };
+                }
+                return b.programs.run(name, args, options);
+            },
+        },
+    });
+    const offeredOffline = async () => (await offline.status()).accounts?.accounts.find((each) => each.name === 'web')?.changesTeam === true;
+    assert.deepEqual([await offeredOffline(), await offeredOffline()], [false, true]);
     const setup = new Setup({ ...setupDeps(b, log), confirm: () => Promise.resolve(true) });
     const offered = async () =>
         Object.fromEntries(((await setup.status()).accounts?.accounts ?? []).map((each) => [each.name, each.changesTeam === true]));

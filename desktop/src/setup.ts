@@ -745,11 +745,11 @@ export class Setup {
      */
     #asked = new Set<string>();
     /**
-     * How many teams each account's login is in, as last read in this run, null where that read failed: after a sign-in,
-     * where a look read them anyway, and else once in a run for an account bound with nothing changed, to know whether
-     * Change team is offered.
+     * How many teams each account's login is in, as last read in this run: after a sign-in, where a look read them anyway,
+     * and else once in a run for an account bound with nothing changed, to know whether Change team is offered. Only a
+     * count that was read is kept, so a read that failed is made again at the next look.
      */
-    #loginTeams = new Map<string, number | null>();
+    #loginTeams = new Map<string, number>();
     /**
      * The accounts the last read gave, each with the senders it listed: an act names only one of them and one of its
      * senders, and its box names the sender as the list does.
@@ -1167,14 +1167,18 @@ export class Setup {
 
     /**
      * The account as read, offered Change team where its login is in more than one team: a browser's sign-in, bound, its
-     * change answered and its login named. The teams are read here once in a run where no read of this run did.
+     * change answered and its login named. The teams are read here once in a run where no read of this run did, and again
+     * at each later look until one is read; never twice in one look, so not where this look's own read of them failed.
      */
     async #changesTeam(account: AccountRef, read: SignInRead): Promise<SignInRead> {
         const { state, keyed } = read;
         if (!state.signedIn || keyed || state.team === null || state.change !== null || state.user === null) return read;
-        if (!this.#loginTeams.has(account.name)) this.#loginTeams.set(account.name, (await this.#teams(account))?.length ?? null);
-        const count = this.#loginTeams.get(account.name) ?? null;
-        return count !== null && count > 1 ? { ...read, state: { ...state, changesTeam: true } } : read;
+        let count = this.#loginTeams.get(account.name);
+        if (count === undefined && !state.notRead.includes('teams')) {
+            count = (await this.#teams(account))?.length;
+            if (count !== undefined) this.#loginTeams.set(account.name, count);
+        }
+        return count !== undefined && count > 1 ? { ...read, state: { ...state, changesTeam: true } } : read;
     }
 
     /**
@@ -1209,7 +1213,7 @@ export class Setup {
                 // decides one thing alone: whether it names another user than noted, which gives the sign-in away; else it is
                 // who the account is, its address and its seat in the noted team.
                 const owed = noted.team.name === null ? await this.#teams(account) : undefined;
-                if (owed !== undefined) this.#loginTeams.set(account.name, owed?.length ?? null);
+                if (owed != null) this.#loginTeams.set(account.name, owed.length);
                 if (whoIsAsked(noted, files.login === null, asked)) [asking, askedIn] = [await this.#whoami(account, noted.team.id), noted.team.id];
                 if (asking == null || sameUser(userOf(asking), noted)) {
                     const named = { ...noted.team, name: owed?.find((each) => each.id === noted.team.id)?.name ?? noted.team.name };
@@ -1221,7 +1225,8 @@ export class Setup {
         }
         // After a sign-in: what Reply and the Reply CLI say of it, gathered whole.
         const teams = await this.#teams(account);
-        this.#loginTeams.set(account.name, teams?.length ?? null);
+        if (teams === null) this.#loginTeams.delete(account.name);
+        else this.#loginTeams.set(account.name, teams.length);
         if (listed === null && restsOnPin({ ...files, teams }, noted)) {
             const { lists, outOfTeam } = await this.#lists(account);
             [listed, refused] = [lists, outOfTeam];
