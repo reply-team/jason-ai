@@ -2283,6 +2283,32 @@ test('Change team, on a ready account whose login is in more than one team: the 
     writeFileSync(b.env['STUB_REPLY_WORLD']!, JSON.stringify({ ...b.world(), profiles: { ...b.world().profiles, web: { team_id: 5 } } }));
     assert.deepEqual(await setup.changeTeam(web, '5'), no('This Reply account’s team changed since it was read, so nothing was changed: check again.', null, true));
     assert.equal(b.world().profiles?.['web']?.team_id, 5);
+    // A login in two teams, noted by a first desktop, and another desktop that read it: each case below on its own.
+    const oneLogin = async () => {
+        const each = replyBench(t, {
+            profiles: { web: { team_id: 5 } },
+            credentials: { web: 'bea@example.test' },
+            seats: { 'bea@example.test': [5, 6], 'eve@example.test': [5, 6] },
+            teams: { '5': 'Made-up Five', '6': 'Made-up Six' },
+            ids: { 'bea@example.test': 42, 'eve@example.test': 45 },
+        });
+        await new Setup({ ...setupDeps(each) }).status();
+        const eachLog = memoryLog();
+        const reading = new Setup({ ...setupDeps(each, eachLog), confirm: () => Promise.resolve(true) });
+        await reading.status();
+        return { each, eachLog, reading };
+    };
+    // Another login signed in in a terminal between the dialog's read and the pick, in both teams, so the pin stays: the
+    // move is made, but Reply then names that login in the new team, so nothing is noted and the next look says the
+    // change as a change. Breaks if Change team notes another login with no word.
+    const swapped = await oneLogin();
+    assert.equal('teams' in (await swapped.reading.changeTeam(web)), true);
+    writeFileSync(swapped.each.env['STUB_REPLY_WORLD']!, JSON.stringify({ ...swapped.each.world(), credentials: { web: 'eve@example.test' } }));
+    const notedBefore = readFileSync(swapped.each.paths.replyAccountNotes, 'utf8');
+    assert.deepEqual(await swapped.reading.changeTeam(web, '6'), no('The team was changed, but this Reply account’s sign-in changed since it was read: its card says how.', null, true));
+    assert.equal(readFileSync(swapped.each.paths.replyAccountNotes, 'utf8'), notedBefore, 'nothing noted');
+    const told = (await swapped.reading.status()).accounts?.accounts.find((each) => each.name === 'web');
+    assert.deepEqual([told?.change, told?.user, told?.lastSignIn?.user], ['login', 'eve@example.test', 'bea@example.test']);
 });
 
 test('a sign-in places only what is missing of Jason’s Reply plugin and its grant, as the runtime’s plugin list says, and where no global default is set has the runtime name that account the default, under the person’s name; a default already set, whatever its plugin or binding, is left as it is', async (t) => {

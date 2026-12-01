@@ -1968,6 +1968,14 @@ export class Setup {
             });
             if (moved !== null) return moved;
             const said = await this.#whoami(account, team.id);
+            // Reply names another login in the new team than the one noted, as after a sign-in in a terminal meanwhile: the
+            // move stands, but nothing is noted, so the next look says the change as a change.
+            const noted = notedOf(readAccountNotes(this.#deps.paths.replyAccountNotes), account);
+            const known = noted !== null && noted !== 'fresh' ? noted : account.user === null ? null : { user: account.user, id: seen.userId };
+            if (said !== null && known !== null && !sameUser(userOf(said), known)) {
+                this.#markToCheck(account);
+                return refusal(accountSentences.loginMovedAtChange, true);
+            }
             const [user, id] = said !== null ? [said.login, said.userId] : [account.user!, seen.userId];
             this.#note(account, { user, ...(id === null ? {} : { id }), team: namedBy(team, said), ...(seen.record === null ? {} : { record: seen.record }) }, 'change');
             this.#checked(account, this.#marks);
