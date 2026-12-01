@@ -189,7 +189,7 @@ export function recordedAs(files: Pick<SignInFiles, 'login' | 'userId'>, noted: 
 
 /**
  * How a sign-in differs from the note: another login; the same login, no longer in the noted team; the same login,
- * pinned to another of its teams; or a sign-in whose login cannot be known before it has a team it acts in.
+ * pinned to another of its teams; or a sign-in whose login could not be read, in its pin or in one of its own teams.
  */
 export type Change = 'login' | 'left' | 'team' | 'unknown';
 
@@ -265,8 +265,10 @@ export const restsOnPin = (seen: Pick<SignInSeen, 'pin' | 'login' | 'keyTeam' | 
  *   then a sign-in in one team is bound to it now, and one in several is offered them. Where its teams could not be read
  *   a pin stands and nothing is bound; with its team picked afresh, nothing is read in the pin set aside;
  * - noted, and who it is cannot be known: Reply did not say, the Reply CLI's record cannot tell (`isNotedLogin`), and Reply
- *   would name it in no team (`asksIn`). That is a change, and until it is answered it has no team and nothing is listed.
- *   Where it could be asked and the answer did not come, nothing is decided and nothing listed;
+ *   would name it in no team its pin leaves it (`asksIn`). The look then asks Reply who it is in one of its own teams and
+ *   decides again with that answer; where none comes, that is a change, said as who signed in could not be read, and
+ *   until it is read it has no team and nothing is listed, and Keep it is refused. Where it could be asked in its pin and
+ *   the answer did not come, nothing is decided and nothing listed;
  * - another login (`isNotedLogin`): a change; no team, and nothing listed, until it is answered;
  * - the same login, its teams not read: its pin stands, nothing is rebound and nothing said;
  * - the same login, no longer in the noted team: a change; no team, and nothing listed, until it is answered;

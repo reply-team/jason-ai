@@ -211,3 +211,12 @@ export function readRevocation(stdout: string): ReplyCliRevocation {
     if (revoked === undefined) return 'none';
     return revoked === true ? 'confirmed' : revoked === false ? 'unconfirmed' : 'unread';
 }
+
+/**
+ * `auth login` and `auth login --with-token`: whether reply-cli 0.25.0 cleared the profile's team pin, a team the new
+ * sign-in cannot use, which it says as `"cleared_team_id"` beside `"logged_in"`; false for a print of another shape.
+ */
+export function readClearedPin(stdout: string): boolean {
+    const raw = objectOf(stdout);
+    return raw?.['logged_in'] === true && typeof raw['cleared_team_id'] === 'number';
+}

@@ -32,6 +32,7 @@ import {
     type AccountRef,
     type DefaultFor,
     type ProfileBackend,
+    type ReplyOrg,
     type ReplyWhoami,
     type ReplyTeam,
     withReason,
@@ -72,7 +73,7 @@ import { compareVersions, floorSentence, printedVersion, versionLimitMs } from '
 import { chatModes, codexAutoEdit, fullAccessNotYet, fullAccessOffered, fullAccessSentence, turnMode, type Bypass, type ChatMode } from './chat-modes.ts';
 import { dataLayout, layoutRefusal, type DataLayout, type DesktopPaths } from './paths.ts';
 import { settingsTemporary } from './settings-temporary.ts';
-import { isProgramName, type ProgramName, type Programs, type RunResult } from './programs.ts';
+import { isProgramName, type ProgramName, type Programs, type RunOptions, type RunResult } from './programs.ts';
 import { hosts, keyProvider, keyProviders } from './providers-model.ts';
 import { OwnServers, type UnreadKind } from './own-servers.ts';
 import {
@@ -115,6 +116,7 @@ import {
     readDone,
     readLink,
     readPending,
+    readClearedPin,
     readRevocation,
     readState,
     reconnectArguments,
@@ -290,12 +292,31 @@ interface ListedSignIn {
     pin: string | null;
     userId: string | null;
     record: CliRecord | null;
+    /** Whether it is a key's sign-in, which acts in the key's own team whatever is pinned. */
+    keyed: boolean;
 }
 
 /** What a look read of an account's sign-in. */
 interface SignInRead extends ListedSignIn {
     state: AccountState;
-    keyed: boolean;
+}
+
+/** A team of an account's login as Change team offers it: by its name, with its organization, and whether it is the current one. */
+export interface LoginTeam {
+    id: string;
+    /** As Reply's list of the login's teams names it; empty where it gives none. */
+    name: string;
+    /**
+     * As Reply names it, asked in that team: null for a team outside one, or where Reply's answer names none; absent where
+     * that answer could not be read.
+     */
+    org?: ReplyOrg | null;
+    current: boolean;
+}
+
+/** Change team's read: the login's teams. */
+export interface LoginTeams {
+    teams: LoginTeam[];
 }
 
 /** How `Setup.#asked` holds an account and a team. */
@@ -358,6 +379,11 @@ export interface AccountState extends AccountRef {
      * before it has a team; null where it is not.
      */
     change: Change | null;
+    /**
+     * Whether Change team is offered: a browser's sign-in, bound to a team, its change answered and its login named, whose
+     * login is in more than one team as the desktop last read them in this run. Absent where it is not.
+     */
+    changesTeam?: boolean;
     /**
      * The API address its profile points at, where that is not Reply's production (`nonProductionApi`); absent on
      * production, and where it points could not be read.
@@ -722,6 +748,12 @@ export class Setup {
      */
     #asked = new Set<string>();
     /**
+     * How many teams each account's login is in, as last read in this run: after a sign-in, where a look read them anyway,
+     * and else once in a run for an account bound with nothing changed, to know whether Change team is offered. Only a
+     * count that was read is kept, so a read that failed is made again at the next look.
+     */
+    #loginTeams = new Map<string, number>();
+    /**
      * The accounts the last read gave, each with the senders it listed: an act names only one of them and one of its
      * senders, and its box names the sender as the list does.
      */
@@ -742,6 +774,8 @@ export class Setup {
     #removed = new Map<string, number>();
     /** The offers a refusal opened, each for the one ask it answered: a forced delete. */
     #doors = new Set<string>();
+    /** The browser's sign-in running now, and its stop, which Cancel uses; null while none runs. */
+    #browserSignIn: { account: AccountRef; stop: AbortController } | null = null;
     /** The reader of the person's own MCP servers, which remembers each file's last answer (`own-servers.ts`). */
     #own: OwnServers;
     /** The kind each program's file was last logged as unread with; absent while it lists. */
@@ -808,7 +842,7 @@ export class Setup {
         return next;
     }
 
-    async #run(program: ProgramName, verb: string, args: readonly string[], options?: { stdin?: string; timeoutMs?: number; cwd?: string }): Promise<RunResult> {
+    async #run(program: ProgramName, verb: string, args: readonly string[], options?: RunOptions): Promise<RunResult> {
         const clock = this.#deps.clock ?? Date.now;
         const started = clock();
         const result = await this.#deps.programs.run(program, args, options);
@@ -1108,7 +1142,7 @@ export class Setup {
             noDefault: routes !== null && routes.globalDefault === null,
         };
         // Kept once the read is whole: an act clicked while a read is going names the accounts the last one listed.
-        this.#keepListing(begun, accounts, listing?.routed ?? null, new Map(read.map(({ account, pin, userId, record }) => [account.name, { pin, userId, record }])), { cli: 'usable', accounts: whole });
+        this.#keepListing(begun, accounts, listing?.routed ?? null, new Map(read.map(({ account, pin, userId, record, keyed }) => [account.name, { pin, userId, record, keyed }])), { cli: 'usable', accounts: whole });
         const acting = actingOf(accounts);
         const routeUnread = valid === null || routes === null ? ['route' as const] : [];
         // The team the global default sends in, where it names one; a key acts in its own team whatever team is asked.
@@ -1139,8 +1173,24 @@ export class Setup {
      * does not hold is asked nothing.
      */
     async #readAccount(account: AccountRef, held: boolean, noted: Noted): Promise<SignInRead & { backend: ProfileBackend | null }> {
-        const [read, backend] = await Promise.all([this.#readSignIn(account, held, noted), held ? this.#backend(account) : null]);
+        const [read, backend] = await Promise.all([this.#readSignIn(account, held, noted).then((each) => this.#changesTeam(account, each)), held ? this.#backend(account) : null]);
         return { ...read, backend };
+    }
+
+    /**
+     * The account as read, offered Change team where its login is in more than one team: a browser's sign-in, bound, its
+     * change answered and its login named. The teams are read here once in a run where no read of this run did, and again
+     * at each later look until one is read; never twice in one look, so not where this look's own read of them failed.
+     */
+    async #changesTeam(account: AccountRef, read: SignInRead): Promise<SignInRead> {
+        const { state, keyed } = read;
+        if (!state.signedIn || keyed || state.team === null || state.change !== null || state.user === null) return read;
+        let count = this.#loginTeams.get(account.name);
+        if (count === undefined && !state.notRead.includes('teams')) {
+            count = (await this.#teams(account))?.length;
+            if (count !== undefined) this.#loginTeams.set(account.name, count);
+        }
+        return count !== undefined && count > 1 ? { ...read, state: { ...state, changesTeam: true } } : read;
     }
 
     /**
@@ -1175,6 +1225,7 @@ export class Setup {
                 // decides one thing alone: whether it names another user than noted, which gives the sign-in away; else it is
                 // who the account is, its address and its seat in the noted team.
                 const owed = noted.team.name === null ? await this.#teams(account) : undefined;
+                if (owed != null) this.#loginTeams.set(account.name, owed.length);
                 if (whoIsAsked(noted, files.login === null, asked)) [asking, askedIn] = [await this.#whoami(account, noted.team.id), noted.team.id];
                 if (asking == null || sameUser(userOf(asking), noted)) {
                     const named = { ...noted.team, name: owed?.find((each) => each.id === noted.team.id)?.name ?? noted.team.name };
@@ -1186,6 +1237,8 @@ export class Setup {
         }
         // After a sign-in: what Reply and the Reply CLI say of it, gathered whole.
         const teams = await this.#teams(account);
+        if (teams === null) this.#loginTeams.delete(account.name);
+        else this.#loginTeams.set(account.name, teams.length);
         if (listed === null && restsOnPin({ ...files, teams }, noted)) {
             const { lists, outOfTeam } = await this.#lists(account);
             [listed, refused] = [lists, outOfTeam];
@@ -1195,7 +1248,14 @@ export class Setup {
             askedIn = asksIn(gathered);
             if (askedIn !== null) asking = await this.#whoami(account, askedIn);
         }
-        const binding = bindingOf({ ...gathered, said: asking == null ? null : userOf(asking) }, noted);
+        let binding = bindingOf({ ...gathered, said: asking == null ? null : userOf(asking) }, noted);
+        // Reply would name it in no team the pin leaves it: asked in one of its own teams, which pins nothing, who it is
+        // decides; only where that cannot be read is who signed in not known.
+        const own = actsIn(gathered);
+        if (binding.change === 'unknown' && own !== null && own.length > 0) {
+            const named = await this.#whoamiIn(account, own[0]!.id);
+            if (named !== null) [asking, binding] = [named, bindingOf({ ...gathered, said: userOf(named) }, noted)];
+        }
         let [team, pin, said] = [binding.team, auth.team, asking];
         if (binding.bind !== null) {
             team = await this.#bind(account, binding.bind, auth.team, actsIn(gathered));
@@ -1272,7 +1332,7 @@ export class Setup {
      * the file still holds that; otherwise what another look wrote meanwhile is the answer. What is noted for the account
      * after it; undefined where the note could not be written.
      */
-    #note(account: AccountRef, entry: NotedSignIn | 'fresh' | null, moment: 'look' | 'choose' | 'keep' | 'remove', over?: Noted): Noted | undefined {
+    #note(account: AccountRef, entry: NotedSignIn | 'fresh' | null, moment: 'look' | 'choose' | 'change' | 'keep' | 'remove', over?: Noted): Noted | undefined {
         const file = this.#deps.paths.replyAccountNotes;
         const notes = readAccountNotes(file);
         const next = withNote(notes, account, entry, over);
@@ -1304,6 +1364,16 @@ export class Setup {
     async #whoami(account: AccountRef, team: string): Promise<ReplyWhoami | null> {
         this.#asked.add(askedKey(account, team));
         return readReplyWhoami(await this.#run('reply', 'auth whoami', [...accountArguments(account), 'auth', 'whoami', '--json'], { timeoutMs: replyActLimitMs }));
+    }
+
+    /**
+     * Who an account's sign-in is in `team`, one of its own, asked with that team for this one request and pinned nowhere
+     * (`reply --profile <name> auth whoami --team-id <id> --json`): how a sign-in Reply would name in no team its pin leaves
+     * it is named. Null where not said.
+     */
+    async #whoamiIn(account: AccountRef, team: string): Promise<ReplyWhoami | null> {
+        this.#asked.add(askedKey(account, team));
+        return readReplyWhoami(await this.#run('reply', 'auth whoami', [...accountArguments(account), 'auth', 'whoami', '--team-id', team, '--json'], { timeoutMs: replyActLimitMs }));
     }
 
     /** The teams an account's sign-in can act in (`reply --profile <name> team list --json`); null where they were not read. */
@@ -1467,13 +1537,19 @@ export class Setup {
         );
     }
 
-    /** A sign-in, one act at a time (`#oneAct`), in the setup's queue, since it ends in a write of the settings file. */
-    #signingInAct(work: () => Promise<void>): Promise<void> {
+    /**
+     * A sign-in, one act at a time (`#oneAct`), in the setup's queue, since it ends in a write of the settings file;
+     * `queued` runs once no other act runs, before the sign-in waits its turn in the queue.
+     */
+    #signingInAct(work: () => Promise<void>, queued: () => void = () => undefined): Promise<void> {
         return this.#oneAct(
             () => {
                 throw new Refused(senderSentences.busy);
             },
-            () => this.#serial(work),
+            () => {
+                queued();
+                return this.#serial(work);
+            },
         );
     }
 
@@ -1647,15 +1723,54 @@ export class Setup {
      * account), then places Jason's Reply plugin and, where no default is set, makes it the default (`#signedIn`).
      */
     connectReply(named?: unknown): Promise<void> {
-        return this.#signingInAct(async () => {
-            // Refused before the sign-in, since the sign-in ends in the plugin's wiring and the skills' deploy.
-            this.#writableLayout();
-            const account = await this.#signingIn(named);
-            const result = await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit });
-            this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit });
-            if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
-            await this.#signedIn(account);
-        });
+        const stop = new AbortController();
+        return this.#signingInAct(
+            async () => {
+                let account: AccountRef;
+                let result: RunResult | null;
+                try {
+                    // Cancelled while it waited its turn in the setup's queue: nothing is run.
+                    if (stop.signal.aborted) {
+                        this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: false });
+                        return this.#changed();
+                    }
+                    // Refused before the sign-in, since the sign-in ends in the plugin's wiring and the skills' deploy.
+                    this.#writableLayout();
+                    account = await this.#signingIn(named);
+                    result = stop.signal.aborted ? null : await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
+                } finally {
+                    this.#browserSignIn = null;
+                }
+                if (result !== null) this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
+                if (stop.signal.aborted) {
+                    // Cancelled: the Reply CLI has ended by now, so what it stored before it ended is read as it stands. A
+                    // sign-in it finished as the cancel came, ending 0 or stored before it was stopped, is a sign-in as any;
+                    // none, and the account is as it was, nothing refused.
+                    const signedIn = result?.exit === 0 || (await this.#pinned(account))?.signedIn === true;
+                    this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: signedIn });
+                    if (!signedIn) return this.#changed();
+                } else if (result !== null && result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
+                await this.#signedIn(account);
+            },
+            // Cancel is taken from the click on, once no other act runs: while the sign-in waits its turn in the setup's
+            // queue, while the profile is checked, and until the Reply CLI's sign-in has ended.
+            () => {
+                const listed = this.#accountOf(named);
+                this.#browserSignIn = listed === null ? null : { account: { type: listed.type, name: listed.name }, stop };
+            },
+        );
+    }
+
+    /**
+     * Cancel, while a browser's sign-in runs on the account named: the Reply CLI's `auth login` waiting on the browser is
+     * stopped, as at the sign-in's time limit, and the sign-in ends as `connectReply` says of a cancel. Refused where no
+     * browser's sign-in runs on that account. It is not an act of its own: it runs beside the sign-in it stops.
+     */
+    cancelSignIn(named: unknown): Promise<ReplyDone | ReplyRefusal> {
+        const running = this.#browserSignIn;
+        if (running === null || !isAccountRef(named) || !sameAccount(running.account, named)) return Promise.resolve(refusal(accountSentences.noSignInRunning));
+        running.stop.abort();
+        return Promise.resolve({ done: true });
     }
 
     /** The same with a Reply API key the person pasted, on the CLI's standard input and never in an argument. */
@@ -1665,7 +1780,7 @@ export class Setup {
             if (typeof key !== 'string' || key.trim() === '') throw new Refused('Enter the key.');
             const account = await this.#signingIn(named);
             const result = await this.#run('reply', 'auth login --with-token', [...accountArguments(account), 'auth', 'login', '--with-token', '--json'], { stdin: key.trim(), timeoutMs: signInLimit });
-            this.#deps.log.info('reply_connected', { Method: 'key', Exit: result.exit });
+            this.#deps.log.info('reply_connected', { Method: 'key', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
             if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not accept that key.'));
             await this.#signedIn(account);
         });
@@ -1797,7 +1912,7 @@ export class Setup {
         const offered = account.teams ?? [];
         const team = typeof teamId === 'string' ? offered.find((each) => each.id === teamId) : undefined;
         if (team === undefined) return Promise.resolve(refusal(accountSentences.teamNotOffered));
-        const seen: ListedSignIn = this.#listedSignIns.get(account.name) ?? { pin: null, userId: null, record: null };
+        const seen: ListedSignIn = this.#listedSignIns.get(account.name) ?? { pin: null, userId: null, record: null, keyed: false };
         return this.#acting(async () => {
             const chosen = await this.#writingConfig(async (): Promise<ReplyRefusal | null> => {
                 const pinned = (await this.#pinned(account))?.team ?? null;
@@ -1819,6 +1934,67 @@ export class Setup {
             // nothing of it again.
             if (user !== null && noted !== undefined) this.#checked(account, this.#marks);
             return { done: true };
+        });
+    }
+
+    /**
+     * Change team, on an account the last read listed signed in by a browser, bound to a team, its change answered. With no
+     * `teamId`, the login's teams as Reply lists them now (`reply --profile <name> team list`), each with the organization
+     * Reply names when asked in that team (`#whoamiIn`), the current one marked: nothing is pinned. With one, that team is
+     * pinned on the profile (`reply --profile <name> team use <id>`), only one of the login's teams as Reply lists them now
+     * and not the current one, and only while the profile still pins the team the last read saw; and it is noted as the
+     * account's at once, with who Reply says the account is there, so the next look says no change: the move is the
+     * person's own. A key's team is the key's own and never changes. The answer is the teams, done, or the desktop's
+     * sentence and, where the Reply CLI refused the pin, its reason, but for a team it refuses, whose words number it.
+     */
+    changeTeam(named: unknown, teamId?: unknown): Promise<LoginTeams | ReplyDone | ReplyRefusal> {
+        const account = named === undefined ? null : this.#accountOf(named);
+        if (account === null) return Promise.resolve(refusal(accountSentences.badAccount));
+        if (account.change !== null) return Promise.resolve(refusal(accountSentences.unanswered));
+        const seen: ListedSignIn = this.#listedSignIns.get(account.name) ?? { pin: null, userId: null, record: null, keyed: false };
+        if (seen.keyed) return Promise.resolve(refusal(accountSentences.keyTeam));
+        const current = account.team;
+        if (!account.signedIn || current === null) return Promise.resolve(refusal(accountSentences.teamUnbound));
+        if (teamId !== undefined && teamId === current.id) return Promise.resolve(refusal(accountSentences.teamCurrent));
+        return this.#acting(async (): Promise<LoginTeams | ReplyDone | ReplyRefusal> => {
+            const teams = await this.#teams(account);
+            if (teams === null) return refusal(accountSentences.teamsUnreadAtChange, true);
+            this.#loginTeams.set(account.name, teams.length);
+            if (teamId === undefined) {
+                const listed: LoginTeam[] = [];
+                for (const each of teams) {
+                    const said = await this.#whoamiIn(account, each.id);
+                    listed.push({ id: each.id, name: each.name, ...(said === null ? {} : { org: said.org ?? null }), current: each.id === current.id });
+                }
+                return { teams: listed };
+            }
+            const team = typeof teamId === 'string' ? teams.find((each) => each.id === teamId) : undefined;
+            if (team === undefined) return refusal(accountSentences.notLoginTeam);
+            const moved = await this.#writingConfig(async (): Promise<ReplyRefusal | null> => {
+                if (((await this.#pinned(account))?.team ?? null) !== seen.pin) return refusal(accountSentences.teamMoved, true);
+                const result = await this.#run('reply', 'team use', [...accountArguments(account), 'team', 'use', team.id, '--json'], { timeoutMs: replyActLimitMs });
+                this.#deps.log.info('reply_team_changed', { Exit: result.exit });
+                if (result.exit === 0) return null;
+                const ending = replyCliEnding(result);
+                if (ending.kind === 'refused' && ending.code === 'usage.team') return { refused: accountSentences.notLoginTeam, code: ending.code, offer: null, reread: true };
+                return cliRefusal(result, accountSentences.teamNotChanged);
+            });
+            if (moved !== null) return moved;
+            const said = await this.#whoami(account, team.id);
+            // Reply names another login in the new team than the one noted, as after a sign-in in a terminal meanwhile: the
+            // move stands, but nothing is noted, so the next look says the change as a change.
+            const noted = notedOf(readAccountNotes(this.#deps.paths.replyAccountNotes), account);
+            const known = noted !== null && noted !== 'fresh' ? noted : account.user === null ? null : { user: account.user, id: seen.userId };
+            if (said !== null && known !== null && !sameUser(userOf(said), known)) {
+                this.#markToCheck(account);
+                return refusal(accountSentences.loginMovedAtChange, true);
+            }
+            const [user, id] = said !== null ? [said.login, said.userId] : [account.user!, seen.userId];
+            const kept = this.#note(account, { user, ...(id === null ? {} : { id }), team: namedBy(team, said), ...(seen.record === null ? {} : { record: seen.record }) }, 'change');
+            // A move the note does not hold is said with a warning: the next look reads it as a change of team.
+            if (kept === undefined) return this.#announced({ done: true, warning: accountSentences.changeNotNoted });
+            this.#checked(account, this.#marks);
+            return this.#announced({ done: true });
         });
     }
 
@@ -1892,17 +2068,19 @@ export class Setup {
     /**
      * Keep it, where the last read found the account's sign-in changed from what the desktop's note says (`bindingOf`).
      * Bound to another of its sign-in's teams, the account as it now is becomes the noted one: who the last read found it
-     * to be, and the Reply CLI's record as that read saw it. Signed in as another login, no longer in the noted team, or as
-     * a login not known, it is bound to no team, and its team is picked afresh: the note says so in place of the sign-in it
-     * held, so the pin the profile holds no longer stands, and the next look binds it as a first sign-in is bound, one team
-     * by itself and several by Choose, which writes over that pin, and notes it. Nothing is run, and nothing of the Reply
-     * CLI's changes.
+     * to be, and the Reply CLI's record as that read saw it. Signed in as another login, or no longer in the noted team, it
+     * is bound to no team, and its team is picked afresh: the note says so in place of the sign-in it held, so the pin the
+     * profile holds no longer stands, and the next look binds it as a first sign-in is bound, one team by itself and
+     * several by Choose, which writes over that pin, and notes it. A sign-in whose login could not be read is refused:
+     * nothing is bound to a login nobody named. Nothing is run, and nothing of the Reply CLI's changes.
      */
     keepChange(named: unknown): Promise<ReplyDone | ReplyRefusal> {
         const account = named === undefined ? null : this.#accountOf(named);
         if (account === null) return Promise.resolve(refusal(accountSentences.badAccount));
         const { change, user, team } = account;
         if (change === null || (change === 'team' && (user === null || team === null))) return Promise.resolve(refusal(accountSentences.nothingToKeep));
+        // Nothing is bound to a login nobody named: who signed in is read first, at a later look.
+        if (change === 'unknown') return Promise.resolve(refusal(accountSentences.unknownNotKept));
         const { userId: id, record } = this.#listedSignIns.get(account.name) ?? { userId: null, record: null };
         const kept: NotedSignIn | 'fresh' = change === 'team' ? { user: user!, ...(id === null ? {} : { id }), team: team!, ...(record === null ? {} : { record }) } : 'fresh';
         return this.#oneAct<ReplyDone | ReplyRefusal>(

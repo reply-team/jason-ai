@@ -398,8 +398,11 @@ export function versionAtLeast(found: string, wanted: string): boolean {
  * 0.24.0's `auth logout`, which Sign out runs, ends a browser's sign-in at Reply's sign-in server before it removes it
  * here, where an older one only removed it here; it ends 0 whether or not the server confirmed, and says one it did not
  * as `"revoked": false` and a warning on stderr.
+ * 0.25.0's `auth login`, which a card's sign-in runs, asks Reply's sign-in server for its form every time, so a browser
+ * already signed in to Reply signs in whoever the person names and not that session's login, and clears the profile's
+ * team pin where the new sign-in cannot use that team, saying so as `"cleared_team_id"` under --json.
  */
-export const replyMinimumVersion = '0.24.0';
+export const replyMinimumVersion = '0.25.0';
 
 /** The channels `reply account list --channel` takes, read one at a time, in the order the card shows them. */
 export const replyChannels = ['email', 'linkedin'] as const;

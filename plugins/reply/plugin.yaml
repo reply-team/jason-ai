@@ -47,9 +47,11 @@ capabilities:
         # together, from 0.23.1 — and, on Windows, a credentials file another program holds for a few seconds waited
         # for, from 0.23.2 —
         # and a sign-out, `reply auth logout`, that ends the sign-in at Reply's sign-in server and not only on this
-        # computer, which Jason Desktop's Sign out runs and this package never does, from 0.24.0.
+        # computer, which Jason Desktop's Sign out runs and this package never does, from 0.24.0 —
+        # and a browser's sign-in, `reply auth login`, that asks who signs in every time and clears a profile's team pin
+        # the new sign-in cannot use, which Jason Desktop's sign-ins run and this package never does, from 0.25.0.
         # This package makes no raw call. A reload runs the version command and refuses an older one.
-        min_version: 0.24.0
+        min_version: 0.25.0
         version_command: ["--version"]
   # No `http`: every provider call goes through the CLI, which is what holds the credential. A package that could
   # reach the API directly would need a credential of its own, and then there would be two places one can leak

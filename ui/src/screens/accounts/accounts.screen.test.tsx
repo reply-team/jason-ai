@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { session } from '../../api/session';
 import { Console } from '../../console/console';
@@ -32,7 +32,7 @@ const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, 
 /** Words as drawn: the hint of a Reply account’s mark shows only under the pointer or the keyboard’s focus. */
 const drawnWords = (element: Element) => {
     const drawn = element.cloneNode(true) as Element;
-    drawn.querySelectorAll('.acct-elsewhere-hint').forEach((hint) => hint.remove());
+    drawn.querySelectorAll('.acct-elsewhere-hint, .acct-mark-hint').forEach((hint) => hint.remove());
     return words(drawn);
 };
 
@@ -258,39 +258,89 @@ describe('Reply accounts, one card per profile', () => {
         Array.from(page.querySelectorAll<HTMLElement>('.reply-account')).map((card) =>
             drawnWords(card.querySelector('.acct-head')!),
         );
+    /** A card's one status, as the right end of its head says it: the same place on every card. */
+    const statusOf = (card: HTMLElement) => {
+        const said = card.querySelectorAll('.acct-status');
+        expect(said).toHaveLength(1);
+        expect(card.querySelector('.acct-head > .acct-status:last-child')).toBe(said[0]);
+        return words(said[0]!);
+    };
+    /** A card's sign-in as its labelled rows say it, each a label and what it names. */
+    const signInRows = (card: HTMLElement) =>
+        Array.from(card.querySelectorAll('.reply-state .acct-field'), (row) => [
+            words(row.querySelector('.acct-label')!),
+            words(row.querySelector('.grow')!),
+        ]);
+    /** The acts on a card's account as a whole, in their own row. */
+    const cardActs = (card: HTMLElement) => Array.from(card.querySelectorAll('.acct-acts button'), words);
+    /** The console's rules, each its selectors and its body, read from the file: the test run hands a stylesheet import back empty. The run starts in ui/. */
+    const sheetRules = () =>
+        readFileSync('src/console/console.css', 'utf8')
+            .replace(/[/][*][^]*?[*][/]/g, '')
+            .matchAll(/([^{}@]+)[{]([^{}]*)[}]/g);
+    /** The selectors of the console's rules that set the code font. */
+    const codeFont = Array.from(sheetRules())
+        .filter((rule) => /font-family:\s*var\(--m\)/.test(rule[2]!))
+        .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
+    /**
+     * The code-font selectors something on the card matches: none, so no name on it is set as code. Each element is
+     * matched whole, its ancestors outside the card included, which a query scoped to the card does not do here.
+     */
+    const inCodeFont = (card: HTMLElement) =>
+        codeFont.filter((selector) =>
+            [card, ...Array.from(card.querySelectorAll('*'))].some((each) => each.matches(selector)),
+        );
     const section = (page: HTMLElement) => within(page).getByRole('region', { name: 'Reply' });
+    /** Signed in and bound to a team: what a ready card needs. */
+    const adaIn3 = { signedIn: true, user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
     const refusal = (refused: string) => ({ refused, code: null, offer: null, reread: false });
 
-    it('draws one Reply section, then one card per account in the desktop’s order, each named as the Reply CLI names its profile and nothing beside it, the default marked, one whose profile is not on Reply’s production marked with its address in the mark’s hint, its sign-in with the team it is bound to and that team’s organization, and no Make default once a default is set', async () => {
+    it('draws one Reply section, then one card per account in the desktop’s order, each headed as the Reply account the Reply CLI names its profile, with its status at the head’s right, the default marked as used for campaigns, one whose profile is not on Reply’s production marked with its address in the mark’s hint, its sign-in as a Login row and a Team row with that team’s organization, no name in a code font, and no Make default once a default is set', async () => {
         inDesktop(three);
         const page = await openAccounts('.reply-account');
         expect(words(section(page).querySelector('.reply-name')!)).toBe('Reply Recommended');
-        expect(cards(page)).toEqual(['Reply default Default', 'Reply outbound', 'Reply routed-only']);
-        // The team is named, then in brackets the organization it belongs to, each by its name and never by an id.
+        expect(cards(page)).toEqual([
+            'Reply account “default” Used for campaigns Ready',
+            'Reply account “outbound” Ready',
+            'Reply account “routed-only” Not signed in',
+        ]);
+        // The sign-in as two labelled rows: the login, and the team, then in brackets the organization it belongs to, each by
+        // its name and never by an id. Breaks if the sign-in is one sentence again, or a team is numbered.
         const ada = cardOf(page, 'Reply account default');
-        expect(words(ada.querySelector('.reply-state')!)).toBe(
-            'Signed in as ada@example.test in Made-up Three (Made-up Org)',
-        );
+        expect(signInRows(ada)).toEqual([
+            ['Login', 'ada@example.test'],
+            ['Team', 'Made-up Three (Made-up Org)'],
+        ]);
         expect(words(page)).not.toContain('4242');
         expect(words(ada.querySelector('.acct')!)).toContain('Sales inbox');
         expect(within(ada).queryByRole('button', { name: 'Make default' })).toBeNull();
         expect(words(ada)).not.toContain('could not be read');
         // A team whose name could not be read, while its teams could not be read, said as that, never by its id; teams that
-        // could not be read said as that, the account's mailboxes and LinkedIn accounts standing.
+        // could not be read said as that, the account's mailboxes and LinkedIn accounts standing, the card ready.
         const bea = cardOf(page, 'Reply account outbound');
-        expect(words(bea.querySelector('.reply-state')!)).toBe(
-            'Signed in as bea@example.test in a team whose name could not be read',
-        );
-        // Those are words of the sentence, not set as a team's name is.
-        const setAsNames = (card: HTMLElement) => Array.from(card.querySelectorAll('.reply-state b'), words);
-        expect([setAsNames(ada), setAsNames(bea)]).toEqual([
-            ['ada@example.test', 'Made-up Three', 'Made-up Org'],
-            ['bea@example.test'],
+        expect(signInRows(bea)).toEqual([
+            ['Login', 'bea@example.test'],
+            ['Team', 'Its name could not be read'],
         ]);
         expect(words(bea.querySelector('.acct')!)).toContain('Made-up Bea');
         expect(Array.from(bea.querySelectorAll('.acct-none')).map((line) => words(line))).toEqual([
-            'The teams of this sign-in could not be read. Check again.',
+            'The teams of this sign-in could not be read.',
         ]);
+        // One Check again for the Reply accounts: an icon at the top of the Reply section, named Check again, its hint
+        // saying it reads them again; no card has one of its own. Breaks if a Check again comes back among a card's acts,
+        // or a sentence still ends asking for it.
+        const againAt = (where: HTMLElement) =>
+            within(where)
+                .queryAllByRole('button', { name: 'Check again' })
+                .map((button) => [
+                    button.closest('.reply-top') !== null,
+                    button.classList.contains('check-again'),
+                    button.querySelector('svg') !== null,
+                    words(button.querySelector('.check-again-hint')!),
+                ]);
+        expect(againAt(section(page))).toEqual([[true, true, true, 'Reads the Reply accounts again.']]);
+        expect([ada, bea, cardOf(page, 'Reply account routed-only')].flatMap(againAt)).toEqual([]);
+        expect(words(page)).not.toContain('Check again');
         // A profile pointed at another Reply than production: a mark beside its name, which says so and gives the address,
         // as its hint and to a screen reader, and which the keyboard reaches. Its hint is words of the page, shown while the
         // pointer is over the mark and while the keyboard's focus is on it, never a browser's title, which shows only under
@@ -303,9 +353,7 @@ describe('Reply accounts, one card per profile', () => {
             words(elsewhere.querySelector('.acct-elsewhere-hint')!),
             elsewhere.tabIndex,
         ]).toEqual([false, 'Not Reply’s production: https://api.example.test', 0]);
-        // Read from the file: the test run hands a stylesheet import back empty. The run starts in ui/.
-        const sheet = readFileSync('src/console/console.css', 'utf8').replace(/[/][*][^]*?[*][/]/g, '');
-        const shownBy = Array.from(sheet.matchAll(/([^{}@]+)[{]([^{}]*)[}]/g))
+        const shownBy = Array.from(sheetRules())
             .filter((rule) => /display: block;/.test(rule[2]!))
             .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
         expect(shownBy).toEqual(
@@ -315,41 +363,289 @@ describe('Reply accounts, one card per profile', () => {
             ]),
         );
         expect(
-            [ada, cardOf(page, 'Reply account routed-only')].map((card) => card.querySelector('[role="img"]')),
+            [ada, cardOf(page, 'Reply account routed-only')].map((card) => card.querySelector('.acct-elsewhere')),
         ).toEqual([null, null]);
         expect(drawnWords(page)).not.toContain('production');
-        // A profile only a route names, which the Reply CLI does not hold: not signed in, with the sign-in that makes it.
+        // A profile only a route names, which the Reply CLI does not hold: not signed in, said once, by its status, with the
+        // sign-in that makes it as its main act.
         const routed = cardOf(page, 'Reply account routed-only');
-        expect(words(routed.querySelector('.reply-state')!)).toBe('Not signed in');
+        expect([statusOf(ada), statusOf(bea), statusOf(routed)]).toEqual(['Ready', 'Ready', 'Not signed in']);
+        expect(routed.querySelector('.reply-state')).toBeNull();
+        expect(words(routed).split('Not signed in')).toHaveLength(2);
         expect(within(routed).getByRole('button', { name: 'Sign in with Reply' }).classList.contains('p')).toBe(true);
         expect(within(routed).getByRole('button', { name: 'Use key' })).toBeTruthy();
         expect(within(routed).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
+        // No name on a card is set in a code font: its profile's, its login, its team, its organization, its mailboxes'.
+        // Breaks if any element of a card matches a rule of the console that sets one.
+        expect(codeFont.length).toBeGreaterThan(0);
+        expect([ada, bea, routed].map(inCodeFont)).toEqual([[], [], []]);
         // No card says who uses it.
         expect(words(page)).not.toMatch(/uses this sign-in|does not use it yet|whether jason uses/i);
         cleanup();
-        // Every other global route to Reply is a mark of the card of the account it names, in the words the page gives
-        // the desktop's closed data: a channel's sends by the channel, any other work by its operation's name.
+        // Every other global route to Reply marks the card of the account it names, at most once a channel, in plain
+        // words: every route of one channel's work, by its channel or, as LinkedIn invitations, by its nature, as one mark
+        // of that channel; every route of work with no channel as one mark of other work, but on the default's card,
+        // which is used for all of it already. The routes are as the desktop sends them: invitations take no channel, so
+        // their route is an operation's. A route of messages, replies or the list of mailboxes and LinkedIn accounts that
+        // names no channel is the work of each channel it serves: every channel no route of that operation's own channel
+        // takes. Breaks if a card marks an operation by its name, marks one channel twice, says LinkedIn invitations or a
+        // channel's messages as other work, or claims a channel another Reply account's route of that work takes.
         const marked = withReplyAccounts(setupFound, [
             {
                 ...three.accounts!.accounts[0]!,
-                defaultFor: [{ kind: 'channel', operation: 'message.send', channel: 'linkedin' }],
+                defaultFor: [
+                    { kind: 'channel', operation: 'conversation.reply', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'engagement.summarize' },
+                ],
             },
             {
                 ...three.accounts!.accounts[1]!,
                 defaultFor: [
+                    { kind: 'operation', operation: 'audience.search' },
+                    { kind: 'operation', operation: 'conversation.list' },
+                    // Messages on every channel but LinkedIn, whose own route names routed-only.
+                    { kind: 'operation', operation: 'message.send' },
+                    { kind: 'operation', operation: 'audience.preview' },
                     { kind: 'operation', operation: 'contact.find' },
-                    { kind: 'channel', operation: 'message.send', channel: 'email' },
-                    { kind: 'channel', operation: 'conversation.reply', channel: 'linkedin' },
                 ],
             },
-            three.accounts!.accounts[2]!,
+            {
+                // The walk's own: LinkedIn messages and LinkedIn invitations set to one Reply account.
+                ...three.accounts!.accounts[2]!,
+                defaultFor: [
+                    { kind: 'channel', operation: 'message.send', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'social_invitation.send' },
+                ],
+            },
         ]);
         inDesktop(marked);
-        expect(cards(await openAccounts('.reply-account'))).toEqual([
-            'Reply default Default Default for LinkedIn',
-            'Reply outbound Default for contact.find Default for email Default for conversation.reply on LinkedIn',
-            'Reply routed-only',
+        const markedPage = await openAccounts('.reply-account');
+        expect(cards(markedPage)).toEqual([
+            'Reply account “default” Used for campaigns Used for LinkedIn Ready',
+            'Reply account “outbound” Used for email Used for other work Ready',
+            'Reply account “routed-only” Used for LinkedIn Not signed in',
         ]);
+        // Each mark says itself in a sentence: as its hint, shown under the pointer and under the keyboard's focus, and to a
+        // screen reader as the mark's name; other work named in words, never by an operation's name.
+        const agents = 'Agents with no route of their own';
+        const hints = (name: string) =>
+            Array.from(
+                cardOf(markedPage, `Reply account ${name}`).querySelectorAll<HTMLElement>('.acct-mark'),
+                (mark) => [
+                    mark.getAttribute('role'),
+                    mark.getAttribute('aria-label'),
+                    words(mark.querySelector('.acct-mark-hint')!),
+                    mark.tabIndex,
+                    mark.hasAttribute('title'),
+                ],
+            );
+        expect([hints('default'), hints('outbound'), hints('routed-only')]).toEqual([
+            [
+                [
+                    'img',
+                    `Used for campaigns: ${agents} send through this Reply account.`,
+                    `${agents} send through this Reply account.`,
+                    0,
+                    false,
+                ],
+                [
+                    'img',
+                    `Used for LinkedIn: ${agents} use this Reply account for LinkedIn.`,
+                    `${agents} use this Reply account for LinkedIn.`,
+                    0,
+                    false,
+                ],
+            ],
+            [
+                [
+                    'img',
+                    `Used for email: ${agents} use this Reply account for email.`,
+                    `${agents} use this Reply account for email.`,
+                    0,
+                    false,
+                ],
+                [
+                    'img',
+                    `Used for other work: ${agents} use this Reply account for finding people, reading replies and other work.`,
+                    `${agents} use this Reply account for finding people, reading replies and other work.`,
+                    0,
+                    false,
+                ],
+            ],
+            [
+                [
+                    'img',
+                    `Used for LinkedIn: ${agents} use this Reply account for LinkedIn.`,
+                    `${agents} use this Reply account for LinkedIn.`,
+                    0,
+                    false,
+                ],
+            ],
+        ]);
+        for (const operation of ['audience', 'social_invitation', 'conversation', 'contact.find', 'message.send'])
+            expect(words(markedPage), operation).not.toContain(operation);
+        const shown = Array.from(sheetRules())
+            .filter((rule) => /display: block;/.test(rule[2]!))
+            .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
+        expect(shown).toEqual(
+            expect.arrayContaining([
+                '.jc-console .reply-card .acct-head .acct-mark:hover .acct-mark-hint',
+                '.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint',
+            ]),
+        );
+        cleanup();
+        // Every operation of Jason's catalog routed to one account by itself, as `route set --global --operation` makes
+        // each: where no route of its own channel takes any, a route of a channel's work naming no channel marks the account
+        // for every channel, and the hint of other work names each other kind of work in the page's own words, campaigns
+        // and not sequences. Breaks if such a route is other work or marks one channel alone, or if an operation of the
+        // catalog has no words of its own and is said as "other work".
+        const catalog = readdirSync('../docs/contracts/operations')
+            .filter((file) => file.endsWith('.json'))
+            .map((file) => file.slice(0, -'.json'.length))
+            .sort();
+        expect(catalog).toHaveLength(30);
+        inDesktop(
+            withReplyAccounts(setupFound, [
+                three.accounts!.accounts[0]!,
+                {
+                    ...three.accounts!.accounts[1]!,
+                    defaultFor: catalog.map((operation) => ({ kind: 'operation' as const, operation })),
+                },
+            ]),
+        );
+        const everything = await openAccounts('.reply-account');
+        expect(cards(everything)).toEqual([
+            'Reply account “default” Used for campaigns Ready',
+            'Reply account “outbound” Used for email Used for LinkedIn Used for other work Ready',
+        ]);
+        expect(
+            Array.from(cardOf(everything, 'Reply account outbound').querySelectorAll('.acct-mark-hint'), words),
+        ).toEqual([
+            `${agents} use this Reply account for email.`,
+            `${agents} use this Reply account for LinkedIn.`,
+            `${agents} use this Reply account for finding people, running campaigns, adding people to campaigns, updating and deleting contacts, reading replies, reading campaign statistics, checking and cancelling sent messages, recording opt-outs and reading sending schedules.`,
+        ]);
+    });
+
+    it('says one status per card at the right of its head, one for each state the page knows, and draws the act it waits for as the card’s main act', async () => {
+        const teams = [
+            { id: '5', name: 'Made-up Five' },
+            { id: '9', name: 'Made-up Nine' },
+        ];
+        const ada3 = { user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
+        // Each state the page knows: the status it gives, and the main buttons the card offers. Breaks if a state gives
+        // another status or none, or the act it waits for is not the card's main button.
+        const rows: [DesktopAccount, string, string[]][] = [
+            [replyAccount('ready', { ...adaIn3, senders: [mailbox] }), 'Ready', []],
+            // Lists, links still waiting and the login that could not be read are sentences of a card that works.
+            [
+                replyAccount('ready-unread', {
+                    ...adaIn3,
+                    user: null,
+                    unread: ['linkedin'],
+                    pendingUnread: ['email'],
+                    notRead: ['login'],
+                }),
+                'Ready',
+                [],
+            ],
+            [
+                replyAccount('choosing', {
+                    signedIn: true,
+                    user: 'bea@example.test',
+                    teams,
+                    unread: ['email', 'linkedin'],
+                }),
+                'Choose a team',
+                ['Choose', 'Choose'],
+            ],
+            [
+                replyAccount('held', { signedIn: true, user: 'dee@example.test', lastSignIn: ada3, change: 'login' }),
+                'Your answer needed',
+                ['Keep it'],
+            ],
+            [replyAccount('out', { lastSignIn: ada3 }), 'Not signed in', ['Sign in with Reply']],
+            [replyAccount('routed', { held: false }), 'Not signed in', ['Sign in with Reply']],
+            [replyAccount('auth-unread', { notRead: ['auth'] }), 'Could not be read', []],
+            // Signed in and bound to no team, its teams not read: it cannot work yet, and no read says who or where.
+            [
+                replyAccount('unbound', { signedIn: true, user: 'bea@example.test', notRead: ['teams'] }),
+                'Could not be read',
+                [],
+            ],
+        ];
+        const accounts = rows.map(([account]) => account);
+        const desktop = inDesktop(withReplyAccounts(setupFound, accounts));
+        const page = await openAccounts('.reply-account');
+        const card = (name: string) => cardOf(page, `Reply account ${name}`);
+        const mainActs = (name: string) => Array.from(card(name).querySelectorAll('button.p'), words);
+        for (const [account, status, main] of rows)
+            expect([statusOf(card(account.name)), mainActs(account.name)], account.name).toEqual([status, main]);
+        // "Signed in" alone is never a card's status, nor said beside one.
+        expect(words(page)).not.toMatch(/Signed in(?! as)/);
+        // While a browser's sign-in on a card runs, that card alone says so, and offers Cancel, the one act on any card;
+        // Cancel asks the desktop to stop it, and the card is as it was, every act on again. Breaks if a sign-in whose page
+        // never loads holds every card with no way out.
+        let finish: () => void = () => undefined;
+        desktop.setup.connectReply = () => new Promise<void>((resolve) => (finish = resolve));
+        // The desktop refuses the first cancel, as it does one that comes after the sign-in's wait ended: Cancel is offered
+        // again. Breaks if a refused cancel leaves Cancel off while the card still signs in.
+        const cancelled: unknown[] = [];
+        desktop.setup.cancelSignIn = (account) => {
+            cancelled.push(account);
+            if (cancelled.length === 1)
+                return Promise.resolve({
+                    refused: 'No sign-in is running on this Reply account.',
+                    code: null,
+                    offer: null,
+                    reread: false,
+                });
+            finish();
+            return Promise.resolve({ done: true });
+        };
+        const on = () =>
+            Array.from(page.querySelectorAll<HTMLButtonElement>('.reply-account button'))
+                .filter((button) => !button.disabled)
+                .map(words);
+        const before = on();
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Sign in with Reply' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Signing in…'));
+        expect(statusOf(card('routed'))).toBe('Not signed in');
+        expect(on()).toEqual(['Cancel']);
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(cancelled).toHaveLength(1));
+        await waitFor(() => expect(on()).toEqual(['Cancel']));
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Not signed in'));
+        expect(cancelled).toEqual([
+            { type: 'reply', name: 'out' },
+            { type: 'reply', name: 'out' },
+        ]);
+        await waitFor(() => expect(on()).toEqual(before));
+        // A key's sign-in offers no Cancel: it waits on no browser.
+        desktop.setup.connectReplyWithKey = () => new Promise<void>((resolve) => (finish = resolve));
+        fireEvent.input(within(card('out')).getByPlaceholderText('Or paste a Reply API key'), {
+            target: { value: 'made-up-key' },
+        });
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Use key' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Signing in…'));
+        expect(on()).toEqual([]);
+        finish();
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Not signed in'));
+        // The read after a sign-in says what it made.
+        desktop.setup.connectReply = () => new Promise<void>((resolve) => (finish = resolve));
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Sign in with Reply' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Signing in…'));
+        desktop.status = withReplyAccounts(
+            setupFound,
+            accounts.map((each) => (each.name === 'out' ? { ...each, ...adaIn3 } : each)),
+        );
+        finish();
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Ready'));
+        cleanup();
+        // A desktop of an earlier version binds no team: its one account is ready once signed in.
+        inDesktop();
+        expect(statusOf(earlierCard(await openAccounts()))).toBe('Ready');
     });
 
     it('asks every act on a card as that card’s account, and a sign-in or a key for that account alone', async () => {
@@ -382,7 +678,7 @@ describe('Reply accounts, one card per profile', () => {
         const outbound = { type: 'reply', name: 'outbound' };
         const rowOf = (name: string) =>
             Array.from(bea().querySelectorAll<HTMLElement>('.acct')).find(
-                (each) => words(each.querySelector('b')!) === name,
+                (each) => words(each.querySelector('strong')!) === name,
             )!;
         const answered = async (text: RegExp) =>
             waitFor(() => expect(words(within(bea()).getByRole('dialog'))).toMatch(text));
@@ -447,7 +743,7 @@ describe('Reply accounts, one card per profile', () => {
         ]);
     });
 
-    it('offers Make default on every card while no account is the default, asks the desktop by that account, says on its card what the desktop answered, and waits on the default being made', async () => {
+    it('offers Make default in the acts of a ready card alone while no account is the default, asks the desktop by that account, says on its card what the desktop answered, and waits on the default being made', async () => {
         const none = withReplyAccounts(
             setupFound,
             three.accounts!.accounts.map((each) => ({ ...each, default: false })),
@@ -459,40 +755,45 @@ describe('Reply accounts, one card per profile', () => {
             { done: true },
         ]);
         const page = await openAccounts('.reply-account');
+        // Among the acts on the account, never in the head beside its name, where it read as a mark.
         expect(cards(page)).toEqual([
-            'Reply default Make default',
-            'Reply outbound Make default',
-            'Reply routed-only Make default',
+            'Reply account “default” Ready',
+            'Reply account “outbound” Ready',
+            'Reply account “routed-only” Not signed in',
         ]);
-        const routed = () => cardOf(page, 'Reply account routed-only');
-        fireEvent.click(within(routed()).getByRole('button', { name: 'Make default' }));
-        await waitFor(() => expect(words(within(routed()).getByRole('alert'))).toMatch(/^Jason is not running/));
-        expect(within(cardOf(page, 'Reply account default')).queryByRole('dialog')).toBeNull();
+        const named = (name: string) => cardOf(page, `Reply account ${name}`);
+        // Not on a card that is not signed in: its first sign-in makes it the default by itself. Breaks if Make default is
+        // drawn on a card that cannot send yet.
+        expect(['default', 'outbound', 'routed-only'].map((name) => cardActs(named(name)))).toEqual([
+            ['Sign out', 'Make default'],
+            ['Sign out', 'Remove', 'Make default'],
+            ['Sign in with Reply'],
+        ]);
+        const bea = () => named('outbound');
+        fireEvent.click(within(bea()).getByRole('button', { name: 'Make default' }));
+        await waitFor(() => expect(words(within(bea()).getByRole('alert'))).toMatch(/^Jason is not running/));
+        expect(within(named('default')).queryByRole('dialog')).toBeNull();
         const reads = desktop.calls.filter((call) => call.name === 'setup.status').length;
-        fireEvent.click(within(routed()).getByRole('button', { name: 'Make default' }));
-        await waitFor(() => expect(words(within(routed()).getByRole('dialog'))).toMatch(/Done\./));
+        fireEvent.click(within(bea()).getByRole('button', { name: 'Make default' }));
+        await waitFor(() => expect(words(within(bea()).getByRole('dialog'))).toMatch(/Done\./));
         await waitFor(() =>
             expect(desktop.calls.filter((call) => call.name === 'setup.status').length).toBeGreaterThan(reads),
         );
         expect(desktop.calls.filter((call) => call.name === 'setup.makeDefault').map((call) => call.args)).toEqual([
-            [{ type: 'reply', name: 'routed-only' }],
-            [{ type: 'reply', name: 'routed-only' }],
+            [{ type: 'reply', name: 'outbound' }],
+            [{ type: 'reply', name: 'outbound' }],
         ]);
         // While the desktop has not answered, the card says the default is being made, never that Reply is asked, which
         // Make default never asks.
         let held: (answer: DesktopReplyDone) => void = () => undefined;
         desktop.setup.makeDefault = () => new Promise((resolve) => (held = resolve));
-        fireEvent.click(within(routed()).getByRole('button', { name: 'Make default' }));
-        await waitFor(() => expect(words(within(routed()).getByRole('dialog'))).toContain('Making it the default…'));
-        expect(words(routed())).not.toContain('Asking Reply');
+        fireEvent.click(within(bea()).getByRole('button', { name: 'Make default' }));
+        await waitFor(() => expect(words(within(bea()).getByRole('dialog'))).toContain('Making it the default…'));
+        expect(words(bea())).not.toContain('Asking Reply');
         // Meanwhile Make default is off, on that card and on the others, as every act is while one is asked.
-        for (const name of ['routed-only', 'default'])
+        for (const name of ['outbound', 'default'])
             expect(
-                (
-                    within(cardOf(page, `Reply account ${name}`)).getByRole('button', {
-                        name: 'Make default',
-                    }) as HTMLButtonElement
-                ).disabled,
+                (within(named(name)).getByRole('button', { name: 'Make default' }) as HTMLButtonElement).disabled,
                 name,
             ).toBe(true);
         // Done is said once the accounts are read again: until then the act is still asked and Make default stays off, so
@@ -501,61 +802,124 @@ describe('Reply accounts, one card per profile', () => {
         desktop.setup.status = () => new Promise((resolve) => (reading = resolve));
         held({ done: true });
         await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(words(within(routed()).getByRole('dialog'))).not.toMatch(/Done\./);
-        expect((within(routed()).getByRole('button', { name: 'Make default' }) as HTMLButtonElement).disabled).toBe(
-            true,
-        );
+        expect(words(within(bea()).getByRole('dialog'))).not.toMatch(/Done\./);
+        expect((within(bea()).getByRole('button', { name: 'Make default' }) as HTMLButtonElement).disabled).toBe(true);
         reading(
             withReplyAccounts(
                 setupFound,
-                three.accounts!.accounts.map((each) => ({ ...each, default: each.name === 'routed-only' })),
+                three.accounts!.accounts.map((each) => ({ ...each, default: each.name === 'outbound' })),
             ),
         );
-        await waitFor(() => expect(words(within(routed()).getByRole('dialog'))).toMatch(/Done\./));
-        expect(cards(page).filter((card) => card.includes('Make default'))).toEqual([]);
+        await waitFor(() => expect(words(within(bea()).getByRole('dialog'))).toMatch(/Done\./));
+        expect(within(page).queryByRole('button', { name: 'Make default' })).toBeNull();
+        cleanup();
+        // A card that waits for a team, for an answer, or whose sign-in or team could not be read offers it neither: only a
+        // ready card can be made the default. Breaks if Make default is offered on any card but a ready one.
+        const ada3 = { user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
+        inDesktop(
+            withReplyAccounts(
+                setupFound,
+                [
+                    replyAccount('ready', { ...adaIn3 }),
+                    replyAccount('choosing', {
+                        signedIn: true,
+                        user: 'bea@example.test',
+                        teams: [
+                            { id: '5', name: 'Made-up Five' },
+                            { id: '9', name: 'Made-up Nine' },
+                        ],
+                    }),
+                    replyAccount('held', {
+                        signedIn: true,
+                        user: 'dee@example.test',
+                        lastSignIn: ada3,
+                        change: 'login',
+                    }),
+                    replyAccount('unbound', { signedIn: true, user: 'bea@example.test', notRead: ['teams'] }),
+                    replyAccount('auth-unread', { notRead: ['auth'] }),
+                    replyAccount('out'),
+                ],
+                { noDefault: true },
+            ),
+        );
+        const waiting = await openAccounts('.reply-account');
+        expect(
+            Array.from(waiting.querySelectorAll<HTMLElement>('.reply-account'))
+                .filter((card) => within(card).queryByRole('button', { name: 'Make default' }) !== null)
+                .map(statusOf),
+        ).toEqual(['Ready']);
     });
 
-    it('says what of the accounts could not be read in the section, never as a state: no account where the profiles were not, no mark and no Make default where the routes were not; and that no account is the default yet', async () => {
+    it('says what of the accounts could not be read in the section, never as a state: no account where the profiles were not, no mark and no Make default where the routes were not; and while no account is the default, to make one signed in the default, or, with none signed in, on the first card alone that its first sign-in makes it the one', async () => {
         inDesktop(withReplyAccounts(setupFound, [], { notRead: ['profiles'] }));
         let page = await openAccounts('.reply-section');
         expect(words(section(page))).toContain('The Reply accounts could not be read.');
-        expect(within(section(page)).getByRole('button', { name: 'Check again' })).toBeTruthy();
+        // Said beside the section's own Check again, which reads them again: the sentence offers none of its own.
+        expect(within(section(page)).getAllByRole('button', { name: 'Check again' })).toHaveLength(1);
+        expect(section(page).querySelector('.accounts-unread button')).toBeNull();
         expect(page.querySelector('.reply-account')).toBeNull();
         cleanup();
 
         inDesktop(
-            withReplyAccounts(
-                setupFound,
-                [replyAccount('default', { signedIn: true, user: 'ada@example.test' }), replyAccount('outbound')],
-                { notRead: ['routes'] },
-            ),
+            withReplyAccounts(setupFound, [replyAccount('default', { ...adaIn3 }), replyAccount('outbound')], {
+                notRead: ['routes'],
+            }),
         );
         page = await openAccounts('.reply-account');
         expect(words(section(page))).toContain('Which Reply account is the default could not be read.');
-        expect(words(section(page))).not.toContain('No Reply account is the default yet');
-        expect(cards(page)).toEqual(['Reply default', 'Reply outbound']);
+        expect(section(page).querySelector('.no-default')).toBeNull();
+        expect(cards(page)).toEqual(['Reply account “default” Ready', 'Reply account “outbound” Not signed in']);
         expect(within(page).queryByRole('button', { name: 'Make default' })).toBeNull();
         cleanup();
 
         inDesktop(
-            withReplyAccounts(setupFound, [replyAccount('default', { signedIn: true, user: 'ada@example.test' })], {
+            withReplyAccounts(setupFound, [replyAccount('default', { ...adaIn3 }), replyAccount('outbound')], {
                 noDefault: true,
             }),
         );
         page = await openAccounts('.reply-account');
-        expect(words(section(page))).toContain(
-            'No Reply account is the default yet. Campaigns have nothing to send through until you make one the default.',
+        // Accounts signed in and none the default: the section asks for one of them to be made it. Breaks if the line
+        // says nothing to do, or is drawn while nothing is signed in.
+        const noneYet = 'Campaigns have no Reply account to send through yet. Make one of these the default.';
+        const firstHint = 'The first Reply account you sign in is the one campaigns send through.';
+        expect(Array.from(section(page).querySelectorAll('.no-default'), words)).toEqual([noneYet]);
+        expect(words(page)).not.toContain('No Reply account is the default yet');
+        expect(words(page)).not.toContain(firstHint);
+        expect(cards(page)).toEqual(['Reply account “default” Ready', 'Reply account “outbound” Not signed in']);
+        expect(cardActs(cardOf(page, 'Reply account default'))).toEqual(['Sign out', 'Make default']);
+        cleanup();
+
+        // No account signed in and none the default: no line in the section; the first card says that its first sign-in
+        // makes it the one campaigns send through, the others nothing. Breaks if the section still says it, or every card
+        // repeats it.
+        const notYet = withReplyAccounts(setupFound, [replyAccount('default'), replyAccount('outbound')], {
+            noDefault: true,
+        });
+        const first = inDesktop(notYet);
+        page = await openAccounts('.reply-account');
+        expect(section(page).querySelector('.no-default')).toBeNull();
+        expect(words(page)).not.toContain(noneYet);
+        const hints = () =>
+            ['default', 'outbound'].map((name) =>
+                Array.from(cardOf(page, `Reply account ${name}`).querySelectorAll('.acct-first'), words),
+            );
+        expect(hints()).toEqual([[firstHint], []]);
+        // Gone once an account is signed in, whichever.
+        first.status = withReplyAccounts(
+            setupFound,
+            [replyAccount('default'), replyAccount('outbound', { ...adaIn3, user: 'bea@example.test' })],
+            { noDefault: true },
         );
-        expect(cards(page)).toEqual(['Reply default Make default']);
+        first.changed();
+        await waitFor(() => expect(hints()).toEqual([[], []]));
         cleanup();
 
         // A default of another plugin: no Reply account is marked, none offers Make default, and nothing is missing.
-        inDesktop(
-            withReplyAccounts(setupFound, [replyAccount('default', { signedIn: true, user: 'ada@example.test' })]),
-        );
+        inDesktop(withReplyAccounts(setupFound, [replyAccount('default', { ...adaIn3 })]));
         page = await openAccounts('.reply-account');
-        expect(words(section(page))).not.toMatch(/could not be read|no account is the default/i);
-        expect(cards(page)).toEqual(['Reply default']);
+        expect(words(section(page))).not.toMatch(/could not be read/i);
+        expect(page.querySelector('.no-default, .acct-first')).toBeNull();
+        expect(cards(page)).toEqual(['Reply account “default” Ready']);
     });
 
     it('with no usable Reply CLI draws the section alone, saying what it says of the CLI', async () => {
@@ -595,8 +959,7 @@ describe('Reply accounts, one card per profile', () => {
             });
             fireEvent.click(within(card(name)).getByRole('button', { name: 'Use key' }));
         };
-        const checkAgain = () =>
-            fireEvent.click(within(card('default')).getAllByRole('button', { name: 'Check again' })[0]!);
+        const checkAgain = () => fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         const refused = (name: string) => {
             const line = within(card(name)).queryByRole('alert');
             return line === null ? null : words(line);
@@ -643,7 +1006,7 @@ describe('Reply accounts, one card per profile', () => {
             [
                 'the read after it, which shows that account signed in: the sign-in’s own change',
                 async () => {
-                    await waitFor(() => expect(words(card('routed-only'))).toContain('Signed in as bea@example.test'));
+                    await waitFor(() => expect(words(card('routed-only'))).toContain('Login bea@example.test'));
                 },
                 { default: null, outbound: null, 'routed-only': notPlaced },
             ],
@@ -654,7 +1017,7 @@ describe('Reply accounts, one card per profile', () => {
                     landEarlier(earlierState);
                     await new Promise((resolve) => setTimeout(resolve, 50));
                     expect(desktop.calls.filter((call) => call.name === 'setup.status').length).toBe(reads);
-                    expect(words(card('routed-only'))).toContain('Signed in as bea@example.test');
+                    expect(words(card('routed-only'))).toContain('Login bea@example.test');
                 },
                 { default: null, outbound: null, 'routed-only': notPlaced },
             ],
@@ -717,16 +1080,12 @@ describe('Reply accounts, one card per profile', () => {
             'setup.status',
             "Error invoking remote method 'jason:setup.status': Error: This window may not ask that.",
         );
-        fireEvent.click(
-            within(cardOf(page, 'Reply account default')).getAllByRole('button', { name: 'Check again' })[0]!,
-        );
+        fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         await waitFor(() =>
             expect(words(within(section(page)).getByRole('alert'))).toBe('This window may not ask that.'),
         );
         reading.refuse.delete('setup.status');
-        fireEvent.click(
-            within(cardOf(page, 'Reply account default')).getAllByRole('button', { name: 'Check again' })[0]!,
-        );
+        fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
         await waitFor(() => expect(within(section(page)).queryByRole('alert')).toBeNull());
         expect(words(page)).not.toContain('Error invoking remote method');
     });
@@ -789,14 +1148,7 @@ describe('Reply accounts, one card per profile', () => {
         desktop.actAnswers.set('setup.signOut', { done: true, warning: notConfirmed });
         const page = await openAccounts('.reply-account');
         const card = (name: string) => cardOf(page, `Reply account ${name}`);
-        const topActs = (name: string) => Array.from(card(name).querySelectorAll('.reply-top button'), words);
-        expect([
-            topActs('default'),
-            topActs('outbound'),
-            topActs('routed-only'),
-            topActs('spare'),
-            topActs('quiet'),
-        ]).toEqual([
+        expect(['default', 'outbound', 'routed-only', 'spare', 'quiet'].map((name) => cardActs(card(name)))).toEqual([
             ['Sign out'],
             ['Sign out', 'Remove'],
             ['Sign in with Reply'],
@@ -838,16 +1190,34 @@ describe('Reply accounts, one card per profile', () => {
         // A Close while Sign out is asked: a plain done stays closed, as every act's does, but a done with a warning opens
         // on the card it was asked on once it answers. Breaks if a Close before the answer leaves a sign-out Reply did not
         // confirm unsaid, or if the warning opens on another card, or a plain done opens at all.
+        // While it is asked every card's acts are off, the sign-ins among them; Check again, which only reads, is the
+        // section's and stays on. The
+        // desktop still runs the act after the Close: they stay off as while it was asked, and are on again once it
+        // answered. Breaks if an act is offered while asked, if the Close turns them on before the answer, or they stay
+        // off after it.
         const reads = () => desktop.calls.filter((call) => call.name === 'setup.status').length;
+        const acts = () =>
+            Array.from(page.querySelectorAll<HTMLButtonElement>('.reply-account button'))
+                .filter((button) => button.closest('[role="dialog"]') === null)
+                .map((button) => `${words(button)}${button.disabled ? ' (off)' : ''}`);
         for (const late of [{ done: true } as const, { done: true, warning: notConfirmed } as const]) {
+            const actsBefore = acts();
             fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Sign out' }));
             const asking = await waitFor(() => within(card('outbound')).getByRole('dialog'));
             expect(words(asking)).toContain('Signing it out…');
+            const actsAsked = acts();
+            expect(actsAsked).not.toEqual(actsBefore);
+            expect(actsAsked.filter((each) => !each.endsWith(' (off)'))).toEqual([]);
+            expect(
+                (within(section(page)).getByRole('button', { name: 'Check again' }) as HTMLButtonElement).disabled,
+            ).toBe(false);
             fireEvent.click(within(asking).getByRole('button', { name: 'Close' }));
             expect(within(card('outbound')).queryByRole('dialog')).toBeNull();
+            expect(acts()).toEqual(actsAsked);
             const before = reads();
             held(late);
             await waitFor(() => expect(reads()).toBeGreaterThan(before));
+            await waitFor(() => expect(acts()).toEqual(actsBefore));
             if ('warning' in late)
                 await waitFor(() =>
                     expect(words(within(card('outbound')).getByRole('dialog'))).toBe(
@@ -860,6 +1230,27 @@ describe('Reply accounts, one card per profile', () => {
             }
             expect(within(card('default')).queryByRole('dialog')).toBeNull();
         }
+        // The sentence stays through a read and a sign-in on another card, and goes with a sign-in on its own card, under
+        // which it would read as said of the new sign-in. Breaks if a sign-in elsewhere drops it, or one on its card
+        // keeps it.
+        desktop.status = withReplyAccounts(
+            setupFound,
+            four.accounts!.accounts.map((each) =>
+                each.name === 'outbound' ? { ...each, signedIn: false, user: null } : each,
+            ),
+        );
+        fireEvent.click(within(section(page)).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => within(card('outbound')).getByRole('button', { name: 'Use key' }));
+        const readsBefore = reads();
+        fireEvent.click(within(card('spare')).getByRole('button', { name: 'Sign in with Reply' }));
+        await waitFor(() => expect(reads()).toBeGreaterThan(readsBefore));
+        expect(words(within(card('outbound')).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`);
+        fireEvent.input(within(card('outbound')).getByPlaceholderText('Or paste a Reply API key'), {
+            target: { value: 'made-up-key' },
+        });
+        fireEvent.click(within(card('outbound')).getByRole('button', { name: 'Use key' }));
+        await waitFor(() => expect(within(card('outbound')).queryByRole('dialog')).toBeNull());
+        expect(words(page)).not.toContain(notConfirmed);
         cleanup();
         // Where the routes could not be read, the desktop takes the Reply CLI's current profile as followed: its card
         // offers no Remove, and every other card whose profile the Reply CLI holds still does.
@@ -876,9 +1267,7 @@ describe('Reply accounts, one card per profile', () => {
         );
         const unread = await openAccounts('.reply-account');
         expect(
-            ['default', 'outbound', 'spare'].map((name) =>
-                Array.from(cardOf(unread, `Reply account ${name}`).querySelectorAll('.reply-top button'), words),
-            ),
+            ['default', 'outbound', 'spare'].map((name) => cardActs(cardOf(unread, `Reply account ${name}`))),
         ).toEqual([['Sign out'], ['Sign out'], ['Sign in with Reply', 'Remove']]);
         cleanup();
         // A desktop of an earlier version, without them, is asked for neither.
@@ -887,13 +1276,13 @@ describe('Reply accounts, one card per profile', () => {
         delete (older.setup as Partial<typeof older.setup>).removeAccount;
         inDesktop(four, older);
         const drawn = await openAccounts('.reply-account');
-        expect(Array.from(drawn.querySelectorAll('.reply-top button'), words)).toEqual([
+        expect(Array.from(drawn.querySelectorAll('.acct-acts button'), words)).toEqual([
             'Sign in with Reply',
             'Sign in with Reply',
         ]);
     });
 
-    it('says who a card not signed in was last signed in as, and where the last read found its sign-in changed, the change the desktop found (another login, a team the same login is no longer in, another of its teams, or a login not known before it has a team), with Keep it and Sign out, and nothing to do in the account meanwhile; a team only by its name, then its organization’s in brackets where Reply named one, and none where Reply gives it none', async () => {
+    it('says who a card not signed in was last signed in as, and where the last read found its sign-in changed, the change the desktop found (another login, a team the same login is no longer in, another of its teams, or a login that could not be read), with Keep it and Sign out, Keep it only where who signed in was read, and nothing to do in the account meanwhile; a team only by its name, then its organization’s in brackets where Reply named one, and none where Reply gives it none', async () => {
         const org = { id: '4242', name: 'Made-up Org' };
         const ada3 = { user: 'ada@example.test', team: { id: '3', name: 'Made-up Three', org } };
         const bea9 = { user: 'bea@example.test', team: { id: '9', name: '' } };
@@ -951,15 +1340,37 @@ describe('Reply accounts, one card per profile', () => {
         );
         const page = await openAccounts('.reply-account');
         const card = (name: string) => cardOf(page, `Reply account ${name}`);
-        const line = (name: string) => words(card(name).querySelector('.reply-state')!);
-        expect(['moved', 'left', 'unknown', 'quiet', 'unnamed'].map(line)).toEqual([
-            'Signed in as dee@example.test',
-            'Signed in as ada@example.test',
-            'Signed in',
-            'Signed in as bea@example.test',
-            'Signed in, in Made-up Six',
+        // The login and the team the card can name as rows, none where it names nothing: never "Signed in" alone. A team Reply
+        // gives no name, or an organization it gives none, is not named; one whose login could not be read shows its team.
+        expect(['moved', 'left', 'unknown', 'quiet', 'unnamed'].map((name) => signInRows(card(name)))).toEqual([
+            [['Login', 'dee@example.test']],
+            [['Login', 'ada@example.test']],
+            [],
+            [['Login', 'bea@example.test']],
+            [['Team', 'Made-up Six']],
         ]);
-        expect(words(card('unnamed'))).toContain('The login of this sign-in could not be read. Check again.');
+        expect(words(page)).not.toMatch(/Signed in(?! as)/);
+        // A change waits on an answer, said as the status; a sign-in whose login could not be read at all is a failure, said
+        // as that; a card bound as noted, or whose login alone could not be read, is ready; one not signed in says that alone,
+        // and who it was last.
+        expect(
+            Object.fromEntries(
+                ['default', 'moved', 'left', 'unknown', 'team-nameless', 'quiet', 'unnamed', 'outbound'].map((name) => [
+                    name,
+                    statusOf(card(name)),
+                ]),
+            ),
+        ).toEqual({
+            default: 'Your answer needed',
+            moved: 'Your answer needed',
+            left: 'Your answer needed',
+            unknown: 'Could not be read',
+            'team-nameless': 'Your answer needed',
+            quiet: 'Ready',
+            unnamed: 'Ready',
+            outbound: 'Not signed in',
+        });
+        expect(words(card('unnamed'))).toContain('The login of this sign-in could not be read.');
         const changed: [string, string][] = [
             [
                 'default',
@@ -973,9 +1384,11 @@ describe('Reply accounts, one card per profile', () => {
                 'left',
                 'This Reply account was in Made-up Three (Made-up Org), and this sign-in can no longer work in it. Keep it Sign out',
             ],
+            // Who signed in could not be read: said as a failure, and nothing offered to keep, since nothing is bound to a
+            // login nobody named. Breaks if the card offers Keep it there, or says it as a state.
             [
                 'unknown',
-                'This Reply account was ada@example.test in Made-up Three (Made-up Org), and who is signed in now cannot be known until it has a team. Keep it Sign out',
+                'This Reply account was ada@example.test in Made-up Three (Made-up Org), and who is signed in now could not be read. Sign out',
             ],
             [
                 'moved-nameless',
@@ -992,6 +1405,14 @@ describe('Reply accounts, one card per profile', () => {
         ];
         for (const [name, said] of changed) {
             expect(words(card(name).querySelector('.acct-changed')!), name).toBe(said);
+            // The answer it waits for is the card's main act, not small print.
+            if (name !== 'unknown')
+                expect(
+                    within(card(name).querySelector<HTMLElement>('.acct-changed')!)
+                        .getByRole('button', { name: 'Keep it' })
+                        .classList.contains('p'),
+                    name,
+                ).toBe(true);
             // Sign out is the notice's, once: the card's head offers none beside it.
             expect(within(card(name)).getAllByRole('button', { name: 'Sign out' }), name).toHaveLength(1);
             // Until it is answered, nothing is offered to do in the account: no connect, no line about reading it again,
@@ -1005,13 +1426,21 @@ describe('Reply accounts, one card per profile', () => {
                 expect(within(row as HTMLElement).queryAllByRole('button'), name).toEqual([]);
         }
         for (const name of ['moved', 'left', 'unknown']) expect(card(name).querySelector('.acct'), name).toBeNull();
-        expect(words(card('outbound').querySelector('.reply-state')!)).toBe('Not signed in');
-        expect(words(card('outbound').querySelector('.reply-state + .acct-last')!)).toBe(
+        expect(card('outbound').querySelector('.reply-state')).toBeNull();
+        expect(words(card('outbound').querySelector('.acct-head + .acct-last')!)).toBe(
             'Last signed in as ada@example.test in Made-up Three (Made-up Org).',
         );
-        expect(words(card('personal').querySelector('.reply-state + .acct-last')!)).toBe(
+        expect(words(card('personal').querySelector('.acct-head + .acct-last')!)).toBe(
             'Last signed in as bea@example.test.',
         );
+        // Who it was last, and the notice's login and team, are words of a sentence in the page's own font, never code.
+        // Breaks if a name in those sentences is set in a code font again.
+        expect(['outbound', 'personal', 'moved', 'unknown'].map((name) => inCodeFont(card(name)))).toEqual([
+            [],
+            [],
+            [],
+            [],
+        ]);
         // A team Reply gives no name is an empty state, not a failure: nothing says it could not be read.
         for (const name of ['quiet', 'personal', 'moved-nameless', 'left-nameless', 'team-nameless'])
             expect(words(card(name)), name).not.toContain('could not be read');
@@ -1057,7 +1486,12 @@ describe('Reply accounts, one card per profile', () => {
         delete (desktop.setup as Partial<typeof desktop.setup>).makeDefault;
         inDesktop(none, desktop);
         const page = await openAccounts('.reply-account');
-        expect(cards(page)).toEqual(['Reply default', 'Reply outbound', 'Reply routed-only']);
+        expect(cards(page)).toEqual([
+            'Reply account “default” Ready',
+            'Reply account “outbound” Ready',
+            'Reply account “routed-only” Not signed in',
+        ]);
+        expect(within(page).queryByRole('button', { name: 'Make default' })).toBeNull();
     });
 
     it('offers the teams of a sign-in in more than one in place of its mailboxes and LinkedIn accounts, from the read right after a sign-in on the card, each by its name or as one with none, and pins the one picked', async () => {
@@ -1089,13 +1523,22 @@ describe('Reply accounts, one card per profile', () => {
         await waitFor(() => expect(words(bea())).toContain(why));
         expect(words(bea())).not.toMatch(/could not be read/);
         expect(teamRows()).toEqual(['Made-up Five Choose', 'Made-up Nine Choose', 'A team with no name Choose']);
-        expect(Array.from(bea().querySelectorAll('.acct-team b'), words)).toEqual(['Made-up Five', 'Made-up Nine']);
+        expect(Array.from(bea().querySelectorAll('.acct-team strong'), words)).toEqual([
+            'Made-up Five',
+            'Made-up Nine',
+        ]);
+        // It waits for a team, said as its status, and the pick is the card's main act: its sentence is not small print, and
+        // each Choose is a main button. Breaks if the choice is grey print again beside a card that reads as signed in.
+        expect(statusOf(bea())).toBe('Choose a team');
+        expect(bea().querySelector('.acct-teams-why')!.classList.contains('meta')).toBe(false);
+        expect(
+            Array.from(bea().querySelectorAll('.acct-team button'), (button) => button.classList.contains('p')),
+        ).toEqual([true, true, true]);
         expect(within(bea()).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
         // A pick asks the desktop by the account and the team's id, with no question, and the card reads as that team.
-        desktop.status = withReplyAccounts(setupFound, [
-            ada,
-            replyAccount('outbound', { ...signedIn, senders: [linkedIn] }),
-        ]);
+        const nine = { id: '9', name: 'Made-up Nine' };
+        const chosen = replyAccount('outbound', { ...signedIn, team: nine, senders: [linkedIn] });
+        desktop.status = withReplyAccounts(setupFound, [ada, chosen]);
         const row = (name: string) =>
             bea().querySelectorAll<HTMLElement>('.acct-team')[teams.findIndex((each) => each.name === name)]!;
         fireEvent.click(within(row('Made-up Nine')).getByRole('button', { name: 'Choose' }));
@@ -1104,6 +1547,27 @@ describe('Reply accounts, one card per profile', () => {
         expect(desktop.calls.filter((call) => call.name === 'setup.chooseTeam').map((call) => call.args)).toEqual([
             [{ type: 'reply', name: 'outbound' }, '9'],
         ]);
+        // Its Done stays through a read that changes nothing of the account, and one that changes another card; it closes
+        // once the account changes under it, here its team changed in a terminal, so it never reads as said of the notice
+        // that comes. Breaks if a finished act's panel outlives the change under it.
+        const done = () => within(bea()).queryByRole('dialog');
+        expect(words(done()!)).toBe('Choose a team Done. Close');
+        desktop.status = withReplyAccounts(setupFound, [{ ...ada, user: 'cy@example.test' }, chosen]);
+        desktop.changed();
+        await waitFor(() => expect(words(cardOf(page, 'Reply account default'))).toContain('cy@example.test'));
+        expect(done()).not.toBeNull();
+        desktop.status = withReplyAccounts(setupFound, [
+            ada,
+            {
+                ...chosen,
+                team: { id: '5', name: 'Made-up Five' },
+                lastSignIn: { user: 'bea@example.test', team: nine },
+                change: 'team',
+            },
+        ]);
+        desktop.changed();
+        await waitFor(() => expect(statusOf(bea())).toBe('Your answer needed'));
+        expect(done()).toBeNull();
         // Its refusal, the desktop's own sentence, is said on the card.
         desktop.status = teamless;
         desktop.changed();
@@ -1118,5 +1582,71 @@ describe('Reply accounts, one card per profile', () => {
                 'The team was not chosen: this sign-in can no longer work in it.',
             ),
         );
+    });
+    it('offers Change team among the acts of a ready card whose login is in more than one team, opens the card’s dialog with the login’s teams by name and organization, the current one marked, asks the desktop by the team picked, and the card names the new team', async () => {
+        const org = { id: '4242', name: 'Made-up Org' };
+        const five = { id: '5', name: 'Made-up Five', org };
+        const nine = { id: '9', name: 'Made-up Nine', org: null };
+        const bea = (team: typeof five | typeof nine) =>
+            replyAccount('outbound', { signedIn: true, user: 'bea@example.test', team, changesTeam: true });
+        const solo = replyAccount('solo', { ...adaIn3 });
+        const desktop = inDesktop(withReplyAccounts(setupFound, [bea(five), solo]));
+        desktop.actAnswers.set('setup.changeTeam', [
+            {
+                teams: [
+                    { id: '5', name: 'Made-up Five', org, current: true },
+                    { id: '9', name: 'Made-up Nine', org: null, current: false },
+                    { id: '7', name: '', current: false },
+                ],
+            },
+            { done: true },
+        ]);
+        const page = await openAccounts('.reply-account');
+        const card = () => cardOf(page, 'Reply account outbound');
+        // Offered where the desktop says the login is in more than one team, among the acts on the account; never on a
+        // card whose login is in one. Breaks if Change team is offered on every card, or nowhere.
+        expect([cardActs(card()), cardActs(cardOf(page, 'Reply account solo'))]).toEqual([
+            ['Sign out', 'Remove', 'Change team'],
+            ['Sign out', 'Remove'],
+        ]);
+        fireEvent.click(within(card()).getByRole('button', { name: 'Change team' }));
+        const dialog = await waitFor(() => {
+            const shown = within(card()).getByRole('dialog', { name: 'Change team' });
+            expect(shown.querySelector('.change-team')).not.toBeNull();
+            return shown;
+        });
+        // The teams by name, then the organization in brackets where Reply named one, or that it could not be read where
+        // Reply's answer in that team could not be, the current one marked and offered nothing, each other one a pick; and
+        // what the pick does, in a sentence. Breaks if an organization that could not be read is drawn as none.
+        expect(words(dialog.querySelector('.change-team-why')!)).toBe(
+            'Campaigns sending through this Reply account will send in the team you pick from now on.',
+        );
+        const rows = () => Array.from(dialog.querySelectorAll<HTMLElement>('.change-team-row'));
+        expect(rows().map(words)).toEqual([
+            'Made-up Five (Made-up Org) Current',
+            'Made-up Nine Choose',
+            'A team with no name (its organization could not be read) Choose',
+        ]);
+        expect(inCodeFont(card())).toEqual([]);
+        desktop.status = withReplyAccounts(setupFound, [bea(nine), solo]);
+        fireEvent.click(within(rows()[1]!).getByRole('button', { name: 'Choose' }));
+        await waitFor(() => expect(words(within(card()).getByRole('dialog'))).toMatch(/Done\./));
+        expect(signInRows(card())).toEqual([
+            ['Login', 'bea@example.test'],
+            ['Team', 'Made-up Nine'],
+        ]);
+        expect(desktop.calls.filter((call) => call.name === 'setup.changeTeam').map((call) => call.args)).toEqual([
+            [{ type: 'reply', name: 'outbound' }],
+            [{ type: 'reply', name: 'outbound' }, '9'],
+        ]);
+        cleanup();
+        // A desktop of an earlier version, without it, is asked for none.
+        const older = chatDesktop(withReplyAccounts(setupFound, [bea(five)]));
+        delete (older.setup as Partial<typeof older.setup>).changeTeam;
+        inDesktop(withReplyAccounts(setupFound, [bea(five)]), older);
+        expect(cardActs(cardOf(await openAccounts('.reply-account'), 'Reply account outbound'))).toEqual([
+            'Sign out',
+            'Remove',
+        ]);
     });
 });
