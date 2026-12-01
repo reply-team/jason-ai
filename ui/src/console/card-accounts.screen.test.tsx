@@ -938,6 +938,16 @@ describe('which Reply accounts the card shows', () => {
         expect(ruled('.jc-console .chat-accounts .card-acct .card-tbl td')).toBe('border-bottom-color: var(--line2);');
         // The Login and Team rows bring no line of the Accounts page's rows into the block. Breaks if they do.
         expect(ruled('.jc-console .chat-accounts .card-acct .setrow')).toMatch(/border-bottom: 0;/);
+        // A long name, login or address breaks anywhere rather than widen the card, and a mark's hint opens under the head,
+        // never wider than its block. Breaks if either can scroll a narrow chat sideways.
+        expect(ruled('.jc-console .chat-accounts .card-provider')).toMatch(/overflow-wrap: anywhere;/);
+        expect(ruled('.jc-console .chat-accounts .card-acct .acct-head')).toMatch(/position: relative;/);
+        expect(ruled('.jc-console .chat-accounts .card-acct .acct-head .acct-mark')).toMatch(/position: static;/);
+        expect(ruled('.jc-console .chat-accounts .card-acct .acct-head .acct-elsewhere')).toMatch(/position: static;/);
+        expect(ruled('.jc-console .chat-accounts .card-acct .acct-head .acct-mark-hint')).toMatch(/max-width: 100%;/);
+        expect(ruled('.jc-console .chat-accounts .card-acct .acct-head .acct-elsewhere-hint')).toMatch(
+            /max-width: 100%;/,
+        );
         // A mark's hint is shown only under the pointer and under the keyboard's focus, here as on the Accounts page. Breaks
         // if the card draws every hint as text beside its mark.
         const pageSheet = readFileSync('src/console/console.css', 'utf8').replace(/[/][*][^]*?[*][/]/g, '');

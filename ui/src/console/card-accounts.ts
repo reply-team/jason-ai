@@ -122,7 +122,8 @@ function senderRow(sender: DesktopReplySender): Html {
 }
 
 const note = (words: Html | string): Html => html`<div class="meta card-note">${words}</div>`;
-const warning = (words: Html | string): Html => html`<div class="ask-w">${words}</div>`;
+// `card-warn` is what the chat's sheet spaces: no rule there may restyle the harness's shared `ask-w`.
+const warning = (words: Html | string): Html => html`<div class="ask-w card-warn">${words}</div>`;
 
 /** What a section of an agent's sends adds: each channel it sends, and each of the agent's own routes that is unusual. */
 interface Routed {

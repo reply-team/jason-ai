@@ -467,7 +467,22 @@
     margin-top: 0;
 }
 .jc-console .chat-accounts .card-acct .acct-head {
+    position: relative;
     margin-bottom: 6px;
+}
+/* A name, a login or an address may be one long word: it breaks anywhere rather than widen a narrow chat. */
+.jc-console .chat-accounts .card-provider {
+    overflow-wrap: anywhere;
+}
+/* A mark's hint opens under the head, from its left edge, and is never wider than the block: the head, not the mark, is
+   what it is placed in, so a mark near the right edge never carries it past the chat's. */
+.jc-console .chat-accounts .card-acct .acct-head .acct-mark,
+.jc-console .chat-accounts .card-acct .acct-head .acct-elsewhere {
+    position: static;
+}
+.jc-console .chat-accounts .card-acct .acct-head .acct-mark-hint,
+.jc-console .chat-accounts .card-acct .acct-head .acct-elsewhere-hint {
+    max-width: 100%;
 }
 .jc-console .chat-accounts .card-acct .card-tbl td {
     border-bottom-color: var(--line2);
@@ -485,12 +500,8 @@
     flex: none;
     min-width: 48px;
 }
-/* The sign-in line reads as one sentence, its login and team set bold within it, as on the Accounts page. */
-.jc-console .chat-accounts .card-signin {
-    margin-top: 4px;
-}
 .jc-console .chat-accounts .card-note,
-.jc-console .chat-accounts .card-acct .ask-w {
+.jc-console .chat-accounts .card-acct .card-warn {
     margin-top: 4px;
 }
 .jc-console .chat-data .card-line,
