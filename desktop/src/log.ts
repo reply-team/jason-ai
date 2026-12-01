@@ -39,6 +39,7 @@ export const templates = {
     provider_key_stored: 'The key of provider {ProviderId} was stored',
     provider_key_removed: 'The key of provider {ProviderId} was removed',
     reply_connected: 'Reply sign-in by {Method} exited {Exit}; the Reply CLI cleared a team pin the sign-in cannot use: {ClearedPin}',
+    reply_sign_in_cancelled: 'A browser’s Reply sign-in was cancelled; the Reply CLI holds a sign-in once it ended: {SignedIn}',
     reply_placed_after_sign_in: 'After a sign-in, Jason’s Reply plugin: {Placed}; the global default: {Default}',
     reply_default_set: 'jason route set --global for a Reply account exited {Exit}',
     reply_default_made: 'Make default on a Reply account ended; done {Done}',

@@ -73,7 +73,7 @@ import { compareVersions, floorSentence, printedVersion, versionLimitMs } from '
 import { chatModes, codexAutoEdit, fullAccessNotYet, fullAccessOffered, fullAccessSentence, turnMode, type Bypass, type ChatMode } from './chat-modes.ts';
 import { dataLayout, layoutRefusal, type DataLayout, type DesktopPaths } from './paths.ts';
 import { settingsTemporary } from './settings-temporary.ts';
-import { isProgramName, type ProgramName, type Programs, type RunResult } from './programs.ts';
+import { isProgramName, type ProgramName, type Programs, type RunOptions, type RunResult } from './programs.ts';
 import { hosts, keyProvider, keyProviders } from './providers-model.ts';
 import { OwnServers, type UnreadKind } from './own-servers.ts';
 import {
@@ -769,6 +769,8 @@ export class Setup {
     #removed = new Map<string, number>();
     /** The offers a refusal opened, each for the one ask it answered: a forced delete. */
     #doors = new Set<string>();
+    /** The browser's sign-in running now, and its stop, which Cancel uses; null while none runs. */
+    #browserSignIn: { account: AccountRef; stop: AbortController } | null = null;
     /** The reader of the person's own MCP servers, which remembers each file's last answer (`own-servers.ts`). */
     #own: OwnServers;
     /** The kind each program's file was last logged as unread with; absent while it lists. */
@@ -835,7 +837,7 @@ export class Setup {
         return next;
     }
 
-    async #run(program: ProgramName, verb: string, args: readonly string[], options?: { stdin?: string; timeoutMs?: number; cwd?: string }): Promise<RunResult> {
+    async #run(program: ProgramName, verb: string, args: readonly string[], options?: RunOptions): Promise<RunResult> {
         const clock = this.#deps.clock ?? Date.now;
         const started = clock();
         const result = await this.#deps.programs.run(program, args, options);
@@ -1701,11 +1703,37 @@ export class Setup {
             // Refused before the sign-in, since the sign-in ends in the plugin's wiring and the skills' deploy.
             this.#writableLayout();
             const account = await this.#signingIn(named);
-            const result = await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit });
+            const stop = new AbortController();
+            this.#browserSignIn = { account, stop };
+            let result: RunResult;
+            try {
+                result = await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
+            } finally {
+                this.#browserSignIn = null;
+            }
             this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
-            if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
+            if (stop.signal.aborted) {
+                // Cancelled: the Reply CLI has ended by now, so what it stored before it ended is read as it stands. A sign-in
+                // it finished as the cancel came, ending 0 or stored before it was stopped, is a sign-in as any; none, and the
+                // account is as it was, nothing refused.
+                const signedIn = result.exit === 0 || (await this.#pinned(account))?.signedIn === true;
+                this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: signedIn });
+                if (!signedIn) return this.#changed();
+            } else if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
             await this.#signedIn(account);
         });
+    }
+
+    /**
+     * Cancel, while a browser's sign-in runs on the account named: the Reply CLI's `auth login` waiting on the browser is
+     * stopped, as at the sign-in's time limit, and the sign-in ends as `connectReply` says of a cancel. Refused where no
+     * browser's sign-in runs on that account. It is not an act of its own: it runs beside the sign-in it stops.
+     */
+    cancelSignIn(named: unknown): Promise<ReplyDone | ReplyRefusal> {
+        const running = this.#browserSignIn;
+        if (running === null || !isAccountRef(named) || !sameAccount(running.account, named)) return Promise.resolve(refusal(accountSentences.noSignInRunning));
+        running.stop.abort();
+        return Promise.resolve({ done: true });
     }
 
     /** The same with a Reply API key the person pasted, on the CLI's standard input and never in an argument. */

@@ -101,6 +101,8 @@ const setup = {
     keepChange: true,
     // Change team: the login's teams read, then one of them pinned on the profile and noted as the account's.
     changeTeam: true,
+    // Cancel: a browser's sign-in running on the account stopped.
+    cancelSignIn: true,
     onChanged: true,
 } as const satisfies Record<keyof JasonDesktop['setup'], true>;
 // What setup.status answers is the seam too: the desktop's main process fills each field.
@@ -301,6 +303,7 @@ describe('the desktop seam', () => {
             'setup.removeAccount',
             'setup.keepChange',
             'setup.changeTeam',
+            'setup.cancelSignIn',
             'setup.onChanged',
         ]);
         expect(Object.keys(status)).toEqual([

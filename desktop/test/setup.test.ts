@@ -924,6 +924,55 @@ test('a sign-in signs in the account its card names: its key on standard input, 
     }
 });
 
+test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is stopped, the sign-in ends with nothing refused and nothing signed in, the log says it was cancelled, and the next act runs; one the browser completed at that moment is read as it stands, a sign-in; and a cancel with no sign-in running on that account is refused', async (t) => {
+    const cancelling = async (finishes: boolean) => {
+        const folder = mkdtempSync(join(tmpdir(), 'jason-login-waits-'));
+        const pidFile = join(folder, 'login-pid');
+        // A sign-in a failing row leaves waiting is ended with the row, never left to its five minutes.
+        t.after(() => {
+            try {
+                process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL');
+            } catch {
+                // It ended, or never started.
+            }
+            rmSync(folder, { recursive: true, force: true });
+        });
+        const b = replyBench(t, { profiles: { web: {} }, seats: { 'bea@example.test': [5] }, browser: 'bea@example.test' }, {
+            STUB_REPLY_PLUGIN: 'absent',
+            STUB_REPLY_LOGIN_WAITS: pidFile,
+            ...(finishes ? { STUB_REPLY_LOGIN_ENDS: 'finishes' } : {}),
+        });
+        writeInstallationSettings(b, {});
+        const log = memoryLog();
+        const setup = new Setup({ ...setupDeps(b, log), confirm: () => Promise.resolve(true) });
+        await setup.status();
+        const web = { type: 'reply', name: 'web' } as const;
+        const signingIn = setup.connectReply(web).then(() => 'ended', (error: unknown) => (error instanceof Refused ? error.message : String(error)));
+        while (!existsSync(pidFile)) await new Promise((resolve) => setTimeout(resolve, 10));
+        // Nothing runs on another account, and nothing runs where nothing is: refused, the sign-in still going.
+        assert.deepEqual(await setup.cancelSignIn({ type: 'reply', name: 'default' }), no('No sign-in is running on this Reply account.'));
+        const started = Date.now();
+        assert.deepEqual(await setup.cancelSignIn(web), { done: true });
+        assert.equal(await signingIn, 'ended');
+        assert.ok(Date.now() - started < 10_000, 'ended at the cancel, not at the sign-in’s limit');
+        const pid = Number(readFileSync(pidFile, 'utf8'));
+        assert.throws(() => process.kill(pid, 0), 'the Reply CLI it started has ended');
+        assert.deepEqual(await setup.cancelSignIn(web), no('No sign-in is running on this Reply account.'));
+        const card = (await setup.status()).accounts?.accounts.find((each) => each.name === 'web');
+        return { b, log, setup, signedIn: card?.signedIn, cancelled: log.lines.filter((line) => line.name === 'reply_sign_in_cancelled').map((line) => line.fields), placed: log.lines.some((line) => line.name === 'reply_placed_after_sign_in') };
+    };
+    // Cancelled while it waits: nothing stored, nothing placed, and the next act on a Reply account is not refused as busy.
+    const waited = await cancelling(false);
+    assert.deepEqual([waited.signedIn, waited.cancelled, waited.placed, waited.b.world().credentials ?? {}], [false, [{ SignedIn: false }], false, {}]);
+    assert.deepEqual(await waited.setup.addAccount('Made-up Ops'), { done: true });
+    // Completed by the browser as the cancel came: the Reply CLI's answer is the sign-in's, which is placed and made the
+    // default as any. Its process ends on a signal it catches, which Windows does not send.
+    if (process.platform !== 'win32') {
+        const finished = await cancelling(true);
+        assert.deepEqual([finished.signedIn, finished.cancelled, finished.placed, finished.b.world().credentials], [true, [{ SignedIn: true }], true, { web: 'bea@example.test' }]);
+    }
+});
+
 test('a refused sign-in says the desktop’s sentence, then the Reply CLI’s reason: the detail, else the title, of the error it prints under --json', async (t) => {
     // Never its hint, which tells the person to sign in with no profile named, nor its other fields; an error that does not
     // read as that leaves the sentence alone.

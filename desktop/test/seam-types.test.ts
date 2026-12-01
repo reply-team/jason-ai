@@ -217,6 +217,8 @@ type AccountIsTheSeam = [
     Holds<Equal<Awaited<ReturnType<JasonDesktop['setup']['changeTeam']>>, DesktopLoginTeams | DesktopReplyDone | DesktopReplyRefusal>>,
     Holds<Equal<LoginTeam, DesktopLoginTeam>>,
     Holds<Equal<LoginTeams, DesktopLoginTeams>>,
+    Holds<Equal<Parameters<JasonDesktop['setup']['cancelSignIn']>, [account: DesktopAccountRef]>>,
+    Holds<Equal<Awaited<ReturnType<JasonDesktop['setup']['cancelSignIn']>>, DesktopReplyDone | DesktopReplyRefusal>>,
     Holds<Equal<Awaited<ReturnType<JasonDesktop['setup']['addAccount' | 'signOut' | 'removeAccount' | 'keepChange']>>, DesktopReplyDone | DesktopReplyRefusal>>,
     Holds<Equal<SignIn, DesktopReplySignIn>>,
     Holds<Equal<BoundTeam, DesktopBoundTeam>>,

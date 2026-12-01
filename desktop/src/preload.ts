@@ -106,6 +106,7 @@ const desktop = {
         keepChange: (account: unknown) => ipcRenderer.invoke('jason:setup.keepChange', account),
         changeTeam: (account: unknown, teamId?: string) =>
             teamId === undefined ? ipcRenderer.invoke('jason:setup.changeTeam', account) : ipcRenderer.invoke('jason:setup.changeTeam', account, teamId),
+        cancelSignIn: (account: unknown) => ipcRenderer.invoke('jason:setup.cancelSignIn', account),
         onChanged: (handler: Handler) => subscribe('jason:setup.changed', handler),
     },
 };

@@ -392,6 +392,7 @@ export const accountSentences = {
     teamMoved: 'This Reply account’s team changed since it was read, so nothing was changed: check again.',
     teamsUnreadAtChange: 'This Reply account’s teams could not be read, so nothing was changed: check again.',
     teamNotChanged: 'The team was not changed.',
+    noSignInRunning: 'No sign-in is running on this Reply account.',
     badName: `Name the Reply account in one line of up to ${profileLimit} characters that does not begin with a hyphen.`,
     nameTaken: 'The Reply CLI holds a Reply account of that name already; choose another name.',
     profilesUnreadAtAdd: 'The Reply accounts could not be read, so none was added.',

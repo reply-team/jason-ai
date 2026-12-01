@@ -262,6 +262,7 @@ const signsOut = (): boolean => mounted() && typeof earlier(here().desktop).setu
 const removesAccount = (): boolean => mounted() && typeof earlier(here().desktop).setup?.removeAccount === 'function';
 const keepsChange = (): boolean => mounted() && typeof earlier(here().desktop).setup?.keepChange === 'function';
 const changesTeam = (): boolean => mounted() && typeof earlier(here().desktop).setup?.changeTeam === 'function';
+const cancelsSignIn = (): boolean => mounted() && typeof earlier(here().desktop).setup?.cancelSignIn === 'function';
 
 /** Whether the Reply CLI is found, at the version the acts need and of a version that was read. */
 const usableCli = (reply: DesktopSetup['reply']): boolean =>
@@ -489,8 +490,13 @@ const signedOut = signal<readonly string[]>([]);
  * act may have signed it in before it was refused.
  */
 const cardRefused = signal<{ place: Place; account: string; said: string; read: number; signIn?: string } | null>(null);
-/** The card a sign-in or a key runs on, until the read after it is shown; null when none runs. */
-const signingIn = signal<Place | null>(null);
+/**
+ * The card a sign-in or a key runs on, until the read after it is shown, and whether it is a browser's, which waits on the
+ * browser and may be cancelled; null when none runs.
+ */
+const signingIn = signal<{ place: Place; browser: boolean } | null>(null);
+/** The card whose sign-in Cancel was asked for, until that sign-in ends; null when none. */
+const cancelAsked = signal<Place | null>(null);
 /** Moves on at each ask and each close, so an answer that comes after its dialog was closed or replaced is dropped. */
 let asked = 0;
 /** Where an ask was made: the card and the account it drew then; null once that card went. */
@@ -572,6 +578,7 @@ export function resetDialogs(): void {
     copying.value = false;
     cardRefused.value = null;
     signingIn.value = null;
+    cancelAsked.value = null;
     addingAccount.value = { asking: false, refused: null };
     waitingAsks.value = new Map();
 }
@@ -1268,7 +1275,7 @@ define('connect.check', () => void reload());
 async function doing(
     what: string,
     run: () => Promise<void>,
-    card: { place: Place; view: AccountView } | null = null,
+    card: { place: Place; view: AccountView; browser?: boolean } | null = null,
 ): Promise<void> {
     if (setupBusy.value !== null) return;
     setupBusy.value = what;
@@ -1276,7 +1283,7 @@ async function doing(
     readSaid = false;
     cardRefused.value = null;
     if (card !== null) {
-        signingIn.value = card.place;
+        signingIn.value = { place: card.place, browser: card.browser === true };
         if (actDialog.peek()?.place === card.place) closeDialog();
     }
     try {
@@ -1296,7 +1303,10 @@ async function doing(
         }
         await reload();
     } finally {
-        if (card !== null && signingIn.peek() === card.place) signingIn.value = null;
+        if (card !== null && signingIn.peek()?.place === card.place) {
+            signingIn.value = null;
+            cancelAsked.value = null;
+        }
     }
 }
 
@@ -1327,7 +1337,21 @@ defineReal('connect.reply', ([place]) => {
         void doing('Signing in to Reply…', () => here().desktop.setup.connectReply(...named(view)), {
             place: place as Place,
             view,
+            browser: true,
         });
+});
+
+// Cancel: the browser's sign-in running on the card stopped by the desktop; the sign-in then ends as it says, and the card
+// is read again.
+defineReal('connect.cancelSignIn', ([place]) => {
+    const view = typeof place === 'string' ? accountAt(place) : null;
+    const running = signingIn.peek();
+    if (typeof place !== 'string' || view?.ref == null || running?.place !== place || !running.browser) return;
+    if (!cancelsSignIn() || cancelAsked.peek() === place) return;
+    cancelAsked.value = place;
+    void here()
+        .desktop.setup.cancelSignIn(view.ref)
+        .catch(() => undefined);
 });
 
 /** Where a card's typed key is kept until the desktop takes it: one per card. */
@@ -1891,7 +1915,7 @@ const statusWords: Record<AccountStatus, readonly [string, Tone]> = {
  * desktop of an earlier version binds no team: its one account is ready once signed in.
  */
 function statusOf(view: AccountView, place: Place): AccountStatus {
-    if (signingIn.value === place) return 'signing';
+    if (signingIn.value?.place === place) return 'signing';
     if (view.authUnread) return 'unread';
     if (!view.signedIn) return 'out';
     if (view.change !== null && keepsChange()) return view.change === 'unknown' ? 'unread' : 'answer';
@@ -2051,7 +2075,19 @@ function accountActs(
     real: Html | null,
     status: AccountStatus,
 ): Html[] {
-    const signIn = signInButton(view, place, real);
+    // While a browser's sign-in runs on the card, Cancel takes Sign in with Reply's place, the one act left on.
+    const running = signingIn.value;
+    const cancelling = running?.place === place && running.browser && cancelsSignIn();
+    const signIn = cancelling
+        ? html`<button
+              class="btn p"
+              type="button"
+              ${cancelAsked.value === place ? html`disabled` : null}
+              ${act('connect.cancelSignIn', place)}
+          >
+              Cancel
+          </button>`
+        : signInButton(view, place, real);
     const acts = signIn === null ? [] : [signIn];
     if (view.ref === null) return acts;
     if (view.signedIn && signsOut() && (view.change === null || !keepsChange()))

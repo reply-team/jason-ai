@@ -164,6 +164,7 @@ test('the preload exposes window.jasonDesktop with exactly the seam, and nothing
             removeAccount: 'function',
             keepChange: 'function',
             changeTeam: 'function',
+            cancelSignIn: 'function',
             onChanged: 'function',
         },
     });
@@ -237,6 +238,7 @@ test('each member of the seam calls the channel ipc.ts checks, with its own argu
         ['setup.removeAccount', [outbound]],
         ['setup.keepChange', [outbound]],
         ['setup.changeTeam', [outbound, '9']],
+        ['setup.cancelSignIn', [outbound]],
     ];
     for (const [member, args] of calls) {
         const [group, name] = member.split('.') as [string, string];

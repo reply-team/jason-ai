@@ -799,6 +799,7 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
             changeTeam: acting('setup.changeTeam', (_account, teamId) =>
                 teamId === undefined ? { teams: [] } : done(),
             ),
+            cancelSignIn: acting('setup.cancelSignIn', done),
             onChanged(handler) {
                 changeHandlers.add(handler);
                 return () => changeHandlers.delete(handler);

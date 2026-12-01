@@ -231,6 +231,8 @@ function registerSetup(seam: IpcRegistrar, setup: Setup, origin: () => string | 
         ['setup.keepChange', (account) => setup.keepChange(account)],
         // Change team: the login's teams read, or one of them pinned on the profile and noted as the account's.
         ['setup.changeTeam', (account, teamId) => setup.changeTeam(account, teamId)],
+        // Cancel: a browser's sign-in running on the account stopped.
+        ['setup.cancelSignIn', (account) => setup.cancelSignIn(account)],
     ];
     for (const [member, handler] of members) handle(seam, member, origin, handler, refused);
     setup.onChanged(changed);

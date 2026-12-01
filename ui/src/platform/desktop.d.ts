@@ -1290,6 +1290,13 @@ export interface JasonDesktop {
             account: DesktopAccountRef,
             teamId?: string,
         ): Promise<DesktopLoginTeams | DesktopReplyDone | DesktopReplyRefusal>;
+        /**
+         * Cancel, while a browser's sign-in (`connectReply`) runs on the account: the Reply CLI's `auth login` waiting on the
+         * browser is stopped, and that sign-in ends with no refusal and nothing signed in, but where the browser finished it
+         * as the cancel came, which is then a sign-in as any. Refused where no browser's sign-in runs on that account.
+         * Absent from a desktop of an earlier version.
+         */
+        cancelSignIn(account: DesktopAccountRef): Promise<DesktopReplyDone | DesktopReplyRefusal>;
         /** Calls `handler` whenever what `status()` answers may have changed; the function it returns stops that. */
         onChanged(handler: () => void): () => void;
     };

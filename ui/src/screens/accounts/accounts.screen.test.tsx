@@ -540,12 +540,44 @@ describe('Reply accounts, one card per profile', () => {
             expect([statusOf(card(account.name)), mainActs(account.name)], account.name).toEqual([status, main]);
         // "Signed in" alone is never a card's status, nor said beside one.
         expect(words(page)).not.toMatch(/Signed in(?! as)/);
-        // While a sign-in on a card runs, that card alone says so; the read after it says what the sign-in made.
+        // While a browser's sign-in on a card runs, that card alone says so, and offers Cancel, the one act on any card;
+        // Cancel asks the desktop to stop it, and the card is as it was, every act on again. Breaks if a sign-in whose page
+        // never loads holds every card with no way out.
         let finish: () => void = () => undefined;
         desktop.setup.connectReply = () => new Promise<void>((resolve) => (finish = resolve));
+        const cancelled: unknown[] = [];
+        desktop.setup.cancelSignIn = (account) => {
+            cancelled.push(account);
+            finish();
+            return Promise.resolve({ done: true });
+        };
+        const on = () =>
+            Array.from(page.querySelectorAll<HTMLButtonElement>('.reply-account button'))
+                .filter((button) => !button.disabled)
+                .map(words);
+        const before = on();
         fireEvent.click(within(card('out')).getByRole('button', { name: 'Sign in with Reply' }));
         await waitFor(() => expect(statusOf(card('out'))).toBe('Signing in…'));
         expect(statusOf(card('routed'))).toBe('Not signed in');
+        expect(on()).toEqual(['Cancel']);
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Not signed in'));
+        expect(cancelled).toEqual([{ type: 'reply', name: 'out' }]);
+        await waitFor(() => expect(on()).toEqual(before));
+        // A key's sign-in offers no Cancel: it waits on no browser.
+        desktop.setup.connectReplyWithKey = () => new Promise<void>((resolve) => (finish = resolve));
+        fireEvent.input(within(card('out')).getByPlaceholderText('Or paste a Reply API key'), {
+            target: { value: 'made-up-key' },
+        });
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Use key' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Signing in…'));
+        expect(on()).toEqual([]);
+        finish();
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Not signed in'));
+        // The read after a sign-in says what it made.
+        desktop.setup.connectReply = () => new Promise<void>((resolve) => (finish = resolve));
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Sign in with Reply' }));
+        await waitFor(() => expect(statusOf(card('out'))).toBe('Signing in…'));
         desktop.status = withReplyAccounts(
             setupFound,
             accounts.map((each) => (each.name === 'out' ? { ...each, ...adaIn3 } : each)),

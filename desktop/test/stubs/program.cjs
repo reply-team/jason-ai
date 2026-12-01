@@ -343,6 +343,21 @@ if (process.env.STUB_HANG === name) {
         const key = typeof credential === 'object' && credential !== null && credential.key !== undefined;
         answer({ print: credential === undefined ? { logged_out: false } : key ? { logged_out: true } : { logged_out: true, revoked: true } });
     }
+} else if (name === 'reply' && said === 'auth login --json' && process.env.STUB_REPLY_LOGIN_WAITS) {
+    // A browser's sign-in whose page never loads: it waits, as reply-cli waits on its loopback for the browser, its id
+    // written to the file STUB_REPLY_LOGIN_WAITS names, until a signal ends it, storing nothing. With
+    // STUB_REPLY_LOGIN_ENDS=finishes the signal finds it finishing, as one the browser completed at that moment: it stores
+    // the browser's sign-in, prints its answer and ends 0.
+    writeFileSync(process.env.STUB_REPLY_LOGIN_WAITS, String(process.pid));
+    if (process.env.STUB_REPLY_LOGIN_ENDS === 'finishes') {
+        process.on('SIGTERM', () => {
+            world.credentials = { ...(world.credentials ?? {}), [inUse()]: world.browser };
+            keepWorld();
+            process.stdout.write(JSON.stringify({ logged_in: true, method: 'oauth', profile: inUse() }) + String.fromCharCode(10));
+            process.exit(0);
+        });
+    }
+    setInterval(() => undefined, 60000);
 } else if (name === 'reply' && said === 'auth login --json' && process.env.STUB_REPLY_LOGIN) {
     // A browser's sign-in that ended as STUB_REPLY_LOGIN names it, the way it was printed: {"exit", "stderr"?}.
     answer(JSON.parse(process.env.STUB_REPLY_LOGIN));
