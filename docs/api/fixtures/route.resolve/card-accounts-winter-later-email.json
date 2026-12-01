@@ -1,0 +1,33 @@
+{
+  "operation": "route.resolve",
+  "case": "card-accounts-winter-later-email",
+  "request": {
+    "campaign_id": "cmp_3",
+    "operation": "message.send",
+    "channel": "email"
+  },
+  "status": 200,
+  "response": {
+    "operation": "message.send",
+    "campaign_id": "cmp_3",
+    "plugin_id": "records-tool",
+    "plugin_version": "1.0.0",
+    "digest": "sha256:recorded-2",
+    "plugin_status": "valid",
+    "scope": "global_default",
+    "binding": null,
+    "binding_identity": null,
+    "routing_snapshot_id": "rts_3",
+    "plugin_snapshot_id": "snp_3",
+    "operation_version": 1,
+    "usable": false,
+    "problems": [
+      {
+        "field": "Routes:Default",
+        "code": "plugin_operation_unsupported",
+        "message": "Plugin 'records-tool' does not perform 'message.send', and work is never handed to a plugin the route did not name."
+      }
+    ],
+    "channel": "email"
+  }
+}

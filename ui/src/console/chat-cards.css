@@ -453,8 +453,57 @@
     text-decoration: underline;
 }
 
-/* The accounts card: Reply's part under its own label above the runtime's facts, its accounts as a table of what Reply
-   wrote, the runtime's facts as label and value. */
+/* The accounts card: Reply's part first, one block for each Reply account, its own box set apart from the next by a gap,
+   headed as the Accounts page heads its card; inside it, its mailboxes and LinkedIn accounts as rows of what Reply wrote,
+   divided by a lighter line than the box's edge. Under the blocks, the runtime's facts as label and value, where one is
+   wrong. */
+.jc-console .chat-accounts .card-acct {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.jc-console .chat-accounts .card-provider > .card-acct:first-child {
+    margin-top: 0;
+}
+.jc-console .chat-accounts .card-acct .acct-head {
+    position: relative;
+    margin-bottom: 6px;
+}
+/* A name, a login or an address may be one long word: it breaks anywhere rather than widen a narrow chat. */
+.jc-console .chat-accounts .card-provider {
+    overflow-wrap: anywhere;
+}
+/* A mark's hint opens under the head, from its left edge, and is never wider than the block: the head, not the mark, is
+   what it is placed in, so a mark near the right edge never carries it past the chat's. */
+.jc-console .chat-accounts .card-acct .acct-head .acct-mark,
+.jc-console .chat-accounts .card-acct .acct-head .acct-elsewhere {
+    position: static;
+}
+.jc-console .chat-accounts .card-acct .acct-head .acct-mark-hint,
+.jc-console .chat-accounts .card-acct .acct-head .acct-elsewhere-hint {
+    max-width: 100%;
+}
+.jc-console .chat-accounts .card-acct .card-tbl td {
+    border-bottom-color: var(--line2);
+}
+/* Its sign-in as the Accounts page's Login and Team rows, each a short labelled row, with no line under it. */
+.jc-console .chat-accounts .card-acct .setrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 2px 0;
+    border-bottom: 0;
+}
+.jc-console .chat-accounts .card-acct .acct-label {
+    flex: none;
+    min-width: 48px;
+}
+.jc-console .chat-accounts .card-note,
+.jc-console .chat-accounts .card-acct .card-warn {
+    margin-top: 4px;
+}
 .jc-console .chat-data .card-line,
 .jc-console .chat-data .card-fact {
     display: flex;
@@ -490,7 +539,7 @@
     margin-bottom: 6px;
 }
 .jc-console .chat-data .card-tbl .acct-name {
-    font-weight: 600;
+    font-weight: 500;
     color: var(--ink);
 }
 .jc-console .chat-data .card-tbl .acct-sub {

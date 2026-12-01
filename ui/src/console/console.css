@@ -325,7 +325,8 @@
 /* An account's head: "Reply account" and the profile's name, its marks, and its one status at the right, in the same
    place on every card, on one line that wraps; on the one card outside the Accounts page it stands under the CLI's
    lines. Every name on the card is in the page's own font. */
-.jc-console .reply-card .acct-head {
+.jc-console .reply-card .acct-head,
+.jc-console .chat-accounts .acct-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -335,10 +336,12 @@
 .jc-console .reply-card .bd > .acct-head {
     padding: 10px 0 2px;
 }
-.jc-console .reply-card .acct-head .acct-title {
+.jc-console .reply-card .acct-head .acct-title,
+.jc-console .chat-accounts .acct-head .acct-title {
     font-weight: 650;
 }
-.jc-console .reply-card .acct-head .acct-status {
+.jc-console .reply-card .acct-head .acct-status,
+.jc-console .chat-accounts .acct-head .acct-status {
     margin-left: auto;
 }
 /* A signed-in card's Login and Team, each a short labelled row. */
@@ -355,20 +358,24 @@
     font-weight: 600;
 }
 /* The mark of a profile that points at another Reply than production: a small icon whose hint gives the address. */
-.jc-console .reply-card .acct-head .acct-elsewhere {
+.jc-console .reply-card .acct-head .acct-elsewhere,
+.jc-console .chat-accounts .acct-head .acct-elsewhere {
     position: relative;
     display: inline-flex;
     color: #e3a03a;
     border-radius: 50%;
 }
 /* The marks of the global routes that name the account, each with a hint that says it in a sentence. */
-.jc-console .reply-card .acct-head .acct-mark {
+.jc-console .reply-card .acct-head .acct-mark,
+.jc-console .chat-accounts .acct-head .acct-mark {
     position: relative;
 }
 /* Each hint, words of the page under its mark, shown alike under the pointer and under the keyboard's focus. It wraps
    within its width, which a mark that is a pill would not let it do. */
 .jc-console .reply-card .acct-head .acct-elsewhere-hint,
-.jc-console .reply-card .acct-head .acct-mark-hint {
+.jc-console .chat-accounts .acct-head .acct-elsewhere-hint,
+.jc-console .reply-card .acct-head .acct-mark-hint,
+.jc-console .chat-accounts .acct-head .acct-mark-hint {
     display: none;
     position: absolute;
     top: calc(100% + 6px);
@@ -389,8 +396,12 @@
 }
 .jc-console .reply-card .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
 .jc-console .reply-card .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint,
+.jc-console .chat-accounts .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
+.jc-console .chat-accounts .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint,
 .jc-console .reply-card .acct-head .acct-mark:hover .acct-mark-hint,
-.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint {
+.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint,
+.jc-console .chat-accounts .acct-head .acct-mark:hover .acct-mark-hint,
+.jc-console .chat-accounts .acct-head .acct-mark:focus-visible .acct-mark-hint {
     display: block;
 }
 .jc-console .grow {

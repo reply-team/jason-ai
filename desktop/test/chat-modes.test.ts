@@ -768,16 +768,14 @@ test('an empty $\'\' or $"" inside a word, a $\'\\xNN\' string, a line continuat
     assert.equal(judge('Bash', { command: 'echo {a,b}' }, scope).verdict, 'ask');
 });
 
-test('reply runs with no card only in its exact forms; one more word, option or value is a card', () => {
+test('reply runs in no form outside Full access: the read forms an earlier version ran with no card are refused as every other, and the host allows no reply command', () => {
     const scope = homeScope('linux', '/home/someone');
-    for (const command of ['reply auth status', 'reply auth status --json', 'reply account list', 'reply account list --json', 'reply account list --channel email --json', 'reply account list --json --channel linkedin', 'reply account list --channel linkedin']) {
-        assert.deepEqual(judge('Bash', { command }, scope), { verdict: 'allow' }, command);
-        assert.ok(claudeAllowedTools.includes(`Bash(${command})`), `the host allows ${command} as written`);
+    for (const command of ['reply auth status', 'reply auth status --json', 'reply account list', 'reply account list --json', 'reply account list --channel email --json', 'reply account list --json --channel linkedin', 'reply account list --channel linkedin', 'reply auth status --anything x', 'reply account list --channel whatsapp']) {
+        assert.equal(judge('Bash', { command }, scope).verdict, 'deny', command);
+        assert.ok(!claudeAllowedTools.includes(`Bash(${command})`), `the host does not allow ${command}`);
+        assert.deepEqual(fullAccessJudgement('Bash', { command }, scope), { outcome: 'runs' }, `Full access runs ${command}, as before`);
     }
-    for (const command of ['reply auth status --anything x', 'reply account list --channel whatsapp', 'reply account list --json --json', 'reply auth status --channel email', 'reply account list --base-url http://x']) {
-        assert.equal(judge('Bash', { command }, scope).verdict, 'ask', command);
-    }
-    assert.ok(!claudeAllowedTools.some((rule) => rule.startsWith('Bash(reply') && rule.includes(':*')), 'no reply rule takes what follows unread');
+    assert.ok(!claudeAllowedTools.some((rule) => rule.startsWith('Bash(reply')), 'no host rule names reply');
 });
 
 test('a word with more brace expansions than the second look reads is refused, never judged on the first ones alone', () => {
