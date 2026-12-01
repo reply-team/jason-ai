@@ -23,7 +23,7 @@ export type Pending = JasonConnectPending
 /** The provider's program, by the name it is installed under. */
 export const PROGRAM = 'reply'
 
-/** setup-model.ts:405: the oldest Reply CLI the Reply card's acts use. A guard holds the two equal. */
+/** setup-model.ts, `replyMinimumVersion`: the oldest Reply CLI the Reply card's acts use. A guard holds the two equal. */
 export const replyMinimumVersion = '0.25.0'
 /** setup.ts:305: how long a browser sign-in may take. */
 export const signInLimitMs = 5 * 60_000
@@ -43,7 +43,7 @@ export const pendingKept = 20
 /** The ones a row draws; the rest are counted in one line. */
 export const pendingShown = 10
 
-/** setup-model.ts:410: read one at a time, in the order the strip shows them. */
+/** setup-model.ts, `replyChannels`: read one at a time, in the order the strip shows them. */
 export const channels: readonly Channel[] = ['email', 'linkedin']
 
 /** Runs an argv by no shell, with a limit; rejects when it cannot start or outlasts the limit. */
@@ -73,7 +73,7 @@ async function ran(tools: Tools, launch: Extract<Launch, { kind: 'found' }>, arg
 
 // --- Reading the program -------------------------------------------------------------------------------------------
 
-/** setup-model.ts:386-399. */
+/** setup-model.ts, `versionIn`. */
 export function versionIn(text: string): string | null {
   return /\d+\.\d+\.\d+/.exec(text)?.[0] ?? null
 }
@@ -91,7 +91,7 @@ export function versionAtLeast(found: string, wanted: string): boolean {
 /** Text the program wrote, without its control characters: a line break or an escape is never drawn as it came. */
 export const plainText = (value: string): string => value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/ {2,}/g, ' ').trim()
 
-/** setup-model.ts:453-469: `reply auth status --json`. */
+/** setup-model.ts, `parseReplyAuth`: `reply auth status --json`. */
 export function parseAuth(stdout: string): { signedIn: boolean; user: string | null } {
   try {
     const raw = JSON.parse(stdout) as { authenticated?: unknown; user?: { username?: unknown } }
@@ -103,7 +103,7 @@ export function parseAuth(stdout: string): { signedIn: boolean; user: string | n
 }
 
 /**
- * setup-model.ts:470-484 (`readReplyAuth`): the sign-in, or null where `auth status` printed no answer: it prints its
+ * setup-model.ts, `readReplyAuth`: the sign-in, or null where `auth status` printed no answer: it prints its
  * object and ends 0 for a sign-in and 1 for none, and every failure (a store it cannot read, a time limit) ends with no
  * object on stdout.
  */
@@ -153,11 +153,11 @@ export function currentProfileOf(result: Ran): string | null {
   return Array.isArray(raw?.['available']) ? text(raw['current']) : null
 }
 
-/** setup-model.ts:487: the CLI's code for a channel the account's plan or role does not include. */
+/** setup-model.ts, `channelAbsentCode`: the CLI's code for a channel the account's plan or role does not include. */
 const channelAbsentCode = 'access.feature_unavailable'
 
 /**
- * setup-model.ts:494-511: one channel's `account list`, read only to learn whether the channel is there. The accounts
+ * setup-model.ts, `readReplyChannel`: one channel's `account list`, read only to learn whether the channel is there. The accounts
  * themselves are the Start card's, read by Jason for the campaign; the strip draws none of them.
  */
 export function channelRead(result: Ran): 'listed' | 'absent' | 'unread' {
@@ -376,7 +376,7 @@ export const notFoundSentence = 'The Reply CLI was not found.'
 /** A program started by its name that could not be run, or did not answer its version in time. */
 export const unrunSentence = 'The Reply CLI could not be run: it is not installed, or it did not answer in time.'
 
-/** setup-model.ts:382: how the program is installed. */
+/** setup-model.ts, `programInstalls`: how the program is installed. */
 export const installCommand = 'npm install -g reply-cli'
 
 /** reply-accounts.ts:62-71: one plain line of one to a hundred characters, trimmed. */
