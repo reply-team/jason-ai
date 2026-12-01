@@ -18,7 +18,8 @@ record(naming ? `${name}-naming` : sandboxCheck ? 'codex-sandbox' : name, args, 
 
 // The profile a run acts as, `--profile`, a global option of the Reply CLI. reply-cli 0.23.2 takes it anywhere
 // (src/index.ts); the desktop puts it first and names nothing else of the account, and the stand-in reads it only there,
-// so a run that names it anywhere else, or names a team, is a form it does not answer.
+// so a run that names it anywhere else is a form it does not answer, and so is one that names a team, but `auth whoami
+// --team-id <id> --json`, which asks who a sign-in is in that team without pinning it.
 let replyProfile = null;
 let rest = args;
 if (name === 'reply' && rest[0] === '--profile' && rest[1] !== undefined) {
@@ -78,6 +79,24 @@ const refusedAccess = (reply_code) => answer({ code: 'access.denied', error: { s
 const declared = (profile) => profile === 'default' || listedProfiles.available.includes(profile);
 const inUse = () => replyProfile ?? listedProfiles.current;
 const usageProfile = (profile) => answer({ code: 'usage.profile', error: { hint: `Create it with \`profile add ${profile}\`.` } });
+
+// reply-cli 0.25.0's check at a sign-in, after the new sign-in is stored (src/auth/team-pin.ts, src/commands/auth.ts): the
+// profile's own pin, where it names a team the new sign-in's login is not in, is cleared, one warning line on stderr (⚠)
+// says so, and --json carries `cleared_team_id`; a pin it is in is kept with nothing said, and so is one whose teams could
+// not be read (STUB_REPLY_TEAM_LIST), with a warning line saying it was not checked. Answers what --json adds.
+function clearedPin(seats) {
+    const own = world === null ? undefined : (world.profiles ?? {})[inUse()];
+    if (own?.team_id === undefined || seats.includes(own.team_id)) return {};
+    if (process.env.STUB_REPLY_TEAM_LIST) {
+        process.stderr.write(`⚠ Could not check team ${own.team_id}, pinned on profile '${inUse()}', against this sign-in's teams (HTTP 503), so the pin is kept.\n`);
+        return {};
+    }
+    const { team_id: cleared, ...rest } = own;
+    world.profiles = { ...world.profiles, [inUse()]: rest };
+    keepWorld();
+    process.stderr.write(`⚠ Cleared team ${cleared} from profile '${inUse()}': this sign-in is not in that team.\n`);
+    return { cleared_team_id: cleared };
+}
 
 // A write of the Reply CLI's configuration (`team use`, `profile add`, `profile delete`), which reply-cli makes as a read
 // of the whole file and a write of it whole: where STUB_REPLY_CONFIG_WRITES names a file, its start and its end are
@@ -188,7 +207,7 @@ if (process.env.STUB_HANG === name) {
     // A Reply CLI that does not say its version, as STUB_REPLY_VERSION_ENDS names the ending.
     answer(JSON.parse(process.env.STUB_REPLY_VERSION_ENDS));
 } else if (said === '--version') {
-    process.stdout.write(name === 'reply' ? `reply-cli ${process.env.STUB_REPLY_VERSION || '0.24.0'}\n` :'10.9.2\n');
+    process.stdout.write(name === 'reply' ? `reply-cli ${process.env.STUB_REPLY_VERSION || '0.25.0'}\n` :'10.9.2\n');
 } else if (name === 'reply' && said === 'profile list --json') {
     // `profile list` ignores --profile (src/commands/profile.ts): exactly {"current", "available"}, `default` first; a
     // configuration it cannot read ends as STUB_REPLY_PROFILE_LIST names it, as `config.read` or `config.corrupt`, exit 1.
@@ -285,6 +304,18 @@ if (process.env.STUB_HANG === name) {
     else if (team === null) refusedAccess('TEAM_REQUIRED');
     else if (keyTeamOf(inUse()) === undefined && !seats.includes(team)) refusedAccess('TEAM_NOT_ACCESSIBLE');
     else answer({ print: { userId: userIdOf(login, team), username: nameOf(login), teamId: team, ...carried } });
+} else if (name === 'reply' && rest.length === 5 && rest[0] === 'auth' && rest[1] === 'whoami' && rest[2] === '--team-id' && /^\d+$/.test(rest[3]) && rest[4] === '--json') {
+    // Who the sign-in is in the team `--team-id` names, which reply-cli sends as that one request's team and never pins
+    // (src/index.ts, src/teams.ts): refused as Reply refuses a team the login is not in; a key is answered in its own team
+    // whatever is asked. STUB_REPLY_WHOAMI ends it as it ends every whoami.
+    const login = world !== null ? loginOf(inUse()) : undefined;
+    const team = world !== null ? (keyTeamOf(inUse()) ?? Number(rest[3])) : Number(rest[3]);
+    const seats = login ? ((world.seats ?? {})[login] ?? [3]) : [];
+    const carried = world?.whoami === undefined ? {} : { teamName: (world.teams ?? {})[String(team)] || null, orgId: null, orgName: null, ...(world.whoami[String(team)] ?? {}) };
+    if (process.env.STUB_REPLY_WHOAMI) answer(JSON.parse(process.env.STUB_REPLY_WHOAMI));
+    else if (!login) answer({ code: 'auth.required', exit: 2 });
+    else if (keyTeamOf(inUse()) === undefined && !seats.includes(team)) refusedAccess('TEAM_NOT_ACCESSIBLE');
+    else answer({ print: { userId: userIdOf(login, team), username: nameOf(login), teamId: team, ...carried } });
 } else if (name === 'reply' && said === 'team list --json' && process.env.STUB_REPLY_TEAM_LIST) {
     // A read of the teams that ended as STUB_REPLY_TEAM_LIST names it, as reply-cli prints `teams.unavailable` and the like.
     answer(JSON.parse(process.env.STUB_REPLY_TEAM_LIST));
@@ -312,23 +343,52 @@ if (process.env.STUB_HANG === name) {
         const key = typeof credential === 'object' && credential !== null && credential.key !== undefined;
         answer({ print: credential === undefined ? { logged_out: false } : key ? { logged_out: true } : { logged_out: true, revoked: true } });
     }
+} else if (name === 'reply' && said === 'auth login --json' && process.env.STUB_REPLY_LOGIN_WAITS) {
+    // A browser's sign-in whose page never loads: it waits, as reply-cli waits on its loopback for the browser, its id
+    // written to the file STUB_REPLY_LOGIN_WAITS names, until a signal ends it, storing nothing. STUB_REPLY_LOGIN_ENDS
+    // names another ending, each a sign-in the browser completed as the stop came:
+    // - finishes: the signal finds it finishing: it stores the browser's sign-in, prints its answer and ends 0;
+    // - stored: it has stored the sign-in already, as reply-cli 0.25.0 stores it before it reads the teams for its pin check
+    //   and who signed in, and the signal kills it in those reads: it ends by the signal, printing nothing;
+    // - late: the signal finds it finishing, and it ends only after a while, then stores, prints and ends 0.
+    const ending = process.env.STUB_REPLY_LOGIN_ENDS;
+    const stored = () => {
+        world.credentials = { ...(world.credentials ?? {}), [inUse()]: world.browser };
+        keepWorld();
+    };
+    const finish = () => {
+        stored();
+        process.stdout.write(JSON.stringify({ logged_in: true, method: 'oauth', profile: inUse() }) + String.fromCharCode(10));
+        process.exit(0);
+    };
+    if (ending === 'stored') stored();
+    writeFileSync(process.env.STUB_REPLY_LOGIN_WAITS, String(process.pid));
+    if (ending === 'finishes') process.on('SIGTERM', finish);
+    if (ending === 'late') process.on('SIGTERM', () => setTimeout(finish, 500));
+    setInterval(() => undefined, 60000);
 } else if (name === 'reply' && said === 'auth login --json' && process.env.STUB_REPLY_LOGIN) {
     // A browser's sign-in that ended as STUB_REPLY_LOGIN names it, the way it was printed: {"exit", "stderr"?}.
     answer(JSON.parse(process.env.STUB_REPLY_LOGIN));
 } else if (name === 'reply' && said === 'auth login --json') {
     // The browser's sign-in is kept under the profile the run names, replacing what it held; the current profile stays.
-    // Reply names it in the profile's pinned team, else where it has one team alone; otherwise it is kept with no user.
+    // reply-cli 0.25.0 then clears the profile's pin where the new sign-in is not in that team (`clearedPin`), and Reply
+    // names it in the pin left, else where it has one team alone; otherwise it is kept with no user.
     const login = world?.browser || 'browser@example.test';
     const seats = world !== null ? ((world.seats ?? {})[login] ?? [3]) : [3];
+    if (world !== null) {
+        world.credentials = { ...(world.credentials ?? {}), [inUse()]: { login, unnamed: true } };
+        keepWorld();
+    }
+    const cleared = clearedPin(seats);
     const pinned = world !== null ? ((world.profiles ?? {})[inUse()] ?? {}).team_id : undefined;
     const named = pinned === undefined ? seats.length === 1 : seats.includes(pinned);
-    if (world !== null) {
-        world.credentials = { ...(world.credentials ?? {}), [inUse()]: named ? login : { login, unnamed: true } };
+    if (world !== null && named) {
+        world.credentials = { ...(world.credentials ?? {}), [inUse()]: login };
         keepWorld();
     }
     const user = named ? { user: { id: world !== null ? userIdOf(login, pinned ?? seats[0]) : 7, username: login, team_id: pinned ?? seats[0] } } : {};
     if (!named) process.stderr.write('Signed in, but could not fetch your identity: Reply refused access.\n');
-    answer({ print: { logged_in: true, method: 'oauth', profile: inUse(), ...user } });
+    answer({ print: { logged_in: true, method: 'oauth', profile: inUse(), ...user, ...cleared } });
 } else if (name === 'reply' && said === 'auth login --with-token --json') {
     // A key on standard input, checked as Reply's whoami would and kept under the profile only when it answers. A key Reply
     // refuses is its 401, printed under --json as reply-cli prints an API error (src/utils/errors.ts, src/utils/client.ts).
@@ -343,7 +403,8 @@ if (process.env.STUB_HANG === name) {
         const { login, team } = world.keys[key];
         world.credentials = { ...(world.credentials ?? {}), [inUse()]: { login, key: team } };
         keepWorld();
-        answer({ print: { logged_in: true, method: 'api_key', profile: inUse(), user: { id: userIdOf(login, team), username: login, team_id: team } } });
+        const cleared = clearedPin((world.seats ?? {})[login] ?? [3]);
+        answer({ print: { logged_in: true, method: 'api_key', profile: inUse(), user: { id: userIdOf(login, team), username: login, team_id: team }, ...cleared } });
     }
 } else if (name === 'reply' && world !== null && (said === 'team list --json' || (rest[0] === 'team' && rest[1] === 'use' && rest[3] === '--json' && rest.length === 4))) {
     // The teams a login can act in, as reply-cli 0.23.2 prints them (src/commands/team.ts): `team list` the profile's pinned

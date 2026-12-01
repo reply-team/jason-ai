@@ -5,6 +5,8 @@ import type {
     DesktopBoundTeam,
     DesktopDefaultFor,
     DesktopHost,
+    DesktopLoginTeam,
+    DesktopLoginTeams,
     DesktopPlugin,
     DesktopReplySender,
     DesktopReplyChannel,
@@ -54,9 +56,12 @@ const notInDemo = (): Html | null =>
 /** `busy`, or disabled in the demo, for a control that connects or changes a real account. */
 const realBusy = (busy: Html | null): Html | null => (inDemo() ? html`disabled` : busy);
 
-/** `realBusy`, and disabled too while an act on a Reply account is asked: one act at a time, as the desktop holds it. */
+/**
+ * `realBusy`, and disabled too until the desktop has answered every act on a Reply account asked of it, whether or not
+ * its dialog is still open: one act at a time, as the desktop holds it.
+ */
 const asking = (busy: Html | null): Html | null =>
-    realBusy(busy ?? (actDialog.value?.asking === true ? html`disabled` : null));
+    realBusy(busy ?? (waitingAsks.value.size > 0 ? html`disabled` : null));
 
 /** The plugin whose Disconnect waits on the person's confirmation; null when none does. */
 const confirming = signal<string | null>(null);
@@ -79,7 +84,7 @@ const channels: readonly (readonly [string, string])[] = [
     ['linkedin', 'LinkedIn'],
 ];
 
-type Tone = 'green' | 'amber' | 'red' | 'gray';
+type Tone = 'green' | 'amber' | 'red' | 'gray' | 'blue';
 
 /**
  * The state Reply reports for a sender (`reply_status` in `reply account list --json`, see the Reply CLI's
@@ -145,6 +150,8 @@ interface AccountView {
     change: DesktopAccountChange | null;
     /** The API address its profile points at where that is not Reply's production; null on production or unsaid. */
     nonProductionApi: string | null;
+    /** Whether the desktop offers Change team on it: its login is in more than one team. */
+    changesTeam: boolean;
 }
 
 const listOf = <T>(value: readonly T[] | undefined): readonly T[] => (Array.isArray(value) ? value : []);
@@ -179,6 +186,7 @@ function accountViews(state: DesktopSetup): AccountView[] {
             lastSignIn: each.lastSignIn,
             change: each.change,
             nonProductionApi: each.nonProductionApi ?? null,
+            changesTeam: each.changesTeam === true,
         }));
     const reply = state.reply;
     if (!reply.cli.found) return [];
@@ -204,6 +212,7 @@ function accountViews(state: DesktopSetup): AccountView[] {
             lastSignIn: null,
             change: null,
             nonProductionApi: null,
+            changesTeam: false,
         },
     ];
 }
@@ -252,6 +261,8 @@ const addsAccount = (): boolean => mounted() && typeof earlier(here().desktop).s
 const signsOut = (): boolean => mounted() && typeof earlier(here().desktop).setup?.signOut === 'function';
 const removesAccount = (): boolean => mounted() && typeof earlier(here().desktop).setup?.removeAccount === 'function';
 const keepsChange = (): boolean => mounted() && typeof earlier(here().desktop).setup?.keepChange === 'function';
+const changesTeam = (): boolean => mounted() && typeof earlier(here().desktop).setup?.changeTeam === 'function';
+const cancelsSignIn = (): boolean => mounted() && typeof earlier(here().desktop).setup?.cancelSignIn === 'function';
 
 /** Whether the Reply CLI is found, at the version the acts need and of a version that was read. */
 const usableCli = (reply: DesktopSetup['reply']): boolean =>
@@ -260,31 +271,57 @@ const usableCli = (reply: DesktopSetup['reply']): boolean =>
 /** The account a card's act names, after the act's own arguments; none for an earlier desktop's one account. */
 const named = (view: AccountView): [] | [DesktopAccountRef] => (view.ref === null ? [] : [view.ref]);
 
+/** A team's organization by its name, where Reply named one; null for none, one Reply gives no name, or not said. */
+const orgName = (team: DesktopBoundTeam): string | null =>
+    team.org === undefined || team.org === null || team.org.name === '' ? null : team.org.name;
+
 /**
- * A team as the card names it: by the name Reply gives it, set as a name is, then the organization it belongs to in
- * brackets, by its name, where Reply named one; never by an id. Null where Reply gives the team no name, or its name was not
- * read: no team is named then, nor its organization.
+ * A team as a sentence of the card names it: by the name Reply gives it, set as a name is, then the organization it
+ * belongs to in brackets, by its name, where Reply named one; never by an id. Null where Reply gives the team no name, or its
+ * name was not read: no team is named then, nor its organization.
  */
 function teamWords(team: DesktopBoundTeam): Html | null {
     if (team.name === null || team.name === '') return null;
-    const org = team.org === undefined || team.org === null || team.org.name === '' ? null : team.org.name;
-    return html`<b>${team.name}</b>${org === null ? null : html` (<b>${org}</b>)`}`;
+    const org = orgName(team);
+    return html`<strong>${team.name}</strong>${org === null ? null : html` (<strong>${org}</strong>)`}`;
 }
 
-/**
- * A team as the sign-in line sets it: its name, set as a name is; where its name was not read, as the line says while the
- * teams could not be read, words of the sentence that say so; nothing where Reply gives it none.
- */
-function teamOnLine(team: DesktopBoundTeam): Html | null {
-    const named = teamWords(team);
-    if (named !== null) return named;
-    return team.name === null ? html`a team whose name could not be read` : null;
-}
-
-/** A sign-in as the card says it: the login, and the team it is bound to where the card can name it. */
+/** A sign-in as a sentence of the card says it: the login, and the team it is bound to where the card can name it. */
 function signInWords(signIn: DesktopReplySignIn): Html {
     const team = teamWords(signIn.team);
-    return html`<b>${signIn.user}</b>${team === null ? null : html` in ${team}`}`;
+    return html`<strong>${signIn.user}</strong>${team === null ? null : html` in ${team}`}`;
+}
+
+/** One labelled row of a signed-in card: Login or Team, and what it names, in the page's own font. */
+const signInRow = (label: string, value: string): Html =>
+    html`<div class="setrow acct-field">
+        <span class="meta acct-label">${label}</span>
+        <span class="grow">${value}</span>
+    </div>`;
+
+/**
+ * A signed-in card's sign-in as rows: its login, and the team it is bound to with its organization in brackets, each where
+ * the card can name it; a team whose name was not read says that, one Reply gives no name is not named. Where the sign-in
+ * could not be read, that sentence instead. None for a card not signed in, which its status says.
+ */
+function signInView(view: AccountView): Html | null {
+    if (view.authUnread)
+        return html`<div class="setrow reply-state">
+            <div class="grow">The Reply sign-in could not be read.</div>
+        </div>`;
+    if (!view.signedIn) return null;
+    const team = view.team;
+    const org = team === null ? null : orgName(team);
+    const rows = [
+        view.user === null ? null : signInRow('Login', view.user),
+        team === null || team.name === ''
+            ? null
+            : signInRow(
+                  'Team',
+                  team.name === null ? 'Its name could not be read' : `${team.name}${org === null ? '' : ` (${org})`}`,
+              ),
+    ].filter((row) => row !== null);
+    return rows.length === 0 ? null : html`<div class="reply-state">${rows}</div>`;
 }
 
 /** What a notice says of a change, by the kind the desktop gave it, each a sentence of the account as it was and as it is. */
@@ -292,8 +329,8 @@ function changeWords(view: AccountView, last: DesktopReplySignIn): Html {
     const was = teamWords(last.team);
     switch (view.change) {
         case 'login':
-            return html`This Reply account was ${signInWords(last)}, and is now <b>${view.user ?? ''}</b>: campaigns
-                sending through it now send as the new one.`;
+            return html`This Reply account was ${signInWords(last)}, and is now <strong>${view.user ?? ''}</strong>:
+                campaigns sending through it now send as the new one.`;
         case 'left':
             return was === null
                 ? html`This Reply account’s sign-in can no longer work in the team it was in.`
@@ -305,14 +342,14 @@ function changeWords(view: AccountView, last: DesktopReplySignIn): Html {
             sending through it now send in the new team.`;
         }
         default:
-            return html`This Reply account was ${signInWords(last)}, and who is signed in now cannot be known until it
-            has a team.`;
+            return html`This Reply account was ${signInWords(last)}, and who is signed in now could not be read.`;
     }
 }
 
 /**
  * What the desktop's note of an account says: on a card not signed in, who it was last signed in as; on one whose sign-in
- * the last read found changed, the change as the desktop decided it (`changeWords`), with Keep it and Sign out.
+ * the last read found changed, the change as the desktop decided it (`changeWords`), with Keep it and Sign out, but Keep it
+ * only where who signed in was read: nothing is bound to a login nobody named.
  */
 function noteView(view: AccountView, place: Place, real: Html | null): Html | null {
     const last = view.lastSignIn;
@@ -325,7 +362,7 @@ function noteView(view: AccountView, place: Place, real: Html | null): Html | nu
     return html`<div class="note am acct-changed" role="note">
         <div>${changeWords(view, last)}</div>
         <div class="setrow">
-            <button class="btn sm" type="button" ${real} ${act('connect.keepChange', place)}>Keep it</button>
+            ${view.change === 'unknown' ? null : html`<button class="btn p sm" type="button" ${real} ${act('connect.keepChange', place)}>Keep it</button>`}
             ${signsOut() ? html`<button class="btn sm" type="button" ${real} ${act('connect.signOut', place)}>Sign out</button>` : null}
         </div>
     </div>`;
@@ -335,18 +372,15 @@ function noteView(view: AccountView, place: Place, real: Html | null): Html | nu
  * The one line for each read the desktop did not wholly make, from its lists of closed words: the teams of the sign-in
  * that could not be read, the channels the CLI says are not in the plan or role, the channels that could not be read,
  * then the listed channels whose links still waiting could not be read. A channel read and empty has none: an error is
- * said, an empty state is not. Only the card's own sentences, never the CLI's.
+ * said, an empty state is not. Only the card's own sentences, never the CLI's; Check again is the card's or the section's.
  */
 const unlisted = (view: AccountView): string[] => [
-    ...(view.signedIn && view.teamsUnread ? ['The teams of this sign-in could not be read. Check again.'] : []),
-    ...(view.signedIn && view.loginUnread ? ['The login of this sign-in could not be read. Check again.'] : []),
+    ...(view.signedIn && view.teamsUnread ? ['The teams of this sign-in could not be read.'] : []),
+    ...(view.signedIn && view.loginUnread ? ['The login of this sign-in could not be read.'] : []),
     ...view.absent.map((channel) => `This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`),
-    ...view.unread.map(
-        (channel) => `${channel === 'linkedin' ? 'LinkedIn accounts' : 'Mailboxes'} could not be read. Check again.`,
-    ),
+    ...view.unread.map((channel) => `${channel === 'linkedin' ? 'LinkedIn accounts' : 'Mailboxes'} could not be read.`),
     ...view.pendingUnread.map(
-        (channel) =>
-            `${channel === 'linkedin' ? 'LinkedIn' : 'Email'} links still waiting could not be read. Check again.`,
+        (channel) => `${channel === 'linkedin' ? 'LinkedIn' : 'Email'} links still waiting could not be read.`,
     ),
 ];
 
@@ -428,6 +462,14 @@ interface ActDialog {
     again: Again | null;
     /** Whether it goes with the sign-in it was asked under, as an act on the account's rows does; Make default's does not. */
     signedIn: boolean;
+    /**
+     * The account it finished on (`standingOf`): once a read shows another, the panel closes, so nothing it says or offers
+     * stands under a change it was not said of. Null while it is asked, until the read its answer asked for is shown, and
+     * for a done's warning, which keeps its own rule.
+     */
+    standing: string | null;
+    /** Change team's choice: the login's teams the desktop read, each but the current one a pick; null for none. */
+    teams: readonly DesktopLoginTeam[] | null;
 }
 
 const actDialog = signal<ActDialog | null>(null);
@@ -448,18 +490,52 @@ const signedOut = signal<readonly string[]>([]);
  * act may have signed it in before it was refused.
  */
 const cardRefused = signal<{ place: Place; account: string; said: string; read: number; signIn?: string } | null>(null);
+/**
+ * The card a sign-in or a key runs on, until the read after it is shown, and whether it is a browser's, which waits on the
+ * browser and may be cancelled; null when none runs.
+ */
+const signingIn = signal<{ place: Place; browser: boolean } | null>(null);
+/** The card whose sign-in Cancel was asked for, until that sign-in ends; null when none. */
+const cancelAsked = signal<Place | null>(null);
 /** Moves on at each ask and each close, so an answer that comes after its dialog was closed or replaced is dropped. */
 let asked = 0;
+/** Where an ask was made: the card and the account it drew then; null once that card went. */
+type AskedAt = { place: Place; account: string } | null;
 /**
- * The asks the desktop has not answered yet, by their number: the card each was asked on and the account it drew then.
- * A card that goes takes its asks with it, so a done's warning whose dialog was closed first opens only on a card still
- * drawn (`ask`).
+ * The asks the desktop has not answered yet, by their number, each until the page has done what it does with the answer.
+ * While one is here every card's acts are off, its dialog closed or not. A card that goes leaves its asks here with no
+ * place, so a done's warning whose dialog was closed first opens only on a card still drawn (`ask`).
  */
-const waitingAsks = new Map<number, { place: Place; account: string }>();
+const waitingAsks = signal<ReadonlyMap<number, AskedAt>>(new Map());
 
-/** Forgets the asks of the cards `gone` names: they went before the desktop answered. */
+/**
+ * What a finished act's panel stands on: the account the card at `place` draws, its sign-in, its login, its team and the
+ * change the desktop found of it; null where there is none, or its sign-in could not be read, which shows no change.
+ */
+function standingOf(place: Place, state: DesktopSetup | null): string | null {
+    const view = accountAt(place, state);
+    if (view === null || view.authUnread) return null;
+    return JSON.stringify([accountKey(view), view.signedIn, view.user, view.team?.id ?? null, view.change]);
+}
+
+/** The panel of the ask numbered `mine`, where it is still the one shown, takes the account as it now stands. */
+function standAt(mine: number, place: Place): void {
+    const shown = actDialog.peek();
+    if (mine === asked && shown !== null && !shown.asking && shown.warning === null)
+        actDialog.value = { ...shown, standing: standingOf(place, setup.peek()) };
+}
+
+/** Puts the ask numbered `each` in `waitingAsks` as asked at `at`, or takes it out where `at` is undefined. */
+function waitOn(each: number, at: AskedAt | undefined): void {
+    const next = new Map(waitingAsks.peek());
+    if (at === undefined) next.delete(each);
+    else next.set(each, at);
+    waitingAsks.value = next;
+}
+
+/** Forgets where the asks of the cards `gone` names were made: they went before the desktop answered. */
 function forgetAsks(gone: (place: Place) => boolean): void {
-    for (const [each, waiting] of waitingAsks) if (gone(waiting.place)) waitingAsks.delete(each);
+    for (const [each, at] of waitingAsks.peek()) if (at !== null && gone(at.place)) waitOn(each, null);
 }
 
 const mailboxProviders: readonly (readonly ['gmail' | 'office365', string])[] = [
@@ -501,8 +577,10 @@ export function resetDialogs(): void {
     signedOut.value = [];
     copying.value = false;
     cardRefused.value = null;
+    signingIn.value = null;
+    cancelAsked.value = null;
     addingAccount.value = { asking: false, refused: null };
-    waitingAsks.clear();
+    waitingAsks.value = new Map();
 }
 
 /** The card's account, and the sender of it a control names by channel and id, as the last read listed them. */
@@ -545,7 +623,12 @@ async function ask(
     title: string,
     sender: ActDialog['sender'],
     run: () => Promise<
-        DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null }
+        | DesktopReplyOpened
+        | DesktopReplyCopied
+        | DesktopReplyDone
+        | DesktopReplyRefusal
+        | { daily: number | null }
+        | DesktopLoginTeams
     >,
     { again = () => null, signedIn = true, waiting = 'Asking Reply…' }: AskOptions = {},
 ): Promise<void> {
@@ -568,12 +651,19 @@ async function ask(
         sender,
         again: null,
         signedIn,
+        standing: null,
+        teams: null,
     };
     const drawn = accountAt(place);
-    waitingAsks.set(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
+    waitOn(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
     try {
         let answer:
-            DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null };
+            | DesktopReplyOpened
+            | DesktopReplyCopied
+            | DesktopReplyDone
+            | DesktopReplyRefusal
+            | { daily: number | null }
+            | DesktopLoginTeams;
         try {
             answer = await run();
         } catch (error) {
@@ -584,9 +674,9 @@ async function ask(
         // A warning outlives a dialog closed before it was said, once the list is read again, where its card is still
         // drawn as the account it was asked as and asks nothing else; a plain Done does not.
         const sayLate = (): void => {
-            const owed = waitingAsks.get(mine);
+            const owed = waitingAsks.peek().get(mine);
             const view = accountAt(place);
-            if (warning === null || owed === undefined || view === null || accountKey(view) !== owed.account) return;
+            if (warning === null || !owed || view === null || accountKey(view) !== owed.account) return;
             if (actDialog.value?.asking === true) return;
             asked += 1;
             actDialog.value = {
@@ -602,6 +692,8 @@ async function ask(
                 sender,
                 again: null,
                 signedIn,
+                standing: null,
+                teams: null,
             };
         };
         if (mine !== asked || actDialog.value === null) {
@@ -615,8 +707,25 @@ async function ask(
         if ('refused' in answer) {
             if (answer.offer === 'reconnect' && sender !== null && !signedOut.value.includes(sender.id))
                 signedOut.value = [...signedOut.value, sender.id];
-            actDialog.value = { ...actDialog.value, asking: false, refused: answer, again: again(answer) };
-            if (answer.reread) void reload();
+            actDialog.value = {
+                ...actDialog.value,
+                asking: false,
+                refused: answer,
+                again: again(answer),
+                standing: answer.reread ? null : standingOf(place, setup.peek()),
+            };
+            if (answer.reread) void reload().then(() => standAt(mine, place));
+            return;
+        }
+        if ('teams' in answer) {
+            // Change team's read: its choice shown in the dialog, which goes as a finished panel does if the account
+            // changes under it.
+            actDialog.value = {
+                ...actDialog.value,
+                asking: false,
+                teams: answer.teams,
+                standing: standingOf(place, setup.peek()),
+            };
             return;
         }
         if ('daily' in answer) {
@@ -635,7 +744,7 @@ async function ask(
                 sayLate();
                 return;
             }
-        } else void reload();
+        } else void reload().then(() => standAt(mine, place));
         actDialog.value = {
             ...actDialog.value,
             asking: false,
@@ -643,9 +752,10 @@ async function ask(
             copied: 'copied' in answer ? answer : null,
             done: 'done' in answer,
             warning,
+            standing: 'done' in answer && warning === null ? standingOf(place, setup.peek()) : null,
         };
     } finally {
-        waitingAsks.delete(mine);
+        waitOn(mine, undefined);
     }
 }
 
@@ -828,6 +938,26 @@ defineReal('connect.removeAccount', ([place]) => {
     });
 });
 
+// Change team: the login's teams read into the card's dialog, then the one picked pinned and noted as the account's, so no
+// change is said; the card's Team row names it once the accounts are read again.
+defineReal('connect.changeTeam', ([place]) => {
+    const view = typeof place === 'string' ? accountAt(place) : null;
+    if (typeof place !== 'string' || view?.ref == null || !changesTeam()) return;
+    const ref = view.ref;
+    void ask(place, 'Change team', null, () => here().desktop.setup.changeTeam(ref), { waiting: 'Reading its teams…' });
+});
+
+defineReal('connect.pickTeam', ([place, teamId]) => {
+    const view = typeof place === 'string' ? accountAt(place) : null;
+    const offered = actDialog.peek()?.teams ?? [];
+    if (typeof place !== 'string' || view?.ref == null || !changesTeam()) return;
+    if (typeof teamId !== 'string' || !offered.some((team) => team.id === teamId && !team.current)) return;
+    const ref = view.ref;
+    void ask(place, 'Change team', null, () => here().desktop.setup.changeTeam(ref, teamId), {
+        waiting: 'Changing its team…',
+    });
+});
+
 // Keep it: the account as it now is becomes the one the desktop's note keeps, and the card no longer says the change.
 defineReal('connect.keepChange', ([place]) => {
     const view = typeof place === 'string' ? accountAt(place) : null;
@@ -872,14 +1002,20 @@ define('connect.closeLink', () => closeDialog());
 define('connect.checkNow', () => void reload());
 
 // What a card holds open goes with the sign-in it was asked under, and with the card: Make default's dialog stays while
-// the account is drawn, signed in or not.
+// the account is drawn, signed in or not. A finished act's panel goes once the account changes under it: its sign-in, its
+// login, its team or a change the desktop found; a done's warning keeps its own rule.
 effect(() => {
     const state = setup.value;
     if (state === null) return;
     const gone = (place: Place) => accountAt(place, state) === null;
     const signedOutAt = (place: Place) => !(accountAt(place, state)?.signedIn ?? false);
     const shown = actDialog.peek();
-    if (shown !== null && (gone(shown.place) || (shown.signedIn && signedOutAt(shown.place)))) closeDialog();
+    const movedUnder = (open: ActDialog): boolean => {
+        const now = open.standing === null ? null : standingOf(open.place, state);
+        return now !== null && now !== open.standing;
+    };
+    if (shown !== null && (gone(shown.place) || (shown.signedIn && signedOutAt(shown.place)) || movedUnder(shown)))
+        closeDialog();
     if (connecting.peek() !== null && signedOutAt(connecting.peek()!)) connecting.value = null;
     if (naming.peek() !== null && signedOutAt(naming.peek()!)) naming.value = null;
     if (limiting.peek() !== null && signedOutAt(limiting.peek()!.place)) limiting.value = null;
@@ -906,6 +1042,41 @@ const offers: Record<NonNullable<DesktopReplyRefusal['offer']>, string> = {
     force: 'Delete anyway…',
     reconnect: 'Reconnect',
 };
+
+/**
+ * Change team's choice: what a pick does, then the login's teams, each by its name and the organization it belongs to in
+ * brackets where Reply named one, the current one marked and the others offered.
+ */
+function changeTeamView(teams: readonly DesktopLoginTeam[], place: Place, busy: Html | null): Html {
+    return html`<div class="change-team">
+        <div class="setrow change-team-why">
+            Campaigns sending through this Reply account will send in the team you pick from now on.
+        </div>
+        ${teams.map((team) => {
+            // An organization not read is said as that, never as none.
+            const org =
+                team.org === undefined ? undefined : team.org === null || team.org.name === '' ? null : team.org.name;
+            return html`<div class="setrow change-team-row">
+                <div class="grow">
+                    ${team.name === '' ? 'A team with no name' : html`<strong>${team.name}</strong>`}${
+                        org === undefined
+                            ? html` <span class="meta">(its organization could not be read)</span>`
+                            : org === null
+                              ? null
+                              : html` (<strong>${org}</strong>)`
+                    }
+                </div>
+                ${
+                    team.current
+                        ? html`<span class="pillc green">Current</span>`
+                        : html`<button class="btn sm" type="button" ${busy} ${act('connect.pickTeam', place, team.id)}>
+                              Choose
+                          </button>`
+                }
+            </div>`;
+        })}
+    </div>`;
+}
 
 function dialogView(shown: ActDialog, busy: Html | null): Html {
     const opened = shown.opened;
@@ -964,6 +1135,7 @@ function dialogView(shown: ActDialog, busy: Html | null): Html {
                       </div>`
                 : null
         }
+        ${shown.teams === null ? null : changeTeamView(shown.teams, shown.place, busy)}
         ${shown.done ? html`<div class="meta" role="status">Done.</div>` : null}
         ${shown.warning !== null ? html`<div class="note am" role="note">${shown.warning}</div>` : null}
         <div class="setrow"><button class="btn sm" type="button" ${act('connect.closeLink')}>Close</button></div>
@@ -1048,7 +1220,9 @@ function pendingView(row: DesktopReplyPending): Html {
     const until = momentOf(row.expiresAt);
     return html`<div class="setrow acct-pending">
         <div class="grow">
-            <b>${cap(row.name || (row.kind === 'reconnect' ? 'A reconnect' : `A new ${linkedSender(row.channel)}`))}</b>
+            <strong
+                >${cap(row.name || (row.kind === 'reconnect' ? 'A reconnect' : `A new ${linkedSender(row.channel)}`))}</strong
+            >
             <span class="meta"
                 >${row.expired ? 'Its link expired' : until ? `Link valid until ${until}` : 'Waiting to be finished'}</span
             >
@@ -1103,33 +1277,45 @@ define('connect.check', () => void reload());
 
 /**
  * Runs an act, with its busy line. Its refusal is said on the card at `place` of the account it was asked as where it has
- * one (a sign-in, a key), else in the error line of the section or panel the act is on.
+ * one (a sign-in, a key), else in the error line of the section or panel the act is on. Such an act drops the dialog that
+ * card holds, so what it says of an earlier act never stands under a new sign-in.
  */
 async function doing(
     what: string,
     run: () => Promise<void>,
-    card: { place: Place; view: AccountView } | null = null,
+    card: { place: Place; view: AccountView; browser?: boolean } | null = null,
 ): Promise<void> {
     if (setupBusy.value !== null) return;
     setupBusy.value = what;
     setupError.value = null;
     readSaid = false;
     cardRefused.value = null;
-    try {
-        await run();
-    } catch (error) {
-        if (card === null) setupError.value = messageOf(error);
-        else
-            cardRefused.value = {
-                place: card.place,
-                account: accountKey(card.view),
-                said: messageOf(error),
-                read: begun,
-            };
-    } finally {
-        setupBusy.value = null;
+    if (card !== null) {
+        signingIn.value = { place: card.place, browser: card.browser === true };
+        if (actDialog.peek()?.place === card.place) closeDialog();
     }
-    await reload();
+    try {
+        try {
+            await run();
+        } catch (error) {
+            if (card === null) setupError.value = messageOf(error);
+            else
+                cardRefused.value = {
+                    place: card.place,
+                    account: accountKey(card.view),
+                    said: messageOf(error),
+                    read: begun,
+                };
+        } finally {
+            setupBusy.value = null;
+        }
+        await reload();
+    } finally {
+        if (card !== null && signingIn.peek()?.place === card.place) {
+            signingIn.value = null;
+            cancelAsked.value = null;
+        }
+    }
 }
 
 /** What is typed under `key`, trimmed. It stays typed until the desktop accepts the act, so a refusal is corrected. */
@@ -1159,7 +1345,25 @@ defineReal('connect.reply', ([place]) => {
         void doing('Signing in to Reply…', () => here().desktop.setup.connectReply(...named(view)), {
             place: place as Place,
             view,
+            browser: true,
         });
+});
+
+// Cancel: the browser's sign-in running on the card stopped by the desktop; the sign-in then ends as it says, and the card
+// is read again.
+defineReal('connect.cancelSignIn', ([place]) => {
+    const view = typeof place === 'string' ? accountAt(place) : null;
+    const running = signingIn.peek();
+    if (typeof place !== 'string' || view?.ref == null || running?.place !== place || !running.browser) return;
+    if (!cancelsSignIn() || cancelAsked.peek() === place) return;
+    cancelAsked.value = place;
+    // A cancel the desktop refused, the sign-in past its wait by then, offers Cancel again while the card still signs in.
+    const offerAgain = () => {
+        if (cancelAsked.peek() === place) cancelAsked.value = null;
+    };
+    void here()
+        .desktop.setup.cancelSignIn(view.ref)
+        .then((answer) => ('refused' in answer ? offerAgain() : undefined), offerAgain);
 });
 
 /** Where a card's typed key is kept until the desktop takes it: one per card. */
@@ -1495,6 +1699,19 @@ function keyPanel(providers: readonly DesktopHost[], busy: Html | null): Html | 
     </div>`;
 }
 
+/**
+ * Check again, as an icon: named Check again, or by what it reads where another icon beside it reads something else, with
+ * a hint saying what it reads, shown while the pointer is over it or the keyboard's focus is on it. It only reads, so no
+ * act being asked turns it off.
+ */
+const checkAgain = (hint: string, name = 'Check again'): Html =>
+    html`<button class="btn sm check-again" type="button" aria-label="${name}" ${act('connect.check')}>
+        ${svg('refresh', 14)}<span class="check-again-hint" aria-hidden="true">${hint}</span>
+    </button>`;
+
+/** The Reply accounts' one Check again, at the top of the Reply section and of the one card outside the Accounts page. */
+const checkAccounts = (): Html => checkAgain('Reads the Reply accounts again.');
+
 /** What Reply is, as the head of the Reply section and of the one card drawn outside the Accounts page. */
 const replyHead = (): Html =>
     html`<div class="reply-name"><b>Reply</b> <span class="pillc green">Recommended</span></div>
@@ -1505,7 +1722,8 @@ const replyHead = (): Html =>
 
 /**
  * The Reply CLI's state, only where there is something to say: not found and Install, or what to install where npm is
- * missing too; what came of the update at the start; a version not read and Check again; below the minimum and Update.
+ * missing too; what came of the update at the start; a version not read, with its own Check again; below the minimum and
+ * Update.
  */
 function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
     const below = typeof reply.belowMinimum === 'string' ? reply.belowMinimum : null;
@@ -1531,7 +1749,7 @@ function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
         reply.cli.found && notRead.includes('version')
             ? html`<div class="setrow version-unread">
                   <div class="grow meta">The Reply CLI’s version could not be read.</div>
-                  <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
+                  ${checkAgain('Reads the Reply CLI’s version again.', 'Check the Reply CLI’s version again')}
               </div>`
             : reply.cli.found && below !== null
               ? html`<div class="setrow below-minimum">
@@ -1553,27 +1771,44 @@ function cliLines(reply: DesktopSetup['reply'], real: Html | null): Html {
     }`;
 }
 
+/** Whether any Reply account is signed in, as the last read found them. */
+const anySignedIn = (state: DesktopSetup): boolean =>
+    accountsSent(state) && state.accounts!.accounts.some((each) => each.signedIn);
+
 /**
- * What of the accounts as a whole the desktop could not read, said as that and never as a state; and that no account is
- * the default yet where the routes were read and name none: from a desktop of this version alone.
+ * Whether the first card says that its first sign-in makes it the account campaigns send through: while no account is the
+ * default and none is signed in, as a first sign-in on a card makes that account the default by itself.
  */
-function accountsLines(state: DesktopSetup): Html | null {
+const firstSignInHint = (state: DesktopSetup): boolean =>
+    accountsSent(state) && state.accounts!.noDefault && !anySignedIn(state);
+
+/**
+ * What of the accounts as a whole the desktop could not read, said as that and never as a state; and, where the routes
+ * were read and name no default while accounts are signed in, that one of them is to be made the default: on the one
+ * card outside Accounts, its own account where it `offers` Make default, else one on Accounts (with none signed in, the
+ * first card says what its first sign-in does instead): from a desktop of this version alone.
+ */
+function accountsLines(state: DesktopSetup, one: boolean, offers = false): Html | null {
     if (!accountsSent(state)) return null;
     const notRead = listOf(state.accounts!.notRead);
     return html`${
         notRead.includes('profiles')
             ? html`<div class="setrow accounts-unread">
                   <div class="grow">The Reply accounts could not be read.</div>
-                  <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
               </div>`
             : null
     }
     ${notRead.includes('routes') ? html`<div class="setrow meta default-unread">Which Reply account is the default could not be read.</div>` : null}
     ${
-        state.accounts!.noDefault
+        state.accounts!.noDefault && anySignedIn(state)
             ? html`<div class="setrow meta no-default" role="note">
-                  No Reply account is the default yet. Campaigns have nothing to send through until you make one the
-                  default.
+                  ${
+                      !one
+                          ? 'Campaigns have no Reply account to send through yet. Make one of these the default.'
+                          : offers
+                            ? 'Campaigns have no Reply account to send through yet. Make it the default.'
+                            : 'Campaigns have no Reply account to send through yet: make one the default on Accounts.'
+                  }
               </div>`
             : null
     }`;
@@ -1594,28 +1829,174 @@ const manageInReply = (): Html =>
 const channelWords = (channel: string): string => (channel === 'linkedin' ? 'LinkedIn' : cap(channel));
 
 /**
- * The mark of a global route other than the default: "Default for LinkedIn" or "Default for email" for a channel's sends,
- * else the work's name as Jason has it, with its channel where the route is one channel's.
+ * The work of Jason's operations as the hint of Used for other work names it; an operation not here is "other work". A
+ * channel's work (`servedBy`) is its channel's mark instead, so it has no words here.
  */
-function defaultForWords(mark: DesktopDefaultFor): string {
-    if (mark.kind !== 'channel') return `Default for ${cap(mark.operation)}`;
-    if (mark.operation === 'message.send') return `Default for ${channelWords(mark.channel)}`;
-    return `Default for ${cap(mark.operation)} on ${channelWords(mark.channel)}`;
+const workWords: Readonly<Record<string, string>> = {
+    'campaign.get': 'running campaigns',
+    'campaign.create': 'running campaigns',
+    'campaign.pause': 'running campaigns',
+    'campaign.activate': 'running campaigns',
+    'list_membership.add': 'adding people to campaigns',
+    'campaign.enroll': 'adding people to campaigns',
+    'enrollment.list': 'adding people to campaigns',
+    'enrollment.stop': 'adding people to campaigns',
+    'engagement.summarize': 'reading campaign statistics',
+    'conversation.list': 'reading replies',
+    'conversation.get': 'reading replies',
+    'conversation.classify': 'reading replies',
+    'conversation.close': 'reading replies',
+    'conversation.reopen': 'reading replies',
+    'optout.record': 'recording opt-outs',
+    'contact.update': 'updating and deleting contacts',
+    'contact.delete': 'updating and deleting contacts',
+    'schedule.list': 'reading sending schedules',
+    'message.status': 'checking and cancelling sent messages',
+    'message.cancel': 'checking and cancelling sent messages',
+    'audience.preview': 'finding people',
+    'audience.search': 'finding people',
+    'audience.search_status': 'finding people',
+    'audience.search_cancel': 'finding people',
+    'audience.filter_values': 'finding people',
+    'audience.availability': 'finding people',
+};
+
+/**
+ * The operations whose work belongs to one channel by its nature, though their route names none: each folds into that
+ * channel's mark.
+ */
+const channelOfWork: Readonly<Record<string, string>> = { 'social_invitation.send': 'linkedin' };
+
+/**
+ * The operations a route may name a channel of (their document's `route_channel_argument`): a route of theirs that names
+ * none is the work of each channel no route of that operation's own channel takes.
+ */
+const channelRouted: ReadonlySet<string> = new Set(['message.send', 'conversation.reply', 'sender.list']);
+
+/** Every global route to Reply of one operation's own channel, as `<operation> <channel>`, whichever account it names. */
+const channelRoutes = (state: DesktopSetup): ReadonlySet<string> =>
+    new Set(
+        accountsSent(state)
+            ? state.accounts!.accounts.flatMap((account) =>
+                  account.defaultFor.flatMap((mark) =>
+                      mark.kind === 'channel' ? [`${mark.operation} ${mark.channel}`] : [],
+                  ),
+              )
+            : [],
+    );
+
+/**
+ * The channels a route that names the account serves: its own channel; the channel its work belongs to by its nature;
+ * for a route of a channel's work that names none, each channel no route of that operation's own channel takes. Null
+ * for a route of other work.
+ */
+function servedBy(mark: DesktopDefaultFor, taken: ReadonlySet<string>): string[] | null {
+    if (mark.kind === 'channel') return [mark.channel];
+    if (Object.hasOwn(channelOfWork, mark.operation)) return [channelOfWork[mark.operation]!];
+    if (channelRouted.has(mark.operation))
+        return channels.map(([channel]) => channel).filter((channel) => !taken.has(`${mark.operation} ${channel}`));
+    return null;
+}
+
+/** Words in one sentence: "a", "a and b", "a, b and c". */
+const listed = (each: readonly string[]): string =>
+    each.length < 2 ? (each[0] ?? '') : `${each.slice(0, -1).join(', ')} and ${each.at(-1)!}`;
+
+/** A mark of a card, and the sentence that says it. */
+interface Mark {
+    words: string;
+    hint: string;
 }
 
 /**
- * An account's head: Reply and its name exactly as the Reply CLI has it, the default mark and a mark for each other global
- * route that names it, or Make default where the desktop has it and the routes were read and name no default at all. None
- * for an earlier desktop's account, which has no name.
+ * The marks of the global routes that name the account, at most one a channel, in plain words: the default route as
+ * "Used for campaigns"; every route of one channel's work, by the channels it serves (`servedBy`), whatever its
+ * operations, as one "Used for email" or "Used for LinkedIn", email first; every route of other work as one "Used for
+ * other work", whose hint names that work in words, but on the default's card, which carries that work already. `taken`
+ * holds every route of an operation's own channel (`channelRoutes`). No operation's name is shown.
  */
-function accountHead(state: DesktopSetup, view: AccountView, place: Place, real: Html | null): Html | null {
-    if (view.ref === null) return null;
-    const offered = state.accounts?.noDefault === true && makesDefault();
+function marksOf(view: AccountView, taken: ReadonlySet<string>): Mark[] {
+    const agents = 'Agents with no route of their own';
+    const marks: Mark[] = view.isDefault
+        ? [{ words: 'Used for campaigns', hint: `${agents} send through this Reply account.` }]
+        : [];
+    const routed = view.defaultFor.flatMap((mark) => servedBy(mark, taken) ?? []);
+    const ordered = [...new Set([...channels.map(([channel]) => channel), ...routed])].filter((channel) =>
+        routed.includes(channel),
+    );
+    for (const channel of ordered)
+        marks.push({
+            words: `Used for ${channelWords(channel)}`,
+            hint: `${agents} use this Reply account for ${channelWords(channel)}.`,
+        });
+    const work = view.isDefault
+        ? []
+        : view.defaultFor.flatMap((mark) =>
+              servedBy(mark, taken) === null
+                  ? [Object.hasOwn(workWords, mark.operation) ? workWords[mark.operation]! : 'other work']
+                  : [],
+          );
+    if (work.length > 0) {
+        const named = [...new Set(work)].sort((a, b) => Number(a === 'other work') - Number(b === 'other work'));
+        marks.push({ words: 'Used for other work', hint: `${agents} use this Reply account for ${listed(named)}.` });
+    }
+    return marks;
+}
+
+/**
+ * A mark as the card draws it: its words, and its sentence as a hint shown while the pointer is over the mark or the
+ * keyboard's focus is on it, and read by a screen reader with the mark's name, never a browser's title.
+ */
+const markView = (mark: Mark): Html =>
+    html`<span class="pillc green acct-mark" role="img" tabindex="0" aria-label="${mark.words}: ${mark.hint}"
+        >${mark.words}<span class="acct-mark-hint" aria-hidden="true">${mark.hint}</span></span
+    >`;
+
+/** What a card's account is, or what it waits for: its one status, said at the right of its head. */
+type AccountStatus = 'ready' | 'team' | 'answer' | 'out' | 'signing' | 'unread';
+
+const statusWords: Record<AccountStatus, readonly [string, Tone]> = {
+    ready: ['Ready', 'green'],
+    team: ['Choose a team', 'amber'],
+    answer: ['Your answer needed', 'amber'],
+    out: ['Not signed in', 'gray'],
+    signing: ['Signing in…', 'blue'],
+    unread: ['Could not be read', 'red'],
+};
+
+/**
+ * A card's status, from what the page knows of its account. While a sign-in runs on the card it is signing in; a sign-in
+ * that could not be read cannot be said; one not signed in is that; a change of its sign-in waits for an answer, but one
+ * whose new login could not be read cannot be said, and a sign-in in several teams waits for a pick; a sign-in bound to a
+ * team is ready, whatever of its lists could not be read, and one bound to none with nothing to choose, its teams or its
+ * login not read or its pin not written, cannot be said either. A desktop of an earlier version binds no team: its one
+ * account is ready once signed in.
+ */
+function statusOf(view: AccountView, place: Place): AccountStatus {
+    if (signingIn.value?.place === place) return 'signing';
+    if (view.authUnread) return 'unread';
+    if (!view.signedIn) return 'out';
+    if (view.change !== null && keepsChange()) return view.change === 'unknown' ? 'unread' : 'answer';
+    if (view.teams !== null && choosesTeam()) return 'team';
+    return view.ref === null || view.team !== null ? 'ready' : 'unread';
+}
+
+/** Whether a card of this status offers Make default: ready, where the desktop has it and the routes name no default. */
+const offersDefault = (state: DesktopSetup, status: AccountStatus): boolean =>
+    status === 'ready' && state.accounts?.noDefault === true && makesDefault();
+
+/**
+ * An account's head: "Reply account" and its name exactly as the Reply CLI has it, the mark of a profile not on
+ * production, the marks of the global routes that name it, then at its right its one status, in the same place on every
+ * card. An earlier desktop's account has no name.
+ */
+function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html {
+    const [words, tone] = statusWords[statusOf(view, place)];
     return html`<div class="acct-head">
-        <span class="acct-type">Reply</span> <b class="acct-name">${view.ref.name}</b>${elsewhereMark(view)}
-        ${view.isDefault ? html`<span class="pillc green acct-default">Default</span>` : null}
-        ${view.defaultFor.map((mark) => html` <span class="pillc green acct-default">${defaultForWords(mark)}</span>`)}
-        ${offered ? html`<button class="btn sm" type="button" ${real} ${act('connect.makeDefault', place)}>Make default</button>` : null}
+        <span class="acct-title"
+            >Reply account${view.ref === null ? null : html` “<span class="acct-name">${view.ref.name}</span>”`}</span
+        >${elsewhereMark(view)} ${marksOf(view, channelRoutes(state)).map((mark) => html` ${markView(mark)}`)}
+        <span class="pillc ${tone} acct-status">${words}</span>
     </div>`;
 }
 
@@ -1638,14 +2019,16 @@ function elsewhereMark(view: AccountView): Html | null {
  */
 function teamChoice(teams: readonly DesktopReplyTeam[], place: Place, asks: Html | null): Html {
     return html`<div class="acct-group acct-teams">
-        <div class="setrow meta acct-teams-why">
+        <div class="setrow acct-teams-why">
             This sign-in belongs to more than one Reply team. Choose the one this Reply account works in.
         </div>
         ${teams.map(
             (team) =>
                 html`<div class="setrow acct-team">
-                    <div class="grow">${team.name === '' ? 'A team with no name' : html`<b>${team.name}</b>`}</div>
-                    <button class="btn sm" type="button" ${asks} ${act('connect.chooseTeam', place, team.id)}>
+                    <div class="grow">
+                        ${team.name === '' ? 'A team with no name' : html`<strong>${team.name}</strong>`}
+                    </div>
+                    <button class="btn p sm" type="button" ${asks} ${act('connect.chooseTeam', place, team.id)}>
                         Choose
                     </button>
                 </div>`,
@@ -1654,111 +2037,119 @@ function teamChoice(teams: readonly DesktopReplyTeam[], place: Place, asks: Html
 }
 
 /**
- * An account's body: its sign-in line, the sign-in and the key for it, its senders (its mailboxes and LinkedIn accounts)
- * with their acts, what of them could not be read, its Connect a mailbox or LinkedIn and Check again, and the dialog an act on it opened.
+ * An account's body: its sign-in as rows, or who it was last and the notice of a change; the teams to choose from; the acts
+ * on the account as a whole and the key for a sign-in; its senders (its mailboxes and LinkedIn accounts) with their acts,
+ * what of them could not be read, its Connect a mailbox or LinkedIn, and the dialog an act on it opened.
  */
-function accountBody(reply: DesktopSetup['reply'], view: AccountView, busy: Html | null, place: Place): Html {
+function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, place: Place, first: boolean): Html {
+    const reply = state.reply;
     const shown = actDialog.value?.place === place ? actDialog.value : null;
     // Below the Reply CLI the acts need, the card offers no act: only a desktop of an earlier version draws an account then.
     // While a change of its sign-in is not answered, nothing is done in the account: no act on a sender, no connect.
     const offering = view.signedIn && usableCli(reply) && view.change === null;
-    const team = view.team === null ? null : teamOnLine(view.team);
     // A sign-in in several teams, its profile pinning none: the teams to choose from, in place of its senders and acts.
     const choosing = view.signedIn && view.teams !== null && choosesTeam();
     // Every act is off while one is being asked for.
     const asks = asking(busy);
-    const real = realBusy(busy);
     const shownRefusal = cardRefused.value;
     const refused =
         shownRefusal?.place === place && shownRefusal.account === accountKey(view) ? shownRefusal.said : null;
-    return html`<div class="setrow reply-state">
-            ${
-                view.authUnread
-                    ? html`<div class="grow">The Reply sign-in could not be read.</div>
-                          <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>`
-                    : html`<div class="grow">
-                          ${
-                              !view.signedIn
-                                  ? 'Not signed in'
-                                  : view.user === null
-                                    ? html`Signed in${team === null ? null : html`, in ${team}`}`
-                                    : html`Signed in as <b>${view.user}</b>${team === null ? null : html` in ${team}`}`
-                          }
-                      </div>`
-            }
-        </div>
-        ${noteView(view, place, asks)}
-        ${
-            view.signedIn || view.authUnread
-                ? null
-                : html`<div class="reply-key">
-                          ${secret(keyField(place), 'Or paste a Reply API key')}
-                          <button class="btn" type="button" ${real} ${act('connect.replyKey', place)}>Use key</button>
-                      </div>
-                      <div class="meta reply-key-why">For a Reply account the browser sign-in does not reach.</div>`
-        }
-        ${refused === null ? null : html`<div class="note am" role="alert">${refused}</div>`}
-        ${choosing ? teamChoice(view.teams!, place, asks) : null}
-        ${(choosing ? [] : grouped(view.senders, view.pending)).map(
-            ([, heading, members, waiting]) =>
-                html`<div class="acct-group">
-                    <div class="setrow meta acct-hd">${heading}</div>
-                    ${members.map((sender) => {
-                        const [words, tone] = stateOf(sender);
-                        return html`<div class="setrow acct">
-                                <div class="grow">
-                                    <b>${sender.name}</b> <span class="meta">${sender.address}</span>
-                                </div>
-                                <span class="pillc ${tone}">${words}</span>
-                                ${offering ? rowActs(sender, place, asks) : null}
+    const acts = accountActs(state, view, place, asks, statusOf(view, place));
+    return html`${signInView(view)} ${noteView(view, place, asks)}
+    ${
+        first && firstSignInHint(state)
+            ? html`<div class="setrow meta acct-first" role="note">
+                  The first Reply account you sign in is the one campaigns send through.
+              </div>`
+            : null
+    }
+    ${choosing ? teamChoice(view.teams!, place, asks) : null}
+    ${acts.length > 0 ? html`<div class="setrow acct-acts">${acts}</div>` : null}
+    ${
+        view.signedIn || view.authUnread
+            ? null
+            : html`<div class="reply-key">
+                      ${secret(keyField(place), 'Or paste a Reply API key')}
+                      <button class="btn" type="button" ${asks} ${act('connect.replyKey', place)}>Use key</button>
+                  </div>
+                  <div class="meta reply-key-why">For a Reply account the browser sign-in does not reach.</div>`
+    }
+    ${refused === null ? null : html`<div class="note am" role="alert">${refused}</div>`}
+    ${(choosing ? [] : grouped(view.senders, view.pending)).map(
+        ([, heading, members, waiting]) =>
+            html`<div class="acct-group">
+                <div class="setrow meta acct-hd">${heading}</div>
+                ${members.map((sender) => {
+                    const [words, tone] = stateOf(sender);
+                    return html`<div class="setrow acct">
+                            <div class="grow">
+                                <strong>${sender.name}</strong> <span class="meta">${sender.address}</span>
                             </div>
-                            ${offering ? limitView(sender, place, asks) : null}`;
-                    })}
-                    ${waiting.map((row) => pendingView(row))}
-                    ${
-                        waiting.length > 0
-                            ? html`<div class="setrow meta acct-pending-hint">
-                                  A link here is not shown again: connect the mailbox or LinkedIn account again to make
-                                  a new link.
-                              </div>`
-                            : null
-                    }
-                </div>`,
-        )}
-        ${(choosing ? [] : unlisted(view)).map((line) => html`<div class="setrow meta acct-none">${line}</div>`)}
-        ${
-            offering && !choosing
-                ? html`<div class="setrow">
-                          <div class="grow meta">
-                              Mailboxes and LinkedIn accounts are read again when this window takes the focus back.
-                          </div>
-                          <button class="btn sm" type="button" ${asks} ${act('connect.connectSender', place)}>
-                              Connect a mailbox or LinkedIn
-                          </button>
-                          <button class="btn sm" type="button" ${act('connect.check')}>Check again</button>
+                            <span class="pillc ${tone}">${words}</span>
+                            ${offering ? rowActs(sender, place, asks) : null}
+                        </div>
+                        ${offering ? limitView(sender, place, asks) : null}`;
+                })}
+                ${waiting.map((row) => pendingView(row))}
+                ${
+                    waiting.length > 0
+                        ? html`<div class="setrow meta acct-pending-hint">
+                              A link here is not shown again: connect the mailbox or LinkedIn account again to make a
+                              new link.
+                          </div>`
+                        : null
+                }
+            </div>`,
+    )}
+    ${(choosing ? [] : unlisted(view)).map((line) => html`<div class="setrow meta acct-none">${line}</div>`)}
+    ${
+        offering && !choosing
+            ? html`<div class="setrow">
+                      <div class="grow meta">
+                          Mailboxes and LinkedIn accounts are read again when this window takes the focus back.
                       </div>
-                      <label class="setrow meta link-copy">
-                          <input
-                              type="checkbox"
-                              data-change="connect.copyLinks"
-                              ${copying.value ? html`checked` : null}
-                          />
-                          Copy a new link to hand on to whoever owns the mailbox or LinkedIn account, instead of opening
-                          it here
-                      </label>
-                      ${connecting.value === place ? senderChoices(view, place, asks) : null}`
-                : null
-        }
-        ${shown !== null ? dialogView(shown, asks) : null}`;
+                      <button class="btn sm" type="button" ${asks} ${act('connect.connectSender', place)}>
+                          Connect a mailbox or LinkedIn
+                      </button>
+                  </div>
+                  <label class="setrow meta link-copy">
+                      <input type="checkbox" data-change="connect.copyLinks" ${copying.value ? html`checked` : null} />
+                      Copy a new link to hand on to whoever owns the mailbox or LinkedIn account, instead of opening it
+                      here
+                  </label>
+                  ${connecting.value === place ? senderChoices(view, place, asks) : null}`
+            : null
+    }
+    ${shown !== null ? dialogView(shown, asks) : null}`;
 }
 
 /**
- * The acts on the card's account as a whole, beside its name: Sign in with Reply while it is not signed in, Sign out once it
- * is, but where the notice of a change offers it, and Remove where the Reply CLI holds its profile, it is not the Reply
- * CLI's own `default` and no route that names no profile follows it; each only where the desktop has it.
+ * The acts on the card's account as a whole, in a row of their own under its sign-in: Sign in with Reply while it is not
+ * signed in, Sign out once it is, but where the notice of a change offers it, Remove where the Reply CLI holds its profile,
+ * it is not the Reply CLI's own `default` and no route that names no profile follows it, and Make default on a ready card
+ * where the desktop has it and the routes were read and name no default at all, since a card's first sign-in makes it the
+ * default by itself; each only where the desktop has it.
  */
-function accountActs(view: AccountView, place: Place, real: Html | null): Html[] {
-    const signIn = signInButton(view, place, real);
+function accountActs(
+    state: DesktopSetup,
+    view: AccountView,
+    place: Place,
+    real: Html | null,
+    status: AccountStatus,
+): Html[] {
+    // While a browser's sign-in runs on the card, Cancel takes Sign in with Reply's place, the one act left on.
+    const running = signingIn.value;
+    const cancelling = running?.place === place && running.browser && cancelsSignIn();
+    const signIn = cancelling
+        ? html`<button
+              class="btn p"
+              type="button"
+              ${cancelAsked.value === place ? html`disabled` : null}
+              ${act('connect.cancelSignIn', place)}
+          >
+              Cancel
+          </button>`
+        : signInButton(view, place, real);
     const acts = signIn === null ? [] : [signIn];
     if (view.ref === null) return acts;
     if (view.signedIn && signsOut() && (view.change === null || !keepsChange()))
@@ -1766,6 +2157,14 @@ function accountActs(view: AccountView, place: Place, real: Html | null): Html[]
     if (view.held && !view.followed && view.ref.name !== 'default' && removesAccount())
         acts.push(
             html`<button class="btn" type="button" ${real} ${act('connect.removeAccount', place)}>Remove</button>`,
+        );
+    if (status === 'ready' && view.changesTeam && changesTeam())
+        acts.push(
+            html`<button class="btn" type="button" ${real} ${act('connect.changeTeam', place)}>Change team</button>`,
+        );
+    if (offersDefault(state, status))
+        acts.push(
+            html`<button class="btn" type="button" ${real} ${act('connect.makeDefault', place)}>Make default</button>`,
         );
     return acts;
 }
@@ -1819,13 +2218,14 @@ function replyCard(
         <div class="bd">
             <div class="reply-top">
                 <div class="grow">${replyHead()}</div>
-                ${view === null ? null : accountActs(view, place, asking(busy))}
+                ${checkAccounts()}
             </div>
             ${notInDemo()}
             ${notes && setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${notes && failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
-            ${cliLines(state.reply, real)} ${accountsLines(state)}
-            ${view === null ? null : html`${accountHead(state, view, place, asking(busy))}${accountBody(state.reply, view, busy, place)}`}
+            ${cliLines(state.reply, real)}
+            ${accountsLines(state, true, view !== null && offersDefault(state, statusOf(view, place)))}
+            ${view === null ? null : html`${accountHead(state, view, place)}${accountBody(state, view, busy, place, true)}`}
             ${manageInReply()}
         </div>
     </div>`;
@@ -1836,31 +2236,25 @@ function replySection(state: DesktopSetup, busy: Html | null): Html {
     const failure = setupError.value;
     return html`<div class="card reply-card reply-section" role="region" aria-label="Reply">
         <div class="bd">
-            <div class="reply-top"><div class="grow">${replyHead()}</div></div>
+            <div class="reply-top">
+                <div class="grow">${replyHead()}</div>
+                ${checkAccounts()}
+            </div>
             ${notInDemo()}
             ${setupBusy.value ? html`<div class="note" role="status"><span class="spin"></span>${setupBusy.value}</div>` : null}
             ${failure ? html`<div class="note am" role="alert">${failure}</div>` : null}
-            ${cliLines(state.reply, realBusy(busy))} ${accountsLines(state)} ${addAccountView(state, realBusy(busy))}
-            ${manageInReply()}
+            ${cliLines(state.reply, realBusy(busy))} ${accountsLines(state, false)}
+            ${addAccountView(state, realBusy(busy))} ${manageInReply()}
         </div>
     </div>`;
 }
 
 /** One account's card on the Accounts page, at a place of its own. */
-function accountCard(state: DesktopSetup, view: AccountView, busy: Html | null): Html {
+function accountCard(state: DesktopSetup, view: AccountView, busy: Html | null, first: boolean): Html {
     const place = accountPlace(view);
-    const asks = asking(busy);
     const label = view.ref === null ? 'Reply account' : `Reply account ${view.ref.name}`;
     return html`<div class="card reply-card reply-account" role="region" aria-label="${label}">
-        <div class="bd">
-            <div class="reply-top">
-                <div class="grow">
-                    ${accountHead(state, view, place, asks) ?? html`<div class="acct-head"><span class="acct-type">Reply</span></div>`}
-                </div>
-                ${accountActs(view, place, asks)}
-            </div>
-            ${accountBody(state.reply, view, busy, place)}
-        </div>
+        <div class="bd">${accountHead(state, view, place)} ${accountBody(state, view, busy, place, first)}</div>
     </div>`;
 }
 
@@ -2023,7 +2417,7 @@ export function accountsReplyView(): Html {
     }
     const busy = setupBusy.value === null ? null : html`disabled`;
     return html`<div class="reply-accounts" role="region" aria-label="Reply accounts">
-        ${replySection(state, busy)} ${accountViews(state).map((view) => accountCard(state, view, busy))}
+        ${replySection(state, busy)} ${accountViews(state).map((view, at) => accountCard(state, view, busy, at === 0))}
     </div>`;
 }
 

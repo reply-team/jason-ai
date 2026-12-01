@@ -1,7 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
-import type { DesktopReplySender, DesktopReplyChannel, DesktopReplyRefusal, DesktopSetup } from '../platform/desktop';
+import type {
+    DesktopReplySender,
+    DesktopReplyChannel,
+    DesktopReplyDone,
+    DesktopReplyRefusal,
+    DesktopSetup,
+} from '../platform/desktop';
 import { activatePlugins } from '../platform/plugin';
 import { browserPlugins } from '../plugins';
 import { route } from '../router';
@@ -77,7 +83,7 @@ const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, 
 /** Words as drawn: the hint of a Reply account’s mark shows only under the pointer or the keyboard’s focus. */
 const drawnWords = (element: Element) => {
     const drawn = element.cloneNode(true) as Element;
-    drawn.querySelectorAll('.acct-elsewhere-hint').forEach((hint) => hint.remove());
+    drawn.querySelectorAll('.acct-elsewhere-hint, .acct-mark-hint').forEach((hint) => hint.remove());
     return words(drawn);
 };
 
@@ -98,11 +104,21 @@ const statusReads = (desktop: StubDesktop) => desktop.calls.filter((call) => cal
 
 const focusBack = () => fireEvent.focus(window);
 
+/** The card's one status, as the right end of its account's head says it. */
+const statusOf = (card: HTMLElement) => words(card.querySelector('.acct-head > .acct-status:last-child')!);
+
+/** The card's sign-in as its labelled rows say it, each a label and what it names. */
+const signInRows = (card: HTMLElement) =>
+    Array.from(card.querySelectorAll('.reply-state .acct-field'), (row) => [
+        words(row.querySelector('.acct-label')!),
+        words(row.querySelector('.grow')!),
+    ]);
+
 /** Each sender's row as a person reads it: the heading over it, its name and its state. */
 function rows(card: HTMLElement): [string, string, string][] {
     return Array.from(card.querySelectorAll<HTMLElement>('.acct')).map((row) => [
         words(row.closest('.acct-group')!.querySelector('.acct-hd')!),
-        words(row.querySelector('b')!),
+        words(row.querySelector('strong')!),
         words(row.querySelector('.pillc')!),
     ]);
 }
@@ -202,7 +218,7 @@ describe('the Reply card', () => {
         });
         const pill = (name: string) =>
             Array.from(card.querySelectorAll<HTMLElement>('.acct'))
-                .find((row) => words(row.querySelector('b')!) === name)!
+                .find((row) => words(row.querySelector('strong')!) === name)!
                 .querySelector('.pillc')!.className;
         expect(pill('Account e1')).toBe('pillc green');
         expect(pill('Account e2')).toBe('pillc red');
@@ -281,28 +297,25 @@ describe('the Reply card, a channel it did not list', () => {
     it('says a channel that could not be read in its own fixed sentence, never as an absent one', async () => {
         const card = replyCard((renderConnect(with_([], ['linkedin'])), await openConnect()));
         expect(rows(card)).toEqual([['Email', 'Account em1', 'Connected']]);
-        expect(noted(card)).toEqual(['LinkedIn accounts could not be read. Check again.']);
+        expect(noted(card)).toEqual(['LinkedIn accounts could not be read.']);
         expect(card.textContent).not.toContain('has no LinkedIn');
     });
 
     it('says the unread sentence for email too, and one line for each channel when both ended so', async () => {
         const card = replyCard((renderConnect(with_(['linkedin'], ['email'])), await openConnect()));
-        expect(noted(card)).toEqual([
-            'This Reply account has no LinkedIn.',
-            'Mailboxes could not be read. Check again.',
-        ]);
+        expect(noted(card)).toEqual(['This Reply account has no LinkedIn.', 'Mailboxes could not be read.']);
     });
 
     it('says a listed channel whose links still waiting could not be read in its own line, its mailboxes or LinkedIn accounts staying', async () => {
         const card = replyCard((renderConnect(with_([], ['linkedin'], ['email'])), await openConnect()));
         expect(rows(card)).toEqual([['Email', 'Account em1', 'Connected']]);
         expect(noted(card)).toEqual([
-            'LinkedIn accounts could not be read. Check again.',
-            'Email links still waiting could not be read. Check again.',
+            'LinkedIn accounts could not be read.',
+            'Email links still waiting could not be read.',
         ]);
         cleanup();
         const linkedin = replyCard((renderConnect(with_([], [], ['linkedin'])), await openConnect()));
-        expect(noted(linkedin)).toEqual(['LinkedIn links still waiting could not be read. Check again.']);
+        expect(noted(linkedin)).toEqual(['LinkedIn links still waiting could not be read.']);
         expect(within(linkedin).getByRole('button', { name: 'Check again' })).toBeTruthy();
     });
 
@@ -330,9 +343,21 @@ describe('the Reply card, a channel it did not list', () => {
 describe('the Reply card, reading again', () => {
     afterEach(() => vi.useRealTimers());
 
-    it('has a Check again button that reads the list again', async () => {
+    it('has one Check again, an icon at the top of the card, that reads the list again', async () => {
         const desktop = renderConnect(withSenders([sender('em1', 'email', 'connected')]));
         const card = replyCard(await openConnect());
+        // Named Check again, its hint saying what it reads; none among the card's acts or its rows. Breaks if the card draws
+        // a Check again button of its own again.
+        const again = within(card).getAllByRole('button', { name: 'Check again' });
+        expect(
+            again.map((button) => [
+                button.closest('.reply-top') !== null,
+                button.classList.contains('check-again'),
+                button.querySelector('svg') !== null,
+                words(button.querySelector('.check-again-hint')!),
+            ]),
+        ).toEqual([[true, true, true, 'Reads the Reply accounts again.']]);
+        expect(words(card)).not.toContain('Check again');
         const before = statusReads(desktop);
         fireEvent.click(within(card).getByRole('button', { name: 'Check again' }));
         await waitFor(() => expect(statusReads(desktop)).toBe(before + 1));
@@ -392,7 +417,7 @@ describe('the Reply card, its acts', () => {
     };
     const rowOf = (card: () => HTMLElement, name: string) =>
         Array.from(card().querySelectorAll<HTMLElement>('.acct')).find(
-            (each) => words(each.querySelector('b')!) === name,
+            (each) => words(each.querySelector('strong')!) === name,
         )!;
     const buttonsOf = (row: HTMLElement) => within(row).queryAllByRole('button').map(words);
     const opened = 'The link opened in your browser.';
@@ -425,7 +450,7 @@ describe('the Reply card, its acts', () => {
         expect(words(card.querySelector('.reply-why')!)).toBe(
             'Reply.io is the service Jason sends through. You connect your Gmail, Outlook or other mailbox and your LinkedIn account to it, and Jason sends from them once you approve.',
         );
-        expect(words(card)).toContain('Not signed in');
+        expect(statusOf(card)).toBe('Not signed in');
         expect(words(card)).not.toContain('Jason uses this sign-in');
         expect(words(card)).not.toContain('Jason does not use it yet');
         expect(within(card).getByRole('button', { name: 'Sign in with Reply' }).classList.contains('p')).toBe(true);
@@ -439,7 +464,7 @@ describe('the Reply card, its acts', () => {
         ).toBeTruthy();
         cleanup();
 
-        // A sign-in the desktop could not read is said as that, in the sign-in's place, with Check again in its row:
+        // A sign-in the desktop could not read is said as that, in the sign-in's place, beside the card's Check again:
         // neither "Not signed in" nor "Signed in as". No sign-in and no key field are offered, since either could replace
         // a sign-in the card cannot see; nor any act on an account.
         const signedOut = { ...setupFound.reply, signedIn: false, user: null, accounts: [] };
@@ -447,13 +472,14 @@ describe('the Reply card, its acts', () => {
         const unread = replyCard(await openConnect());
         const row = unread.querySelector<HTMLElement>('.reply-state')!;
         expect(words(row.querySelector('.grow')!)).toBe('The Reply sign-in could not be read.');
-        expect(within(row).getAllByRole('button').map(words)).toEqual(['Check again']);
+        expect(statusOf(unread)).toBe('Could not be read');
+        expect(within(row).queryAllByRole('button')).toEqual([]);
         expect(words(unread)).not.toMatch(/not signed in|signed in as|uses this sign-in|does not use it yet/i);
         expect(within(unread).queryByRole('button', { name: 'Sign in with Reply' })).toBeNull();
         expect(within(unread).queryByPlaceholderText('Or paste a Reply API key')).toBeNull();
         expect(within(unread).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
         const reads = statusReads(desktop);
-        fireEvent.click(within(row).getByRole('button', { name: 'Check again' }));
+        fireEvent.click(within(unread).getByRole('button', { name: 'Check again' }));
         await waitFor(() => expect(statusReads(desktop)).toBe(reads + 1));
         cleanup();
 
@@ -461,13 +487,14 @@ describe('the Reply card, its acts', () => {
         const older: Partial<DesktopSetup['reply']> = { ...signedOut };
         delete older.notRead;
         renderConnect({ ...setupFound, reply: older as DesktopSetup['reply'] });
-        expect(words(replyCard(await openConnect()).querySelector('.reply-state')!)).toBe('Not signed in');
+        const earlier = replyCard(await openConnect());
+        expect([statusOf(earlier), earlier.querySelector('.reply-state')]).toEqual(['Not signed in', null]);
     });
 
     it('keeps who is signed in beside the same card, and says nothing of who uses it, read or not', async () => {
         renderConnect({ ...setupFound, reply: { ...setupFound.reply, signedIn: true, user: 'ann@example.test' } });
         const card = replyCard(await openConnect());
-        expect(words(card.querySelector('.reply-state')!)).toBe('Signed in as ann@example.test');
+        expect([statusOf(card), signInRows(card)]).toEqual(['Ready', [['Login', 'ann@example.test']]]);
         // Another login is another Reply account: a signed-in card offers no sign-in, by the browser or by a key.
         expect(within(card).queryByRole('button', { name: 'Sign in with Reply' })).toBeNull();
         expect(within(card).queryByPlaceholderText('Or paste a Reply API key')).toBeNull();
@@ -481,7 +508,7 @@ describe('the Reply card, its acts', () => {
                 reply: { ...setupFound.reply, signedIn: true, user: 'ann@example.test', ...reply },
             });
             const shown = replyCard(await openConnect());
-            expect(words(shown.querySelector('.reply-state')!)).toBe('Signed in as ann@example.test');
+            expect(signInRows(shown)).toEqual([['Login', 'ann@example.test']]);
             expect(words(shown)).not.toMatch(/uses this sign-in|does not use it yet|whether jason uses/i);
             cleanup();
         }
@@ -497,6 +524,7 @@ describe('the Reply card, its acts', () => {
                         default: defaulted === 'default',
                         signedIn: true,
                         user: 'ada@example.test',
+                        team: { id: '3', name: 'Made-up Three' },
                         senders: [mailbox],
                     }),
                     replyAccount('outbound', {
@@ -509,14 +537,16 @@ describe('the Reply card, its acts', () => {
             );
         const desktop = renderConnect(twoAccounts('outbound'));
         let card = replyCard(await openConnect());
-        expect(drawnWords(card.querySelector('.acct-head')!)).toBe('Reply outbound Default');
+        expect(drawnWords(card.querySelector('.acct-head')!)).toBe(
+            'Reply account “outbound” Used for campaigns Not signed in',
+        );
         // Its profile is not on Reply's production: the card's mark says so, here as on the Accounts page.
         expect(
             within(card.querySelector<HTMLElement>('.acct-head')!)
                 .getByRole('img', { name: 'Not Reply’s production: https://api.example.test' })
                 .querySelector('.acct-elsewhere-hint')?.textContent,
         ).toBe('Not Reply’s production: https://api.example.test');
-        expect(words(card.querySelector('.reply-state')!)).toBe('Not signed in');
+        expect(card.querySelector('.reply-state')).toBeNull();
         expect(card.querySelector('.acct')).toBeNull();
         fireEvent.click(within(card).getByRole('button', { name: 'Sign in with Reply' }));
         await waitFor(() => expect(desktop.calls.some((call) => call.name === 'setup.connectReply')).toBe(true));
@@ -527,8 +557,18 @@ describe('the Reply card, its acts', () => {
 
         const none = renderConnect(twoAccounts(null));
         card = replyCard(await openConnect());
-        expect(words(card.querySelector('.acct-head')!)).toBe('Reply default Make default');
-        expect(card.querySelector('.acct-head [role="img"]')).toBeNull();
+        expect(words(card.querySelector('.acct-head')!)).toBe('Reply account “default” Ready');
+        expect(Array.from(card.querySelectorAll('.acct-acts button'), words)).toEqual(['Sign out', 'Make default']);
+        // The one card here asks for its own account to be made the default. Breaks if it points at "these" cards, as the
+        // Accounts page's section does, where there is one.
+        expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([
+            'Campaigns have no Reply account to send through yet. Make it the default.',
+        ]);
+        expect(signInRows(card)).toEqual([
+            ['Login', 'ada@example.test'],
+            ['Team', 'Made-up Three'],
+        ]);
+        expect(card.querySelector('.acct-head .acct-elsewhere')).toBeNull();
         expect(words(card.querySelector('.acct')!)).toContain('Made-up Sales');
         fireEvent.click(within(card.querySelector<HTMLElement>('.acct')!).getByRole('button', { name: 'Unblock' }));
         await waitFor(() => expect(none.calls.some((call) => call.name === 'setup.replyUnblock')).toBe(true));
@@ -536,6 +576,27 @@ describe('the Reply card, its acts', () => {
             'm_1',
             { type: 'reply', name: 'default' },
         ]);
+        cleanup();
+
+        // Where the account signed in is not the one the card draws, or the card draws none, the line sends the person to
+        // Accounts. Breaks if it asks for "it" to be made the default where the card offers no Make default.
+        const elsewhere = 'Campaigns have no Reply account to send through yet: make one the default on Accounts.';
+        const outbound = replyAccount('outbound', {
+            signedIn: true,
+            user: 'ada@example.test',
+            team: { id: '3', name: 'Made-up Three' },
+        });
+        renderConnect(withReplyAccounts(setupFound, [replyAccount('default'), outbound], { noDefault: true }));
+        card = replyCard(await openConnect());
+        expect(words(card.querySelector('.acct-head')!)).toBe('Reply account “default” Not signed in');
+        expect(Array.from(card.querySelectorAll('.acct-acts button'), words)).toEqual(['Sign in with Reply']);
+        expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([elsewhere]);
+        cleanup();
+
+        renderConnect(withReplyAccounts(setupFound, [replyAccount('sales'), outbound], { noDefault: true }));
+        card = replyCard(await openConnect());
+        expect(card.querySelector('.acct-head')).toBeNull();
+        expect(Array.from(card.querySelectorAll('.no-default'), words)).toEqual([elsewhere]);
     });
 
     it('says a key’s refusal for the account it was asked for: not once the card shows another account, nor when it shows that one again, nor where the default moved while the key was asked', async () => {
@@ -630,7 +691,14 @@ describe('the Reply card, its acts', () => {
         const before = statusReads(desktop);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Check now' }));
         await waitFor(() => expect(statusReads(desktop)).toBe(before + 1));
-        fireEvent.click(within(dialogOf(card)).getByRole('button', { name: 'Close' }));
+        // The opened link's panel stays through a read that changes nothing of the sign-in, and goes once the sign-in is
+        // another login: the link was made for the account as it was. Breaks if a link's panel outlives a change of its
+        // account, or goes on a read that changed nothing.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(words(dialogOf(card))).toContain(opened);
+        desktop.status = { ...desktop.status, reply: { ...desktop.status.reply, user: 'cy@example.test' } };
+        fireEvent.click(within(dialogOf(card)).getByRole('button', { name: 'Check now' }));
+        await waitFor(() => expect(within(card()).queryByRole('dialog')).toBeNull());
         await addAccount(card, 'Outlook');
         await waitFor(() => expect(words(dialogOf(card))).toContain(opened));
         expect(actCalls(desktop)[1]).toEqual(['setup.replyConnect', 'email', { provider: 'office365' }]);
@@ -789,6 +857,24 @@ describe('the Reply card, its acts', () => {
         fireEvent.click(within(dialogOf(card)).getByRole('button', { name: 'Delete anyway…' }));
         await waitFor(() => expect(words(dialogOf(card))).toContain('Done.'));
         expect(actCalls(desktop)[1]).toEqual(['setup.replyDelete', 'linkedin', '11', { force: true }]);
+        // A refusal's offer goes once the account is signed in as another login under it: Delete anyway would act on
+        // that one. A read that changes nothing of the sign-in keeps it. Breaks if a finished act's panel outlives the
+        // change of its account.
+        desktop.actAnswers.set(
+            'setup.replyDelete',
+            refusal('Sequences use this LinkedIn account, so it was not deleted.', 'linkedin.account_in_use', 'force'),
+        );
+        fireEvent.click(within(rowOf(card, 'Account 11')).getByRole('button', { name: 'Delete' }));
+        await waitFor(() => within(dialogOf(card)).getByRole('button', { name: 'Delete anyway…' }));
+        const reads = statusReads(desktop);
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(statusReads(desktop)).toBe(reads + 1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(within(dialogOf(card)).getByRole('button', { name: 'Delete anyway…' })).toBeTruthy();
+        desktop.status = { ...desktop.status, reply: { ...desktop.status.reply, user: 'cy@example.test' } };
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(within(card()).queryByRole('dialog')).toBeNull());
+        expect(actCalls(desktop)).toHaveLength(3);
     });
 
     it('offers Reconnect on a signed-out answer, and no Pause or Resume for that account while it stands', async () => {
@@ -844,6 +930,24 @@ describe('the Reply card, its acts', () => {
         expect(card().querySelector('img')).toBeNull();
         // One ask per click: a reread is a read of the list, never the act again.
         expect(desktop.calls.filter((call) => call.name === 'setup.replyPause')).toHaveLength(3);
+        // A refusal that asked for a read again stays through a later read that changes nothing of the sign-in, and goes
+        // once the sign-in is another login. Breaks if such a refusal outlives a change of its account.
+        desktop.actAnswers.set(
+            'setup.replyPause',
+            refusal('Its state changed meanwhile.', 'account.status_changed', null, true),
+        );
+        const reads = statusReads(desktop);
+        fireEvent.click(within(rowOf(card, 'Account 11')).getByRole('button', { name: 'Pause' }));
+        await waitFor(() => within(dialogOf(card)).getByRole('alert'));
+        await waitFor(() => expect(statusReads(desktop)).toBe(reads + 1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(statusReads(desktop)).toBe(reads + 2));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(words(within(dialogOf(card)).getByRole('alert'))).toBe('Its state changed meanwhile.');
+        desktop.status = { ...desktop.status, reply: { ...desktop.status.reply, user: 'cy@example.test' } };
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(within(card()).queryByRole('dialog')).toBeNull());
     });
 
     it('reads a mailbox’s daily limit into a field, and sets it to what is typed on Set', async () => {
@@ -894,7 +998,8 @@ describe('the Reply card, its acts', () => {
         );
         cleanup();
 
-        // A version the desktop could not read: said as that with Check again, in place of the sentence below the
+        // A version the desktop could not read: said as that with the Check again icon in its row, its hint saying it
+        // reads the version again, in place of the sentence below the
         // minimum and its Update, which it still sends for a page of an earlier version; no act is offered.
         const unreadVersion = {
             ...setupFound.reply,
@@ -907,14 +1012,25 @@ describe('the Reply card, its acts', () => {
         const unread = () => replyCard(again);
         const row = unread().querySelector<HTMLElement>('.version-unread')!;
         expect(words(row.querySelector('.grow')!)).toBe('The Reply CLI’s version could not be read.');
-        expect(within(row).getAllByRole('button').map(words)).toEqual(['Check again']);
+        expect(
+            within(row)
+                .getAllByRole('button')
+                .map((button) => [
+                    button.getAttribute('aria-label'),
+                    button.classList.contains('check-again'),
+                    words(button.querySelector('.check-again-hint')!),
+                ]),
+        ).toEqual([['Check the Reply CLI’s version again', true, 'Reads the Reply CLI’s version again.']]);
+        // Its name is its own: a screen reader, which the hint is hidden from, never hears two buttons of one name. Breaks
+        // if the version's icon is named Check again beside the accounts' one.
+        expect(within(unread()).getAllByRole('button', { name: 'Check again' })).toHaveLength(1);
         expect(unread().querySelector('.below-minimum')).toBeNull();
         expect(words(unread())).not.toContain('or later');
         expect(within(unread()).queryByRole('button', { name: 'Update' })).toBeNull();
         expect(within(unread()).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
         expect(buttonsOf(rowOf(unread, 'Account 2'))).toEqual([]);
         const reads = statusReads(asked);
-        fireEvent.click(within(row).getByRole('button', { name: 'Check again' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Check the Reply CLI’s version again' }));
         await waitFor(() => expect(statusReads(asked)).toBe(reads + 1));
         expect(asked.calls.filter((call) => call.name === 'setup.installProgram')).toEqual([]);
         cleanup();
@@ -989,7 +1105,7 @@ describe('the Reply card, its acts', () => {
     });
 
     it('says what came of the update at the start in one line, as text, and nothing where the desktop says nothing', async () => {
-        const updated = 'Jason updated the Reply CLI to 0.24.0 when it started.';
+        const updated = 'Jason updated the Reply CLI to 0.25.0 when it started.';
         renderConnect({ ...setupFound, reply: { ...setupFound.reply, startUpdate: updated } });
         const outcomes = (card: HTMLElement) => Array.from(card.querySelectorAll('.start-update'), words);
         expect(outcomes(replyCard(await openConnect()))).toEqual([updated]);
@@ -1190,6 +1306,35 @@ describe('the Reply card, its acts', () => {
         await waitFor(() =>
             expect(words(within(cardIn('one')()).getByRole('dialog'))).toBe(`Sign out Done. ${notConfirmed} Close`),
         );
+        expect(within(cardIn('two')()).queryByRole('dialog')).toBeNull();
+        // A card that goes while its act is asked takes its dialog with it, but the desktop still runs the act: the other
+        // card's acts stay off as while it was asked until it answers, and its warning opens nowhere. Breaks if the card's
+        // going turns them on before the answer, they stay off after it, or the warning opens on the other card.
+        let held: (answer: DesktopReplyDone) => void = () => undefined;
+        desktop.setup.signOut = () => new Promise((resolve) => (held = resolve));
+        const actsOfTwo = () =>
+            Array.from(cardIn('two')().querySelectorAll<HTMLButtonElement>('button'))
+                .filter((button) => button.closest('[role="dialog"]') === null)
+                .map((button) => `${words(button)}${button.disabled ? ' (off)' : ''}`);
+        const twoBefore = actsOfTwo();
+        fireEvent.click(within(cardIn('one')()).getByRole('button', { name: 'Sign out' }));
+        await waitFor(() => expect(words(within(cardIn('one')()).getByRole('dialog'))).toContain('Signing it out…'));
+        const twoAsked = actsOfTwo();
+        expect(twoAsked).not.toEqual(twoBefore);
+        rerender(
+            <>
+                <div className="one" />
+                <div className="two">
+                    <Painted view={two} onGone={() => dropDialogs(chatPlace('chat_two'))} />
+                </div>
+            </>,
+        );
+        expect(heldDialog()).toBeNull();
+        expect(actsOfTwo()).toEqual(twoAsked);
+        const before = statusReads(desktop);
+        held({ done: true, warning: notConfirmed });
+        await waitFor(() => expect(statusReads(desktop)).toBeGreaterThan(before));
+        await waitFor(() => expect(actsOfTwo()).toEqual(twoBefore));
         expect(within(cardIn('two')()).queryByRole('dialog')).toBeNull();
         stop();
         unbind();

@@ -85,7 +85,7 @@ const accountCard = () => document.querySelector<HTMLElement>('.reply-account')!
 const button = (inside: HTMLElement, name: string) => within(inside).getByRole('button', { name }) as HTMLButtonElement;
 const notes = () => screen.queryAllByRole('note').filter((each) => words(each) === sentence);
 const rowOf = (card: HTMLElement) =>
-    within(card).getByText('Sales inbox', { selector: 'b' }).closest<HTMLElement>('.acct')!;
+    within(card).getByText('Sales inbox', { selector: 'strong' }).closest<HTMLElement>('.acct')!;
 
 beforeEach(() => {
     setup.value = null;

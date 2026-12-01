@@ -240,7 +240,11 @@ public class ReplyPackageTests
 
         // The README and the manifest say what that release brings; the manifest names it last in its account of releases.
         Assert.Contains(
-            $"{ReplyCliRelease.Version} is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply",
+            $"{ReplyCliRelease.Version} is the release whose browser sign-in, `reply auth login`, asks who signs in every time",
+            Flat(readme),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "0.24.0 is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply",
             Flat(readme),
             StringComparison.Ordinal);
         // Each earlier release is credited with its own change: the kept sign-in and the single refresher are 0.23.1's,
@@ -1710,8 +1714,9 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.20.1: the package needs the reply-cli the stand-in answers as, the first whose sign-out
-    /// ends the sign-in at Reply's sign-in server too, from 0.24.0, after it kept the sign-in through a token refresh that
+    /// The changelog opens with 0.20.1: the package needs the reply-cli the stand-in answers as, the first whose browser
+    /// sign-in asks who signs in every time and clears a team pin the new sign-in cannot use, from 0.25.0, after its
+    /// sign-out ended the sign-in at Reply's sign-in server too, from 0.24.0, and it kept the sign-in through a token refresh that
     /// fails for a passing reason, from 0.23.1, and on Windows waited a few seconds for a credentials file another program
     /// holds, from 0.23.2, and the section says what a person with an older one sees and does; a failure's trace carries
     /// the CLI's own sentence beside its code and the status, a refusal at status 200 is one of an item of Reply's answer,
@@ -1727,7 +1732,8 @@ public class ReplyPackageTests
         Assert.All(
             new[]
             {
-                $"Needs reply-cli {ReplyCliRelease.Version} or newer", "`reply auth logout`", "sign-in server",
+                $"Needs reply-cli {ReplyCliRelease.Version} or newer", "asks who signs in every time", "team pin",
+                "`reply auth logout`", "sign-in server, from 0.24.0",
                 "a token refresh fails for a passing reason",
                 "one process at a time refresh it, from 0.23.1", "on Windows", "another program holds, from 0.23.2",
                 "`executable_incompatible`", "`unavailable`", "npm install -g reply-cli",

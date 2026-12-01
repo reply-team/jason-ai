@@ -78,8 +78,12 @@ trace, the key and the moment included.
   Where `npm install -g` is refused with `EACCES`, npm's global prefix is a directory this account does not own:
   install it under a prefix of the account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin`
   on the search path the runtime sees, as "A runtime that can find it" below says.
-- **Version 0.24.0 or newer.** The manifest asks for that, and a reload runs `reply --version` and reads
-  the answer. 0.24.0 is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply too: it revokes a
+- **Version 0.25.0 or newer.** The manifest asks for that, and a reload runs `reply --version` and reads
+  the answer. 0.25.0 is the release whose browser sign-in, `reply auth login`, asks who signs in every time, even where
+  the browser is signed in to Reply already, so a second Reply account signed in from it is not the first one's login;
+  and a sign-in clears the profile's team pin where the new sign-in cannot use that team, and says so. Jason Desktop's
+  sign-ins run it.
+  0.24.0 is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply too: it revokes a
   browser's sign-in at Reply's sign-in server before it removes it from this computer, where an older CLI only
   removed it here. Jason Desktop's Sign out runs it.
   0.23.1 is the release that keeps the sign-in when a token refresh fails for a passing reason, a 429, a

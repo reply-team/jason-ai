@@ -27,6 +27,8 @@ export const invokeChannels = {
     'setup.signOut': 'jason:setup.signOut',
     'setup.removeAccount': 'jason:setup.removeAccount',
     'setup.keepChange': 'jason:setup.keepChange',
+    'setup.changeTeam': 'jason:setup.changeTeam',
+    'setup.cancelSignIn': 'jason:setup.cancelSignIn',
     'theme.get': 'jason:theme.get',
     'theme.set': 'jason:theme.set',
     'updates.key': 'jason:updates.key',
