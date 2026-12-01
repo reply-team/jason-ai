@@ -778,12 +778,13 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   mailboxes (SMTP/IMAP), signatures and a LinkedIn account's limits are set in Reply, which the window links to.
   One Reply account is the default, marked **Used for campaigns**: the one the global default route names, the route a
   campaign's work falls back to last. Every other global route to Jason's Reply plugin marks the card of the Reply
-  account it names, at most once a channel: every route of one channel's work, its messages, its invitations or any
-  other of its operations, as one **Used for email** or **Used for LinkedIn**; every route of work with no channel as
-  one **Used for other work**, but on the default's card, which carries that work already. Each mark's hint, under the
-  pointer and under the keyboard's focus, says it in a sentence ("Agents with no route of their own send LinkedIn
-  through this Reply account."), the hint of Used for other work naming that work in words ("… use this Reply account
-  for finding people and reading replies."); no operation's name shows on a card. Where the routes could not be read,
+  account it names, at most once a channel: every route of one channel's work, by its channel or, as LinkedIn
+  invitations, by its nature, as one **Used for email** or **Used for LinkedIn**; a route of messages, replies or the
+  list of mailboxes and LinkedIn accounts that names no channel as the mark of each channel no route of that work's own
+  channel takes; every route of other work as one **Used for other work**, but on the default's card, which carries
+  that work already. Each mark's hint, under the pointer and under the keyboard's focus, says it in a sentence ("Agents
+  with no route of their own use this Reply account for LinkedIn."), the hint of Used for other work naming that work in
+  words ("… use this Reply account for finding people and running campaigns."); no operation's name shows on a card. Where the routes could not be read,
   the cards stay, none is marked and none offers Make default, and the Reply section says so ("Which Reply account is
   the default could not be read."). Jason Desktop makes a default only where Jason has none, and never replaces one: a
   campaign with no route of its own
@@ -793,7 +794,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   is not signed in, whose first sign-in makes it the default by itself, nor one that waits for a team or an answer.
   Meanwhile, while no Reply account is signed in, the first card says "The first Reply account you sign in is the one
   campaigns send through."; while one is signed in and none is the default, the Reply section says "Campaigns have no
-  Reply account to send through yet. Make one of these the default." A Make
+  Reply account to send through yet. Make one of these the default.", and the one Reply card outside the Accounts
+  screen ends "Make it the default." A Make
   default that finds a default set, at its click or once it has placed the plugin, changes nothing and says so, and so
   does a sign-in, whatever that default's plugin or binding. The runtime writes the route (`jason route set --global`,
   by the Reply account's profile, journaled as yours, with a reason that tells a click on Make default from a default
@@ -844,8 +846,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   refused, and the cards' acts are off meanwhile.
   The acts that run the Reply CLI are offered only from the Reply CLI that has them. Below that version the Reply
   section says to update the Reply CLI and offers **Update**, where npm is there to update it with; a Reply CLI whose
-  version could not be read is said as that ("The Reply CLI's version could not be read.") with its own **Check again**
-  icon, never as one below it. In both cases no Reply account is drawn, nor where the Reply CLI is not found, since only
+  version could not be read is said as that ("The Reply CLI's version could not be read.") with its own icon, named
+  **Check the Reply CLI's version again**, never as one below it. In both cases no Reply account is drawn, nor where the Reply CLI is not found, since only
   the Reply CLI can read one. An update, and an install, has the runtime read its plugins again, so the Reply plugin
   takes the new
   CLI at once; that reload, like any reload of plugins, also takes up what was edited by hand since the last one:

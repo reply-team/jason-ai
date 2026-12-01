@@ -567,8 +567,9 @@ accounts were read, and one card per Reply account, each one profile of the Repl
 Reply). A card's head reads "Reply account" and its name in quotes, with a small mark beside the name where its profile
 is not on Reply's production, whose hint, shown under the pointer and under the keyboard's focus alike, gives the
 address; then its marks, at most one a channel: **Used for campaigns** for the default, **Used for email** or **Used for
-LinkedIn** for every other global route of that channel's work, **Used for other work** for those of work with no
-channel, each with a hint, shown the same way, that says it in a sentence; and at the head's right, in the same place on
+LinkedIn** for every other global route of that channel's work (LinkedIn invitations among LinkedIn's, and a route of
+messages, replies or the list of mailboxes and LinkedIn accounts that names no channel as each channel it serves),
+**Used for other work** for those of any other work, each with a hint, shown the same way, that says it in a sentence; and at the head's right, in the same place on
 every card, one status: **Ready**, **Choose a team**, **Your answer needed**, **Not signed in**, **Signing in…** or
 **Could not be read**, never "Signed in" alone. Below the head is its sign-in as two short rows, **Login** and **Team**,
 the team by its name and never a number (no Team row where Reply gives it no name), then in brackets the organization the
