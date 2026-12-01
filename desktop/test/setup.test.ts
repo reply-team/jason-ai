@@ -857,7 +857,7 @@ test('a sign-in signs in the account its card names: its key on standard input, 
     }
     await assert.rejects(withKey.connectReplyWithKey('   '), Refused);
     // The browser's, as the card's profile.
-    const b = replyBench(t, { profiles: { outbound: {} }, browser: 'ada@example.test' }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'routed-only', team_id: '9' })]) });
+    const b = replyBench(t, { profiles: { outbound: {} }, browser: 'ada@example.test' }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: '-routed', team_id: '9' })]) });
     const setup = await readSetup(b);
     from = b.record().length;
     // No account named, as a page of an earlier version asks: the default account, here none, so the profile default.
@@ -881,10 +881,11 @@ test('a sign-in signs in the account its card names: its key on standard input, 
     assert.equal(runsAfter(authUnread, from, 'reply').some((run) => run.includes('login')), false);
     assert.deepEqual(authUnread.world().credentials, { outbound: 'ada@example.test' });
     from = b.record().length;
-    // A route that names a team beside the profile is the profile's: the sign-in names the profile alone.
-    await setup.connectReply({ type: 'reply', name: 'routed-only' });
-    assert.deepEqual(runsAfter(b, from, 'reply'), ['profile list --json', 'profile add routed-only --json', '--profile routed-only auth login --json', 'skills install adapter --project --agent codex']);
-    assert.deepEqual(b.world().credentials, { default: 'ada@example.test', 'routed-only': 'ada@example.test' });
+    // A route that names a team beside the profile is the profile's: the sign-in names the profile alone. Its name begins
+    // with a hyphen, which the Reply CLI reads as an option before `--`: breaks if the name is given before it.
+    await setup.connectReply({ type: 'reply', name: '-routed' });
+    assert.deepEqual(runsAfter(b, from, 'reply'), ['profile list --json', 'profile add --json -- -routed', '--profile -routed auth login --json', 'skills install adapter --project --agent codex']);
+    assert.deepEqual(b.world().credentials, { default: 'ada@example.test', '-routed': 'ada@example.test' });
     // Made meanwhile in a terminal, the profile is there by the time of the click: never added again, which would replace
     // its settings without a word.
     const again = replyBench(t, { profiles: { outbound: {} }, seats: { 'browser@example.test': [3, 9] } }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'later' })]) });
@@ -1085,7 +1086,7 @@ test('Add Reply account makes the profile in the Reply CLI under exactly the nam
     const setup = await readSetup(b);
     let from = b.record().length;
     assert.deepEqual(await setup.addAccount('Made-up Ops'), { done: true });
-    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'add', 'Made-up Ops', '--json']]);
+    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'add', '--json', '--', 'Made-up Ops']]);
     assert.deepEqual(b.world().profiles?.['Made-up Ops'], {});
     const made = (await setup.status()).accounts?.accounts.find((each) => each.name === 'Made-up Ops');
     assert.deepEqual({ held: made?.held, signedIn: made?.signedIn }, { held: true, signedIn: false });
@@ -1204,8 +1205,8 @@ test('Remove, never for the Reply CLI’s own default nor for the account a rout
     let yes = false;
     const b = replyBench(t, {
         current: 'outbound',
-        profiles: { default: { team_id: 3 }, outbound: { team_id: 9 }, spare: { team_id: 4 } },
-        credentials: { default: 'ada@example.test', outbound: 'bea@example.test', spare: 'cy@example.test' },
+        profiles: { default: { team_id: 3 }, outbound: { team_id: 9 }, '-spare': { team_id: 4 } },
+        credentials: { default: 'ada@example.test', outbound: 'bea@example.test', '-spare': 'cy@example.test' },
         seats: { 'ada@example.test': [3], 'bea@example.test': [5, 9], 'cy@example.test': [4] },
     }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'outbound' })]) });
     writeInstallationSettings(b, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'default' } } } });
@@ -1222,11 +1223,12 @@ test('Remove, never for the Reply CLI’s own default nor for the account a rout
     yes = true;
     from = b.record().length;
     assert.deepEqual(await setup.removeAccount(outbound), { done: true });
-    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'delete', 'outbound', '--yes', '--json']]);
-    assert.deepEqual([b.world().profiles, b.world().credentials], [{ default: { team_id: 3 }, spare: { team_id: 4 } }, { default: 'ada@example.test', spare: 'cy@example.test' }]);
-    // A route names it, so its card stays, not signed in; one no route names is told nothing of campaigns, and goes.
-    await setup.removeAccount({ type: 'reply', name: 'spare' });
-    assert.deepEqual(boxes.at(-1), box('spare', itself));
+    assert.deepEqual(b.record().slice(from).filter((entry) => entry.name === 'reply').map((entry) => entry.args), [['profile', 'list', '--json'], ['profile', 'delete', '--yes', '--json', '--', 'outbound']]);
+    assert.deepEqual([b.world().profiles, b.world().credentials], [{ default: { team_id: 3 }, '-spare': { team_id: 4 } }, { default: 'ada@example.test', '-spare': 'cy@example.test' }]);
+    // A route names it, so its card stays, not signed in; one no route names is told nothing of campaigns, and goes, here
+    // one whose name begins with a hyphen, which the Reply CLI reads as an option before `--`.
+    await setup.removeAccount({ type: 'reply', name: '-spare' });
+    assert.deepEqual(boxes.at(-1), box('-spare', itself));
     const left = (await setup.status()).accounts?.accounts.map((each) => `${each.name} ${each.held ? 'held' : 'routed'} ${each.signedIn ? 'in' : 'out'}`);
     assert.deepEqual(left, ['default held in', 'outbound routed out']);
     // A Reply account only a route names has no profile to remove: refused, with no box and no run.

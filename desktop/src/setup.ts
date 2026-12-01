@@ -1411,14 +1411,16 @@ export class Setup {
     /**
      * The profiles as the Reply CLI holds them, read again in a write's own turn (`#writingConfig`), and the profile made
      * there under `name` where it holds none of that name, since an add of a name it holds would replace that profile's
-     * settings without a word. Whether it was made; null where the profiles could not be read.
+     * settings without a word. The name comes after `--`, as every profile's name given as a positional does, so a name a
+     * route gives that begins with a hyphen is never read as an option. Whether it was made; null where the profiles could
+     * not be read.
      */
     async #addProfile(name: string): Promise<{ made: boolean; held: boolean; result?: RunResult } | null> {
         return this.#writingConfig(async () => {
             const profiles = readProfiles(await this.#run('reply', 'profile list', ['profile', 'list', '--json']));
             if (profiles === null) return null;
             if (profiles.available.includes(name)) return { made: false, held: true };
-            const result = await this.#run('reply', 'profile add', ['profile', 'add', name, '--json']);
+            const result = await this.#run('reply', 'profile add', ['profile', 'add', '--json', '--', name]);
             return { made: result.exit === 0, held: false, result };
         });
     }
@@ -2004,7 +2006,7 @@ export class Setup {
     }
 
     /**
-     * Add Reply account: the profile made in the Reply CLI under exactly the name given (`reply profile add <name>`), with
+     * Add Reply account: the profile made in the Reply CLI under exactly the name given (`reply profile add -- <name>`), with
      * nothing of an account's own, which the CLI would pin on it; its card is the next read's, not signed in. A name
      * `accountNameProblem` refuses is refused before anything runs, and so is one the Reply CLI, asked now, holds, since an
      * add of it would replace that profile's settings without a word.
@@ -2044,7 +2046,7 @@ export class Setup {
     /**
      * Remove, never for the Reply CLI's own profile `default` nor for an account whose profile it does not hold, on the
      * person's yes to the box that names the Reply account (`accountBox`): its profile and its sign-in deleted in the
-     * Reply CLI itself (`reply profile delete <name> --yes`). No route changes, so an account a route names keeps its
+     * Reply CLI itself (`reply profile delete --yes -- <name>`). No route changes, so an account a route names keeps its
      * card, not signed in. Never either for the account a route that names no profile follows, as the last read showed it
      * or the Reply CLI and the routes, asked again before the box, say now: the delete would reset the CLI's current
      * profile, and that route would send as another login. Where the routes could not be read, the current profile is
@@ -2061,7 +2063,7 @@ export class Setup {
             const profiles = readProfiles(await this.#run('reply', 'profile list', ['profile', 'list', '--json']));
             if (profiles !== null && followedProfile(profiles, routes) === account.name) return refusal(routes === null ? accountSentences.followedUnread : accountSentences.followed, true);
             if (!(await this.#confirmed(accountBox('remove', account.name, this.#routed?.has(account.name) ?? true)))) return refusal(senderSentences.notConfirmed);
-            const result = await this.#writingConfig(() => this.#run('reply', 'profile delete', ['profile', 'delete', account.name, '--yes', '--json']));
+            const result = await this.#writingConfig(() => this.#run('reply', 'profile delete', ['profile', 'delete', '--yes', '--json', '--', account.name]));
             this.#deps.log.info('reply_account_removed', { Exit: result.exit });
             if (result.exit !== 0) return cliRefusal(result, accountSentences.notRemoved);
             this.#removed.set(account.name, this.#readsBegun);

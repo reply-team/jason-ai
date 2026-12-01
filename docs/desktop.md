@@ -829,7 +829,7 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   default and its team is not the one that Reply account is bound to, nothing says that Jason uses that sign-in. Both
   keep working as they are, and every route Jason Desktop writes names its profile and no team.
   Wherever the Reply accounts were read, the Reply section offers **Add Reply account**: a name, and the profile made in
-  the Reply CLI under exactly that name (`reply profile add <name>`), with nothing of a Reply account's own, which the
+  the Reply CLI under exactly that name (`reply profile add -- <name>`), with nothing of a Reply account's own, which the
   CLI would pin on it; its card appears at once, not signed in. A name that is empty, longer than the 64 characters a
   route's binding holds, begins with a hyphen, holds a control character or a line break, is `default`, or is one the
   Reply CLI holds, asked again just before, is refused under the field, and nothing is made: the Reply CLI would replace
@@ -840,7 +840,7 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   first in a box of Jason Desktop's own that names the Reply account and says that it is done in the Reply CLI itself,
   so `reply` in a terminal loses the sign-in, or the profile and its sign-in, too, and, where a route names the Reply
   account, that campaigns sending through it stop; a removed Reply account a route names keeps its card, not signed in.
-  They run `reply --profile <name> auth logout` and `reply profile delete <name> --yes`, and change no route. From
+  They run `reply --profile <name> auth logout` and `reply profile delete --yes -- <name>`, and change no route. From
   reply-cli 0.24.0 a sign-out first asks Reply's sign-in server to end a browser's sign-in, then removes it from this
   computer. Where that server does not confirm it, unreachable or answering otherwise, the Reply CLI removes the
   sign-in from this computer all the same, and the card says Done with one more sentence: "Signed out on this
