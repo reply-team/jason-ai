@@ -222,6 +222,12 @@ describe('2. what is left before Go', () => {
         expect(drawn).toContain('The route to Reply cannot send now');
         expect(drawn).not.toContain('Reply cannot be used now');
         expect(drawn).not.toContain('No provider is connected');
+        // With no agent, the page says why the route cannot send where the plugin does not send messages: never a bare
+        // "its state is valid" beside the route that cannot send.
+        const notSending = page(unusableWithNoAgent({ ...reply, sends: false }));
+        expect(notSending).toContain('The route to Reply cannot send now');
+        expect(notSending).toContain('Reply (reply) does not send messages.');
+        expect(notSending).not.toContain('its state is valid');
     });
 });
 

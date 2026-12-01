@@ -158,6 +158,12 @@ describe('the words of the Start card', () => {
                 startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, status: 'unavailable' } })] }),
             ).lines,
         ).toEqual([{ text: 'Reply (reply): its state is unavailable.', problems: [] }]);
+        // A valid plugin that does not send messages, with no agent: the line says why the route cannot send. Breaks if the
+        // page drops what the card read of the plugin's operations and says only that its state is valid.
+        expect(
+            sendingView(startOf({ sending: [sendingEmail({ usable: false, plugin: { ...reply, sends: false } })] }))
+                .lines,
+        ).toEqual([{ text: 'Reply (reply) does not send messages.', problems: [] }]);
     });
 
     // Breaks if a route that names no profile is said as a profile the card guessed, or as no Reply account at all, or if a

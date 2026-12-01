@@ -135,8 +135,8 @@ export interface SendingView {
 /**
  * Where each channel's messages go, in Desktop's plan card's words, naming each plugin once: where what is left before
  * Go already names the provider, Sending does not name it again. Then each channel: for an agent, whether it can send
- * now with each problem the claim would name; for none yet, the plugin's state where it is not valid; or that no plugin
- * is routed, a line standing alone. A route read that failed for another reason is said in the runtime's own words.
+ * now with each problem the claim would name; for none yet, the plugin's state where it is not valid, or that it does not
+ * send messages where it is valid and cannot send; or that no plugin is routed, a line standing alone. A route read that failed for another reason is said in the runtime's own words.
  */
 export function sendingView(facts: StartFacts): SendingView {
     const whose = facts.campaign === null ? whoseWords.setup : whoseWords.agent;
@@ -177,7 +177,10 @@ export function sendingView(facts: StartFacts): SendingView {
         return each.usable === false
             ? [
                   {
-                      text: `${named(each.plugin)}: its state is ${each.plugin.status ?? 'not listed'}.`,
+                      text:
+                          each.plugin.status === 'valid' && each.plugin.sends === false
+                              ? `${named(each.plugin)} does not send messages.`
+                              : `${named(each.plugin)}: its state is ${each.plugin.status ?? 'not listed'}.`,
                       problems: each.problems,
                   },
               ]

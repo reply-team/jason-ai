@@ -87,6 +87,8 @@ export interface StartPlugin {
     name: string | null;
     status: string | null;
     listed: boolean;
+    /** Whether plugin.list lists message.send among its operations; null where the card did not say. */
+    sends: boolean | null;
 }
 
 /** A problem the runtime names: its code and its words. */
@@ -542,6 +544,7 @@ function sendingOf(value: unknown): StartSending[] {
                           name: text(plugin?.['name']),
                           status: text(plugin?.['status']),
                           listed: plugin?.['listed'] !== false,
+                          sends: flag(plugin?.['sends']),
                       },
             usable: flag(read['usable']),
             problems: problemsOf(read['problems']),
