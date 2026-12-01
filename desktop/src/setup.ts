@@ -1707,24 +1707,22 @@ export class Setup {
             const listed = this.#accountOf(named);
             this.#browserSignIn = listed === null ? null : { account: { type: listed.type, name: listed.name }, stop };
             let account: AccountRef;
-            let result: RunResult;
+            let result: RunResult | null;
             try {
                 account = await this.#signingIn(named);
-                result = stop.signal.aborted
-                    ? { exit: -1, stdout: '', stderr: '' }
-                    : await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
+                result = stop.signal.aborted ? null : await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
             } finally {
                 this.#browserSignIn = null;
             }
-            this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
+            if (result !== null) this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
             if (stop.signal.aborted) {
                 // Cancelled: the Reply CLI has ended by now, so what it stored before it ended is read as it stands. A sign-in
                 // it finished as the cancel came, ending 0 or stored before it was stopped, is a sign-in as any; none, and the
                 // account is as it was, nothing refused.
-                const signedIn = result.exit === 0 || (await this.#pinned(account))?.signedIn === true;
+                const signedIn = result?.exit === 0 || (await this.#pinned(account))?.signedIn === true;
                 this.#deps.log.info('reply_sign_in_cancelled', { SignedIn: signedIn });
                 if (!signedIn) return this.#changed();
-            } else if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
+            } else if (result !== null && result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
             await this.#signedIn(account);
         });
     }

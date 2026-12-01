@@ -999,7 +999,7 @@ test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is 
     assert.deepEqual(cancel, { done: true });
     assert.equal(await earlySignIn, 'ended');
     assert.deepEqual(runsAfter(early, from, 'reply').filter((run) => run.includes('login')), []);
-    assert.deepEqual(earlyLog.lines.filter((line) => line.name === 'reply_sign_in_cancelled').map((line) => line.fields), [{ SignedIn: false }]);
+    assert.deepEqual(earlyLog.lines.filter((line) => line.name === 'reply_sign_in_cancelled' || line.name === 'reply_connected').map((line) => [line.name, line.fields]), [['reply_sign_in_cancelled', { SignedIn: false }]], 'no sign-in is logged as run');
     // Completed by the browser as the cancel came: the Reply CLI's answer is the sign-in's, which is placed and made the
     // default as any. Its process ends on a signal it catches, which Windows does not send.
     if (process.platform !== 'win32') {
