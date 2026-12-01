@@ -290,8 +290,9 @@
     flex-direction: column;
     gap: 12px;
 }
-/* An account's head: Reply and the profile's name, and the Default mark or Make default, on one line that
-   wraps; on the one card outside the Accounts page it stands under the CLI's lines. */
+/* An account's head: "Reply account" and the profile's name, its marks, and its one status at the right, in the same
+   place on every card, on one line that wraps; on the one card outside the Accounts page it stands under the CLI's
+   lines. Every name on the card is in the page's own font. */
 .jc-console .reply-card .acct-head {
     display: flex;
     flex-wrap: wrap;
@@ -302,10 +303,24 @@
 .jc-console .reply-card .bd > .acct-head {
     padding: 10px 0 2px;
 }
-.jc-console .reply-card .acct-head .acct-name {
-    font-family: var(--m);
-    font-size: 14px;
+.jc-console .reply-card .acct-head .acct-title {
     font-weight: 650;
+}
+.jc-console .reply-card .acct-head .acct-status {
+    margin-left: auto;
+}
+/* A signed-in card's Login and Team, each a short labelled row. */
+.jc-console .reply-card .acct-field {
+    padding-top: 4px;
+    padding-bottom: 4px;
+    border-bottom: 0;
+}
+.jc-console .reply-card .acct-field .acct-label {
+    flex: none;
+    min-width: 48px;
+}
+.jc-console .reply-card .setrow strong {
+    font-weight: 600;
 }
 /* The mark of a profile that points at another Reply than production: a small icon whose hint gives the address. */
 .jc-console .reply-card .acct-head .acct-elsewhere {

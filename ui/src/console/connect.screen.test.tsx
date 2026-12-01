@@ -104,11 +104,21 @@ const statusReads = (desktop: StubDesktop) => desktop.calls.filter((call) => cal
 
 const focusBack = () => fireEvent.focus(window);
 
+/** The card's one status, as the right end of its account's head says it. */
+const statusOf = (card: HTMLElement) => words(card.querySelector('.acct-head > .acct-status:last-child')!);
+
+/** The card's sign-in as its labelled rows say it, each a label and what it names. */
+const signInRows = (card: HTMLElement) =>
+    Array.from(card.querySelectorAll('.reply-state .acct-field'), (row) => [
+        words(row.querySelector('.acct-label')!),
+        words(row.querySelector('.grow')!),
+    ]);
+
 /** Each sender's row as a person reads it: the heading over it, its name and its state. */
 function rows(card: HTMLElement): [string, string, string][] {
     return Array.from(card.querySelectorAll<HTMLElement>('.acct')).map((row) => [
         words(row.closest('.acct-group')!.querySelector('.acct-hd')!),
-        words(row.querySelector('b')!),
+        words(row.querySelector('strong')!),
         words(row.querySelector('.pillc')!),
     ]);
 }
@@ -208,7 +218,7 @@ describe('the Reply card', () => {
         });
         const pill = (name: string) =>
             Array.from(card.querySelectorAll<HTMLElement>('.acct'))
-                .find((row) => words(row.querySelector('b')!) === name)!
+                .find((row) => words(row.querySelector('strong')!) === name)!
                 .querySelector('.pillc')!.className;
         expect(pill('Account e1')).toBe('pillc green');
         expect(pill('Account e2')).toBe('pillc red');
@@ -398,7 +408,7 @@ describe('the Reply card, its acts', () => {
     };
     const rowOf = (card: () => HTMLElement, name: string) =>
         Array.from(card().querySelectorAll<HTMLElement>('.acct')).find(
-            (each) => words(each.querySelector('b')!) === name,
+            (each) => words(each.querySelector('strong')!) === name,
         )!;
     const buttonsOf = (row: HTMLElement) => within(row).queryAllByRole('button').map(words);
     const opened = 'The link opened in your browser.';
@@ -431,7 +441,7 @@ describe('the Reply card, its acts', () => {
         expect(words(card.querySelector('.reply-why')!)).toBe(
             'Reply.io is the service Jason sends through. You connect your Gmail, Outlook or other mailbox and your LinkedIn account to it, and Jason sends from them once you approve.',
         );
-        expect(words(card)).toContain('Not signed in');
+        expect(statusOf(card)).toBe('Not signed in');
         expect(words(card)).not.toContain('Jason uses this sign-in');
         expect(words(card)).not.toContain('Jason does not use it yet');
         expect(within(card).getByRole('button', { name: 'Sign in with Reply' }).classList.contains('p')).toBe(true);
@@ -453,6 +463,7 @@ describe('the Reply card, its acts', () => {
         const unread = replyCard(await openConnect());
         const row = unread.querySelector<HTMLElement>('.reply-state')!;
         expect(words(row.querySelector('.grow')!)).toBe('The Reply sign-in could not be read.');
+        expect(statusOf(unread)).toBe('Could not be read');
         expect(within(row).getAllByRole('button').map(words)).toEqual(['Check again']);
         expect(words(unread)).not.toMatch(/not signed in|signed in as|uses this sign-in|does not use it yet/i);
         expect(within(unread).queryByRole('button', { name: 'Sign in with Reply' })).toBeNull();
@@ -467,13 +478,14 @@ describe('the Reply card, its acts', () => {
         const older: Partial<DesktopSetup['reply']> = { ...signedOut };
         delete older.notRead;
         renderConnect({ ...setupFound, reply: older as DesktopSetup['reply'] });
-        expect(words(replyCard(await openConnect()).querySelector('.reply-state')!)).toBe('Not signed in');
+        const earlier = replyCard(await openConnect());
+        expect([statusOf(earlier), earlier.querySelector('.reply-state')]).toEqual(['Not signed in', null]);
     });
 
     it('keeps who is signed in beside the same card, and says nothing of who uses it, read or not', async () => {
         renderConnect({ ...setupFound, reply: { ...setupFound.reply, signedIn: true, user: 'ann@example.test' } });
         const card = replyCard(await openConnect());
-        expect(words(card.querySelector('.reply-state')!)).toBe('Signed in as ann@example.test');
+        expect([statusOf(card), signInRows(card)]).toEqual(['Ready', [['Login', 'ann@example.test']]]);
         // Another login is another Reply account: a signed-in card offers no sign-in, by the browser or by a key.
         expect(within(card).queryByRole('button', { name: 'Sign in with Reply' })).toBeNull();
         expect(within(card).queryByPlaceholderText('Or paste a Reply API key')).toBeNull();
@@ -487,7 +499,7 @@ describe('the Reply card, its acts', () => {
                 reply: { ...setupFound.reply, signedIn: true, user: 'ann@example.test', ...reply },
             });
             const shown = replyCard(await openConnect());
-            expect(words(shown.querySelector('.reply-state')!)).toBe('Signed in as ann@example.test');
+            expect(signInRows(shown)).toEqual([['Login', 'ann@example.test']]);
             expect(words(shown)).not.toMatch(/uses this sign-in|does not use it yet|whether jason uses/i);
             cleanup();
         }
@@ -503,6 +515,7 @@ describe('the Reply card, its acts', () => {
                         default: defaulted === 'default',
                         signedIn: true,
                         user: 'ada@example.test',
+                        team: { id: '3', name: 'Made-up Three' },
                         senders: [mailbox],
                     }),
                     replyAccount('outbound', {
@@ -515,14 +528,14 @@ describe('the Reply card, its acts', () => {
             );
         const desktop = renderConnect(twoAccounts('outbound'));
         let card = replyCard(await openConnect());
-        expect(drawnWords(card.querySelector('.acct-head')!)).toBe('Reply outbound Default');
+        expect(drawnWords(card.querySelector('.acct-head')!)).toBe('Reply account “outbound” Default Not signed in');
         // Its profile is not on Reply's production: the card's mark says so, here as on the Accounts page.
         expect(
             within(card.querySelector<HTMLElement>('.acct-head')!)
                 .getByRole('img', { name: 'Not Reply’s production: https://api.example.test' })
                 .querySelector('.acct-elsewhere-hint')?.textContent,
         ).toBe('Not Reply’s production: https://api.example.test');
-        expect(words(card.querySelector('.reply-state')!)).toBe('Not signed in');
+        expect(card.querySelector('.reply-state')).toBeNull();
         expect(card.querySelector('.acct')).toBeNull();
         fireEvent.click(within(card).getByRole('button', { name: 'Sign in with Reply' }));
         await waitFor(() => expect(desktop.calls.some((call) => call.name === 'setup.connectReply')).toBe(true));
@@ -533,7 +546,12 @@ describe('the Reply card, its acts', () => {
 
         const none = renderConnect(twoAccounts(null));
         card = replyCard(await openConnect());
-        expect(words(card.querySelector('.acct-head')!)).toBe('Reply default Make default');
+        expect(words(card.querySelector('.acct-head')!)).toBe('Reply account “default” Ready');
+        expect(Array.from(card.querySelectorAll('.acct-acts button'), words)).toEqual(['Sign out', 'Make default']);
+        expect(signInRows(card)).toEqual([
+            ['Login', 'ada@example.test'],
+            ['Team', 'Made-up Three'],
+        ]);
         expect(card.querySelector('.acct-head [role="img"]')).toBeNull();
         expect(words(card.querySelector('.acct')!)).toContain('Made-up Sales');
         fireEvent.click(within(card.querySelector<HTMLElement>('.acct')!).getByRole('button', { name: 'Unblock' }));

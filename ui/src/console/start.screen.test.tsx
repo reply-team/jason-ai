@@ -692,14 +692,15 @@ describe('Reply in a chat', () => {
                         default: defaulted,
                         signedIn,
                         user: signedIn ? 'ada@example.test' : null,
+                        team: signedIn ? { id: '3', name: 'Made-up Three' } : null,
                     }),
                     replyAccount('outbound', { signedIn: true, user: 'bea@example.test' }),
                 ],
                 { noDefault: !defaulted },
             );
         for (const [defaulted, signedIn, head] of [
-            [false, true, 'Reply default Make default'],
-            [true, false, 'Reply default Default'],
+            [false, true, 'Reply account “default” Ready'],
+            [true, false, 'Reply account “default” Default Not signed in'],
         ] as const) {
             const desktop = renderConsole(stubDesktop(accounts(defaulted, signedIn)));
             await waitFor(() => startForm());
