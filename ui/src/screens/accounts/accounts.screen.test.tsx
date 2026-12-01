@@ -493,6 +493,17 @@ describe('Reply accounts, one card per profile', () => {
                 '.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint',
             ]),
         );
+        // A hint longer than its box wraps inside it, the box growing in height: the mark is a pill, whose words never
+        // wrap, so the hint says so itself. Breaks if a long hint runs on in one line past its box, cut off at its edge.
+        const wrapped = Array.from(sheetRules())
+            .filter((rule) => /white-space: normal;/.test(rule[2]!) && /max-width: \d+px;/.test(rule[2]!))
+            .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
+        expect(wrapped).toEqual(
+            expect.arrayContaining([
+                '.jc-console .reply-card .acct-head .acct-mark-hint',
+                '.jc-console .reply-card .acct-head .acct-elsewhere-hint',
+            ]),
+        );
         cleanup();
         // Every operation of Jason's catalog routed to one account by itself, as `route set --global --operation` makes
         // each: where no route of its own channel takes any, a route of a channel's work naming no channel marks the account
