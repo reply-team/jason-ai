@@ -272,8 +272,16 @@ export function readPending(stdout: string): Pending[] | null {
 }
 
 const nothing: Omit<Facts, 'program'> = {
-  refused: null, version: null, account: null, notRead: [], unheld: false, signedIn: false, user: null, absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0,
+  refused: null, version: null, account: null, notRead: [], unheld: false, nameRefused: false, signedIn: false, user: null, absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0,
 }
+
+/**
+ * accounts.ts:420 (`accountNameProblem`): whether Jason Desktop takes a profile's name as a Reply account's, short of
+ * `default`: not blank, no longer than a route's binding holds, not beginning with a hyphen and holding no control
+ * character or line break. The strip names no other profile to the program.
+ */
+export const takenName = (name: string): boolean =>
+  name.trim() !== '' && name.length <= 64 && !name.startsWith('-') && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name)
 
 /**
  * The profile of the Reply account the strip is about, learned afresh: Jason's global default from the installation's
@@ -309,6 +317,7 @@ export async function readFacts(tools: Tools): Promise<Facts> {
   if (version === null || !versionAtLeast(version, replyMinimumVersion)) return { ...nothing, program: 'below', version }
   const account = await accountOf(tools, launch)
   if (account === null) return { ...nothing, program: 'current', version, notRead: ['account'] }
+  if (!takenName(account)) return { ...nothing, program: 'current', version, nameRefused: true }
   const status = await ran(tools, launch, asAccount(account, ['auth', 'status', '--json']), replyActLimitMs)
   const ending = status.exit === 2 ? endingOf(status) : null
   // A profile the Reply CLI does not hold is not signed in: Jason Desktop makes it at its own sign-in.
@@ -492,6 +501,12 @@ export function unlistedLines(facts: Facts): string[] {
 /** connect.ts:1571: what the strip says where which Reply account Jason uses could not be read. */
 export const ACCOUNT_UNREAD = 'Which Reply account is the default could not be read.'
 
+/** What the strip says where the Reply account Jason uses is named as Jason Desktop would not take it (`takenName`). */
+export const ACCOUNT_NAME_REFUSED = 'The Reply account Jason uses has a name Jason Desktop does not take: one that is blank, longer than 64 characters, begins with a hyphen or holds a control character. Nothing is run for it.'
+
+/** The line for facts that name no account: its name refused, or which it is not read. */
+const noAccount = (facts: Facts): string => (facts.nameRefused ? ACCOUNT_NAME_REFUSED : ACCOUNT_UNREAD)
+
 /** What the strip says under a Reply account the Reply CLI does not hold; `told`, what the model is told. */
 export const UNHELD = 'Sign it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.'
 const UNHELD_TOLD = 'The person signs it in on Jason Desktop’s Accounts page, which also adds it to the Reply CLI.'
@@ -513,7 +528,7 @@ export function stateLine(facts: Facts): string {
   if (facts.program === 'unrun') return unrunSentence
   if (facts.program === 'refused') return facts.refused ?? 'The Reply CLI was found and not started.'
   if (facts.program === 'below') return belowMinimumSentence(replyMinimumVersion)
-  if (facts.account === null) return ACCOUNT_UNREAD
+  if (facts.account === null) return noAccount(facts)
   return `${replyAccount(facts.account)}: ${accountState(facts, false)}`
 }
 
@@ -523,9 +538,9 @@ export type Act = 'sign-in' | 'add-gmail' | 'add-outlook' | 'add-linkedin' | 'ch
 /**
  * Desktop's buttons for these facts: none for a program that is missing, refused or too old; "Sign in with Reply" and
  * "Check again" for one that is signed out; the add buttons of each channel the account has, and "Check again", for
- * one that is signed in. Where which Reply account Jason uses, or its sign-in, could not be read, or the Reply CLI does
- * not hold it, "Check again" alone: an act there would reach an account the strip cannot name, or replace a sign-in it
- * cannot see (connect.ts:1794-1801).
+ * one that is signed in. Where which Reply account Jason uses, or its sign-in, could not be read, its name is one Jason
+ * Desktop would not take, or the Reply CLI does not hold it, "Check again" alone: an act there would reach an account the
+ * strip cannot name, or replace a sign-in it cannot see (connect.ts:1794-1801).
  */
 export function actsOf(facts: Facts): readonly Act[] {
   // A program that could not be run may answer later: the row keeps Check again.
@@ -649,7 +664,7 @@ export function answerSentence(facts: Facts | null, gate: { readonly unset: stri
   const waiting = total === 0 ? '' : ` ${total} connection${total === 1 ? '' : 's'} made and not finished yet.`
   const absent = facts.absent.map(channel => ` This Reply account has no ${channel === 'linkedin' ? 'LinkedIn' : 'email'}.`).join('')
   // The model is told the Reply account and whether it is signed in, never as whom: the login stays in the drawing.
-  const said = facts.account === null ? ACCOUNT_UNREAD : `${replyAccount(facts.account)}: ${accountState(facts, true)}`
+  const said = facts.account === null ? noAccount(facts) : `${replyAccount(facts.account)}: ${accountState(facts, true)}`
   const state = `${said}${waiting}${absent}`
   const elsewhere = 'the person signs in and connects mailboxes and LinkedIn accounts on Jason Desktop’s Accounts page.'
   if (!gate.desktop) return `${state} No buttons are drawn: this session is not open in Claude Code's desktop app, so ${elsewhere}`

@@ -433,20 +433,26 @@ test('a Reply CLI started by its name that cannot be run, or does not answer, is
   await ui.unmount()
 })
 
-for (const [named, setting, read] of [
-  ['the runtime not answering', { routes: { exitCode: 3, stderr: 'Jason is not running. Start it with jason runtime start.' } }, []],
-  ['an answer of no shape the runtime gives', { routes: { exitCode: 0, stdout: json({ global: {} }) } }, []],
-  ['a jason that cannot be started', { routes: 'deny' }, []],
-  ['a default naming no profile, with the Reply CLI\'s profiles unread', { routes: routes({ plugin_id: 'reply', binding: null }), profileList: { exitCode: 1, stderr: json({ error: { code: 'config.read' } }) } }, ['profile list --json']],
+const unread = 'Which Reply account is the default could not be read.'
+// A name Jason Desktop would refuse for a Reply account is said as that, and never given to the Reply CLI. Breaks if the
+// strip runs `reply --profile <name>` with a name that begins with a hyphen or holds a line break.
+const refusedName = 'The Reply account Jason uses has a name Jason Desktop does not take: one that is blank, longer than 64 characters, begins with a hyphen or holds a control character. Nothing is run for it.'
+for (const [named, setting, read, line] of [
+  ['the runtime not answering', { routes: { exitCode: 3, stderr: 'Jason is not running. Start it with jason runtime start.' } }, [], unread],
+  ['an answer of no shape the runtime gives', { routes: { exitCode: 0, stdout: json({ global: {} }) } }, [], unread],
+  ['a jason that cannot be started', { routes: 'deny' }, [], unread],
+  ['a default naming no profile, with the Reply CLI\'s profiles unread', { routes: routes({ plugin_id: 'reply', binding: null }), profileList: { exitCode: 1, stderr: json({ error: { code: 'config.read' } }) } }, ['profile list --json'], unread],
+  ['a default naming a profile that begins with a hyphen', { routes: routes({ plugin_id: 'reply', binding: { profile: '-work' } }) }, [], refusedName],
+  ['a default naming no profile, the Reply CLI set to one whose name holds a line break', { routes: routes({ plugin_id: 'reply', binding: null }), profileList: { exitCode: 0, stdout: json({ current: 'work\nother', available: ['default', 'work\nother'] }) } }, ['profile list --json'], refusedName],
 ] as const) {
-  test(`which Reply account Jason uses could not be read (${named}): said as that, Check again alone, and never the CLI's current profile read in its place`, async ($, on) => {
+  test(`which Reply account Jason uses could not be read, or is named as Jason Desktop would not take it (${named}): said as that, Check again alone, and never the CLI's current profile read in its place`, async ($, on) => {
     const { replyArgs } = setUp(on, { current: signedOutAs('work') }, { ...parted, ...setting })
     const said = await call($)
-    expect(said).toContain('Which Reply account is the default could not be read.')
+    expect(said).toContain(line)
     expect(said).not.toContain('ada@example.test')
     expect(replyArgs()).toEqual(['--version', ...read])
     const ui = await $.ui.mount(row('desktop'))
-    expect(await texts(ui)).toContain('Which Reply account is the default could not be read.')
+    expect(await texts(ui)).toContain(line)
     expect((await texts(ui)).join(' ')).not.toContain('ada@example.test')
     expect(await keys(ui)).toEqual(['connect:check'])
     await ui.unmount()
