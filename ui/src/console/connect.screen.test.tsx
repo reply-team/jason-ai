@@ -665,7 +665,14 @@ describe('the Reply card, its acts', () => {
         const before = statusReads(desktop);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Check now' }));
         await waitFor(() => expect(statusReads(desktop)).toBe(before + 1));
-        fireEvent.click(within(dialogOf(card)).getByRole('button', { name: 'Close' }));
+        // The opened link's panel stays through a read that changes nothing of the sign-in, and goes once the sign-in is
+        // another login: the link was made for the account as it was. Breaks if a link's panel outlives a change of its
+        // account, or goes on a read that changed nothing.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(words(dialogOf(card))).toContain(opened);
+        desktop.status = { ...desktop.status, reply: { ...desktop.status.reply, user: 'cy@example.test' } };
+        fireEvent.click(within(dialogOf(card)).getByRole('button', { name: 'Check now' }));
+        await waitFor(() => expect(within(card()).queryByRole('dialog')).toBeNull());
         await addAccount(card, 'Outlook');
         await waitFor(() => expect(words(dialogOf(card))).toContain(opened));
         expect(actCalls(desktop)[1]).toEqual(['setup.replyConnect', 'email', { provider: 'office365' }]);
@@ -897,6 +904,24 @@ describe('the Reply card, its acts', () => {
         expect(card().querySelector('img')).toBeNull();
         // One ask per click: a reread is a read of the list, never the act again.
         expect(desktop.calls.filter((call) => call.name === 'setup.replyPause')).toHaveLength(3);
+        // A refusal that asked for a read again stays through a later read that changes nothing of the sign-in, and goes
+        // once the sign-in is another login. Breaks if such a refusal outlives a change of its account.
+        desktop.actAnswers.set(
+            'setup.replyPause',
+            refusal('Its state changed meanwhile.', 'account.status_changed', null, true),
+        );
+        const reads = statusReads(desktop);
+        fireEvent.click(within(rowOf(card, 'Account 11')).getByRole('button', { name: 'Pause' }));
+        await waitFor(() => within(dialogOf(card)).getByRole('alert'));
+        await waitFor(() => expect(statusReads(desktop)).toBe(reads + 1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(statusReads(desktop)).toBe(reads + 2));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(words(within(dialogOf(card)).getByRole('alert'))).toBe('Its state changed meanwhile.');
+        desktop.status = { ...desktop.status, reply: { ...desktop.status.reply, user: 'cy@example.test' } };
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(within(card()).queryByRole('dialog')).toBeNull());
     });
 
     it('reads a mailbox’s daily limit into a field, and sets it to what is typed on Set', async () => {
