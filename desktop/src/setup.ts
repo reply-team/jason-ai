@@ -1702,12 +1702,17 @@ export class Setup {
         return this.#signingInAct(async () => {
             // Refused before the sign-in, since the sign-in ends in the plugin's wiring and the skills' deploy.
             this.#writableLayout();
-            const account = await this.#signingIn(named);
+            // Cancel is taken from here, while the profile is still checked, until the Reply CLI's sign-in has ended.
             const stop = new AbortController();
-            this.#browserSignIn = { account, stop };
+            const listed = this.#accountOf(named);
+            this.#browserSignIn = listed === null ? null : { account: { type: listed.type, name: listed.name }, stop };
+            let account: AccountRef;
             let result: RunResult;
             try {
-                result = await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
+                account = await this.#signingIn(named);
+                result = stop.signal.aborted
+                    ? { exit: -1, stdout: '', stderr: '' }
+                    : await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit, signal: stop.signal, settleOnStop: true });
             } finally {
                 this.#browserSignIn = null;
             }

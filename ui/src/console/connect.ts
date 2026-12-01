@@ -1349,9 +1349,13 @@ defineReal('connect.cancelSignIn', ([place]) => {
     if (typeof place !== 'string' || view?.ref == null || running?.place !== place || !running.browser) return;
     if (!cancelsSignIn() || cancelAsked.peek() === place) return;
     cancelAsked.value = place;
+    // A cancel the desktop refused, the sign-in past its wait by then, offers Cancel again while the card still signs in.
+    const offerAgain = () => {
+        if (cancelAsked.peek() === place) cancelAsked.value = null;
+    };
     void here()
         .desktop.setup.cancelSignIn(view.ref)
-        .catch(() => undefined);
+        .then((answer) => ('refused' in answer ? offerAgain() : undefined), offerAgain);
 });
 
 /** Where a card's typed key is kept until the desktop takes it: one per card. */

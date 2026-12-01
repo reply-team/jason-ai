@@ -965,6 +965,41 @@ test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is 
     const waited = await cancelling(false);
     assert.deepEqual([waited.signedIn, waited.cancelled, waited.placed, waited.b.world().credentials ?? {}], [false, [{ SignedIn: false }], false, {}]);
     assert.deepEqual(await waited.setup.addAccount('Made-up Ops'), { done: true });
+    // Cancelled from the click, before the Reply CLI's sign-in is started, while the desktop still checks the profile:
+    // no sign-in is run at all. Breaks if Cancel is refused until the browser's wait has begun.
+    const early = replyBench(t, { profiles: { web: {} }, seats: { 'bea@example.test': [5] }, browser: 'bea@example.test' }, { STUB_REPLY_PLUGIN: 'absent' });
+    writeInstallationSettings(early, {});
+    let holding = false;
+    let checking: () => void = () => undefined;
+    let checked: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (checked = resolve));
+    const earlyLog = memoryLog();
+    const earlySetup = new Setup({
+        ...setupDeps(early, earlyLog),
+        programs: {
+            find: (name) => early.programs.find(name),
+            run: async (name, args, options) => {
+                if (holding && name === 'reply' && args.join(' ') === '--profile web auth status --json') {
+                    holding = false;
+                    checking();
+                    await held;
+                }
+                return early.programs.run(name, args, options);
+            },
+        },
+    });
+    await earlySetup.status();
+    const asking = new Promise<void>((resolve) => (checking = resolve));
+    holding = true;
+    const from = early.record().length;
+    const earlySignIn = earlySetup.connectReply({ type: 'reply', name: 'web' }).then(() => 'ended', (error: unknown) => String(error));
+    await asking;
+    const cancel = await earlySetup.cancelSignIn({ type: 'reply', name: 'web' });
+    checked();
+    assert.deepEqual(cancel, { done: true });
+    assert.equal(await earlySignIn, 'ended');
+    assert.deepEqual(runsAfter(early, from, 'reply').filter((run) => run.includes('login')), []);
+    assert.deepEqual(earlyLog.lines.filter((line) => line.name === 'reply_sign_in_cancelled').map((line) => line.fields), [{ SignedIn: false }]);
     // Completed by the browser as the cancel came: the Reply CLI's answer is the sign-in's, which is placed and made the
     // default as any. Its process ends on a signal it catches, which Windows does not send.
     if (process.platform !== 'win32') {

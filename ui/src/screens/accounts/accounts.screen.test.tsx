@@ -545,9 +545,18 @@ describe('Reply accounts, one card per profile', () => {
         // never loads holds every card with no way out.
         let finish: () => void = () => undefined;
         desktop.setup.connectReply = () => new Promise<void>((resolve) => (finish = resolve));
+        // The desktop refuses the first cancel, as it does one that comes after the sign-in's wait ended: Cancel is offered
+        // again. Breaks if a refused cancel leaves Cancel off while the card still signs in.
         const cancelled: unknown[] = [];
         desktop.setup.cancelSignIn = (account) => {
             cancelled.push(account);
+            if (cancelled.length === 1)
+                return Promise.resolve({
+                    refused: 'No sign-in is running on this Reply account.',
+                    code: null,
+                    offer: null,
+                    reread: false,
+                });
             finish();
             return Promise.resolve({ done: true });
         };
@@ -561,8 +570,14 @@ describe('Reply accounts, one card per profile', () => {
         expect(statusOf(card('routed'))).toBe('Not signed in');
         expect(on()).toEqual(['Cancel']);
         fireEvent.click(within(card('out')).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => expect(cancelled).toHaveLength(1));
+        await waitFor(() => expect(on()).toEqual(['Cancel']));
+        fireEvent.click(within(card('out')).getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(statusOf(card('out'))).toBe('Not signed in'));
-        expect(cancelled).toEqual([{ type: 'reply', name: 'out' }]);
+        expect(cancelled).toEqual([
+            { type: 'reply', name: 'out' },
+            { type: 'reply', name: 'out' },
+        ]);
         await waitFor(() => expect(on()).toEqual(before));
         // A key's sign-in offers no Cancel: it waits on no browser.
         desktop.setup.connectReplyWithKey = () => new Promise<void>((resolve) => (finish = resolve));
