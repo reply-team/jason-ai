@@ -925,7 +925,7 @@ test('a sign-in signs in the account its card names: its key on standard input, 
 });
 
 test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is stopped, the sign-in ends with nothing refused and nothing signed in, the log says it was cancelled, and the next act runs; one the browser completed at that moment is read as it stands, a sign-in; and a cancel with no sign-in running on that account is refused', async (t) => {
-    const cancelling = async (finishes: boolean) => {
+    const cancelling = async (ending?: 'finishes' | 'stored' | 'late') => {
         const folder = mkdtempSync(join(tmpdir(), 'jason-login-waits-'));
         const pidFile = join(folder, 'login-pid');
         // A sign-in a failing row leaves waiting is ended with the row, never left to its five minutes.
@@ -940,7 +940,7 @@ test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is 
         const b = replyBench(t, { profiles: { web: {} }, seats: { 'bea@example.test': [5] }, browser: 'bea@example.test' }, {
             STUB_REPLY_PLUGIN: 'absent',
             STUB_REPLY_LOGIN_WAITS: pidFile,
-            ...(finishes ? { STUB_REPLY_LOGIN_ENDS: 'finishes' } : {}),
+            ...(ending === undefined ? {} : { STUB_REPLY_LOGIN_ENDS: ending }),
         });
         writeInstallationSettings(b, {});
         const log = memoryLog();
@@ -955,15 +955,24 @@ test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is 
         assert.deepEqual(await setup.cancelSignIn(web), { done: true });
         assert.equal(await signingIn, 'ended');
         assert.ok(Date.now() - started < 10_000, 'ended at the cancel, not at the sign-in’s limit');
+        // Whether the Reply CLI it started has ended by the time the sign-in answered.
         const pid = Number(readFileSync(pidFile, 'utf8'));
-        assert.throws(() => process.kill(pid, 0), 'the Reply CLI it started has ended');
+        const ended = (() => {
+            try {
+                process.kill(pid, 0);
+                return false;
+            } catch {
+                return true;
+            }
+        })();
         assert.deepEqual(await setup.cancelSignIn(web), no('No sign-in is running on this Reply account.'));
         const card = (await setup.status()).accounts?.accounts.find((each) => each.name === 'web');
-        return { b, log, setup, signedIn: card?.signedIn, cancelled: log.lines.filter((line) => line.name === 'reply_sign_in_cancelled').map((line) => line.fields), placed: log.lines.some((line) => line.name === 'reply_placed_after_sign_in') };
+        return { b, log, setup, ended, signedIn: card?.signedIn, cancelled: log.lines.filter((line) => line.name === 'reply_sign_in_cancelled').map((line) => line.fields), placed: log.lines.some((line) => line.name === 'reply_placed_after_sign_in') };
     };
+    const outcome = (each: Awaited<ReturnType<typeof cancelling>>) => [each.ended, each.signedIn, each.cancelled, each.placed, each.b.world().credentials ?? {}];
     // Cancelled while it waits: nothing stored, nothing placed, and the next act on a Reply account is not refused as busy.
-    const waited = await cancelling(false);
-    assert.deepEqual([waited.signedIn, waited.cancelled, waited.placed, waited.b.world().credentials ?? {}], [false, [{ SignedIn: false }], false, {}]);
+    const waited = await cancelling();
+    assert.deepEqual(outcome(waited), [true, false, [{ SignedIn: false }], false, {}]);
     assert.deepEqual(await waited.setup.addAccount('Made-up Ops'), { done: true });
     // Cancelled from the click, before the Reply CLI's sign-in is started, while the desktop still checks the profile:
     // no sign-in is run at all. Breaks if Cancel is refused until the browser's wait has begun.
@@ -1000,12 +1009,17 @@ test('Cancel ends a browser sign-in that waits on the browser: the Reply CLI is 
     assert.equal(await earlySignIn, 'ended');
     assert.deepEqual(runsAfter(early, from, 'reply').filter((run) => run.includes('login')), []);
     assert.deepEqual(earlyLog.lines.filter((line) => line.name === 'reply_sign_in_cancelled' || line.name === 'reply_connected').map((line) => [line.name, line.fields]), [['reply_sign_in_cancelled', { SignedIn: false }]], 'no sign-in is logged as run');
-    // Completed by the browser as the cancel came: the Reply CLI's answer is the sign-in's, which is placed and made the
-    // default as any. Its process ends on a signal it catches, which Windows does not send.
-    if (process.platform !== 'win32') {
-        const finished = await cancelling(true);
-        assert.deepEqual([finished.signedIn, finished.cancelled, finished.placed, finished.b.world().credentials], [true, [{ SignedIn: true }], true, { web: 'bea@example.test' }]);
-    }
+    // Completed by the browser as the cancel came: a sign-in, placed and made the default as any, however its Reply CLI
+    // ended. Stored before the stop killed it in its later reads, as 0.25.0 stores a sign-in before it reads the teams for
+    // its pin check: ended by the signal, it is a sign-in by what the Reply CLI holds. Breaks if the desktop takes only an
+    // exit of 0 for one.
+    const signedIn = [true, true, [{ SignedIn: true }], true, { web: 'bea@example.test' }];
+    assert.deepEqual(outcome(await cancelling('stored')), signedIn, 'stored, then ended by the signal');
+    // Ending 0 on the signal, at once or a while after it: the answer waits for the Reply CLI's end, so what it stored is
+    // there when the desktop reads. Breaks if the stop is answered at once and the account read before the Reply CLI ends.
+    // Its process ends on a signal it catches, which Windows does not send.
+    if (process.platform !== 'win32')
+        for (const ending of ['finishes', 'late'] as const) assert.deepEqual(outcome(await cancelling(ending)), signedIn, ending);
 });
 
 test('a refused sign-in says the desktop’s sentence, then the Reply CLI’s reason: the detail, else the title, of the error it prints under --json', async (t) => {
