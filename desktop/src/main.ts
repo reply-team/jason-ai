@@ -229,6 +229,8 @@ function registerSetup(seam: IpcRegistrar, setup: Setup, origin: () => string | 
         ['setup.removeAccount', (account) => setup.removeAccount(account)],
         // Keep it: the account as it now is becomes the one the desktop's note keeps.
         ['setup.keepChange', (account) => setup.keepChange(account)],
+        // Change team: the login's teams read, or one of them pinned on the profile and noted as the account's.
+        ['setup.changeTeam', (account, teamId) => setup.changeTeam(account, teamId)],
     ];
     for (const [member, handler] of members) handle(seam, member, origin, handler, refused);
     setup.onChanged(changed);

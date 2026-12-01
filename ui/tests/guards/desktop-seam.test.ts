@@ -99,6 +99,8 @@ const setup = {
     removeAccount: true,
     // Keep it: the account as it now is becomes the one the desktop's note keeps.
     keepChange: true,
+    // Change team: the login's teams read, then one of them pinned on the profile and noted as the account's.
+    changeTeam: true,
     onChanged: true,
 } as const satisfies Record<keyof JasonDesktop['setup'], true>;
 // What setup.status answers is the seam too: the desktop's main process fills each field.
@@ -161,6 +163,8 @@ const account = {
     change: true,
     // The API address its profile points at, where that is not Reply's production; absent otherwise.
     nonProductionApi: true,
+    // Whether Change team is offered: its login is in more than one team; absent otherwise.
+    changesTeam: true,
 } as const satisfies Record<keyof DesktopAccount, true>;
 const accountTeam = { id: true, name: true } as const satisfies Record<keyof DesktopReplyTeam, true>;
 const accountSignIn = { user: true, team: true } as const satisfies Record<keyof DesktopReplySignIn, true>;
@@ -296,6 +300,7 @@ describe('the desktop seam', () => {
             'setup.signOut',
             'setup.removeAccount',
             'setup.keepChange',
+            'setup.changeTeam',
             'setup.onChanged',
         ]);
         expect(Object.keys(status)).toEqual([
@@ -344,6 +349,7 @@ describe('the desktop seam', () => {
             'lastSignIn',
             'change',
             'nonProductionApi',
+            'changesTeam',
         ]);
         expect(Object.keys(accountTeam)).toEqual(['id', 'name']);
         expect(Object.keys(accountSignIn)).toEqual(['user', 'team']);

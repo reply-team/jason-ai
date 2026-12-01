@@ -1206,6 +1206,8 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         ['a sender’s act on a sender it lists', () => setup.replyLimits(String(mailbox.id), undefined, ada)],
         ['a sender’s delete', () => setup.replyDelete('email', String(mailbox.id), {}, ada)],
         ['Choose', () => setup.chooseTeam(ada, '3')],
+        ['Change team, its teams', () => setup.changeTeam(ada)],
+        ['Change team, a pick', () => setup.changeTeam(ada, '3')],
     ] as const) assert.deepEqual(await act(), unanswered, what);
     assert.deepEqual(runsAfter(b, from, 'reply').filter((run) => !run.startsWith('--version')), [], 'nothing runs');
     // Keep it on another login picks its team afresh: the next look binds it as a first sign-in is, here to its one team,
@@ -1522,10 +1524,10 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // then under that day's address, for good; Reply names the seat of the team pinned now under today's address. Another
         // of the login's teams kept, then a rename at Reply: the same login at every start, nothing said, the new address
         // shown and noted, and no look after a start's one question asks Reply anything.
-        ['another of its teams kept, then a rename at Reply, over two starts', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }), null, [`${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => ({ ...current, renamed: { [bea]: beaNew }, whoami: { '6': { orgId: 4242, orgName: 'Made-up Org' } } }), starts: 2, note: true }],
+        ['another of its teams kept, then a rename at Reply, over two starts', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }), null, [`${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami,team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => ({ ...current, renamed: { [bea]: beaNew }, whoami: { '6': { orgId: 4242, orgName: 'Made-up Org' } } }), starts: 2, note: true }],
         // A rename at Reply and another of its teams pinned at once is another address and another id: another login, as
         // the rule says. Once it is kept and its team picked, nothing more, at that start or the next.
-        ['a rename at Reply and another of its teams pinned at once', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea }, renamed: { [bea]: beaNew } }), '6', [`${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted unread same choose 5,6 last - pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => current, note: true }],
+        ['a rename at Reply and another of its teams pinned at once', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea }, renamed: { [bea]: beaNew } }), '6', [`${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted login last ${bea} 5 pin 6`, `${beaNew} - [] unlisted unread same choose 5,6 last - pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks auth whoami,team list`, `${beaNew} 6 [] same last ${beaNew} 6 pin 6 asks -`, `noted ${beaNew} 4206 6 record ${bea} 4205`], { then: (current) => current, note: true }],
         // Reply not saying who it is takes nothing of the Reply CLI's older address: a renamed login signed in again on the
         // card, by a key of its own team, is shown and noted as noted.
         ['a renamed login signed in again on the card by a key, Reply not saying who it is', room, { user: beaNew, id: '4205', record: { user: bea, id: '4205' } }, byKey('k-bea'), null, [`${beaNew} 5 [12] same last ${beaNew} 5 pin 5`, `noted ${beaNew} 4205 5 record ${bea} 4205`], { env: { STUB_REPLY_WHOAMI: JSON.stringify({ code: 'reply.unavailable' }) }, note: true }],
@@ -1543,13 +1545,14 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         ['a record that names a user where the noted one named none, Reply not saying who it is', { ...room, credentials: { web: bea } }, { user: bea, record: { user: null, id: null } }, none, null, [`? - [] unlisted same last ${bea} 5 pin 5 login unread`], { env: { STUB_REPLY_WHOAMI: JSON.stringify({ code: 'reply.unavailable' }) } }],
         // A record that changes alone, as a sign-in in a terminal whose fetch of who it is failed leaves it holding no user:
         // the look checks it, Reply names the noted login, nothing is said, and the note takes the new record, so the looks
-        // after it are unchanged looks, which ask Reply who it is once in a run and its teams never.
-        ['a record that changes alone, a sign-in in a terminal leaving the Reply CLI no user, Reply naming the noted login', { ...room, credentials: { web: bea } }, bea, pinned({ ...room, credentials: { web: { login: bea, unnamed: true } } }), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks auth whoami`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks -`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks auth whoami`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks -`, `noted ${bea} 4205 5 record - -`, 'team list ×1'], { then: (current) => current, starts: 2, note: true, count: 'team list' }],
+        // after it are unchanged looks, which ask Reply who it is once in a run, and its teams once in a run too, to know
+        // whether Change team is offered.
+        ['a record that changes alone, a sign-in in a terminal leaving the Reply CLI no user, Reply naming the noted login', { ...room, credentials: { web: bea } }, bea, pinned({ ...room, credentials: { web: { login: bea, unnamed: true } } }), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks auth whoami,team list`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks -`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks auth whoami,team list`, `${bea} 5 [12] same last ${bea} 5 pin 5 asks -`, `noted ${bea} 4205 5 record - -`, 'team list ×3'], { then: (current) => current, starts: 2, note: true, count: 'team list' }],
         // With no sign-in since, Reply's answer is who the account is, its id with its address: a noted id of another team's
         // seat gives way to Reply's seat in the noted team when Reply is next asked.
         ['a noted id of another of its teams’ seats, Reply asked at a start', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, { user: bea, id: '4206' }, none, null, [`${bea} 5 [12] same last ${bea} 5 pin 5`, `noted ${bea} 4205 5 record ${bea} 4205`], { note: true }],
         // A note kept before the Reply CLI's record was: its one login stands for both, and the look notes them apart.
-        ['a note kept before the record, then a rename at Reply', { ...room, seats: { ...room.seats, [bea]: [6, 5] }, credentials: { web: bea } }, { user: bea, record: null }, none, null, [`${bea} 5 [12] same last ${bea} 5 pin 5`, `${beaNew} 5 [12] same last ${beaNew} 5 pin 5 asks auth whoami`, `${beaNew} 5 [12] same last ${beaNew} 5 pin 5 asks -`, `noted ${beaNew} 4205 5 record ${bea} 4206`], { then: (current) => ({ ...current, renamed: { [bea]: beaNew } }), note: true }],
+        ['a note kept before the record, then a rename at Reply', { ...room, seats: { ...room.seats, [bea]: [6, 5] }, credentials: { web: bea } }, { user: bea, record: null }, none, null, [`${bea} 5 [12] same last ${bea} 5 pin 5`, `${beaNew} 5 [12] same last ${beaNew} 5 pin 5 asks auth whoami,team list`, `${beaNew} 5 [12] same last ${beaNew} 5 pin 5 asks -`, `noted ${beaNew} 4205 5 record ${bea} 4206`], { then: (current) => ({ ...current, renamed: { [bea]: beaNew } }), note: true }],
     ];
     for (const [name, world, noted, act, pick, expected, options] of cases) assert.deepEqual(await checked(world, noted, act, pick, options), expected, name);
     // A login is a Reply user. Reply naming the noted user by another address, as after the person changed it at Reply, is
@@ -1650,6 +1653,7 @@ test('one act on a Reply account at a time, whatever it is: while Make default o
             () => setup.addAccount('Made-up Ops'),
             () => setup.keepChange({ type: 'reply', name: 'default' }),
             () => setup.chooseTeam({ type: 'reply', name: 'several' }, '5'),
+            () => setup.changeTeam(outbound, '5'),
             () => setup.makeDefault(spare),
             () => setup.replyLimits(String(mailbox.id), undefined, outbound),
         ])
@@ -1659,7 +1663,7 @@ test('one act on a Reply account at a time, whatever it is: while Make default o
         }
         return answers;
     };
-    const refusedAll = [...Array.from({ length: 7 }, () => no(busy)), busy, busy];
+    const refusedAll = [...Array.from({ length: 8 }, () => no(busy)), busy, busy];
     // Make default held at the plugin's fetch.
     let from = b.record().length;
     let fetch = fetched();
@@ -1725,7 +1729,7 @@ test('every signed-in Reply account is bound to one team, which it shows: a prof
     // refused as that, and so is one for an account a terminal bound meanwhile, before anything changes its team; Reply's
     // refusal of a pick is said in the desktop's own words, which name no team.
     const outbound = { type: 'reply', name: 'outbound' } as const;
-    const pinned = 'This Reply account is bound to its team already, and Jason Desktop does not change it, so nothing was changed.';
+    const pinned = 'This Reply account is bound to its team already, so nothing was chosen: Change team on its card moves it to another.';
     from = b.record().length;
     for (const [named, team] of [[outbound, '7'], [outbound, 9]] as const) {
         assert.deepEqual(await setup.chooseTeam(named, team), no('That is not a team this Reply account was offered.'), `${JSON.stringify(named)} ${team}`);
@@ -2051,8 +2055,11 @@ test('every signed-in Reply account is bound to one team, which it shows: a prof
     plainSetup = setupOn(plain);
     from = plain.record().length;
     assert.deepEqual(await looked(plain, plainSetup), { teams: asToday, whoami: bothAsked }, 'a desktop started again');
-    assert.deepEqual(runsAfter(plain, from, 'reply').filter((run) => run.includes(' team ')), [], 'with no sign-in since, no teams are asked');
+    // With no sign-in since, the teams are asked once in a run, to know whether Change team is offered, and never again.
+    assert.deepEqual(runsAfter(plain, from, 'reply').filter((run) => run.includes(' team ')).sort(), ['--profile default team list --json', '--profile outbound team list --json'], 'with no sign-in since, the teams once in a run');
+    from = plain.record().length;
     assert.deepEqual(await looked(plain, plainSetup), { teams: asToday, whoami: [] }, 'its next look');
+    assert.deepEqual(runsAfter(plain, from, 'reply').filter((run) => run.includes(' team ')), [], 'and never again in the run');
     // Another of the login's teams pinned in a terminal is a sign-in: once kept, the next look asks again, once.
     writeFileSync(plain.env['STUB_REPLY_WORLD']!, JSON.stringify({ ...plain.world(), profiles: { ...plain.world().profiles, outbound: { team_id: 5 } } }));
     assert.deepEqual(await looked(plain, plainSetup), { teams: [asToday[0], ['outbound', { id: '5', name: '' }]], whoami: ['--profile outbound auth whoami --json'] }, 'the change said');
@@ -2064,6 +2071,63 @@ test('every signed-in Reply account is bound to one team, which it shows: a prof
     const fiveNoOrg = { id: '5', name: '', org: null };
     assert.deepEqual(await looked(plain, setupOn(plain)), { teams: [['default', default3], ['outbound', fiveNoOrg]], whoami: bothAsked }, 'a Reply that carries them');
     assert.deepEqual(await looked(plain, setupOn(plain)), { teams: [['default', default3], ['outbound', fiveNoOrg]], whoami: [] }, 'noted');
+});
+
+test('Change team, on a ready account whose login is in more than one team: the look offers it, its teams read once in a run; it answers the login’s teams by name and organization, the current one marked, read with nothing pinned; a pick pins the team and notes it, so no change is said and the card names it; a team not the login’s, the current one, a key, an account not bound, and a pin moved since the last read are refused, and nothing runs', async (t) => {
+    const log = memoryLog();
+    const b = replyBench(t, {
+        profiles: { web: { team_id: 5 }, solo: { team_id: 4 }, keyed: { team_id: 7 }, spare: {} },
+        credentials: { web: 'bea@example.test', solo: 'cy@example.test', keyed: { login: 'dee@example.test', key: 7 } },
+        seats: { 'bea@example.test': [5, 6], 'cy@example.test': [4], 'dee@example.test': [7, 8] },
+        teams: { '4': 'Made-up Four', '5': 'Made-up Five', '6': 'Made-up Six', '7': 'Made-up Seven', '8': 'Made-up Eight' },
+        whoami: { '5': { orgId: 4242, orgName: 'Made-up Org' }, '6': { orgId: 4343, orgName: 'Made-up Other' } },
+        lists: { 'bea@example.test#5': { email: [mailbox] }, 'bea@example.test#6': { email: [otherMailbox] } },
+        ids: { 'bea@example.test': 42, 'cy@example.test': 43, 'dee@example.test': 44 },
+    });
+    const web = { type: 'reply', name: 'web' } as const;
+    // The first desktop notes each account; a desktop started again reads each bound sign-in's teams once in its run, to
+    // know whether its login is in more than one. Breaks if a look with no sign-in since asks Reply for the teams at every
+    // look, or never.
+    await new Setup({ ...setupDeps(b) }).status();
+    const setup = new Setup({ ...setupDeps(b, log), confirm: () => Promise.resolve(true) });
+    const offered = async () =>
+        Object.fromEntries(((await setup.status()).accounts?.accounts ?? []).map((each) => [each.name, each.changesTeam === true]));
+    let from = b.record().length;
+    for (const look of ['the first look', 'the next look'])
+        assert.deepEqual(await offered(), { default: false, web: true, solo: false, keyed: false, spare: false }, look);
+    assert.deepEqual(runsAfter(b, from, 'reply').filter((run) => run.includes('team list')).sort(), ['--profile solo team list --json', '--profile web team list --json']);
+    // Its teams, by the name Reply gives each and the organization Reply names in it, the current one marked: asked in each
+    // team for that one request, and nothing pinned.
+    from = b.record().length;
+    assert.deepEqual(await setup.changeTeam(web), {
+        teams: [
+            { id: '5', name: 'Made-up Five', org: { id: '4242', name: 'Made-up Org' }, current: true },
+            { id: '6', name: 'Made-up Six', org: { id: '4343', name: 'Made-up Other' }, current: false },
+        ],
+    });
+    assert.deepEqual(runsAfter(b, from, 'reply').filter((run) => !run.startsWith('--version')), ['--profile web team list --json', '--profile web auth whoami --team-id 5 --json', '--profile web auth whoami --team-id 6 --json']);
+    assert.equal(b.world().profiles?.['web']?.team_id, 5, 'nothing pinned by reading them');
+    // A pick pins the team and notes it as the account's: no change is said, and the card names the new team and lists
+    // what Reply lists there.
+    assert.deepEqual(await setup.changeTeam(web, '6'), { done: true });
+    assert.equal(b.world().profiles?.['web']?.team_id, 6);
+    const moved = (await setup.status()).accounts?.accounts.find((each) => each.name === 'web');
+    assert.deepEqual([moved?.team, moved?.change, moved?.lastSignIn?.team.id, moved?.senders.map((sender) => sender.id)], [{ id: '6', name: 'Made-up Six', org: { id: '4343', name: 'Made-up Other' } }, null, '6', ['56']]);
+    assert.deepEqual(log.lines.filter((line) => line.name === 'reply_team_changed' || (line.name === 'reply_account_noted' && line.fields['Moment'] === 'change')).map((line) => [line.name, line.fields]), [['reply_team_changed', { Exit: 0 }], ['reply_account_noted', { Moment: 'change', Written: true }]]);
+    // Refused in the desktop's own sentence, nothing pinned: a team the login is not in, the current one, a key's account,
+    // whose team is the key's own, and an account signed in nowhere.
+    from = b.record().length;
+    assert.deepEqual(await setup.changeTeam(web, '8'), no('That is not a team this Reply account’s login is in.'));
+    assert.deepEqual(await setup.changeTeam(web, '6'), no('This Reply account is in that team already.'));
+    for (const keyed of [() => setup.changeTeam({ type: 'reply', name: 'keyed' }), () => setup.changeTeam({ type: 'reply', name: 'keyed' }, '8')])
+        assert.deepEqual(await keyed(), no('A key acts in its own team, so its team does not change: sign in with another key instead.'));
+    assert.deepEqual(await setup.changeTeam({ type: 'reply', name: 'spare' }), no('This Reply account is not bound to a team, so it has none to change.'));
+    assert.deepEqual(await setup.changeTeam({ type: 'reply', name: 'nobody' }), no('That is not a Reply account the desktop listed.'));
+    assert.deepEqual(runsAfter(b, from, 'reply').filter((run) => run.includes('team use')), []);
+    // A pin moved in a terminal since the last read: the pick is refused and the list read again, nothing written over it.
+    writeFileSync(b.env['STUB_REPLY_WORLD']!, JSON.stringify({ ...b.world(), profiles: { ...b.world().profiles, web: { team_id: 5 } } }));
+    assert.deepEqual(await setup.changeTeam(web, '5'), no('This Reply account’s team changed since it was read, so nothing was changed: check again.', null, true));
+    assert.equal(b.world().profiles?.['web']?.team_id, 5);
 });
 
 test('a sign-in places only what is missing of Jason’s Reply plugin and its grant, as the runtime’s plugin list says, and where no global default is set has the runtime name that account the default, under the person’s name; a default already set, whatever its plugin or binding, is left as it is', async (t) => {
@@ -2425,7 +2489,8 @@ test('each account is read under its own profile’s name alone, a profile only 
             // Each account signed in and bound is noted as who it was signed in as at this first look.
             state('default', { signedIn: true, user: 'ada@example.test', team: { id: '3', name: '' }, senders: [asListed(mailbox)], lastSignIn: { user: 'ada@example.test', team: { id: '3', name: '' } } }),
             // A second team is a second profile, pinned to it in the Reply CLI, and shown by its name.
-            state('outbound-nine', { ...bea, defaultFor: [{ kind: 'operation', operation: 'contact.find' }], team: { id: '9', name: 'Made-up Nine' }, senders: [asListed(linkedIn)], lastSignIn: { user: 'bea@example.test', team: { id: '9', name: 'Made-up Nine' } } }),
+            // Its login is in two teams: Change team is offered.
+            state('outbound-nine', { ...bea, defaultFor: [{ kind: 'operation', operation: 'contact.find' }], team: { id: '9', name: 'Made-up Nine' }, senders: [asListed(linkedIn)], lastSignIn: { user: 'bea@example.test', team: { id: '9', name: 'Made-up Nine' } }, changesTeam: true }),
             // The profile the CLI is set to is an account like any other, and the route naming no profile marks it.
             state('quiet', { defaultFor: [{ kind: 'channel', operation: 'message.send', channel: 'email' }], followed: true, nonProductionApi: 'https://api.example.test' }),
             state('routed-only', { held: false }),

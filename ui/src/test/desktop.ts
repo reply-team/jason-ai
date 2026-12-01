@@ -9,6 +9,7 @@ import type {
     DesktopConversation,
     DesktopConversationRecord,
     DesktopLink,
+    DesktopLoginTeams,
     DesktopOpenInAnswer,
     DesktopOpenInContinue,
     DesktopOpenInPlace,
@@ -358,7 +359,12 @@ export interface StubDesktop extends JasonDesktop {
 
 /** What one of the Reply card's acts answers the page. */
 export type ReplyAnswer =
-    DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null };
+    | DesktopReplyOpened
+    | DesktopReplyCopied
+    | DesktopReplyDone
+    | DesktopReplyRefusal
+    | { daily: number | null }
+    | DesktopLoginTeams;
 
 /**
  * A stand-in for the desktop, as the window really is: it opens on the start screen and sends no command by itself.
@@ -790,6 +796,9 @@ export function stubDesktop(status: DesktopSetup = setupFound, options: { newCha
             signOut: acting('setup.signOut', done),
             removeAccount: acting('setup.removeAccount', done),
             keepChange: acting('setup.keepChange', done),
+            changeTeam: acting('setup.changeTeam', (_account, teamId) =>
+                teamId === undefined ? { teams: [] } : done(),
+            ),
             onChanged(handler) {
                 changeHandlers.add(handler);
                 return () => changeHandlers.delete(handler);

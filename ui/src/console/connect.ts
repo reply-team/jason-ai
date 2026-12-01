@@ -5,6 +5,8 @@ import type {
     DesktopBoundTeam,
     DesktopDefaultFor,
     DesktopHost,
+    DesktopLoginTeam,
+    DesktopLoginTeams,
     DesktopPlugin,
     DesktopReplySender,
     DesktopReplyChannel,
@@ -148,6 +150,8 @@ interface AccountView {
     change: DesktopAccountChange | null;
     /** The API address its profile points at where that is not Reply's production; null on production or unsaid. */
     nonProductionApi: string | null;
+    /** Whether the desktop offers Change team on it: its login is in more than one team. */
+    changesTeam: boolean;
 }
 
 const listOf = <T>(value: readonly T[] | undefined): readonly T[] => (Array.isArray(value) ? value : []);
@@ -182,6 +186,7 @@ function accountViews(state: DesktopSetup): AccountView[] {
             lastSignIn: each.lastSignIn,
             change: each.change,
             nonProductionApi: each.nonProductionApi ?? null,
+            changesTeam: each.changesTeam === true,
         }));
     const reply = state.reply;
     if (!reply.cli.found) return [];
@@ -207,6 +212,7 @@ function accountViews(state: DesktopSetup): AccountView[] {
             lastSignIn: null,
             change: null,
             nonProductionApi: null,
+            changesTeam: false,
         },
     ];
 }
@@ -255,6 +261,7 @@ const addsAccount = (): boolean => mounted() && typeof earlier(here().desktop).s
 const signsOut = (): boolean => mounted() && typeof earlier(here().desktop).setup?.signOut === 'function';
 const removesAccount = (): boolean => mounted() && typeof earlier(here().desktop).setup?.removeAccount === 'function';
 const keepsChange = (): boolean => mounted() && typeof earlier(here().desktop).setup?.keepChange === 'function';
+const changesTeam = (): boolean => mounted() && typeof earlier(here().desktop).setup?.changeTeam === 'function';
 
 /** Whether the Reply CLI is found, at the version the acts need and of a version that was read. */
 const usableCli = (reply: DesktopSetup['reply']): boolean =>
@@ -460,6 +467,8 @@ interface ActDialog {
      * for a done's warning, which keeps its own rule.
      */
     standing: string | null;
+    /** Change team's choice: the login's teams the desktop read, each but the current one a pick; null for none. */
+    teams: readonly DesktopLoginTeam[] | null;
 }
 
 const actDialog = signal<ActDialog | null>(null);
@@ -607,7 +616,12 @@ async function ask(
     title: string,
     sender: ActDialog['sender'],
     run: () => Promise<
-        DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null }
+        | DesktopReplyOpened
+        | DesktopReplyCopied
+        | DesktopReplyDone
+        | DesktopReplyRefusal
+        | { daily: number | null }
+        | DesktopLoginTeams
     >,
     { again = () => null, signedIn = true, waiting = 'Asking Reply…' }: AskOptions = {},
 ): Promise<void> {
@@ -631,12 +645,18 @@ async function ask(
         again: null,
         signedIn,
         standing: null,
+        teams: null,
     };
     const drawn = accountAt(place);
     waitOn(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
     try {
         let answer:
-            DesktopReplyOpened | DesktopReplyCopied | DesktopReplyDone | DesktopReplyRefusal | { daily: number | null };
+            | DesktopReplyOpened
+            | DesktopReplyCopied
+            | DesktopReplyDone
+            | DesktopReplyRefusal
+            | { daily: number | null }
+            | DesktopLoginTeams;
         try {
             answer = await run();
         } catch (error) {
@@ -666,6 +686,7 @@ async function ask(
                 again: null,
                 signedIn,
                 standing: null,
+                teams: null,
             };
         };
         if (mine !== asked || actDialog.value === null) {
@@ -687,6 +708,17 @@ async function ask(
                 standing: answer.reread ? null : standingOf(place, setup.peek()),
             };
             if (answer.reread) void reload().then(() => standAt(mine, place));
+            return;
+        }
+        if ('teams' in answer) {
+            // Change team's read: its choice shown in the dialog, which goes as a finished panel does if the account
+            // changes under it.
+            actDialog.value = {
+                ...actDialog.value,
+                asking: false,
+                teams: answer.teams,
+                standing: standingOf(place, setup.peek()),
+            };
             return;
         }
         if ('daily' in answer) {
@@ -899,6 +931,26 @@ defineReal('connect.removeAccount', ([place]) => {
     });
 });
 
+// Change team: the login's teams read into the card's dialog, then the one picked pinned and noted as the account's, so no
+// change is said; the card's Team row names it once the accounts are read again.
+defineReal('connect.changeTeam', ([place]) => {
+    const view = typeof place === 'string' ? accountAt(place) : null;
+    if (typeof place !== 'string' || view?.ref == null || !changesTeam()) return;
+    const ref = view.ref;
+    void ask(place, 'Change team', null, () => here().desktop.setup.changeTeam(ref), { waiting: 'Reading its teams…' });
+});
+
+defineReal('connect.pickTeam', ([place, teamId]) => {
+    const view = typeof place === 'string' ? accountAt(place) : null;
+    const offered = actDialog.peek()?.teams ?? [];
+    if (typeof place !== 'string' || view?.ref == null || !changesTeam()) return;
+    if (typeof teamId !== 'string' || !offered.some((team) => team.id === teamId && !team.current)) return;
+    const ref = view.ref;
+    void ask(place, 'Change team', null, () => here().desktop.setup.changeTeam(ref, teamId), {
+        waiting: 'Changing its team…',
+    });
+});
+
 // Keep it: the account as it now is becomes the one the desktop's note keeps, and the card no longer says the change.
 defineReal('connect.keepChange', ([place]) => {
     const view = typeof place === 'string' ? accountAt(place) : null;
@@ -984,6 +1036,33 @@ const offers: Record<NonNullable<DesktopReplyRefusal['offer']>, string> = {
     reconnect: 'Reconnect',
 };
 
+/**
+ * Change team's choice: what a pick does, then the login's teams, each by its name and the organization it belongs to in
+ * brackets where Reply named one, the current one marked and the others offered.
+ */
+function changeTeamView(teams: readonly DesktopLoginTeam[], place: Place, busy: Html | null): Html {
+    return html`<div class="change-team">
+        <div class="setrow change-team-why">
+            Campaigns sending through this Reply account will send in the team you pick from now on.
+        </div>
+        ${teams.map((team) => {
+            const org = team.org === undefined || team.org === null || team.org.name === '' ? null : team.org.name;
+            return html`<div class="setrow change-team-row">
+                <div class="grow">
+                    ${team.name === '' ? 'A team with no name' : html`<strong>${team.name}</strong>`}${org === null ? null : html` (<strong>${org}</strong>)`}
+                </div>
+                ${
+                    team.current
+                        ? html`<span class="pillc green">Current</span>`
+                        : html`<button class="btn sm" type="button" ${busy} ${act('connect.pickTeam', place, team.id)}>
+                              Choose
+                          </button>`
+                }
+            </div>`;
+        })}
+    </div>`;
+}
+
 function dialogView(shown: ActDialog, busy: Html | null): Html {
     const opened = shown.opened;
     const until = momentOf(opened?.expiresAt ?? null);
@@ -1041,6 +1120,7 @@ function dialogView(shown: ActDialog, busy: Html | null): Html {
                       </div>`
                 : null
         }
+        ${shown.teams === null ? null : changeTeamView(shown.teams, shown.place, busy)}
         ${shown.done ? html`<div class="meta" role="status">Done.</div>` : null}
         ${shown.warning !== null ? html`<div class="note am" role="note">${shown.warning}</div>` : null}
         <div class="setrow"><button class="btn sm" type="button" ${act('connect.closeLink')}>Close</button></div>
@@ -1979,6 +2059,10 @@ function accountActs(
     if (view.held && !view.followed && view.ref.name !== 'default' && removesAccount())
         acts.push(
             html`<button class="btn" type="button" ${real} ${act('connect.removeAccount', place)}>Remove</button>`,
+        );
+    if (status === 'ready' && view.changesTeam && changesTeam())
+        acts.push(
+            html`<button class="btn" type="button" ${real} ${act('connect.changeTeam', place)}>Change team</button>`,
         );
     if (status === 'ready' && state.accounts?.noDefault === true && makesDefault())
         acts.push(

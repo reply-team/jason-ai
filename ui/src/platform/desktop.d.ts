@@ -688,6 +688,29 @@ export interface DesktopAccount extends DesktopAccountRef {
      * address in its hint. Absent on production, where it could not be read, and from a desktop of an earlier version.
      */
     nonProductionApi?: string;
+    /**
+     * Whether Change team is offered (`setup.changeTeam`): a browser's sign-in, bound to a team, its change answered and its
+     * login named, whose login is in more than one team as the desktop last read them in this run. Absent where it is not,
+     * and from a desktop of an earlier version.
+     */
+    changesTeam?: boolean;
+}
+
+/**
+ * A team of a Reply account's login, as Change team offers it: its id, its name as Reply's list of the login's teams gives
+ * it, empty where it gives none, the organization Reply names when asked in that team, null for a team outside one and
+ * absent where Reply did not say, and whether the account is in it now.
+ */
+export interface DesktopLoginTeam {
+    id: string;
+    name: string;
+    org?: DesktopReplyOrg | null;
+    current: boolean;
+}
+
+/** Change team's read of a login's teams. */
+export interface DesktopLoginTeams {
+    teams: DesktopLoginTeam[];
 }
 
 /**
@@ -1220,8 +1243,8 @@ export interface JasonDesktop {
         /**
          * Pins a team the account's last read offered (`teams`) on its profile in the Reply CLI (`reply --profile <name> team
          * use <id>`), with no question first, and notes it as the account's. The account then reads as that team. An account
-         * bound to a team already is refused: the desktop never changes a pinned team; so is one whose `change` is not
-         * answered. A refusal is the desktop's own sentence. Absent from a desktop of an earlier version.
+         * bound to a team already is refused: Change team moves one (`changeTeam`); so is one whose `change` is not answered.
+         * A refusal is the desktop's own sentence. Absent from a desktop of an earlier version.
          */
         chooseTeam(account: DesktopAccountRef, teamId: string): Promise<DesktopReplyDone | DesktopReplyRefusal>;
         /**
@@ -1254,6 +1277,19 @@ export interface JasonDesktop {
          * an earlier version.
          */
         keepChange(account: DesktopAccountRef): Promise<DesktopReplyDone | DesktopReplyRefusal>;
+        /**
+         * Change team, for an account `DesktopSetup.accounts` offers it on (`changesTeam`). With no `teamId`, the login's
+         * teams as Reply lists them now, each with its organization, the current one marked, read with nothing pinned. With
+         * one, that team pinned on the profile in the Reply CLI (`reply --profile <name> team use <id>`), with no question,
+         * and noted as the account's, so no change is said: refused, in the desktop's own sentence, for a team that is not
+         * one of the login's, the current one, a key's account, whose team is the key's own, an account not bound or whose
+         * change is not answered, and a profile whose pin moved since the last read. Absent from a desktop of an earlier
+         * version.
+         */
+        changeTeam(
+            account: DesktopAccountRef,
+            teamId?: string,
+        ): Promise<DesktopLoginTeams | DesktopReplyDone | DesktopReplyRefusal>;
         /** Calls `handler` whenever what `status()` answers may have changed; the function it returns stops that. */
         onChanged(handler: () => void): () => void;
     };

@@ -32,6 +32,7 @@ import {
     type AccountRef,
     type DefaultFor,
     type ProfileBackend,
+    type ReplyOrg,
     type ReplyWhoami,
     type ReplyTeam,
     withReason,
@@ -291,12 +292,28 @@ interface ListedSignIn {
     pin: string | null;
     userId: string | null;
     record: CliRecord | null;
+    /** Whether it is a key's sign-in, which acts in the key's own team whatever is pinned. */
+    keyed: boolean;
 }
 
 /** What a look read of an account's sign-in. */
 interface SignInRead extends ListedSignIn {
     state: AccountState;
-    keyed: boolean;
+}
+
+/** A team of an account's login as Change team offers it: by its name, with its organization, and whether it is the current one. */
+export interface LoginTeam {
+    id: string;
+    /** As Reply's list of the login's teams names it; empty where it gives none. */
+    name: string;
+    /** As Reply names it, asked in that team: null for a team outside one; absent where Reply did not say. */
+    org?: ReplyOrg | null;
+    current: boolean;
+}
+
+/** Change team's read: the login's teams. */
+export interface LoginTeams {
+    teams: LoginTeam[];
 }
 
 /** How `Setup.#asked` holds an account and a team. */
@@ -359,6 +376,11 @@ export interface AccountState extends AccountRef {
      * before it has a team; null where it is not.
      */
     change: Change | null;
+    /**
+     * Whether Change team is offered: a browser's sign-in, bound to a team, its change answered and its login named, whose
+     * login is in more than one team as the desktop last read them in this run. Absent where it is not.
+     */
+    changesTeam?: boolean;
     /**
      * The API address its profile points at, where that is not Reply's production (`nonProductionApi`); absent on
      * production, and where it points could not be read.
@@ -722,6 +744,12 @@ export class Setup {
      * an account whose note holds no organization for its team only while it is not here (`whoIsAsked`), once in each run.
      */
     #asked = new Set<string>();
+    /**
+     * How many teams each account's login is in, as last read in this run, null where that read failed: after a sign-in,
+     * where a look read them anyway, and else once in a run for an account bound with nothing changed, to know whether
+     * Change team is offered.
+     */
+    #loginTeams = new Map<string, number | null>();
     /**
      * The accounts the last read gave, each with the senders it listed: an act names only one of them and one of its
      * senders, and its box names the sender as the list does.
@@ -1093,7 +1121,7 @@ export class Setup {
         // Noted in the listing's order once every account is read, so the note is written in one order.
         const accounts = read.map(({ account, noted, userId, record }) => (begun <= (this.#removed.get(account.name) ?? 0) ? account : this.#noted(account, noted, userId, record)));
         // Kept once the read is whole: an act clicked while a read is going names the accounts the last one listed.
-        this.#keepListing(begun, accounts, listing?.routed ?? null, new Map(read.map(({ account, pin, userId, record }) => [account.name, { pin, userId, record }])));
+        this.#keepListing(begun, accounts, listing?.routed ?? null, new Map(read.map(({ account, pin, userId, record, keyed }) => [account.name, { pin, userId, record, keyed }])));
         const acting = actingOf(accounts);
         const routeUnread = valid === null || routes === null ? ['route' as const] : [];
         // The team the global default sends in, where it names one; a key acts in its own team whatever team is asked.
@@ -1131,8 +1159,20 @@ export class Setup {
      * does not hold is asked nothing.
      */
     async #readAccount(account: AccountRef, held: boolean, noted: Noted): Promise<SignInRead & { backend: ProfileBackend | null }> {
-        const [read, backend] = await Promise.all([this.#readSignIn(account, held, noted), held ? this.#backend(account) : null]);
+        const [read, backend] = await Promise.all([this.#readSignIn(account, held, noted).then((each) => this.#changesTeam(account, each)), held ? this.#backend(account) : null]);
         return { ...read, backend };
+    }
+
+    /**
+     * The account as read, offered Change team where its login is in more than one team: a browser's sign-in, bound, its
+     * change answered and its login named. The teams are read here once in a run where no read of this run did.
+     */
+    async #changesTeam(account: AccountRef, read: SignInRead): Promise<SignInRead> {
+        const { state, keyed } = read;
+        if (!state.signedIn || keyed || state.team === null || state.change !== null || state.user === null) return read;
+        if (!this.#loginTeams.has(account.name)) this.#loginTeams.set(account.name, (await this.#teams(account))?.length ?? null);
+        const count = this.#loginTeams.get(account.name) ?? null;
+        return count !== null && count > 1 ? { ...read, state: { ...state, changesTeam: true } } : read;
     }
 
     /**
@@ -1167,6 +1207,7 @@ export class Setup {
                 // decides one thing alone: whether it names another user than noted, which gives the sign-in away; else it is
                 // who the account is, its address and its seat in the noted team.
                 const owed = noted.team.name === null ? await this.#teams(account) : undefined;
+                if (owed !== undefined) this.#loginTeams.set(account.name, owed?.length ?? null);
                 if (whoIsAsked(noted, files.login === null, asked)) [asking, askedIn] = [await this.#whoami(account, noted.team.id), noted.team.id];
                 if (asking == null || sameUser(userOf(asking), noted)) {
                     const named = { ...noted.team, name: owed?.find((each) => each.id === noted.team.id)?.name ?? noted.team.name };
@@ -1178,6 +1219,7 @@ export class Setup {
         }
         // After a sign-in: what Reply and the Reply CLI say of it, gathered whole.
         const teams = await this.#teams(account);
+        this.#loginTeams.set(account.name, teams?.length ?? null);
         if (listed === null && restsOnPin({ ...files, teams }, noted)) {
             const { lists, outOfTeam } = await this.#lists(account);
             [listed, refused] = [lists, outOfTeam];
@@ -1271,7 +1313,7 @@ export class Setup {
      * the file still holds that; otherwise what another look wrote meanwhile is the answer. What is noted for the account
      * after it; undefined where the note could not be written.
      */
-    #note(account: AccountRef, entry: NotedSignIn | 'fresh' | null, moment: 'look' | 'choose' | 'keep' | 'remove', over?: Noted): Noted | undefined {
+    #note(account: AccountRef, entry: NotedSignIn | 'fresh' | null, moment: 'look' | 'choose' | 'change' | 'keep' | 'remove', over?: Noted): Noted | undefined {
         const file = this.#deps.paths.replyAccountNotes;
         const notes = readAccountNotes(file);
         const next = withNote(notes, account, entry, over);
@@ -1805,7 +1847,7 @@ export class Setup {
         const offered = account.teams ?? [];
         const team = typeof teamId === 'string' ? offered.find((each) => each.id === teamId) : undefined;
         if (team === undefined) return Promise.resolve(refusal(accountSentences.teamNotOffered));
-        const seen: ListedSignIn = this.#listedSignIns.get(account.name) ?? { pin: null, userId: null, record: null };
+        const seen: ListedSignIn = this.#listedSignIns.get(account.name) ?? { pin: null, userId: null, record: null, keyed: false };
         return this.#acting(async () => {
             const chosen = await this.#writingConfig(async (): Promise<ReplyRefusal | null> => {
                 const pinned = (await this.#pinned(account))?.team ?? null;
@@ -1827,6 +1869,57 @@ export class Setup {
             // nothing of it again.
             if (user !== null && noted !== undefined) this.#checked(account, this.#marks);
             return { done: true };
+        });
+    }
+
+    /**
+     * Change team, on an account the last read listed signed in by a browser, bound to a team, its change answered. With no
+     * `teamId`, the login's teams as Reply lists them now (`reply --profile <name> team list`), each with the organization
+     * Reply names when asked in that team (`#whoamiIn`), the current one marked: nothing is pinned. With one, that team is
+     * pinned on the profile (`reply --profile <name> team use <id>`), only one of the login's teams as Reply lists them now
+     * and not the current one, and only while the profile still pins the team the last read saw; and it is noted as the
+     * account's at once, with who Reply says the account is there, so the next look says no change: the move is the
+     * person's own. A key's team is the key's own and never changes. The answer is the teams, done, or the desktop's
+     * sentence and, where the Reply CLI refused the pin, its reason, but for a team it refuses, whose words number it.
+     */
+    changeTeam(named: unknown, teamId?: unknown): Promise<LoginTeams | ReplyDone | ReplyRefusal> {
+        const account = named === undefined ? null : this.#accountOf(named);
+        if (account === null) return Promise.resolve(refusal(accountSentences.badAccount));
+        if (account.change !== null) return Promise.resolve(refusal(accountSentences.unanswered));
+        const seen: ListedSignIn = this.#listedSignIns.get(account.name) ?? { pin: null, userId: null, record: null, keyed: false };
+        if (seen.keyed) return Promise.resolve(refusal(accountSentences.keyTeam));
+        const current = account.team;
+        if (!account.signedIn || current === null) return Promise.resolve(refusal(accountSentences.teamUnbound));
+        if (teamId !== undefined && teamId === current.id) return Promise.resolve(refusal(accountSentences.teamCurrent));
+        return this.#acting(async (): Promise<LoginTeams | ReplyDone | ReplyRefusal> => {
+            const teams = await this.#teams(account);
+            if (teams === null) return refusal(accountSentences.teamsUnreadAtChange, true);
+            this.#loginTeams.set(account.name, teams.length);
+            if (teamId === undefined) {
+                const listed: LoginTeam[] = [];
+                for (const each of teams) {
+                    const said = await this.#whoamiIn(account, each.id);
+                    listed.push({ id: each.id, name: each.name, ...(said?.org === undefined ? {} : { org: said.org }), current: each.id === current.id });
+                }
+                return { teams: listed };
+            }
+            const team = typeof teamId === 'string' ? teams.find((each) => each.id === teamId) : undefined;
+            if (team === undefined) return refusal(accountSentences.notLoginTeam);
+            const moved = await this.#writingConfig(async (): Promise<ReplyRefusal | null> => {
+                if (((await this.#pinned(account))?.team ?? null) !== seen.pin) return refusal(accountSentences.teamMoved, true);
+                const result = await this.#run('reply', 'team use', [...accountArguments(account), 'team', 'use', team.id, '--json'], { timeoutMs: replyActLimitMs });
+                this.#deps.log.info('reply_team_changed', { Exit: result.exit });
+                if (result.exit === 0) return null;
+                const ending = replyCliEnding(result);
+                if (ending.kind === 'refused' && ending.code === 'usage.team') return { refused: accountSentences.notLoginTeam, code: ending.code, offer: null, reread: true };
+                return cliRefusal(result, accountSentences.teamNotChanged);
+            });
+            if (moved !== null) return moved;
+            const said = await this.#whoami(account, team.id);
+            const [user, id] = said !== null ? [said.login, said.userId] : [account.user!, seen.userId];
+            this.#note(account, { user, ...(id === null ? {} : { id }), team: namedBy(team, said), ...(seen.record === null ? {} : { record: seen.record }) }, 'change');
+            this.#checked(account, this.#marks);
+            return this.#announced({ done: true });
         });
     }
 

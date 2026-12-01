@@ -1493,4 +1493,69 @@ describe('Reply accounts, one card per profile', () => {
             ),
         );
     });
+    it('offers Change team among the acts of a ready card whose login is in more than one team, opens the card’s dialog with the login’s teams by name and organization, the current one marked, asks the desktop by the team picked, and the card names the new team', async () => {
+        const org = { id: '4242', name: 'Made-up Org' };
+        const five = { id: '5', name: 'Made-up Five', org };
+        const nine = { id: '9', name: 'Made-up Nine', org: null };
+        const bea = (team: typeof five | typeof nine) =>
+            replyAccount('outbound', { signedIn: true, user: 'bea@example.test', team, changesTeam: true });
+        const solo = replyAccount('solo', { ...adaIn3 });
+        const desktop = inDesktop(withReplyAccounts(setupFound, [bea(five), solo]));
+        desktop.actAnswers.set('setup.changeTeam', [
+            {
+                teams: [
+                    { id: '5', name: 'Made-up Five', org, current: true },
+                    { id: '9', name: 'Made-up Nine', org: null, current: false },
+                    { id: '7', name: '', current: false },
+                ],
+            },
+            { done: true },
+        ]);
+        const page = await openAccounts('.reply-account');
+        const card = () => cardOf(page, 'Reply account outbound');
+        // Offered where the desktop says the login is in more than one team, among the acts on the account; never on a
+        // card whose login is in one. Breaks if Change team is offered on every card, or nowhere.
+        expect([cardActs(card()), cardActs(cardOf(page, 'Reply account solo'))]).toEqual([
+            ['Sign out', 'Remove', 'Change team'],
+            ['Sign out', 'Remove'],
+        ]);
+        fireEvent.click(within(card()).getByRole('button', { name: 'Change team' }));
+        const dialog = await waitFor(() => {
+            const shown = within(card()).getByRole('dialog', { name: 'Change team' });
+            expect(shown.querySelector('.change-team')).not.toBeNull();
+            return shown;
+        });
+        // The teams by name, then the organization in brackets where Reply named one, the current one marked and offered
+        // nothing, each other one a pick; and what the pick does, in a sentence.
+        expect(words(dialog.querySelector('.change-team-why')!)).toBe(
+            'Campaigns sending through this Reply account will send in the team you pick from now on.',
+        );
+        const rows = () => Array.from(dialog.querySelectorAll<HTMLElement>('.change-team-row'));
+        expect(rows().map(words)).toEqual([
+            'Made-up Five (Made-up Org) Current',
+            'Made-up Nine Choose',
+            'A team with no name Choose',
+        ]);
+        expect(inCodeFont(card())).toEqual([]);
+        desktop.status = withReplyAccounts(setupFound, [bea(nine), solo]);
+        fireEvent.click(within(rows()[1]!).getByRole('button', { name: 'Choose' }));
+        await waitFor(() => expect(words(within(card()).getByRole('dialog'))).toMatch(/Done\./));
+        expect(signInRows(card())).toEqual([
+            ['Login', 'bea@example.test'],
+            ['Team', 'Made-up Nine'],
+        ]);
+        expect(desktop.calls.filter((call) => call.name === 'setup.changeTeam').map((call) => call.args)).toEqual([
+            [{ type: 'reply', name: 'outbound' }],
+            [{ type: 'reply', name: 'outbound' }, '9'],
+        ]);
+        cleanup();
+        // A desktop of an earlier version, without it, is asked for none.
+        const older = chatDesktop(withReplyAccounts(setupFound, [bea(five)]));
+        delete (older.setup as Partial<typeof older.setup>).changeTeam;
+        inDesktop(withReplyAccounts(setupFound, [bea(five)]), older);
+        expect(cardActs(cardOf(await openAccounts('.reply-account'), 'Reply account outbound'))).toEqual([
+            'Sign out',
+            'Remove',
+        ]);
+    });
 });

@@ -15,6 +15,8 @@ import type {
     DesktopDefaultFor,
     DesktopKeptEntry,
     DesktopLink,
+    DesktopLoginTeam,
+    DesktopLoginTeams,
     DesktopOpenInAnswer,
     DesktopOpenInContinue,
     DesktopOpenInIcon,
@@ -42,7 +44,7 @@ import type { ContinueOffer, OpenInAnswer, OpenInRefusal, Place, PlaceId } from 
 import type { PlaceIcon } from '../src/open-in-icons.ts';
 import type { JasonOnPath } from '../src/path-command.ts';
 import type { DesktopPreload } from '../src/preload.ts';
-import type { ReplyCopied, ReplyDone, ReplyOpened, ReplyRefusal, SetupState } from '../src/setup.ts';
+import type { LoginTeam, LoginTeams, ReplyCopied, ReplyDone, ReplyOpened, ReplyRefusal, SetupState } from '../src/setup.ts';
 import type { eventChannels, InvokeMember } from '../src/ipc.ts';
 import type { AccountRef, DefaultFor, ReplyOrg, ReplyTeam } from '../src/accounts.ts';
 import type { BoundTeam, Change, SignIn } from '../src/account-notes.ts';
@@ -211,6 +213,10 @@ type AccountIsTheSeam = [
     Holds<Equal<Parameters<JasonDesktop['setup']['signOut']>, [account: DesktopAccountRef]>>,
     Holds<Equal<Parameters<JasonDesktop['setup']['removeAccount']>, [account: DesktopAccountRef]>>,
     Holds<Equal<Parameters<JasonDesktop['setup']['keepChange']>, [account: DesktopAccountRef]>>,
+    Holds<Equal<Parameters<JasonDesktop['setup']['changeTeam']>, [account: DesktopAccountRef, teamId?: string]>>,
+    Holds<Equal<Awaited<ReturnType<JasonDesktop['setup']['changeTeam']>>, DesktopLoginTeams | DesktopReplyDone | DesktopReplyRefusal>>,
+    Holds<Equal<LoginTeam, DesktopLoginTeam>>,
+    Holds<Equal<LoginTeams, DesktopLoginTeams>>,
     Holds<Equal<Awaited<ReturnType<JasonDesktop['setup']['addAccount' | 'signOut' | 'removeAccount' | 'keepChange']>>, DesktopReplyDone | DesktopReplyRefusal>>,
     Holds<Equal<SignIn, DesktopReplySignIn>>,
     Holds<Equal<BoundTeam, DesktopBoundTeam>>,
