@@ -383,39 +383,44 @@ describe('Reply accounts, one card per profile', () => {
         expect(words(page)).not.toMatch(/uses this sign-in|does not use it yet|whether jason uses/i);
         cleanup();
         // Every other global route to Reply marks the card of the account it names, at most once a channel, in plain
-        // words: every route of one channel's work, its messages, its invitations or any other of its operations, as one
-        // mark of that channel; every route of work with no channel as one mark of other work, but on the default's card,
-        // which is used for all of it already. Breaks if a card marks an operation by its name, or marks one channel
-        // twice.
+        // words: every route of one channel's work, by its channel or, as LinkedIn invitations, by its nature, as one mark
+        // of that channel; every route of work with no channel as one mark of other work, but on the default's card,
+        // which is used for all of it already. The routes are as the desktop sends them: invitations take no channel, so
+        // their route is an operation's. Breaks if a card marks an operation by its name, marks one channel twice, or
+        // says LinkedIn invitations as other work.
         const marked = withReplyAccounts(setupFound, [
             {
                 ...three.accounts!.accounts[0]!,
                 defaultFor: [
-                    { kind: 'channel', operation: 'message.send', channel: 'linkedin' },
-                    { kind: 'operation', operation: 'audience.search' },
+                    { kind: 'channel', operation: 'conversation.reply', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'engagement.summarize' },
                 ],
             },
             {
                 ...three.accounts!.accounts[1]!,
                 defaultFor: [
                     { kind: 'operation', operation: 'audience.search' },
-                    { kind: 'channel', operation: 'social_invitation.send', channel: 'linkedin' },
                     { kind: 'operation', operation: 'conversation.list' },
                     { kind: 'channel', operation: 'message.send', channel: 'email' },
-                    { kind: 'channel', operation: 'conversation.reply', channel: 'linkedin' },
                     { kind: 'operation', operation: 'audience.preview' },
                     { kind: 'operation', operation: 'contact.find' },
-                    { kind: 'channel', operation: 'message.send', channel: 'linkedin' },
                 ],
             },
-            three.accounts!.accounts[2]!,
+            {
+                // The walk's own: LinkedIn messages and LinkedIn invitations set to one Reply account.
+                ...three.accounts!.accounts[2]!,
+                defaultFor: [
+                    { kind: 'channel', operation: 'message.send', channel: 'linkedin' },
+                    { kind: 'operation', operation: 'social_invitation.send' },
+                ],
+            },
         ]);
         inDesktop(marked);
         const markedPage = await openAccounts('.reply-account');
         expect(cards(markedPage)).toEqual([
             'Reply account “default” Used for campaigns Used for LinkedIn Ready',
-            'Reply account “outbound” Used for email Used for LinkedIn Used for other work Ready',
-            'Reply account “routed-only” Not signed in',
+            'Reply account “outbound” Used for email Used for other work Ready',
+            'Reply account “routed-only” Used for LinkedIn Not signed in',
         ]);
         // Each mark says itself in a sentence: as its hint, shown under the pointer and under the keyboard's focus, and to a
         // screen reader as the mark's name; other work named in words, never by an operation's name.
@@ -431,7 +436,7 @@ describe('Reply accounts, one card per profile', () => {
                     mark.hasAttribute('title'),
                 ],
             );
-        expect([hints('default'), hints('outbound')]).toEqual([
+        expect([hints('default'), hints('outbound'), hints('routed-only')]).toEqual([
             [
                 [
                     'img',
@@ -458,15 +463,17 @@ describe('Reply accounts, one card per profile', () => {
                 ],
                 [
                     'img',
-                    `Used for LinkedIn: ${agents} send LinkedIn through this Reply account.`,
-                    `${agents} send LinkedIn through this Reply account.`,
+                    `Used for other work: ${agents} use this Reply account for finding people, reading replies and other work.`,
+                    `${agents} use this Reply account for finding people, reading replies and other work.`,
                     0,
                     false,
                 ],
+            ],
+            [
                 [
                     'img',
-                    `Used for other work: ${agents} use this Reply account for finding people, reading replies and other work.`,
-                    `${agents} use this Reply account for finding people, reading replies and other work.`,
+                    `Used for LinkedIn: ${agents} send LinkedIn through this Reply account.`,
+                    `${agents} send LinkedIn through this Reply account.`,
                     0,
                     false,
                 ],

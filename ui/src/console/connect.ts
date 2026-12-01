@@ -1834,7 +1834,6 @@ const workWords: Readonly<Record<string, string>> = {
     'contact.delete': 'keeping contacts',
     'sender.list': 'listing mailboxes and LinkedIn accounts',
     'schedule.list': 'reading sending schedules',
-    'social_invitation.send': 'sending LinkedIn invitations',
     'message.send': 'sending messages',
     'message.status': 'sending messages',
     'message.cancel': 'sending messages',
@@ -1845,6 +1844,12 @@ const workWords: Readonly<Record<string, string>> = {
     'audience.filter_values': 'finding people',
     'audience.availability': 'finding people',
 };
+
+/**
+ * The operations whose work belongs to one channel by its nature, though their route names none: each folds into that
+ * channel's mark.
+ */
+const channelOfWork: Readonly<Record<string, string>> = { 'social_invitation.send': 'linkedin' };
 
 /** Words in one sentence: "a", "a and b", "a, b and c". */
 const listed = (each: readonly string[]): string =>
@@ -1858,16 +1863,23 @@ interface Mark {
 
 /**
  * The marks of the global routes that name the account, at most one a channel, in plain words: the default route as
- * "Used for campaigns"; every route of one channel's work, whatever its operations, as one "Used for email" or "Used for
- * LinkedIn", email first; every route of work with no channel as one "Used for other work", whose hint names that work in
- * words, but on the default's card, which carries that work already. No operation's name is shown.
+ * "Used for campaigns"; every route of one channel's work, by its channel or by its nature (`channelOfWork`), whatever its
+ * operations, as one "Used for email" or "Used for LinkedIn", email first; every route of other work as one "Used for
+ * other work", whose hint names that work in words, but on the default's card, which carries that work already. No
+ * operation's name is shown.
  */
 function marksOf(view: AccountView): Mark[] {
     const agents = 'Agents with no route of their own';
     const marks: Mark[] = view.isDefault
         ? [{ words: 'Used for campaigns', hint: `${agents} send through this Reply account.` }]
         : [];
-    const routed = view.defaultFor.flatMap((mark) => (mark.kind === 'channel' ? [mark.channel] : []));
+    const routed = view.defaultFor.flatMap((mark) =>
+        mark.kind === 'channel'
+            ? [mark.channel]
+            : Object.hasOwn(channelOfWork, mark.operation)
+              ? [channelOfWork[mark.operation]!]
+              : [],
+    );
     const ordered = [...new Set([...channels.map(([channel]) => channel), ...routed])].filter((channel) =>
         routed.includes(channel),
     );
@@ -1879,7 +1891,7 @@ function marksOf(view: AccountView): Mark[] {
     const work = view.isDefault
         ? []
         : view.defaultFor.flatMap((mark) =>
-              mark.kind === 'operation'
+              mark.kind === 'operation' && !Object.hasOwn(channelOfWork, mark.operation)
                   ? [Object.hasOwn(workWords, mark.operation) ? workWords[mark.operation]! : 'other work']
                   : [],
           );
