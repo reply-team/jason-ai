@@ -1977,7 +1977,9 @@ export class Setup {
                 return refusal(accountSentences.loginMovedAtChange, true);
             }
             const [user, id] = said !== null ? [said.login, said.userId] : [account.user!, seen.userId];
-            this.#note(account, { user, ...(id === null ? {} : { id }), team: namedBy(team, said), ...(seen.record === null ? {} : { record: seen.record }) }, 'change');
+            const kept = this.#note(account, { user, ...(id === null ? {} : { id }), team: namedBy(team, said), ...(seen.record === null ? {} : { record: seen.record }) }, 'change');
+            // A move the note does not hold is said with a warning: the next look reads it as a change of team.
+            if (kept === undefined) return this.#announced({ done: true, warning: accountSentences.changeNotNoted });
             this.#checked(account, this.#marks);
             return this.#announced({ done: true });
         });

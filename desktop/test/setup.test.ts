@@ -2309,6 +2309,20 @@ test('Change team, on a ready account whose login is in more than one team: the 
     assert.equal(readFileSync(swapped.each.paths.replyAccountNotes, 'utf8'), notedBefore, 'nothing noted');
     const told = (await swapped.reading.status()).accounts?.accounts.find((each) => each.name === 'web');
     assert.deepEqual([told?.change, told?.user, told?.lastSignIn?.user], ['login', 'eve@example.test', 'bea@example.test']);
+    // The note cannot be written after the move: done, with a warning that the card may ask about it, and the account left
+    // to be checked. Breaks if a move the note does not hold is said done with no word.
+    const unwritten = await oneLogin();
+    const beside = `${unwritten.each.paths.replyAccountNotes}.${process.pid}.tmp`;
+    mkdirSync(beside);
+    let answer: unknown;
+    try {
+        answer = await unwritten.reading.changeTeam(web, '6');
+    } finally {
+        rmSync(beside, { recursive: true, force: true });
+    }
+    assert.deepEqual(answer, { done: true, warning: 'The team was changed, but Jason Desktop could not write its note of this Reply account, so its card may ask whether to keep the change.' });
+    assert.equal(unwritten.each.world().profiles?.['web']?.team_id, 6);
+    assert.deepEqual(unwritten.eachLog.lines.filter((line) => line.name === 'reply_account_noted' && line.fields['Moment'] === 'change').map((line) => line.fields), [{ Moment: 'change', Written: false }]);
 });
 
 test('a sign-in places only what is missing of Jason’s Reply plugin and its grant, as the runtime’s plugin list says, and where no global default is set has the runtime name that account the default, under the person’s name; a default already set, whatever its plugin or binding, is left as it is', async (t) => {
