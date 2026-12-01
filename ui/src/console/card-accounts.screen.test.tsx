@@ -91,10 +91,10 @@ const ownTeam = { id: '2001', name: 'Default Team', org: { id: '7', name: 'Examp
 
 /**
  * A desktop of this version with four Reply accounts: `outbound`, the default, signed in and bound to its team, with an
- * account in each of Reply's words for a state; `social`, which global routes name for LinkedIn messages and LinkedIn
- * invitations, as the walk set them, in a team outside any organization;
- * `default`, signed out, last signed in elsewhere; `staging`, on another Reply than production, in a team with no name.
- * `social` is noted as last signed in too, which its card says nothing of while it is signed in.
+ * account in each of Reply's words for a state; `social`, which global routes name for both LinkedIn messages and LinkedIn
+ * invitations, in a team outside any organization; `default`, signed out, last signed in elsewhere; `staging`, on another
+ * Reply than production, in a team with no name. `social` is noted as last signed in too, which its card says nothing of
+ * while it is signed in.
  */
 const accountsState: DesktopSetup = withReplyAccounts(setupFound, [
     replyAccount('outbound', {
@@ -873,8 +873,8 @@ describe('which Reply accounts the card shows', () => {
             each.classList.contains('card-acct') ? drawnWords(each.querySelector('.acct-head')!) : words(each),
         );
         // Each headed as the Accounts page heads its card, with its one status. social's LinkedIn messages and LinkedIn
-        // invitations are one mark, as the walk's: never an operation's name. Breaks if the card marks a channel's work
-        // twice, or names an operation.
+        // invitations are one mark, as on the Accounts page: never an operation's name. Breaks if the card marks a channel's
+        // work twice, or names an operation.
         expect(shown).toEqual([
             'Reply account “social” Used for LinkedIn Ready',
             'No Reply account named “nobody”.',
