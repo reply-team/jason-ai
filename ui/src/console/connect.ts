@@ -286,16 +286,6 @@ function teamWords(team: DesktopBoundTeam): Html | null {
     return html`<strong>${team.name}</strong>${org === null ? null : html` (<strong>${org}</strong>)`}`;
 }
 
-/**
- * A team as the sign-in line sets it: its name, set as a name is; where its name was not read, as the line says while the
- * teams could not be read, words of the sentence that say so; nothing where Reply gives it none.
- */
-function teamOnLine(team: DesktopBoundTeam): Html | null {
-    const named = teamWords(team);
-    if (named !== null) return named;
-    return team.name === null ? html`a team whose name could not be read` : null;
-}
-
 /** A sign-in as a sentence of the card says it: the login, and the team it is bound to where the card can name it. */
 export function signInWords(signIn: DesktopReplySignIn): Html {
     const team = teamWords(signIn.team);
@@ -314,7 +304,7 @@ const signInRow = (label: string, value: string): Html =>
  * the card can name it; a team whose name was not read says that, one Reply gives no name is not named. Where the sign-in
  * could not be read, that sentence instead. None for a card not signed in, which its status says.
  */
-function signInView(view: AccountView): Html | null {
+export function signInView(view: AccountView): Html | null {
     if (view.authUnread)
         return html`<div class="setrow reply-state">
             <div class="grow">The Reply sign-in could not be read.</div>
@@ -332,15 +322,6 @@ function signInView(view: AccountView): Html | null {
               ),
     ].filter((row) => row !== null);
     return rows.length === 0 ? null : html`<div class="reply-state">${rows}</div>`;
-}
-
-/** An account's sign-in line: not signed in, or signed in, as its login where it is known, in the team it is bound to. */
-export function signInLine(view: AccountView): Html {
-    const team = view.team === null ? null : teamOnLine(view.team);
-    if (!view.signedIn) return html`Not signed in`;
-    return view.user === null
-        ? html`Signed in${team === null ? null : html`, in ${team}`}`
-        : html`Signed in as <b>${view.user}</b>${team === null ? null : html` in ${team}`}`;
 }
 
 /** What a notice says of a change, by the kind the desktop gave it, each a sentence of the account as it was and as it is. */
@@ -2000,7 +1981,7 @@ function statusOf(view: AccountView, place: Place): AccountStatus {
  * production, the marks of the global routes that name it, then at its right its one status, in the same place on every
  * card. An earlier desktop's account has no name.
  */
-function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html {
+export function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html {
     const [words, tone] = statusWords[statusOf(view, place)];
     return html`<div class="acct-head">
         <span class="acct-title"
@@ -2008,23 +1989,6 @@ function accountHead(state: DesktopSetup, view: AccountView, place: Place): Html
         >${elsewhereMark(view)} ${marksOf(view, channelRoutes(state)).map((mark) => html` ${markView(mark)}`)}
         <span class="pillc ${tone} acct-status">${words}</span>
     </div>`;
-}
-
-/** A global route's mark as the chat's accounts card names it. */
-function defaultForWords(mark: DesktopDefaultFor): string {
-    if (mark.kind !== 'channel') return `Default for ${cap(mark.operation)}`;
-    if (mark.operation === 'message.send') return `Default for ${channelWords(mark.channel)}`;
-    return `Default for ${cap(mark.operation)} on ${channelWords(mark.channel)}`;
-}
-
-/**
- * An account as its head names it: Reply and its name exactly as the Reply CLI has it, the mark of another Reply than
- * production, the default mark and a mark for each other global route that names it.
- */
-export function accountName(ref: DesktopAccountRef, view: AccountView): Html {
-    return html`<span class="acct-type">Reply</span> <b class="acct-name">${ref.name}</b>${elsewhereMark(view)}
-        ${view.isDefault ? html`<span class="pillc green acct-default">Default</span>` : null}
-        ${view.defaultFor.map((mark) => html` <span class="pillc green acct-default">${defaultForWords(mark)}</span>`)}`;
 }
 
 /**

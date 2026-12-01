@@ -6,7 +6,7 @@ import { act, define } from './actions';
 import { cardAt, cardHead, drawn, frame, type Said, saidOf, saidView, startRead } from './card-frame';
 import { placeOf, planChannels, type AccountsCard, type PlanChannel } from './cards';
 import type { Chat } from './chat-model';
-import { accountName, accountsSent, accountViews, signInLine, signInWords, type AccountView } from './connect';
+import { accountHead, accountsSent, accountViews, signInView, signInWords, type AccountView } from './connect';
 import { html, type Html } from './html';
 import { svg } from './icons';
 import { here } from './state';
@@ -14,8 +14,9 @@ import { here } from './state';
 // The accounts card the chat's AI asks for. Its one member is the AI's list of the Reply accounts to show, by type and
 // name; everything it shows is read by the shared frame's rule (when it is the conversation's last card that reads, and
 // again on its Refresh), from two readers, each in its own part, neither under a caption. Reply's part is the desktop's
-// read of the accounts now (`setup.status()`, the read the Accounts page draws), one block for each account shown, in the
-// Accounts page's words: the accounts named, in their order; with none named, the conversation's own, the accounts its
+// read of the accounts now (`setup.status()`, the read the Accounts page draws), one block for each account shown, headed
+// and signed in by the Accounts page's own head and rows, with its marks and its status and none of its acts: the accounts
+// named, in their order; with none named, the conversation's own, the accounts its
 // agent's sends go through on each channel as the runtime resolves them, or the default account where it is about no
 // agent. The runtime's part, under it, is the plugin those sends go to (the global routes' where there is no agent) and
 // its state as `plugin.list` answers it, said only where something is wrong: a plugin not listed, not said to send or not
@@ -177,13 +178,17 @@ function unlistedLines(view: AccountView): Html[] {
     ];
 }
 
+/** Where the card draws an account: the card asks no act, so no sign-in ever runs there, nor is said to. */
+const shownAt = 'accounts-card';
+
 /**
- * One account's block: its head as the Accounts page heads its card (none for an earlier desktop's one account, which has
- * no name), what the agent sends through it, its sign-in line or that it could not be read, who it was last signed in as,
- * a change of its sign-in or a team to choose said in one line that points to Accounts, its mailboxes and LinkedIn accounts
- * as rows that read without a header, and what of them could not be read.
+ * One account's block: its head as the Accounts page heads its card, "Reply account", its name, its marks and its one
+ * status (no name for an earlier desktop's one account); what the agent sends through it; its sign-in as that page's Login
+ * and Team rows, or that it could not be read; who it was last signed in as; a change of its sign-in or a team to choose
+ * said in one line that points to Accounts; its mailboxes and LinkedIn accounts as rows that read without a header, and
+ * what of them could not be read.
  */
-function section(view: AccountView, routed: Routed | null): Html {
+function section(state: DesktopSetup, view: AccountView, routed: Routed | null): Html {
     // A change not answered yet, or a team to choose, is the Accounts page's to answer: one line, and no act here.
     const pointer =
         view.change !== null
@@ -198,15 +203,7 @@ function section(view: AccountView, routed: Routed | null): Html {
     const choosing = view.change === null && view.signedIn && view.teams !== null;
     const last = view.lastSignIn !== null && !view.signedIn && !view.authUnread ? view.lastSignIn : null;
     return html`<div class="card-acct">
-        <div class="acct-head">
-            ${view.ref === null ? html`<span class="acct-type">Reply</span>` : accountName(view.ref, view)}
-        </div>
-        ${routed === null ? null : routedLines(view, routed)}
-        ${
-            view.authUnread
-                ? warning('The Reply sign-in could not be read.')
-                : html`<div class="card-signin">${signInLine(view)}</div>`
-        }
+        ${accountHead(state, view, shownAt)} ${routed === null ? null : routedLines(view, routed)} ${signInView(view)}
         ${last === null ? null : note(html`Last signed in as ${signInWords(last)}.`)} ${pointer}
         ${
             view.senders.length === 0 || choosing
@@ -258,7 +255,12 @@ const ownRoute = (route: RouteResolution): boolean =>
  * order, then a line for each channel that goes through another plugin or whose route could not be read. A channel no
  * route sends is said in the runtime's part alone: an agent that sends nothing on it is at no fault.
  */
-function agentSections(sending: readonly Sending[], views: readonly AccountView[], plugins: Part<Listed[]>): Html[] {
+function agentSections(
+    state: DesktopSetup,
+    sending: readonly Sending[],
+    views: readonly AccountView[],
+    plugins: Part<Listed[]>,
+): Html[] {
     const byName = new Map<string, Routed>();
     const elsewhere: Html[] = [];
     for (const { channel, route } of sending) {
@@ -299,7 +301,7 @@ function agentSections(sending: readonly Sending[], views: readonly AccountView[
     return [
         ...[...byName].map(([name, routed]) => {
             const view = views.find((each) => each.ref?.name === name);
-            return view === undefined ? unlistedRouted(name, routed) : section(view, routed);
+            return view === undefined ? unlistedRouted(name, routed) : section(state, view, routed);
         }),
         ...elsewhere,
     ];
@@ -311,7 +313,7 @@ function agentSections(sending: readonly Sending[], views: readonly AccountView[
  */
 function defaultSection(state: DesktopSetup, views: readonly AccountView[]): Html | null {
     const shown = views.find((each) => each.isDefault);
-    if (shown !== undefined) return section(shown, null);
+    if (shown !== undefined) return section(state, shown, null);
     if (state.accounts!.notRead.includes('routes')) return null;
     return note(
         state.accounts!.noDefault
@@ -348,7 +350,7 @@ function replyFacts(card: AccountsCard, read: AccountsRead): Html {
                       'This version of Jason Desktop cannot tell the Reply accounts apart: this is the one Reply sign-in it reads.',
                   )
         }
-        ${views.map((view) => section(view, null))}`;
+        ${views.map((view) => section(state, view, null))}`;
     // A Reply CLI that is not usable has no account at all, so no name is said to be none.
     if (lines.length > 0) return html`${lines}`;
     if (state.accounts!.notRead.includes('profiles')) return warning('The Reply accounts could not be read.');
@@ -358,9 +360,9 @@ function replyFacts(card: AccountsCard, read: AccountsRead): Html {
         return html`${first}
         ${card.accounts.map((named) => {
             const view = views.find((each) => each.ref?.type === named.type && each.ref.name === named.name);
-            return view === undefined ? unknownName(named.name, routesRead) : section(view, null);
+            return view === undefined ? unknownName(named.name, routesRead) : section(state, view, null);
         })}`;
-    if (read.sending !== null) return html`${first} ${agentSections(read.sending, views, read.plugins)}`;
+    if (read.sending !== null) return html`${first} ${agentSections(state, read.sending, views, read.plugins)}`;
     return html`${first} ${defaultSection(state, views)}`;
 }
 

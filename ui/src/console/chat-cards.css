@@ -472,6 +472,19 @@
 .jc-console .chat-accounts .card-acct .card-tbl td {
     border-bottom-color: var(--line2);
 }
+/* Its sign-in as the Accounts page's Login and Team rows, each a short labelled row, with no line under it. */
+.jc-console .chat-accounts .card-acct .setrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 2px 0;
+    border-bottom: 0;
+}
+.jc-console .chat-accounts .card-acct .acct-label {
+    flex: none;
+    min-width: 48px;
+}
 /* The sign-in line reads as one sentence, its login and team set bold within it, as on the Accounts page. */
 .jc-console .chat-accounts .card-signin {
     margin-top: 4px;

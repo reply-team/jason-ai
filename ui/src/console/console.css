@@ -337,10 +337,11 @@
     padding: 10px 0 2px;
 }
 .jc-console .reply-card .acct-head .acct-title,
-.jc-console .chat-accounts .acct-head .acct-name {
+.jc-console .chat-accounts .acct-head .acct-title {
     font-weight: 650;
 }
-.jc-console .reply-card .acct-head .acct-status {
+.jc-console .reply-card .acct-head .acct-status,
+.jc-console .chat-accounts .acct-head .acct-status {
     margin-left: auto;
 }
 /* A signed-in card's Login and Team, each a short labelled row. */
@@ -365,13 +366,15 @@
     border-radius: 50%;
 }
 /* The marks of the global routes that name the account, each with a hint that says it in a sentence. */
-.jc-console .reply-card .acct-head .acct-mark {
+.jc-console .reply-card .acct-head .acct-mark,
+.jc-console .chat-accounts .acct-head .acct-mark {
     position: relative;
 }
 /* Each hint, words of the page under its mark, shown alike under the pointer and under the keyboard's focus. */
 .jc-console .reply-card .acct-head .acct-elsewhere-hint,
 .jc-console .chat-accounts .acct-head .acct-elsewhere-hint,
-.jc-console .reply-card .acct-head .acct-mark-hint {
+.jc-console .reply-card .acct-head .acct-mark-hint,
+.jc-console .chat-accounts .acct-head .acct-mark-hint {
     display: none;
     position: absolute;
     top: calc(100% + 6px);
@@ -394,7 +397,9 @@
 .jc-console .chat-accounts .acct-head .acct-elsewhere:hover .acct-elsewhere-hint,
 .jc-console .chat-accounts .acct-head .acct-elsewhere:focus-visible .acct-elsewhere-hint,
 .jc-console .reply-card .acct-head .acct-mark:hover .acct-mark-hint,
-.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint {
+.jc-console .reply-card .acct-head .acct-mark:focus-visible .acct-mark-hint,
+.jc-console .chat-accounts .acct-head .acct-mark:hover .acct-mark-hint,
+.jc-console .chat-accounts .acct-head .acct-mark:focus-visible .acct-mark-hint {
     display: block;
 }
 .jc-console .grow {
