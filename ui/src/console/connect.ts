@@ -334,14 +334,14 @@ function changeWords(view: AccountView, last: DesktopReplySignIn): Html {
             sending through it now send in the new team.`;
         }
         default:
-            return html`This Reply account was ${signInWords(last)}, and who is signed in now cannot be known until it
-            has a team.`;
+            return html`This Reply account was ${signInWords(last)}, and who is signed in now could not be read.`;
     }
 }
 
 /**
  * What the desktop's note of an account says: on a card not signed in, who it was last signed in as; on one whose sign-in
- * the last read found changed, the change as the desktop decided it (`changeWords`), with Keep it and Sign out.
+ * the last read found changed, the change as the desktop decided it (`changeWords`), with Keep it and Sign out, but Keep it
+ * only where who signed in was read: nothing is bound to a login nobody named.
  */
 function noteView(view: AccountView, place: Place, real: Html | null): Html | null {
     const last = view.lastSignIn;
@@ -354,7 +354,7 @@ function noteView(view: AccountView, place: Place, real: Html | null): Html | nu
     return html`<div class="note am acct-changed" role="note">
         <div>${changeWords(view, last)}</div>
         <div class="setrow">
-            <button class="btn p sm" type="button" ${real} ${act('connect.keepChange', place)}>Keep it</button>
+            ${view.change === 'unknown' ? null : html`<button class="btn p sm" type="button" ${real} ${act('connect.keepChange', place)}>Keep it</button>`}
             ${signsOut() ? html`<button class="btn sm" type="button" ${real} ${act('connect.signOut', place)}>Sign out</button>` : null}
         </div>
     </div>`;
@@ -1805,8 +1805,8 @@ const statusWords: Record<AccountStatus, readonly [string, Tone]> = {
 
 /**
  * A card's status, from what the page knows of its account. While a sign-in runs on the card it is signing in; a sign-in
- * that could not be read cannot be said; one not signed in is that; a change of its sign-in waits for an answer, and a
- * sign-in in several teams for a pick; a sign-in bound to a team is ready, whatever of its lists could not be read, and one
+ * that could not be read cannot be said; one not signed in is that; a change of its sign-in waits for an answer, but one
+ * whose new login could not be read cannot be said, and a sign-in in several teams waits for a pick; a sign-in bound to a team is ready, whatever of its lists could not be read, and one
  * bound to none with nothing to choose, its teams or its login not read or its pin not written, cannot be said either. A
  * desktop of an earlier version binds no team: its one account is ready once signed in.
  */
@@ -1814,7 +1814,7 @@ function statusOf(view: AccountView, place: Place): AccountStatus {
     if (signingIn.value === place) return 'signing';
     if (view.authUnread) return 'unread';
     if (!view.signedIn) return 'out';
-    if (view.change !== null && keepsChange()) return 'answer';
+    if (view.change !== null && keepsChange()) return view.change === 'unknown' ? 'unread' : 'answer';
     if (view.teams !== null && choosesTeam()) return 'team';
     return view.ref === null || view.team !== null ? 'ready' : 'unread';
 }

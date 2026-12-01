@@ -397,6 +397,7 @@ export const accountSentences = {
     followed: 'A route of Jason’s follows this Reply account as the Reply CLI’s current profile, and removing it would move that route to another Reply account, so nothing was removed.',
     followedUnread: 'Jason’s routes could not be read, so Jason Desktop cannot tell whether one follows this Reply account as the Reply CLI’s current profile, and nothing was removed.',
     nothingToKeep: 'That Reply account shows no change to keep.',
+    unknownNotKept: 'Who is signed in on this Reply account could not be read, so nothing was kept: check again, or sign it out.',
     notKept: 'Jason Desktop could not write its note of this Reply account, so nothing was changed.',
     unanswered: 'The sign-in of this Reply account changed: keep it or sign it out on its card first, so nothing was changed.',
 } as const;

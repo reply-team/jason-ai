@@ -115,6 +115,7 @@ import {
     readDone,
     readLink,
     readPending,
+    readClearedPin,
     readRevocation,
     readState,
     reconnectArguments,
@@ -1186,7 +1187,14 @@ export class Setup {
             askedIn = asksIn(gathered);
             if (askedIn !== null) asking = await this.#whoami(account, askedIn);
         }
-        const binding = bindingOf({ ...gathered, said: asking == null ? null : userOf(asking) }, noted);
+        let binding = bindingOf({ ...gathered, said: asking == null ? null : userOf(asking) }, noted);
+        // Reply would name it in no team the pin leaves it: asked in one of its own teams, which pins nothing, who it is
+        // decides; only where that cannot be read is who signed in not known.
+        const own = actsIn(gathered);
+        if (binding.change === 'unknown' && own !== null && own.length > 0) {
+            const named = await this.#whoamiIn(account, own[0]!.id);
+            if (named !== null) [asking, binding] = [named, bindingOf({ ...gathered, said: userOf(named) }, noted)];
+        }
         let [team, pin, said] = [binding.team, auth.team, asking];
         if (binding.bind !== null) {
             team = await this.#bind(account, binding.bind, auth.team, actsIn(gathered));
@@ -1295,6 +1303,16 @@ export class Setup {
     async #whoami(account: AccountRef, team: string): Promise<ReplyWhoami | null> {
         this.#asked.add(askedKey(account, team));
         return readReplyWhoami(await this.#run('reply', 'auth whoami', [...accountArguments(account), 'auth', 'whoami', '--json'], { timeoutMs: replyActLimitMs }));
+    }
+
+    /**
+     * Who an account's sign-in is in `team`, one of its own, asked with that team for this one request and pinned nowhere
+     * (`reply --profile <name> auth whoami --team-id <id> --json`): how a sign-in Reply would name in no team its pin leaves
+     * it is named. Null where not said.
+     */
+    async #whoamiIn(account: AccountRef, team: string): Promise<ReplyWhoami | null> {
+        this.#asked.add(askedKey(account, team));
+        return readReplyWhoami(await this.#run('reply', 'auth whoami', [...accountArguments(account), 'auth', 'whoami', '--team-id', team, '--json'], { timeoutMs: replyActLimitMs }));
     }
 
     /** The teams an account's sign-in can act in (`reply --profile <name> team list --json`); null where they were not read. */
@@ -1642,7 +1660,7 @@ export class Setup {
             this.#writableLayout();
             const account = await this.#signingIn(named);
             const result = await this.#run('reply', 'auth login', [...accountArguments(account), 'auth', 'login', '--json'], { timeoutMs: signInLimit });
-            this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit });
+            this.#deps.log.info('reply_connected', { Method: 'browser', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
             if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not sign in.'));
             await this.#signedIn(account);
         });
@@ -1655,7 +1673,7 @@ export class Setup {
             if (typeof key !== 'string' || key.trim() === '') throw new Refused('Enter the key.');
             const account = await this.#signingIn(named);
             const result = await this.#run('reply', 'auth login --with-token', [...accountArguments(account), 'auth', 'login', '--with-token', '--json'], { stdin: key.trim(), timeoutMs: signInLimit });
-            this.#deps.log.info('reply_connected', { Method: 'key', Exit: result.exit });
+            this.#deps.log.info('reply_connected', { Method: 'key', Exit: result.exit, ClearedPin: readClearedPin(result.stdout) });
             if (result.exit !== 0) throw new Refused(withCliReason(result, 'Reply did not accept that key.'));
             await this.#signedIn(account);
         });
@@ -1882,17 +1900,19 @@ export class Setup {
     /**
      * Keep it, where the last read found the account's sign-in changed from what the desktop's note says (`bindingOf`).
      * Bound to another of its sign-in's teams, the account as it now is becomes the noted one: who the last read found it
-     * to be, and the Reply CLI's record as that read saw it. Signed in as another login, no longer in the noted team, or as
-     * a login not known, it is bound to no team, and its team is picked afresh: the note says so in place of the sign-in it
-     * held, so the pin the profile holds no longer stands, and the next look binds it as a first sign-in is bound, one team
-     * by itself and several by Choose, which writes over that pin, and notes it. Nothing is run, and nothing of the Reply
-     * CLI's changes.
+     * to be, and the Reply CLI's record as that read saw it. Signed in as another login, or no longer in the noted team, it
+     * is bound to no team, and its team is picked afresh: the note says so in place of the sign-in it held, so the pin the
+     * profile holds no longer stands, and the next look binds it as a first sign-in is bound, one team by itself and
+     * several by Choose, which writes over that pin, and notes it. A sign-in whose login could not be read is refused:
+     * nothing is bound to a login nobody named. Nothing is run, and nothing of the Reply CLI's changes.
      */
     keepChange(named: unknown): Promise<ReplyDone | ReplyRefusal> {
         const account = named === undefined ? null : this.#accountOf(named);
         if (account === null) return Promise.resolve(refusal(accountSentences.badAccount));
         const { change, user, team } = account;
         if (change === null || (change === 'team' && (user === null || team === null))) return Promise.resolve(refusal(accountSentences.nothingToKeep));
+        // Nothing is bound to a login nobody named: who signed in is read first, at a later look.
+        if (change === 'unknown') return Promise.resolve(refusal(accountSentences.unknownNotKept));
         const { userId: id, record } = this.#listedSignIns.get(account.name) ?? { userId: null, record: null };
         const kept: NotedSignIn | 'fresh' = change === 'team' ? { user: user!, ...(id === null ? {} : { id }), team: team!, ...(record === null ? {} : { record }) } : 'fresh';
         return this.#oneAct<ReplyDone | ReplyRefusal>(

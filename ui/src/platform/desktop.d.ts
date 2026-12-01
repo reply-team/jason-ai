@@ -611,7 +611,8 @@ export interface DesktopReplySignIn {
 /**
  * How the desktop found an account's sign-in changed from its note, until `setup.keepChange` or a sign-out: signed in as
  * another login (`login`); the same login, no longer in the noted team (`left`); the same login, bound to another of its
- * teams (`team`); or signed in as a login that cannot be known before the account has a team (`unknown`).
+ * teams (`team`); or signed in as a login that could not be read, in its pin nor, asked, in one of its own teams
+ * (`unknown`), which `setup.keepChange` refuses to keep until a read names it.
  */
 export type DesktopAccountChange = 'login' | 'left' | 'team' | 'unknown';
 

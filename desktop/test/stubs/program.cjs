@@ -18,7 +18,8 @@ record(naming ? `${name}-naming` : sandboxCheck ? 'codex-sandbox' : name, args, 
 
 // The profile a run acts as, `--profile`, a global option of the Reply CLI. reply-cli 0.23.2 takes it anywhere
 // (src/index.ts); the desktop puts it first and names nothing else of the account, and the stand-in reads it only there,
-// so a run that names it anywhere else, or names a team, is a form it does not answer.
+// so a run that names it anywhere else is a form it does not answer, and so is one that names a team, but `auth whoami
+// --team-id <id> --json`, which asks who a sign-in is in that team without pinning it.
 let replyProfile = null;
 let rest = args;
 if (name === 'reply' && rest[0] === '--profile' && rest[1] !== undefined) {
@@ -301,6 +302,18 @@ if (process.env.STUB_HANG === name) {
     const carried = world.whoami === undefined ? {} : { teamName: (world.teams ?? {})[String(team)] || null, orgId: null, orgName: null, ...(world.whoami[String(team)] ?? {}) };
     if (!login) answer({ code: 'auth.required', exit: 2 });
     else if (team === null) refusedAccess('TEAM_REQUIRED');
+    else if (keyTeamOf(inUse()) === undefined && !seats.includes(team)) refusedAccess('TEAM_NOT_ACCESSIBLE');
+    else answer({ print: { userId: userIdOf(login, team), username: nameOf(login), teamId: team, ...carried } });
+} else if (name === 'reply' && rest.length === 5 && rest[0] === 'auth' && rest[1] === 'whoami' && rest[2] === '--team-id' && /^\d+$/.test(rest[3]) && rest[4] === '--json') {
+    // Who the sign-in is in the team `--team-id` names, which reply-cli sends as that one request's team and never pins
+    // (src/index.ts, src/teams.ts): refused as Reply refuses a team the login is not in; a key is answered in its own team
+    // whatever is asked. STUB_REPLY_WHOAMI ends it as it ends every whoami.
+    const login = world !== null ? loginOf(inUse()) : undefined;
+    const team = world !== null ? (keyTeamOf(inUse()) ?? Number(rest[3])) : Number(rest[3]);
+    const seats = login ? ((world.seats ?? {})[login] ?? [3]) : [];
+    const carried = world?.whoami === undefined ? {} : { teamName: (world.teams ?? {})[String(team)] || null, orgId: null, orgName: null, ...(world.whoami[String(team)] ?? {}) };
+    if (process.env.STUB_REPLY_WHOAMI) answer(JSON.parse(process.env.STUB_REPLY_WHOAMI));
+    else if (!login) answer({ code: 'auth.required', exit: 2 });
     else if (keyTeamOf(inUse()) === undefined && !seats.includes(team)) refusedAccess('TEAM_NOT_ACCESSIBLE');
     else answer({ print: { userId: userIdOf(login, team), username: nameOf(login), teamId: team, ...carried } });
 } else if (name === 'reply' && said === 'team list --json' && process.env.STUB_REPLY_TEAM_LIST) {

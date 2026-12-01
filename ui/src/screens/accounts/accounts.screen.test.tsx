@@ -1192,7 +1192,7 @@ describe('Reply accounts, one card per profile', () => {
         ]);
     });
 
-    it('says who a card not signed in was last signed in as, and where the last read found its sign-in changed, the change the desktop found (another login, a team the same login is no longer in, another of its teams, or a login not known before it has a team), with Keep it and Sign out, and nothing to do in the account meanwhile; a team only by its name, then its organization’s in brackets where Reply named one, and none where Reply gives it none', async () => {
+    it('says who a card not signed in was last signed in as, and where the last read found its sign-in changed, the change the desktop found (another login, a team the same login is no longer in, another of its teams, or a login that could not be read), with Keep it and Sign out, Keep it only where who signed in was read, and nothing to do in the account meanwhile; a team only by its name, then its organization’s in brackets where Reply named one, and none where Reply gives it none', async () => {
         const org = { id: '4242', name: 'Made-up Org' };
         const ada3 = { user: 'ada@example.test', team: { id: '3', name: 'Made-up Three', org } };
         const bea9 = { user: 'bea@example.test', team: { id: '9', name: '' } };
@@ -1260,8 +1260,9 @@ describe('Reply accounts, one card per profile', () => {
             [['Team', 'Made-up Six']],
         ]);
         expect(words(page)).not.toMatch(/Signed in(?! as)/);
-        // A change waits on an answer, said as the status; a card bound as noted, or whose login alone could not be read, is
-        // ready; one not signed in says that alone, and who it was last.
+        // A change waits on an answer, said as the status; a sign-in whose login could not be read at all is a failure, said
+        // as that; a card bound as noted, or whose login alone could not be read, is ready; one not signed in says that alone,
+        // and who it was last.
         expect(
             Object.fromEntries(
                 ['default', 'moved', 'left', 'unknown', 'team-nameless', 'quiet', 'unnamed', 'outbound'].map((name) => [
@@ -1273,7 +1274,7 @@ describe('Reply accounts, one card per profile', () => {
             default: 'Your answer needed',
             moved: 'Your answer needed',
             left: 'Your answer needed',
-            unknown: 'Your answer needed',
+            unknown: 'Could not be read',
             'team-nameless': 'Your answer needed',
             quiet: 'Ready',
             unnamed: 'Ready',
@@ -1293,9 +1294,11 @@ describe('Reply accounts, one card per profile', () => {
                 'left',
                 'This Reply account was in Made-up Three (Made-up Org), and this sign-in can no longer work in it. Keep it Sign out',
             ],
+            // Who signed in could not be read: said as a failure, and nothing offered to keep, since nothing is bound to a
+            // login nobody named. Breaks if the card offers Keep it there, or says it as a state.
             [
                 'unknown',
-                'This Reply account was ada@example.test in Made-up Three (Made-up Org), and who is signed in now cannot be known until it has a team. Keep it Sign out',
+                'This Reply account was ada@example.test in Made-up Three (Made-up Org), and who is signed in now could not be read. Sign out',
             ],
             [
                 'moved-nameless',
@@ -1313,12 +1316,13 @@ describe('Reply accounts, one card per profile', () => {
         for (const [name, said] of changed) {
             expect(words(card(name).querySelector('.acct-changed')!), name).toBe(said);
             // The answer it waits for is the card's main act, not small print.
-            expect(
-                within(card(name).querySelector<HTMLElement>('.acct-changed')!)
-                    .getByRole('button', { name: 'Keep it' })
-                    .classList.contains('p'),
-                name,
-            ).toBe(true);
+            if (name !== 'unknown')
+                expect(
+                    within(card(name).querySelector<HTMLElement>('.acct-changed')!)
+                        .getByRole('button', { name: 'Keep it' })
+                        .classList.contains('p'),
+                    name,
+                ).toBe(true);
             // Sign out is the notice's, once: the card's head offers none beside it.
             expect(within(card(name)).getAllByRole('button', { name: 'Sign out' }), name).toHaveLength(1);
             // Until it is answered, nothing is offered to do in the account: no connect, no line about reading it again,

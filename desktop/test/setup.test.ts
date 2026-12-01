@@ -942,6 +942,7 @@ test('a refused sign-in says the desktop’s sentence, then the Reply CLI’s re
 
 /** A refusal of an act on a Reply account, as the desktop answers it. */
 const no = (refused: string, code: string | null = null, reread = false) => ({ refused, code, offer: null, reread });
+const unknownNotKept = 'Who is signed in on this Reply account could not be read, so nothing was kept: check again, or sign it out.';
 
 test('Add Reply account makes the profile in the Reply CLI under exactly the name given and nothing of an account’s own, its card at once and not signed in; a name a route’s binding cannot hold, default, or one a fresh profile list holds is refused before the profile is made', async (t) => {
     const b = replyBench(t, { profiles: { outbound: { team_id: 9 } } });
@@ -1288,10 +1289,11 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
     from = overlapping.record().length;
     const next = (await looks.status()).accounts?.accounts[0];
     assert.deepEqual([next?.team, next?.change, runsAfter(overlapping, from, 'reply').filter((run) => run.includes('team list'))], [ada6.team, null, ['--profile default team list --json']]);
-    // A sign-in the Reply CLI holds no login for, a browser's of a login in several teams on a profile that pins none, cannot
-    // be named before it has a team: on an account noted as another sign-in, that is the change said, with no team and
-    // nothing listed, and no pin is written before it is known who signed in. Keep it picks its team afresh, by Choose,
-    // which names it and notes it at once, so the next look says nothing; a team then pinned in a terminal is a change.
+    // A sign-in the Reply CLI holds no login for, a browser's of a login in several teams on a profile that pins none, is
+    // named by Reply in one of its own teams, asked with that team and with nothing pinned: on an account noted as another
+    // sign-in, that is the change said, another login, with no team and nothing listed, and no pin is written before Keep
+    // it. Keep it picks its team afresh, by Choose, which names it and notes it at once, so the next look says nothing; a
+    // team then pinned in a terminal is a change.
     const unnamed = replyBench(t, {
         profiles: { web: {} },
         seats: { 'bea@example.test': [5], 'cy@example.test': [4, 5] },
@@ -1311,9 +1313,11 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         return { user: each?.user, team: each?.team, last: each?.lastSignIn, change: each?.change, teams: each?.teams?.map((team) => team.id) };
     };
     await webSetup.status();
+    const beforeSignIn = unnamed.record().length;
     await webSetup.connectReply(web);
-    assert.deepEqual(await webSeen(), { user: null, team: null, last: bea5, change: 'unknown', teams: undefined }, 'who it is is not known before it has a team');
-    assert.deepEqual(unnamed.world().profiles?.['web'], {}, 'no pin is written before it is known who signed in');
+    assert.deepEqual(await webSeen(), { user: 'cy@example.test', team: null, last: bea5, change: 'login', teams: undefined }, 'Reply names who signed in, in one of its teams');
+    assert.deepEqual(runsAfter(unnamed, beforeSignIn, 'reply').filter((run) => run.includes('auth whoami')), ['--profile web auth whoami --team-id 4 --json'], 'asked in its first team, named, and never pinned there');
+    assert.deepEqual(unnamed.world().profiles?.['web'], {}, 'no pin is written before Keep it');
     assert.deepEqual(await webSetup.keepChange(web), { done: true });
     assert.deepEqual(await webSeen(), { user: null, team: null, last: null, change: null, teams: ['4', '5'] });
     assert.deepEqual(await webSetup.chooseTeam(web, '5'), { done: true });
@@ -1321,6 +1325,26 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
     assert.deepEqual(await webSeen(), { ...cy5, last: cy5, change: null, teams: undefined });
     writeFileSync(unnamed.env['STUB_REPLY_WORLD']!, JSON.stringify({ ...unnamed.world(), profiles: { web: { team_id: 4 } } }));
     assert.deepEqual(await webSeen(), { user: 'cy@example.test', team: { id: '4', name: 'Made-up Four' }, last: cy5, change: 'team', teams: undefined });
+    // reply-cli 0.25.0 clears, at a sign-in, a pin the new sign-in cannot use, and says so as `cleared_team_id`: the log
+    // says the pin was cleared, and the look names the new login in its one team, the another-login notice, the noted
+    // team not put back. Breaks if the cleared pin is not read from the sign-in's answer.
+    const clearing = replyBench(t, {
+        profiles: { web: { team_id: 5 } },
+        seats: { 'bea@example.test': [5], 'dee@example.test': [7] },
+        teams: { '5': 'Made-up Five', '7': 'Made-up Seven' },
+        browser: 'dee@example.test',
+        ids: { 'bea@example.test': 42, 'dee@example.test': 44 },
+    });
+    writeInstallationSettings(clearing, { Plugins: { Grants: { reply: { Exec: ['reply'] } } }, Routes: { Default: { Plugin: 'reply', Binding: { profile: 'web' } } } });
+    mkdirSync(dirname(clearing.paths.replyAccountNotes), { recursive: true });
+    writeFileSync(clearing.paths.replyAccountNotes, JSON.stringify({ accounts: [{ type: 'reply', name: 'web', ...bea5 }] }));
+    const clearingLog = memoryLog();
+    const clearingSetup = new Setup({ ...setupDeps(clearing, clearingLog), confirm: () => Promise.resolve(true) });
+    await clearingSetup.status();
+    await clearingSetup.connectReply(web);
+    assert.deepEqual(clearingLog.lines.filter((line) => line.name === 'reply_connected').map((line) => line.fields), [{ Method: 'browser', Exit: 0, ClearedPin: true }]);
+    const cleared = (await clearingSetup.status()).accounts?.accounts.find((one) => one.name === 'web');
+    assert.deepEqual([cleared?.user, cleared?.change, cleared?.lastSignIn, clearing.world().profiles?.['web']], ['dee@example.test', 'login', bea5, {}]);
 
     // The binding is one login's, checked after a sign-in: one made on the card, by a key or a browser, or one a read gives
     // away. `web` is noted as bea in team 5, which its profile pins. Each case is the card as each look shows it,
@@ -1389,6 +1413,12 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
                 setup = new Setup({ ...setupDeps(each), confirm: () => Promise.resolve(true) });
                 views.push(await view());
             }
+            if (views.at(-1)!.includes(' unknown ')) {
+                // Who signed in could not be read: Keep it binds nothing to a login nobody named, and the card stays as it was.
+                assert.deepEqual(await setup.keepChange({ type: 'reply', name: 'web' }), no(unknownNotKept));
+                views.push(await view());
+                return views;
+            }
             assert.deepEqual(await setup.keepChange({ type: 'reply', name: 'web' }), { done: true });
             views.push(await view());
             if (pick !== null) assert.deepEqual(await setup.chooseTeam({ type: 'reply', name: 'web' }, pick), { done: true });
@@ -1453,16 +1483,17 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // A key of a login in two teams is never offered them: it is bound to its own.
         ['a key of a login in two teams, nothing noted, nothing pinned', { ...room, profiles: { web: {} }, seats: { ...room.seats, [bea]: [5, 6] } }, null, byKey('k-bea'), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`]],
         // A sign-in the Reply CLI does not name, another login whose one team is the noted one, under a pin of the noted
-        // login's other team: it cannot be named before it has a team, so it is not taken as the noted login, and the pin
-        // stays until Keep it.
-        ['no sign-in on the card, a pin of another team and a login the Reply CLI does not name', { ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6], [cy]: [5] }, credentials: { web: { login: cy, unnamed: true } } }, bea, none, null, [`? - [] unlisted unknown last ${bea} 5 pin 6`, `? - [] unlisted unknown last ${bea} 5 pin 6`, `${cy} 5 [12] same last ${cy} 5 pin 5`, `${cy} 5 [12] same last ${cy} 5 pin 5`]],
+        // login's other team: Reply refuses it in the pin, so it is asked who it is in one of its own teams, with that team
+        // named and nothing pinned, and it is another login; the pin stays until Keep it. Breaks if a sign-in whose teams
+        // were read is said not to be known.
+        ['no sign-in on the card, a pin of another team and a login the Reply CLI does not name', { ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6], [cy]: [5] }, credentials: { web: { login: cy, unnamed: true } } }, bea, none, null, [`${cy} - [] unlisted login last ${bea} 5 pin 6`, `${cy} - [] unlisted login last ${bea} 5 pin 6`, `${cy} 5 [12] same last ${cy} 5 pin 5`, `${cy} 5 [12] same last ${cy} 5 pin 5`]],
         // No sign-in: the same login, which lost the noted team. Only Reply refusing the account's own read in its pinned
         // team gives it away, for a sign-in the Reply CLI names and for one it does not, at the look before these.
         ['no sign-in, the same login refused in the noted team, named', { ...room, seats: { ...room.seats, [bea]: [8] }, credentials: { web: bea } }, bea, none, null, [`${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`]],
-        ['no sign-in, the same login refused in the noted team, unnamed', { ...room, seats: { ...room.seats, [bea]: [8] }, credentials: { web: { login: bea, unnamed: true } } }, bea, none, null, [`? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`]],
+        ['no sign-in, the same login refused in the noted team, unnamed', { ...room, seats: { ...room.seats, [bea]: [8] }, credentials: { web: { login: bea, unnamed: true } } }, bea, none, null, [`${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`]],
         // A sign-in the Reply CLI does not name, which Reply refuses in its pin while its teams cannot be read, cannot be named
-        // in a team at all: who it is cannot be known, said at every look until it is answered.
-        ['a sign-in the Reply CLI does not name, refused in the noted pin, its teams not readable', { ...room, seats: { ...room.seats, [bea]: [8] }, credentials: { web: { login: bea, unnamed: true } } }, bea, none, null, [`? - [] unknown last ${bea} 5 pin 5 teams unread`, `? - [] unknown last ${bea} 5 pin 5 teams unread`, '? - [] unlisted same last - pin 5 login unread teams unread', '? - [] unlisted same last - pin 5 login unread teams unread'], { env: { STUB_REPLY_TEAM_LIST: JSON.stringify({ code: 'teams.unavailable' }) } }],
+        // in a team at all: who it is could not be read, said at every look until it is read, and Keep it is refused.
+        ['a sign-in the Reply CLI does not name, refused in the noted pin, its teams not readable', { ...room, seats: { ...room.seats, [bea]: [8] }, credentials: { web: { login: bea, unnamed: true } } }, bea, none, null, [`? - [] unknown last ${bea} 5 pin 5 teams unread`, `? - [] unknown last ${bea} 5 pin 5 teams unread`, `? - [] unknown last ${bea} 5 pin 5 teams unread`], { env: { STUB_REPLY_TEAM_LIST: JSON.stringify({ code: 'teams.unavailable' }) } }],
         // With nothing pinned, Reply names a login in one team there: the same login, its pin cleared, is put back.
         ['the same login the Reply CLI does not name, in one team, its pin cleared in a terminal', { ...room, credentials: { web: { login: bea, unnamed: true } } }, bea, pinned({ ...room, profiles: { web: {} }, credentials: { web: { login: bea, unnamed: true } } }), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`]],
         // A read that failed otherwise, for the network, gives nothing away: the noted login in the noted team, nothing rebound.
@@ -1484,9 +1515,9 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // Reply refusing the read in the noted team while the teams cannot be read decides nothing: the noted login in its
         // pin, the refused reads said as not read, and made once.
         ['no sign-in, the same login refused in the noted team, its teams not readable', { ...room, seats: { ...room.seats, [bea]: [8] }, credentials: { web: bea } }, bea, none, null, [`${bea} 5 [] unread same last ${bea} 5 pin 5 teams unread`, 'shown Made-up Five unread email,linkedin', 'account list ×2'], { env: { STUB_REPLY_TEAM_LIST: JSON.stringify({ code: 'teams.unavailable' }) }, count: 'account list', shown: true }],
-        // A team picked afresh is set aside no longer once it is bound, though who signed in could not be read then: the next
-        // look takes the pin, notes nothing, and writes no pin again.
-        ['another login the Reply CLI does not name, kept, bound while Reply cannot say who it is', { ...room, credentials: { web: { login: dee, unnamed: true } } }, bea, none, null, [`? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, '? 7 [] same last - pin 7 login unread', '? 7 [] same last - pin 7 login unread', 'noted nothing', 'team use ×1'], { env: { STUB_REPLY_WHOAMI: JSON.stringify({ code: 'reply.unavailable' }) }, count: 'team use', note: true }],
+        // Another login the Reply CLI does not name, which Reply names in none of its teams: who signed in could not be read,
+        // so Keep it is refused, nothing is pinned and the note stays. Breaks if a sign-in nobody named is bound.
+        ['another login the Reply CLI does not name, while Reply says who it is in none of its teams', { ...room, credentials: { web: { login: dee, unnamed: true } } }, bea, none, null, [`? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, `noted ${bea} 4205 5 record - -`, 'team use ×0'], { env: { STUB_REPLY_WHOAMI: JSON.stringify({ code: 'reply.unavailable' }) }, count: 'team use', note: true }],
         // Like is compared with like. The Reply CLI keeps the user it was given at the sign-in, the seat of the team pinned
         // then under that day's address, for good; Reply names the seat of the team pinned now under today's address. Another
         // of the login's teams kept, then a rename at Reply: the same login at every start, nothing said, the new address
