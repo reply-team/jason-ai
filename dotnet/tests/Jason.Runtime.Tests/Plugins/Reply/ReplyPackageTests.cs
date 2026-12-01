@@ -219,9 +219,23 @@ public class ReplyPackageTests
 
         // The README and the manifest say what that release brings; the manifest names it last in its account of releases.
         Assert.Contains(
-            $"{ReplyCliRelease.Version} is the release that keeps the sign-in when a token refresh fails for a passing reason",
+            $"{ReplyCliRelease.Version} is the release whose browser sign-in, `reply auth login`, asks who signs in every time",
             Flat(readme),
             StringComparison.Ordinal);
+        Assert.Contains(
+            "0.24.0 is the release whose sign-out, `reply auth logout`, ends the sign-in at Reply",
+            Flat(readme),
+            StringComparison.Ordinal);
+        // Each earlier release is credited with its own change: the kept sign-in and the single refresher are 0.23.1's,
+        // the Windows wait 0.23.2's, so the CLI that signed a person out on any failed refresh is one before 0.23.1.
+        Assert.All(
+            new[]
+            {
+                "0.23.1 is the release that keeps the sign-in when a token refresh fails for a passing reason",
+                "and lets one process at a time refresh it; 0.23.2 the one that on Windows waits a few seconds",
+                "a CLI before 0.23.1 signed you out on any refresh that failed",
+            },
+            words => Assert.Contains(words, Flat(readme), StringComparison.Ordinal));
         var yaml = File.ReadAllText(Path.Combine(ReplyPlugins.PackageSource, "plugin.yaml"));
         var manifest = Flat(yaml.Replace("#", " ", StringComparison.Ordinal));
         Assert.Contains($", from {ReplyCliRelease.Version}. This package makes no raw call.", manifest, StringComparison.Ordinal);
@@ -1679,12 +1693,14 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.20.1: the package needs the reply-cli the stand-in answers as, the first that both keeps
-    /// the sign-in through a token refresh that fails for a passing reason, from 0.23.1, and on Windows waits a few seconds
-    /// for a credentials file another program holds, and the section says what a person with an older one sees and does; a
-    /// failure's trace carries the CLI's own sentence beside its code and the status, a refusal at status 200 is one of an
-    /// item of Reply's answer, the import a send makes first among them, and Reply's own code and sentence are promised
-    /// only where the CLI passed them on.
+    /// The changelog opens with 0.20.1: the package needs the reply-cli the stand-in answers as, the first whose browser
+    /// sign-in asks who signs in every time and clears a team pin the new sign-in cannot use, from 0.25.0, after its
+    /// sign-out ended the sign-in at Reply's sign-in server too, from 0.24.0, and it kept the sign-in through a token refresh that
+    /// fails for a passing reason, from 0.23.1, and on Windows waited a few seconds for a credentials file another program
+    /// holds, from 0.23.2, and the section says what a person with an older one sees and does; a failure's trace carries
+    /// the CLI's own sentence beside its code and the status, a refusal at status 200 is one of an item of Reply's answer,
+    /// the import a send makes first among them, and Reply's own code and sentence are promised only where the CLI passed
+    /// them on.
     /// </summary>
     [Fact]
     public void The_changelog_opens_with_0_20_1_the_reply_cli_it_needs_and_the_cli_s_own_sentence_in_the_trace()
@@ -1695,8 +1711,11 @@ public class ReplyPackageTests
         Assert.All(
             new[]
             {
-                $"Needs reply-cli {ReplyCliRelease.Version} or newer", "a token refresh fails for a passing reason",
-                "one process at a time", "on Windows", "`executable_incompatible`", "`unavailable`", "npm install -g reply-cli",
+                $"Needs reply-cli {ReplyCliRelease.Version} or newer", "asks who signs in every time", "team pin",
+                "`reply auth logout`", "sign-in server, from 0.24.0",
+                "a token refresh fails for a passing reason",
+                "one process at a time refresh it, from 0.23.1", "on Windows", "another program holds, from 0.23.2",
+                "`executable_incompatible`", "`unavailable`", "npm install -g reply-cli",
                 "`cli_title`", "status 200", "Reply did not import the contact.", "where Reply's item gave one", "`reply.refused`",
             },
             word => Assert.Contains(word, section, StringComparison.Ordinal));

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { endProgram } from './chat-process.ts';
 import { findOnPath, launchOf, type Launch } from './program-path.ts';
-import { withReplyClient } from './reply-client.ts';
+import { replyEnvironment } from './reply-client.ts';
 import { withoutSessionMarkers } from './session-markers.ts';
 
 /**
@@ -30,7 +30,16 @@ export interface RunOptions {
     cwd?: string;
     /** Stops the program before its time limit: answered at once, and the program ended as at the limit. */
     signal?: AbortSignal;
+    /**
+     * Where `signal` stops it, the answer waits for the program to have ended, at most `stopSettleMs`: what it wrote before
+     * it ended is then on disk when the caller reads, and a program that finished its work as the stop came answers as it
+     * ended, its exit 0 and what it printed.
+     */
+    settleOnStop?: boolean;
 }
+
+/** How long an answer waits after a stop for the program to end: the grace before it is killed outright, and a second. */
+const stopSettleMs = 3_000;
 
 export interface Programs {
     /** Where the PATH finds the program, or null. */
@@ -84,13 +93,15 @@ const defaultLimit = 30_000;
  * Runs a file with arguments and no shell, and reads what it said. Never rejects: a failure to start is an answer too.
  * At its time limit the answer is given at once, as stopped there, whether or not the program has gone, and the program
  * is ended as a stop ends a chat turn's host (`endProgram`), so one that ignores the first signal cannot hold a caller.
- * An abort of `signal` does the same before the limit.
+ * An abort of `signal` does the same before the limit, but where `settleOnStop` asks the answer to wait for its end.
  */
 export function runFile(file: string, args: readonly string[], env: Record<string, string>, options: RunOptions = {}): Promise<RunResult> {
     return new Promise((resolve) => {
         const limit = options.timeoutMs ?? defaultLimit;
         let bound: ReturnType<typeof setTimeout> | undefined;
         let stop: (() => void) | undefined;
+        /** Why it was stopped, where the answer waits for its end; null while it was not. */
+        let stopped: string | null = null;
         const answer = (result: RunResult) => {
             clearTimeout(bound);
             if (stop !== undefined) options.signal?.removeEventListener('abort', stop);
@@ -102,7 +113,8 @@ export function runFile(file: string, args: readonly string[], env: Record<strin
             { env, cwd: options.cwd, windowsHide: true, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' },
             (error, stdout, stderr) => {
                 const code = error && typeof (error as { code?: unknown }).code === 'number' ? ((error as { code: number }).code) : error ? -1 : 0;
-                answer({ exit: code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') || (error && code === -1 ? error.message : '') });
+                if (stopped !== null && code !== 0) answer({ exit: -1, stdout: '', stderr: stopped });
+                else answer({ exit: code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') || (error && code === -1 ? error.message : '') });
             },
         );
         const end = (why: string) => {
@@ -110,7 +122,13 @@ export function runFile(file: string, args: readonly string[], env: Record<strin
             if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) endProgram(child.pid);
         };
         bound = setTimeout(() => end(`It was stopped at its time limit of ${limit} ms.`), limit);
-        stop = () => end('It was stopped before it answered.');
+        stop = () => {
+            if (options.settleOnStop !== true) return end('It was stopped before it answered.');
+            stopped = 'It was stopped before it answered.';
+            clearTimeout(bound);
+            bound = setTimeout(() => answer({ exit: -1, stdout: '', stderr: stopped! }), stopSettleMs);
+            if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) endProgram(child.pid);
+        };
         if (options.signal?.aborted) stop();
         else options.signal?.addEventListener('abort', stop, { once: true });
         child.stdin?.on('error', () => undefined);
@@ -133,12 +151,13 @@ export function programLaunch(env: Readonly<Record<string, string | undefined>>,
 /**
  * The programs on a PATH. The environment is the desktop's own with that PATH, less a parent Claude Code session's
  * markers (`sessionMarkers`); nothing is added to it, except that `reply` is given the harness's label built from the
- * bundle's version (`withReplyClient`) in place of any `REPLY_CLIENT` the desktop inherited.
+ * bundle's version in place of any `REPLY_CLIENT` the desktop inherited, and is not given the variables that would choose
+ * its account (`replyEnvironment`).
  */
 export function programsOn(env: Readonly<Record<string, string | undefined>>, bundleVersion: string | null): Programs {
     const path = pathOf(env);
     const childEnv = withPath(withoutSessionMarkers(env), path);
-    const replyEnv = withReplyClient(childEnv, bundleVersion);
+    const replyEnv = replyEnvironment(childEnv, bundleVersion);
     const lookup = { platform: process.platform, path, pathext: env.PATHEXT ?? env.PathExt, isProgram };
     const find = (name: ProgramName) => findOnPath(name, lookup);
     return {

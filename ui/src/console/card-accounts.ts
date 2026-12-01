@@ -1,6 +1,6 @@
 import type { Plugin, Routes } from '../api/types';
 import { pluginLabel } from './unavailable-model';
-import type { DesktopReply, DesktopReplyAccount, DesktopSetup } from '../platform/desktop';
+import type { DesktopReply, DesktopReplySender, DesktopSetup } from '../platform/desktop';
 import { accountsWord, channelOf, isReady, replyReadyStatus, statusWord } from './accounts-words';
 import { act, define } from './actions';
 import { cardAt, cardHead, drawn, frame, type Said, saidOf, saidView, startRead } from './card-frame';
@@ -62,19 +62,19 @@ define('card.accounts.open', () => {
     here().dock.page({ screen: 'accounts' });
 });
 
-function accountRow(account: DesktopReplyAccount): Html {
-    const glyph = account.channel === 'email' ? 'mail' : account.channel === 'linkedin' ? 'linkedin' : null;
+function senderRow(sender: DesktopReplySender): Html {
+    const glyph = sender.channel === 'email' ? 'mail' : sender.channel === 'linkedin' ? 'linkedin' : null;
     return html`<tr>
         <td>
-            ${account.name === '' ? null : html`<div class="acct-name">${account.name}</div>`}
-            <div class="${account.name === '' ? 'acct-name' : 'acct-sub'}">${account.address}</div>
+            ${sender.name === '' ? null : html`<div class="acct-name">${sender.name}</div>`}
+            <div class="${sender.name === '' ? 'acct-name' : 'acct-sub'}">${sender.address}</div>
         </td>
         <td>
-            <span class="acct-chan">${glyph === null ? null : svg(glyph, 14)}${channelOf(account.channel)}</span>
+            <span class="acct-chan">${glyph === null ? null : svg(glyph, 14)}${channelOf(sender.channel)}</span>
         </td>
         <td>
-            <span class="acct-chip ${isReady(account.status, replyReadyStatus) ? 'ready' : ''}"
-                >${statusWord(account.status)}</span
+            <span class="acct-chip ${isReady(sender.status, replyReadyStatus) ? 'ready' : ''}"
+                >${statusWord(sender.status)}</span
             >
         </td>
     </tr>`;
@@ -146,7 +146,7 @@ function replyFacts(part: Part<DesktopReply>): Html {
                           </tr>
                       </thead>
                       <tbody>
-                          ${accounts.map(accountRow)}
+                          ${accounts.map(senderRow)}
                       </tbody>
                   </table>`
         }
