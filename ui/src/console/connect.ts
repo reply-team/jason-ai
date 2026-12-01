@@ -219,9 +219,12 @@ export function accountViews(state: DesktopSetup): AccountView[] {
 
 /**
  * The account drawn wherever the page offers Reply outside the Accounts page: the default, else the profile `default`;
- * from a desktop of an earlier version, its one. Null where there is none to draw.
+ * from a desktop of an earlier version, its one. Null where there is none to draw, and where Jason's routes could not be
+ * read: which account is the default is not known then, and an act on `default` in its place could reach an account no
+ * route uses.
  */
 function defaultAccount(state: DesktopSetup): AccountView | null {
+    if (accountsSent(state) && listOf(state.accounts!.notRead).includes('routes')) return null;
     const views = accountViews(state);
     return (
         views.find((each) => each.isDefault) ??
@@ -2202,7 +2205,8 @@ const signInButton = (view: AccountView, place: Place, real: Html | null): Html 
 /**
  * The one Reply card drawn outside the Accounts page, on the Connect panel and in a chat: what Reply is, the Reply CLI's
  * state and what of the accounts could not be read, then the default account, or the profile `default` where no Reply
- * account is the default, as its card on the Accounts page draws it. With the busy line and the error where `notes`.
+ * account is the default, as its card on the Accounts page draws it; none where Jason's routes could not be read. With
+ * the busy line and the error where `notes`.
  */
 function replyCard(
     state: DesktopSetup,
