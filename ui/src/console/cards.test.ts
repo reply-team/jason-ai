@@ -614,8 +614,9 @@ describe('a choice’s members', () => {
         'Inbox',
         'Results',
         'Settings',
-        // The words of a permission answered are a sentence beside the card, not a button; the effort dots' words are
-        // only their names for a screen reader, never drawn; neither is held.
+        // The words of a permission answered are a sentence beside the card, not a button; the effort dots' words and
+        // the names the Reply card's Check again icons are given (connect.ts, `checkAgain`) are only names for a screen
+        // reader, never drawn; none is held here.
     ];
 
     it('classes every word the buttons of the files it reads draw as one that acts, one that does not, or a name', () => {

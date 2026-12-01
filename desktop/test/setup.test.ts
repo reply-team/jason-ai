@@ -2225,6 +2225,8 @@ test('Change team, on a ready account whose login is in more than one team: the 
     // know whether its login is in more than one. Breaks if a look with no sign-in since asks Reply for the teams at every
     // look, or never.
     await new Setup({ ...setupDeps(b) }).status();
+    // Reply not reached, as reply-cli 0.25.0 says it under --json for `team list` and `auth whoami` (src/utils/client.ts).
+    const notReached = JSON.stringify({ error: { code: 'network', title: 'Network request failed.', detail: 'fetch failed: ENOTFOUND: getaddrinfo ENOTFOUND api.example.test', hint: 'Check your connection and try again.' } }) + '\n';
     // A desktop whose first look could not read the login's teams, as one started before the network is up: no Change
     // team then, and the teams read again at the next look, which offers it. Breaks if a failed read hides Change team for
     // the whole run.
@@ -2236,7 +2238,7 @@ test('Change team, on a ready account whose login is in more than one team: the 
             run: async (name, args, options) => {
                 if (unreachable && name === 'reply' && args.join(' ') === '--profile web team list --json') {
                     unreachable = false;
-                    return { exit: 1, stdout: '', stderr: 'Reply could not be reached.\n' };
+                    return { exit: 1, stdout: '', stderr: notReached };
                 }
                 return b.programs.run(name, args, options);
             },
@@ -2307,7 +2309,7 @@ test('Change team, on a ready account whose login is in more than one team: the 
             find: (name) => orgs.each.programs.find(name),
             run: (name, args, options) =>
                 name === 'reply' && args.join(' ') === '--profile web auth whoami --team-id 6 --json'
-                    ? Promise.resolve({ exit: 1, stdout: '', stderr: 'Reply could not be reached.\n' })
+                    ? Promise.resolve({ exit: 1, stdout: '', stderr: notReached })
                     : orgs.each.programs.run(name, args, options),
         },
     });

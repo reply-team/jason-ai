@@ -87,6 +87,7 @@ export const controlWords: readonly string[] = [
     'Add Reply account',
     'Sign out',
     'Keep it',
+    'Change team',
     'Choose',
     'Make the link',
     'Set',
