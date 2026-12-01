@@ -213,8 +213,8 @@ function section(state: DesktopSetup, view: AccountView, routed: Routed | null):
                     view.pinned === null
                         ? 'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.'
                         : html`This sign-in belongs to more than one Reply team, and none is chosen yet: until one is,
-                          campaigns sending through this Reply account still send in ${pinnedWords(view.pinned)}. The
-                          Accounts page asks which one it works in.`,
+                          campaigns sending through this Reply account still send in ${pinnedWords(view.pinned)}, except
+                          those whose route names a team of its own. The Accounts page asks which one it works in.`,
                 )
               : null;
     const choosing = view.change === null && view.signedIn && view.teams !== null;

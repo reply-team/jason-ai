@@ -201,13 +201,14 @@ function accountPart(account: LookedAccount, name: string): string {
                   ? 'signed in as a login that cannot be given here'
                   : `signed in as ${user}`;
         if (account.teams !== undefined && account.teams.length > 0) {
-            // After Keep it the profile may still pin one of its teams, which its runs act in until one is chosen.
+            // After Keep it the profile may still pin one of its teams, which its runs act in until one is chosen, but for a
+            // route that names a team of its own.
             const pinned = account.pinned === undefined || account.pinned.name === '' ? null : quotedName(account.pinned.name);
             parts.push(
                 login.replace(/,+$/, ''),
                 account.pinned === undefined
                     ? 'in no team yet: the person chooses one on the Accounts page'
-                    : `still sending in the team ${pinned === null ? '' : `${pinned} `}it was pinned to until the person chooses one on the Accounts page`,
+                    : `still sending in the team ${pinned === null ? '' : `${pinned} `}it was pinned to, for campaigns whose route names no team of its own, until the person chooses one on the Accounts page`,
             );
         } else {
             const team = teamPart(account.team, ' in');

@@ -1551,16 +1551,17 @@ describe('Reply accounts, one card per profile', () => {
         // Right after a sign-in nothing is pinned, and nothing is said of a pin. After Keep it on another login its team is
         // picked afresh while its profile still pins one of its teams, which campaigns sending through it send in until one
         // is chosen: said by that team's name, or as the team it was pinned to where Reply gives it none, Choose a team still
-        // the act. Breaks if the card reads as in no team while the pin sends.
+        // the act; a campaign whose route names a team of its own sends in that team. Breaks if the card reads as in no
+        // team while the pin sends, or as sending every campaign in the pin.
         expect(bea().querySelector('.acct-teams-pinned')).toBeNull();
         for (const [pinned, said] of [
             [
                 teams[0]!,
-                'Until you choose one, campaigns sending through this Reply account still send in Made-up Five, the team it was pinned to.',
+                'Until you choose one, campaigns sending through this Reply account still send in Made-up Five, the team it was pinned to, except those whose route names a team of its own.',
             ],
             [
                 teams[2]!,
-                'Until you choose one, campaigns sending through this Reply account still send in the team it was pinned to.',
+                'Until you choose one, campaigns sending through this Reply account still send in the team it was pinned to, except those whose route names a team of its own.',
             ],
         ] as const) {
             desktop.status = withReplyAccounts(setupFound, [

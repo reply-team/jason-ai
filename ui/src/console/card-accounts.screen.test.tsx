@@ -1222,9 +1222,10 @@ describe('which Reply accounts the card shows', () => {
             [
                 'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.',
             ],
-            // The team its pin still sends in is said, never as none. Breaks if it reads as in no team while the pin sends.
+            // The team its pin still sends in is said, never as none, and not for a route that names a team of its own.
+            // Breaks if it reads as in no team while the pin sends, or as sending every campaign in the pin.
             [
-                'This sign-in belongs to more than one Reply team, and none is chosen yet: until one is, campaigns sending through this Reply account still send in South, the team it was pinned to. The Accounts page asks which one it works in.',
+                'This sign-in belongs to more than one Reply team, and none is chosen yet: until one is, campaigns sending through this Reply account still send in South, the team it was pinned to, except those whose route names a team of its own. The Accounts page asks which one it works in.',
             ],
         ]);
         // Another login lists nothing until it is answered; another team lists its own; a choice to make lists nothing.

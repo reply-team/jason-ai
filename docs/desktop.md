@@ -757,7 +757,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   you answer, the card says it at every look. Keep it runs nothing in the Reply CLI, so until a team is chosen the pin
   still stands there, and a route that names no team still sends in that team where the new sign-in acts in it: the card
   says so ("Until you choose one, campaigns sending through this Reply account still send in Sales, the team it was
-  pinned to."), and so do the chat's accounts card and its first paragraph.
+  pinned to, except those whose route names a team of its own."), and so do the chat's accounts card and its first
+  paragraph.
   Where the teams could not be read, nothing is rebound: the card says so ("The teams of this sign-in could not be
   read."), its other reads standing. Nothing prevents such a change: the Reply CLI is yours.
   A signed-in card lists its Reply account's mailboxes and LinkedIn accounts, each channel read on its own, so a Reply

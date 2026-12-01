@@ -2050,7 +2050,7 @@ function teamChoice(
                 : html`<div class="setrow acct-teams-pinned">
                       <div class="grow">
                           Until you choose one, campaigns sending through this Reply account still send in
-                          ${pinnedWords(pinned)}.
+                          ${pinnedWords(pinned)}, except those whose route names a team of its own.
                       </div>
                   </div>`
         }
