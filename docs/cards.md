@@ -25,7 +25,17 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   the letter ends with "End of the letter.", and Expand shows it whole.
 - **Start** (`show_start`): the agent's proposal for a first campaign (who, what is offered, who it is written as, the
   channels), which provider each channel's sends go through, the accounts Jason can send from on each channel, what is
-  on record, and that every message waits for your yes, with Go.
+  on record, and that every message waits for your yes, with Go. Where a channel's sends go through Reply, the card
+  names the Reply account they go out as, the profile the route names ("This agent's email goes through Reply account
+  “work”."); a route that names no profile follows whichever profile the Reply CLI is set to, which the card does not
+  read, and it says just that. Jason reads the accounts by a route of their own, which can name another Reply account
+  than a channel's sends: a Reply account marked "Default for LinkedIn" on Jason Desktop's Accounts page sends LinkedIn
+  messages while the accounts are read from the default one. Such a channel lists none of the accounts read, since they
+  are not the ones its messages go out from, and none of them counts as an account that can send; a line says that the
+  sending account's mailboxes or LinkedIn accounts are not listed here and that Jason Desktop's Accounts page shows
+  them. A route that names a plugin which cannot be used now is said as that ("Reply cannot be used now"), never as no
+  provider connected. The agent is told all of this too, but never a profile's name: anyone who can write a route can
+  write that name, so the card draws it and the agent's summary only says that the card names it.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons that steer the conversation, Open, Review, More, Go and Refresh, never act. Each puts a sentence of fixed
