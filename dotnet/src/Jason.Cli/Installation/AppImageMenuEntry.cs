@@ -130,7 +130,8 @@ public static class AppImageMenuEntry
     /// <summary>
     /// <c>jason install</c> from an AppImage's copy: the entry Jason wrote for <paramref name="file"/> brought to the form
     /// above where it differs, and the folder's cache written again. An entry that is not there, or not Jason's for that
-    /// file, is left as it is. Null where nothing was to do; else what was done, or why not.
+    /// file, is left as it is. Null where nothing was to do; else what was done, or why not: where only the window's name
+    /// differed, the entry took its links already, and the words say it now names the window.
     /// </summary>
     public static async Task<(bool Changed, string Said)?> BringUpToDateAsync(CliEnvironment env, string applications, string file, CancellationToken cancellationToken)
     {
@@ -160,7 +161,10 @@ public static class AppImageMenuEntry
         }
 
         var cache = await RefreshCacheAsync(env, applications, cancellationToken).ConfigureAwait(false);
-        return (true, $"Brought Jason Desktop's menu entry {menu} up to date, so the system hands it its links{cache switch
+        var done = string.Equals(WithoutWindowName(current), WithoutWindowName(text), StringComparison.Ordinal)
+            ? $"Jason Desktop's menu entry {menu} now names Jason Desktop's window, so the dock shows it under Jason's icon"
+            : $"Brought Jason Desktop's menu entry {menu} up to date, so the system hands it its links";
+        return (true, $"{done}{cache switch
         {
             CacheRefresh.Written => string.Empty,
             CacheRefresh.Failed => $"; {CacheTool} failed to write the folder's cache, so GNOME may not find it until something does",
@@ -185,6 +189,9 @@ public static class AppImageMenuEntry
         var result = await programs.RunAsync(tool, [applications], null, TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
         return result is { NotStarted: false, TimedOut: false, ExitCode: 0 } ? CacheRefresh.Written : CacheRefresh.Failed;
     }
+
+    private static string WithoutWindowName(string text) =>
+        string.Join('\n', text.Split('\n').Where(line => !line.StartsWith("StartupWMClass=", StringComparison.Ordinal)));
 
     private static void TryDelete(string path)
     {
