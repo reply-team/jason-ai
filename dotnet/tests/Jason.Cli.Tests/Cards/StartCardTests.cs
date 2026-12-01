@@ -56,6 +56,25 @@ public sealed class StartCardTests
         Assert.Null(channels["sending"]![1]!["reply_account"]);
         Assert.NotNull(channels["sending"]![0]!["reply_account"]);
         Assert.Contains("Sends on LinkedIn go through other-tool, which", channels["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        // Each channel names the profile of the route that names its plugin: the default's for email, LinkedIn's own route's
+        // for LinkedIn, and the model is told neither name. Breaks if every channel takes the default's binding, or if the
+        // card reads no binding at all.
+        var named = JsonNode.Parse(CopyPromptTests.Fixture("route.list", "card-plan-global-channels"))!;
+        named["global"]!["default"]!["binding"] = new JsonObject { ["profile"] = "work" };
+        named["global"]!["default"]!["binding_identity"] = "sha256:recorded-work";
+        var linkedin = named["global"]!["channels"]!["message.send"]!["linkedin"]!;
+        linkedin["plugin_id"] = "reply";
+        linkedin["binding"] = new JsonObject { ["profile"] = "li" };
+        linkedin["binding_identity"] = "sha256:recorded-li";
+        runtime.Answer("route.list", named.ToJsonString());
+        var accounts = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.Equal(["work", "li"], accounts["sending"]!.AsArray().Select(each => each!["reply_account"]?["profile"]?.GetValue<string>()));
+        var told = accounts["summary"]!.GetValue<string>();
+        Assert.Contains("Sends on email go through reply (the Reply account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.Contains("Sends on LinkedIn go through reply (the Reply account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("work", told, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\bli\b", told);
     }
 
     /// <summary>The provider's name is data from its manifest as plugin.list answers it: a plugin named otherwise is drawn by that name.</summary>
