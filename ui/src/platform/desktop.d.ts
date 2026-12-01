@@ -674,6 +674,11 @@ export interface DesktopAccount extends DesktopAccountRef {
      */
     teams?: DesktopReplyTeam[];
     /**
+     * Among `teams`, the one its profile still pins where its team is picked afresh after `setup.keepChange`: campaigns whose
+     * route names no team still send in it until one is chosen. Absent otherwise, and from a desktop of an earlier version.
+     */
+    pinned?: DesktopReplyTeam;
+    /**
      * Who it was last seen signed in as, and in which team, as the desktop's note keeps it; null where nothing is noted.
      */
     lastSignIn: DesktopReplySignIn | null;

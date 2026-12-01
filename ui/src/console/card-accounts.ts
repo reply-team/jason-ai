@@ -6,7 +6,15 @@ import { act, define } from './actions';
 import { cardAt, cardHead, drawn, frame, type Said, saidOf, saidView, startRead } from './card-frame';
 import { placeOf, planChannels, type AccountsCard, type PlanChannel } from './cards';
 import type { Chat } from './chat-model';
-import { accountHead, accountsSent, accountViews, signInView, signInWords, type AccountView } from './connect';
+import {
+    accountHead,
+    accountsSent,
+    accountViews,
+    pinnedWords,
+    signInView,
+    signInWords,
+    type AccountView,
+} from './connect';
 import { html, type Html } from './html';
 import { svg } from './icons';
 import { here } from './state';
@@ -202,7 +210,11 @@ function section(state: DesktopSetup, view: AccountView, routed: Routed | null):
               )
             : view.signedIn && view.teams !== null
               ? warning(
-                    'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.',
+                    view.pinned === null
+                        ? 'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.'
+                        : html`This sign-in belongs to more than one Reply team, and none is chosen yet: until one is,
+                          campaigns sending through this Reply account still send in ${pinnedWords(view.pinned)}. The
+                          Accounts page asks which one it works in.`,
                 )
               : null;
     const choosing = view.change === null && view.signedIn && view.teams !== null;

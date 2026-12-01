@@ -1548,6 +1548,33 @@ describe('Reply accounts, one card per profile', () => {
             Array.from(bea().querySelectorAll('.acct-team button'), (button) => button.classList.contains('p')),
         ).toEqual([true, true, true]);
         expect(within(bea()).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
+        // Right after a sign-in nothing is pinned, and nothing is said of a pin. After Keep it on another login its team is
+        // picked afresh while its profile still pins one of its teams, which campaigns sending through it send in until one
+        // is chosen: said by that team's name, or as the team it was pinned to where Reply gives it none, Choose a team still
+        // the act. Breaks if the card reads as in no team while the pin sends.
+        expect(bea().querySelector('.acct-teams-pinned')).toBeNull();
+        for (const [pinned, said] of [
+            [
+                teams[0]!,
+                'Until you choose one, campaigns sending through this Reply account still send in Made-up Five, the team it was pinned to.',
+            ],
+            [
+                teams[2]!,
+                'Until you choose one, campaigns sending through this Reply account still send in the team it was pinned to.',
+            ],
+        ] as const) {
+            desktop.status = withReplyAccounts(setupFound, [
+                ada,
+                replyAccount('outbound', { ...signedIn, unread: ['email', 'linkedin'], teams, pinned }),
+            ]);
+            desktop.changed();
+            await waitFor(() => expect(words(bea().querySelector('.acct-teams-pinned') ?? bea())).toBe(said));
+            expect(statusOf(bea())).toBe('Choose a team');
+            expect(teamRows()).toEqual(['Made-up Five Choose', 'Made-up Nine Choose', 'A team with no name Choose']);
+        }
+        desktop.status = teamless;
+        desktop.changed();
+        await waitFor(() => expect(bea().querySelector('.acct-teams-pinned')).toBeNull());
         // A pick asks the desktop by the account and the team's id, with no question, and the card reads as that team.
         const nine = { id: '9', name: 'Made-up Nine' };
         const chosen = replyAccount('outbound', { ...signedIn, team: nine, senders: [linkedIn] });

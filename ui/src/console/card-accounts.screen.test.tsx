@@ -1188,8 +1188,19 @@ describe('which Reply accounts the card shows', () => {
                 ],
                 unread: ['email', 'linkedin'],
             }),
+            // After Keep it its team is picked afresh while its profile still pins one of its teams.
+            replyAccount('kept', {
+                signedIn: true,
+                user: 'keep@example.test',
+                teams: [
+                    { id: '31', name: 'North' },
+                    { id: '32', name: 'South' },
+                ],
+                pinned: { id: '32', name: 'South' },
+                unread: ['email', 'linkedin'],
+            }),
         ]);
-        renderConsole([setUp(naming('outbound', 'social', 'picker'))], stubDesktop(state));
+        renderConsole([setUp(naming('outbound', 'social', 'picker', 'kept'))], stubDesktop(state));
         const pane = await openChat('Sending');
         const shown = await read(pane);
         const provider = fromReply(shown);
@@ -1199,6 +1210,7 @@ describe('which Reply accounts the card shows', () => {
             'Reply account “outbound” Used for campaigns Your answer needed',
             'Reply account “social” Your answer needed',
             'Reply account “picker” Choose a team',
+            'Reply account “kept” Choose a team',
         ]);
         expect(sections(provider).map(warned)).toEqual([
             [
@@ -1210,9 +1222,18 @@ describe('which Reply accounts the card shows', () => {
             [
                 'This sign-in belongs to more than one Reply team, and none is chosen yet: the Accounts page asks which one this Reply account works in.',
             ],
+            // The team its pin still sends in is said, never as none. Breaks if it reads as in no team while the pin sends.
+            [
+                'This sign-in belongs to more than one Reply team, and none is chosen yet: until one is, campaigns sending through this Reply account still send in South, the team it was pinned to. The Accounts page asks which one it works in.',
+            ],
         ]);
         // Another login lists nothing until it is answered; another team lists its own; a choice to make lists nothing.
-        expect(sections(provider).map((each) => each.querySelector('table') !== null)).toEqual([false, true, false]);
+        expect(sections(provider).map((each) => each.querySelector('table') !== null)).toEqual([
+            false,
+            true,
+            false,
+            false,
+        ]);
         expect(rows(provider)).toEqual([['Social Seat social-li', 'LinkedIn', 'enabled']]);
         // The card acts on none of it: Keep it, Sign out and Choose are the Accounts page's.
         expect(

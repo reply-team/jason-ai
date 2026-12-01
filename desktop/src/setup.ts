@@ -369,6 +369,11 @@ export interface AccountState extends AccountRef {
      */
     teams?: ReplyTeam[];
     /**
+     * Among `teams`, the one its profile still pins where its team is picked afresh after Keep it: campaigns whose route
+     * names no team still send in it until one is chosen. Absent otherwise.
+     */
+    pinned?: ReplyTeam;
+    /**
      * Who the account was last seen signed in as, and in which team, as the desktop's note keeps it; null where nothing is
      * noted.
      */
@@ -1277,7 +1282,7 @@ export class Setup {
         if (binding.change !== null || later) this.#markToCheck(account);
         else if (team !== null && user !== null) this.#checked(account, marks);
         const now: AccountState = { ...signedIn, user, team: team === null ? null : namedBy(team, answer), change: binding.change, notRead };
-        if (binding.choose !== null) return { state: { ...now, unread: [...replyChannels], teams: binding.choose }, pin, userId: id, record, keyed };
+        if (binding.choose !== null) return { state: { ...now, unread: [...replyChannels], teams: binding.choose, ...(binding.pinned === null ? {} : { pinned: binding.pinned }) }, pin, userId: id, record, keyed };
         if (!binding.lists) return { state: now, pin, userId: id, record, keyed };
         // The account's own read made before it was decided stands for the same pin.
         return { state: { ...now, ...(listed !== null && binding.bind === null ? listed : (await this.#lists(account)).lists) }, pin, userId: id, record, keyed };

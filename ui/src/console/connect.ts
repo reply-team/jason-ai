@@ -144,6 +144,8 @@ export interface AccountView {
     pendingUnread: readonly DesktopReplyChannel[];
     /** The teams its sign-in can act in, where Reply would not list it for want of one; null where there is no choice. */
     teams: readonly DesktopReplyTeam[] | null;
+    /** Among `teams`, the one its profile still pins after Keep it, which its sends go to until one is chosen; or null. */
+    pinned: DesktopReplyTeam | null;
     /** Who it was last seen signed in as, as the desktop's note keeps it; null where nothing is noted. */
     lastSignIn: DesktopReplySignIn | null;
     /** How the last read found its sign-in changed from what the note says; null where it did not. */
@@ -183,6 +185,7 @@ export function accountViews(state: DesktopSetup): AccountView[] {
             pending: each.pending,
             pendingUnread: each.pendingUnread,
             teams: each.teams !== undefined && each.teams.length > 0 ? each.teams : null,
+            pinned: each.pinned ?? null,
             lastSignIn: each.lastSignIn,
             change: each.change,
             nonProductionApi: each.nonProductionApi ?? null,
@@ -209,6 +212,7 @@ export function accountViews(state: DesktopSetup): AccountView[] {
             pending: listOf(reply.pending),
             pendingUnread: listOf(reply.pendingUnread),
             teams: null,
+            pinned: null,
             lastSignIn: null,
             change: null,
             nonProductionApi: null,
@@ -294,6 +298,13 @@ export function signInWords(signIn: DesktopReplySignIn): Html {
     const team = teamWords(signIn.team);
     return html`<strong>${signIn.user}</strong>${team === null ? null : html` in ${team}`}`;
 }
+
+/**
+ * The team a profile still pins, as a sentence of the card names it: by the name Reply gives it, then that it is the one
+ * it was pinned to; where Reply gives it none, as that alone.
+ */
+export const pinnedWords = (team: DesktopReplyTeam): Html =>
+    team.name === '' ? html`the team it was pinned to` : html`<strong>${team.name}</strong>, the team it was pinned to`;
 
 /** One labelled row of a signed-in card: Login or Team, and what it names, in the page's own font. */
 const signInRow = (label: string, value: string): Html =>
@@ -2020,13 +2031,27 @@ function elsewhereMark(view: AccountView): Html | null {
 
 /**
  * The teams of a sign-in that belongs to more than one, in place of its account's senders, where the profile pins none
- * and Reply would not list it without one: each by its name, or as one Reply gives none, with Choose.
+ * and Reply would not list it without one: each by its name, or as one Reply gives none, with Choose. Where the profile
+ * still pins one of them after Keep it, that its campaigns still send in that one until a team is chosen.
  */
-function teamChoice(teams: readonly DesktopReplyTeam[], place: Place, asks: Html | null): Html {
+function teamChoice(
+    teams: readonly DesktopReplyTeam[],
+    pinned: DesktopReplyTeam | null,
+    place: Place,
+    asks: Html | null,
+): Html {
     return html`<div class="acct-group acct-teams">
         <div class="setrow acct-teams-why">
             This sign-in belongs to more than one Reply team. Choose the one this Reply account works in.
         </div>
+        ${
+            pinned === null
+                ? null
+                : html`<div class="setrow acct-teams-pinned">
+                      Until you choose one, campaigns sending through this Reply account still send in
+                      ${pinnedWords(pinned)}.
+                  </div>`
+        }
         ${teams.map(
             (team) =>
                 html`<div class="setrow acct-team">
@@ -2068,7 +2093,7 @@ function accountBody(state: DesktopSetup, view: AccountView, busy: Html | null, 
               </div>`
             : null
     }
-    ${choosing ? teamChoice(view.teams!, place, asks) : null}
+    ${choosing ? teamChoice(view.teams!, view.pinned, place, asks) : null}
     ${acts.length > 0 ? html`<div class="setrow acct-acts">${acts}</div>` : null}
     ${
         view.signedIn || view.authUnread

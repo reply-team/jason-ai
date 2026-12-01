@@ -200,6 +200,11 @@ export interface Binding {
     bind: BoundTeam | null;
     /** The teams offered on the card, where the account is to be bound and its sign-in acts in several. */
     choose: ReplyTeam[] | null;
+    /**
+     * Among `choose`, the team its profile still pins where its team is picked afresh after Keep it: every run that names
+     * no team still acts in it until one is chosen. Null otherwise.
+     */
+    pinned: ReplyTeam | null;
     /** Whether its mailboxes and LinkedIn accounts are read. */
     lists: boolean;
     change: Change | null;
@@ -262,8 +267,9 @@ export const restsOnPin = (seen: Pick<SignInSeen, 'pin' | 'login' | 'keyTeam' | 
  * nowhere else. Case by case:
  * - nothing noted, or its team picked afresh after Keep it: it is bound as a first sign-in is. A pinned team it acts in is
  *   its team; a pin of a team it does not act in, one Reply has just refused, or the pin Keep it set aside, is none, and
- *   then a sign-in in one team is bound to it now, and one in several is offered them. Where its teams could not be read
- *   a pin stands and nothing is bound; with its team picked afresh, nothing is read in the pin set aside;
+ *   then a sign-in in one team is bound to it now, and one in several is offered them, with the pin set aside named where
+ *   it is one of them, since its runs still act in it until one is chosen. Where its teams could not be read a pin stands
+ *   and nothing is bound; with its team picked afresh, nothing is read in the pin set aside;
  * - noted, and who it is cannot be known: Reply did not say, the Reply CLI's record cannot tell (`isNotedLogin`), and Reply
  *   would name it in no team its pin leaves it (`asksIn`). The look then asks Reply who it is in one of its own teams and
  *   decides again with that answer; where none comes, that is a change, said as who signed in could not be read, and
@@ -279,8 +285,8 @@ export const restsOnPin = (seen: Pick<SignInSeen, 'pin' | 'login' | 'keyTeam' | 
 export function bindingOf(seen: SignInSeen, noted: Noted): Binding {
     const own = actsIn(seen);
     const ownTeam = (id: string | null) => (id === null ? undefined : own?.find((each) => each.id === id));
-    const bound = (team: BoundTeam | null, change: Change | null = null): Binding => ({ team, bind: null, choose: null, lists: true, change });
-    const unbound = (change: Change | null): Binding => ({ team: null, bind: null, choose: null, lists: false, change });
+    const bound = (team: BoundTeam | null, change: Change | null = null): Binding => ({ team, bind: null, choose: null, pinned: null, lists: true, change });
+    const unbound = (change: Change | null): Binding => ({ team: null, bind: null, choose: null, pinned: null, lists: false, change });
 
     if (noted === null || noted === 'fresh') {
         const pin = noted === 'fresh' || seen.refused ? null : seen.pin;
@@ -288,7 +294,9 @@ export function bindingOf(seen: SignInSeen, noted: Noted): Binding {
         const pinned = ownTeam(pin);
         if (pinned !== undefined) return bound(pinned);
         if (own.length === 1) return { ...bound(null), bind: own[0]! };
-        return { ...unbound(null), choose: [...(seen.teams ?? [])] };
+        const choose = [...(seen.teams ?? [])];
+        const still = noted === 'fresh' && !seen.refused ? (choose.find((each) => each.id === seen.pin) ?? null) : null;
+        return { ...unbound(null), choose, pinned: still };
     }
     const same = isNotedLogin(seen, noted);
     if (same === null) return unbound(asksIn(seen) !== null ? null : 'unknown');

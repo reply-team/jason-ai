@@ -750,9 +750,13 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   mailbox or a LinkedIn account, a **Choose** and a **Change team** for it ("The sign-in of this Reply account changed:
   keep it or sign it
   out on its card first, so nothing was changed."). **Keep it** makes the Reply account as it now is the noted one,
-  where it is in another of its teams; otherwise its team is picked afresh: the pin its profile holds no longer stands,
-  even where the new sign-in acts in it, one team is bound by itself, and several are offered with **Choose**, which
-  writes over that pin; the Reply account is noted once it is bound. Until you answer, the card says it at every look.
+  where it is in another of its teams; otherwise its team is picked afresh: Jason Desktop no longer takes the pin its
+  profile holds for the Reply account's team, even where the new sign-in acts in it, one team is bound by itself, and
+  several are offered with **Choose**, which writes over that pin; the Reply account is noted once it is bound. Until you
+  answer, the card says it at every look. Keep it runs nothing in the Reply CLI, so until a team is chosen the pin still
+  stands there, and a route that names no team still sends in that team where the new sign-in acts in it: the card says
+  so ("Until you choose one, campaigns sending through this Reply account still send in Sales, the team it was pinned
+  to."), and so do the chat's accounts card and its first paragraph.
   Where the teams could not be read, nothing is rebound: the card says so ("The teams of this sign-in could not be
   read."), its other reads standing. Nothing prevents such a change: the Reply CLI is yours.
   A signed-in card lists its Reply account's mailboxes and LinkedIn accounts, each channel read on its own, so a Reply

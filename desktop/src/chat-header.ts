@@ -124,6 +124,7 @@ export interface LookedAccount {
     team: { id: string; name: string | null; org?: { id: string; name: string } | null } | null;
     notRead: readonly ('auth' | 'teams' | 'login')[];
     teams?: readonly unknown[];
+    pinned?: { id: string; name: string };
     change: string | null;
     nonProductionApi?: string;
 }
@@ -200,7 +201,14 @@ function accountPart(account: LookedAccount, name: string): string {
                   ? 'signed in as a login that cannot be given here'
                   : `signed in as ${user}`;
         if (account.teams !== undefined && account.teams.length > 0) {
-            parts.push(login.replace(/,+$/, ''), 'in no team yet: the person chooses one on the Accounts page');
+            // After Keep it the profile may still pin one of its teams, which its runs act in until one is chosen.
+            const pinned = account.pinned === undefined || account.pinned.name === '' ? null : quotedName(account.pinned.name);
+            parts.push(
+                login.replace(/,+$/, ''),
+                account.pinned === undefined
+                    ? 'in no team yet: the person chooses one on the Accounts page'
+                    : `still sending in the team ${pinned === null ? '' : `${pinned} `}it was pinned to until the person chooses one on the Accounts page`,
+            );
         } else {
             const team = teamPart(account.team, ' in');
             parts.push(team === '' ? login.replace(/,+$/, '') : `${login}${team}`);
