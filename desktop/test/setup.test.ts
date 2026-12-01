@@ -887,7 +887,7 @@ test('a sign-in signs in the account its card names: its key on standard input, 
     assert.deepEqual(b.world().credentials, { default: 'ada@example.test', 'routed-only': 'ada@example.test' });
     // Made meanwhile in a terminal, the profile is there by the time of the click: never added again, which would replace
     // its settings without a word.
-    const again = replyBench(t, { profiles: { outbound: {} } }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'later' })]) });
+    const again = replyBench(t, { profiles: { outbound: {} }, seats: { 'browser@example.test': [3, 9] } }, { STUB_CAMPAIGN_ROUTES: JSON.stringify([campaignRoute('cmp_1', { profile: 'later' })]) });
     const late = await readSetup(again);
     const world = again.world();
     writeFileSync(again.env['STUB_REPLY_WORLD']!, JSON.stringify({ ...world, profiles: { ...world.profiles, later: { team_id: 9 } } }));
@@ -1427,11 +1427,11 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // Keep it picks afresh: the old pin does not stand, even where the new login is in it.
         ['another login, by a key', room, bea, byKey('k-cy'), null, [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} 4 [] same last ${cy} 4 pin 4`, `${cy} 4 [] same last ${cy} 4 pin 4`]],
         ['another login in several teams, the old pin among them, by a browser', { ...room, browser: cy }, bea, byBrowser, '5', [`${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted login last ${bea} 5 pin 5`, `${cy} - [] unlisted unread same choose 4,5 last - pin 5`, `${cy} 5 [12] same last ${cy} 5 pin 5`]],
-        ['another login not in the pinned team, by a key', room, bea, byKey('k-dee'), null, [`${dee} - [] unlisted login last ${bea} 5 pin 5`, `${dee} - [] unlisted login last ${bea} 5 pin 5`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
-        // Reply does not name it, in a team it is not in: who it is is not known until it has a team.
-        ['another login not in the pinned team, by a browser', { ...room, browser: dee }, bea, byBrowser, null, [`? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
+        ['another login not in the pinned team, by a key', room, bea, byKey('k-dee'), null, [`${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
+        // The Reply CLI clears the pin of a team the new sign-in is not in, so Reply names it in its one team.
+        ['another login not in the pinned team, by a browser', { ...room, browser: dee }, bea, byBrowser, null, [`${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} - [] unlisted login last ${bea} 5 pin -`, `${dee} 7 [] same last ${dee} 7 pin 7`, `${dee} 7 [] same last ${dee} 7 pin 7`]],
         // Its key acts in its own team: the change is said again by a desktop started again before it is answered.
-        ['the same login, no longer in the noted team, by a key', { ...room, seats: { ...room.seats, [bea]: [8] } }, bea, byKey('k-bea8'), null, [`${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `noted ${bea} 4208 8 record ${bea} 4208`], { restart: true, note: true }],
+        ['the same login, no longer in the noted team, by a key', { ...room, seats: { ...room.seats, [bea]: [8] } }, bea, byKey('k-bea8'), null, [`${bea} - [] unlisted left last ${bea} 5 pin -`, `${bea} - [] unlisted left last ${bea} 5 pin -`, `${bea} - [] unlisted left last ${bea} 5 pin -`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `noted ${bea} 4208 8 record ${bea} 4208`], { restart: true, note: true }],
         // A key of the same login pasted in a terminal, acting in another of its teams under the noted pin: not the noted
         // sign-in, from this desktop or one started again.
         ['the same login by a key of another of its teams, signed in in a terminal under the noted pin', { ...room, seats: { ...room.seats, [bea]: [5, 8] }, credentials: { web: { login: bea, key: 8 } } }, bea, none, null, [`${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} - [] unlisted left last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`], { restart: true }],
@@ -1440,7 +1440,7 @@ test('the desktop’s note holds each Reply account’s one login and team, and 
         // letter case. The card, and after Keep it the note, take the address as Reply gives it; a change of its letter
         // case at Reply after that, the same seat, is a rename, nothing said.
         ['the same login by a key of another of its teams, signed in in a terminal, noted in another letter case', { ...room, seats: { ...room.seats, [bea]: [5, 8] }, credentials: { web: { login: bea, key: 8 } } }, { user: beaCased, id: '4205', record: { user: bea, id: '4205' } }, none, null, [`${bea} - [] unlisted left last ${beaCased} 5 pin 5`, `${bea} - [] unlisted left last ${beaCased} 5 pin 5`, `${bea} - [] unlisted left last ${beaCased} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${beaCased} 8 [56] same last ${beaCased} 8 pin 8 asks auth whoami`, `${beaCased} 8 [56] same last ${beaCased} 8 pin 8 asks -`, `noted ${beaCased} 4208 8 record ${bea} 4208`], { restart: true, then: (current) => ({ ...current, renamed: { [bea]: beaCased } }), note: true }],
-        ['the same login, no longer in the noted team, by a browser', { ...room, seats: { ...room.seats, [bea]: [8] }, browser: bea }, bea, byBrowser, null, [`? - [] unlisted unknown last ${bea} 5 pin 5`, `? - [] unlisted unknown last ${bea} 5 pin 5`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`]],
+        ['the same login, no longer in the noted team, by a browser', { ...room, seats: { ...room.seats, [bea]: [8] }, browser: bea }, bea, byBrowser, null, [`${bea} - [] unlisted left last ${bea} 5 pin -`, `${bea} - [] unlisted left last ${bea} 5 pin -`, `${bea} 8 [56] same last ${bea} 8 pin 8`, `${bea} 8 [56] same last ${bea} 8 pin 8`]],
         // A key acts in its own team: another of its login's teams pinned in a terminal is not its team, and is put back.
         ['the same login by a key, another of its login’s teams pinned in a terminal', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: { login: bea, key: 5 } } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: { login: bea, key: 5 } } }), null, [`${bea} 5 [12] same last ${bea} 5 pin 5`]],
         ['the same login in another of its teams, pinned in a terminal, signed in by a browser', { ...room, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }, bea, pinned({ ...room, profiles: { web: { team_id: 6 } }, seats: { ...room.seats, [bea]: [5, 6] }, credentials: { web: bea } }), null, [`${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] team last ${bea} 5 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`, `${bea} 6 [] same last ${bea} 6 pin 6`]],
@@ -2260,7 +2260,7 @@ test('the members a page of an earlier version reads are the default account’s
     assert.equal((await setupOn(b).status()).reply.wired, false, 'valid, but no route names it');
     writeInstallationSettings(b, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'default' } } } });
     const { reply } = await setupOn(b).status();
-    assert.deepEqual(reply, { cli: { found: true, version: '0.24.0', install: null }, signedIn: true, user: 'someone@example.com', wired: true, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: 'pending' });
+    assert.deepEqual(reply, { cli: { found: true, version: '0.25.0', install: null }, signedIn: true, user: 'someone@example.com', wired: true, accounts: [], absent: [], unread: [], pending: [], pendingUnread: [], notRead: [], belowMinimum: null, startCheck: 'pending' });
     const asked = b.record().filter((entry) => entry.name === 'reply').map((entry) => entry.args.join(' '));
     assert.ok(asked.includes('--profile default account list --channel email --json') && asked.includes('--profile default account list --channel linkedin --json'));
     assert.equal(asked.some((said) => said.endsWith('account list --json')), false, 'one read per channel, never the unsplit list');
@@ -2311,7 +2311,7 @@ test('the members a page of an earlier version reads are the default account’s
     const several = replyBench(t, twoSignIns);
     writeInstallationSettings(several, { Routes: { Default: { Plugin: 'reply', Binding: { profile: 'outbound' } } } });
     assert.deepEqual((await setupOn(several).status()).reply, {
-        cli: { found: true, version: '0.24.0', install: null },
+        cli: { found: true, version: '0.25.0', install: null },
         signedIn: true,
         user: 'bea@example.test',
         wired: true,
@@ -2696,7 +2696,7 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
     assert.deepEqual(accounts, { accounts: [], notRead: [], noDefault: false }, 'no account, and nothing said of one');
     assert.deepEqual(reply.cli, { found: true, version: '0.11.0', install: 'reply' });
     assert.deepEqual(reply.accounts, []);
-    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.');
+    assert.equal(reply.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.25.0 or later: update the Reply CLI.');
     // Nothing was asked of a sign-in, so a page of an earlier version says it was not read, never that nobody is signed in.
     assert.deepEqual(reply.notRead, ['auth'], 'a version that was read, below the minimum, is no failed read');
     assert.equal(reply.signedIn, false);
@@ -2718,7 +2718,7 @@ test('with no usable Reply CLI there is no account: one older than Jason’s Rep
         const why = JSON.stringify(ending);
         assert.deepEqual(state.cli, { found: true, version: null, install: 'reply' }, why);
         assert.deepEqual(state.notRead, ['version', 'auth'], why);
-        assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.24.0 or later: update the Reply CLI.', why);
+        assert.equal(state.belowMinimum, 'Managing Reply accounts here needs the Reply CLI 0.25.0 or later: update the Reply CLI.', why);
         assert.equal(state.signedIn, false, why);
         assert.deepEqual(replyRuns(unread), ['--version'], why);
     }
@@ -3209,7 +3209,7 @@ function startUpdate(
                 ran.push(['npm', ...args].join(' '));
                 markAtNpm.push(readSettings(b.paths.settings).replyUpdateTried);
                 const result = await (options.npm ?? answer('added 1 package'));
-                if (result.exit === 0 || options.putsAnyway) version = options.after === undefined ? '0.24.0' : options.after;
+                if (result.exit === 0 || options.putsAnyway) version = options.after === undefined ? '0.25.0' : options.after;
                 return result;
             }
             if (name === 'reply' && args[0] === '--version') {
@@ -3278,10 +3278,10 @@ test('the start updates a Reply CLI below the minimum with the click’s own npm
     let changed = 0;
     s.setup.onChanged(() => changed++);
     assert.equal(await s.setup.updateReplyAtStart(), 'updated');
-    assert.deepEqual(s.ran, ['reply 0.22.0', 'jason plugin list', installLine, 'reply 0.24.0', 'jason plugin reload', 'jason plugin list']);
+    assert.deepEqual(s.ran, ['reply 0.22.0', 'jason plugin list', installLine, 'reply 0.25.0', 'jason plugin reload', 'jason plugin list']);
     assert.equal(changed, 1, 'the page is asked to read the card again');
     assert.deepEqual(s.limits, [installLimit], 'npm is stopped at the install’s own time limit');
-    assert.equal(await line(s), 'Jason updated the Reply CLI to 0.24.0 when it started.');
+    assert.equal(await line(s), 'Jason updated the Reply CLI to 0.25.0 when it started.');
     assert.deepEqual(s.log.lines.filter((each) => each.name === 'reply_start_update').map((each) => each.fields), [{ Outcome: 'updated' }]);
     assert.deepEqual(await checked(s), ended);
 
@@ -3325,11 +3325,11 @@ test('one try for each minimum, whatever came of it: the same one runs nothing a
     assert.equal(await same.setup.updateReplyAtStart(), 'tried');
     assert.deepEqual(npmRuns(same), []);
     assert.deepEqual(await checked(same), ended);
-    const higher = startUpdate(t, { mark: '0.23.2' });
+    const higher = startUpdate(t, { mark: '0.24.0' });
     assert.equal(await higher.setup.updateReplyAtStart(), 'updated');
     assert.deepEqual(higher.markAtNpm, [replyMinimumVersion]);
 
-    // Compared as versions, never as text: a mark above the minimum has been tried, and 0.9.0 is below 0.24.0.
+    // Compared as versions, never as text: a mark above the minimum has been tried, and 0.9.0 is below 0.25.0.
     for (const [mark, outcome] of [['0.100.0', 'tried'], ['1.0.0', 'tried'], ['0.9.0', 'updated']] as const) {
         assert.equal(await startUpdate(t, { mark }).setup.updateReplyAtStart(), outcome, mark);
     }
@@ -3371,7 +3371,7 @@ test('a mark that could not be taken away after a success is said as that in the
     const s = startUpdate(t, { unwritable: 'clearing' });
     assert.equal(await s.setup.updateReplyAtStart(), 'updated');
     assert.equal(npmRuns(s).length, 1);
-    assert.equal(await line(s), 'Jason updated the Reply CLI to 0.24.0 when it started.');
+    assert.equal(await line(s), 'Jason updated the Reply CLI to 0.25.0 when it started.');
     assert.deepEqual(s.log.lines.filter((each) => each.level === 'warn').map((each) => each.name), ['reply_start_update_mark_left']);
     assert.equal(s.kept().replyUpdateTried, replyMinimumVersion);
 });
@@ -3400,7 +3400,7 @@ test('nothing is run and nothing is marked for a CLI at the minimum, one whose v
     assert.deepEqual(await checked(early), ended);
     assert.equal(await early.setup.updateReplyAtStart(), 'updated');
     assert.equal(npmRuns(early).length, 1);
-    assert.equal(await line(early), 'Jason updated the Reply CLI to 0.24.0 when it started.');
+    assert.equal(await line(early), 'Jason updated the Reply CLI to 0.25.0 when it started.');
     assert.deepEqual(await checked(early), { check: 'ended', told: 2 });
     // An update after it that sets no sentence tells nothing more.
     const quiet = startUpdate(t, { before: replyMinimumVersion });
@@ -3557,8 +3557,8 @@ test('npm that ended badly or ran out of time and still put a CLI at the minimum
     ]) {
         const s = startUpdate(t, { npm, putsAnyway: true });
         assert.equal(await s.setup.updateReplyAtStart(), 'updated', npm.stderr);
-        assert.deepEqual(s.ran, ['reply 0.22.0', 'jason plugin list', installLine, 'reply 0.24.0', 'jason plugin reload', 'jason plugin list']);
-        assert.equal(await line(s), 'Jason updated the Reply CLI to 0.24.0 when it started.');
+        assert.deepEqual(s.ran, ['reply 0.22.0', 'jason plugin list', installLine, 'reply 0.25.0', 'jason plugin reload', 'jason plugin list']);
+        assert.equal(await line(s), 'Jason updated the Reply CLI to 0.25.0 when it started.');
         assert.equal(s.kept().replyUpdateTried, undefined);
     }
     // One that left the old CLI, or one that says no version, is a failure in npm's words, with no reload.
@@ -3648,7 +3648,7 @@ test('a click made while the start’s update runs is not a second npm: in its t
     assert.equal(changed, 2, 'the card is drawn again by each');
 
     // The version is read again, never taken from an earlier read: a CLI put back to an older one since is updated.
-    let version = '0.24.0';
+    let version = '0.25.0';
     const b = bench(t, { programs: ['reply', 'npm'] });
     const runs: string[] = [];
     const programs: Programs = {
@@ -3746,7 +3746,7 @@ test('in Live the update is asked for once the machine set-up has ended; in the 
         await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.deepEqual(npmRuns(s), [installLine]);
-    assert.equal(await line(s), 'Jason updated the Reply CLI to 0.24.0 when it started.');
+    assert.equal(await line(s), 'Jason updated the Reply CLI to 0.25.0 when it started.');
     assert.deepEqual(await checked(s), { check: 'ended', told: 2 });
 
     // A set-up that failed has ended too; a failure of the update is told and stops nothing.
