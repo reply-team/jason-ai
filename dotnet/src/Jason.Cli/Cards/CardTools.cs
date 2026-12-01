@@ -85,7 +85,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Start,
                 "Start",
-                "Show the Start card: which plugin each of the plan's channels sends through and whether it can send now, the accounts Jason reads for the draft agent on each channel with their states, the plan in the words you give, and the draft's status. Call it when the person is setting up or about to start an agent, with the plan's words; with no campaign_id it shows the plugin and the plan, and accounts are read once there is a draft agent. Right after it, call mcp__jason__connect so the person can sign in to the provider or add an account under the card; call show_start again when they say they did. Read-only.",
+                "Show the Start card: which plugin each of the plan's channels sends through, the account it sends as, and whether it can send now; the accounts Jason reads for the draft agent on each channel with their states; the plan in the words you give; and the draft's status. Call it when the person is setting up or about to start an agent, with the plan's words; with no campaign_id it shows the plugin and the plan, and accounts are read once there is a draft agent. Right after it, call mcp__jason__connect so the person can sign in to the provider or add an account under the card; call show_start again when they say they did. Read-only.",
                 new JsonObject
                 {
                     ["campaign_id"] = Property("The draft agent's campaign id, cmp_..., when there is one."),

@@ -1,8 +1,9 @@
 // Pure: what the Start card says of its answer. The proposal's labels, the sending lines, the account rows, the draft's
 // status and how messages go are the words Jason Desktop's plan card, accounts card and status card write, taken from
 // the pure modules that keep them apart from markup; only what is left before Go, the line for an agent not yet created
-// or with no provider yet, and the sentence Go puts into the composer are the card's own. Every fact is Jason's own, as
-// the server read it from the runtime: the provider's program is the connect strip's, under the card.
+// or with no provider yet, the account each channel goes through, and the sentence Go puts into the composer are
+// the card's own. Every fact is Jason's own, as the server read it from the runtime: the provider's program is the
+// connect strip's, under the card.
 import { accountsWord, channelOf, isReady, statusWord } from '../console/accounts-words';
 import { modesInForce, statusSentence } from '../console/card-model';
 import {
@@ -48,16 +49,34 @@ export interface ReadyFact {
 }
 
 /**
+ * A plugin a route names that cannot be used now: never said as no provider, which would send the person to connect one.
+ * `held` says whether the machine holds it back: its state unavailable, as plugin.list lists a plugin with a problem of
+ * its environment, or, where that list was not read, the claim's `plugin_unavailable`. Any other cause is the route's.
+ */
+function unusablePlugin(facts: StartFacts): { plugin: StartPlugin; held: boolean } | null {
+    const unusable = facts.sending.find((each) => each.plugin !== null && each.usable === false);
+    if (unusable === undefined || unusable.plugin === null) return null;
+    const held =
+        unusable.plugin.status === 'unavailable' || unusable.problems.some(({ code }) => code === 'plugin_unavailable');
+    return { plugin: unusable.plugin, held };
+}
+
+/**
  * What is left before Go, as three facts each with a tick or a dash: a provider is connected (named by its manifest),
  * an account can send, the draft is on record. None for an agent already running.
  */
 export function readyFacts(facts: StartFacts): ReadyFact[] {
     if (!isStartable(facts)) return [];
     const { provider, providerName, account, draft } = facts.ready;
+    const unusable = unusablePlugin(facts);
     return [
         provider
             ? { done: true, text: `${providerName ?? 'A provider'} is connected` }
-            : { done: false, text: 'No provider is connected yet' },
+            : unusable === null
+              ? { done: false, text: 'No provider is connected yet' }
+              : unusable.held
+                ? { done: false, text: `${unusable.plugin.name ?? unusable.plugin.id} cannot be used now` }
+                : { done: false, text: `The route to ${unusable.plugin.name ?? unusable.plugin.id} cannot send now` },
         account === true
             ? { done: true, text: 'An account can send' }
             : {
@@ -90,6 +109,12 @@ export function goOf(facts: StartFacts): Go {
         return isId('campaign', facts.campaign.id)
             ? { sentence: `Go: start the agent ${facts.campaign.id}.`, missing: null }
             : { sentence: null, missing: null };
+    const unusable = unusablePlugin(facts);
+    if (!provider && unusable !== null)
+        return {
+            sentence: null,
+            missing: `Go waits for ${unusable.held ? `${unusable.plugin.name ?? unusable.plugin.id} to be usable` : 'a route that can send'}${account === true ? '' : ', and for an account that can send'}.`,
+        };
     const wanting = [provider ? null : 'a connected provider', account === true ? null : 'an account that can send'];
     return { sentence: null, missing: `Go waits for ${wanting.filter((each) => each !== null).join(' and ')}.` };
 }
@@ -110,8 +135,8 @@ export interface SendingView {
 /**
  * Where each channel's messages go, in Desktop's plan card's words, naming each plugin once: where what is left before
  * Go already names the provider, Sending does not name it again. Then each channel: for an agent, whether it can send
- * now with each problem the claim would name; for none yet, the plugin's state where it is not valid; or that no plugin
- * is routed, a line standing alone. A route read that failed for another reason is said in the runtime's own words.
+ * now with each problem the claim would name; for none yet, the plugin's state where it is not valid, or that it does not
+ * send messages where it is valid and cannot send; or that no plugin is routed, a line standing alone. A route read that failed for another reason is said in the runtime's own words.
  */
 export function sendingView(facts: StartFacts): SendingView {
     const whose = facts.campaign === null ? whoseWords.setup : whoseWords.agent;
@@ -152,13 +177,56 @@ export function sendingView(facts: StartFacts): SendingView {
         return each.usable === false
             ? [
                   {
-                      text: `${named(each.plugin)}: its state is ${each.plugin.status ?? 'not listed'}.`,
+                      text:
+                          each.plugin.status === 'valid' && each.plugin.sends === false
+                              ? `${named(each.plugin)} does not send messages.`
+                              : `${named(each.plugin)}: its state is ${each.plugin.status ?? 'not listed'}.`,
                       problems: each.problems,
                   },
               ]
             : [];
     });
     return { through, lines };
+}
+
+/**
+ * A profile's name as a line draws it, as the connect strip under the card does (`replyAccount` in
+ * `embedded/claude-code/hooks/connect-core.ts`): plain text, cut to 40 characters.
+ */
+function profileWords(profile: string): string {
+    const plain = profile
+        .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
+        .replace(/ {2,}/g, ' ')
+        .trim();
+    const characters = [...plain];
+    return characters.length > 40 ? `${characters.slice(0, 40).join('')}…` : plain;
+}
+
+/**
+ * An account under its plugin's own name, as the connect strip under the card names a Reply account; where the route names
+ * no profile, the sends go through whichever of its accounts is current, which the card never reads, so it names none.
+ */
+const accountWords = (plugin: StartPlugin, account: { profile: string | null }): string => {
+    const name = plugin.name !== null && plugin.name !== '' ? plugin.name : plugin.id;
+    return account.profile === null
+        ? `whichever ${name} account is current`
+        : `${name} account “${profileWords(account.profile)}”`;
+};
+
+/** What the channels' messages are, with their verb: "email goes", "LinkedIn messages go", "email and LinkedIn messages go". */
+const goesOf = (channels: string[]): string =>
+    `${channels.map(sendWordsOf).join(' and ')} ${channels.length === 1 && channels[0] === 'email' ? 'goes' : 'go'}`;
+
+/** Under Sending, the account each channel's messages go through: the channels of one account on one line. */
+export function sendingAccounts(facts: StartFacts): string[] {
+    const whose = facts.campaign === null ? 'A new agent’s' : 'This agent’s';
+    const byAccount = new Map<string, string[]>();
+    for (const each of facts.sending) {
+        if (each.plugin === null || each.account === null) continue;
+        const words = accountWords(each.plugin, each.account);
+        byAccount.set(words, [...(byAccount.get(words) ?? []), each.channel]);
+    }
+    return [...byAccount].map(([words, channels]) => `${whose} ${goesOf(channels)} through ${words}.`);
 }
 
 /** One account row of the one grid: its channel, its name and address, Jason's status word, and the provider's own. */

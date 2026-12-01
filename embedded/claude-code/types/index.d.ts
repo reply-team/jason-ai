@@ -83,14 +83,27 @@ export type JasonConnectFacts = {
   /** Why a program that was found was not started, in the strip's own sentence; null for every other state. */
   readonly refused: string | null
   readonly version: string | null
+  /**
+   * The Reply account the strip reads and acts on, by its Reply CLI profile: the one Jason uses, as Jason Desktop's one
+   * Reply card outside Accounts takes it. Null where the program was asked nothing of an account, or which account it
+   * is could not be read.
+   */
+  readonly account: string | null
+  /** What could not be read: `account`, which Reply account Jason uses; `auth`, that account's sign-in. */
+  readonly notRead: readonly ('account' | 'auth')[]
+  /** The Reply CLI holds no profile of the account's name (its `usage.profile`): not signed in, and no sign-in here. */
+  readonly unheld: boolean
   readonly signedIn: boolean
+  /** The login the Reply CLI recorded at the sign-in. */
   readonly user: string | null
-  /** The channels the provider's account does not include, by its own code. */
+  /** The channels the Reply account does not include, by the program's own code. */
   readonly absent: readonly JasonConnectChannel[]
-  /** The channels whose accounts could not be read. */
+  /** The channels whose mailboxes or LinkedIn accounts could not be read. */
   readonly unread: readonly JasonConnectChannel[]
   /** The first connections made and not finished yet, at most twenty, each name cut to a hundred characters. */
   readonly pending: readonly JasonConnectPending[]
+  /** The channels whose connections made and not finished yet could not be read. */
+  readonly pendingUnread: readonly JasonConnectChannel[]
   /** How many more there were than the ones kept. */
   readonly pendingMore: number
 }

@@ -42,6 +42,74 @@ public sealed class StartCardTests
         Assert.Empty(runtime.Bodies("sender.list"));
         Assert.Empty(runtime.Bodies("route.resolve"));
         Assert.Single(runtime.Bodies("route.list"));
+
+        // A route that names no profile, to a plugin whose binding takes one: its sends go through whichever of its accounts
+        // is current, which the card never reads, so it names none. Breaks if such a route is drawn as no account, or as a
+        // profile of the card's guess.
+        Assert.NotNull(email["account"]);
+        Assert.Null(email["account"]!["profile"]);
+        Assert.Contains("Sends on email go through reply (whichever of its accounts is current), which can send now.", summary, StringComparison.Ordinal);
+
+        // A route that names no profile, to a plugin whose binding takes none, names no account; where plugin.list was not
+        // read, nothing says what the binding takes, so none either. Breaks if every route that names no profile is given an
+        // account line whatever its plugin's binding takes.
+        runtime.Answer("route.list", CopyPromptTests.Fixture("route.list", "card-plan-global-channels"));
+        runtime.Answer("plugin.list", PluginsWithOtherTool(takesProfile: false));
+        var channels = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.Equal("other-tool", channels["sending"]![1]!["plugin"]!["id"]!.GetValue<string>());
+        Assert.Null(channels["sending"]![1]!["account"]);
+        Assert.NotNull(channels["sending"]![0]!["account"]);
+        Assert.Contains("Sends on LinkedIn go through other-tool, which", channels["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        runtime.Answer("plugin.list", (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"Not read.\",\"retryable\":true}}"));
+        var unlisted = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.Equal([true, true], unlisted["sending"]!.AsArray().Select(each => each!["account"] is null));
+
+        // The account is the route's, for any plugin, never a vendor's id: a plugin other than reply whose binding takes a
+        // profile is named by the profile its route names, and with none named its line says whichever of its accounts is
+        // current. Breaks if the card tells an account only for one plugin it knows by id.
+        runtime.Answer("plugin.list", PluginsWithOtherTool(takesProfile: true));
+        var other = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.NotNull(other["sending"]![1]!["account"]);
+        Assert.Null(other["sending"]![1]!["account"]!["profile"]);
+        Assert.Contains("Sends on LinkedIn go through other-tool (whichever of its accounts is current), which", other["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        // Each channel names the profile of the route that names its plugin: the default's for email, LinkedIn's own route's
+        // for LinkedIn, and the model is told neither name. Breaks if every channel takes the default's binding, or if the
+        // card reads no binding at all.
+        var named = JsonNode.Parse(CopyPromptTests.Fixture("route.list", "card-plan-global-channels"))!;
+        named["global"]!["default"]!["binding"] = new JsonObject { ["profile"] = "work" };
+        named["global"]!["default"]!["binding_identity"] = "sha256:recorded-work";
+        var linkedin = named["global"]!["channels"]!["message.send"]!["linkedin"]!;
+        linkedin["binding"] = new JsonObject { ["profile"] = "li" };
+        linkedin["binding_identity"] = "sha256:recorded-li";
+        runtime.Answer("route.list", named.ToJsonString());
+        var accounts = (await runtime.CallAsync("{}"))["structuredContent"]!;
+        Assert.Equal(["work", "li"], accounts["sending"]!.AsArray().Select(each => each!["account"]?["profile"]?.GetValue<string>()));
+        var told = accounts["summary"]!.GetValue<string>();
+        Assert.Contains("Sends on email go through reply (the account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.Contains("Sends on LinkedIn go through other-tool (the account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("work", told, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\bli\b", told);
+    }
+
+    /// <summary>
+    /// plugin.list as recorded, with other-tool listed beside the recorded plugin: a copy of its entry under that id and
+    /// name, whose binding schema takes a profile or, with that property removed, takes none.
+    /// </summary>
+    private static string PluginsWithOtherTool(bool takesProfile)
+    {
+        var plugins = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"))!;
+        var other = plugins["plugins"]![0]!.DeepClone();
+        other["id"] = "other-tool";
+        other["name"] = "Other Tool";
+        if (!takesProfile)
+        {
+            other["binding_schema"]!["properties"]!.AsObject().Remove("profile");
+        }
+
+        plugins["plugins"]!.AsArray().Add(other);
+        plugins["snapshot"]!["plugin_count"] = 2;
+        return plugins.ToJsonString();
     }
 
     /// <summary>The provider's name is data from its manifest as plugin.list answers it: a plugin named otherwise is drawn by that name.</summary>
@@ -93,14 +161,38 @@ public sealed class StartCardTests
         Assert.False(email["usable"]!.GetValue<bool>());
         Assert.Equal("unavailable", email["plugin"]!["status"]!.GetValue<string>());
         Assert.Equal("executable_incompatible", email["problems"]![0]!["code"]!.GetValue<string>());
-        Assert.Contains("cannot send now (executable_incompatible)", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        var summary = card["summary"]!.GetValue<string>();
+        Assert.Contains("cannot send now (executable_incompatible)", summary, StringComparison.Ordinal);
+        // A route that names a plugin which cannot be used now is not the state before set-up. Breaks if the model is told
+        // that no provider is connected and sent to wire a plugin and a route, which would write over the route there is.
+        Assert.Contains("Before Go: reply is routed but cannot be used now;", summary, StringComparison.Ordinal);
+        Assert.Contains("Next: the route already names reply, which cannot be used now (executable_incompatible): `jason plugin list` says what to fix, and you write no route over it.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("no provider is connected", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("wire its plugin", summary, StringComparison.Ordinal);
+
+        // A probe that did not finish at a start holds the plugin back too, under a code of no executable: its state says so.
+        var probed = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "reply-unavailable"))!;
+        probed["plugins"]![0]!["problems"]![0]!["code"] = "probe_timed_out";
+        runtime.Answer("plugin.list", probed.ToJsonString());
+        var timedOut = (await runtime.CallAsync("{\"channels\":\"email\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+        Assert.Contains("Next: the route already names reply, which cannot be used now (probe_timed_out): `jason plugin list` says what to fix, and you write no route over it.", timedOut, StringComparison.Ordinal);
+
+        // A plugin that is valid and does not send messages is not held back by the machine: the route that names it is
+        // what to fix, and with no agent no resolve can be asked. Breaks if the model is sent to `jason plugin list` to
+        // repair a plugin that is fine, or told to write no route where a route is the fix.
+        runtime.Answer("plugin.list", ReplyNotSending());
+        var silent =(await runtime.CallAsync("{\"channels\":\"email\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+        Assert.Contains("Before Go: the route to reply cannot send now;", silent, StringComparison.Ordinal);
+        Assert.Contains("Next: the route names reply, which cannot send now: `jason route list` shows the route and `jason plugin list` what reply performs.", silent, StringComparison.Ordinal);
+        Assert.DoesNotContain("write no route", silent, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task For_a_campaign_the_route_says_whether_it_can_send_and_the_problems_it_would_name()
     {
         using var runtime = new StartRuntime();
-        runtime.Answer("route.resolve", StartRuntime.Recorded("route.resolve", "archive-pause-unusable"));
+        runtime.Answer("plugin.list", ReplyNotSending());
+        runtime.Answer("route.resolve", Refusing("plugin_operation_unsupported"));
 
         var card = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"email\"}"))["structuredContent"]!;
         var email = card["sending"]![0]!;
@@ -112,6 +204,50 @@ public sealed class StartCardTests
         Assert.Equal("message.send", resolve["operation"]!.GetValue<string>());
         Assert.Equal("email", resolve["channel"]!.GetValue<string>());
         Assert.Empty(runtime.Bodies("route.list"));
+
+        // For a draft, the next step fits the cause. A hold of the machine: `jason plugin list` names the repair, and no
+        // route is written over the one there is, while LinkedIn, which no route sends, is never told it may not get one.
+        // Any other cause is the route's: its resolve, for this agent and this channel, says what to fix, and no route is
+        // forbidden. Breaks if a cause the route holds is sent to `jason plugin list` or told to write no route, or if a
+        // channel with no route is told it may not get one.
+        var draft = JsonNode.Parse(CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+        draft["status"] = "draft";
+        runtime.Answer("campaign.get", draft.ToJsonString());
+        // Each cause as the runtime answers it: the plugins as plugin.list lists them beside that code. The machine's hold is
+        // said by the plugin's state where plugin.list was read, and by the resolve's code alone where it was refused.
+        var pluginsRefused = (HttpStatusCode.InternalServerError, "{\"error\":{\"code\":\"internal_error\",\"message\":\"The plugins could not be listed.\",\"retryable\":true}}");
+        foreach (var (code, plugins) in new (string, (HttpStatusCode, string))[]
+        {
+            ("plugin_unavailable", StartRuntime.Recorded("plugin.list", "reply-unavailable")),
+            ("plugin_unavailable", pluginsRefused),
+            ("plugin_operation_unsupported", (HttpStatusCode.OK, ReplyNotSending())),
+            ("binding_invalid", StartRuntime.Recorded("plugin.list", "card-accounts-reply")),
+            ("plugin_not_loaded", StartRuntime.Recorded("plugin.list", "none")),
+            ("contract_incompatible", StartRuntime.Recorded("plugin.list", "card-accounts-reply")),
+        })
+        {
+            runtime.Answer("plugin.list", plugins);
+            runtime.Answer("route.resolve", asked => asked["channel"]!.GetValue<string>() == "email"
+                ? (HttpStatusCode.OK, Refusing(code))
+                : NoRouteOn(asked["channel"]!.GetValue<string>()));
+
+            var summary = (await runtime.CallAsync("{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"channels\":\"Email and LinkedIn\"}"))["structuredContent"]!["summary"]!.GetValue<string>();
+
+            Assert.Contains("No plugin is routed to send LinkedIn for this agent yet.", summary, StringComparison.Ordinal);
+            Assert.DoesNotContain("you write no route.", summary, StringComparison.Ordinal);
+            if (code == "plugin_unavailable")
+            {
+                Assert.Contains("Before Go: reply is routed but cannot be used now;", summary, StringComparison.Ordinal);
+                Assert.Contains("Next: the route already names reply, which cannot be used now (plugin_unavailable): `jason plugin list` says what to fix, and you write no route over it.", summary, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Contains("Before Go: the route to reply cannot send now;", summary, StringComparison.Ordinal);
+                Assert.Contains($"Next: the route names reply, which cannot send now ({code}): `jason route resolve --campaign cmp_1 --operation message.send --channel email` says what to fix.", summary, StringComparison.Ordinal);
+                Assert.DoesNotContain("write no route", summary, StringComparison.Ordinal);
+                Assert.DoesNotContain("jason plugin list", summary, StringComparison.Ordinal);
+            }
+        }
     }
 
     /// <summary>
@@ -153,6 +289,12 @@ public sealed class StartCardTests
         Assert.Equal("own", asked["owners"]!.GetValue<string>());
         Assert.Equal(100, asked["limit"]!.GetValue<int>());
         Assert.Equal(0, asked["offset"]!.GetValue<int>());
+
+        // The recorded route's binding names no profile, and the plugin's binding takes one: the sends go through whichever
+        // of its accounts is current, said as that.
+        Assert.NotNull(card["sending"]![0]!["account"]);
+        Assert.Null(card["sending"]![0]!["account"]!["profile"]);
+        Assert.Contains("Sends on email go through reply (whichever of its accounts is current), which can send now.", summary, StringComparison.Ordinal);
     }
 
     /// <summary>A provider account with email alone: the read names no channel, so LinkedIn comes back as not_included and draws its own line, never a failure.</summary>
@@ -284,6 +426,55 @@ public sealed class StartCardTests
         Assert.Equal(["campaign.get", "plugin.list", "route.resolve", "sender.list"], runtime.Requests.Select(request => request.Operation).Distinct().Order());
     }
 
+    /// <summary>
+    /// route.resolve's answer to message.send on email where the claim refuses with <paramref name="code"/>: the recorded
+    /// answer to that request, with the plugin's state the runtime gives beside that code (unavailable for a plugin held
+    /// back, none for one not loaded) and the claim's own words. Only values change, so the members are the recording's.
+    /// </summary>
+    private static string Refusing(string code)
+    {
+        var answer = JsonNode.Parse(CopyPromptTests.Fixture("route.resolve", "card-plan-email"))!;
+        answer["usable"] = false;
+        answer["plugin_status"] = code switch { "plugin_unavailable" => "unavailable", "plugin_not_loaded" => null, _ => "valid" };
+        if (code == "plugin_not_loaded")
+        {
+            answer["plugin_version"] = null;
+            answer["digest"] = null;
+        }
+
+        answer["problems"] = new JsonArray(new JsonObject
+        {
+            ["field"] = "Routes:Default",
+            ["code"] = code,
+            ["message"] = code switch
+            {
+                "plugin_unavailable" => "Plugin 'reply' is installed but unavailable on this machine; reload after repairing what it needs.",
+                "plugin_operation_unsupported" => "Plugin 'reply' does not perform 'message.send', and work is never handed to a plugin the route did not name.",
+                "binding_invalid" => "The binding of the route to plugin 'reply' does not satisfy the schema that plugin declares.",
+                "plugin_not_loaded" => "The route for 'message.send' names plugin 'reply', which the active plugin set does not hold.",
+                "contract_incompatible" => "Plugin 'reply' speaks no version of the 'message.send' contract that this runtime publishes, which is version 1.",
+                _ => throw new ArgumentOutOfRangeException(nameof(code), code, "a code the claim's route checks do not give."),
+            },
+        });
+        return answer.ToJsonString();
+    }
+
+    /// <summary>plugin.list as recorded with the Reply package valid, but performing every operation except message.send.</summary>
+    private static string ReplyNotSending()
+    {
+        var plugins = JsonNode.Parse(CopyPromptTests.Fixture("plugin.list", "card-accounts-reply"))!;
+        plugins["plugins"]![0]!["operations"] = new JsonArray(plugins["plugins"]![0]!["operations"]!.AsArray()
+            .Where(each => each!.GetValue<string>() != "message.send").Select(each => each!.DeepClone()).ToArray());
+        return plugins.ToJsonString();
+    }
+
+    /// <summary>route.resolve's refusal where no route sends message.send on the channel asked: the recorded one, its words naming that channel.</summary>
+    private static (HttpStatusCode, string) NoRouteOn(string channel)
+    {
+        var (status, body) = StartRuntime.Recorded("route.resolve", "card-plan-no-route-email");
+        return (status, body.Replace("on 'email'", $"on '{channel}'", StringComparison.Ordinal));
+    }
+
     private static string Account(string channel, string? name, string? address, string status, string? vendor) =>
         new JsonObject
         {
@@ -366,6 +557,24 @@ internal sealed class StartRuntime : IDisposable
         var path = Path.Combine(CopyPromptTests.RepositoryRoot(), "docs", "api", "fixtures", operation, name + ".json");
         var exchange = JsonNode.Parse(File.ReadAllText(path))!;
         return ((HttpStatusCode)exchange["status"]!.GetValue<int>(), exchange["response"]!.ToJsonString());
+    }
+
+    /// <summary>
+    /// route.resolve's answer to a message.send read: the recorded answer for the channel asked, or for none; given a
+    /// profile, the binding is the Reply package's naming it, with an identity of its own. Only values change, so the
+    /// members are the recording's.
+    /// </summary>
+    public static (HttpStatusCode, string) Route(JsonObject asked, string? profile = null)
+    {
+        var channel = asked["channel"]?.GetValue<string>();
+        var answer = JsonNode.Parse(CopyPromptTests.Fixture("route.resolve", channel is null ? "card-plan-message-send" : "card-plan-" + channel))!;
+        if (profile is not null)
+        {
+            answer["binding"] = new JsonObject { ["profile"] = profile };
+            answer["binding_identity"] = "sha256:recorded-" + profile;
+        }
+
+        return (HttpStatusCode.OK, answer.ToJsonString());
     }
 
     public void Answer(string operation, string response) => _answers[operation] = _ => (HttpStatusCode.OK, response);

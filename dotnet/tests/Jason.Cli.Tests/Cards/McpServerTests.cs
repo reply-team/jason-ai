@@ -118,6 +118,10 @@ public sealed class McpServerTests
 
         Assert.Contains("mcp__jason__decide", tools[2]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Contains("mcp__jason__connect", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        // The model learns that the card names the account each channel sends as, in words of no vendor's: the account is the
+        // route's, whichever plugin it names. Breaks if the description names one provider's account.
+        Assert.Contains("the account it sends as", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Reply", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(["campaign_id"], tools[1]!["inputSchema"]!["required"]!.AsArray().Select(each => each!.GetValue<string>()));
     }
 
