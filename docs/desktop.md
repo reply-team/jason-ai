@@ -686,7 +686,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   **Change team** among its acts: its dialog lists the login's teams by name, the organization after each as Reply names
   it there (`reply auth whoami --team-id <id>`, which pins nothing), or that it could not be read where Reply's answer
   there could not be, the current one marked, and says that campaigns sending through this Reply account will send in
-  the team you pick from now on; a pick pins that team on the profile (`reply team use`) with no question, and Jason
+  the team you pick from now on, except those whose route names a team of its own, which keep sending in that team; a
+  pick pins that team on the profile (`reply team use`) with no question, and Jason
   Desktop notes it as the Reply account's at once, so no change is said and the Team row names it. Where Reply then
   names another login in that team than the one noted, as after a sign-in in a terminal meanwhile, the team stays
   changed but nothing is noted: Jason Desktop says so, and the card says the change as a change. Where the note cannot
@@ -742,8 +743,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   in now could not be read, its status Could not be read, with **Sign out** and no **Keep it**, since nothing is bound to
   a login nobody named, and Jason Desktop refuses a Keep it there. For these three the card shows no team, and Reply is
   asked for none of its mailboxes and LinkedIn accounts, until you answer. The same login in another of its teams: the
-  card says the Reply account's team changed, and lists it
-  as it now is. Each offers **Keep it** and **Sign out**, but one whose new login could not be read, which offers Sign
+  card says the Reply account's team changed, that campaigns sending through it now send in the new team but those
+  whose route names a team of its own, and lists it as it now is. Each offers **Keep it** and **Sign out**, but one whose new login could not be read, which offers Sign
   out alone; Sign out keeps the note, so the card then says who it was. Until
   you answer, the card offers nothing to do in the Reply account, and Jason Desktop refuses a connect, an act on a
   mailbox or a LinkedIn account, a **Choose** and a **Change team** for it ("The sign-in of this Reply account changed:

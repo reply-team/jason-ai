@@ -1382,10 +1382,12 @@ describe('Reply accounts, one card per profile', () => {
             outbound: 'Not signed in',
         });
         expect(words(card('unnamed'))).toContain('The login of this sign-in could not be read.');
+        // A change of team moves every campaign sending through the account but one whose route names a team of its own: the
+        // notice says both. Breaks if it says every campaign now sends in the new team.
         const changed: [string, string][] = [
             [
                 'default',
-                'This Reply account was in Made-up Three (Made-up Org), and is now in Made-up Six (Made-up Org): campaigns sending through it now send in the new team. Keep it Sign out',
+                'This Reply account was in Made-up Three (Made-up Org), and is now in Made-up Six (Made-up Org): campaigns sending through it now send in the new team, except those whose route names a team of its own, which keep sending in that team. Keep it Sign out',
             ],
             [
                 'moved',
@@ -1411,7 +1413,7 @@ describe('Reply accounts, one card per profile', () => {
             ],
             [
                 'team-nameless',
-                'This Reply account is now in Made-up Six: campaigns sending through it now send in the new team. Keep it Sign out',
+                'This Reply account is now in Made-up Six: campaigns sending through it now send in the new team, except those whose route names a team of its own, which keep sending in that team. Keep it Sign out',
             ],
         ];
         for (const [name, said] of changed) {
@@ -1628,9 +1630,10 @@ describe('Reply accounts, one card per profile', () => {
         });
         // The teams by name, then the organization in brackets where Reply named one, or that it could not be read where
         // Reply's answer in that team could not be, the current one marked and offered nothing, each other one a pick; and
-        // what the pick does, in a sentence. Breaks if an organization that could not be read is drawn as none.
+        // what the pick does, in a sentence, which a route that names a team of its own escapes. Breaks if an organization that
+        // could not be read is drawn as none, or if the sentence says every campaign moves to the team picked.
         expect(words(dialog.querySelector('.change-team-why')!)).toBe(
-            'Campaigns sending through this Reply account will send in the team you pick from now on.',
+            'Campaigns sending through this Reply account will send in the team you pick from now on, except those whose route names a team of its own, which keep sending in that team.',
         );
         const rows = () => Array.from(dialog.querySelectorAll<HTMLElement>('.change-team-row'));
         expect(rows().map(words)).toEqual([

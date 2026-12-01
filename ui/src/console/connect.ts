@@ -342,7 +342,8 @@ function changeWords(view: AccountView, last: DesktopReplySignIn): Html {
             const now = view.team === null ? null : teamWords(view.team);
             const inNow = now === null ? html`in another team` : html`in ${now}`;
             return html`This Reply account ${was === null ? null : html`was in ${was}, and `}is now ${inNow}: campaigns
-            sending through it now send in the new team.`;
+            sending through it now send in the new team, except those whose route names a team of its own, which keep
+            sending in that team.`;
         }
         default:
             return html`This Reply account was ${signInWords(last)}, and who is signed in now could not be read.`;
@@ -1053,7 +1054,8 @@ const offers: Record<NonNullable<DesktopReplyRefusal['offer']>, string> = {
 function changeTeamView(teams: readonly DesktopLoginTeam[], place: Place, busy: Html | null): Html {
     return html`<div class="change-team">
         <div class="setrow change-team-why">
-            Campaigns sending through this Reply account will send in the team you pick from now on.
+            Campaigns sending through this Reply account will send in the team you pick from now on, except those whose
+            route names a team of its own, which keep sending in that team.
         </div>
         ${teams.map((team) => {
             // An organization not read is said as that, never as none.
