@@ -19,13 +19,13 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.1-rc.1
+# Jason 0.52.1-rc.2
 
 Jason 0.52.1 is about which Reply account Jason works as. Jason Desktop's Accounts page now shows one card for each
 Reply account the Reply CLI holds, each bound to one login and one Reply team and marked with what Jason uses it for,
 and it says what it could not read instead of guessing a state. Claude Code's connect strip acts on the Reply account
 Jason's work uses, the Start card names the account each channel sends through, and a chat's accounts card shows the
-accounts the conversation is about. This version needs reply-cli 0.25.0. This is the first candidate, 0.52.1-rc.1: it
+accounts the conversation is about. This version needs reply-cli 0.25.0. This is the second candidate, 0.52.1-rc.2: it
 is published as a pre-release for a look before 0.52.1.
 
 ## What is new since 0.52.0
@@ -44,9 +44,12 @@ is published as a pre-release for a look before 0.52.1.
   LinkedIn and Used for other work. A profile that is not on Reply's production shows a small mark with its address.
 - **One login and one team per account.** A signed-in card offers no second sign-in: another login is another Reply
   account. Every signed-in account is bound to one Reply team, pinned on its profile: a sign-in with one team is bound
-  to it, one with several asks on its card. A ready card whose login is in more than one team offers Change team.
-  Where a sign-in changes whom an account sends as, another login or a team it can no longer work in, the card says what
-  the account was and what it is now, and offers Keep it and Sign out.
+  to it, one with several asks on its card. A ready card whose login is in more than one team offers Change team. A
+  change of team, made there or in a terminal, moves the campaigns that send through the account, but not one whose
+  route names a team of its own: that one keeps sending in its route's team. Where a sign-in changes whom an account
+  sends as, another login or a team it can no longer work in, the card says what the account was and what it is now, and
+  offers Keep it and Sign out. After Keep it on another login in several teams, the card asks which one; until you
+  choose, campaigns still send in the team its profile is pinned to where that login is in it, and the card names it.
 - **The default.** Where Jason has no global default, the first account signed in on a card becomes it. Make default is
   offered for an account signed in elsewhere before a default was made, while nothing is the default. Jason Desktop sets
   a default once and never moves it: moving it stays `jason route set --global`'s.
@@ -55,13 +58,18 @@ is published as a pre-release for a look before 0.52.1.
   sign-in or the profile too. Sign out ends a browser's sign-in at Reply as well; where Reply does not confirm it, the
   card says the sign-in may still be valid there.
 - **Check again** is one ⟳ icon at the top of the Reply section. The acts on Reply accounts run one at a time.
+- **Outside the Accounts page,** the Reply card of the Connect panel and of a draft campaign's chat shows the default
+  account, or the profile `default` where there is none. While Jason's routes cannot be read, as while the runtime
+  starts, it shows no account and no act on one: it says that which Reply account is the default could not be read,
+  and offers Check again alone.
 
 **The connect strip and the Start card in Claude Code**
 
 - **The connect strip acts on the Reply account Jason uses:** the profile the global default route names; for a default
   that names no profile, the one the Reply CLI is set to; with no default to Reply, `default`. Every read, the sign-in
   and each connect name that profile, and the strip's line names the account. Where it cannot learn which account that
-  is, it says so and offers Check again alone. Its minimum Reply CLI is Jason Desktop's.
+  is, or that account's name is one Jason Desktop would not take for a Reply account, it says so, runs nothing as that
+  profile and offers Check again alone. Its minimum Reply CLI is Jason Desktop's.
 - **The Start card names the account each channel sends through** ("This agent’s email goes through Reply account
   “work”."), taken from the route that sends the channel and shown under the plugin's own name. Where the route names no
   profile and the plugin's binding takes one, the messages go through "whichever Reply account is current"; a plugin
@@ -79,7 +87,8 @@ is published as a pre-release for a look before 0.52.1.
   one its login, its team and its organization, never a mailbox, a key or an address. Its facts about an account come
   from Jason (`jason route resolve`, `jason sender list`), never from `reply`.
 - **The chat runs no `reply` command without your Full access.** `reply auth status` and `reply account list` no longer
-  run without asking, and any `reply` command is refused with a sentence that says where the answer is.
+  run on their own: outside Full access any `reply` command is refused, with no card to allow it, in a sentence that
+  says where the answer is.
 
 **The Reply CLI**
 
@@ -116,12 +125,13 @@ is published as a pre-release for a look before 0.52.1.
 
 ## Upgrading from 0.52.0
 
+- **Update the Reply CLI to 0.25.0 or later.** Below it the Reply plugin is unavailable, and nothing is sent through
+  Reply. A start of Jason Desktop in Live updates it once for this minimum, where npm is on the computer and the update
+  is not turned off, and the Reply card says when it is needed. If you do not start Jason Desktop, or it could not
+  update it, nothing is sent through Reply until you run `npm install -g reply-cli`.
 - **Updating from 0.52.0.** On macOS and Windows, Jason Desktop's update item takes this version, and so does
   `jason update apply` in a terminal. On Linux, a deb takes it with the system's own updates, and an AppImage by its own
   update item or `jason update apply`. The first start of this version then sets Jason up again, as after any update.
-- **Reply CLI 0.25.0.** Below it the Reply plugin is unavailable and the Reply card says to update the Reply CLI. A
-  start in Live updates it once for this minimum where npm is on the computer and the update is not turned off;
-  otherwise update it with `npm install -g reply-cli`.
 - **Your Reply accounts after the update.** The Accounts page shows a card for each profile the Reply CLI holds and each
   one a route names. A signed-in account whose login is in more than one Reply team, and whose profile pins none, asks
   on its card which team it works in. Your global default is left as it is.
