@@ -282,8 +282,14 @@ describe('Reply accounts, one card per profile', () => {
     const codeFont = Array.from(sheetRules())
         .filter((rule) => /font-family:\s*var\(--m\)/.test(rule[2]!))
         .flatMap((rule) => rule[1]!.split(',').map((each) => each.trim()));
-    /** The code-font selectors something on the card matches: none, so no name on it is set as code. */
-    const inCodeFont = (card: HTMLElement) => codeFont.filter((selector) => card.querySelector(selector) !== null);
+    /**
+     * The code-font selectors something on the card matches: none, so no name on it is set as code. Each element is
+     * matched whole, its ancestors outside the card included, which a query scoped to the card does not do here.
+     */
+    const inCodeFont = (card: HTMLElement) =>
+        codeFont.filter((selector) =>
+            [card, ...Array.from(card.querySelectorAll('*'))].some((each) => each.matches(selector)),
+        );
     const section = (page: HTMLElement) => within(page).getByRole('region', { name: 'Reply' });
     /** Signed in and bound to a team: what a ready card needs. */
     const adaIn3 = { signedIn: true, user: 'ada@example.test', team: { id: '3', name: 'Made-up Three' } };
@@ -1333,6 +1339,14 @@ describe('Reply accounts, one card per profile', () => {
         expect(words(card('personal').querySelector('.acct-head + .acct-last')!)).toBe(
             'Last signed in as bea@example.test.',
         );
+        // Who it was last, and the notice's login and team, are words of a sentence in the page's own font, never code.
+        // Breaks if a name in those sentences is set in a code font again.
+        expect(['outbound', 'personal', 'moved', 'unknown'].map((name) => inCodeFont(card(name)))).toEqual([
+            [],
+            [],
+            [],
+            [],
+        ]);
         // A team Reply gives no name is an empty state, not a failure: nothing says it could not be read.
         for (const name of ['quiet', 'personal', 'moved-nameless', 'left-nameless', 'team-nameless'])
             expect(words(card(name)), name).not.toContain('could not be read');
