@@ -81,20 +81,20 @@ const inUse = () => replyProfile ?? listedProfiles.current;
 const usageProfile = (profile) => answer({ code: 'usage.profile', error: { hint: `Create it with \`profile add ${profile}\`.` } });
 
 // reply-cli 0.25.0's check at a sign-in, after the new sign-in is stored (src/auth/team-pin.ts, src/commands/auth.ts): the
-// profile's own pin, where it names a team the new sign-in's login is not in, is cleared, one line on stderr says so, and
-// --json carries `cleared_team_id`; a pin it is in is kept with nothing said, and so is one whose teams could not be read
-// (STUB_REPLY_TEAM_LIST), with a line saying it was not checked. Answers what --json adds.
+// profile's own pin, where it names a team the new sign-in's login is not in, is cleared, one warning line on stderr (⚠)
+// says so, and --json carries `cleared_team_id`; a pin it is in is kept with nothing said, and so is one whose teams could
+// not be read (STUB_REPLY_TEAM_LIST), with a warning line saying it was not checked. Answers what --json adds.
 function clearedPin(seats) {
     const own = world === null ? undefined : (world.profiles ?? {})[inUse()];
     if (own?.team_id === undefined || seats.includes(own.team_id)) return {};
     if (process.env.STUB_REPLY_TEAM_LIST) {
-        process.stderr.write(`Could not check team ${own.team_id}, pinned on profile '${inUse()}', against this sign-in's teams (HTTP 503), so the pin is kept.\n`);
+        process.stderr.write(`⚠ Could not check team ${own.team_id}, pinned on profile '${inUse()}', against this sign-in's teams (HTTP 503), so the pin is kept.\n`);
         return {};
     }
     const { team_id: cleared, ...rest } = own;
     world.profiles = { ...world.profiles, [inUse()]: rest };
     keepWorld();
-    process.stderr.write(`Cleared team ${cleared} from profile '${inUse()}': this sign-in is not in that team.\n`);
+    process.stderr.write(`⚠ Cleared team ${cleared} from profile '${inUse()}': this sign-in is not in that team.\n`);
     return { cleared_team_id: cleared };
 }
 

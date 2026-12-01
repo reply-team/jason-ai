@@ -1084,7 +1084,7 @@ describe('the Reply card, its acts', () => {
     });
 
     it('says what came of the update at the start in one line, as text, and nothing where the desktop says nothing', async () => {
-        const updated = 'Jason updated the Reply CLI to 0.24.0 when it started.';
+        const updated = 'Jason updated the Reply CLI to 0.25.0 when it started.';
         renderConnect({ ...setupFound, reply: { ...setupFound.reply, startUpdate: updated } });
         const outcomes = (card: HTMLElement) => Array.from(card.querySelectorAll('.start-update'), words);
         expect(outcomes(replyCard(await openConnect()))).toEqual([updated]);
