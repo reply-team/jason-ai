@@ -1416,10 +1416,9 @@ describe('Reply accounts, one card per profile', () => {
         ).toEqual([true, true, true]);
         expect(within(bea()).queryByRole('button', { name: 'Connect a mailbox or LinkedIn' })).toBeNull();
         // A pick asks the desktop by the account and the team's id, with no question, and the card reads as that team.
-        desktop.status = withReplyAccounts(setupFound, [
-            ada,
-            replyAccount('outbound', { ...signedIn, senders: [linkedIn] }),
-        ]);
+        const nine = { id: '9', name: 'Made-up Nine' };
+        const chosen = replyAccount('outbound', { ...signedIn, team: nine, senders: [linkedIn] });
+        desktop.status = withReplyAccounts(setupFound, [ada, chosen]);
         const row = (name: string) =>
             bea().querySelectorAll<HTMLElement>('.acct-team')[teams.findIndex((each) => each.name === name)]!;
         fireEvent.click(within(row('Made-up Nine')).getByRole('button', { name: 'Choose' }));
@@ -1428,6 +1427,27 @@ describe('Reply accounts, one card per profile', () => {
         expect(desktop.calls.filter((call) => call.name === 'setup.chooseTeam').map((call) => call.args)).toEqual([
             [{ type: 'reply', name: 'outbound' }, '9'],
         ]);
+        // Its Done stays through a read that changes nothing of the account, and one that changes another card; it closes
+        // once the account changes under it, here its team changed in a terminal, so it never reads as said of the notice
+        // that comes. Breaks if a finished act's panel outlives the change under it.
+        const done = () => within(bea()).queryByRole('dialog');
+        expect(words(done()!)).toBe('Choose a team Done. Close');
+        desktop.status = withReplyAccounts(setupFound, [{ ...ada, user: 'cy@example.test' }, chosen]);
+        desktop.changed();
+        await waitFor(() => expect(words(cardOf(page, 'Reply account default'))).toContain('cy@example.test'));
+        expect(done()).not.toBeNull();
+        desktop.status = withReplyAccounts(setupFound, [
+            ada,
+            {
+                ...chosen,
+                team: { id: '5', name: 'Made-up Five' },
+                lastSignIn: { user: 'bea@example.test', team: nine },
+                change: 'team',
+            },
+        ]);
+        desktop.changed();
+        await waitFor(() => expect(statusOf(bea())).toBe('Your answer needed'));
+        expect(done()).toBeNull();
         // Its refusal, the desktop's own sentence, is said on the card.
         desktop.status = teamless;
         desktop.changed();

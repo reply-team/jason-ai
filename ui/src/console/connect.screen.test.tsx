@@ -815,6 +815,24 @@ describe('the Reply card, its acts', () => {
         fireEvent.click(within(dialogOf(card)).getByRole('button', { name: 'Delete anyway…' }));
         await waitFor(() => expect(words(dialogOf(card))).toContain('Done.'));
         expect(actCalls(desktop)[1]).toEqual(['setup.replyDelete', 'linkedin', '11', { force: true }]);
+        // A refusal's offer goes once the account is signed in as another login under it: Delete anyway would act on
+        // that one. A read that changes nothing of the sign-in keeps it. Breaks if a finished act's panel outlives the
+        // change of its account.
+        desktop.actAnswers.set(
+            'setup.replyDelete',
+            refusal('Sequences use this LinkedIn account, so it was not deleted.', 'linkedin.account_in_use', 'force'),
+        );
+        fireEvent.click(within(rowOf(card, 'Account 11')).getByRole('button', { name: 'Delete' }));
+        await waitFor(() => within(dialogOf(card)).getByRole('button', { name: 'Delete anyway…' }));
+        const reads = statusReads(desktop);
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(statusReads(desktop)).toBe(reads + 1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(within(dialogOf(card)).getByRole('button', { name: 'Delete anyway…' })).toBeTruthy();
+        desktop.status = { ...desktop.status, reply: { ...desktop.status.reply, user: 'cy@example.test' } };
+        fireEvent.click(within(card()).getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(within(card()).queryByRole('dialog')).toBeNull());
+        expect(actCalls(desktop)).toHaveLength(3);
     });
 
     it('offers Reconnect on a signed-out answer, and no Pause or Resume for that account while it stands', async () => {

@@ -458,6 +458,12 @@ interface ActDialog {
     again: Again | null;
     /** Whether it goes with the sign-in it was asked under, as an act on the account's rows does; Make default's does not. */
     signedIn: boolean;
+    /**
+     * The account it finished on (`standingOf`): once a read shows another, the panel closes, so nothing it says or offers
+     * stands under a change it was not said of. Null while it is asked, until the read its answer asked for is shown, and
+     * for a done's warning, which keeps its own rule.
+     */
+    standing: string | null;
 }
 
 const actDialog = signal<ActDialog | null>(null);
@@ -490,6 +496,23 @@ type AskedAt = { place: Place; account: string } | null;
  * place, so a done's warning whose dialog was closed first opens only on a card still drawn (`ask`).
  */
 const waitingAsks = signal<ReadonlyMap<number, AskedAt>>(new Map());
+
+/**
+ * What a finished act's panel stands on: the account the card at `place` draws, its sign-in, its login, its team and the
+ * change the desktop found of it; null where there is none, or its sign-in could not be read, which shows no change.
+ */
+function standingOf(place: Place, state: DesktopSetup | null): string | null {
+    const view = accountAt(place, state);
+    if (view === null || view.authUnread) return null;
+    return JSON.stringify([accountKey(view), view.signedIn, view.user, view.team?.id ?? null, view.change]);
+}
+
+/** The panel of the ask numbered `mine`, where it is still the one shown, takes the account as it now stands. */
+function standAt(mine: number, place: Place): void {
+    const shown = actDialog.peek();
+    if (mine === asked && shown !== null && !shown.asking && shown.warning === null)
+        actDialog.value = { ...shown, standing: standingOf(place, setup.peek()) };
+}
 
 /** Puts the ask numbered `each` in `waitingAsks` as asked at `at`, or takes it out where `at` is undefined. */
 function waitOn(each: number, at: AskedAt | undefined): void {
@@ -611,6 +634,7 @@ async function ask(
         sender,
         again: null,
         signedIn,
+        standing: null,
     };
     const drawn = accountAt(place);
     waitOn(mine, { place, account: drawn === null ? '' : accountKey(drawn) });
@@ -645,6 +669,7 @@ async function ask(
                 sender,
                 again: null,
                 signedIn,
+                standing: null,
             };
         };
         if (mine !== asked || actDialog.value === null) {
@@ -658,8 +683,14 @@ async function ask(
         if ('refused' in answer) {
             if (answer.offer === 'reconnect' && sender !== null && !signedOut.value.includes(sender.id))
                 signedOut.value = [...signedOut.value, sender.id];
-            actDialog.value = { ...actDialog.value, asking: false, refused: answer, again: again(answer) };
-            if (answer.reread) void reload();
+            actDialog.value = {
+                ...actDialog.value,
+                asking: false,
+                refused: answer,
+                again: again(answer),
+                standing: answer.reread ? null : standingOf(place, setup.peek()),
+            };
+            if (answer.reread) void reload().then(() => standAt(mine, place));
             return;
         }
         if ('daily' in answer) {
@@ -678,7 +709,7 @@ async function ask(
                 sayLate();
                 return;
             }
-        } else void reload();
+        } else void reload().then(() => standAt(mine, place));
         actDialog.value = {
             ...actDialog.value,
             asking: false,
@@ -686,6 +717,7 @@ async function ask(
             copied: 'copied' in answer ? answer : null,
             done: 'done' in answer,
             warning,
+            standing: 'done' in answer && warning === null ? standingOf(place, setup.peek()) : null,
         };
     } finally {
         waitOn(mine, undefined);
@@ -915,14 +947,20 @@ define('connect.closeLink', () => closeDialog());
 define('connect.checkNow', () => void reload());
 
 // What a card holds open goes with the sign-in it was asked under, and with the card: Make default's dialog stays while
-// the account is drawn, signed in or not.
+// the account is drawn, signed in or not. A finished act's panel goes once the account changes under it: its sign-in, its
+// login, its team or a change the desktop found; a done's warning keeps its own rule.
 effect(() => {
     const state = setup.value;
     if (state === null) return;
     const gone = (place: Place) => accountAt(place, state) === null;
     const signedOutAt = (place: Place) => !(accountAt(place, state)?.signedIn ?? false);
     const shown = actDialog.peek();
-    if (shown !== null && (gone(shown.place) || (shown.signedIn && signedOutAt(shown.place)))) closeDialog();
+    const movedUnder = (open: ActDialog): boolean => {
+        const now = open.standing === null ? null : standingOf(open.place, state);
+        return now !== null && now !== open.standing;
+    };
+    if (shown !== null && (gone(shown.place) || (shown.signedIn && signedOutAt(shown.place)) || movedUnder(shown)))
+        closeDialog();
     if (connecting.peek() !== null && signedOutAt(connecting.peek()!)) connecting.value = null;
     if (naming.peek() !== null && signedOutAt(naming.peek()!)) naming.value = null;
     if (limiting.peek() !== null && signedOutAt(limiting.peek()!.place)) limiting.value = null;
