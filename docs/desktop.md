@@ -686,7 +686,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   **Change team** among its acts: its dialog lists the login's teams by name, the organization after each as Reply names
   it there (`reply auth whoami --team-id <id>`, which pins nothing), or that it could not be read where Reply's answer
   there could not be, the current one marked, and says that campaigns sending through this Reply account will send in
-  the team you pick from now on; a pick pins that team on the profile (`reply team use`) with no question, and Jason
+  the team you pick from now on, except those whose route names a team of its own, which keep sending in that team; a
+  pick pins that team on the profile (`reply team use`) with no question, and Jason
   Desktop notes it as the Reply account's at once, so no change is said and the Team row names it. Where Reply then
   names another login in that team than the one noted, as after a sign-in in a terminal meanwhile, the team stays
   changed but nothing is noted: Jason Desktop says so, and the card says the change as a change. Where the note cannot
@@ -742,16 +743,22 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   in now could not be read, its status Could not be read, with **Sign out** and no **Keep it**, since nothing is bound to
   a login nobody named, and Jason Desktop refuses a Keep it there. For these three the card shows no team, and Reply is
   asked for none of its mailboxes and LinkedIn accounts, until you answer. The same login in another of its teams: the
-  card says the Reply account's team changed, and lists it
-  as it now is. Each offers **Keep it** and **Sign out**, but one whose new login could not be read, which offers Sign
+  card says the Reply account's team changed, that campaigns sending through it now send in the new team, except those
+  whose route names a team of its own, and lists it as it now is. Each offers **Keep it** and **Sign out**, but one
+  whose new login could not be read, which offers Sign
   out alone; Sign out keeps the note, so the card then says who it was. Until
   you answer, the card offers nothing to do in the Reply account, and Jason Desktop refuses a connect, an act on a
   mailbox or a LinkedIn account, a **Choose** and a **Change team** for it ("The sign-in of this Reply account changed:
   keep it or sign it
   out on its card first, so nothing was changed."). **Keep it** makes the Reply account as it now is the noted one,
-  where it is in another of its teams; otherwise its team is picked afresh: the pin its profile holds no longer stands,
-  even where the new sign-in acts in it, one team is bound by itself, and several are offered with **Choose**, which
-  writes over that pin; the Reply account is noted once it is bound. Until you answer, the card says it at every look.
+  where it is in another of its teams; otherwise its team is picked afresh: Jason Desktop no longer takes the pin its
+  profile holds for the Reply account's team, even where the new sign-in acts in it, one team is bound by itself, and
+  several are offered with **Choose**, which writes over that pin; the Reply account is noted once it is bound. Until
+  you answer, the card says it at every look. Keep it runs nothing in the Reply CLI, so until a team is chosen the pin
+  still stands there, and a route that names no team still sends in that team where the new sign-in acts in it: the card
+  says so ("Until you choose one, campaigns sending through this Reply account still send in Sales, the team it was
+  pinned to, except those whose route names a team of its own."), and so do the chat's accounts card and its first
+  paragraph.
   Where the teams could not be read, nothing is rebound: the card says so ("The teams of this sign-in could not be
   read."), its other reads standing. Nothing prevents such a change: the Reply CLI is yours.
   A signed-in card lists its Reply account's mailboxes and LinkedIn accounts, each channel read on its own, so a Reply
@@ -824,9 +831,9 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   default and its team is not the one that Reply account is bound to, nothing says that Jason uses that sign-in. Both
   keep working as they are, and every route Jason Desktop writes names its profile and no team.
   Wherever the Reply accounts were read, the Reply section offers **Add Reply account**: a name, and the profile made in
-  the Reply CLI under exactly that name (`reply profile add <name>`), with nothing of a Reply account's own, which the
-  CLI would pin on it; its card appears at once, not signed in. A name that is empty, longer than the 64 characters a
-  route's binding holds, begins with a hyphen, holds a control character or a line break, is `default`, or is one the
+  the Reply CLI under exactly that name (`reply profile add -- <name>`), with nothing of a Reply account's own, which
+  the CLI would pin on it; its card appears at once, not signed in. A name that is empty, longer than the 64 characters
+  a route's binding holds, begins with a hyphen, holds a control character or a line break, is `default`, or is one the
   Reply CLI holds, asked again just before, is refused under the field, and nothing is made: the Reply CLI would replace
   that profile's settings without a word. A signed-in card offers **Sign out**, in its notice while a change waits, and
   a card whose profile the Reply CLI holds offers **Remove**, but not on `default`, nor on the Reply CLI's current
@@ -835,7 +842,7 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   first in a box of Jason Desktop's own that names the Reply account and says that it is done in the Reply CLI itself,
   so `reply` in a terminal loses the sign-in, or the profile and its sign-in, too, and, where a route names the Reply
   account, that campaigns sending through it stop; a removed Reply account a route names keeps its card, not signed in.
-  They run `reply --profile <name> auth logout` and `reply profile delete <name> --yes`, and change no route. From
+  They run `reply --profile <name> auth logout` and `reply profile delete --yes -- <name>`, and change no route. From
   reply-cli 0.24.0 a sign-out first asks Reply's sign-in server to end a browser's sign-in, then removes it from this
   computer. Where that server does not confirm it, unreachable or answering otherwise, the Reply CLI removes the
   sign-in from this computer all the same, and the card says Done with one more sentence: "Signed out on this
@@ -993,7 +1000,8 @@ Claude Code.
   and what is not known: the turn runs in Codex's read-only sandbox; the `jason` it runs carries `JASON_CONFINED` and
   refuses your own acts and the installation's; whether a `jason` verb outside those reaches the runtime depends on that
   sandbox's network, which has not been seen on macOS and Linux; and on Windows the sandbox hides the run file. On Claude
-  Code outside Full access the chat runs no `reply` command without your own click on its card (below), but on Codex
+  Code outside Full access the chat refuses a `reply` command it recognizes, with no card to allow it, and asks on a
+  card for any other spelling of one (an escape, a variable, the package's script by its path: below), but on Codex
   nothing of the desktop refuses one: a `reply` command that only reads this computer, such as `reply auth status`, runs
   there with no card, as any command does, and answers as a terminal's `reply` would; only the chat's instructions keep
   the AI from it, by telling it to take what it says of a Reply account from Jason. Such a turn leaves your Codex

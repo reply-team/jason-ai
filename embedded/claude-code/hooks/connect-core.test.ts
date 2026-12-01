@@ -10,7 +10,7 @@ import { npmScript, openerArgv } from './connect-launch'
 // The core alone: no engine, every program a function the test holds.
 
 const facts = (over: Partial<Facts> = {}): Facts => ({
-  program: 'current', refused: null, version: '0.25.0', account: 'default', notRead: [], unheld: false, signedIn: true, user: 'robin@example.test',
+  program: 'current', refused: null, version: '0.25.0', account: 'default', notRead: [], unheld: false, nameRefused: false, signedIn: true, user: 'robin@example.test',
   absent: [], unread: [], pending: [], pendingUnread: [], pendingMore: 0, ...over,
 })
 
