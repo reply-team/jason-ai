@@ -782,8 +782,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `actor` and an optional `reason`. It hands the plugin exactly the previewed title and description, with the mark as
   the key the provider makes one request by, and answers `{"mark", "outcome", "request", "account", "hand_over"}`:
   `sent`, with the request the provider made, which its email to the person names, and one `feedback_sent` line that
-  holds the words' sizes and digests and never the words; or `handed_over`, where there is no account or the provider
-  refused the person. A send runs to its end when its caller gives up, and a repeat of a mark that made a request is
+  holds the words' sizes and digests and never the words; or `handed_over`, where there is no account, or the provider
+  refused the person or failed without making a request. A send runs to its end when its caller gives up, and a repeat of a mark that made a request is
   answered with it again and makes no second one. A mark no preview of this runtime made, or one past its day, is
   `feedback_preview_unknown`; an item that holds what masking takes out once the contacts changed is `feedback_unmasked`;
   one whose request may have been made is `feedback_outcome_unknown`, and is never sent again; a provider's limit or
