@@ -66,8 +66,6 @@ it is found. Everything about installing: [docs/INSTALL.md](docs/INSTALL.md).
 
 [![An animation of Jason at work, from a goal to replies: research, personalized outreach by email and LinkedIn, handled replies, memory in plain files, your rules and your approval](docs/assets/demo-value.gif)](https://youtu.be/TySK_Iez8Ds)
 
-[![Watch the Jason AI GTM Harness walkthrough on YouTube](https://img.youtube.com/vi/TySK_Iez8Ds/hqdefault.jpg)](https://youtu.be/TySK_Iez8Ds)
-
 **[Watch the walkthrough](https://youtu.be/TySK_Iez8Ds)**
 
 </div>
