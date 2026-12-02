@@ -79,6 +79,39 @@ public sealed class FeedbackServiceTests
     }
 
     /// <summary>
+    /// Catches a host that carries a sentence into the line of facts, which no check reads; an item far above what may go
+    /// masked in full before it is refused; and a title counted otherwise than the provider counts it, in UTF-16 units, where
+    /// an emoji is two.
+    /// </summary>
+    [Fact]
+    public async Task A_preview_holds_the_item_to_what_may_go_counted_as_the_provider_counts_it()
+    {
+        await using var api = await StartAsync();
+        const string Face = "\U0001F600";
+
+        var host = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = "claude code" }, HttpStatusCode.BadRequest, Ct);
+        var title = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = new string('a', (4 * FeedbackContract.TitleMaxLength) + 1), text = "It waits." }, HttpStatusCode.BadRequest, Ct);
+        var text = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = new string('a', 4 * FeedbackContract.DescriptionMaxLength), words = "It waits." }, HttpStatusCode.BadRequest, Ct);
+        var atLimit = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "idea", title = string.Concat(Enumerable.Repeat(Face, 127)) + "!", text = "More faces." }, Ct);
+        var overLimit = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "idea", title = string.Concat(Enumerable.Repeat(Face, 128)), text = "More faces." }, HttpStatusCode.BadRequest, Ct);
+
+        Assert.Equal(("host", "pattern"), Refused(host));
+        Assert.Equal(("title", "max_length"), Refused(title));
+        Assert.Contains("as written", Assert.Single(title.Details!).Message, StringComparison.Ordinal);
+        Assert.Equal(("text", "max_length"), Refused(text));
+        Assert.Contains("as written", Assert.Single(text.Details!).Message, StringComparison.Ordinal);
+        Assert.Equal(FeedbackContract.TitleMaxLength, atLimit.Title.Length);
+        Assert.Equal(("title", "max_length"), Refused(overLimit));
+        Assert.Contains("once masked", Assert.Single(overLimit.Details!).Message, StringComparison.Ordinal);
+
+        static (string Field, string Code) Refused(ErrorBody error)
+        {
+            var detail = Assert.Single(error.Details!);
+            return (detail.Field, detail.Code);
+        }
+    }
+
+    /// <summary>
     /// Catches a preview that refuses when no account sends feedback, or that hands an item over without its masked text,
     /// its public place or the word that the place is public.
     /// </summary>

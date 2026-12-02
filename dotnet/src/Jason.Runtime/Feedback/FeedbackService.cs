@@ -45,6 +45,16 @@ public sealed class FeedbackService(
 
     public const int MaxReasonLength = 2000;
 
+    /// <summary>
+    /// The longest title, and the longest text and words together, read as written: far above what may go once masked,
+    /// which a mark longer than the name it replaces can make of an item near its limit, so masking never reads a body it
+    /// would refuse whatever it wrote.
+    /// </summary>
+    public const int MaxWrittenTitleLength = 4 * FeedbackContract.TitleMaxLength;
+
+    /// <inheritdoc cref="MaxWrittenTitleLength"/>
+    public const int MaxWrittenTextLength = 4 * FeedbackContract.DescriptionMaxLength;
+
     public async Task<FeedbackPreviewDto> PreviewAsync(FeedbackPreviewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -80,6 +90,16 @@ public sealed class FeedbackService(
         if (host is not null && !IsHostName(host))
         {
             errors.Add("host", "pattern", string.Create(CultureInfo.InvariantCulture, $"host is a host's name, such as claude_code: letters, digits, dots, dashes and underscores, no spaces, at most {MaxHostLength}."));
+        }
+
+        if (title is { Length: > MaxWrittenTitleLength })
+        {
+            errors.Add("title", "max_length", string.Create(CultureInfo.InvariantCulture, $"title is at most {FeedbackContract.TitleMaxLength} characters once masked, so one of more than {MaxWrittenTitleLength} as written is refused unread."));
+        }
+
+        if (!string.IsNullOrEmpty(text) && text.Length + (words?.Length ?? 0) > MaxWrittenTextLength)
+        {
+            errors.Add("text", "max_length", string.Create(CultureInfo.InvariantCulture, $"the text and the person's words are at most {FeedbackContract.DescriptionMaxLength} characters together once masked, so more than {MaxWrittenTextLength} as written are refused unread."));
         }
 
         if (request.Binding is not null && string.IsNullOrWhiteSpace(request.Plugin))
