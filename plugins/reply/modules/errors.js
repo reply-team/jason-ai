@@ -13,8 +13,9 @@
 // names it, and every mapped code to a row that exists. There is no second copy of it anywhere. Keep editing them as
 // JSON.
 
-// Every command this package runs, and whether it is a read or a write. Every one is a work command: the package makes
-// no raw call, so nothing here starts `api`, and a test holds the table to that.
+// Every command this package runs, and whether it is a read or a write. Every one is a work command but `api`, the CLI's
+// raw call, which the package makes for one request alone, `feedback.send`, since no work command sends it; a test holds
+// the table to that.
 export const COMMANDS = {
   "sequence get": {
     "kind": "read",
@@ -183,6 +184,10 @@ export const COMMANDS = {
   "live-data filter-values": {
     "kind": "read",
     "note": "The values Reply suggests for one of its five typeaheads, those that contain the text given: what audience.filter_values answers from."
+  },
+  "api": {
+    "kind": "write",
+    "note": "The CLI's raw call, made to Reply's route for a person's feedback on Jason alone, with the item on stdin: Reply makes one request of it under the account's own user and answers it by email. What feedback.send answers from. No work command sends it, and a lost answer may have made the request, so it is never made again."
   }
 };
 
@@ -218,6 +223,11 @@ export const COMMANDS = {
 // limit under `details.limit`, and a mailbox that cannot send direct emails at all, which it prints as
 // `email.sending_disabled`, the one of them also keyed by the CLI's own code. An answer at 500 or above is the lost answer
 // whatever code it carries, read by `cli.js` before any row is. These codes are named nowhere else.
+//
+// `status:<n>` is an answer of Reply's that the raw call printed at status n, read for `feedback.send` alone, after Reply's
+// own code: `reply api` passes every answer through as Reply's status and body, `{code, data}`, so no code of the CLI's
+// names it. An answer at 500 or above that neither key names is the lost answer on a write, and one below it a refusal
+// this version has no word for (`answerRowOf`).
 //
 // `inbox.category_not_found` under `conversation.classify` is kept as a defence and is not reached against a live
 // account: Reply answers a filing under a category it does not hold, on a thread it does, as a missing thread. The
@@ -468,6 +478,22 @@ export const CODES = {
     "audience.filter_values": {
       "access.feature_unavailable": "feature_unavailable",
       "live_data.service_failed": "values_not_answered"
+    },
+    "feedback.send": {
+      "network": "reply_not_reached",
+      "reply_code:SUBSCRIPTION_INACTIVE": "person_refused",
+      "reply_code:ACCOUNT_INACTIVE": "person_refused",
+      "reply_code:TEAM_REQUIRED": "unauthorized",
+      "reply_code:TEAM_NOT_ACCESSIBLE": "unauthorized",
+      "reply_code:jasonFeedback.accountUnresolved": "requester_unresolved",
+      "reply_code:jasonFeedback.dailyLimitReached": "limit_reached",
+      "reply_code:jasonFeedback.throttled": "throttled",
+      "reply_code:jasonFeedback.unavailable": "not_confirmed",
+      "reply_code:jasonFeedback.unknown": "request_not_made",
+      "status:400": "item_refused",
+      "status:401": "unauthorized",
+      "status:404": "route_not_served",
+      "status:429": "throttled"
     }
   }
 };
@@ -2087,6 +2113,106 @@ export const ROWS = {
         "class": "permanent",
         "note": "Reply's answer was larger than this installation lets a plugin read from a program, `Plugins:Exec:OutputBytes`, so it was cut off and nothing was read from it. Asking again would cut it at the same place: raise the setting."
       }
+    },
+    "feedback.send": {
+      "program_never_started": {
+        "when": "The CLI could not be started at all: exit code -1, and nothing was sent.",
+        "code": "feedback_unavailable",
+        "class": "transient",
+        "note": "The Reply CLI could not be started, so the item did not go. Install it, make sure the runtime's grant names it, and reload the plugins; the same item may then be sent again."
+      },
+      "call_refused_before_it_was_sent": {
+        "when": "The CLI exited 2 with a usage error, decided before any request was made: it refused the raw call as this package builds it, or the profile the route names.",
+        "code": "feedback_failed",
+        "class": "permanent",
+        "note": "The Reply CLI refused the call before making it, so no request was made, and a repeat would build the same call. The item goes to the person to post themselves. Check the profile the route names; anything else is a defect of this package to report."
+      },
+      "answer_lost_on_a_write": {
+        "when": "The raw call exited 3 (the CLI's `outcome.unknown`: the request may have reached Reply and no answer came back), timed out, exited without an answer or an error the CLI explained, printed something that is not Reply's status and body, had its answer cut off at `Plugins:Exec:OutputBytes`, or printed an answer of Reply's at 500 or above that no row below names.",
+        "code": "feedback_outcome_unknown",
+        "class": "ambiguous",
+        "note": "The request may have been made at Reply, and no answer says whether it was, so the item is not sent again. If it was made, the answer comes by Reply's email."
+      },
+      "reply_not_reached": {
+        "when": "The CLI could not reach Reply and sent nothing (`network`), or answered `reply.unavailable`.",
+        "code": "feedback_unavailable",
+        "class": "transient",
+        "note": "Reply could not be reached, so no request went out. The same item may be sent again later."
+      },
+      "unauthorized": {
+        "when": "The CLI refused for want of a working credential (`auth.*`, exit 2), answered `access.denied` or `access.feature_unavailable`, or Reply answered 401, or 403 with `TEAM_REQUIRED` or `TEAM_NOT_ACCESSIBLE`: it could not tell which of the user's teams the call acts in.",
+        "code": "feedback_unauthorized",
+        "class": "permanent",
+        "note": "The profile this route names is not signed in, Reply refused its credential, or Reply could not tell which team it acts in, and no request was made. Sign in with `reply auth login` for that profile — in Windows PowerShell, `reply.cmd auth login`, because its default execution policy refuses npm's `reply.ps1`; PowerShell 7 and Command Prompt take `reply auth login` as written — or name the team in the route's binding (`team_id`), and send the item again."
+      },
+      "rate_limited": {
+        "when": "The CLI answered `rate_limited`: Reply asked to wait longer than the CLI waits on its own. The raw call prints Reply's own answer at 429 instead, which the two rows below read.",
+        "code": "feedback_busy",
+        "class": "transient",
+        "note": "Reply asked for the item to be sent later, and no request was made. The same item may be sent again later."
+      },
+      "refusal_this_version_has_no_word_for": {
+        "when": "Reply answered at a status of 300 to 499 with no code or status a row below names, or the CLI answered `reply.refused`, `reply.invalid_request` or a code this version does not know.",
+        "code": "feedback_failed",
+        "class": "permanent",
+        "quotes": "reason",
+        "note": "No request was made, by what Reply said, and this version of the package has no word for it. The item goes to the person to post themselves; an ending that recurs belongs in this package's table."
+      },
+      "item_refused": {
+        "when": "Reply answered 400: a field of the item broke one of its rules. The fields Reply named are said by name, never by value.",
+        "code": "feedback_invalid",
+        "class": "validation",
+        "quotes": "reason",
+        "note": "No request was made. Correct the item, preview it again and send the new mark."
+      },
+      "person_refused": {
+        "when": "Reply answered 403 with `SUBSCRIPTION_INACTIVE` or `ACCOUNT_INACTIVE`: the account may not use Reply's API for now.",
+        "code": "feedback_refused",
+        "class": "permanent",
+        "note": "Reply takes no request from this account for now, since its subscription or the account itself is not active, and made none. The item goes to the person to post themselves."
+      },
+      "requester_unresolved": {
+        "when": "Reply answered 409 with `jasonFeedback.accountUnresolved`: the place Reply makes requests in took no requester for the account's user.",
+        "code": "feedback_requester_unresolved",
+        "class": "permanent",
+        "note": "Reply could not take this account's user as the one who asks, and made no request. The item goes to the person to post themselves."
+      },
+      "limit_reached": {
+        "when": "Reply answered 429 with `jasonFeedback.dailyLimitReached`: the account's user has sent as many items as Reply takes in a day, and Reply says in how many seconds the next may go (`retryAfterSeconds`), which travels as `retry_after_seconds`.",
+        "code": "feedback_limit_reached",
+        "class": "permanent",
+        "note": "This account has sent as many items as Reply takes in a day, and no request was made. The next may go once Reply's wait is over."
+      },
+      "throttled": {
+        "when": "Reply answered 429 with `jasonFeedback.throttled`, the place it makes requests in throttling it, with the seconds to wait (`retryAfterSeconds`), which travel as `retry_after_seconds`; or 429 with no code, Reply's own limit on requests a minute, which names no wait the CLI prints.",
+        "code": "feedback_busy",
+        "class": "transient",
+        "note": "Reply is busy for now and made no request. Send the same item again later."
+      },
+      "not_confirmed": {
+        "when": "Reply answered 503 with `jasonFeedback.unavailable`: the place it makes requests in did not confirm the request, which may or may not exist.",
+        "code": "feedback_outcome_unknown",
+        "class": "ambiguous",
+        "note": "Reply could not confirm the request, which may or may not have been made, so the item is not sent again. If it was made, the answer comes by Reply's email."
+      },
+      "request_not_made": {
+        "when": "Reply answered 500 with `jasonFeedback.unknown`: the place it makes requests in refused what was sent, or is not set up.",
+        "code": "feedback_failed",
+        "class": "permanent",
+        "note": "Reply took the item and could not make the request, and made none. The same item may be sent again later, or go to the person to post themselves."
+      },
+      "route_not_served": {
+        "when": "Reply answered 404 with no code a row names: the Reply the account signs in to has no route for feedback.",
+        "code": "feedback_failed",
+        "class": "permanent",
+        "note": "The Reply this account signs in to takes no feedback at its address, so no request was made. The item goes to the person to post themselves."
+      },
+      "answer_not_read": {
+        "when": "Reply answered at a status of 200 to 299, which says it made the request, with a body this version does not read as one: no identifier of at most 128 characters, or no moment it was made.",
+        "code": "feedback_outcome_unknown",
+        "class": "ambiguous",
+        "note": "Reply answered that it made the request, in a shape this version of the package does not read, so the item is not sent again. The answer comes by Reply's email."
+      }
     }
   }
 };
@@ -2216,6 +2342,22 @@ export function rowOf(operation, error, variant, repeat) {
   return "refusal_this_version_has_no_word_for";
 }
 
+// The row of an answer of Reply's that the CLI's raw call printed at a status of 300 or above, for this operation: by
+// Reply's own code first, then by the status, and otherwise, at 500 or above, the lost answer on a write, since Reply may
+// have acted before it failed, and below it a refusal this version has no word for.
+export function answerRowOf(operation, status, replyCode) {
+  const own = has(CODES.per_operation, operation) ? CODES.per_operation[operation] : {};
+  if (typeof replyCode === "string" && has(own, "reply_code:" + replyCode)) {
+    return own["reply_code:" + replyCode];
+  }
+
+  if (has(own, "status:" + status)) {
+    return own["status:" + status];
+  }
+
+  return status >= 500 ? lostAnswerRow("api") : "refusal_this_version_has_no_word_for";
+}
+
 // The row of an exit 2 the CLI explained with no code at all, for this operation.
 export function unexplainedRefusalRow(operation) {
   const own = has(CODES.per_operation, operation) ? CODES.per_operation[operation] : {};
@@ -2305,6 +2447,8 @@ export function fail(operation, observed, learned) {
     // What this package itself could not do, for the endings that are its own refusal.
     reason: observed.reason,
     retry_after: observed.retry_after,
+    // The seconds the provider said to wait before the next try, where a contract publishes the word for it.
+    retry_after_seconds: observed.retry_after_seconds,
     // Which of a sender's allowances is spent, where the provider said: daily or weekly.
     limit: observed.limit,
     // Where in the provider's own object this package could not read what it holds (provider.js), and what it reads there.

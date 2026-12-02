@@ -24,6 +24,7 @@ import { socialInvitationSend } from "./modules/invite.js";
 import { messageSend } from "./modules/message.js";
 import { messageCancel, messageStatus } from "./modules/directsend.js";
 import { eventsRead } from "./modules/events.js";
+import { feedbackSend } from "./modules/feedback.js";
 import {
   audienceAvailability,
   audienceFilterValues,
@@ -129,6 +130,11 @@ export function invoke(operation, input, context) {
     // declares.
     case "events.read":
       return eventsRead(input, context);
+
+    // Not an operation either: a person's feedback on Jason, which the runtime sends under the feedback contract the
+    // manifest declares.
+    case "feedback.send":
+      return feedbackSend(input, context);
 
     default:
       // A work item can only name an operation the manifest lists, so this is a call that should not exist. It
