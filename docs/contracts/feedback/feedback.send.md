@@ -33,8 +33,9 @@ preview is sent at most once. The plugin sends exactly what it is given.
 ```
 
 - `kind` is `problem`, `idea` or `question`.
-- `title` is one line of at most 255 characters, and `description` at most 8000: the text, the person's own words and
-  the facts line, already masked and composed. Send them as they are.
+- `title` is one line of at most 255 characters, and `description` at most 8000, counted in UTF-16 units as .NET
+  counts them, so an emoji is two: the text, the person's own words and the facts line, already masked and composed.
+  Send them as they are.
 - `idempotency_key` is the preview's mark, the same however many times that preview is sent. Hand it to the provider
   where it takes a key; where it takes none, send the item anyway: the runtime keeps one request for one mark itself, and
   answers a repeat from what the first send returned.
@@ -46,7 +47,9 @@ preview is sent at most once. The plugin sends exactly what it is given.
 ```
 
 `id` is the provider's own identifier of the request, the one its email to the person names; `status` is where it
-stands, in the words of this contract; `created_at` is when the provider made it.
+stands, in the words of this contract; `created_at` is when the provider made it. Return the id and the moment as the
+provider gives them, the moment with any number of digits of a second, or none: the runtime reads neither beyond this
+schema.
 
 ## When it fails
 
@@ -58,6 +61,8 @@ Make no second request yourself. A failure says whether a request was made:
   `feedback_requester_unresolved` and `feedback_failed` make the runtime hand the item to the person, with the public
   place to post it themselves. `feedback_limit_reached` and `feedback_busy` carry `details.retry_after_seconds`, a
   whole number, where the provider says when the next may go.
+
+In this family's fixtures, `retriable` says whether the same mark may be sent again.
 
 ## The fields
 
