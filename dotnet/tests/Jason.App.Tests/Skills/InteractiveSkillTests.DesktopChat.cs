@@ -40,6 +40,7 @@ public partial class InteractiveSkillTests
     [InlineData("managed-campaign-work")]
     [InlineData("quick-start")]
     [InlineData("planner-in-session")]
+    [InlineData("feedback-on-jason")]
     public void The_chat_s_differences_stand_in_one_marked_passage_before_the_rest(string name)
     {
         const string Begin = "<!-- desktop-chat:begin -->";

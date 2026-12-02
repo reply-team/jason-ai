@@ -835,16 +835,18 @@ public static class DoctorCommand
             instead, then "Would write ..." or "Written to ..." and, after a plain run, "{ProblemFormLabel}" and the form's address. --human and the warning on stderr are written as text as it
             is, so a console that is not UTF-8 may show some characters differently; the JSON is the exact form.
 
-            Where a problem goes: after a plain run writes the file, it prints in its result, as problem_report_url, and on
-            stderr the public repository's problem form, {ProblemReport.UrlShape},
-            with the version and the platform it knows filled in, to open with the file attached. Opening the issue is the
-            person's act: nothing is sent. Then:
+            Where a problem goes: after a plain run writes the file, it says first on stderr:
+              {ProblemReport.FeedbackFirst}
+            then prints in its result, as problem_report_url, and on stderr the public repository's problem form,
+            {ProblemReport.UrlShape},
+            with the version and the platform it knows filled in, to open with the file attached. Sending feedback and
+            opening the issue are the person's acts: nothing is sent. Then:
               {ProblemReport.MadeToBeShared}
             With --include-journal, problem_report_url is null and --human prints no form, since that file goes to the
             support address only; the warnings — on stderr, in the printed result and in the bundle — say after the
             journal's:
               {ProblemReport.JournalToSupport}
-            and stderr then names the form for a file made without the option.
+            and stderr then names feedback, and the form for a file made without the option.
 
             Exit codes: 0 when the bundle was listed or written, whether or not the runtime answered. 1 when it refused
             here, and nothing was written, not even a directory: {CliErrors.DoctorOutputExists}, a path that is already there,

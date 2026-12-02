@@ -754,4 +754,5 @@ out to remove is still there, or it stopped part-way — and every step that did
 
 Campaign work, the roles that perform background AI work, reading the code a failed work item carries, and
 anything only a person may decide. Those are `managed-campaign-work`, the role skills, `troubleshooting-jason`
-and `approvals-and-questions`.
+and `approvals-and-questions`. What a person thinks of Jason itself, sent to the team that makes it, is
+`feedback-on-jason`'s.

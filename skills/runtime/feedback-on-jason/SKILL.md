@@ -1,0 +1,164 @@
+---
+name: feedback-on-jason
+description: Use when a person wants the team that makes Jason to hear about Jason itself - something in Jason that went wrong, something they wish it did, or a question about how it works - in any words, such as send this to the team, tell Jason's makers, or report this bug to them; when a matter in which Jason confused the person or let them down has just been settled; and when the person says to stop offering them feedback, or that it may be offered again. Not for feedback on a message, a draft or a role's work, which is campaign work.
+metadata:
+  status: draft
+---
+
+# Feedback on Jason
+
+A person tells the team that makes Jason what they think of it: one item, written with them, shown to them masked, and
+sent only on their word, under their own account. **Status: draft.** Its commands parse against this build.
+
+<!-- desktop-chat:begin -->
+## In the chat of Jason Desktop
+
+Everything in this skill that is different in the chat of Jason Desktop is here, and in that chat it wins over the
+sections below.
+
+- In the chat of Jason Desktop the preview runs as it does anywhere, and the send is the person's word: run
+  `jason feedback send` only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's
+  first paragraph names them and `--reason '...'` in your own words, at the end of the command. Where the chat's mode
+  only reads and proposes, you do not run the send: show the preview all the same, say that this mode does not send
+  it, and that in a mode that asks first it goes on their word.
+- In the chat of Jason Desktop the level is set on the person's word as below, with `--actor human:<account>` as Jason's
+  first paragraph names them, at the end of the command. Where the chat's mode only reads and proposes, you set
+  nothing: say that this mode does not.
+<!-- desktop-chat:end -->
+
+## Two ways in, and the level
+
+An item starts in one of two ways, and both go through the same preview:
+
+- **The person asks**: "send this to the team", "tell them it's broken", "I have an idea for Jason". That is their
+  word to compose. Go to "Composing the item".
+- **You offer, and they say yes.** You offer only as "The offer" says, and only where the level lets you.
+
+The level is a named preference of the installation, so it holds in every later session and in every agent host on
+this machine. Read it before you offer:
+
+```
+jason preference list
+```
+
+| `feedback.level` | You |
+|---|---|
+| `suggest`, or no value | may offer, as "The offer" says |
+| `off` | never offer; a person who asks is still answered in full |
+
+When the person says to stop offering ("stop suggesting feedback", "don't ask me about that again"), set `off` at
+once; when they say you may offer again, set `suggest`. Ask no confirming question, and say in one line what you set.
+Name the person as the actor:
+
+```
+jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
+{"level":"off"}
+EOF
+jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
+{"level":"suggest"}
+EOF
+```
+
+## The offer
+
+Offer after any confusion the person had about Jason, not only after a defect: a command that failed or answered
+something they did not expect, a state or a word of Jason's they could not read, a page or a skill that sent them the
+wrong way, a thing they expected Jason to do that it does not. Confusion about their own business, their prospects or
+a campaign's content is not about Jason.
+
+1. **Finish their task first.** The offer never comes before the answer, the repair or the work they asked for.
+2. **Then one closing line**, the last line of the message that settles it, said as a fact they may take up or leave,
+   never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about
+   this, say so and I'll write it up for you to read first."
+3. **Once per matter.** A matter they ignored the offer on is closed: do not offer for it again, in this message or a
+   later one, however the conversation goes on. A new matter may get its own line.
+4. **Nothing before their yes.** Until they say yes, write no item and run no `jason feedback` command.
+
+## Composing the item
+
+One item, as a JSON object:
+
+| Field | What it holds |
+|---|---|
+| `kind` | `problem` (something went wrong or did not do what they expected), `idea` (something they wish it did), or `question` (something they want to know about Jason that nothing answered) |
+| `title` | one line saying what the item is about |
+| `text` | what happened or what they want, what they expected, and what was tried, in your words, with Jason's own ids, error codes, commands and versions exactly as printed |
+| `words` | the person's own words about the matter, quoted exactly as they said them |
+| `host` | the agent host you are: `claude_code`, `codex`, `gemini_cli`, `copilot_cli`, `cursor_cli` or `antigravity_cli` |
+
+There is no priority and no severity: the team reads each item for what it says. Never reword `words`, not to fix
+spelling, grammar or tone; quote the sentences that are about the matter, and leave out a sentence rather than change
+it.
+
+**Your own care comes first; the runtime's masking comes after it.** Before the item leaves your hands:
+
+- **Leave out or generalise what is sensitive and has no shape of its own**: what a message or a reply said, the
+  details of a deal, a price or a customer, people who are not contacts in Jason, and anything that looks like a
+  password, a key or a token. "A reply about pricing" carries the point; the reply does not.
+- **Write contacts as they are**: Jason knows its contacts and replaces each one's name, company and ways to be reached
+  itself, the same mark throughout the item. Rewriting them yourself only hides from the masking what it would have
+  found.
+- **Keep everything of Jason's**: ids such as `wi_…` or `cmp_…`, error codes, the commands that were typed, versions.
+  They are what lets the team find the problem, and the masking keeps them.
+
+## Preview, then send
+
+Whatever the person wrote or said goes to the preview on standard input, never on the command line, where other
+programs on the machine can read it:
+
+```
+jason feedback preview --file - <<'EOF'
+{"kind":"problem","title":"campaign list waits and never answers after the update","text":"After updating to 0.53.0, jason campaign list waits and never answers, while other commands answer at once. Expected the list of campaigns.","words":"it just sits there, nothing happens","host":"claude_code"}
+EOF
+```
+
+In PowerShell, which has no here-document, pipe a here-string in, and set the encoding first, or every character
+outside ASCII reaches Jason as `?`:
+
+```
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+{"kind":"question","title":"what a pending work item waits for","text":"jason workitem get wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD says the item is pending and nothing else. Wanted to know what it waits for.","words":"why is it just sitting there?","host":"codex"}
+'@ | jason feedback preview --file -
+```
+
+The preview sends nothing and records nothing. Show the person, from its answer:
+
+1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
+2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
+3. where it goes: to the team that makes Jason, as a request their provider makes, answered by email;
+4. under which account, from `account`; where `accounts` lists more than one, name the others too.
+
+Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read:
+
+```
+jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:ada
+```
+
+- **A no** sends nothing, and you do nothing more with the item.
+- **A change** ("leave out the second paragraph", "call it a question") is a new preview: preview again with the
+  change, show it again, and send that one's mark on their word.
+- **Another account**: a person with two accounts may name the other. Preview again with its `plugin` and `binding`
+  exactly as `accounts` lists them, show it again, and send that one's mark.
+
+## When Jason cannot send it
+
+The preview's `account` is null and its `hand_over` is set where no account here sends feedback, and a send answers
+`handed_over` where the provider refused the person or failed without making a request. Either way:
+
+- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`;
+- **say that the place is public**: anyone can read what is posted there, so they read it once more before posting;
+- pass on its `notes` as they are.
+
+Posting it is theirs. You post nothing yourself: no browser, no issue, no message of your own.
+
+## What a send answers
+
+| The answer | What you say and do |
+|---|---|
+| `outcome` `sent` | It went. Name the request's `id`. The answer comes to them by the provider's email, at the account's address; nothing inside Jason shows the item again. |
+| `outcome` `handed_over` | "When Jason cannot send it", above. |
+| `feedback_outcome_unknown` | It may have arrived; if it did, the provider's email will say so. **Never send it again**, not by this mark and not by a new preview of the same item. |
+| `feedback_limit_reached`, `feedback_busy` | Nothing was made. Say when it can go, from `details.retry_after_seconds` where the answer gives it; send the same mark again only on their word then. |
+| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word. |
+| any other code | Nothing was made. Say what the answer says; `jason feedback send --help` lists each code. |

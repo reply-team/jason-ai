@@ -144,7 +144,7 @@ survives the chat session. Jason is that missing layer — three parts working a
    boundary; the **Jason CLI** (built for both humans and AI agents) is its client.
 2. **Skills** — the semantic layer: vendor-neutral SDR expertise, role reasoning, and
    guardrails that teach *your* AI agents how to plan and run outbound work through Jason.
-   Runtime skills ship with the runtime under [`skills/runtime`](../skills/runtime): five for a
+   Runtime skills ship with the runtime under [`skills/runtime`](../skills/runtime): ten for a
    person's own session, one per moment they ask for something, and one for each of the nine
    roles this runtime seeds, every one of them held to the same launch contract.
    [`skills/business`](../skills/business) holds the SDR profession's own knowledge — nine skills and a
@@ -393,7 +393,8 @@ alias, `<plugin-1>`, `<role-1>` or `<skill-pack-1>`, one per name, never by its 
 The file is written under the data directory, in `logs/doctor`, and the verb prints its path and the SHA-256
 of its bytes. **It is yours to share, and nothing sends it anywhere**: it never reaches the network, and the
 only requests it makes are to this installation's own runtime, on this machine. After a plain run it prints where a
-problem goes — the issue form's address, filled in — and opening that issue is yours to do; a file made with
+problem goes — first to the team that makes Jason as feedback, which your agent sends on your word, then the issue
+form's address, filled in — and opening that issue is yours to do; a file made with
 `--include-journal` goes to the support address under [Getting help](#getting-help), never to an issue. Bundles are not rolled — they
 stay until you delete them or `jason uninstall --purge-data` removes what Jason keeps in the data directory.
 Like `status`, both verbs exit 0 or 1 and never 3: `logs` never asks the runtime, and a runtime that does not
@@ -729,13 +730,17 @@ jason report list --campaign <campaign-id> --human
 
 Jason is in alpha. Where to write ([CONTRIBUTING.md](../CONTRIBUTING.md) says the same):
 
-- **A problem** — something that does not work: an
+- **A problem, a question or an idea about Jason**, first: ask your agent to send it to the team that makes Jason as
+  feedback. It writes one item with you, shows it to you masked, and sends it only on your word, under your own
+  account; the answer comes by email. Where it cannot send it, it gives you the item to post in one of the public
+  places below.
+- **A problem**, in public — something that does not work: an
   [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file `jason doctor` wrote
   attached. That file is made to be shared, and `jason doctor` prints the form's address with the version and the
   platform filled in. Read the file first; [When something is wrong](#when-something-is-wrong) says what it holds.
 - **Help with your own data**, or a file made with `jason doctor --include-journal`: **support@reply.io**, never an
   issue — such a file carries what the journal entries say, and an issue is public.
-- **A question or an idea**: a [discussion](https://github.com/reply-team/jason-ai/discussions).
+- **A question or an idea**, in public: a [discussion](https://github.com/reply-team/jason-ai/discussions).
 - **A vulnerability**: the way [SECURITY.md](../SECURITY.md) says, never anywhere public.
 
 ## License
