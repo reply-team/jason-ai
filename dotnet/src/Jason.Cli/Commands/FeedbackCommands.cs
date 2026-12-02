@@ -36,7 +36,8 @@ public static class FeedbackCommands
             + "masked, the account it would go under and the others it could, and a mark that jason feedback send takes within a "
             + "day. Show the person the title and the description whole, and send only on their word. With no account that "
             + "sends feedback, account is null and hand_over says where the person posts the item themselves, and that the "
-            + "place is public. Long text goes best as a JSON object on standard input: --file -.");
+            + "place is public. Any text the person wrote goes as a JSON object on standard input, --file -, never as an option: "
+            + "other processes on this machine can read a command line.");
         var kind = new Option<string?>("--kind") { Description = $"What the item is: {Choices.Spoken(FeedbackContract.Kinds)}." };
         var title = new Option<string?>("--title") { Description = "One line saying what the item is about." };
         var text = new Option<string?>("--text") { Description = "The item, as you wrote it with the person: what happened or what they want, and what they expected." };

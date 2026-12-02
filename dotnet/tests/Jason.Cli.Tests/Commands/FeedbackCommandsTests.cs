@@ -13,7 +13,7 @@ namespace Jason.Cli.Tests.Commands;
 public class FeedbackCommandsTests
 {
     private const string Previewed = """
-        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","kind":"problem","title":"Contact-1's enrolment failed","description":"Enrolling Contact-1 failed.\n\nIn the person's words:\n> it broke\n\nJason 0.53.0 · linux-x64 · reply 1.4.0","masked":{"machine":1,"contacts":2,"companies":1,"emails":0,"phones":0,"linkedin":0,"secrets":1},"facts":{"jason_version":"0.53.0","platform":"linux-x64","plugin":"reply","plugin_version":"1.4.0","host":null},"account":{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},"accounts":[],"hand_over":null,"expires_at":"2026-12-03T12:00:00Z"}
+        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","kind":"problem","title":"Contact-1's enrolment failed","description":"Enrolling Contact-1 failed.\n\nIn the person's words:\n> it broke\n\nJason 0.53.0 · linux-x64 · reply 1.4.0","masked":{"machine":1,"contacts":2,"companies":1,"emails":0,"phones":0,"linkedin_addresses":2,"secrets":1},"facts":{"jason_version":"0.53.0","platform":"linux-x64","plugin":"reply","plugin_version":"1.4.0","host":null},"account":{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},"accounts":[],"hand_over":null,"expires_at":"2026-12-03T12:00:00Z"}
         """;
 
     private const string HandedOver = """
@@ -55,8 +55,9 @@ public class FeedbackCommandsTests
     }
 
     /// <summary>
-    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid — or one that
-    /// does not say how to send it; and a hand-over that does not say where to post or that the place is public.
+    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read under
+    /// another name than the runtime publishes — or one that does not say how to send it; and a hand-over that does not say
+    /// where to post or that the place is public.
     /// </summary>
     [Fact]
     public async Task For_a_person_the_preview_shows_the_item_whole_and_a_hand_over_says_where_and_that_it_is_public()
@@ -70,7 +71,7 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 · linux-x64 · reply 1.4.0",
-            "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 1 secret", "Account:     reply 1.4.0 {\"profile\":\"work\"}",
+            "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret", "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
         })
         {
@@ -89,7 +90,8 @@ public class FeedbackCommandsTests
 
     /// <summary>
     /// Catches help an agent cannot act on: a preview's that does not say it sends nothing, what it masks, to show the
-    /// person the item and that the hand-over's place is public; a send's that does not say it waits for the person's word,
+    /// person the item, that the hand-over's place is public, and that whatever the person wrote goes on standard input,
+    /// never on a command line another process may read; a send's that does not say it waits for the person's word,
     /// what a repeat does, or that it is refused from inside a run.
     /// </summary>
     [Fact]
@@ -105,7 +107,8 @@ public class FeedbackCommandsTests
         {
             "Nothing is sent and nothing is recorded", "Contact-N and Company-N", "keys, tokens and passwords",
             "Jason's own ids, codes, commands and versions stay", "Show the person the title and the description whole",
-            "the place is public", "--file -", "problem, idea or question",
+            "the place is public", "Any text the person wrote goes as a JSON object on standard input, --file -",
+            "other processes on this machine can read a command line", "problem, idea or question",
         })
         {
             Assert.Contains(said, Flat(preview.Text), StringComparison.Ordinal);

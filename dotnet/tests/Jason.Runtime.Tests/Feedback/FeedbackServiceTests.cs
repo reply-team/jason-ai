@@ -68,7 +68,7 @@ public sealed class FeedbackServiceTests
         Assert.Contains("claude_code", preview.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("Okafor", preview.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("Brightline", preview.Description, StringComparison.Ordinal);
-        Assert.Equal(new FeedbackMaskedDto(Machine: 1, Contacts: 4, Companies: 1, Emails: 0, Phones: 0, Linkedin: 0, Secrets: 1), preview.Masked);
+        Assert.Equal(new FeedbackMaskedDto(Machine: 1, Contacts: 4, Companies: 1, Emails: 0, Phones: 0, LinkedinAddresses: 0, Secrets: 1), preview.Masked);
         Assert.Equal(new FeedbackFactsDto(JasonVersion.Current, PublicRepository.Platform, Sender, "1.0.0", "claude_code"), preview.Facts);
         Assert.Equal(Sender, preview.Account!.Plugin);
         Assert.Equal(BindingIdentity.Of(Work), preview.Account.BindingIdentity);

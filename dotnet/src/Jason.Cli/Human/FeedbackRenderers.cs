@@ -109,7 +109,7 @@ public static class FeedbackRenderers
             (masked.Companies, "company", "companies"),
             (masked.Emails, "email address", "email addresses"),
             (masked.Phones, "phone number", "phone numbers"),
-            (masked.Linkedin, "LinkedIn address", "LinkedIn addresses"),
+            (masked.LinkedinAddresses, "LinkedIn address", "LinkedIn addresses"),
             (masked.Secrets, "secret", "secrets"),
         };
         var said = counts

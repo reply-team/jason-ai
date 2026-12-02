@@ -50,9 +50,9 @@ public sealed record FeedbackPreviewDto(
 /// <param name="Companies">Contacts' companies.</param>
 /// <param name="Emails">Anybody else's email addresses.</param>
 /// <param name="Phones">Anybody else's phone numbers.</param>
-/// <param name="Linkedin">Anybody else's LinkedIn addresses.</param>
+/// <param name="LinkedinAddresses">Anybody else's LinkedIn addresses.</param>
 /// <param name="Secrets">Keys, tokens, passwords and private keys.</param>
-public sealed record FeedbackMaskedDto(int Machine, int Contacts, int Companies, int Emails, int Phones, int Linkedin, int Secrets);
+public sealed record FeedbackMaskedDto(int Machine, int Contacts, int Companies, int Emails, int Phones, int LinkedinAddresses, int Secrets);
 
 /// <summary>What the runtime adds to an item: its own version, the system, the plugin's version and the host where stated.</summary>
 public sealed record FeedbackFactsDto(string JasonVersion, string Platform, string? Plugin, string? PluginVersion, string? Host);
