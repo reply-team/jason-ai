@@ -104,7 +104,8 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a send under another account than the preview named, a second request for a repeat — the provider's next
-    /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; and a send refused
+    /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; a moment the
+    /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; and a send refused
     /// for what the runtime itself added after masking: its own name, which a contact may share, in the facts line. That the
     /// provider is handed exactly what the preview showed, once, is held on the real package, in <c>ReplyFeedbackSendTests</c>.
     /// </summary>
@@ -115,7 +116,7 @@ public sealed class FeedbackServiceTests
         await ContactAsync(api, "Jason", "Pike", "Pike Ceramics", "jason@pike.example");
         var preview = await PreviewAsync(api, "Campaign list hangs", "After an update, Jason hangs: jason campaign list waits and never answers.");
 
-        api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Made("FB-1"), FakeFeedbackInvoker.Made("FB-2"));
+        api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Made("FB-1", createdAt: "2026-12-02T10:15:00.123456789Z"), FakeFeedbackInvoker.Made("FB-2"));
 
         var first = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
         var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
@@ -123,7 +124,7 @@ public sealed class FeedbackServiceTests
         Assert.Contains("Contact-1 hangs", preview.Description, StringComparison.Ordinal);
         Assert.Contains($"Jason {JasonVersion.Current}", preview.Description, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, first.Outcome);
-        Assert.Equal(new FeedbackRequestDto("FB-1", "new", new DateTimeOffset(2026, 12, 2, 10, 15, 0, TimeSpan.Zero)), first.Request);
+        Assert.Equal(new FeedbackRequestDto("FB-1", "new", new DateTimeOffset(2026, 12, 2, 10, 15, 0, TimeSpan.Zero).AddMilliseconds(123)), first.Request);
         Assert.Equal(JsonSerializer.Serialize(preview.Account), JsonSerializer.Serialize(first.Account));
         Assert.Equal(first.Request, again.Request);
         Assert.Equal(first.Outcome, again.Outcome);
@@ -205,8 +206,9 @@ public sealed class FeedbackServiceTests
     }
 
     /// <summary>
-    /// Catches a mark sent again after an end that may have made a request, or one kept from going again after an end that
-    /// made none; and a limit that does not say when the next may go.
+    /// Catches a mark sent again after an end that may have made a request — the provider said it could not confirm one, or
+    /// answered that it made one at a moment the contract allows and .NET cannot read, a leap second —, or one kept from
+    /// going again after an end that made none; and a limit that does not say when the next may go.
     /// </summary>
     [Fact]
     public async Task A_mark_whose_request_may_have_been_made_is_never_sent_again_and_one_refused_for_a_limit_may_be()
@@ -215,6 +217,7 @@ public sealed class FeedbackServiceTests
         var invoker = api.Resolve<FakeFeedbackInvoker>();
         var unsettled = await PreviewAsync(api, "Campaign list hangs", "It waits.");
         var limited = await PreviewAsync(api, "Campaign list hangs again", "It still waits.");
+        var leap = await PreviewAsync(api, "Campaign list hangs at midnight", "It waits a second longer.");
         invoker.Answer(
             FakeFeedbackInvoker.Failure(FeedbackContract.OutcomeUnknown, FailureClass.Ambiguous),
             FakeFeedbackInvoker.Failure(FeedbackContract.LimitReached, FailureClass.Permanent, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 3600 }));
@@ -223,12 +226,16 @@ public sealed class FeedbackServiceTests
         var spent = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unsettled.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
         var limit = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = limited.Mark, actor = Ada }, HttpStatusCode.TooManyRequests, Ct);
         var later = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = limited.Mark, actor = Ada }, Ct);
+        invoker.Answer(FakeFeedbackInvoker.Made("FB-9", createdAt: "2026-12-31T23:59:60Z"));
+        var unread = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.BadGateway, Ct);
+        var unreadAgain = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
 
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (unknown.Code, unknown.Retryable));
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (spent.Code, spent.Retryable));
         Assert.Equal((FeedbackContract.LimitReached, true), (limit.Code, limit.Retryable));
         Assert.Contains("3600 seconds", limit.Message, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, later.Outcome);
+        Assert.Equal((FeedbackContract.OutcomeUnknown, FeedbackContract.OutcomeUnknown), (unread.Code, unreadAgain.Code));
         await using var db = Open(api);
         Assert.Equal([limited.Mark], await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).Select(entry => entry.Key).ToListAsync(Ct));
     }

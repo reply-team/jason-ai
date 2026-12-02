@@ -205,10 +205,14 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
     private async Task<FeedbackSendDto> SentAsync(IServiceProvider services, FeedbackSlot slot, ActorRef actor, string? reason, LoadedPlugin plugin, JsonObject result)
     {
         var item = slot.Item;
-        var made = new FeedbackRequestDto(
-            (string)result["id"]!,
-            (string)result["status"]!,
-            DateTimeOffset.Parse((string)result["created_at"]!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal));
+        if (!DateTimeOffset.TryParse((string)result["created_at"]!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var createdAt))
+        {
+            // The contract's date-time admits a moment .NET cannot hold, a leap second say; the request is made, and its
+            // answer cannot be kept, so the mark is held as one that may have made it.
+            throw Unknown("The provider answered that it made the request at a moment this runtime cannot read.");
+        }
+
+        var made = new FeedbackRequestDto((string)result["id"]!, (string)result["status"]!, createdAt);
         var answer = new FeedbackSendDto(item.Mark, FeedbackOutcome.Sent, made, item.Account, null);
         lock (slot.Gate)
         {

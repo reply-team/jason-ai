@@ -60,8 +60,9 @@ public class ReplyFeedbackSendTests
 
     /// <summary>
     /// Catches an answer of Reply's read otherwise than the route publishes it — a refusal of the person read as one to
-    /// try again, a limit read without its wait, a request Reply could not confirm read as one it never made — and a wait
-    /// Reply named that does not reach the runtime.
+    /// try again, a limit read without its wait, a request Reply could not confirm read as one it never made, a call still
+    /// running under the item's key read as a failure, a key Reply holds as unconfirmed read as one free to send again — and
+    /// a wait Reply named that does not reach the runtime.
     /// </summary>
     [Theory]
     [InlineData(400, """{"title":"Bad Request","status":400,"errors":[{"pointer":"/description","detail":"Description is too long."}]}""", "feedback_invalid", null)]
@@ -71,7 +72,9 @@ public class ReplyFeedbackSendTests
     [InlineData(401, """{"status":401,"code":"USER_NOT_FOUND"}""", "feedback_unauthorized", null)]
     [InlineData(404, "null", "feedback_failed", null)]
     [InlineData(409, """{"status":409,"code":"jasonFeedback.accountUnresolved"}""", "feedback_requester_unresolved", null)]
-    [InlineData(409, """{"status":409,"code":"idempotency.idempotencyKeyInUse"}""", "feedback_failed", null)]
+    [InlineData(409, """{"status":409,"code":"idempotency.idempotencyKeyInUse"}""", "feedback_busy", null)]
+    [InlineData(409, """{"status":409,"code":"idempotency.idempotencyKeyOutcomeUnknown"}""", "feedback_outcome_unknown", null)]
+    [InlineData(409, """{"status":409,"code":"idempotency.idempotencyKeyReused"}""", "feedback_failed", null)]
     [InlineData(429, """{"status":429,"code":"jasonFeedback.dailyLimitReached","retryAfterSeconds":3600}""", "feedback_limit_reached", 3600)]
     [InlineData(429, """{"status":429,"code":"jasonFeedback.throttled","retryAfterSeconds":30}""", "feedback_busy", 30)]
     [InlineData(429, "null", "feedback_busy", null)]
@@ -142,12 +145,15 @@ public class ReplyFeedbackSendTests
 
     /// <summary>
     /// Catches an answer that Reply made the request read in Reply's words rather than the contract's, a word of Reply's
-    /// this version does not know refused rather than said as <c>unknown</c>, a body that names no request read as one, and
-    /// a package that writes the item where its invocation's log keeps what it ran.
+    /// this version does not know refused rather than said as <c>unknown</c>, a body that names no request read as one, a
+    /// request's id or moment read for a shape of its own rather than handed on as Reply gave them — the moment with any
+    /// number of digits of a second, or none —, and a package that writes the item where its invocation's log keeps what it
+    /// ran.
     /// </summary>
     [Theory]
     [InlineData("""{"id":"FB-7","kind":"idea","title":"A dark theme","status":"needsResponse","createdAt":"2026-12-02T10:00:00Z"}""", "needs_response")]
     [InlineData("""{"id":"FB-7","kind":"idea","title":"A dark theme","status":"inProgress","createdAt":"2026-12-02T10:00:00.123+00:00"}""", "in_progress")]
+    [InlineData("""{"id":"HELPDESK2-41807","kind":"idea","title":"A dark theme","status":"done","createdAt":"2026-12-02T10:00:00.1234567Z"}""", "done")]
     [InlineData("""{"id":"FB-7","kind":"idea","title":"A dark theme","status":"waitingForSupport","createdAt":"2026-12-02T10:00:00Z"}""", "unknown")]
     [InlineData("""{"kind":"idea","title":"A dark theme","status":"new"}""", null)]
     public async Task Reply_s_answer_that_it_made_the_request_is_read_in_the_contract_s_words_or_not_at_all(string body, string? status)
@@ -165,8 +171,8 @@ public class ReplyFeedbackSendTests
         }
 
         var made = Made(result);
-        Assert.Equal(("FB-7", status), ((string)made["id"]!, (string)made["status"]!));
-        Assert.Equal(new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero), DateTimeOffset.Parse((string)made["created_at"]!, CultureInfo.InvariantCulture), TimeSpan.FromSeconds(1));
+        var answered = JsonNode.Parse(body)!;
+        Assert.Equal(((string?)answered["id"], status, (string?)answered["createdAt"]), ((string?)made["id"], (string?)made["status"], (string?)made["created_at"]));
         var log = Stderr(result);
         Assert.Contains(Route, log, StringComparison.Ordinal);
         Assert.DoesNotContain(Title, log, StringComparison.Ordinal);
