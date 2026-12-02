@@ -1,0 +1,34 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "a status the contract does not name: the provider answered, so the request may stand, and the item is not sent again",
+  "outcome": {
+    "protocol_version": 1,
+    "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+    "status": "succeeded",
+    "result": {
+      "id": "FB-1042",
+      "status": "open",
+      "created_at": "2026-12-02T10:15:00Z"
+    },
+    "external_ids": null,
+    "error": null,
+    "diagnostics": {
+      "duration_ms": 420,
+      "exec_calls": 1,
+      "http_calls": 0,
+      "log_lines": 1
+    }
+  },
+  "expect": {
+    "status": "result_invalid",
+    "class": "ambiguous",
+    "retriable": false,
+    "invalid": [
+      {
+        "pointer": "/status",
+        "reason": "enum"
+      }
+    ]
+  }
+}

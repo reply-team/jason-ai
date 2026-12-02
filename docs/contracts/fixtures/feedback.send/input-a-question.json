@@ -1,0 +1,12 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "a question, as short as an item may be",
+  "input": {
+    "kind": "question",
+    "title": "?",
+    "description": "Where does Jason keep the campaigns it made?",
+    "idempotency_key": "fbk_01KBW6G0M3Q7T9X2C5V8N4R6PZ"
+  },
+  "expect": "valid"
+}

@@ -1,0 +1,123 @@
+{
+  "id": "feedback.send",
+  "version": 1,
+  "intent": "Send one feedback item about Jason, which the person has read masked and agreed to send, to the team that makes Jason, as a request made under the person's own account at the provider, which answers them by email. The runtime composes the item, masks it, picks the account and makes at most one request for each preview it showed; the plugin sends exactly what it is given.",
+  "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:jason:feedback:feedback.send:1:input",
+    "title": "feedback.send input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kind", "title", "description", "idempotency_key"],
+    "properties": {
+      "kind": {
+        "enum": ["problem", "idea", "question"],
+        "description": "What the item is: something that went wrong, something the person would like, or something they ask."
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "description": "One line that says what the item is about, masked."
+      },
+      "description": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 8000,
+        "description": "The item as it goes, masked: the text, the person's own words as they said them, and the facts Jason adds — its version, the system, this plugin's version and the agent host where one was named."
+      },
+      "idempotency_key": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "The preview's mark, the same for every send of that preview. Where the provider can be given a key, a repeat with it answers the first request; where it cannot, the runtime alone keeps one request for one mark."
+      }
+    }
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:jason:feedback:feedback.send:1:output",
+    "title": "feedback.send result",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "status", "created_at"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "The provider's own identifier of the request it made, which the person's email names too."
+      },
+      "status": {
+        "enum": ["new", "in_progress", "needs_response", "done", "unknown"],
+        "description": "Where the request stands at the provider: new, being worked on, waiting for the person, done, or a state the provider gives no word of these for."
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time",
+        "maxLength": 64,
+        "description": "When the provider made the request."
+      }
+    }
+  },
+  "failure_codes": [
+    {
+      "code": "feedback_invalid",
+      "class": "validation",
+      "when": "the provider refused a field of the item, and made no request"
+    },
+    {
+      "code": "feedback_refused",
+      "class": "permanent",
+      "when": "the provider refuses the person, whose account may not send for now, and made no request; the runtime hands the item to the person to post themselves"
+    },
+    {
+      "code": "feedback_requester_unresolved",
+      "class": "permanent",
+      "when": "the provider could not take the person as the one who asks, and made no request; the runtime hands the item to the person to post themselves"
+    },
+    {
+      "code": "feedback_limit_reached",
+      "class": "permanent",
+      "when": "the person has sent as many items as the provider takes for now, with details.retry_after_seconds where it says when the next may go"
+    },
+    {
+      "code": "feedback_busy",
+      "class": "transient",
+      "when": "the provider, or the place it makes requests in, throttles for now and made no request, with details.retry_after_seconds where it says when to try again"
+    },
+    {
+      "code": "feedback_failed",
+      "class": "permanent",
+      "when": "the provider took the item and could not make the request, and made none; the same item may be sent again or handed to the person"
+    },
+    {
+      "code": "feedback_unauthorized",
+      "class": "permanent",
+      "when": "the account is not signed in, or the provider refused its credential, and no request was made"
+    },
+    {
+      "code": "feedback_unavailable",
+      "class": "transient",
+      "when": "the provider could not be reached and no request went out"
+    },
+    {
+      "code": "feedback_outcome_unknown",
+      "class": "ambiguous",
+      "when": "the request may have been made: it went out and no answer came, or the provider answered that it could not confirm it"
+    }
+  ],
+  "timeout_ms": 60000,
+  "conformance": [
+    "Sends exactly the kind, title and description it is given, as one request under the account the binding names: it adds nothing to them and leaves nothing out.",
+    "Makes at most one request for one invocation and never sends the item again by itself: a request whose end it cannot know is answered feedback_outcome_unknown.",
+    "Gives the provider idempotency_key where the provider takes a key, so that a repeat answers the first request; a provider that takes none is still sent the item once.",
+    "Answers the provider's identifier of the request, its status in the words of this contract, and the moment it was made.",
+    "Answers feedback_refused where the provider refuses the person, and feedback_requester_unresolved where it cannot take them as the one who asks, so that the runtime hands the item to the person.",
+    "Answers feedback_limit_reached where the person has sent as many as the provider takes for now, and feedback_busy where the provider throttles, each with details.retry_after_seconds, a whole number of seconds, where the provider says it.",
+    "Answers feedback_unavailable only where no request went out, so that the same item may be sent again without a second request.",
+    "Never logs the title or the description, and never returns them.",
+    "Pins nothing: an answer that carries identifiers beside its result is refused.",
+    "Keeps its credential out of the binding, out of what it logs and out of what it returns."
+  ]
+}

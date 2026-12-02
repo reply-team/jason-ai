@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
 using Jason.Contracts.Events;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Plugins.Subscriptions;
@@ -860,7 +861,7 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return new ManifestContracts([], []);
         }
 
-        UnknownKeys(contracts, "contracts", ["protocol", "operations", "events"]);
+        UnknownKeys(contracts, "contracts", ["protocol", "operations", "events", "feedback"]);
         var protocol = ReadVersions(contracts, "contracts", "protocol", required: true, PluginProtocol.CurrentVersion);
 
         // A notification plugin implements no canonical operation, so it declares no contract for them either; what it
@@ -875,7 +876,26 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             Add(ProblemCodes.FieldInvalid, "contracts.operations", "a subscriber plugin implements no canonical operations and delivers nothing, so it speaks no operation or delivery contract.");
         }
 
-        return new ManifestContracts(protocol, operations) { Events = ReadEvents(contracts, kind) };
+        return new ManifestContracts(protocol, operations) { Events = ReadEvents(contracts, kind), Feedback = ReadFeedback(contracts, kind) };
+    }
+
+    /// <summary>
+    /// The feedback contract, which only a provider declares: an item goes under a person's account at a provider, and a
+    /// notification plugin or a subscriber holds none.
+    /// </summary>
+    private IReadOnlyList<int> ReadFeedback(JsonObject contracts, PluginKind? kind)
+    {
+        if (ImplementsNoOperations(kind))
+        {
+            if (Has(contracts, "feedback"))
+            {
+                Add(ProblemCodes.FieldInvalid, "contracts.feedback", $"a {Word(kind)} plugin holds no person's account, so it sends no feedback.");
+            }
+
+            return [];
+        }
+
+        return ReadVersions(contracts, "contracts", "feedback", required: false, FeedbackContract.CurrentVersion);
     }
 
     /// <summary>

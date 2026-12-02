@@ -1,0 +1,18 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "an item without the preview's mark, which a provider may hand on as its key",
+  "input": {
+    "kind": "problem",
+    "title": "campaign list waits and never answers",
+    "description": "After an update, jason campaign list waits and never answers.\n\nIn the person's words:\n> it just sits there\n\nJason 0.53.0 · Ubuntu 24.04 x64 · plugin example 1.4.0 · host claude_code"
+  },
+  "expect": {
+    "invalid": [
+      {
+        "pointer": "/idempotency_key",
+        "reason": "required"
+      }
+    ]
+  }
+}

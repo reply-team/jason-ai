@@ -1,0 +1,19 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "a title longer than 255 characters",
+  "input": {
+    "kind": "problem",
+    "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "description": "After an update, jason campaign list waits and never answers.\n\nIn the person's words:\n> it just sits there\n\nJason 0.53.0 · Ubuntu 24.04 x64 · plugin example 1.4.0 · host claude_code",
+    "idempotency_key": "fbk_01KBW6G0M3Q7T9X2C5V8N4R6PZ"
+  },
+  "expect": {
+    "invalid": [
+      {
+        "pointer": "/title",
+        "reason": "max_length"
+      }
+    ]
+  }
+}

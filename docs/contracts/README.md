@@ -51,6 +51,8 @@ docs/contracts/
   fixtures/journal/<kind>/body-*.json   bodies, accepted and refused, with the pointer and reason of each refusal
   subscriptions/<name>.json        the subscription contract, a seventh family, embedded the same way
   subscriptions/<name>.md          the same contract explained, with a generated block
+  feedback/<name>.json             the feedback contract, an eighth family, embedded the same way
+  feedback/<name>.md               the same contract explained, with a generated block
   block/provider_block.json        the provider block a blocked failure carries, written once for every operation
   block/provider_block.md          the same block explained
   fixtures/block/value-*.json      blocks, accepted and refused, with the pointer and reason of each refusal
@@ -207,6 +209,18 @@ contract, since a handler fails under codes of its own — its timeout, which th
 conformance list. The operation word a handler is invoked under is the line's kind, not this document's id, and a
 handler pins nothing. Its fixtures live beside the others' under
 [`fixtures/subscription.handle/`](fixtures/subscription.handle) and are run by the same tests.
+
+## The feedback contract
+
+An eighth family is published here, and it is none of the others: [`feedback/feedback.send.json`](feedback/feedback.send.md),
+what a provider plugin that declares `contracts.feedback: [1]` is invoked for when a person sends the team that makes
+Jason one item they read and agreed to — a problem, an idea or a question — as a request under their own account at the
+provider. An item belongs to no campaign and reaches no contact, so no work item names it and no route carries it; it is
+under `feedback/` and read by a catalog of its own, for the reason the delivery and events contracts are. It has their
+fields and nothing more: its input, its result, nine failure codes, its timeout and its conformance list. Everything
+before the plugin is the runtime's — the masking, the account, the rule that one preview is sent at most once — and the
+plugin sends what it is given and pins nothing. Its fixtures live beside the others' under
+[`fixtures/feedback.send/`](fixtures/feedback.send) and are run by the same tests.
 
 ## The provider block
 

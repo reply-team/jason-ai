@@ -1003,6 +1003,63 @@ public class ManifestReaderTests : IDisposable
         Assert.Equal("contracts.events", problem.Path);
     }
 
+    /// <summary>
+    /// A provider says it sends a person's feedback by the feedback contract's version, and one that says nothing sends
+    /// none. Breaks if the key is refused as unknown, read from the wrong place, or taken as said where it is absent.
+    /// </summary>
+    [Fact]
+    public void A_provider_declares_the_feedback_contract_it_speaks_and_one_that_does_not_sends_no_feedback()
+    {
+        var sends = Read("""
+            manifest_version: 1
+            id: fake
+            version: 1.0.0
+            kind: provider
+            contracts:
+              protocol: [1]
+              operations: [1]
+              feedback: [1]
+            operations: [campaign.get]
+            """);
+
+        Assert.True(sends.IsValid, string.Join("; ", sends.Problems.Select(p => $"{p.Path}: {p.Code}: {p.Message}")));
+        Assert.Equal([1], sends.Manifest!.Contracts.Feedback);
+        Assert.True(sends.Manifest.SendsFeedback);
+
+        var silent = Read("""
+            manifest_version: 1
+            id: fake
+            version: 1.0.0
+            kind: provider
+            contracts:
+              protocol: [1]
+              operations: [1]
+            operations: [campaign.get]
+            """);
+
+        Assert.True(silent.IsValid, string.Join("; ", silent.Problems.Select(p => $"{p.Path}: {p.Code}: {p.Message}")));
+        Assert.Empty(silent.Manifest!.Contracts.Feedback);
+        Assert.False(silent.Manifest.SendsFeedback);
+    }
+
+    /// <summary>
+    /// Feedback goes under a person's account at a provider, so only a provider sends it: a notification plugin or a
+    /// subscriber declaring the contract is a mistake in the package. Breaks if either is loaded as a sender nobody
+    /// would invoke, or if a version this build does not speak passes.
+    /// </summary>
+    [Theory]
+    [InlineData("kind: notification\ncontracts:\n  protocol: [1]\n  operations: [1]\n  feedback: [1]\n", "field_invalid")]
+    [InlineData("kind: subscriber\ncontracts:\n  protocol: [1]\n  feedback: [1]\nsubscriptions: [workitem_failed]\n", "field_invalid")]
+    [InlineData("kind: provider\ncontracts:\n  protocol: [1]\n  operations: [1]\n  feedback: [2]\noperations: [campaign.get]\n", "contract_unsupported")]
+    public void The_feedback_contract_is_a_provider_s_in_a_version_this_build_speaks(string rest, string code)
+    {
+        var refused = Read("manifest_version: 1\nid: fake\nversion: 1.0.0\n" + rest);
+
+        var problem = Assert.Single(refused.Problems);
+        Assert.Equal(code, problem.Code);
+        Assert.Equal("contracts.feedback", problem.Path);
+    }
+
     [Fact]
     public void A_document_that_is_not_a_mapping_of_fields_is_not_a_manifest()
     {
