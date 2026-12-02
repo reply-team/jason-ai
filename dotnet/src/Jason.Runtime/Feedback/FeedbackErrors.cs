@@ -28,12 +28,18 @@ internal static class FeedbackErrors
     public static InvalidRequestException AccountUnknown() =>
         new(AccountUnknownCode, "No route binds this account at a plugin that sends feedback; name one of the accounts a preview lists, or none.");
 
-    public static ConflictException Unmasked(IReadOnlyDictionary<MaskKind, int> found) =>
+    /// <summary>
+    /// The check found what masking takes out: at a send, because the contacts or the machine changed since the preview; at
+    /// the preview, in what masking itself could not write over, so the item is reworded rather than shown.
+    /// </summary>
+    public static ConflictException Unmasked(IReadOnlyDictionary<MaskKind, int> found, bool atPreview) =>
         new(
             UnmaskedCode,
             "The item still holds what masking takes out — "
             + string.Join(", ", found.OrderBy(entry => entry.Key).Select(entry => string.Create(CultureInfo.InvariantCulture, $"{SnakeCaseEnumConverter<MaskKind>.Format(entry.Key)}: {entry.Value}")))
-            + " — since the contact list or this machine changed after it was previewed. Preview it again and send the new mark.");
+            + (atPreview
+                ? " — that masking could not write over, so no mark is given. Word the item otherwise and preview it again."
+                : " — since the contact list or this machine changed after it was previewed. Preview it again and send the new mark."));
 
     public static ConflictException SentBefore() =>
         new(FeedbackContract.OutcomeUnknown, "An earlier send of this mark may have made a request, so it is not sent again: the answer comes by the provider's email, or a new preview sends it once more.");

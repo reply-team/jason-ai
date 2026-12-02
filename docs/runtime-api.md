@@ -767,13 +767,16 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
 
 - `feedback.preview`: composes one item a person wants to send the team that makes Jason, masks it and answers it as it
   would go, sending nothing and recording nothing. The request is `kind` (`problem`, `idea` or `question`), `title`,
-  `text`, and where they are stated the person's own `words`, quoted under the text, and the agent `host`. The masking
+  `text`, and where they are stated the person's own `words`, quoted under the text, and the agent `host`, a name such as
+  `claude_code`: letters, digits, dots, dashes and underscores. The masking
   replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
   (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
   addresses, and secrets by their shape and by their name; Jason's own ids, codes, commands and versions stay. After
   masking the runtime adds a line of facts: its version, the system, the plugin and its version, and the host. The answer
   is the item as the plugin would be handed it (`kind`, `title`, `description`), how many places of each kind were
   masked, the facts, the account it would go under and every other it could, a `mark`, and `expires_at`, a day later.
+  The masked title, text and words are read once more before a mark is given, and an item that still holds what masking
+  takes out is `feedback_unmasked`, with no mark; the facts are Jason's and are never read.
   The account is the global default route's where its plugin sends feedback, else the first a route binds at one that
   does; `plugin` and `binding` name another of them, and one no route binds at such a plugin is
   `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item

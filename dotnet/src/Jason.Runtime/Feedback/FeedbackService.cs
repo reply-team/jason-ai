@@ -79,7 +79,7 @@ public sealed class FeedbackService(
         var host = string.IsNullOrWhiteSpace(request.Host) ? null : request.Host.Trim();
         if (host is not null && !IsHostName(host))
         {
-            errors.Add("host", "pattern", string.Create(CultureInfo.InvariantCulture, $"host is a host's name: letters, digits, spaces, dots, dashes and underscores, at most {MaxHostLength}."));
+            errors.Add("host", "pattern", string.Create(CultureInfo.InvariantCulture, $"host is a host's name, such as claude_code: letters, digits, dots, dashes and underscores, no spaces, at most {MaxHostLength}."));
         }
 
         if (request.Binding is not null && string.IsNullOrWhiteSpace(request.Plugin))
@@ -100,6 +100,12 @@ public sealed class FeedbackService(
 
         var facts = new FeedbackFactsDto(JasonVersion.Current, PublicRepository.Platform, account?.Plugin.Manifest.Id, account?.Plugin.Manifest.Version, host);
         var description = Compose(maskedText, maskedWords, facts);
+        string[] parts = maskedWords is null ? [maskedTitle, maskedText] : [maskedTitle, maskedText, maskedWords];
+        if (masker.StillFound(parts, scope.Written) is { Count: > 0 } found)
+        {
+            throw FeedbackErrors.Unmasked(found, atPreview: true);
+        }
+
         if (maskedTitle.Length > FeedbackContract.TitleMaxLength)
         {
             errors.Add("title", "max_length", string.Create(CultureInfo.InvariantCulture, $"title is at most {FeedbackContract.TitleMaxLength} characters once masked."));
@@ -115,7 +121,7 @@ public sealed class FeedbackService(
         var mark = PublicId.New(MarkPrefix);
         var expiresAt = clock.GetUtcNow() + FeedbackPreviews.Lifetime;
         var handOver = account is null ? HandOver(FeedbackHandOverReason.NoAccount, kind!, maskedTitle, description) : null;
-        var item = new FeedbackItem(mark, kind!, maskedTitle, description, scope.Written.ToHashSet(StringComparer.Ordinal), account?.ToDto(), account?.Binding, handOver, expiresAt);
+        var item = new FeedbackItem(mark, kind!, maskedTitle, description, parts, scope.Written.ToHashSet(StringComparer.Ordinal), account?.ToDto(), account?.Binding, handOver, expiresAt);
         previews.Add(item);
 
         return new FeedbackPreviewDto(
@@ -204,8 +210,12 @@ public sealed class FeedbackService(
             counts.GetValueOrDefault(MaskKind.LinkedIn),
             counts.GetValueOrDefault(MaskKind.Secret));
 
+    /// <summary>
+    /// A host's name, an identifier: the facts line, which the check before a send never reads, carries it as it is, so it
+    /// has no room for a sentence or a person's name.
+    /// </summary>
     private static bool IsHostName(string host) =>
-        host.Length <= MaxHostLength && char.IsAsciiLetterOrDigit(host[0]) && host.All(character => char.IsAsciiLetterOrDigit(character) || character is ' ' or '.' or '-' or '_');
+        host.Length <= MaxHostLength && char.IsAsciiLetterOrDigit(host[0]) && host.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '-' or '_');
 
     private static ActorRef Person(ActorRef? claimed)
     {

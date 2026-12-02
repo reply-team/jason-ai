@@ -30,7 +30,8 @@ public class ReplyFeedbackSendTests
 
     /// <summary>
     /// Catches a send that reaches Reply any other way than the one raw call — another route or method, the item or its key
-    /// on the command line, a field added or left out — or whose answer is not read back as the request Reply made.
+    /// on the command line, a field added or left out —, whose answer is not read back as the request Reply made, a preview
+    /// that calls Reply, or a repeat of the mark that calls it again.
     /// </summary>
     [Fact]
     public async Task A_person_s_send_is_one_raw_call_with_the_item_on_stdin_and_answers_the_request_reply_made()
@@ -41,10 +42,13 @@ public class ReplyFeedbackSendTests
         await api.PostOkAsync<RoutesDto>(Operations.RouteSet, new { scope = "global", plugin = ReplyPlugins.PluginId, binding = new { profile = account.Profile } }, Ct);
 
         var preview = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "idea", title = Title, text = "A dark theme for the desktop." }, Ct);
+        Assert.Empty(account.Calls);
         var sent = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = new { type = "human", id = "quillon" } }, Ct);
+        var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = new { type = "human", id = "quillon" } }, Ct);
 
         Assert.Equal(FeedbackOutcome.Sent, sent.Outcome);
         Assert.Equal(("FB-1", "new"), (sent.Request!.Id, sent.Request.Status));
+        Assert.Equal(sent.Request, again.Request);
         var call = Assert.Single(account.Calls);
         Assert.Equal(["--json", "-q", "--profile", account.Profile, "api", Route, "--method", "POST", "--body", "-"], call.Args);
         Assert.True(

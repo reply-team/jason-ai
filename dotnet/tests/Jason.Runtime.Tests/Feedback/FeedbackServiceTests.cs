@@ -35,8 +35,9 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a preview that leaves a contact, their company, their address, a token or the home directory in the item,
-    /// numbers one person twice, loses the person's words or the facts, picks an account other than the default route's,
-    /// or asks the provider for anything.
+    /// numbers one person twice, loses the person's words or the facts, picks an account other than the first a route binds
+    /// at a plugin that sends feedback, or records a send. That it asks the provider nothing is held on the real package, in
+    /// <c>ReplyFeedbackSendTests</c>.
     /// </summary>
     [Fact]
     public async Task A_preview_masks_the_item_adds_the_facts_and_sends_nothing()
@@ -74,7 +75,7 @@ public sealed class FeedbackServiceTests
         Assert.Equal([BindingIdentity.Of(Work), BindingIdentity.Of(Home)], preview.Accounts.Select(account => account.BindingIdentity));
         Assert.Null(preview.HandOver);
         Assert.Equal(Noon.AddHours(24), preview.ExpiresAt);
-        Assert.Empty(api.Resolve<FakeFeedbackInvoker>().Requests);
+        Assert.Equal(0, await SentLinesAsync(api));
     }
 
     /// <summary>
@@ -98,29 +99,29 @@ public sealed class FeedbackServiceTests
         Assert.Equal(FeedbackOutcome.HandedOver, sent.Outcome);
         Assert.Equal(JsonSerializer.Serialize(handOver), JsonSerializer.Serialize(sent.HandOver));
         Assert.Null(sent.Request);
-        Assert.Empty(api.Resolve<FakeFeedbackInvoker>().Requests);
+        Assert.Equal(0, await SentLinesAsync(api));
     }
 
     /// <summary>
-    /// Catches a send that hands the provider anything but what the preview showed, under another account or key, makes a
-    /// second request for a repeat, journals the item's words, or answers a repeat differently.
+    /// Catches a send under another account than the preview named, a second request for a repeat — the provider's next
+    /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; and a send refused
+    /// for what the runtime itself added after masking: its own name, which a contact may share, in the facts line. That the
+    /// provider is handed exactly what the preview showed, once, is held on the real package, in <c>ReplyFeedbackSendTests</c>.
     /// </summary>
     [Fact]
     public async Task A_send_hands_over_exactly_what_the_preview_showed_and_a_repeat_makes_no_second_request()
     {
         await using var api = await StartAsync();
-        var preview = await PreviewAsync(api, "Campaign list hangs", "After an update, jason campaign list waits and never answers.");
+        await ContactAsync(api, "Jason", "Pike", "Pike Ceramics", "jason@pike.example");
+        var preview = await PreviewAsync(api, "Campaign list hangs", "After an update, Jason hangs: jason campaign list waits and never answers.");
+
+        api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Made("FB-1"), FakeFeedbackInvoker.Made("FB-2"));
 
         var first = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
         var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
 
-        var request = Assert.Single(api.Resolve<FakeFeedbackInvoker>().Requests);
-        Assert.Equal("feedback.send", request.Operation);
-        Assert.Equal(Sender, request.PluginId);
-        Assert.True(JsonNode.DeepEquals(Work, request.Binding));
-        Assert.True(JsonNode.DeepEquals(
-            new JsonObject { ["kind"] = "problem", ["title"] = preview.Title, ["description"] = preview.Description, ["idempotency_key"] = preview.Mark },
-            request.Input));
+        Assert.Contains("Contact-1 hangs", preview.Description, StringComparison.Ordinal);
+        Assert.Contains($"Jason {JasonVersion.Current}", preview.Description, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, first.Outcome);
         Assert.Equal(new FeedbackRequestDto("FB-1", "new", new DateTimeOffset(2026, 12, 2, 10, 15, 0, TimeSpan.Zero)), first.Request);
         Assert.Equal(JsonSerializer.Serialize(preview.Account), JsonSerializer.Serialize(first.Account));
@@ -157,7 +158,7 @@ public sealed class FeedbackServiceTests
         Assert.Equal("feedback_preview_unknown", unknown.Code);
         Assert.Equal("feedback_not_human", role.Code);
         Assert.Equal("feedback_preview_unknown", expired.Code);
-        Assert.Empty(api.Resolve<FakeFeedbackInvoker>().Requests);
+        Assert.Equal(0, await SentLinesAsync(api));
     }
 
     /// <summary>
@@ -175,7 +176,7 @@ public sealed class FeedbackServiceTests
 
         Assert.Equal("feedback_unmasked", refused.Code);
         Assert.DoesNotContain("Rosalind", refused.Message, StringComparison.Ordinal);
-        Assert.Empty(api.Resolve<FakeFeedbackInvoker>().Requests);
+        Assert.Equal(0, await SentLinesAsync(api));
     }
 
     /// <summary>
@@ -228,7 +229,8 @@ public sealed class FeedbackServiceTests
         Assert.Equal((FeedbackContract.LimitReached, true), (limit.Code, limit.Retryable));
         Assert.Contains("3600 seconds", limit.Message, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, later.Outcome);
-        Assert.Equal([unsettled.Mark, limited.Mark, limited.Mark], invoker.Requests.Select(request => (string?)request.Input["idempotency_key"]));
+        await using var db = Open(api);
+        Assert.Equal([limited.Mark], await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).Select(entry => entry.Key).ToListAsync(Ct));
     }
 
     /// <summary>
@@ -244,11 +246,15 @@ public sealed class FeedbackServiceTests
             Operations.FeedbackPreview, new { kind = "question", title = "Where are campaigns kept?", text = "Where?", plugin = Sender, binding = Home }, Ct);
         var unknown = await api.PostErrorAsync(
             Operations.FeedbackPreview, new { kind = "question", title = "Where?", text = "Where?", plugin = Other, binding = Work }, HttpStatusCode.BadRequest, Ct);
-        await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = named.Mark, actor = Ada }, Ct);
+        var sent = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = named.Mark, actor = Ada }, Ct);
 
         Assert.Equal(BindingIdentity.Of(Home), named.Account!.BindingIdentity);
         Assert.Equal("feedback_account_unknown", unknown.Code);
-        Assert.True(JsonNode.DeepEquals(Home, Assert.Single(api.Resolve<FakeFeedbackInvoker>().Requests).Binding));
+        Assert.Equal(BindingIdentity.Of(Home), sent.Account!.BindingIdentity);
+        Assert.True(JsonNode.DeepEquals(Home, sent.Account.Binding));
+        await using var db = Open(api);
+        var line = Assert.Single(await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).ToListAsync(Ct));
+        Assert.Equal(BindingIdentity.Of(Home), (string?)line.New!["binding_identity"]);
     }
 
     /// <summary>
@@ -282,9 +288,7 @@ public sealed class FeedbackServiceTests
         var after = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
 
         Assert.Equal("FB-77", after.Request!.Id);
-        Assert.Single(invoker.Requests);
-        await using var db = Open(api);
-        Assert.Equal(1, await db.Journal.CountAsync(entry => entry.Kind == JournalKinds.FeedbackSent, Ct));
+        Assert.Equal(1, await SentLinesAsync(api));
     }
 
     /// <summary>
@@ -322,4 +326,11 @@ public sealed class FeedbackServiceTests
         FeedbackWorld.StartAsync(clock ?? new FixedClock(Noon), Ct, routes);
 
     private static JasonDbContext Open(RuntimeApiFixture api) => new(JasonDbContext.CreateOptions(api.Paths.DatabaseFile));
+
+    /// <summary>How many sends the journal recorded: one line for each request a provider made.</summary>
+    private static async Task<int> SentLinesAsync(RuntimeApiFixture api)
+    {
+        await using var db = Open(api);
+        return await db.Journal.CountAsync(entry => entry.Kind == JournalKinds.FeedbackSent, Ct);
+    }
 }

@@ -431,6 +431,10 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("<harness_root>/campaigns/spring and ~/notes", Mask(new FeedbackMasking(Linux with { HarnessRoot = "/home/rilo/Jason" }, []), "/home/rilo/Jason/campaigns/spring and /home/rilo/notes"));
         Assert.Equal("<install_dir>/jason runs", Mask(new FeedbackMasking(Linux with { InstallDirectory = "/opt/rilo-tools/jason" }, []), "/opt/rilo-tools/jason/jason runs"));
         Assert.Equal("~/.local/share/jason/jason runs", Mask(new FeedbackMasking(Linux with { InstallDirectory = "/home/rilo/.local/share/jason" }, []), "/home/rilo/.local/share/jason/jason runs"));
+
+        // The account root: its name is inside the harness root's mark, which the check must not read again.
+        var root = new FeedbackMasking(new MachineNames("/root", "/root/.jason", "/root/Jason", null, "root", "box", null), []);
+        Assert.Equal("<harness_root>/campaigns and ~/x", MaskedAndClean(root, "/root/Jason/campaigns and /root/x"));
     }
 
     /// <summary>Catches an account called like a word of Jason's output erasing every command, and a short name eating letters.</summary>
