@@ -27,6 +27,13 @@ public sealed record FeedbackContract(
     /// <summary>The version of the feedback contract this build invokes plugins for, and a send's envelope carries.</summary>
     public const int CurrentVersion = 1;
 
+    public const string Problem = "problem";
+    public const string Idea = "idea";
+    public const string Question = "question";
+
+    /// <summary>The kinds of item, as the input schema lists them.</summary>
+    public static IReadOnlyList<string> Kinds { get; } = [Problem, Idea, Question];
+
     /// <summary>The most characters a title may have, as the input schema says.</summary>
     public const int TitleMaxLength = 255;
 

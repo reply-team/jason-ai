@@ -1,4 +1,5 @@
 using Jason.Cli.Status;
+using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Hosts;
 using Jason.Cli.Update;
