@@ -160,5 +160,8 @@ public static class Operations
     public const string SubscriptionRuns = "subscription.runs";
     public const string SubscriptionRewind = "subscription.rewind";
 
+    public const string FeedbackPreview = "feedback.preview";
+    public const string FeedbackSend = "feedback.send";
+
     public static string Route(string operation) => $"/{ApiVersion.Current}/{operation}";
 }

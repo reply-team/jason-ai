@@ -29,7 +29,8 @@ public static class InsideARun
     /// would write a start that is not its own line, and that start would summon its successor. A lift of the daily limits
     /// of launches is one: a run that lifted them would let every role in every campaign run past them for the rest of the
     /// day on no person's word. A review asked of a campaign's manager is one: a run that asked for one would launch a check-in
-    /// on no person's word, and a check-in that asked for its own successor would review for ever.
+    /// on no person's word, and a check-in that asked for its own successor would review for ever. A send of feedback is one:
+    /// an item goes to the team that makes Jason under the person's own account, only once they have read it.
     /// </summary>
     public static IReadOnlySet<string> PersonsWord { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -44,6 +45,7 @@ public static class InsideARun
         Operations.CampaignStart,
         Operations.LaunchesLift,
         Operations.CampaignReview,
+        Operations.FeedbackSend,
     };
 
     /// <summary>
@@ -72,6 +74,7 @@ public static class InsideARun
         Operations.CampaignStart => Domain.DomainErrors.StartInsideARun(attempt),
         Operations.LaunchesLift => Domain.DomainErrors.LiftInsideARun(attempt),
         Operations.CampaignReview => Domain.DomainErrors.ReviewInsideARun(attempt),
+        Operations.FeedbackSend => Domain.DomainErrors.FeedbackInsideARun(attempt),
         _ when ChangesJason.Contains(operation) => Domain.DomainErrors.ChangesJasonInsideARun(attempt),
         _ => Domain.DomainErrors.DecidedInsideARun(attempt),
     };

@@ -1,0 +1,53 @@
+{
+  "kind": "feedback_sent",
+  "version": 1,
+  "since": "0.53.0",
+  "summary": "A person sent the team that makes Jason one feedback item they read, and the provider made a request for it under their account; recorded by the item's sizes and hashes and never its words.",
+  "subscribable": false,
+  "entities": {
+    "plugin": { "at": "/new/plugin", "presence": "always" }
+  },
+  "field_since": {},
+  "body": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "old", "new"],
+    "properties": {
+      "key": { "type": "string", "pattern": "^fbk_", "description": "The preview's mark the item was sent by." },
+      "old": { "type": "null" },
+      "new": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "request", "status", "plugin", "plugin_version", "binding_identity", "title", "description"],
+        "properties": {
+          "kind": { "enum": ["problem", "idea", "question"], "description": "The item's kind." },
+          "request": { "type": "string", "minLength": 1, "description": "The provider's own id of the request it made." },
+          "status": { "enum": ["new", "in_progress", "needs_response", "done", "unknown"], "description": "Where the request stood when the provider answered." },
+          "plugin": { "type": "string", "minLength": 1, "description": "The plugin the item was sent through." },
+          "plugin_version": { "type": "string", "minLength": 1, "description": "The version of the plugin it was sent at." },
+          "binding_identity": { "type": "string", "minLength": 1, "description": "The account's binding, as the sha256: of its canonical form, or none for a route that names no binding." },
+          "title": {
+            "type": "object",
+            "description": "The title as it was sent, by size and hash.",
+            "additionalProperties": false,
+            "required": ["bytes", "hash"],
+            "properties": {
+              "bytes": { "type": "integer", "minimum": 0, "description": "Its size in UTF-8, in bytes." },
+              "hash": { "type": "string", "pattern": "^sha256:", "description": "The sha256: of its UTF-8." }
+            }
+          },
+          "description": {
+            "type": "object",
+            "description": "The description as it was sent, by size and hash.",
+            "additionalProperties": false,
+            "required": ["bytes", "hash"],
+            "properties": {
+              "bytes": { "type": "integer", "minimum": 0, "description": "Its size in UTF-8, in bytes." },
+              "hash": { "type": "string", "pattern": "^sha256:", "description": "The sha256: of its UTF-8." }
+            }
+          }
+        }
+      }
+    }
+  }
+}

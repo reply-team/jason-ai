@@ -75,7 +75,8 @@ public static class TestPlugins
         IReadOnlyList<int>? contractVersions = null,
         JsonObject? binding = null,
         PluginStatus status = PluginStatus.Valid,
-        IReadOnlyList<int>? events = null) =>
+        IReadOnlyList<int>? events = null,
+        IReadOnlyList<int>? feedback = null) =>
         new(
             new PluginManifest(
                 id,
@@ -84,7 +85,7 @@ public static class TestPlugins
                 Name: null,
                 Description: null,
                 Homepage: null,
-                new ManifestContracts([PluginProtocol.CurrentVersion], contractVersions ?? [PluginProtocol.OperationContractVersion]) { Events = events ?? [] },
+                new ManifestContracts([PluginProtocol.CurrentVersion], contractVersions ?? [PluginProtocol.OperationContractVersion]) { Events = events ?? [], Feedback = feedback ?? [] },
                 kind == PluginKind.Notification ? [] : operations ?? [],
                 new PluginEntry("main.js", "invoke"),
                 new CapabilityRequests(null, null, null),

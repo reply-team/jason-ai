@@ -6,6 +6,7 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Json;
 using Jason.Runtime.Approvals;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Tests.Feedback;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -46,6 +47,7 @@ public class InsideARunTests
         Operations.CampaignStart,
         Operations.LaunchesLift,
         Operations.CampaignReview,
+        Operations.FeedbackSend,
     ];
 
     /// <summary>
@@ -57,7 +59,9 @@ public class InsideARunTests
     [MemberData(nameof(PersonsVerbs))]
     public async Task A_persons_verb_sent_from_inside_a_run_is_refused_whatever_actor_it_names_and_changes_nothing(string operation)
     {
-        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+        await using var api = operation == Operations.FeedbackSend
+            ? await FeedbackWorld.StartAsync(new FixedClock(Nine), Ct)
+            : await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
         var body = await ArrangeAsync(api, operation);
         var before = await StateAsync(api);
 
@@ -74,6 +78,8 @@ public class InsideARunTests
                 ? $"This request comes from inside attempt `{HeaderAttempt}`. Lifting the daily limits of launches is a person's own word, given outside any run: a role leaves it to the person, or raises it as a decision."
                 : operation == Operations.CampaignReview
                 ? $"This request comes from inside attempt `{HeaderAttempt}`. Asking a campaign's manager for a review is a person's own word, given outside any run: a role leaves it to the cadence and the chronicle, or raises it as a decision."
+                : operation == Operations.FeedbackSend
+                ? $"This request comes from inside attempt `{HeaderAttempt}`. Sending feedback on Jason is a person's own word, given outside any run: the person reads the item and sends it from their own session."
                 : $"This request comes from inside attempt `{HeaderAttempt}`. An approval, an answer, a preference or a campaign's send mode is a person's own word, given outside any run: leave it to the person (`jason approval list`, `jason decision list`) or raise it as a decision.",
             error.Message);
         Assert.Equal(before, await StateAsync(api));
@@ -339,6 +345,12 @@ public class InsideARunTests
                     var campaign = await CampaignAsync(api);
                     await api.PostOkAsync<CampaignDto>(Operations.CampaignStart, new { campaign_id = campaign, actor = Ada }, Ct);
                     return new { campaign_id = campaign, depth = "deep", actor = Ada, reason = "before the board meeting" };
+                }
+
+            case Operations.FeedbackSend:
+                {
+                    var preview = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "idea", title = "A dark theme", text = "A dark theme for the desktop." }, Ct);
+                    return new { mark = preview.Mark, actor = Ada };
                 }
 
             default:

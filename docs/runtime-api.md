@@ -763,6 +763,34 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   rewind is a `subscription_cursor_rewound` line. A line is stamped before it is saved, so a line stamped before the
   moment but saved after one at it is handed again too: a rewind may repeat a line and never skips one.
 
+### `feedback`
+
+- `feedback.preview`: composes one item a person wants to send the team that makes Jason, masks it and answers it as it
+  would go, sending nothing and recording nothing. The request is `kind` (`problem`, `idea` or `question`), `title`,
+  `text`, and where they are stated the person's own `words`, quoted under the text, and the agent `host`. The masking
+  replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
+  (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
+  addresses, and secrets by their shape and by their name; Jason's own ids, codes, commands and versions stay. After
+  masking the runtime adds a line of facts: its version, the system, the plugin and its version, and the host. The answer
+  is the item as the plugin would be handed it (`kind`, `title`, `description`), how many places of each kind were
+  masked, the facts, the account it would go under and every other it could, a `mark`, and `expires_at`, a day later.
+  The account is the global default route's where its plugin sends feedback, else the first a route binds at one that
+  does; `plugin` and `binding` name another of them, and one no route binds at such a plugin is
+  `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item
+  themselves, and that the place is public.
+- `feedback.send`: a person's word that the item a preview showed goes, named by its `mark`. The request is `mark`,
+  `actor` and an optional `reason`. It hands the plugin exactly the previewed title and description, with the mark as
+  the key the provider makes one request by, and answers `{"mark", "outcome", "request", "account", "hand_over"}`:
+  `sent`, with the request the provider made, which its email to the person names, and one `feedback_sent` line that
+  holds the words' sizes and digests and never the words; or `handed_over`, where there is no account or the provider
+  refused the person. A send runs to its end when its caller gives up, and a repeat of a mark that made a request is
+  answered with it again and makes no second one. A mark no preview of this runtime made, or one past its day, is
+  `feedback_preview_unknown`; an item that holds what masking takes out once the contacts changed is `feedback_unmasked`;
+  one whose request may have been made is `feedback_outcome_unknown`, and is never sent again; a provider's limit or
+  throttle is `429` and retryable. An actor not `human` is refused with `feedback_not_human`, no named person with
+  `actor_required`, and a request from inside a run `403` `decided_inside_a_run`. [`docs/plugins.md`](plugins.md),
+  "Sending a person's feedback", is the plugin's half.
+
 ## What a program can read
 
 - **Campaigns**: `campaign.list` and `campaign.get`; `campaign.summary` for counts, `campaign.activity` and
@@ -853,7 +881,8 @@ interrupted.
   `launches.lift`, which needs a person by name: a run that lifted the daily limits would let every role in every
   campaign past them for the rest of the day on no person's word. So is `campaign.review`, which needs a person by name
   too: a run that asked a campaign's manager for a review would launch a check-in on no person's word, and a check-in
-  that asked for its own successor would review for ever.
+  that asked for its own successor would review for ever. So is `feedback.send`, which needs a person by name: an item
+  goes to the team that makes Jason under the person's own account, and only once they have read it.
 - **Work**: `workitem.create`, with `kind` `ai_role` for a role's work or `provider_op` for an operation a plugin
   performs, its arguments in the context's `input` and checked against the operation's contract
   ([docs/contracts/](contracts/README.md)). Work that reaches a real person waits for a person's approval, however it

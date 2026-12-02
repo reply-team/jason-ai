@@ -29,10 +29,10 @@ public sealed record MachineNames(
     public const string MachineMark = "<machine>";
     public const string DomainMark = "<domain>";
 
-    /// <summary>The names of the machine and account this runtime runs as.</summary>
-    public static MachineNames Current(string dataDirectory, string? harnessRoot) =>
+    /// <summary>The names of the machine and account this runtime runs as, with the home it was given.</summary>
+    public static MachineNames Current(string home, string dataDirectory, string? harnessRoot) =>
         new(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            home,
             dataDirectory,
             harnessRoot,
             AppContext.BaseDirectory,
