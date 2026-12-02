@@ -57,6 +57,7 @@ public class ConfinedVerbsTests
         ["campaign start"] = ["campaign", "start", "cmp_A"],
         ["campaign archive"] = ["campaign", "archive", "cmp_A"],
         ["campaign review"] = ["campaign", "review", "cmp_A"],
+        ["feedback send"] = ["feedback", "send", "fbk_A"],
     };
 
     public static TheoryData<string> Entries() => [.. ConfinedVerbs.Table.Select(entry => entry.Command)];

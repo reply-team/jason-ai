@@ -400,6 +400,8 @@ public class DefaultActorTests
         ["block", "list"],
         ["block", "get", "blk_A"],
         ["launches", "list", "--campaign", "cmp_A"],
+        ["feedback", "preview", "--kind", "idea", "--title", "A dark theme", "--text", "A dark theme for the desktop."],
+        ["feedback", "send", "fbk_A"],
         ["decision", "list"],
         ["decision", "get", "dec_A"],
         ["decision", "raise", "wi_A", "--attempt", "att_A", "--question", "Which tone?"],

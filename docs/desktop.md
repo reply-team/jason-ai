@@ -1409,7 +1409,8 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   (`runtime`, `plugin install`, `plugin reload`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
   `journal watch`, `export`, `import`), and eight more that decide who is reached or what runs (`suppression remove`,
   `route set`, `route unset`, `plugin grant`, `plugin revoke`, `role set-profile`, `notification enable`,
-  `notification disable`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that
+  `notification disable`), and `role add`, `project link`, `campaign start`, `campaign archive`, `campaign review` and
+  `feedback send`. A command that
   names an operation these verbs call is refused there too. In every other mode none of them is refused: those the bullet
   above names run with no card; every other one, a standing approval, another preference and a campaign's send mode
   among them, is a card in Ask first and Auto-edit on an older Claude Code and runs in Full access, as any `jason`
