@@ -1,0 +1,7 @@
+{
+  "key": "feedback.level",
+  "version": 1,
+  "case": "the agent never offers to send feedback; the person may still ask for it",
+  "value": { "level": "off" },
+  "expect": "valid"
+}

@@ -258,10 +258,12 @@ instead where it is not offered.
 
 A fourth family is published here, and it is no work at all: the **named preferences**, structured facts about the
 client that a person states, each with a schema, so that a skill can check that one is set before it writes and a
-screen can show it. Five are published:
+screen can show it. Six are published:
 
 - [`agent.interactive_host`](preferences/agent.interactive_host.md) — the agent host `jason session open` starts for
   the person;
+- [`feedback.level`](preferences/feedback.level.md) — whether the person's agent offers to send their feedback on
+  Jason to the team that makes it;
 - [`send_mode.cold`](preferences/send_mode.cold.md) — whether what is sent to a contact who has not answered is
   released without asking, unless something puts it to a person first, or goes to a person first, each one;
 - [`send_mode.warm`](preferences/send_mode.warm.md) — the same for a contact who has answered;

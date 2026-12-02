@@ -1,0 +1,7 @@
+{
+  "key": "feedback.level",
+  "version": 1,
+  "case": "a level that collects without being asked is not accepted: nothing here honours it",
+  "value": { "level": "collect" },
+  "expect": { "invalid": [{ "pointer": "/level", "reason": "enum" }] }
+}
