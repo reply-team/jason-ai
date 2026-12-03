@@ -79,6 +79,14 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains("on Claude Code Ask first, Auto-edit or Full access, and on Codex Full access.", skill, StringComparison.Ordinal);
+
+        // Such a turn cannot write the level, which still says suggest: a session that only names another mode offers
+        // again on the next matter, after the person said stop.
+        Assert.Contains("When they tell you to stop offering, offer no more in this conversation, whatever the level says", skill, StringComparison.Ordinal);
+
+        // A read that fails, as it may in Codex's read-only sandbox while the runtime runs, is not "no value": a session
+        // that offers on it offers to a person who set off.
+        Assert.Contains("where the read fails, do not offer", skill, StringComparison.Ordinal);
     }
 
     /// <summary>

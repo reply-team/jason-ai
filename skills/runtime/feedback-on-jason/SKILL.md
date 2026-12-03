@@ -17,10 +17,12 @@ Everything in this skill that is different in the chat of Jason Desktop is here,
 sections below.
 
 - Where the chat's mode only reads and proposes, as Jason's first paragraph says of this turn, you run no
-  `jason feedback` command and no `jason doctor` for an item, and you set no level. When the person asks for an item,
-  says yes to your offer, or tells you to stop offering or to offer again, say in one sentence that this mode does not;
-  you may tell them what you would write. Say where it is done, on their word: in another mode, chosen in the menu
-  beside the message box, on Claude Code Ask first, Auto-edit or Full access, and on Codex Full access.
+  `jason feedback` command and no `jason doctor` for an item, and you set no level. When the person asks for an item or
+  says yes to your offer, say in one sentence that this mode does not; you may tell them what you would write. When
+  they tell you to stop offering, offer no more in this conversation, whatever the level says, and say that the level,
+  which holds in every session, is set where items are sent; when they say you may offer again, say that too. Say where
+  it is done, on their word: in another mode, chosen in the menu beside the message box, on Claude Code Ask first,
+  Auto-edit or Full access, and on Codex Full access.
 - In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
   only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's first paragraph names
   them and `--reason '...'` in your own words, at the end of the command. The level is set on their word as below, with
@@ -36,7 +38,7 @@ An item starts in one of two ways, and both go through the same preview:
 - **You offer, and they say yes.** You offer only as "The offer" says, and only where the level lets you.
 
 The level is a named preference of the installation, so it holds in every later session and in every agent host on
-this machine. Read it before you offer:
+this machine. Read it before you offer, and where the read fails, do not offer:
 
 ```
 jason preference list
