@@ -69,6 +69,16 @@ public partial class InteractiveSkillTests
 
         // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
         Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);
+
+        // A chat turn that only reads and proposes is Plan only, where Claude Code refuses the preview as well, or a Codex
+        // turn outside Full access, which refuses the send and the level and whose read-only sandbox may keep the preview
+        // from the runtime. A session told to preview there "all the same" meets a refusal or reports Jason unreachable,
+        // and one that sends the person to "a mode that asks first" sends a Codex user to a mode that still does not send.
+        Assert.Contains(
+            "Where the chat's mode only reads and proposes, as Jason's first paragraph says of this turn, you run no `jason feedback` command",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains("on Claude Code Ask first, Auto-edit or Full access, and on Codex Full access.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
