@@ -75,7 +75,7 @@ public sealed partial class FeedbackMasking
         StringComparer.Ordinal);
 
     /// <summary>The names a feedback item is about, Jason's, the agent's and the provider's: never a term alone.</summary>
-    private static readonly HashSet<string> ProductNames = new(["jason", "claude", "reply"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> ProductNames = new("jason claude reply".Split(' '), StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> CompanyKindWords = new(
         ("the and for inc llc ltd corp corporation company group gmbh plc limited holdings partners solutions services labs "
