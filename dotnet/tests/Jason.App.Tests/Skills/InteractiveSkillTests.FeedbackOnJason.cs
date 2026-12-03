@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Jason.Runtime.Tests;
 
 namespace Jason.App.Tests.Skills;
@@ -31,6 +32,17 @@ public partial class InteractiveSkillTests
         // for a private channel to the team and posts what they would never have published.
         Assert.Contains("**say that the place is public**", skill, StringComparison.Ordinal);
         Assert.Contains("You post nothing yourself", skill, StringComparison.Ordinal);
+
+        // The problem form asks for what was run and what it answered "exactly as typed", and has no field for a
+        // description. A person handed one block cuts it by hand, and fills the fields from what they typed, the addresses the
+        // masking replaced among it; a session that lays the text out from the conversation does the same for them. The
+        // labels are read from the form, so a field renamed there leaves no layout naming a field the form no longer has.
+        foreach (var label in ProblemFormLabels("ran", "answered", "expected", "version", "platform"))
+        {
+            Assert.Contains($"**{label}**", skill, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("Take every word from the masked title and description: nothing from the conversation, which the masking never read.", skill, StringComparison.Ordinal);
 
         // An outcome nobody knows may already be a request on the team's side; a second send makes two.
         Assert.Contains("**Never send it again**, not by this mark and not by a new preview of the same item.", skill, StringComparison.Ordinal);
@@ -134,5 +146,17 @@ public partial class InteractiveSkillTests
         Assert.NotEmpty(own);
         var shared = own.Intersect(Runs(Prose(SkillPack.Find("feedback-on-jason").File)), StringComparer.Ordinal).ToList();
         Assert.True(shared.Count == 0, $"'{name}' copies '{shared.FirstOrDefault()}' from feedback-on-jason; point to it instead.");
+    }
+
+    /// <summary>The labels of the problem form's fields, by their ids, as the form words them.</summary>
+    private static IEnumerable<string> ProblemFormLabels(params string[] ids)
+    {
+        var form = File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), ".github", "ISSUE_TEMPLATE", "problem.yml"));
+        foreach (var id in ids)
+        {
+            var label = Regex.Match(form, $@"\bid: {id}\s+attributes:\s+label: (?<label>[^\r\n]+)");
+            Assert.True(label.Success, $"The problem form has no field '{id}' with a label.");
+            yield return label.Groups["label"].Value.Trim();
+        }
     }
 }

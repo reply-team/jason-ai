@@ -192,10 +192,19 @@ answered is "the command was stopped" below.
 The preview's `account` is null and its `hand_over` is set where no account here sends feedback, and a send answers
 `handed_over` where the provider refused the person or failed without making a request. Either way:
 
-- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`;
+- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`; where its `place` is
+  `problem_form`, laid out as below;
 - **say that the place is public**: anyone can read what is posted there, so they read it once more before posting;
 - name the item's files, which did not go: adding them there is theirs too, and a file posted there is public;
 - pass on its `notes` as they are.
+
+The problem form has no field for a description: it asks what was run, what it answered and what was expected. Lay the
+text out for it, so the person pastes each part rather than cutting it by hand: under **What you ran**, each command
+the description names, as it prints it, or where it names none, the sentences that say what was tried; under **What you
+expected**, the sentences that say what was expected; under **What it answered**, every other sentence of the
+description, word for word, the person's words among them. The link fills **Version** and **Platform**. Take every word
+from the masked title and description: nothing from the conversation, which the masking never read. An idea or a
+question goes to its place with the title and the description as they are.
 
 Posting it is theirs. You post nothing yourself: no browser, no issue, no message of your own.
 
