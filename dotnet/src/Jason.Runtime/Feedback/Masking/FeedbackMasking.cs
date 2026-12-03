@@ -55,7 +55,9 @@ public enum MaskKind
 /// and across a line break, as a whole word: digits and underscores separate words, a letter does not. A name that is also
 /// an everyday word — Grant, Will, Long — is found only as the contact list spells it and capitalised, so "grant access"
 /// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
-/// company it is. A name is also found as JSON writes it, <c>Inés</c> for Inés.
+/// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
+/// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
+/// JSON writes it, <c>Inés</c> for Inés.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -68,9 +70,12 @@ public sealed partial class FeedbackMasking
         ("will mark grant long young rose may june april august bill frank hope joy art gene sky summer winter dawn faith "
             + "grace rich said page case park lane king little white black brown green gray grey hall wood ward bell cook "
             + "hunt new best love chase hunter cash jay ray sun star stone fox rob sue pat don ben max joe hill field pearl "
-            + "amber sage miles dean wade heath glen bird pine can more free great fair frost jason claude reply")
+            + "amber sage miles dean wade heath glen bird pine can more free great fair frost")
             .Split(' '),
         StringComparer.Ordinal);
+
+    /// <summary>The names a feedback item is about, Jason's, the agent's and the provider's: never a term alone.</summary>
+    private static readonly HashSet<string> ProductNames = new(["jason", "claude", "reply"], StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> CompanyKindWords = new(
         ("the and for inc llc ltd corp corporation company group gmbh plc limited holdings partners solutions services labs "
@@ -301,6 +306,11 @@ public sealed partial class FeedbackMasking
 
     private void AddTerm(string text, Mark term, bool everydayRule)
     {
+        if (ProductNames.Contains(text))
+        {
+            return;
+        }
+
         var key = text.ToLowerInvariant();
         if (everydayRule && !key.Contains(' ', StringComparison.Ordinal) && EverydayWords.Contains(key))
         {

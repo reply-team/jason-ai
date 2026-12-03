@@ -772,10 +772,12 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   refused as `host` `enum`, naming those words and never the value given. The masking
   replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
   (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
-  addresses, and secrets by their shape and by their name; Jason's own ids, codes, commands and versions stay. After
-  masking the runtime adds a line of facts: its version, the system, the plugin and its version, and the host. The answer
-  is the item as the plugin would be handed it (`kind`, `title`, `description`), how many places of each kind were
-  masked, the facts, the account it would go under and every other it could, a `mark`, and `expires_at`, a day later.
+  addresses, and secrets by their shape and by their name; Jason's own ids, codes, commands and versions stay. The words
+  Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
+  Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
+  the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,
+  `description`), how many places of each kind were masked, the facts, the account it would go under and every other it
+  could, a `mark`, and `expires_at`, a day later.
   The title is at most 255 characters once masked and the description 8000, counted in UTF-16 units, so an emoji is
   two; a title of more than 1020 as written, or a text and words of more than 32000 together, is refused before it is
   masked. The masked title, text and words are read once more before a mark is given, and an item that still holds what
