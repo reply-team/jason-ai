@@ -19,6 +19,10 @@ starts because you started it, or because somebody registered it to start at log
 configured**: a fresh installation performs no provider work at all until an operator has installed a plugin and
 written a route.
 
+When the answer you are about to end settles the person's confusion about Jason, such as a line of `jason status` they
+could not read or a version that looked wrong, or something of Jason's that let them down, load `feedback-on-jason`
+before you end it and do as its "The offer" says.
+
 ## Is it running
 
 ```

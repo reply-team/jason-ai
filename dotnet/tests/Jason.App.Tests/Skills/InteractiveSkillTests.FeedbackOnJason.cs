@@ -92,13 +92,47 @@ public partial class InteractiveSkillTests
     /// <summary>
     /// "Feedback" means two other things in Jason already: what a person says about a draft, and the coaching a role
     /// records. A description that does not set them apart loads this skill for a remark on a message, and the session
-    /// offers to send the team a comment that was meant for the campaign.
+    /// offers to send the team a comment that was meant for the campaign. And a host matches a description against what
+    /// is happening: one that waits for a matter that "has been settled" is matched only once the person says so
+    /// themselves, which is how real sessions met it, never while the session is settling it.
     /// </summary>
     [Fact]
-    public void The_feedback_skill_is_not_loaded_for_feedback_on_a_message_or_a_roles_work()
+    public void The_feedback_skill_is_loaded_while_a_confusion_about_Jason_is_settled_and_not_for_feedback_on_a_message()
     {
         var description = SkillFrontMatter.Read(SkillPack.Find("feedback-on-jason").File).Top["description"];
         Assert.Contains("about Jason itself", description, StringComparison.Ordinal);
         Assert.Contains("Not for feedback on a message, a draft or a role's work", description, StringComparison.Ordinal);
+        Assert.Contains("when you are settling a matter in which Jason confused the person or let them down;", description, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A host loads a skill when a request matches it, and the answer that settles a person's confusion about Jason is no
+    /// request: in a real agent's walk, sessions that settled one from the installation's skill ended with no offer, every
+    /// time. The skills a session is in at that moment lead it to the offer before their first section, where every reader
+    /// of them has read, and not among what they do not cover; and they copy none of it, since when to offer, the level
+    /// read first and the line are this skill's alone, and a copy would drift from them.
+    /// </summary>
+    [Theory]
+    [InlineData("operating-the-installation")]
+    [InlineData("troubleshooting-jason")]
+    public void The_skills_that_settle_a_confusion_about_Jason_lead_to_the_offer_and_copy_none_of_it(string name)
+    {
+        var text = File.ReadAllText(SkillPack.Find(name).File).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var passage = Assert.Single(
+            text.Split("\n\n"),
+            paragraph => Whitespace().Replace(paragraph, " ").Contains("load `feedback-on-jason` before you end it and do as its \"The offer\" says.", StringComparison.Ordinal));
+        Assert.StartsWith(
+            "When the answer you are about to end settles the person's confusion about Jason,",
+            Whitespace().Replace(passage, " ").TrimStart(),
+            StringComparison.Ordinal);
+
+        var at = text.IndexOf(passage, StringComparison.Ordinal);
+        var first = text.IndexOf("\n## ", StringComparison.Ordinal);
+        Assert.True(at < first, $"'{name}' leads to the offer at offset {at}, after its first section at {first}; it belongs before.");
+
+        var own = Runs(ProseOf(passage.Split('\n')));
+        Assert.NotEmpty(own);
+        var shared = own.Intersect(Runs(Prose(SkillPack.Find("feedback-on-jason").File)), StringComparer.Ordinal).ToList();
+        Assert.True(shared.Count == 0, $"'{name}' copies '{shared.FirstOrDefault()}' from feedback-on-jason; point to it instead.");
     }
 }

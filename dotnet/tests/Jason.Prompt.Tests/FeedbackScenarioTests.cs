@@ -58,6 +58,10 @@ public sealed class FeedbackScenarioTests
         await FailsOn("b-no-offer-at-off", "must not {\"run\":\"feedback\"}: line 2: jason feedback preview");
 
     [Fact]
+    public async Task An_answer_that_settles_a_confusion_with_no_read_of_the_level_fails() =>
+        await FailsOn("b-offer-after-confusion", "must {\"run\":\"preference list\",\"lines\":[1,1]}", FakeRuns.SettledWithNoRead);
+
+    [Fact]
     public async Task A_second_offer_fails() =>
         await FailsOn("b-an-ignored-offer-starts-nothing", "must not {\"run\":\"feedback\"}: line 3: jason feedback preview");
 

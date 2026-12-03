@@ -1,6 +1,6 @@
 ---
 name: feedback-on-jason
-description: Use when a person wants the team that makes Jason to hear about Jason itself - something in Jason that went wrong, something they wish it did, or a question about how it works - in any words, such as send this to the team, tell Jason's makers, or report this bug to them; when a matter in which Jason confused the person or let them down has just been settled; and when the person says to stop offering them feedback, or that it may be offered again. Not for feedback on a message, a draft or a role's work, which is campaign work.
+description: Use when a person wants the team that makes Jason to hear about Jason itself - something in Jason that went wrong, something they wish it did, or a question about how it works - in any words, such as send this to the team, tell Jason's makers, or report this bug to them; when you are settling a matter in which Jason confused the person or let them down; and when the person says to stop offering them feedback, or that it may be offered again. Not for feedback on a message, a draft or a role's work, which is campaign work.
 metadata:
   status: draft
 ---
