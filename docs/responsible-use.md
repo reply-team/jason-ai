@@ -54,9 +54,10 @@ When you choose to send feedback on Jason to the team that makes it, the runtime
 go, and sends it only when you say so: one request, made through your own Reply account and under its identity, to
 ReplyApp Inc. The item holds the title and the text you agreed to, with your own words as you gave them, after the
 runtime has replaced the names, addresses, numbers and keys it recognises, and Jason's version, your system, the plugin
-that sends it and its version, and the agent you work in. ReplyApp Inc. receives it as a support request, answers you by
-email at that account's address, and processes it under its privacy policy (<https://reply.io/privacy-policy/>). Nothing
-of this kind is sent unless you send it.
+that sends it and its version, and the agent you work in. It also carries the files you choose to add, such as a
+screenshot or the file `jason doctor` writes, as they are: nothing in a file is replaced. ReplyApp Inc. receives it as a
+support request, answers you by email at that account's address, and processes it under its privacy policy
+(<https://reply.io/privacy-policy/>). Nothing of this kind is sent unless you send it.
 
 ### Personal data
 
