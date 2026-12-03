@@ -7,8 +7,8 @@
 // small record of what the account holds, so a test can plant a world and read back what happened. It imitates Reply's API
 // for one route alone, the raw calls the plugin makes for a person's feedback on Jason, which no work command sends:
 // `api /v3/support/jason-feedback --method POST --body -`, which makes the request, and
-// `api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`, which adds a file to it; and it answers
-// `api --help` as the release it stands in for prints it. `--file` and `--header` are the raw call's only from the
+// `api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`, which adds a file to it; and it
+// answers `api --help` as the release it stands in for prints it. `--form` and `--header` are the raw call's only from the
 // release that added them: a test's store teaches them (`.jason-stand-in-api`), and without that they are options this
 // program does not know, as the release `ReplyCliRelease` names does not. `api` for any other route or method is a command
 // this program does not know, and a plugin that reached for it fails here. A flag this program does not know is a usage error too, so a plugin that reached for
@@ -84,7 +84,7 @@ if (noun == "api")
         return await Account.ApiHelpAsync(profile, args);
     }
 
-    if (!Account.KnowsFileAndHeader() && call.FirstOrDefault(word => word is "--file" or "--header") is { } unknown)
+    if (!Account.KnowsFormAndHeader() && call.FirstOrDefault(word => word is "--form" or "--header") is { } unknown)
     {
         return await UsageAsync($"unknown option '{unknown}'");
     }

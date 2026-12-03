@@ -5,6 +5,9 @@ absorbed by a release of this package alone.
 
 ## 0.21.1
 
+- A file is added with `reply api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`, the
+  Reply CLI's form option, and the CLI that sends files is the one where `reply api --help` lists `--form`, since the
+  option 0.21.0 asked for never came in a release of the CLI.
 - A request that may have been made (`feedback_outcome_unknown`) no longer says the item is not sent again. The runtime
   keeps only the mark from going again, and a new preview of the same item may make a second request, so the runtime's
   own words tell the person not to send it again by either, and the package's say only what Reply did or did not

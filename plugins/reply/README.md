@@ -478,7 +478,7 @@ names too; where it stands, in the contract's words, `new`, `in_progress`, `need
 word of Reply's this version does not know; and when it was made.
 
 One invocation makes at most one request, and a request whose end is unknown is not made again. The package first asks
-the CLI, once an invocation, what its raw call carries: `reply api --help`, read for the `--file <path>` and
+the CLI, once an invocation, what its raw call carries: `reply api --help`, read for the `--form <field>` and
 `--header <header>` options, and never a call that fails for want of one, which would already have gone. Where it sends
 a header, the request carries the item's key as Reply's `Idempotency-Key`, a digest of the item's kind, title and
 description that is the same for every preview of the same item, so a repeat of the same item answers the first
@@ -486,15 +486,16 @@ request; where it does not, the item goes without the key, as it did before, and
 for one preview.
 
 Where the item has files, the request is made first, and then each file is added to it, in order, one call a file:
-`reply api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`, the path as the runtime gave it.
-The CLI reads the file and sends it as it is; this package never opens it, and the command line, which the invocation's
-log keeps, carries its path and nothing of what it holds. A file's call never fails the send: the request is made, so the
-answer is that request, with what became of each file, and a file that did not go is never tried again, nor is the
-request made again for it. An item sent again with its files, which Reply answers under the key with the request the
-item made the first time, puts them on that request a second time: `reply api` prints that answer as it prints a new
-request, so the package cannot tell the two apart. With ten files Reply refuses each, as the request holds its ten from
-the first send, and each is answered `not_attached`.
-Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
+`reply api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`: one form part, named `file`
+as Reply's route reads it, and the path as the runtime gave it, in the same argument after the `@`, a space, a `;` or an
+`=` in it included. The CLI reads the file and sends it as it is; this package never opens it, and the command line,
+which the invocation's log keeps, carries its path and nothing of what it holds. A file's call never fails the send: the
+request is made, so the answer is that request, with what became of each file, and a file that did not go is never
+tried again, nor is the request made again for it. An item sent again with its files, which Reply answers under the key
+with the request the item made the first time, puts them on that request a second time: `reply api` prints that answer
+as it prints a new request, so the package cannot tell the two apart. With ten files Reply refuses each, as the request
+holds its ten from the first send, and each is answered `not_attached`.
+Where the item has files and the CLI sends none — a reply-cli from before `--form` — the send
 is refused before anything goes, `feedback_files_unsupported`: update it, `npm install -g reply-cli`, and send the same
 item again, or send it without its files. A help that does not come, one past ten seconds, an exit other than 0 or
 nothing printed, is no sign of an older CLI, which prints its help and exits 0: an item with files is then refused
@@ -543,7 +544,7 @@ contract, and the runtime answers it as retryable, with when the next may go, fr
 | Reply answered 401, or 403 with `TEAM_REQUIRED` or `TEAM_NOT_ACCESSIBLE`; or the CLI refused for want of a working credential (`auth.*`), or answered `access.denied`. | `feedback_unauthorized` | permanent | Sign that profile in again, or name the team in the route's binding (`team_id`), and send it again. |
 | The CLI could not be started, or could not reach Reply and sent nothing (`network`, `reply.unavailable`). | `feedback_unavailable` | transient | Send the same item again later. |
 | The item has files and `reply api --help` did not print its help (past ten seconds, an exit other than 0, or nothing printed): whether the CLI sends a file is not known, and nothing was sent. | `feedback_unavailable` | transient | Send the same item again; if the help never comes, `reply api --help` run by hand shows why. |
-| The item has files and `reply api --help` lists no `--file`: the CLI predates sending a file, and nothing was sent. | `feedback_files_unsupported` | permanent | Update the CLI, `npm install -g reply-cli`, and send the same item again, or send it without its files. |
+| The item has files and `reply api --help` lists no `--form`: the CLI predates sending a file, and nothing was sent. | `feedback_files_unsupported` | permanent | Update the CLI, `npm install -g reply-cli`, and send the same item again, or send it without its files. |
 | The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown`, or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Do not send the item again, by its mark or by a new preview: the runtime keeps only the mark from going again, and a new preview may make a second request. If the request was made, Reply's email says so. |
 
 ## What can go wrong

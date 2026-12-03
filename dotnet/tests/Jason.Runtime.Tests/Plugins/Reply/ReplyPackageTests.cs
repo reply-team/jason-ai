@@ -1721,7 +1721,9 @@ public class ReplyPackageTests
     /// The changelog opens with 0.21.1: a request that may have been made no longer says the item is not sent again, since
     /// the runtime keeps only the mark from going again and a new preview may make a second request; three refusals no
     /// longer say what the runtime says beside them, and the sign-in remedy no longer explains PowerShell to every reader;
-    /// the README brings the limit's class to the retryable answer; and it needs the same Jason as 0.21.0.
+    /// the README brings the limit's class to the retryable answer; a file is added by the CLI's form option, and a CLI
+    /// sends files where its help lists it, the option 0.21.0 asked for having never come in a release of the CLI; and it
+    /// needs the same Jason as 0.21.0.
     /// </summary>
     [Fact]
     public void The_changelog_opens_with_0_21_1_a_request_that_may_have_been_made_and_what_the_runtime_keeps_from_going_again()
@@ -1735,7 +1737,9 @@ public class ReplyPackageTests
                 "`feedback_outcome_unknown`", "no longer says the item is not sent again", "only the mark from going again",
                 "a new preview of the same item may make a second request", "Three feedback refusals read as one message each",
                 "`feedback_limit_reached`", "the runtime says when", "`feedback_unauthorized`", "`reply.cmd auth login`",
-                "without the execution policy's explanation", "is answered as retryable", "Needs Jason 0.53.0 or newer, as 0.21.0 did.",
+                "without the execution policy's explanation", "is answered as retryable",
+                "`reply api /v3/support/jason-feedback/<id>/attachments --method POST --form file=@<path>`",
+                "where `reply api --help` lists `--form`", "Needs Jason 0.53.0 or newer, as 0.21.0 did.",
             },
             word => Assert.Contains(word, section, StringComparison.Ordinal));
         Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSection(1)), StringComparison.Ordinal);

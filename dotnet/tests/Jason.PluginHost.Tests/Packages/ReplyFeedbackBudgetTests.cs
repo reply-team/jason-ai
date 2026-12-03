@@ -22,10 +22,13 @@ public class ReplyFeedbackBudgetTests
         Usage: reply api [options] <path>
 
         Options:
-          --method <verb>    HTTP method (default GET; POST when --body or --file is given)
+          --method <verb>    HTTP method (default GET; POST when --body or --form is
+                             given)
           --body <json>      JSON body: inline, @file, or - for stdin
-          --file <path>      Send a file as multipart/form-data, in one part named "file"
+          --form <field>     A multipart/form-data part: name=@path sends a file,
+                             name=value a text (repeat for more) (default: [])
           --header <header>  Add a request header, 'Name: value' (repeat for more)
+                             (default: [])
           -h, --help         display help for command
         """;
 

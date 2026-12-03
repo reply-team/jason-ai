@@ -2229,7 +2229,7 @@ export const ROWS = {
         "note": "The Reply this account signs in to takes no feedback at its address, so no request was made. The item goes to the person to post themselves."
       },
       "files_unsupported": {
-        "when": "The item has files and `reply api --help` lists no `--file`: the Reply CLI installed predates sending a file, so nothing was sent.",
+        "when": "The item has files and `reply api --help` lists no `--form`: the Reply CLI installed predates sending a file, so nothing was sent.",
         "code": "feedback_files_unsupported",
         "class": "permanent",
         "note": "The Reply CLI installed here cannot send a file, so nothing was sent. Update it (`npm install -g reply-cli`) and send the same item again, or send it without its files."
