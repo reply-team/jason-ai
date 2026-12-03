@@ -88,11 +88,12 @@ public class FeedbackCommandsTests
     }
 
     /// <summary>
-    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read under
-    /// another name than the runtime publishes, a file unnamed or unsaid that it goes unmasked — or one that does not say how
-    /// to send it, which other accounts it could go under, or how to name one, or that lists the chosen one among them; a
-    /// hand-over that does not say where to post, that the place is public, or which files to add there; and a
-    /// send that does not say which files went and which did not, or that the item is not sent again for one that did not.
+    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read
+    /// under another name than the runtime publishes, a file unnamed or unsaid that it goes unmasked — or one that does
+    /// not say how to send it, which other accounts it could go under, or how to name one, as an example of one, or
+    /// that lists the chosen one among them; a hand-over that does not say where to post, that the place is public, or
+    /// which files to add there; and a send that does not say which files went and which did not, or that the item is
+    /// not sent again for one that did not.
     /// </summary>
     [Fact]
     public async Task For_a_person_the_preview_shows_the_item_whole_and_a_hand_over_says_where_and_that_it_is_public()
@@ -111,7 +112,7 @@ public class FeedbackCommandsTests
             "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret", "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",
             "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
-            "To send it under another, preview it again naming that account: --plugin reply --binding '{\"profile\":\"personal\"}'",
+            "To send it under another, preview it again naming that account, for example: --plugin reply --binding '{\"profile\":\"personal\"}'",
         })
         {
             Assert.Contains(shown, preview.Text, StringComparison.Ordinal);

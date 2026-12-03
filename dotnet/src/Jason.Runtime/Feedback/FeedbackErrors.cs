@@ -65,7 +65,7 @@ internal static class FeedbackErrors
             FeedbackContract.Unavailable => (StatusCodes.Status502BadGateway, true),
             _ => (StatusCodes.Status502BadGateway, false),
         };
-        var later = retryAfterSeconds is { } seconds ? " The next may go in " + Wait(seconds) + "." : string.Empty;
+        var later = retryAfterSeconds is int seconds and > 0 ? " The next may go in " + Wait(seconds) + "." : string.Empty;
         return new DomainException(status, code, message + later, retryable);
     }
 

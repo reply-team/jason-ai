@@ -45,7 +45,7 @@ public static class FeedbackRenderers
             if (others.Count > 0)
             {
                 lines.AddRange(others.Select((other, index) => (index == 0 ? "Also:" : string.Empty).PadRight(Label) + Account(other)));
-                lines.Add("To send it under another, preview it again naming that account: " + Naming(others[0]));
+                lines.Add("To send it under another, preview it again naming that account, for example: " + Naming(others[0]));
             }
 
             lines.Add("Mark:".PadRight(Label) + preview.Mark + ", until " + RenderText.Moment(preview.ExpiresAt));

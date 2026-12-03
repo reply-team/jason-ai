@@ -268,10 +268,11 @@ public sealed class FeedbackServiceTests
     /// <summary>
     /// Catches a send under another account than the preview named, a second request for a repeat — the provider's next
     /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; a moment the
-    /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; the item's subject,
-    /// Jason, masked or refused because a contact is named so; and a send refused, or the facts line masked, for what the
-    /// runtime itself added after masking: the plugin's id, which a word of a contact's company may be. That the provider is
-    /// handed exactly what the preview showed, once, is held on the real package, in <c>ReplyFeedbackSendTests</c>.
+    /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; the item's
+    /// subject, Jason, masked or refused because a contact is named so; and a preview refused, or the facts line
+    /// masked, for what the runtime itself added after masking: the plugin's id, which a word of a contact's company
+    /// may be. That the provider is handed exactly what the preview showed, once, is held on the real package, in
+    /// <c>ReplyFeedbackSendTests</c>.
     /// </summary>
     [Fact]
     public async Task A_send_hands_over_exactly_what_the_preview_showed_and_a_repeat_makes_no_second_request()
@@ -407,7 +408,7 @@ public sealed class FeedbackServiceTests
     /// mark, where it keeps only this one, rather than telling the person not to send it by this mark or by a new preview,
     /// which may make a second request, and that the provider's email, said once, tells whether the first arrived; and a
     /// limit that does not say when the next may go, or says it in seconds rather than as a person reads a wait, or sooner
-    /// than the provider's wait.
+    /// than the provider's wait; and a wait of none said as one of 0 seconds.
     /// </summary>
     [Fact]
     public async Task A_mark_whose_request_may_have_been_made_is_never_sent_again_and_one_refused_for_a_limit_may_be()
@@ -417,6 +418,7 @@ public sealed class FeedbackServiceTests
         var unsettled = await PreviewAsync(api, "Campaign list hangs", "It waits.");
         var limited = await PreviewAsync(api, "Campaign list hangs again", "It still waits.");
         var leap = await PreviewAsync(api, "Campaign list hangs at midnight", "It waits a second longer.");
+        var busy = await PreviewAsync(api, "Campaign list hangs while busy", "It waits for nothing.");
         invoker.Answer(
             FakeFeedbackInvoker.Failure(FeedbackContract.OutcomeUnknown, FailureClass.Ambiguous),
             FakeFeedbackInvoker.Failure(FeedbackContract.LimitReached, FailureClass.Permanent, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 86200 }));
@@ -428,6 +430,8 @@ public sealed class FeedbackServiceTests
         invoker.Answer(FakeFeedbackInvoker.Made("FB-9", createdAt: "2026-12-31T23:59:60Z"));
         var unread = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.BadGateway, Ct);
         var unreadAgain = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+        invoker.Answer(FakeFeedbackInvoker.Failure(FeedbackContract.Busy, FailureClass.Transient, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 0 }));
+        var noWait = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = busy.Mark, actor = Ada }, HttpStatusCode.TooManyRequests, Ct);
 
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (unknown.Code, unknown.Retryable));
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (spent.Code, spent.Retryable));
@@ -446,6 +450,7 @@ public sealed class FeedbackServiceTests
         Assert.EndsWith(" The next may go in 23 hours and 57 minutes.", limit.Message, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, later.Outcome);
         Assert.Equal((FeedbackContract.OutcomeUnknown, FeedbackContract.OutcomeUnknown), (unread.Code, unreadAgain.Code));
+        Assert.Equal((FeedbackContract.Busy, "the provider said no"), (noWait.Code, noWait.Message));
         await using var db = Open(api);
         Assert.Equal([limited.Mark], await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).Select(entry => entry.Key).ToListAsync(Ct));
     }

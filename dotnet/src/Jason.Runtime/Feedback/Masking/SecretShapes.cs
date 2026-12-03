@@ -4,7 +4,7 @@ namespace Jason.Runtime.Feedback.Masking;
 
 /// <summary>
 /// Secrets in a text: keys, tokens, passwords and private keys, found by their shape or by the name they are given. One
-/// finder serves the masking and the check before a send, so what one replaces is exactly what the other refuses.
+/// finder serves the masking and the preview's check, so what one replaces is exactly what the other refuses.
 /// </summary>
 /// <remarks>
 /// <para>
