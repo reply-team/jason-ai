@@ -47,7 +47,7 @@ jason preference list
 | `feedback.level` | You |
 |---|---|
 | `suggest`, or no value | may offer, as "The offer" says |
-| `off` | never offer; a person who asks is still answered in full |
+| `off` | never offer, and say nothing of an offer or of the level; a person who asks is still answered in full |
 
 When the person says to stop offering ("stop suggesting feedback", "don't ask me about that again"), set `off` at
 once; when they say you may offer again, set `suggest`. Ask no confirming question, and say in one line what you set.
@@ -72,7 +72,7 @@ In PowerShell, which has no here-document, pipe the value in:
 ## The offer
 
 **Before any offer, read the level** as "Two ways in, and the level" says: at `off`, or where the read fails, there is no
-offer.
+offer and no word about one.
 
 Offer after any confusion the person had about Jason, not only after a defect: a command that failed or answered
 something they did not expect, a state or a word of Jason's they could not read, a page or a skill that sent them the

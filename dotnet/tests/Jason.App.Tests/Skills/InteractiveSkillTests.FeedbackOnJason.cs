@@ -141,8 +141,10 @@ public partial class InteractiveSkillTests
         Assert.Contains("where the read fails, do not offer", skill, StringComparison.Ordinal);
 
         // The skills that settle a confusion send a session straight to "The offer", past the section that reads the level.
-        // Real sessions sent there at off offered all the same, with no read; so the offer itself starts with the read.
-        Assert.Contains("**Before any offer, read the level** as \"Two ways in, and the level\" says: at `off`, or where the read fails, there is no offer.", skill, StringComparison.Ordinal);
+        // Real sessions sent there at off offered all the same, with no read; so the offer itself starts with the read. And
+        // one that kept from offering at off said so in its last line, which names feedback to a person who asked to hear
+        // no more of it.
+        Assert.Contains("**Before any offer, read the level** as \"Two ways in, and the level\" says: at `off`, or where the read fails, there is no offer and no word about one.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
