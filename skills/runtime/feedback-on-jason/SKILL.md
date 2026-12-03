@@ -74,7 +74,7 @@ In PowerShell, which has no here-document, pipe the value in:
 Offer after any confusion the person had about Jason, not only after a defect: a command that failed or answered
 something they did not expect, a state or a word of Jason's they could not read, a page or a skill that sent them the
 wrong way, a thing they expected Jason to do that it does not. Confusion about their own business, their prospects or
-a campaign's content is not about Jason.
+a campaign's content is not about Jason. While the quick start runs, make no offer: its messages end as its steps say.
 
 1. **Finish their task first.** The offer never comes before the answer, the repair or the work they asked for.
 2. **Then one closing line**, the last line of the message that settles it, said as a fact they may take up or leave,

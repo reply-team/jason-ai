@@ -15,6 +15,12 @@ public partial class InteractiveSkillTests
         // down what the person said about Jason before they agreed that anything should be written at all.
         Assert.Contains("Until they say yes, write no item and run no `jason feedback` command.", skill, StringComparison.Ordinal);
 
+        // The installation's skill sends a session here when it settles a confusion, and the same session goes on into the
+        // quick start the moment an install is ready, its first confusion often a line of `jason status`. Said only in the
+        // quick start's own skill, the rule loses to the one this skill's leads point to, and the person's first campaign
+        // ends a message with an offer instead of its next step.
+        Assert.Contains("While the quick start runs, make no offer: its messages end as its steps say.", skill, StringComparison.Ordinal);
+
         // The send is the step that reaches the provider under the person's own account. Without this sentence a
         // session that showed the preview reads the person's silence, or their "looks fine", as the word to send.
         Assert.Contains("Then ask whether to send it, and stop. **Send only on their word**", skill, StringComparison.Ordinal);
