@@ -490,7 +490,11 @@ Where the item has files, the request is made first, and then each file is added
 The CLI reads the file and sends it as it is; this package never opens it, and the command line, which the invocation's
 log keeps, carries its path and nothing of what it holds. A file's call never fails the send: the request is made, so the
 answer is that request, with what became of each file, and a file that did not go is never tried again, nor is the
-request made again for it. Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
+request made again for it. An item sent again with its files, which Reply answers under the key with the request the
+item made the first time, puts them on that request a second time: `reply api` prints that answer as it prints a new
+request, so the package cannot tell the two apart. With ten files Reply refuses each, as the request holds its ten from
+the first send, and each is answered `not_attached`.
+Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
 is refused before anything goes, `feedback_files_unsupported`: update it, `npm install -g reply-cli`, and send the same
 item again, or send it without its files. A help that does not come, one past ten seconds, an exit other than 0 or
 nothing printed, is no sign of an older CLI, which prints its help and exits 0: an item with files is then refused

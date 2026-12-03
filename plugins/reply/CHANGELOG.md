@@ -15,6 +15,10 @@ absorbed by a release of this package alone.
   Windows PowerShell in a few words, without the execution policy's explanation, which every other reader read too. The
   README says that `feedback_limit_reached`, `permanent` in the contract, is answered as retryable: a class of feedback
   says what kind of end it was, and not whether the item may go again.
+- Known, as in 0.21.0: an item sent again with its files, which Reply answers under the key with the request the item
+  made the first time, puts them on that request a second time, since `reply api` prints that answer as it prints a new
+  request. With ten files Reply refuses each, as the request holds its ten from the first send, and each is answered
+  `not_attached`.
 - Needs Jason 0.53.0 or newer, as 0.21.0 did.
 
 ## 0.21.0
