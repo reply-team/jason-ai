@@ -21,7 +21,7 @@
         "required": ["kind", "request", "status", "plugin", "plugin_version", "binding_identity", "title", "description", "files", "files_attached"],
         "properties": {
           "kind": { "enum": ["problem", "idea", "question"], "description": "The item's kind." },
-          "request": { "type": "string", "minLength": 1, "description": "The provider's own id of the request it made." },
+          "request": { "type": "string", "minLength": 1, "description": "The provider's own id of the request it made. The same id may stand on more than one line: a provider that keeps one request for one item answers a second send of the same item with the request it made first." },
           "status": { "enum": ["new", "in_progress", "needs_response", "done", "unknown"], "description": "Where the request stood when the provider answered." },
           "plugin": { "type": "string", "minLength": 1, "description": "The plugin the item was sent through." },
           "plugin_version": { "type": "string", "minLength": 1, "description": "The version of the plugin it was sent at." },
