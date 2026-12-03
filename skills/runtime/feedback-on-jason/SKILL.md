@@ -51,13 +51,13 @@ jason preference list
 
 When the person says to stop offering ("stop suggesting feedback", "don't ask me about that again"), set `off` at
 once; when they say you may offer again, set `suggest`. Ask no confirming question, and say in one line what you set.
-Name the person as the actor:
+Name the person as the actor, `human:` and the name they gave you, or else the name of the account you run under:
 
 ```
-jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
+jason preference set feedback.level --actor human:<their-name> --value-file - <<'EOF'
 {"level":"off"}
 EOF
-jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
+jason preference set feedback.level --actor human:<their-name> --value-file - <<'EOF'
 {"level":"suggest"}
 EOF
 ```
@@ -65,7 +65,7 @@ EOF
 In PowerShell, which has no here-document, pipe the value in:
 
 ```
-'{"level":"off"}' | jason preference set feedback.level --actor human:ada --value-file -
+'{"level":"off"}' | jason preference set feedback.level --actor human:<their-name> --value-file -
 ```
 
 ## The offer
@@ -174,7 +174,7 @@ The preview sends nothing and records nothing. Show the person, from its answer:
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read:
 
 ```
-jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:ada
+jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:<their-name>
 ```
 
 - **A no** sends nothing, and you do nothing more with the item.
