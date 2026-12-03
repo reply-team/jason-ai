@@ -63,14 +63,7 @@ internal static partial class Account
         switch (instruction is null ? string.Empty : Text(instruction, "kind"))
         {
             case "prints":
-                await Console.Out.WriteAsync(Text(instruction!, "stdout"));
-                await Console.Out.FlushAsync();
-                if (Text(instruction!, "stderr") is { Length: > 0 } said)
-                {
-                    await Console.Error.WriteLineAsync(said);
-                }
-
-                return Number(instruction!, "exit_code");
+                return await PlayAsync(instruction!);
 
             case "hang":
                 await Task.Delay(Number(instruction!, "milliseconds"));
@@ -1276,6 +1269,19 @@ internal static partial class Account
         }
 
         return ids.Count == 0 ? null : ids;
+    }
+
+    /// <summary>A <c>prints</c> instruction played: its <c>stdout</c>, then its <c>stderr</c> where it has one, and its exit code.</summary>
+    private static async Task<int> PlayAsync(JsonObject instruction)
+    {
+        await Console.Out.WriteAsync(Text(instruction, "stdout"));
+        await Console.Out.FlushAsync();
+        if (Text(instruction, "stderr") is { Length: > 0 } said)
+        {
+            await Console.Error.WriteLineAsync(said);
+        }
+
+        return Number(instruction, "exit_code");
     }
 
     private static async Task<int> PrintAsync(Ending ending)

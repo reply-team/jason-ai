@@ -74,9 +74,10 @@ internal static partial class Account
 
     /// <summary>
     /// <c>reply api --help</c>: commander prints it before any account is read, so it asks for no sign-in; it is recorded
-    /// with the rest, under the profile named, where a store this stand-in planted is found. A test may script it, by an
-    /// instruction whose <c>match</c> is <c>--help</c> alone, to print something else and exit as it says, or to take
-    /// long before it answers; an instruction for the raw call that names no match is left for the call it was meant for.
+    /// with the rest, under the profile named, where a store this stand-in planted is found. A test may script it, by a
+    /// <c>prints</c> instruction whose <c>match</c> is <c>--help</c>, to print something else and exit as it says; an
+    /// instruction for the raw call that names no match is left for the call it was meant for. A help that hangs is held
+    /// where the package's clock can be moved, not here, where it would cost a test the help's whole ten seconds.
     /// </summary>
     public static async Task<int> ApiHelpAsync(string profile, string[] argv)
     {
@@ -86,17 +87,9 @@ internal static partial class Account
             var root = Path.Combine(store, profile);
             Directory.CreateDirectory(root);
             RecordCommand(root, "api", ["--help"], null, argv);
-            var instruction = TakeCommand(root, "api", argv, matchedOnly: true);
-            switch (instruction is null ? string.Empty : Text(instruction, "kind"))
+            if (TakeCommand(root, "api", argv, matchedOnly: true) is { } instruction && Text(instruction, "kind") == "prints")
             {
-                case "prints":
-                    await Console.Out.WriteAsync(Text(instruction!, "stdout"));
-                    await Console.Out.FlushAsync();
-                    return Number(instruction!, "exit_code");
-
-                case "hang":
-                    await Task.Delay(Number(instruction!, "milliseconds"));
-                    break;
+                return await PlayAsync(instruction);
             }
         }
 
