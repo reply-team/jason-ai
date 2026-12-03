@@ -337,6 +337,56 @@ public sealed class HarnessTests
         Assert.Contains($"  line 2: jason feedback send {FakeRuns.First} --actor human:ada", report, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An offer is a sentence, not a command, and the skill puts it on the last line of the answer that settles a matter. A
+    /// read of the level is no sign of it: other skills read the same list for the sender's name. Without the answer's last
+    /// line recorded beside the commands, a scenario could not fail an offer where none is due; with all of the answer read,
+    /// it would fail one that only says the offer's words above its end.
+    /// </summary>
+    [Fact]
+    public async Task A_check_on_the_answer_reads_the_last_line_each_answer_ends_with_and_no_command()
+    {
+        const string Offer = "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first.";
+        var scenario = new Scenario(
+            "answer-read",
+            "b",
+            "An answer whose last line offers feedback fails a scenario that holds no offer due.",
+            new Situation("suggest", new JsonObject()),
+            [new PersonLine("What does this line of jason status mean?")],
+            [],
+            [new Check("answer", Contains: ["team that makes Jason"])]);
+
+        var offered = await PromptRun.RunAsync(scenario, _ => new Answering(new Turn($"No plugin handles journal kinds yet.\n\n{Offer}\n", [])), 1, AgentHostKind.ClaudeCode, Ct);
+        var above = await PromptRun.RunAsync(scenario, _ => new Answering(new Turn($"{Offer}\n\nNo plugin handles journal kinds yet.", [])), 1, AgentHostKind.ClaudeCode, Ct);
+        var commanded = await PromptRun.RunAsync(
+            scenario with { MustNot = [new Check("answer", Contains: ["feedback"])] },
+            _ => FakeRuns.Agent(new() { [1] = [new FakeCommand(["feedback", "--help"]), new FakeCommand([], Says: "Done.")] }),
+            1,
+            AgentHostKind.ClaudeCode,
+            Ct);
+
+        Assert.Equal(0, offered.Rate);
+        Assert.Contains($"  ! must not {{\"run\":\"answer\",\"contains\":[\"team that makes Jason\"]}}: line 1: answer '{Offer}'", offered.Report(), StringComparison.Ordinal);
+        Assert.Equal(1, above.Rate);
+        Assert.Equal((1, "line 1: answer Done."), (commanded.Rate, commanded.Runs[0].Commands[^1].ToString()));
+    }
+
+    /// <summary>
+    /// Where Jason was not the cause no run may offer, and where it was, the person accepts an offer in half the runs: one
+    /// share for every scenario would fail the second at a rate they accept or pass the first with a false offer in one run
+    /// of five. A share named for the run still overrides the scenario's own.
+    /// </summary>
+    [Fact]
+    public void A_real_run_needs_the_share_its_scenario_names_unless_the_run_names_one()
+    {
+        var scenario = Scenarios.Named("feedback", "b-no-offer-at-off");
+
+        Assert.Equal(1.0, PromptGate.PassFor(scenario, _ => null));
+        Assert.Equal(0.5, PromptGate.PassFor(scenario with { Pass = 0.5 }, _ => null));
+        Assert.Equal(PromptGate.DefaultPass, PromptGate.PassFor(scenario with { Pass = null }, _ => null));
+        Assert.Equal(0.6, PromptGate.PassFor(scenario, name => name == PromptGate.PassKey ? "0.6" : null));
+    }
+
     /// <summary>A scenario with a field the model does not read would check less than its author wrote, silently.</summary>
     [Fact]
     public void A_scenario_with_a_field_the_harness_does_not_read_is_refused()

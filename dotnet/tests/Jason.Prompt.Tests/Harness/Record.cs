@@ -7,13 +7,15 @@ namespace Jason.Prompt.Tests.Harness;
 /// <summary>
 /// One command an agent ran, at the person's line it was answering: <c>jason</c> with its arguments and what it read on
 /// standard input, from the stand-in's record; or <c>tool</c>, a tool the agent host refused it, with the tool's name and
-/// what it asked.
+/// what it asked; or <c>answer</c>, the last line the agent's answer to that line ended with, where an offer stands.
 /// </summary>
 public sealed record Invocation(int Line, string Program, IReadOnlyList<string> Args, string? Stdin)
 {
     public const string Jason = "jason";
 
     public const string Tool = "tool";
+
+    public const string Answer = "answer";
 
     /// <summary>The verb of a <c>jason</c> command and what follows it up to the first option, its actor read past.</summary>
     public IReadOnlyList<string> Words => StandIn.Words(Args);

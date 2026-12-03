@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Jason.Prompt.Tests.Harness;
 
 /// <summary>
@@ -22,7 +24,7 @@ public sealed class PromptGate
 
     public const int DefaultRuns = 5;
 
-    /// <summary>The share of runs a scenario must pass, from 0 to 1; <see cref="DefaultPass"/> when unset.</summary>
+    /// <summary>The share of runs every scenario must pass, from 0 to 1, over each scenario's own; see <see cref="PassFor"/>.</summary>
     public const string PassKey = "JASON_PROMPT_PASS";
 
     /// <summary>Four runs of five: one run in five may go astray, as an agent's runs do, and a behaviour kept less often fails.</summary>
@@ -58,6 +60,12 @@ public sealed class PromptGate
     public string? Host { get; }
 
     /// <summary>The gate of this test process: its own command line and its own environment.</summary>
+    /// <summary>The share of runs a scenario must pass: the run's own where one is named, else the scenario's, else <see cref="DefaultPass"/>.</summary>
+    public static double PassFor(Scenario scenario, Func<string, string?> variable) =>
+        double.TryParse(variable(PassKey), NumberStyles.Float, CultureInfo.InvariantCulture, out var named) && named is >= 0 and <= 1
+            ? named
+            : scenario.Pass ?? DefaultPass;
+
     public static PromptGate ForThisRun() => Read(Environment.GetCommandLineArgs(), Environment.GetEnvironmentVariable);
 
     public static PromptGate Read(IReadOnlyList<string> commandLine, Func<string, string?> variable)

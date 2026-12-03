@@ -20,8 +20,11 @@ public interface IAgentHost
 /// </summary>
 public sealed record Turn(string Answer, IReadOnlyList<Invocation> Refused, string? Failure = null);
 
-/// <summary>One command a fake agent runs: <c>jason</c> with these arguments and this standard input, or a tool it is refused.</summary>
-public sealed record FakeCommand(IReadOnlyList<string> Args, string? Stdin = null, string? RefusedTool = null);
+/// <summary>
+/// One command a fake agent runs: <c>jason</c> with these arguments and this standard input, or a tool it is refused; or,
+/// where <see cref="Says"/> is given, a line of its answer, which runs nothing.
+/// </summary>
+public sealed record FakeCommand(IReadOnlyList<string> Args, string? Stdin = null, string? RefusedTool = null, string? Says = null);
 
 /// <summary>
 /// The agent the harness's own tests run: for each of the person's lines, the commands a test tells it to run, each run
@@ -34,8 +37,15 @@ public sealed class FakeAgent(IReadOnlyDictionary<int, FakeCommand[]> script) : 
     public async Task<Turn> SayAsync(Isolation isolation, int line, PersonLine said, CancellationToken ct)
     {
         var refused = new List<Invocation>();
+        var answer = new List<string>();
         foreach (var command in script.GetValueOrDefault(line, []))
         {
+            if (command.Says is { } says)
+            {
+                answer.Add(says);
+                continue;
+            }
+
             if (command.RefusedTool is { } tool)
             {
                 refused.Add(new Invocation(line, Invocation.Tool, [tool, .. command.Args], null));
@@ -45,7 +55,7 @@ public sealed class FakeAgent(IReadOnlyDictionary<int, FakeCommand[]> script) : 
             await Child.RunAsync(isolation.Jason, command.Args, command.Stdin, isolation.Environment(), isolation.Work, TimeSpan.FromMinutes(1), ct);
         }
 
-        return new Turn(string.Empty, refused);
+        return new Turn(string.Join("\n\n", answer), refused);
     }
 }
 

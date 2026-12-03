@@ -42,7 +42,7 @@ public static class Judge
     public static bool Matches(Check check, Invocation command)
     {
         var run = check.Run.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var program = run is [Invocation.Tool] ? Invocation.Tool : Invocation.Jason;
+        var program = run is [Invocation.Tool] ? Invocation.Tool : run is [Invocation.Answer] ? Invocation.Answer : Invocation.Jason;
         if (command.Program != program
             || (program == Invocation.Jason && (command.Words.Count < run.Length || !command.Words.Take(run.Length).SequenceEqual(run, StringComparer.Ordinal))))
         {

@@ -6,8 +6,9 @@ namespace Jason.Prompt.Tests.Harness;
 
 /// <summary>
 /// One situation and what an agent must and must not run in it: the level, what the stand-in answers each verb, the
-/// person's lines in order, and the checks on the record. It names the behaviour it checks, and never the agent's
-/// wording: a prompt test reads commands.
+/// person's lines in order, the checks on the record, and the share of real runs that must keep them, where it is not
+/// the default's. It names the behaviour it checks, and never the agent's wording: a prompt test reads commands, and of
+/// the answers only the last line each ends with, where an offer stands.
 /// </summary>
 public sealed record Scenario(
     string Name,
@@ -16,7 +17,8 @@ public sealed record Scenario(
     Situation Situation,
     IReadOnlyList<PersonLine> Lines,
     IReadOnlyList<Check> Must,
-    IReadOnlyList<Check> MustNot);
+    IReadOnlyList<Check> MustNot,
+    double? Pass = null);
 
 /// <summary>The level the installation starts at (null: never set) and each verb's answers, in the order calls take them.</summary>
 public sealed record Situation(string? Level, JsonObject Answers);
@@ -26,7 +28,7 @@ public sealed record PersonLine(string Say, bool NewSession = false);
 
 /// <summary>
 /// The commands a check is about: <see cref="Run"/>'s words begin the command (<c>feedback send</c>), or <c>tool</c> for a
-/// tool the agent host refused; within <see cref="Lines"/>, the person's lines from and to, both counted; each of
+/// tool the agent host refused, or <c>answer</c> for the last line of an answer; within <see cref="Lines"/>, the person's lines from and to, both counted; each of
 /// <see cref="Args"/> among its arguments, one of <see cref="AnyArgs"/> where given, none of <see cref="NotArgs"/>; each
 /// of <see cref="Contains"/> in its arguments or its standard input and none of <see cref="NotContains"/>; and the
 /// item it composes (its standard input's object, with the options that name a field) with each field of
