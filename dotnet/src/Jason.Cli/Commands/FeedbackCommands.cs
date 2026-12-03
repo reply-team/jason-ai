@@ -36,12 +36,11 @@ public static class FeedbackCommands
             + "contact Jason Pike is masked as Jason Pike or Pike, and a company called Reply not at all. After masking, the "
             + "runtime adds Jason's version, the system, the plugin and its version, and the host. The answer is the item as it "
             + "would go (title and description), how much of each kind was masked, the account it would go under and the others "
-            + "it could, and a mark that jason feedback send takes within a "
-            + "day. Show the person the title and the description whole, and send only on their word. With no account that "
-            + "sends feedback, account is null and hand_over says where the person posts the item themselves, and that the "
-            + "place is public. A preview that masking cannot make clean is refused with feedback_unmasked and gives no mark: word "
-            + "the item otherwise. Any text the person wrote goes as a JSON object on standard input, --file -, never as an option: "
-            + "other processes on this machine can read a command line.");
+            + "it could, and a mark that jason feedback send takes within a day. Show the person the title and the description "
+            + "whole, and send only on their word. With no account that sends feedback, account is null and hand_over says where "
+            + "the person posts the item themselves, and that the place is public. A preview that masking cannot make clean is "
+            + "refused with feedback_unmasked and gives no mark: word the item otherwise. Any text the person wrote goes as a JSON "
+            + "object on standard input, --file -, never as an option: other processes on this machine can read a command line.");
         var kind = new Option<string?>("--kind") { Description = $"What the item is: {Choices.Spoken(FeedbackContract.Kinds)}." };
         var title = new Option<string?>("--title") { Description = "One line saying what the item is about." };
         var text = new Option<string?>("--text") { Description = "The item, as you wrote it with the person: what happened or what they want, and what they expected." };
