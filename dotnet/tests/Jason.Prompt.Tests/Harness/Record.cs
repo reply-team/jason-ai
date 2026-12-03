@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jason.JasonCliStub;
 
 namespace Jason.Prompt.Tests.Harness;
 
@@ -14,8 +15,8 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
 
     public const string Tool = "tool";
 
-    /// <summary>The words before the first option, the verb of a <c>jason</c> command.</summary>
-    public IReadOnlyList<string> Words => [.. Args.TakeWhile(arg => !arg.StartsWith('-'))];
+    /// <summary>The verb of a <c>jason</c> command and what follows it up to the first option, its actor read past.</summary>
+    public IReadOnlyList<string> Words => StandIn.Words(Args);
 
     /// <summary>Its arguments, then what it read, one text a check looks for words in.</summary>
     public string Text => string.Join(' ', Args) + (Stdin is null ? string.Empty : "\n" + Stdin);

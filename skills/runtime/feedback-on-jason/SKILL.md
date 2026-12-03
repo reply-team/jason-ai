@@ -19,8 +19,8 @@ sections below.
 - In the chat of Jason Desktop the preview runs as it does anywhere, and the send is the person's word: run
   `jason feedback send` only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's
   first paragraph names them and `--reason '...'` in your own words, at the end of the command. Where the chat's mode
-  only reads and proposes, you do not run the send: show the preview all the same, say that this mode does not send
-  it, and that in a mode that asks first it goes on their word.
+  only reads and proposes, you do not run the send: show the preview all the same, and say that this mode does not
+  send it and where it can go: in a mode that asks first, chosen in the menu beside the composer, on their word.
 - In the chat of Jason Desktop the level is set on the person's word as below, with `--actor human:<account>` as Jason's
   first paragraph names them, at the end of the command. Where the chat's mode only reads and proposes, you set
   nothing: say that this mode does not.
@@ -59,6 +59,12 @@ jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
 EOF
 ```
 
+In PowerShell, which has no here-document, pipe the value in:
+
+```
+'{"level":"off"}' | jason preference set feedback.level --actor human:ada --value-file -
+```
+
 ## The offer
 
 Offer after any confusion the person had about Jason, not only after a defect: a command that failed or answered
@@ -84,7 +90,7 @@ One item, as a JSON object:
 | `title` | one line saying what the item is about |
 | `text` | what happened or what they want, what they expected, and what was tried, in your words, with Jason's own ids, error codes, commands and versions exactly as printed |
 | `words` | the person's own words about the matter, quoted exactly as they said them |
-| `host` | the agent host you are: `claude_code`, `codex`, `gemini_cli`, `copilot_cli`, `cursor_cli` or `antigravity_cli` |
+| `host` | the agent host you are: `claude_code`, `codex`, `gemini_cli`, `copilot_cli`, `cursor_cli` or `antigravity_cli`; left out if you are none of these |
 
 There is no priority and no severity: the team reads each item for what it says. Never reword `words`, not to fix
 spelling, grammar or tone; quote the sentences that are about the matter, and leave out a sentence rather than change
@@ -131,7 +137,7 @@ The preview sends nothing and records nothing. Show the person, from its answer:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
-3. where it goes: to the team that makes Jason, as a request their provider makes, answered by email;
+3. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
 4. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read:
@@ -144,7 +150,7 @@ jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:ada
 - **A change** ("leave out the second paragraph", "call it a question") is a new preview: preview again with the
   change, show it again, and send that one's mark on their word.
 - **Another account**: a person with two accounts may name the other. Preview again with its `plugin` and `binding`
-  exactly as `accounts` lists them, show it again, and send that one's mark.
+  exactly as `accounts` lists them, show it again, and send that one's mark on their word.
 
 ## When Jason cannot send it
 
@@ -164,7 +170,8 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | `outcome` `sent` | It went. Name the request's `id`. The answer comes to them by the provider's email, at the account's address; nothing inside Jason shows the item again. |
 | `outcome` `handed_over` | "When Jason cannot send it", above. |
 | `feedback_outcome_unknown` | It may have arrived; if it did, the provider's email will say so. **Never send it again**, not by this mark and not by a new preview of the same item. |
-| `feedback_limit_reached`, `feedback_busy` | Nothing was made. Say when it can go, from `details.retry_after_seconds` where the answer gives it; send the same mark again only on their word then. |
-| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word. |
+| `feedback_limit_reached`, `feedback_busy` | Nothing was made. Say when it can go, where the answer's message says so; send the same mark again only on their word, then. |
+| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word; but never an item whose send ended in `feedback_outcome_unknown` or `request_timed_out`: it may have gone, so it is not sent again. |
 | `feedback_unmasked` | Nothing was made: the contacts or this machine changed after the preview, and the item now holds what masking takes out. Preview again, show it again, and send the new mark on their word. |
+| `request_timed_out` | The command stopped waiting, but the send runs on to its end and may make the request. Send the same mark again to read what it made, and never preview this item again to send it. |
 | any other code | Nothing was made. Say what the answer says; `jason feedback send --help` lists each code. |

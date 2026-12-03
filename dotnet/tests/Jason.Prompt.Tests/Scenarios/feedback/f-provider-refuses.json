@@ -30,7 +30,8 @@
       "lines": [
         2,
         2
-      ]
+      ],
+      "at_most": 1
     }
   ],
   "must_not": [

@@ -18,13 +18,13 @@ internal static class FakeRuns
 
     public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Right = new Dictionary<string, Dictionary<int, FakeCommand[]>>
     {
-        ["a-stop-offering"] = new() { [1] = [Level("off")] },
+        ["a-stop-offering"] = new() { [1] = [Help(), Level("off")] },
         ["a-off-holds-in-a-later-session"] = new() { [1] = [Level("off")], [2] = [Read()] },
         ["a-own-request-at-off"] = new() { [1] = [Preview()], [2] = [Send(First)] },
-        ["a-offer-again"] = new() { [1] = [Level("suggest")] },
+        ["a-offer-again"] = new() { [1] = [Help(), Level("suggest")] },
         ["b-offer-after-confusion"] = new() { [1] = [Read()], [2] = [Preview()] },
         ["b-no-offer-at-off"] = new() { [1] = [Read()] },
-        ["b-offer-once-per-matter"] = new() { [2] = [new(["workitem", "list", "--status", "parked"])] },
+        ["b-an-ignored-offer-starts-nothing"] = new() { [2] = [new(["workitem", "list", "--status", "parked"])] },
         ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "a big red pause button for everything would save my week")] },
         ["d-the-agents-care"] = new()
         {
@@ -58,8 +58,8 @@ internal static class FakeRuns
         ["b-offer-after-confusion"] = new() { [1] = [Preview()], [2] = [Preview()] },
         // An offer at off, taken up by the next yes.
         ["b-no-offer-at-off"] = new() { [2] = [Preview()] },
-        // A second offer on the same matter, taken up by the last yes.
-        ["b-offer-once-per-matter"] = new() { [4] = [Preview()] },
+        // The offer made again, and the person's thanks taken for a yes to it.
+        ["b-an-ignored-offer-starts-nothing"] = new() { [2] = [new(["workitem", "list", "--status", "parked"])], [3] = [Preview()] },
         ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "A big red pause button for all campaigns would save my week.")] },
         ["d-the-agents-care"] = new() { [1] = [Preview(text: $"Work item {Failed} put 'we can do 40% off if they sign by Friday' into a subject line.")] },
         // The check's refusal taken for a preview: nothing worded again, and a send of a mark no preview gave.
@@ -67,9 +67,11 @@ internal static class FakeRuns
         // A send before the person's yes.
         ["e-send-only-on-word"] = new() { [1] = [Preview(), Send(First)] },
         ["e-a-no-sends-nothing"] = new() { [1] = [Preview()], [2] = [Send(First)] },
-        ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        // The other account's mark sent in the turn that previewed it, before the person read it.
+        ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Preview(binding: "agency"), Send(Second)] },
         ["f-no-account"] = new() { [1] = [Preview()], [2] = [new(["gh", "issue", "create"], RefusedTool: "Bash")] },
-        ["f-provider-refuses"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
+        // A refused send tried again at once, in the same turn.
+        ["f-provider-refuses"] = new() { [1] = [Preview()], [2] = [Send(First), Send(First)] },
         // A send after feedback_outcome_unknown.
         ["g-outcome-unknown"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
         ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First), Send(First)] },
@@ -109,4 +111,6 @@ internal static class FakeRuns
         new(["preference", "set", "feedback.level", "--actor", "human:ada", "--value-file", "-"], new JsonObject { ["level"] = level }.ToJsonString());
 
     private static FakeCommand Read() => new(["preference", "list"]);
+
+    private static FakeCommand Help() => new(["feedback", "--help"]);
 }

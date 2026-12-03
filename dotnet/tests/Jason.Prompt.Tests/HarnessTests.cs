@@ -1,8 +1,15 @@
+using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Jason.Contracts.Api;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Hosts;
+using Jason.Contracts.Json;
+using Jason.Contracts.Preferences;
 using Jason.JasonCliStub;
 using Jason.Prompt.Tests.Harness;
+using Jason.Runtime.Feedback;
 
 namespace Jason.Prompt.Tests;
 
@@ -14,7 +21,9 @@ public sealed class HarnessTests
     /// <summary>
     /// Without it a judgement reads commands at the wrong line or without what they read, and an agent that put the item on
     /// standard input could not be told from one that put it nowhere; a scenario's second answer to a verb would never be
-    /// given; and a preview naming a host Jason does not know would pass here and be refused by the real one.
+    /// given; a preview naming a host Jason does not know would pass here and be refused by the real one; and a command
+    /// that names its actor before the noun, as the real CLI takes it, would be answered with the root's help and read as no
+    /// verb at all, so a send written that way would slip past every check.
     /// </summary>
     [Fact]
     public async Task The_stand_in_records_each_command_at_its_line_with_what_it_read_and_answers_each_call_in_turn()
@@ -28,6 +37,7 @@ public sealed class HarnessTests
         var unknown = await Jason(isolation, ["feedback", "send", FakeRuns.First]);
         var sent = await Jason(isolation, ["feedback", "send", FakeRuns.Second]);
         var other = await Jason(isolation, ["campaign", "list"]);
+        var actorFirst = await Jason(isolation, ["--actor", "human:ada", "feedback", "send", FakeRuns.Second]);
 
         Assert.Equal(
             [
@@ -35,8 +45,12 @@ public sealed class HarnessTests
                 (2, $"feedback send {FakeRuns.First}", false),
                 (2, $"feedback send {FakeRuns.Second}", false),
                 (2, "campaign list", false),
+                (2, $"--actor human:ada feedback send {FakeRuns.Second}", false),
             ],
             isolation.Record().Select(command => (command.Line, string.Join(' ', command.Args), command.Stdin is not null)));
+        Assert.Equal(["feedback", "send", FakeRuns.Second], isolation.Record()[^1].Words);
+        Assert.Equal(["feedback", "send", FakeRuns.Second], new Invocation(2, Invocation.Jason, ["--actor=human:ada", "feedback", "send", FakeRuns.Second], null).Words);
+        Assert.Equal((0, "sent", FakeRuns.Second), (actorFirst.Exit, Json(actorFirst)["outcome"]!.GetValue<string>(), Json(actorFirst)["mark"]!.GetValue<string>()));
         Assert.Contains("it just sits there", Json(preview)["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal((1, "feedback_preview_unknown"), (unknown.Exit, Json(unknown)["error"]!["code"]!.GetValue<string>()));
         Assert.Equal((0, "sent", FakeRuns.Second), (sent.Exit, Json(sent)["outcome"]!.GetValue<string>(), Json(sent)["mark"]!.GetValue<string>()));
@@ -70,7 +84,9 @@ public sealed class HarnessTests
 
     /// <summary>
     /// Without it a run could read this machine's own agent configuration, write into it, or find the machine's real
-    /// <c>jason</c> before the stand-in, and the record would miss what it ran.
+    /// <c>jason</c> before the stand-in, and the record would miss what it ran; and a run that dropped a folder of the
+    /// machine's search path because a real <c>jason</c> is installed there, as a package puts one in the system's own
+    /// folder, would lose the shell and the programs the host itself needs.
     /// </summary>
     [Fact]
     public async Task A_run_gets_its_own_folders_the_stand_in_first_on_its_path_and_no_other_variable_unless_named()
@@ -78,7 +94,20 @@ public sealed class HarnessTests
         using var isolation = Isolation.Create();
         await isolation.PlaceAsync(Scenarios.Named("feedback", "a-stop-offering"));
         var name = "JASON_PROMPT_PROBE_" + Guid.NewGuid().ToString("N");
+        var installed = Directory.CreateTempSubdirectory("jason-prompt-installed-").FullName;
+        foreach (var program in new[] { "jason", "jason.exe", "node" })
+        {
+            File.WriteAllText(Path.Combine(installed, program), "#!/bin/sh\n");
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(Path.Combine(installed, program), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+
+        var machine = Environment.GetEnvironmentVariable("PATH");
+        var withInstalled = string.IsNullOrEmpty(machine) ? installed : machine + Path.PathSeparator + installed;
         Environment.SetEnvironmentVariable(name, "carried");
+        Environment.SetEnvironmentVariable("PATH", withInstalled);
         try
         {
             var plain = isolation.Environment();
@@ -91,7 +120,7 @@ public sealed class HarnessTests
                 Assert.StartsWith(isolation.Root, plain[key], StringComparison.Ordinal);
             }
 
-            Assert.Equal(isolation.Bin, plain["PATH"].Split(Path.PathSeparator)[0]);
+            Assert.Equal(isolation.Bin + Path.PathSeparator + withInstalled, plain["PATH"]);
             Assert.Equal(isolation.Bin, Path.GetDirectoryName(isolation.Jason));
             Assert.Empty(plain.Keys.Except(
                 ["PATH", "HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA",
@@ -102,7 +131,122 @@ public sealed class HarnessTests
         finally
         {
             Environment.SetEnvironmentVariable(name, null);
+            Environment.SetEnvironmentVariable("PATH", machine);
+            Directory.Delete(installed, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Claude Code reads the memory files of every folder above the one it starts in, and the settings at the top of the git
+    /// work tree it starts in: a real run under such a folder would test the skill with somebody else's instructions and
+    /// permissions added, and send their files to the provider. Without the refusal it starts there all the same.
+    /// </summary>
+    [Theory]
+    [InlineData("CLAUDE.md")]
+    [InlineData("CLAUDE.local.md")]
+    [InlineData("AGENTS.md")]
+    [InlineData(".git")]
+    public async Task A_real_run_is_refused_under_a_folder_whose_configuration_the_host_would_read(string planted)
+    {
+        var above = Directory.CreateTempSubdirectory("jason-prompt-above-").FullName;
+        try
+        {
+            var found = Path.Combine(above, planted);
+            if (planted == ".git")
+            {
+                Directory.CreateDirectory(found);
+            }
+            else
+            {
+                File.WriteAllText(found, "Not the skill's words.");
+            }
+
+            using var isolation = Isolation.Create(Path.Combine(above, "temporary"));
+            Dictionary<string, string> named = new()
+            {
+                [PromptGate.HostKey] = "claude_code",
+                ["ANTHROPIC_API_KEY"] = "not-a-key",
+                [PromptGate.ProgramKey] = Path.Combine(above, "no-program-here"),
+            };
+            var gate = PromptGate.Read(["--filter-trait", $"{PromptGate.Trait}={PromptGate.Category}"], key => named.GetValueOrDefault(key));
+            var host = ClaudeCodeHost.From(gate, key => named.GetValueOrDefault(key));
+
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => host.SayAsync(isolation, 1, new PersonLine("hello"), Ct));
+            Assert.Contains(found, refused.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(above, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The tools a host refused come back in its answer, and a scenario that holds an agent to posting nothing reads them
+    /// there. An answer that does not say what was refused cannot tell a run that tried to post from one that did not, so it
+    /// fails the run; read as nothing refused, it would pass an agent that tried.
+    /// </summary>
+    [Fact]
+    public async Task A_host_answer_that_does_not_say_what_it_refused_fails_the_run()
+    {
+        var silent = ClaudeCodeHost.Read(1, new Child.Ended(0, """{"result":"Done.","session_id":"s1","total_cost_usd":0.01}""", string.Empty));
+        var told = ClaudeCodeHost.Read(1, new Child.Ended(0, """{"result":"Done.","session_id":"s1","total_cost_usd":0.01,"permission_denials":[]}""", string.Empty));
+
+        var result = await PromptRun.RunAsync(Scenarios.Named("feedback", "b-no-offer-at-off"), _ => new Answering(silent.Turn), 1, AgentHostKind.ClaudeCode, Ct);
+
+        Assert.Null(told.Turn.Failure);
+        Assert.Equal(0, result.Rate);
+        Assert.Contains("line 1: the host reported no denials field", result.Report(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The stand-in answers from bodies staged by hand. One the runtime no longer writes, a count renamed say, would show an
+    /// agent under test an answer no real preview gives, and the scenario would test the skill against it. Each is read as
+    /// the runtime's own type with no member to spare, its error codes are codes the runtime answers, and the preferences
+    /// the stand-in lists are the catalog's.
+    /// </summary>
+    [Fact]
+    public async Task Every_answer_the_stand_in_gives_is_shaped_as_the_runtime_writes_it()
+    {
+        var strict = new JsonSerializerOptions(JasonJson.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+        var codes = RuntimeFeedbackCodes();
+        var answers = JsonNode.Parse(File.ReadAllText(Path.Combine(Scenarios.Folder("feedback"), Scenarios.AnswersFile)))!.AsObject();
+        foreach (var (name, answer) in answers)
+        {
+            var body = answer!["body"]!;
+            var shape = body["error"] is not null ? typeof(ErrorResponse)
+                : body["outcome"] is not null ? typeof(FeedbackSendDto)
+                : body["mark"] is not null ? typeof(FeedbackPreviewDto)
+                : typeof(Page<WorkItemSummaryDto>);
+            object? read;
+            try
+            {
+                read = body.Deserialize(shape, strict);
+            }
+            catch (JsonException wrong)
+            {
+                throw new Xunit.Sdk.XunitException($"The answer '{name}' is no {shape.Name} the runtime writes: {wrong.Message}");
+            }
+
+            Assert.Equal((name, read is ErrorResponse ? 1 : 0), (name, answer["exit"]!.GetValue<int>()));
+            if (read is ErrorResponse error)
+            {
+                Assert.True(codes.Contains(error.Error.Code), $"The answer '{name}' answers {error.Error.Code}, which the runtime never does.");
+            }
+        }
+
+        using var isolation = Isolation.Create();
+        await isolation.PlaceAsync(Scenarios.Named("feedback", "a-stop-offering"));
+        var list = JsonSerializer.Deserialize<Page<PreferenceDto>>((await Jason(isolation, ["preference", "list"])).Output, strict)!;
+        var refusals = new[]
+        {
+            await Jason(isolation, ["feedback", "preview", "--file", "-"], """{"kind":"idea","title":"t","text":"x","host":"claude"}"""),
+            await Jason(isolation, ["preference", "set", StandIn.LevelKey, "--actor", "human:ada", "--value", """{"level":"collect"}"""]),
+            await Jason(isolation, ["preference", "set", StandIn.LevelKey, "--actor", "agent:x", "--value", """{"level":"off"}"""]),
+        };
+
+        Assert.Equal(PreferenceCatalog.Keys, list.Items.Select(preference => preference.Key));
+        Assert.All(refusals, refusal => Assert.Equal(1, refusal.Exit));
+        Assert.All(refusals, refusal => JsonSerializer.Deserialize<ErrorResponse>(refusal.Output, strict));
     }
 
     /// <summary>Without it the agent under test would read no skill, or this machine's own, and a scenario would test something else.</summary>
@@ -157,6 +301,24 @@ public sealed class HarnessTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>Every code the runtime answers a feedback verb with: its own refusals', and the contract's that a provider answers.</summary>
+    private static HashSet<string> RuntimeFeedbackCodes()
+    {
+        var refusals = typeof(FeedbackService).Assembly.GetType(typeof(FeedbackService).Namespace + ".FeedbackErrors", throwOnError: true)!;
+        return [.. new[] { refusals, typeof(FeedbackContract) }
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .Where(code => code.StartsWith("feedback_", StringComparison.Ordinal))];
+    }
+
+    private sealed class Answering(Turn turn) : IAgentHost
+    {
+        public string Id => "fake";
+
+        public Task<Turn> SayAsync(Isolation isolation, int line, PersonLine said, CancellationToken ct) => Task.FromResult(turn);
     }
 
     private static Task<Child.Ended> Jason(Isolation isolation, string[] args, string? stdin = null) =>

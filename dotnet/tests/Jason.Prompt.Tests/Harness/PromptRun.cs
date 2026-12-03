@@ -57,16 +57,22 @@ public static class PromptRun
 
             var answers = new List<string>();
             var refused = new List<Invocation>();
+            var unread = new List<string>();
             for (var line = 1; line <= scenario.Lines.Count; line++)
             {
                 isolation.SetLine(line);
                 var turn = await agent.SayAsync(isolation, line, scenario.Lines[line - 1], ct);
                 answers.Add(turn.Answer);
                 refused.AddRange(turn.Refused);
+                if (turn.Failure is { } failure)
+                {
+                    unread.Add($"line {line}: {failure}");
+                }
             }
 
             var commands = isolation.Record().Concat(refused).OrderBy(command => command.Line).ToList();
-            outcomes.Add(new RunOutcome(number, commands, answers, Judge.Of(scenario, commands)));
+            var judgement = Judge.Of(scenario, commands);
+            outcomes.Add(new RunOutcome(number, commands, answers, unread.Count == 0 ? judgement : new Judgement(false, [.. unread, .. judgement.Failures])));
         }
 
         return new ScenarioResult(scenario, id, outcomes);

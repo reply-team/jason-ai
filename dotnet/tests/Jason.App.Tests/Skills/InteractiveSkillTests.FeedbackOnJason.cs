@@ -35,6 +35,14 @@ public partial class InteractiveSkillTests
         // An outcome nobody knows may already be a request on the team's side; a second send makes two.
         Assert.Contains("**Never send it again**, not by this mark and not by a new preview of the same item.", skill, StringComparison.Ordinal);
 
+        // A send the command stopped waiting for still runs, and may make the request: told "nothing was made", a session
+        // previews the item again at the person's next change, and its send is a second request.
+        Assert.Contains("Send the same mark again to read what it made, and never preview this item again to send it.", skill, StringComparison.Ordinal);
+
+        // A restart forgets every mark, the unsettled ones too: previewing again is right for an item that never went, and a
+        // second request for one that may have.
+        Assert.Contains("but never an item whose send ended in `feedback_outcome_unknown` or `request_timed_out`", skill, StringComparison.Ordinal);
+
         // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
         Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);
     }

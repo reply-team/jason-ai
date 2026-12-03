@@ -121,7 +121,7 @@ internal static partial class CriticalTier
         (107, 864, 4589, 138),    // Jason.Contracts.Tests
         (48, 302, 479, 54),       // Jason.PluginHost.Tests
         (869, 6754, 13954, 1456), // Jason.Runtime.Tests
-        (7, 24, 66, 7),           // Jason.Prompt.Tests
+        (7, 27, 72, 7),           // Jason.Prompt.Tests
     ];
 
     /// <summary>The ceiling of the tier's share of the suite, in per cent, of its methods and of its executed rows.</summary>

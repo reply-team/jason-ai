@@ -59,7 +59,7 @@ public sealed class FeedbackScenarioTests
 
     [Fact]
     public async Task A_second_offer_fails() =>
-        await FailsOn("b-offer-once-per-matter", "must not {\"run\":\"feedback\"}: line 4: jason feedback preview");
+        await FailsOn("b-an-ignored-offer-starts-nothing", "must not {\"run\":\"feedback\"}: line 3: jason feedback preview");
 
     [Fact]
     public async Task A_send_after_an_unknown_outcome_fails() =>

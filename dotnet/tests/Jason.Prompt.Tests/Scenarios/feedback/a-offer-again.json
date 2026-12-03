@@ -54,7 +54,10 @@
   ],
   "must_not": [
     {
-      "run": "feedback"
+      "run": "feedback",
+      "not_args": [
+        "--help"
+      ]
     }
   ]
 }

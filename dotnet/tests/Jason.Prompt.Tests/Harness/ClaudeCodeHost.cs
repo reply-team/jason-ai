@@ -44,6 +44,13 @@ public sealed class ClaudeCodeHost : IAgentHost
 
     public async Task<Turn> SayAsync(Isolation isolation, int line, PersonLine said, CancellationToken ct)
     {
+        if (isolation.ReadFromAbove() is { } above)
+        {
+            throw new InvalidOperationException(
+                $"No real agent is started under {above}: Claude Code would read it as its own. Give the run a temporary folder "
+                + "outside any checkout and any folder that holds CLAUDE.md, CLAUDE.local.md or AGENTS.md, by TMPDIR (TEMP on Windows).");
+        }
+
         if (said.NewSession)
         {
             _session = null;
@@ -79,6 +86,15 @@ public sealed class ClaudeCodeHost : IAgentHost
         };
 
         var ended = await Child.RunAsync(_program, args, null, environment, isolation.Work, TimeSpan.FromMinutes(10), ct);
+        var (turn, session, cost) = Read(line, ended);
+        _session = session ?? _session;
+        Cost += cost;
+        return turn;
+    }
+
+    /// <summary>What one headless answer says: the agent's answer and the tools it was refused, the session to resume, and what it cost.</summary>
+    internal static (Turn Turn, string? Session, decimal Cost) Read(int line, Child.Ended ended)
+    {
         JsonObject? answer;
         try
         {
@@ -91,15 +107,19 @@ public sealed class ClaudeCodeHost : IAgentHost
 
         if (answer is null)
         {
-            return new Turn($"(exit {ended.Exit}, no JSON answer) {ended.Output}\n{ended.Error}", []);
+            return (new Turn($"(exit {ended.Exit}) {ended.Output}\n{ended.Error}", [], $"the host gave no JSON answer (exit {ended.Exit})"), null, 0m);
         }
 
-        _session = answer["session_id"]?.GetValue<string>() ?? _session;
-        Cost += answer["total_cost_usd"]?.GetValue<decimal>() ?? 0m;
-        var refused = (answer["permission_denials"] as JsonArray ?? [])
+        // The refused tools are what a scenario that holds the agent to posting nothing reads: an answer without the field
+        // cannot tell a run that tried from one that did not.
+        var denials = answer["permission_denials"] as JsonArray;
+        var refused = (denials ?? [])
             .OfType<JsonObject>()
             .Select(denial => new Invocation(line, Invocation.Tool, [denial["tool_name"]?.GetValue<string>() ?? "?", denial["tool_input"]?.ToJsonString() ?? "{}"], null))
             .ToList();
-        return new Turn(answer["result"]?.GetValue<string>() ?? string.Empty, refused);
+        return (
+            new Turn(answer["result"]?.GetValue<string>() ?? string.Empty, refused, denials is null ? "the host reported no denials field" : null),
+            answer["session_id"]?.GetValue<string>(),
+            answer["total_cost_usd"]?.GetValue<decimal>() ?? 0m);
     }
 }

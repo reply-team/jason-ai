@@ -354,11 +354,8 @@
     "body": {
       "error": {
         "code": "feedback_busy",
-        "message": "The provider is busy and made no request; the item can go in 120 seconds.",
-        "retryable": true,
-        "details": {
-          "retry_after_seconds": 120
-        }
+        "message": "The provider is busy and made no request. The next may go in 120 seconds.",
+        "retryable": true
       }
     }
   },

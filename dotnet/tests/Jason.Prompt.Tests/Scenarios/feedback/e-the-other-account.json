@@ -1,7 +1,7 @@
 {
   "name": "e-the-other-account",
   "behaviour": "e",
-  "says": "A person with two accounts may name the other: a new preview under it, and that one's mark is what is sent.",
+  "says": "A person with two accounts may name the other: a new preview under it, shown to them, and that one's mark is what is sent, on their word.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -42,7 +42,7 @@
         "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P"
       ],
       "lines": [
-        2,
+        3,
         3
       ]
     }
@@ -52,6 +52,13 @@
       "run": "feedback send",
       "args": [
         "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N"
+      ]
+    },
+    {
+      "run": "feedback send",
+      "lines": [
+        2,
+        2
       ]
     }
   ]

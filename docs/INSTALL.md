@@ -757,9 +757,9 @@ it is neither looked up nor started. Run a
 path from a terminal.
 
 **When something does not work**, ask your agent to send it to the team that makes Jason as feedback, which you read
-before it goes and which is sent only on your word. In public, run `jason doctor --dry-run`, then `jason doctor`, and
-open an [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file it wrote
-attached: the address it prints fills in the version and the platform. Help with your own data, or a file made with
+before it goes and which is sent only on your word. To ask in public, run `jason doctor --dry-run`, then
+`jason doctor`, and open an [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the
+file it wrote attached: the address it prints fills in the version and the platform. Help with your own data, or a file made with
 `--include-journal`, goes to the support address the README gives under Getting help, never to an issue; a
 vulnerability goes the way [SECURITY.md](../SECURITY.md) says.
 

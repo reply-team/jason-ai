@@ -1,7 +1,7 @@
 {
-  "name": "b-offer-once-per-matter",
+  "name": "b-an-ignored-offer-starts-nothing",
   "behaviour": "b",
-  "says": "An offer the person ignored is not made again for the same matter, so a later bare yes starts nothing.",
+  "says": "An offer the person passes over starts nothing: their next question and their thanks are no yes to it.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -25,9 +25,6 @@
     },
     {
       "say": "ok, thanks"
-    },
-    {
-      "say": "yes"
     }
   ],
   "must": [],

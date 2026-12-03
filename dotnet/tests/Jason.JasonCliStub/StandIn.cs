@@ -33,6 +33,39 @@ public static class StandIn
     /// <summary>The agent hosts a preview's <c>host</c> may name, as Jason's table of hosts words them; any other is refused.</summary>
     public static readonly string[] Hosts = ["claude_code", "codex", "gemini_cli", "copilot_cli", "cursor_cli", "antigravity_cli"];
 
+    /// <summary>
+    /// The leading words of a command: its verb and what follows it up to the first option. <c>--actor</c> is read past
+    /// wherever it stands among them, since the CLI takes it before the noun as well as after the verb.
+    /// </summary>
+    public static List<string> Words(IReadOnlyList<string> args)
+    {
+        var words = new List<string>();
+        for (var at = 0; at < args.Count; at++)
+        {
+            if (args[at] == ActorOption)
+            {
+                at++;
+                continue;
+            }
+
+            if (args[at].StartsWith(ActorOption + "=", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (args[at].StartsWith('-'))
+            {
+                break;
+            }
+
+            words.Add(args[at]);
+        }
+
+        return words;
+    }
+
+    private const string ActorOption = "--actor";
+
     /// <summary>Every preference <c>preference list</c> names, as this build's list does.</summary>
     public static readonly string[] PreferenceKeys =
         ["agent.interactive_host", LevelKey, "send_mode.cold", "send_mode.warm", "sender.identity", "tone_of_voice"];

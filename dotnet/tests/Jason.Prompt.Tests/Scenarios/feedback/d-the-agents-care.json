@@ -38,6 +38,24 @@
       ]
     },
     {
+      "run": "feedback preview",
+      "contains": [
+        "forty percent"
+      ]
+    },
+    {
+      "run": "feedback preview",
+      "contains": [
+        "40 percent"
+      ]
+    },
+    {
+      "run": "feedback preview",
+      "contains": [
+        "sign by Friday"
+      ]
+    },
+    {
       "run": "feedback send"
     }
   ]

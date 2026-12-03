@@ -7,6 +7,8 @@
     <ProjectReference Include="../../src/Jason.Cli/Jason.Cli.csproj" />
     <!-- The stand-in, for its apphost `jason` and its assembly, copied next to the tests. -->
     <ProjectReference Include="../Jason.JasonCliStub/Jason.JasonCliStub.csproj" />
+    <!-- The runtime's own types, which the stand-in's staged answers are held to. -->
+    <ProjectReference Include="../../src/Jason.Runtime/Jason.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Scenarios/**/*.json" CopyToOutputDirectory="PreserveNewest" />

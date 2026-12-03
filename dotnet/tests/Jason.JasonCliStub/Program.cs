@@ -11,7 +11,7 @@ var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
 
 var folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", StandIn.Folder));
-var words = args.TakeWhile(arg => !arg.StartsWith('-')).ToList();
+var words = StandIn.Words(args);
 
 // Standard input is read only where an option names it, so a command that reads none never waits on a stream nobody closes.
 var stdin = args.Contains("-") ? await new StreamReader(Console.OpenStandardInput(), utf8).ReadToEndAsync() : null;

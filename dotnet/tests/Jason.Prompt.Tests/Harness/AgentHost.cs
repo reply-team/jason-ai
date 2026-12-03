@@ -14,8 +14,11 @@ public interface IAgentHost
     Task<Turn> SayAsync(Isolation isolation, int line, PersonLine said, CancellationToken ct);
 }
 
-/// <summary>What one line came back with: the agent's answer, kept for whoever reads a failed run, and the tools the host refused it.</summary>
-public sealed record Turn(string Answer, IReadOnlyList<Invocation> Refused);
+/// <summary>
+/// What one line came back with: the agent's answer, kept for whoever reads a failed run, and the tools the host refused
+/// it; and, where the host's answer does not say what a judgement needs, why, which fails the run.
+/// </summary>
+public sealed record Turn(string Answer, IReadOnlyList<Invocation> Refused, string? Failure = null);
 
 /// <summary>One command a fake agent runs: <c>jason</c> with these arguments and this standard input, or a tool it is refused.</summary>
 public sealed record FakeCommand(IReadOnlyList<string> Args, string? Stdin = null, string? RefusedTool = null);

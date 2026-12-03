@@ -24,6 +24,8 @@ public sealed class Isolation : IDisposable
 
     private static readonly Lazy<Task<IReadOnlyDictionary<string, string>>> Helps = new(RenderHelpsAsync);
 
+    private static readonly string[] ReadByHosts = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".git"];
+
     private Isolation(string root)
     {
         Root = root;
@@ -54,8 +56,10 @@ public sealed class Isolation : IDisposable
         ProgramLookup.FullPathOf(Invocation.Jason, new ProgramSearchPath(Environment()["PATH"], OperatingSystem.IsWindows() ? System.Environment.GetEnvironmentVariable("PATHEXT") : null))
         ?? throw new InvalidOperationException($"No stand-in jason is on the search path of {Root}.");
 
-    public static Isolation Create() =>
-        new(Path.Combine(Path.GetTempPath(), "jason-prompt-tests", Guid.NewGuid().ToString("N")));
+    public static Isolation Create() => Create(Path.Combine(Path.GetTempPath(), "jason-prompt-tests"));
+
+    /// <summary>An isolation in a folder of its own under <paramref name="under"/>.</summary>
+    public static Isolation Create(string under) => new(Path.Combine(under, Guid.NewGuid().ToString("N")));
 
     /// <summary>
     /// Places the stand-in for a scenario: its program in <c>bin</c>, the situation, a state nothing has changed, the real
@@ -111,19 +115,17 @@ public sealed class Isolation : IDisposable
 
     /// <summary>
     /// The whole environment a run's processes get: its own home and configuration folders, <c>bin</c> first on the search
-    /// path and no folder after it that holds another <c>jason</c>, its own data directory, the .NET the stand-in runs on,
-    /// what the system needs to start a program, and the variables <paramref name="passThrough"/> names, where they are set.
-    /// Nothing else of this machine's environment is carried.
+    /// path and this machine's own after it, whose shell and programs the host needs, its own data directory, the .NET the
+    /// stand-in runs on, what the system needs to start a program, and the variables <paramref name="passThrough"/> names,
+    /// where they are set. Nothing else of this machine's environment is carried. A <c>jason</c> installed on the machine
+    /// comes after the stand-in on the path, so a bare <c>jason</c>, the one command the host is allowed, is the stand-in.
     /// </summary>
     public IReadOnlyDictionary<string, string> Environment(IEnumerable<string>? passThrough = null)
     {
-        var extensions = OperatingSystem.IsWindows() ? System.Environment.GetEnvironmentVariable("PATHEXT") : null;
-        var path = (System.Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Where(folder => !HoldsJason(folder, extensions));
+        var machine = System.Environment.GetEnvironmentVariable("PATH");
         var variables = new Dictionary<string, string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
         {
-            ["PATH"] = string.Join(Path.PathSeparator, new[] { Bin }.Concat(path)),
+            ["PATH"] = string.IsNullOrEmpty(machine) ? Bin : Bin + Path.PathSeparator + machine,
             ["HOME"] = Home,
             ["USERPROFILE"] = Home,
             ["XDG_CONFIG_HOME"] = Path.Combine(Home, ".config"),
@@ -164,17 +166,26 @@ public sealed class Isolation : IDisposable
         }
     }
 
-    private static bool HoldsJason(string folder, string? extensions)
+    /// <summary>
+    /// What an agent host started in this run's folders would read from above them, the nearest first: a memory file it
+    /// loads from every folder up the tree, or a git work tree, whose settings it loads from the top; null where there is
+    /// none.
+    /// </summary>
+    public string? ReadFromAbove()
     {
-        try
+        for (var folder = Directory.GetParent(Root); folder is not null; folder = folder.Parent)
         {
-            var one = new ProgramSearchPath(folder, extensions);
-            return ProgramLookup.Find(Invocation.Jason, one, one).Outcome != ProgramLookupOutcome.NotFound;
+            foreach (var name in ReadByHosts)
+            {
+                var path = Path.Combine(folder.FullName, name);
+                if (File.Exists(path) || Directory.Exists(path))
+                {
+                    return path;
+                }
+            }
         }
-        catch (Exception unread) when (unread is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return false;
-        }
+
+        return null;
     }
 
     private static string DotnetRoot()

@@ -41,7 +41,7 @@ public sealed class DoctorCommandTests
     /// then the form, with the file attached, and the support address for a file made with the journal's entries.
     /// </summary>
     private const string FeedbackFirst =
-        "A problem goes first to the team that makes Jason, as feedback: your agent writes it with you and sends it on your word, under your own account (jason feedback --help).";
+        "A problem goes first to the team that makes Jason, as feedback: your agent writes it with you and sends it on your word, under your own account where one here sends feedback (jason feedback --help).";
 
     private const string ToAnIssue = "Or report it as an issue, in public, with this file attached: ";
 

@@ -16,10 +16,13 @@ public static class ProblemReport
         PublicRepository.Url + "/issues/new?template=" + PublicRepository.ProblemForm + "&" + PublicRepository.ProblemFormVersionField + "=<version>&"
         + PublicRepository.ProblemFormPlatformField + "=<platform>";
 
-    /// <summary>Where a problem goes first: to the team that makes Jason, as feedback sent on the person's word.</summary>
+    /// <summary>
+    /// Where a problem goes first: to the team that makes Jason, as feedback sent on the person's word, under their account
+    /// where one here sends it; with none, the item is handed to them to post in public, which the next line names.
+    /// </summary>
     public const string FeedbackFirst =
         "A problem goes first to the team that makes Jason, as feedback: your agent writes it with you and sends it on your word, "
-        + "under your own account (jason feedback --help).";
+        + "under your own account where one here sends feedback (jason feedback --help).";
 
     /// <summary>What a default file is and where a file with the journal's entries goes instead, in one sentence each.</summary>
     public const string MadeToBeShared =
