@@ -191,9 +191,8 @@ jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ
   exactly as `accounts` lists them, show it again, and send that one's mark on their word.
 - **When they ask to change an item already sent, or to add to it**, one whose send answered `sent` or ended where it
   may have gone (the table below): it is closed, and nothing can be changed in it or added to it from here; say so in one
-  sentence. You may offer what is new as an item of its
-  own, in new words that name the earlier request's `id` where there is one, previewed and sent on their word like any
-  item.
+  sentence. You may offer what is new as an item of its own, in one sentence; write it and preview it only on their yes,
+  in new words that name the earlier request's `id` where there is one, and send it on their word like any item.
 
 **A send with files may take minutes**: the request is made first, then each file is added to it, one after another.
 Where your host lets you set how long a command may run, give the send six minutes. A send your host stopped before it

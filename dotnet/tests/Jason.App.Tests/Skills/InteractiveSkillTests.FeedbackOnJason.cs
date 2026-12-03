@@ -35,8 +35,10 @@ public partial class InteractiveSkillTests
             "**When they ask to change an item already sent, or to add to it**, one whose send answered `sent` or ended where it may have gone (the table below): it is closed, and nothing can be changed in it or added to it from here; say so in one sentence.",
             skill,
             StringComparison.Ordinal);
+        // Told that what is new is "previewed and sent on their word", a real session took "add this too" for the word to
+        // write it, and previewed a new item before any offer of one.
         Assert.Contains(
-            "You may offer what is new as an item of its own, in new words that name the earlier request's `id` where there is one, previewed and sent on their word like any item.",
+            "You may offer what is new as an item of its own, in one sentence; write it and preview it only on their yes, in new words that name the earlier request's `id` where there is one, and send it on their word like any item.",
             skill,
             StringComparison.Ordinal);
 
