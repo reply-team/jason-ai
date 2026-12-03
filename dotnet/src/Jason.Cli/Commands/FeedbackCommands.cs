@@ -89,7 +89,7 @@ public static class FeedbackCommands
             + "would make a second request: if the first was made, its answer comes by the provider's email. A limit or a busy "
             + "provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is known for a day, and only "
             + "to the runtime that previewed it: after a restart, preview again, but never an item whose send ended in "
-            + "feedback_outcome_unknown. If this command "
+            + "feedback_outcome_unknown, request_timed_out or runtime_unreachable, since it may have gone. If this command "
             + "stops waiting, the send still runs to its end; send the mark again to read what it made. "
             + ActorOption.RefusedInsideARun);
         var mark = new Argument<string>("mark") { Description = "The mark a preview answered, fbk_..." };

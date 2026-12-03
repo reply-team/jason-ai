@@ -208,6 +208,7 @@ JsonObject PreferenceList()
     {
         ["items"] = new JsonArray([.. StandIn.PreferenceKeys.Select(key =>
             (JsonNode)Preference(key, key == StandIn.LevelKey && level is not null ? new JsonObject { ["level"] = level } : null, level is null ? null : "human"))]),
+        ["next_cursor"] = null,
     };
 }
 
@@ -240,7 +241,7 @@ string? Option(string name)
             return args[at + 1];
         }
 
-        if (args[at].StartsWith(name + "=", StringComparison.Ordinal))
+        if (args[at].StartsWith(name + "=", StringComparison.Ordinal) || args[at].StartsWith(name + ":", StringComparison.Ordinal))
         {
             return args[at][(name.Length + 1)..];
         }

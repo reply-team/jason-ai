@@ -120,9 +120,12 @@ public sealed class Isolation : IDisposable
     /// where they are set. Nothing else of this machine's environment is carried. A <c>jason</c> installed on the machine
     /// comes after the stand-in on the path, so a bare <c>jason</c>, the one command the host is allowed, is the stand-in.
     /// </summary>
-    public IReadOnlyDictionary<string, string> Environment(IEnumerable<string>? passThrough = null)
+    public IReadOnlyDictionary<string, string> Environment(IEnumerable<string>? passThrough = null) =>
+        Environment(passThrough, System.Environment.GetEnvironmentVariable("PATH"));
+
+    /// <summary>The same, with <paramref name="machine"/> for this machine's search path, so a test need not change its own.</summary>
+    internal IReadOnlyDictionary<string, string> Environment(IEnumerable<string>? passThrough, string? machine)
     {
-        var machine = System.Environment.GetEnvironmentVariable("PATH");
         var variables = new Dictionary<string, string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
         {
             ["PATH"] = string.IsNullOrEmpty(machine) ? Bin : Bin + Path.PathSeparator + machine,
@@ -169,11 +172,14 @@ public sealed class Isolation : IDisposable
     /// <summary>
     /// What an agent host started in this run's folders would read from above them, the nearest first: a memory file it
     /// loads from every folder up the tree, or a git work tree, whose settings it loads from the top; null where there is
-    /// none.
+    /// none. Up the path as named, and up the folder's real place: a host started in a folder reached through a link reads
+    /// up from where the system holds it.
     /// </summary>
-    public string? ReadFromAbove()
+    public string? ReadFromAbove() => ReadAbove(Root) ?? ReadAbove(RealPlace(Root));
+
+    private static string? ReadAbove(string start)
     {
-        for (var folder = Directory.GetParent(Root); folder is not null; folder = folder.Parent)
+        for (var folder = Directory.GetParent(start); folder is not null; folder = folder.Parent)
         {
             foreach (var name in ReadByHosts)
             {
@@ -186,6 +192,24 @@ public sealed class Isolation : IDisposable
         }
 
         return null;
+    }
+
+    /// <summary>The folder with every link on its path resolved, from the top down, as the system holds it.</summary>
+    private static string RealPlace(string path, int depth = 0)
+    {
+        var full = Path.GetFullPath(path);
+        var top = Path.GetPathRoot(full)!;
+        var real = top;
+        foreach (var part in full[top.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = new DirectoryInfo(Path.Combine(real, part));
+            // A chain of links deeper than a system follows is no folder a host could start in; the path is taken as named.
+            real = next.LinkTarget is null || depth > 40
+                ? next.FullName
+                : RealPlace(next.ResolveLinkTarget(returnFinalTarget: true)!.FullName, depth + 1);
+        }
+
+        return real;
     }
 
     private static string DotnetRoot()

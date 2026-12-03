@@ -95,7 +95,7 @@ without `--roles-only` registered it, then delete the folder.
   or `CLAUDE_CODE_OAUTH_TOKEN`: each run has a home of its own, so the account's own sign-in is not carried. Each run's
   folder is made under the system's temporary folder, and Claude Code reads the `CLAUDE.md`, `CLAUDE.local.md` and
   `AGENTS.md` of every folder above the one it starts in and the settings at the top of a git work tree, so a real run
-  needs a temporary folder (`TMPDIR`, `TEMP` on Windows) outside any checkout and any folder that holds such a file: it
+  needs a temporary folder (`TMPDIR`, `TMP` on Windows) outside any checkout and any folder that holds such a file: it
   refuses to start under one and names it. Each scenario runs `JASON_PROMPT_RUNS` times (5 when unset) and passes when
   at least `JASON_PROMPT_PASS` of them do (0.8 when unset); Claude Code is started once per line the person says, 42
   lines over the feedback scenarios, so 210 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,

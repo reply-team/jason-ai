@@ -35,7 +35,8 @@ public static class StandIn
 
     /// <summary>
     /// The leading words of a command: its verb and what follows it up to the first option. <c>--actor</c> is read past
-    /// wherever it stands among them, since the CLI takes it before the noun as well as after the verb.
+    /// wherever it stands among them, in each of the CLI's spellings (<c>--actor v</c>, <c>--actor=v</c>,
+    /// <c>--actor:v</c>), since the CLI takes it before the noun as well as after the verb.
     /// </summary>
     public static List<string> Words(IReadOnlyList<string> args)
     {
@@ -48,7 +49,7 @@ public static class StandIn
                 continue;
             }
 
-            if (args[at].StartsWith(ActorOption + "=", StringComparison.Ordinal))
+            if (args[at].StartsWith(ActorOption + "=", StringComparison.Ordinal) || args[at].StartsWith(ActorOption + ":", StringComparison.Ordinal))
             {
                 continue;
             }

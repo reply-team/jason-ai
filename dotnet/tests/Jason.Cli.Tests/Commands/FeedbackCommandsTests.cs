@@ -124,7 +124,8 @@ public class FeedbackCommandsTests
             "feedback_outcome_unknown",
             "do not preview the same item again to send it either, since a new preview is a new mark and would make a second request",
             "its answer comes by the provider's email",
-            "after a restart, preview again, but never an item whose send ended in feedback_outcome_unknown", "the send still runs to its end",
+            "after a restart, preview again, but never an item whose send ended in feedback_outcome_unknown, request_timed_out or runtime_unreachable, since it may have gone",
+            "the send still runs to its end",
             Flat(ActorOption.RefusedInsideARun), Flat(ConfinedVerbs.Help),
         })
         {

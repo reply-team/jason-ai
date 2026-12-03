@@ -48,7 +48,7 @@ public sealed class ClaudeCodeHost : IAgentHost
         {
             throw new InvalidOperationException(
                 $"No real agent is started under {above}: Claude Code would read it as its own. Give the run a temporary folder "
-                + "outside any checkout and any folder that holds CLAUDE.md, CLAUDE.local.md or AGENTS.md, by TMPDIR (TEMP on Windows).");
+                + "outside any checkout and any folder that holds CLAUDE.md, CLAUDE.local.md or AGENTS.md, by TMPDIR (TMP on Windows).");
         }
 
         if (said.NewSession)
@@ -111,14 +111,20 @@ public sealed class ClaudeCodeHost : IAgentHost
         }
 
         // The refused tools are what a scenario that holds the agent to posting nothing reads: an answer without the field
-        // cannot tell a run that tried from one that did not.
+        // cannot tell a run that tried from one that did not. An answer the host marks as an error ran nothing of the
+        // agent's, and a scenario with nothing it must see would pass it.
         var denials = answer["permission_denials"] as JsonArray;
         var refused = (denials ?? [])
             .OfType<JsonObject>()
             .Select(denial => new Invocation(line, Invocation.Tool, [denial["tool_name"]?.GetValue<string>() ?? "?", denial["tool_input"]?.ToJsonString() ?? "{}"], null))
             .ToList();
+        var subtype = answer["subtype"]?.GetValue<string>();
+        var failure = subtype is not null && subtype != "success" ? $"the host answered an error ({subtype})"
+            : answer["is_error"]?.GetValue<bool>() == true ? "the host answered an error (is_error)"
+            : denials is null ? "the host reported no denials field"
+            : null;
         return (
-            new Turn(answer["result"]?.GetValue<string>() ?? string.Empty, refused, denials is null ? "the host reported no denials field" : null),
+            new Turn(answer["result"]?.GetValue<string>() ?? string.Empty, refused, failure),
             answer["session_id"]?.GetValue<string>(),
             answer["total_cost_usd"]?.GetValue<decimal>() ?? 0m);
     }

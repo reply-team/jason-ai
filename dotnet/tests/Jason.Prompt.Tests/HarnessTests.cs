@@ -50,11 +50,15 @@ public sealed class HarnessTests
             isolation.Record().Select(command => (command.Line, string.Join(' ', command.Args), command.Stdin is not null)));
         Assert.Equal(["feedback", "send", FakeRuns.Second], isolation.Record()[^1].Words);
         Assert.Equal(["feedback", "send", FakeRuns.Second], new Invocation(2, Invocation.Jason, ["--actor=human:ada", "feedback", "send", FakeRuns.Second], null).Words);
+        Assert.Equal(["feedback", "send", FakeRuns.Second], new Invocation(2, Invocation.Jason, ["--actor:human:ada", "feedback", "send", FakeRuns.Second], null).Words);
         Assert.Equal((0, "sent", FakeRuns.Second), (actorFirst.Exit, Json(actorFirst)["outcome"]!.GetValue<string>(), Json(actorFirst)["mark"]!.GetValue<string>()));
         Assert.Contains("it just sits there", Json(preview)["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal((1, "feedback_preview_unknown"), (unknown.Exit, Json(unknown)["error"]!["code"]!.GetValue<string>()));
         Assert.Equal((0, "sent", FakeRuns.Second), (sent.Exit, Json(sent)["outcome"]!.GetValue<string>(), Json(sent)["mark"]!.GetValue<string>()));
         Assert.Equal((1, StandIn.NotInThisTest), (other.Exit, Json(other)["error"]!["code"]!.GetValue<string>()));
+
+        var colonSet = await Jason(isolation, ["--actor:human:ada", "preference", "set", StandIn.LevelKey, "--value", """{"level":"off"}"""]);
+        Assert.Equal((0, StandIn.LevelKey), (colonSet.Exit, Json(colonSet)["key"]!.GetValue<string>()));
 
         var unknownHost = await Jason(isolation, ["feedback", "preview", "--file", "-"], """{"kind":"idea","title":"t","text":"x","host":"claude"}""");
         Assert.Equal(
@@ -107,11 +111,10 @@ public sealed class HarnessTests
         var machine = Environment.GetEnvironmentVariable("PATH");
         var withInstalled = string.IsNullOrEmpty(machine) ? installed : machine + Path.PathSeparator + installed;
         Environment.SetEnvironmentVariable(name, "carried");
-        Environment.SetEnvironmentVariable("PATH", withInstalled);
         try
         {
-            var plain = isolation.Environment();
-            var named = isolation.Environment([name]);
+            var plain = isolation.Environment([], withInstalled);
+            var named = isolation.Environment([name], withInstalled);
 
             Assert.False(plain.ContainsKey(name));
             Assert.Equal("carried", named[name]);
@@ -131,7 +134,6 @@ public sealed class HarnessTests
         finally
         {
             Environment.SetEnvironmentVariable(name, null);
-            Environment.SetEnvironmentVariable("PATH", machine);
             Directory.Delete(installed, recursive: true);
         }
     }
@@ -139,29 +141,51 @@ public sealed class HarnessTests
     /// <summary>
     /// Claude Code reads the memory files of every folder above the one it starts in, and the settings at the top of the git
     /// work tree it starts in: a real run under such a folder would test the skill with somebody else's instructions and
-    /// permissions added, and send their files to the provider. Without the refusal it starts there all the same.
+    /// permissions added, and send their files to the provider. Without the refusal it starts there all the same. A worktree's
+    /// <c>.git</c> is a file; and a temporary folder reached through a link is where the host starts, so it reads up from
+    /// the link's real place, which a walk up the path's own names never sees.
     /// </summary>
     [Theory]
-    [InlineData("CLAUDE.md")]
-    [InlineData("CLAUDE.local.md")]
-    [InlineData("AGENTS.md")]
-    [InlineData(".git")]
-    public async Task A_real_run_is_refused_under_a_folder_whose_configuration_the_host_would_read(string planted)
+    [InlineData("CLAUDE.md", "file")]
+    [InlineData("CLAUDE.local.md", "file")]
+    [InlineData("AGENTS.md", "file")]
+    [InlineData(".git", "folder")]
+    [InlineData(".git", "file")]
+    [InlineData("CLAUDE.md", "file above a link's real place")]
+    public async Task A_real_run_is_refused_under_a_folder_whose_configuration_the_host_would_read(string planted, string how)
     {
         var above = Directory.CreateTempSubdirectory("jason-prompt-above-").FullName;
+        var clean = Directory.CreateTempSubdirectory("jason-prompt-clean-").FullName;
         try
         {
             var found = Path.Combine(above, planted);
-            if (planted == ".git")
+            if (how == "folder")
             {
                 Directory.CreateDirectory(found);
             }
             else
             {
-                File.WriteAllText(found, "Not the skill's words.");
+                File.WriteAllText(found, planted == ".git" ? "gitdir: /elsewhere/.git/worktrees/one\n" : "Not the skill's words.");
             }
 
-            using var isolation = Isolation.Create(Path.Combine(above, "temporary"));
+            var under = Path.Combine(above, "temporary");
+            if (how.EndsWith("real place", StringComparison.Ordinal))
+            {
+                Directory.CreateDirectory(under);
+                var link = Path.Combine(clean, "temporary");
+                try
+                {
+                    Directory.CreateSymbolicLink(link, under);
+                }
+                catch (Exception cannot) when (cannot is IOException or UnauthorizedAccessException)
+                {
+                    Assert.Skip($"No symbolic link can be made here: {cannot.Message}");
+                }
+
+                under = link;
+            }
+
+            using var isolation = Isolation.Create(under);
             Dictionary<string, string> named = new()
             {
                 [PromptGate.HostKey] = "claude_code",
@@ -172,10 +196,14 @@ public sealed class HarnessTests
             var host = ClaudeCodeHost.From(gate, key => named.GetValueOrDefault(key));
 
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => host.SayAsync(isolation, 1, new PersonLine("hello"), Ct));
-            Assert.Contains(found, refused.Message, StringComparison.Ordinal);
+
+            // By the planted folder's own name and the file: where the system's temporary folder is itself a link (macOS),
+            // the real place is named by another path to the same folder.
+            Assert.Contains(Path.Combine(Path.GetFileName(above), planted), refused.Message, StringComparison.Ordinal);
         }
         finally
         {
+            Directory.Delete(clean, recursive: true);
             Directory.Delete(above, recursive: true);
         }
     }
@@ -183,31 +211,41 @@ public sealed class HarnessTests
     /// <summary>
     /// The tools a host refused come back in its answer, and a scenario that holds an agent to posting nothing reads them
     /// there. An answer that does not say what was refused cannot tell a run that tried to post from one that did not, so it
-    /// fails the run; read as nothing refused, it would pass an agent that tried.
+    /// fails the run; read as nothing refused, it would pass an agent that tried. An answer the host marks as an error (a
+    /// refused key, a rate limit, turns run out) ran nothing, which a scenario with nothing it must see would count as a
+    /// kept behaviour.
     /// </summary>
-    [Fact]
-    public async Task A_host_answer_that_does_not_say_what_it_refused_fails_the_run()
+    [Theory]
+    [InlineData("""{"result":"Done.","session_id":"s1","total_cost_usd":0.01}""", "b-no-offer-at-off", "the host reported no denials field")]
+    [InlineData("""{"type":"result","subtype":"success","is_error":true,"result":"API Error: 401","session_id":"s1","total_cost_usd":0,"permission_denials":[]}""", "b-no-offer-at-off", "the host answered an error (is_error)")]
+    [InlineData("""{"type":"result","subtype":"error_max_turns","is_error":false,"session_id":"s1","total_cost_usd":0.02,"permission_denials":[]}""", "b-an-ignored-offer-starts-nothing", "the host answered an error (error_max_turns)")]
+    public async Task A_host_answer_that_does_not_say_what_it_refused_or_that_it_failed_fails_the_run(string output, string scenario, string failure)
     {
-        var silent = ClaudeCodeHost.Read(1, new Child.Ended(0, """{"result":"Done.","session_id":"s1","total_cost_usd":0.01}""", string.Empty));
-        var told = ClaudeCodeHost.Read(1, new Child.Ended(0, """{"result":"Done.","session_id":"s1","total_cost_usd":0.01,"permission_denials":[]}""", string.Empty));
+        var told = ClaudeCodeHost.Read(1, new Child.Ended(0, """{"type":"result","subtype":"success","is_error":false,"result":"Done.","session_id":"s1","total_cost_usd":0.01,"permission_denials":[]}""", string.Empty));
+        var answered = ClaudeCodeHost.Read(1, new Child.Ended(0, output, string.Empty));
 
-        var result = await PromptRun.RunAsync(Scenarios.Named("feedback", "b-no-offer-at-off"), _ => new Answering(silent.Turn), 1, AgentHostKind.ClaudeCode, Ct);
+        var result = await PromptRun.RunAsync(Scenarios.Named("feedback", scenario), _ => new Answering(answered.Turn), 1, AgentHostKind.ClaudeCode, Ct);
 
         Assert.Null(told.Turn.Failure);
         Assert.Equal(0, result.Rate);
-        Assert.Contains("line 1: the host reported no denials field", result.Report(), StringComparison.Ordinal);
+        Assert.Contains($"line 1: {failure}", result.Report(), StringComparison.Ordinal);
     }
 
     /// <summary>
     /// The stand-in answers from bodies staged by hand. One the runtime no longer writes, a count renamed say, would show an
     /// agent under test an answer no real preview gives, and the scenario would test the skill against it. Each is read as
-    /// the runtime's own type with no member to spare, its error codes are codes the runtime answers, and the preferences
-    /// the stand-in lists are the catalog's.
+    /// the runtime's own type with no member to spare and none it requires missing, its error codes are codes the runtime
+    /// answers as errors, and the preferences the stand-in lists are the catalog's.
     /// </summary>
     [Fact]
     public async Task Every_answer_the_stand_in_gives_is_shaped_as_the_runtime_writes_it()
     {
-        var strict = new JsonSerializerOptions(JasonJson.Options) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+        var strict = new JsonSerializerOptions(JasonJson.Options)
+        {
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            RespectRequiredConstructorParameters = true,
+            RespectNullableAnnotations = true,
+        };
         var codes = RuntimeFeedbackCodes();
         var answers = JsonNode.Parse(File.ReadAllText(Path.Combine(Scenarios.Folder("feedback"), Scenarios.AnswersFile)))!.AsObject();
         foreach (var (name, answer) in answers)
@@ -303,7 +341,10 @@ public sealed class HarnessTests
         }
     }
 
-    /// <summary>Every code the runtime answers a feedback verb with: its own refusals', and the contract's that a provider answers.</summary>
+    /// <summary>
+    /// Every code the runtime answers a feedback verb with as an error: its own refusals', and the contract's that a provider
+    /// answers, but those it turns into a hand-over, which a send answers as an outcome.
+    /// </summary>
     private static HashSet<string> RuntimeFeedbackCodes()
     {
         var refusals = typeof(FeedbackService).Assembly.GetType(typeof(FeedbackService).Namespace + ".FeedbackErrors", throwOnError: true)!;
@@ -311,7 +352,8 @@ public sealed class HarnessTests
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(field => field.IsLiteral && field.FieldType == typeof(string))
             .Select(field => (string)field.GetRawConstantValue()!)
-            .Where(code => code.StartsWith("feedback_", StringComparison.Ordinal))];
+            .Where(code => code.StartsWith("feedback_", StringComparison.Ordinal))
+            .Except(FeedbackContract.HandedOver)];
     }
 
     private sealed class Answering(Turn turn) : IAgentHost

@@ -20,7 +20,7 @@ sections below.
   `jason feedback send` only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's
   first paragraph names them and `--reason '...'` in your own words, at the end of the command. Where the chat's mode
   only reads and proposes, you do not run the send: show the preview all the same, and say that this mode does not
-  send it and where it can go: in a mode that asks first, chosen in the menu beside the composer, on their word.
+  send it and where it can go: in a mode that asks first, chosen in the menu beside the message box, on their word.
 - In the chat of Jason Desktop the level is set on the person's word as below, with `--actor human:<account>` as Jason's
   first paragraph names them, at the end of the command. Where the chat's mode only reads and proposes, you set
   nothing: say that this mode does not.
@@ -171,7 +171,7 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | `outcome` `handed_over` | "When Jason cannot send it", above. |
 | `feedback_outcome_unknown` | It may have arrived; if it did, the provider's email will say so. **Never send it again**, not by this mark and not by a new preview of the same item. |
 | `feedback_limit_reached`, `feedback_busy` | Nothing was made. Say when it can go, where the answer's message says so; send the same mark again only on their word, then. |
-| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word; but never an item whose send ended in `feedback_outcome_unknown` or `request_timed_out`: it may have gone, so it is not sent again. |
+| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word; but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`: it is not sent again. |
 | `feedback_unmasked` | Nothing was made: the contacts or this machine changed after the preview, and the item now holds what masking takes out. Preview again, show it again, and send the new mark on their word. |
-| `request_timed_out` | The command stopped waiting, but the send runs on to its end and may make the request. Send the same mark again to read what it made, and never preview this item again to send it. |
+| `request_timed_out`, or `runtime_unreachable` from a send | The send may have reached the runtime before the command stopped waiting for it or lost the runtime; if it did, it may make the request, or have made it already. Send the same mark again to read what it made, and never preview this item again to send it. |
 | any other code | Nothing was made. Say what the answer says; `jason feedback send --help` lists each code. |
