@@ -204,12 +204,12 @@ public sealed class ReplyAccount : IDisposable
     }
 
     /// <summary>
-    /// The stand-in's raw call knows <c>--file</c> and <c>--header</c>, and its <c>api --help</c> lists them, as the reply-cli
+    /// The stand-in's raw call knows <c>--form</c> and <c>--header</c>, and its <c>api --help</c> lists them, as the reply-cli
     /// release that added them does; without this it is the release <see cref="ReplyCliRelease"/> names, which knows neither.
     /// </summary>
-    public ReplyAccount WithFileAndHeader()
+    public ReplyAccount WithFormAndHeader()
     {
-        File.WriteAllText(Path.Combine(ConfigHome, StoreDirectory, ".jason-stand-in-api"), "--file --header");
+        File.WriteAllText(Path.Combine(ConfigHome, StoreDirectory, ".jason-stand-in-api"), "--form --header");
         return this;
     }
 

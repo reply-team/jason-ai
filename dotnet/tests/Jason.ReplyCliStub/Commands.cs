@@ -71,7 +71,7 @@ internal static class Commands
             ["live-data delete"] = (1, [], []),
             ["live-data filter-values"] = (1, ["--search", "--limit", "--offset"], []),
             ["auth whoami"] = (0, [], []),
-            ["api"] = (1, ["--method", "--body", "--file", "--header"], []),
+            ["api"] = (1, ["--method", "--body", "--form", "--header"], []),
         };
 
     /// <summary>The options that name stdin as their value, which are the only things a command ever reads from there.</summary>
@@ -81,8 +81,8 @@ internal static class Commands
 
     /// <summary>
     /// Whether a raw call is one this stand-in answers, as a <c>POST</c>, which reply-cli also makes of a call with a body
-    /// or a file and no method: <see cref="FeedbackRoute"/> with a body, or a file added to one of its requests (<see
-    /// cref="AttachmentsOf"/>). Anything else of the raw call is refused before it is recorded.
+    /// or a form and no method: <see cref="FeedbackRoute"/> with a body, or a form adding a file to one of its requests
+    /// (<see cref="AttachmentsOf"/>). Anything else of the raw call is refused before it is recorded.
     /// </summary>
     public static bool IsFeedbackCall(IReadOnlyList<string> rest)
     {
@@ -94,11 +94,11 @@ internal static class Commands
 
         var method = line.Option("--method");
         var posted = method is null
-            ? line.Option("--body") is not null || line.Option("--file") is not null
+            ? line.Option("--body") is not null || line.Option("--form") is not null
             : string.Equals(method.Trim(), "POST", StringComparison.OrdinalIgnoreCase);
         return posted && (line.Operands[0] == FeedbackRoute
-            ? line.Option("--body") is not null && line.Option("--file") is null
-            : AttachmentsOf(line.Operands[0]) is not null && line.Option("--file") is not null && line.Option("--body") is null);
+            ? line.Option("--body") is not null && line.Option("--form") is null
+            : AttachmentsOf(line.Operands[0]) is not null && line.Option("--form") is not null && line.Option("--body") is null);
     }
 
     /// <summary>The request a path adds a file to, <c>/v3/support/jason-feedback/&lt;id&gt;/attachments</c>, or null for any other path.</summary>
