@@ -3,6 +3,13 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.21.1
+
+- A request that may have been made (`feedback_outcome_unknown`) no longer says the item is not sent again. The runtime
+  keeps only the mark from going again, and a new preview of the same item may make a second request, so the runtime's
+  own words tell the person not to send it again by either, and the package's say only what Reply did or did not
+  confirm. Needs Jason 0.53.0 or newer, as 0.21.0 did.
+
 ## 0.21.0
 
 - Sends a person's feedback on Jason. The manifest declares the feedback contract, `contracts.feedback: [1]`, and the

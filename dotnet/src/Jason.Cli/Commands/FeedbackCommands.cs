@@ -104,7 +104,7 @@ public static class FeedbackCommands
             + "where your host lets you set one. Sending a mark again makes no second request: one that went is "
             + "answered with what it made, and one whose request may have been made (feedback_outcome_unknown) is not sent "
             + "again by its mark; do not preview the same item again to send it either, since a new preview is a new mark and "
-            + "would make a second request: if the first was made, its answer comes by the provider's email. A limit or a busy "
+            + "may make a second request: if the first was made, its answer comes by the provider's email. A limit or a busy "
             + "provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is known for a day, and only "
             + "to the runtime that previewed it: after a restart, preview again, but never an item whose send ended in "
             + "feedback_outcome_unknown, request_timed_out or runtime_unreachable, since it may have gone. If this command "

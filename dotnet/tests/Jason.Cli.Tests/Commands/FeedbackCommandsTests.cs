@@ -144,8 +144,9 @@ public class FeedbackCommandsTests
     /// a refusal names no folder; a send's that does not say what becomes of files, that a request made is never made again
     /// for one, what a changed file and a plugin that cannot add one answer, or that a send with files may take minutes;
     /// a send's that does not say it waits for the person's word, what a repeat does, that an item whose request may have
-    /// been made goes no more and is not previewed again to be sent, since a new preview's mark would make a second request,
-    /// that a restart's new preview excepts it, and that its answer comes by email, or that it is refused from inside a run.
+    /// been made goes no more by its mark and is not previewed again to be sent, since a new preview's mark may make a
+    /// second request, that a restart's new preview excepts it, and that its answer comes by email, or that it is refused
+    /// from inside a run.
     /// </summary>
     [Fact]
     public async Task Each_verb_s_help_says_what_it_does_and_what_it_never_does()
@@ -175,7 +176,7 @@ public class FeedbackCommandsTests
         {
             "Run it only once the person has read the item and said to send it", "Sending a mark again makes no second request",
             "feedback_outcome_unknown",
-            "do not preview the same item again to send it either, since a new preview is a new mark and would make a second request",
+            "do not preview the same item again to send it either, since a new preview is a new mark and may make a second request",
             "its answer comes by the provider's email",
             "after a restart, preview again, but never an item whose send ended in feedback_outcome_unknown, request_timed_out or runtime_unreachable, since it may have gone",
             "the send still runs to its end",

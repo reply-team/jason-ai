@@ -322,7 +322,7 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             [.. item.Files.Select(file => new FeedbackFileSentDto(file.Name, file.Size, FeedbackFileOutcome.NotAttached))]);
 
     private static DomainException Unknown(string message) =>
-        new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " The item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");
+        new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " " + FeedbackErrors.NotAgain);
 
     private static int? RetryAfter(JsonNode? details) =>
         details is JsonObject members && members[FeedbackContract.RetryAfterSeconds] is JsonValue value && value.TryGetValue<int>(out var seconds) && seconds >= 0

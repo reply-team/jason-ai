@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Feedback;
@@ -383,9 +384,10 @@ public sealed class FeedbackServiceTests
     /// <summary>
     /// Catches a mark sent again after an end that may have made a request — the provider said it could not confirm one, or
     /// answered that it made one at a moment the contract allows and .NET cannot read, a leap second —, or one kept from
-    /// going again after an end that made none; a refusal that sends the person to preview the same item again, which
-    /// could make a second request, rather than to the provider's email; and a limit that does not say when the next may
-    /// go.
+    /// going again after an end that made none; a refusal that reads as if the runtime kept the item from going under any
+    /// mark, where it keeps only this one, rather than telling the person not to send it by this mark or by a new preview,
+    /// which may make a second request, and that the provider's email, said once, tells whether the first arrived; and a
+    /// limit that does not say when the next may go.
     /// </summary>
     [Fact]
     public async Task A_mark_whose_request_may_have_been_made_is_never_sent_again_and_one_refused_for_a_limit_may_be()
@@ -409,10 +411,15 @@ public sealed class FeedbackServiceTests
 
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (unknown.Code, unknown.Retryable));
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (spent.Code, spent.Retryable));
+        Assert.StartsWith("An earlier send of this mark may have made a request, so this send made none. ", spent.Message, StringComparison.Ordinal);
         foreach (var said in new[] { unknown.Message, spent.Message })
         {
-            Assert.Contains("comes by the provider's email", said, StringComparison.Ordinal);
-            Assert.DoesNotContain("preview", said, StringComparison.OrdinalIgnoreCase);
+            Assert.EndsWith(
+                "Do not send this item again, by this mark or by a new preview: a new preview may make a second request. If the first request arrived, the provider's email says so.",
+                said,
+                StringComparison.Ordinal);
+            Assert.Equal(1, Regex.Count(said, "email"));
+            Assert.DoesNotContain("under this mark or another", said, StringComparison.Ordinal);
         }
 
         Assert.Equal((FeedbackContract.LimitReached, true), (limit.Code, limit.Retryable));

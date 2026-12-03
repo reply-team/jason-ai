@@ -48,8 +48,14 @@ internal static class FeedbackErrors
             FileChangedCode,
             $"The file '{name}' is not what the preview showed: it is gone, it is no longer a file, or its size changed. Nothing was sent. Preview the item again and send the new mark.");
 
+    /// <summary>
+    /// What a person is told after a send that may have made a request. The runtime keeps only the mark from going again and
+    /// keeps no record of items, so not sending the same item by a new preview is the person's to keep, and is said as such.
+    /// </summary>
+    public const string NotAgain = "Do not send this item again, by this mark or by a new preview: a new preview may make a second request. If the first request arrived, the provider's email says so.";
+
     public static ConflictException SentBefore() =>
-        new(FeedbackContract.OutcomeUnknown, "An earlier send of this mark may have made a request, so the item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");
+        new(FeedbackContract.OutcomeUnknown, "An earlier send of this mark may have made a request, so this send made none. " + NotAgain);
 
     /// <summary>What the provider said, as the API answers it: a code of the contract's, and whether trying later can change it.</summary>
     public static DomainException Provider(string code, string message, int? retryAfterSeconds)

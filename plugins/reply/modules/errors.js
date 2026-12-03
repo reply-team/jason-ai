@@ -2134,7 +2134,7 @@ export const ROWS = {
         "when": "The raw call exited 3 (the CLI's `outcome.unknown`: the request may have reached Reply and no answer came back), timed out, exited without an answer or an error the CLI explained, printed something that is not Reply's status and body, had its answer cut off at `Plugins:Exec:OutputBytes`, or printed an answer of Reply's at 500 or above that no row below names.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "The request may have been made at Reply, and no answer says whether it was, so the item is not sent again. If it was made, the answer comes by Reply's email."
+        "note": "The request may have been made at Reply, and no answer says whether it was. If it was made, the answer comes by Reply's email."
       },
       "reply_not_reached": {
         "when": "The CLI could not reach Reply and sent nothing (`network`), or answered `reply.unavailable`.",
@@ -2190,7 +2190,7 @@ export const ROWS = {
         "when": "Reply answered 409 with `idempotency.idempotencyKeyOutcomeUnknown`: an earlier call under the item's key ended in a way Reply could not confirm, and it holds the key as unconfirmed for a day.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "An earlier call for this item ended without Reply confirming it, so the request may have been made, and the item is not sent again. If it was made, the answer comes by Reply's email."
+        "note": "An earlier call for this item ended without Reply confirming it, so the request may have been made. If it was made, the answer comes by Reply's email."
       },
       "key_reused": {
         "when": "Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for an item that differs from this one.",
@@ -2214,7 +2214,7 @@ export const ROWS = {
         "when": "Reply answered 503 with `jasonFeedback.unavailable`: the place it makes requests in did not confirm the request, which may or may not exist.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "Reply could not confirm the request, which may or may not have been made, so the item is not sent again. If it was made, the answer comes by Reply's email."
+        "note": "Reply could not confirm the request, which may or may not have been made. If it was made, the answer comes by Reply's email."
       },
       "request_not_made": {
         "when": "Reply answered 500 with `jasonFeedback.unknown`: the place it makes requests in refused what was sent, or is not set up.",
@@ -2244,7 +2244,7 @@ export const ROWS = {
         "when": "Reply answered at a status of 200 to 299, which says it made the request, with a body this version does not read as one: no identifier of at most 128 characters, or no moment it was made.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "Reply answered that it made the request, in a shape this version of the package does not read, so the item is not sent again. The answer comes by Reply's email."
+        "note": "Reply answered that it made the request, in a shape this version of the package does not read. The answer comes by Reply's email."
       }
     }
   }

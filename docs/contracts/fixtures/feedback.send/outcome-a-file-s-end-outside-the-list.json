@@ -1,7 +1,7 @@
 {
   "operation": "feedback.send",
   "version": 1,
-  "case": "a file's end the contract does not name: the request may stand, so the item is not sent again",
+  "case": "a file's end the contract does not name: the request may stand, so its mark is not sent again",
   "outcome": {
     "protocol_version": 1,
     "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",

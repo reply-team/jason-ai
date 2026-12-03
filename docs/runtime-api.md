@@ -811,7 +811,7 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `feedback_file_changed`, `409`, and nothing is sent; the person previews the item again. A mark no preview of this runtime made, or one past its day, is
   `feedback_preview_unknown`; an item that holds what masking takes out once the contacts changed is `feedback_unmasked`;
   one whose request may have been made is `feedback_outcome_unknown`: the runtime never sends that mark again, and the
-  caller does not preview the same item again to send it, which would make a second request; if the first was made, its
+  caller does not preview the same item again to send it, which may make a second request; if the first was made, its
   answer comes by the provider's email. A provider's limit or
   throttle is `429` and retryable. An actor not `human` is refused with `feedback_not_human`, no named person with
   `actor_required`, and a request from inside a run `403` `decided_inside_a_run`. [`docs/plugins.md`](plugins.md),

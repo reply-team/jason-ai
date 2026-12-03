@@ -202,8 +202,9 @@ public class ReplyFeedbackSendTests
     /// <summary>
     /// Catches an answer of Reply's read otherwise than the route publishes it — a refusal of the person read as one to
     /// try again, a limit read without its wait, a request Reply could not confirm read as one it never made, a call still
-    /// running under the item's key read as a failure, a key Reply holds as unconfirmed read as one free to send again — and
-    /// a wait Reply named that does not reach the runtime.
+    /// running under the item's key read as a failure, a key Reply holds as unconfirmed read as one free to send again —, a
+    /// wait Reply named that does not reach the runtime, and a sentence that says the item is not sent again, which the
+    /// runtime does not keep: it keeps only the mark from going again, and says what a new preview may do.
     /// </summary>
     [Theory]
     [InlineData(400, """{"title":"Bad Request","status":400,"errors":[{"pointer":"/description","detail":"Description is too long."}]}""", "feedback_invalid", null)]
@@ -232,6 +233,7 @@ public class ReplyFeedbackSendTests
 
         Assert.Equal(code, failed.Code);
         Assert.Equal(wait, failed.Details?[FeedbackContract.RetryAfterSeconds]?.GetValue<int>());
+        Assert.DoesNotContain("is not sent again", failed.Message, StringComparison.Ordinal);
         Assert.Single(account.Calls, call => call.Args.Contains(Route));
     }
 
@@ -288,8 +290,8 @@ public class ReplyFeedbackSendTests
     /// Catches an answer that Reply made the request read in Reply's words rather than the contract's, a word of Reply's
     /// this version does not know refused rather than said as <c>unknown</c>, a body that names no request read as one, a
     /// request's id or moment read for a shape of its own rather than handed on as Reply gave them — the moment with any
-    /// number of digits of a second, or none —, and a package that writes the item where its invocation's log keeps what it
-    /// ran.
+    /// number of digits of a second, or none —, a package that writes the item where its invocation's log keeps what it
+    /// ran, and a body that names no request said as an item that is not sent again, which the runtime does not keep.
     /// </summary>
     [Theory]
     [InlineData("""{"id":"FB-7","kind":"idea","title":"A dark theme","status":"needsResponse","createdAt":"2026-12-02T10:00:00Z"}""", "needs_response")]
@@ -308,6 +310,7 @@ public class ReplyFeedbackSendTests
         if (status is null)
         {
             Assert.Equal("feedback_outcome_unknown", Failure(result).Code);
+            Assert.DoesNotContain("is not sent again", Failure(result).Message, StringComparison.Ordinal);
             return;
         }
 
