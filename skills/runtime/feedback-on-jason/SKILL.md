@@ -16,14 +16,17 @@ sent only on their word, under their own account. **Status: draft.** Its command
 Everything in this skill that is different in the chat of Jason Desktop is here, and in that chat it wins over the
 sections below.
 
-- In the chat of Jason Desktop the preview runs as it does anywhere, and the send is the person's word: run
-  `jason feedback send` only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's
-  first paragraph names them and `--reason '...'` in your own words, at the end of the command. Where the chat's mode
-  only reads and proposes, you do not run the send: show the preview all the same, and say that this mode does not
-  send it and where it can go: in a mode that asks first, chosen in the menu beside the message box, on their word.
-- In the chat of Jason Desktop the level is set on the person's word as below, with `--actor human:<account>` as Jason's
-  first paragraph names them, at the end of the command. Where the chat's mode only reads and proposes, you set
-  nothing: say that this mode does not.
+- Where the chat's mode only reads and proposes, as Jason's first paragraph says of this turn, you run no
+  `jason feedback` command and no `jason doctor` for an item, and you set no level. When the person asks for an item or
+  says yes to your offer, say in one sentence that this mode does not; you may tell them what you would write. When
+  they tell you to stop offering, offer no more in this conversation, whatever the level says, and say that the level,
+  which holds in every session, is set where items are sent; when they say you may offer again, say that too. Say where
+  it is done, on their word: in another mode, chosen in the menu beside the message box, on Claude Code Ask first,
+  Auto-edit or Full access, and on Codex Full access.
+- In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
+  only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's first paragraph names
+  them and `--reason '...'` in your own words, at the end of the command. The level is set on their word as below, with
+  `--actor human:<account>` as Jason's first paragraph names them, at the end of the command.
 <!-- desktop-chat:end -->
 
 ## Two ways in, and the level
@@ -35,7 +38,7 @@ An item starts in one of two ways, and both go through the same preview:
 - **You offer, and they say yes.** You offer only as "The offer" says, and only where the level lets you.
 
 The level is a named preference of the installation, so it holds in every later session and in every agent host on
-this machine. Read it before you offer:
+this machine. Read it before you offer, and where the read fails, do not offer:
 
 ```
 jason preference list
@@ -211,4 +214,4 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | `feedback_file_changed` | Nothing was made: a file the answer names is gone, or is no longer the size the preview read. Preview again with the file as it is now, or without it, show it again, and send the new mark on their word. |
 | `feedback_files_unsupported` | Nothing was made: the provider's tool on this machine cannot send a file. Pass on the answer's message, which says how to update it; on their word, send the same mark again once it is updated, or preview the item again without its files. |
 | `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped | The send may have reached the runtime before the command stopped waiting for it, lost the runtime, or was stopped by your host or the person; if it did, it may make the request, or have made it already, and add its files. Send the same mark again to read what it made, and never preview this item again to send it. |
-| any other code | Nothing was made. Say what the answer says; `jason feedback send --help` lists each code. |
+| any other code | Nothing was made. Say what the answer's message says. |
