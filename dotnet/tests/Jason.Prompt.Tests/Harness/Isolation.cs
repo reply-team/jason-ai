@@ -98,7 +98,7 @@ public sealed class Isolation : IDisposable
     /// </summary>
     public async Task<string> DeployAsync(AgentHostKind host, CancellationToken ct)
     {
-        var root = Path.Combine(Home, AgentHosts.Of(host).HomeSkills);
+        var root = AgentHosts.Under(Home, AgentHosts.Of(host).HomeSkills);
         Directory.CreateDirectory(root);
         var error = new StringWriter();
         var exit = await CliApp.RunAsync(
