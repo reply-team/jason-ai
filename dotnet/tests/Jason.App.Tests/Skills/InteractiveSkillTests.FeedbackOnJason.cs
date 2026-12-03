@@ -21,9 +21,15 @@ public partial class InteractiveSkillTests
         Assert.Contains("**A no** sends nothing", skill, StringComparison.Ordinal);
 
         // The level and the send are recorded under the actor the command names. A session that types an example's name, as
-        // one did in a real run, records them under somebody who never said them; so the name comes from the person or the
-        // account, and no example offers one to copy.
-        Assert.Contains("Name the person as the actor, `human:` and the name they gave you, or else the name of the account you run under:", skill, StringComparison.Ordinal);
+        // one did in a real run, records them under somebody who never said them; so no example offers one to copy. The
+        // level is a preference, the person's own word, which the command line takes under no name but one given: a session
+        // told it may use the account's sets it under a name nobody gave, where the other skills ask. The send takes the
+        // account's name where none was given, as the command line itself does.
+        Assert.Contains(
+            "The level is the person's own word, so name them as its actor by the name they gave you, `human:` and that name; where you do not know it, ask it, the one question here, and then set the level:",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains("with `human:` and the name they gave you, or else the name of the account you run under, as the actor:", skill, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"--actor human:[^<]", skill);
 
         // The quote is the one part of the item that is theirs. A session that tidies it, as it tidies its own text,

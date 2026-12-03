@@ -51,7 +51,8 @@ jason preference list
 
 When the person says to stop offering ("stop suggesting feedback", "don't ask me about that again"), set `off` at
 once; when they say you may offer again, set `suggest`. Ask no confirming question, and say in one line what you set.
-Name the person as the actor, `human:` and the name they gave you, or else the name of the account you run under:
+The level is the person's own word, so name them as its actor by the name they gave you, `human:` and that name; where
+you do not know it, ask it, the one question here, and then set the level:
 
 ```
 jason preference set feedback.level --actor human:<their-name> --value-file - <<'EOF'
@@ -171,7 +172,8 @@ The preview sends nothing and records nothing. Show the person, from its answer:
 4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
-Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read:
+Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read, with `human:`
+and the name they gave you, or else the name of the account you run under, as the actor:
 
 ```
 jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:<their-name>
