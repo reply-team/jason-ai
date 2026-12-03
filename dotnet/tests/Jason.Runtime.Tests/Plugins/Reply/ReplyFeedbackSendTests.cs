@@ -168,22 +168,33 @@ public class ReplyFeedbackSendTests
     }
 
     /// <summary>
-    /// Catches an item with files sent through a CLI whose raw call sends no file: the request made and its files lost
-    /// without a word, or the send refused only after the request was made. It is refused before anything goes, in its
-    /// own code, saying how the CLI is updated.
+    /// Catches an item with files sent through a CLI whose raw call sends no file, or whose help did not say what it sends:
+    /// the request made and its files lost without a word, or the send refused only after the request was made. It is
+    /// refused before anything goes: a CLI whose help lists no file in its own code, saying how the CLI is updated; one whose
+    /// help exited otherwise than with 0, or printed nothing, as a provider that did not answer, to be tried again, and
+    /// never sending the person to update a CLI that may be current.
     /// </summary>
-    [Fact]
-    public async Task An_item_with_files_and_a_cli_that_sends_none_is_refused_before_anything_goes()
+    [Theory]
+    [InlineData("older", "feedback_files_unsupported", "`npm install -g reply-cli`")]
+    [InlineData("failed", "feedback_unavailable", "did not answer")]
+    [InlineData("silent", "feedback_unavailable", "did not answer")]
+    public async Task An_item_with_files_is_refused_before_anything_goes_by_a_cli_that_sends_none_or_does_not_say(string help, string code, string said)
     {
-        using var account = new ReplyAccount();
+        using var account = help switch
+        {
+            "older" => new ReplyAccount(),
+            "failed" => new ReplyAccount().WithFileAndHeader().Prints("api", 1, string.Empty, "error: something went wrong", match: "--help"),
+            _ => new ReplyAccount().WithFileAndHeader().Prints("api", 0, string.Empty, match: "--help"),
+        };
         var file = account.FileOf("screen.png", 7);
         using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
         await using var api = await ReplyPlugins.StartAsync(Ct);
 
         var failed = Failure(await SendAsync(api, Input(files: [file]), Ct));
 
-        Assert.Equal(FeedbackContract.FilesUnsupported, failed.Code);
-        Assert.Contains("`npm install -g reply-cli`", failed.Message, StringComparison.Ordinal);
+        Assert.Equal(code, failed.Code);
+        Assert.Contains(said, failed.Message, StringComparison.Ordinal);
+        Assert.Equal(help == "older", failed.Message.Contains("npm install", StringComparison.Ordinal));
         Assert.Equal(["api --help"], account.Calls.Select(call => call.Line));
         Assert.Empty(account.Feedback);
     }

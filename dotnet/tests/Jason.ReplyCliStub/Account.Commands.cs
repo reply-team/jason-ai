@@ -1314,8 +1314,11 @@ internal static partial class Account
         }
     }
 
-    /// <summary>The first instruction a test left for this command, spent as it is taken; <c>match</c> narrows it to whole words of the argv.</summary>
-    private static JsonObject? TakeCommand(string root, string command, string[] argv)
+    /// <summary>
+    /// The first instruction a test left for this command, spent as it is taken; <c>match</c> narrows it to whole words of
+    /// the argv, and with <paramref name="matchedOnly"/> an instruction that names no <c>match</c> is left for another call.
+    /// </summary>
+    private static JsonObject? TakeCommand(string root, string command, string[] argv, bool matchedOnly = false)
     {
         var file = Path.Combine(root, InstructionsFile);
         if (!File.Exists(file)
@@ -1330,6 +1333,7 @@ internal static partial class Account
         {
             if (scripted[position] is not JsonObject instruction
                 || !string.Equals(Text(instruction, "command"), command, StringComparison.Ordinal)
+                || (matchedOnly && Text(instruction, "match").Length == 0)
                 || (Text(instruction, "match") is { Length: > 0 } match && !line.Contains(" " + match + " ", StringComparison.Ordinal)))
             {
                 continue;

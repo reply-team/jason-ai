@@ -492,12 +492,15 @@ log keeps, carries its path and nothing of what it holds. A file's call never fa
 answer is that request, with what became of each file, and a file that did not go is never tried again, nor is the
 request made again for it. Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
 is refused before anything goes, `feedback_files_unsupported`: update it, `npm install -g reply-cli`, and send the same
-item again, or send it without its files. An item without files goes as it did, whatever the CLI.
+item again, or send it without its files. A help that does not come, one past ten seconds, an exit other than 0 or
+nothing printed, is no sign of an older CLI, which prints its help and exits 0: an item with files is then refused
+before anything goes as `feedback_unavailable`, to be sent again. An item without files goes as it did, whatever the
+CLI, and without the key where its help was not read.
 
 The send's budget is five minutes, and the files', not the request's: the call that makes the request is given at most
 55 seconds of it, the minute it had before files went with an item less the five seconds this package keeps back, so a
-request that hangs ends as soon with files as without them. A file the budget leaves less than two seconds for is not
-tried.
+request that hangs ends as soon with files as without them. Each file is given what is left once those five seconds are
+set aside, and one that leaves it less than two seconds is not tried.
 
 | A file's call ended in | What became of it |
 |---|---|
@@ -525,11 +528,12 @@ the public place they post it in themselves.
 | Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for another item. | `feedback_failed` | permanent | Nothing here: the item is handed over. A defect of the package, to report. |
 | Reply answered 429 with `jasonFeedback.dailyLimitReached`: the user has sent as many items as Reply takes in a day. | `feedback_limit_reached` | permanent | Send it once Reply's wait is over; the runtime says when. |
 | Reply answered 429 with `jasonFeedback.throttled`, or 429 with no code; or the CLI answered `rate_limited`. | `feedback_busy` | transient | Send the same item again later; the runtime says when, where Reply did. |
-| Reply answered 500 with `jasonFeedback.unknown`: it took the item and could not make the request. | `feedback_failed` | permanent | Send it again later, or let it be handed over. |
+| Reply answered 500 with `jasonFeedback.unknown`: it took the item and could not make the request. | `feedback_failed` | permanent | Let it be handed over, or send it after a day: where the call carried the item's key, Reply holds that key as unconfirmed for a day, and the same item sent again under this account within it reads as an unknown outcome, though nothing was made. Without the key, send it again later. |
 | Reply answered 404 with no code: the Reply the account signs in to takes no feedback at that route. | `feedback_failed` | permanent | Nothing here: the item is handed over. |
 | Reply answered at 300 to 499 in a word no row names, or the CLI refused the call before making it (`usage.*`). | `feedback_failed` | permanent | Nothing here: the item is handed over. The message says Reply's status and code; an ending that recurs belongs in this table. |
 | Reply answered 401, or 403 with `TEAM_REQUIRED` or `TEAM_NOT_ACCESSIBLE`; or the CLI refused for want of a working credential (`auth.*`), or answered `access.denied`. | `feedback_unauthorized` | permanent | Sign that profile in again, or name the team in the route's binding (`team_id`), and send it again. |
 | The CLI could not be started, or could not reach Reply and sent nothing (`network`, `reply.unavailable`). | `feedback_unavailable` | transient | Send the same item again later. |
+| The item has files and `reply api --help` did not print its help (past ten seconds, an exit other than 0, or nothing printed): whether the CLI sends a file is not known, and nothing was sent. | `feedback_unavailable` | transient | Send the same item again; if the help never comes, `reply api --help` run by hand shows why. |
 | The item has files and `reply api --help` lists no `--file`: the CLI predates sending a file, and nothing was sent. | `feedback_files_unsupported` | permanent | Update the CLI, `npm install -g reply-cli`, and send the same item again, or send it without its files. |
 | The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown`, or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Nothing: if the request was made, Reply's email says so. The item is not sent again. |
 

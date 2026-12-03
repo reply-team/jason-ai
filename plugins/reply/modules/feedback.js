@@ -10,7 +10,8 @@
 // it sends a header, so a repeat of the same item answers the first request; without one the item goes as it did before,
 // without the key. Files go only where it sends a file: the request is made first, then each file is added to it, in
 // order, one call a file, each answered by what became of it, and a request made is answered whatever became of its files.
-// An item with files and a CLI that sends none is refused before anything goes.
+// An item with files and a CLI that sends none is refused before anything goes, and so is one whose CLI did not answer
+// what it sends, which is no sign of an older one.
 import { apiOptions, attachFile, sendFeedback } from "./cli.js";
 import { fail } from "./errors.js";
 
@@ -27,6 +28,10 @@ const LONGEST_ID = 128;
 export function feedbackSend(input, context) {
   const files = Array.isArray(input.files) ? input.files : [];
   const carries = apiOptions(context, OPERATION);
+  if (files.length > 0 && !carries.read) {
+    fail(OPERATION, { call: "api", row: "help_not_read" }, undefined);
+  }
+
   if (files.length > 0 && !carries.file) {
     fail(OPERATION, { call: "api", row: "files_unsupported" }, undefined);
   }

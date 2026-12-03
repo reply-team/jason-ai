@@ -2220,7 +2220,7 @@ export const ROWS = {
         "when": "Reply answered 500 with `jasonFeedback.unknown`: the place it makes requests in refused what was sent, or is not set up.",
         "code": "feedback_failed",
         "class": "permanent",
-        "note": "Reply took the item and could not make the request, and made none. The same item may be sent again later, or go to the person to post themselves."
+        "note": "Reply took the item and could not make the request, and made none. Where the call carried the item's key, Reply holds that key as unconfirmed for a day, so the same item sent again under this account within the day reads as a request that may have been made, though none was: let it go to the person to post themselves, or send it after a day. Where the call carried no key, the same item may be sent again later."
       },
       "route_not_served": {
         "when": "Reply answered 404 with no code a row names: the Reply the account signs in to has no route for feedback.",
@@ -2233,6 +2233,12 @@ export const ROWS = {
         "code": "feedback_files_unsupported",
         "class": "permanent",
         "note": "The Reply CLI installed here cannot send a file, so nothing was sent. Update it (`npm install -g reply-cli`) and send the same item again, or send it without its files."
+      },
+      "help_not_read": {
+        "when": "The item has files and `reply api --help` did not print its help: it ran past ten seconds, exited otherwise than with 0, or printed nothing. Whether the CLI sends a file is not known, so nothing was sent.",
+        "code": "feedback_unavailable",
+        "class": "transient",
+        "note": "The Reply CLI did not answer when asked what it can send, so whether it sends a file is not known and nothing was sent. Send the same item again; if it keeps not answering, `reply api --help` run by hand shows why."
       },
       "answer_not_read": {
         "when": "Reply answered at a status of 200 to 299, which says it made the request, with a body this version does not read as one: no identifier of at most 128 characters, or no moment it was made.",

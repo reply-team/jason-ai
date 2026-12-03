@@ -162,14 +162,22 @@ function timeoutOf(context) {
   return Math.min(total, Math.max(1, Math.floor(left - kept)));
 }
 
-// `cap`, where given, is the most this one call is given, whatever is left of the budget.
+// What is left of the invocation's budget once the whole of what this package keeps back is set aside, or undefined
+// without a deadline to read.
+function spareOf(context) {
+  const deadline = context && typeof context.deadline === "string" ? Date.parse(context.deadline) : Number.NaN;
+  return Number.isFinite(deadline) ? Math.floor(deadline - Date.now() - RESERVE_MS) : undefined;
+}
+
+// `cap`, where given, is the most this one call is given, whatever is left of the budget, and all it is given where no
+// deadline says what is left.
 function exec(context, args, stdin, cap) {
   const left = timeoutOf(context);
   return host.exec(compact({
     executable: PROGRAM,
     args: args,
     stdin: stdin,
-    timeout_ms: cap === undefined || left === undefined ? left : Math.min(left, cap),
+    timeout_ms: left === undefined ? cap : cap === undefined ? left : Math.min(left, cap),
     // The two variables this package sets on anything, both ordinary names, so neither needs a capability.
     // REPLY_NO_UPDATE_CHECK: reply-cli 0.11.0 looks for a newer release only under `--version`, which this package
     // never runs; the variable keeps a later release from doing it on a work command, where it would cost time the
@@ -205,9 +213,10 @@ export function run(context, request) {
 
 /**
  * What this Reply CLI's raw call carries beyond a body, read off `reply api --help` once an invocation and never off a
- * call that failed for want of it, which would already have been made: `{ file, header }`, whether it sends a file
- * (`--file`) and a header (`--header`). A CLI that could not be started fails as every call does, under `operation`; a
- * help that did not end, or ended otherwise than with exit 0, says neither.
+ * call that failed for want of it, which would already have been made: `{ read, file, header }`, whether the help was
+ * read at all, and whether it lists a file (`--file`) and a header (`--header`). A CLI that could not be started fails as
+ * every call does, under `operation`. A help that did not end, ended otherwise than with exit 0, or printed nothing was
+ * not read, and says neither: it is no sign of an older CLI, which prints its help and exits 0.
  */
 export function apiOptions(context, operation) {
   const answer = exec(context, prefix(context).concat([RAW, "--help"]), undefined, HELP_MS);
@@ -216,7 +225,7 @@ export function apiOptions(context, operation) {
   }
 
   const help = answer.timed_out !== true && answer.exit_code === DONE && typeof answer.stdout === "string" ? answer.stdout : "";
-  return { file: FILE_OPTION.test(help), header: HEADER_OPTION.test(help) };
+  return { read: help.trim().length > 0, file: FILE_OPTION.test(help), header: HEADER_OPTION.test(help) };
 }
 
 /**
@@ -244,16 +253,17 @@ export function attachArgs(context, id, path) {
 /**
  * Adds one file to the request Reply made under `id`, and answers what became of it, in the contract's words: `attached`,
  * `not_attached`, or `unknown` where a call went out and no answer says. It never fails and never tries a file again: a
- * request made stands whatever becomes of its files, and a file after one that did not go is still tried. A file the
- * budget leaves too little for is not tried, and is not attached.
+ * request made stands whatever becomes of its files, and a file after one that did not go is still tried. A file is
+ * given what is left once all that this package keeps back is set aside, so its call never runs into that; one the
+ * budget leaves too little of that for is not tried, and is not attached.
  */
 export function attachFile(context, id, path) {
-  const left = timeoutOf(context);
-  if (left !== undefined && left < LEAST_FOR_A_FILE_MS) {
+  const spare = spareOf(context);
+  if (spare !== undefined && spare < LEAST_FOR_A_FILE_MS) {
     return NOT_ATTACHED;
   }
 
-  return attachmentEnd(exec(context, attachArgs(context, id, path), undefined));
+  return attachmentEnd(exec(context, attachArgs(context, id, path), undefined, spare));
 }
 
 // What a file's call ended in. Read as the raw call is, a timeout first, since a process ended for it may report -1 as a
