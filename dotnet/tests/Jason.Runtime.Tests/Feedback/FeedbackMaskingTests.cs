@@ -242,16 +242,36 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("the group said inc. and the", Mask(masking, "the group said inc. and the"));
     }
 
-    /// <summary>Catches a contact named like Jason, Claude or a word of every transcript erasing the evidence.</summary>
+    /// <summary>
+    /// Catches a contact, a company or a value of a contact's other channel that is Jason, Claude or Reply, in any spelling,
+    /// erasing the subject of an item; such a contact passing under their full name, their other name or their ways to be
+    /// reached; and a company dropping its other words because one is Jason, Claude or Reply.
+    /// </summary>
     [Fact]
-    public void Jason_claude_and_reply_survive_unless_spelled_as_the_contact_list_spells_them()
+    public void Jason_claude_and_reply_are_never_masked_alone_and_a_contact_so_named_is_masked_by_the_full_name()
     {
-        var masking = Masking(Person("Jason", "Pike"), Person("Claude", "Martin", "Reply"));
+        foreach (var spelled in new Func<string, string>[] { name => name, name => name.ToLowerInvariant(), name => name.ToUpperInvariant() })
+        {
+            var masking = Masking(
+                new MaskedContact(spelled("Jason"), "Pike", "Pike Ceramics", [new("email", "jason@pike.example"), new("linkedin", "https://www.linkedin.com/in/jason-pike-example"), new("phone", "+44 20 7946 0958"), new("nickname", spelled("Jason"))]),
+                Person(spelled("Claude"), "Martin", spelled("Reply")));
 
-        Assert.Equal("jason 0.24.0 on claude-opus-5-5, reply was empty", Mask(masking, "jason 0.24.0 on claude-opus-5-5, reply was empty"));
-        Assert.Equal("Contact-1 said", Mask(masking, "Jason Pike said"));
-        Assert.Equal("Contact-1 replied", Mask(masking, "Claude replied"));
-        Assert.Equal("Company-1 was empty", Mask(masking, "Reply was empty"));
+            foreach (var text in new[] { "Jason hangs", "jason campaign list", "JASON", "Claude replied", "Reply was empty", "reply api", "jason 0.24.0 on claude-opus-5-5, reply was empty" })
+            {
+                Assert.Equal(text, Mask(masking, text));
+                Assert.Equal(0, Found(masking, text));
+            }
+
+            Assert.Equal("Contact-1 said", MaskedAndClean(masking, "Jason Pike said"));
+            Assert.Equal("Contact-1 said", MaskedAndClean(masking, "Pike said"));
+            Assert.Equal("Contact-1 replied", MaskedAndClean(masking, "Claude Martin replied"));
+            Assert.Equal(
+                "mail [Contact-1 email], see [Contact-1 linkedin], call [Contact-1 phone]",
+                MaskedAndClean(masking, "mail jason@pike.example, see https://www.linkedin.com/in/jason-pike-example, call +44 20 7946 0958"));
+        }
+
+        var company = Masking(Person("Ada", "Quist", "Reply Quarry"));
+        Assert.Equal("Company-1 wrote; Reply stays, Company-1 does not", MaskedAndClean(company, "Reply Quarry wrote; Reply stays, Quarry does not"));
     }
 
     /// <summary>Catches a name hidden by an underscore or a digit next to it, as a file's name or a handle writes it.</summary>
