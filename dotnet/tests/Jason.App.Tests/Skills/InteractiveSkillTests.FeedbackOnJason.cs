@@ -62,6 +62,11 @@ public partial class InteractiveSkillTests
         Assert.Contains("**A doctor file made with `--include-journal` never goes with feedback.**", skill, StringComparison.Ordinal);
         Assert.Contains("a file where it is `true`, or one you cannot tell about, stays out", skill, StringComparison.Ordinal);
 
+        // A preview refused for one file gives no mark at all: a session that drops the file without a word, or reads the
+        // refusal as the item's, sends the person's words without what they chose to add, or nothing.
+        Assert.Contains("**A preview refused for a file**", skill, StringComparison.Ordinal);
+        Assert.Contains("tell the person which file and why, and preview again without it, or with its right path", skill, StringComparison.Ordinal);
+
         // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
         Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);
     }

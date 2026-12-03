@@ -130,6 +130,9 @@ only its name and its size. Up to ten files go with one item, each from 1 byte t
   for an item. For a doctor file the person gives you, read `bundle.include_journal` in it, or ask them how they made
   it: a file where it is `true`, or one you cannot tell about, stays out. Say why, and that such a file goes only to
   the support address the README gives under Getting help.
+- **A preview refused for a file** answers `validation_failed`, naming `files[N]` by its base name and the rule it
+  broke (`not_found`, `not_a_file`, `empty`, `too_large`, `duplicate`): tell the person which file and why, and preview
+  again without it, or with its right path, on their word.
 
 ## Preview, then send
 
