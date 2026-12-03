@@ -15,6 +15,7 @@ internal static class FeedbackErrors
     public const string NotHumanCode = "feedback_not_human";
     public const string AccountUnknownCode = "feedback_account_unknown";
     public const string UnmaskedCode = "feedback_unmasked";
+    public const string FileChangedCode = "feedback_file_changed";
 
     public static NotFoundException PreviewUnknown() =>
         new(PreviewUnknownCode, "No preview of this runtime has this mark, or its day is over: only a text feedback.preview showed is sent, so preview the item and send the mark it answers.");
@@ -40,6 +41,12 @@ internal static class FeedbackErrors
             + (atPreview
                 ? " — that masking could not write over, so no mark is given. Word the item otherwise and preview it again."
                 : " — since the contact list or this machine changed after it was previewed. Preview it again and send the new mark."));
+
+    /// <summary>A file of the item is gone, is no longer a file, or has another size than the preview read: nothing went.</summary>
+    public static ConflictException FileChanged(string name) =>
+        new(
+            FileChangedCode,
+            $"The file '{name}' is not what the preview showed: it is gone, it is no longer a file, or its size changed. Nothing was sent. Preview the item again and send the new mark.");
 
     public static ConflictException SentBefore() =>
         new(FeedbackContract.OutcomeUnknown, "An earlier send of this mark may have made a request, so the item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");

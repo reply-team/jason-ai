@@ -2,7 +2,7 @@
   "kind": "feedback_sent",
   "version": 1,
   "since": "0.53.0",
-  "summary": "A person sent the team that makes Jason one feedback item they read, and the provider made a request for it under their account; recorded by the item's sizes and hashes and never its words.",
+  "summary": "A person sent the team that makes Jason one feedback item they read, and the provider made a request for it under their account; recorded by the item's sizes and hashes and never its words, and by how many files it had and how many of them went.",
   "subscribable": false,
   "entities": {
     "plugin": { "at": "/new/plugin", "presence": "always" }
@@ -18,7 +18,7 @@
       "new": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "request", "status", "plugin", "plugin_version", "binding_identity", "title", "description"],
+        "required": ["kind", "request", "status", "plugin", "plugin_version", "binding_identity", "title", "description", "files", "files_attached"],
         "properties": {
           "kind": { "enum": ["problem", "idea", "question"], "description": "The item's kind." },
           "request": { "type": "string", "minLength": 1, "description": "The provider's own id of the request it made." },
@@ -45,7 +45,9 @@
               "bytes": { "type": "integer", "minimum": 0, "description": "Its size in UTF-8, in bytes." },
               "hash": { "type": "string", "pattern": "^sha256:", "description": "The sha256: of its UTF-8." }
             }
-          }
+          },
+          "files": { "type": "integer", "minimum": 0, "maximum": 10, "description": "How many files the item had: never their names, paths or what they hold." },
+          "files_attached": { "type": "integer", "minimum": 0, "maximum": 10, "description": "How many of them the provider added to the request." }
         }
       }
     }

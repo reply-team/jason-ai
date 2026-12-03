@@ -19,7 +19,9 @@
       "description": {
         "bytes": 214,
         "hash": "sha256:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
-      }
+      },
+      "files": 0,
+      "files_attached": 0
     }
   },
   "expect": "valid"

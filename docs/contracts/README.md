@@ -217,7 +217,7 @@ what a provider plugin that declares `contracts.feedback: [1]` is invoked for wh
 Jason one item they read and agreed to — a problem, an idea or a question — as a request under their own account at the
 provider. An item belongs to no campaign and reaches no contact, so no work item names it and no route carries it; it is
 under `feedback/` and read by a catalog of its own, for the reason the delivery and events contracts are. It has their
-fields and nothing more: its input, its result, nine failure codes, its timeout and its conformance list. Everything
+fields and nothing more: its input, its result, ten failure codes, its timeout and its conformance list. Everything
 before the plugin is the runtime's — the masking, the account, the rule that one preview is sent at most once — and the
 plugin sends what it is given and pins nothing. Its fixtures live beside the others' under
 [`fixtures/feedback.send/`](fixtures/feedback.send) and are run by the same tests; in them `retriable` says whether the
@@ -460,7 +460,7 @@ Every kind this build reserves, rendered from the documents by a test and compar
 | [`external_id_diverged`](journal/external_id_diverged.json) | `0.1.0` | yes | campaign, contact, work_item, attempt | A provider returned an identifier different from the one already pinned: the pin stands, and the value it returned is recorded beside it. |
 | [`external_id_origin`](journal/external_id_origin.json) | `0.19.0` | yes | campaign, contact, work_item, attempt | A plugin said how the provider came to hold the entity whose identifier was just pinned or diverged: found already there, or created by the attempt. |
 | [`external_id_pinned`](journal/external_id_pinned.json) | `0.1.0` | yes | campaign, contact, work_item, attempt | A provider's identifier for a campaign or a contact was pinned for the first time, by the attempt that returned it, and is never overwritten. |
-| [`feedback_sent`](journal/feedback_sent.json) | `0.53.0` | no | plugin | A person sent the team that makes Jason one feedback item they read, and the provider made a request for it under their account; recorded by the item's sizes and hashes and never its words. |
+| [`feedback_sent`](journal/feedback_sent.json) | `0.53.0` | no | plugin | A person sent the team that makes Jason one feedback item they read, and the provider made a request for it under their account; recorded by the item's sizes and hashes and never its words, and by how many files it had and how many of them went. |
 | [`global_routes_updated`](journal/global_routes_updated.json) | `0.42.0` | yes | plugin | A global route was set or taken away by route.set or route.unset, so an operation, one channel of an operation, or all provider work goes to the plugin it names for every campaign with no route of its own, or no longer does. |
 | [`inbound_reply_observed`](journal/inbound_reply_observed.json) | `0.4.0` | yes | campaign, contact, work_item, attempt, plugin | A conversation thread of a campaign moved because the other side wrote, as the inbound read of the campaign or a read of the account's provider events found it. |
 | [`launch_limit_lifted`](journal/launch_limit_lifted.json) | `0.50.0` | no | none | A person lifted the daily limits of launches for the rest of the installation's day, so every role in every campaign runs past them until the next local midnight, and what they held was let go. |

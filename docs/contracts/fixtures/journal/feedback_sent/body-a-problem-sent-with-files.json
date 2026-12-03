@@ -1,0 +1,28 @@
+{
+  "kind": "feedback_sent",
+  "version": 1,
+  "case": "a problem sent with two files, one of which went, recorded by counts and never by a file's name",
+  "body": {
+    "key": "fbk_01KBW6G0M3Q7T9X2C5V8N4R6PZ",
+    "old": null,
+    "new": {
+      "kind": "problem",
+      "request": "FB-1042",
+      "status": "new",
+      "plugin": "example",
+      "plugin_version": "1.4.0",
+      "binding_identity": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "title": {
+        "bytes": 37,
+        "hash": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+      },
+      "description": {
+        "bytes": 214,
+        "hash": "sha256:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+      },
+      "files": 2,
+      "files_attached": 1
+    }
+  },
+  "expect": "valid"
+}

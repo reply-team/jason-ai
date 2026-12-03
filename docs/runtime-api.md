@@ -777,7 +777,7 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
   the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,
   `description`), how many places of each kind were masked, the facts, the account it would go under and every other it
-  could, a `mark`, and `expires_at`, a day later.
+  could, a `mark`, `expires_at`, a day later, and the item's `files` with `files_masked`.
   The title is at most 255 characters once masked and the description 8000, counted in UTF-16 units, so an emoji is
   two; a title of more than 1020 as written, or a text and words of more than 32000 together, is refused before it is
   masked. The masked title, text and words are read once more before a mark is given, and an item that still holds what
@@ -787,13 +787,28 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   does; `plugin` and `binding` name another of them, and one no route binds at such a plugin is
   `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item
   themselves, and that the place is public.
+  `files` names up to ten files that go with the item, each by its absolute path, in the order given: a file of 1 byte
+  to 25 MB this account can see. A relative path, one that is not there, a folder, an empty file, one over 25 MB and the
+  same file twice are refused as `files[N]` `not_absolute`, `not_found`, `not_a_file`, `empty`, `too_large` and
+  `duplicate`, and more than ten as `files` `too_many`, each naming the file's base name and never its folder. The
+  runtime reads what the file system says of a file, its kind and its size, following a link to what it names, and never
+  opens, copies or masks one. The answer lists each by `name` and `size`, and `files_masked`, `false`, says that they go
+  as they are, unmasked; with no file, `files` is empty and `files_masked` null.
 - `feedback.send`: a person's word that the item a preview showed goes, named by its `mark`. The request is `mark`,
-  `actor` and an optional `reason`. It hands the plugin exactly the previewed title and description, with the mark as
-  the key the provider makes one request by, and answers `{"mark", "outcome", "request", "account", "hand_over"}`:
+  `actor` and an optional `reason`. It hands the plugin exactly the previewed title and description, the files the
+  preview listed, and a key the provider makes one request by: a digest of the kind, the title and the description, in
+  lowercase hex, the same for every preview of the same item. It answers
+  `{"mark", "outcome", "request", "account", "hand_over", "files"}`:
   `sent`, with the request the provider made, which its email to the person names, and one `feedback_sent` line that
   holds the words' sizes and digests and never the words; or `handed_over`, where there is no account, or the provider
-  refused the person or failed without making a request. A send runs to its end when its caller gives up, and a repeat of a mark that made a request is
-  answered with it again and makes no second one. A mark no preview of this runtime made, or one past its day, is
+  refused the person or failed without making a request. `files` says of each file, by `name` and `size`, its
+  `outcome`: `attached` to the request, `not_attached`, or `unknown` where no answer says: a request made is `sent`
+  whatever became of its files, and a file that did not go never makes the request again; a hand-over lists each
+  `not_attached`, for the person to add to the place. The plugin has five minutes, of which the call that makes the request
+  takes at most one and the files the rest, so a send with files may take minutes. A send runs to its end when its caller
+  gives up, and a repeat of a mark that made a request is answered with it again and makes no second one. Each file is
+  read again before the plugin is invoked: one that is gone, is no longer a file or has another size is
+  `feedback_file_changed`, `409`, and nothing is sent; the person previews the item again. A mark no preview of this runtime made, or one past its day, is
   `feedback_preview_unknown`; an item that holds what masking takes out once the contacts changed is `feedback_unmasked`;
   one whose request may have been made is `feedback_outcome_unknown`: the runtime never sends that mark again, and the
   caller does not preview the same item again to send it, which would make a second request; if the first was made, its

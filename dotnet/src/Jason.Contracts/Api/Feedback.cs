@@ -13,6 +13,10 @@ namespace Jason.Contracts.Api;
 /// <param name="Host">The agent host the person works in, where it is stated: one of the words of <see cref="Jason.Contracts.Hosts.AgentHosts.Vocabulary"/>.</param>
 /// <param name="Plugin">With <paramref name="Binding"/>, another account to send under than the one the runtime chooses: a plugin that sends feedback.</param>
 /// <param name="Binding">The binding of that account, as a route names it.</param>
+/// <param name="Files">
+/// The files the person named, each by its absolute path, in the order they named them: at most ten, each a file of 1 byte
+/// to 25 MB, which go as they are, unmasked. The runtime reads what the file system says of each, and never opens one.
+/// </param>
 public sealed record FeedbackPreviewRequest(
     string? Kind,
     string? Title,
@@ -20,7 +24,8 @@ public sealed record FeedbackPreviewRequest(
     string? Words,
     string? Host,
     string? Plugin,
-    JsonObject? Binding);
+    JsonObject? Binding,
+    IReadOnlyList<string?>? Files = null);
 
 /// <summary>
 /// One item as it would go, under the mark that sends exactly it: the kind, the title and the description the provider
@@ -32,6 +37,10 @@ public sealed record FeedbackPreviewRequest(
 /// <param name="Account">The account it goes under, or null where there is none and the item is handed over.</param>
 /// <param name="Accounts">Every account it could go under, the chosen one first; empty where there is none.</param>
 /// <param name="HandOver">Where the person posts it themselves, when it cannot be sent for them; null otherwise.</param>
+/// <param name="Files">The files that go with the item, by base name and size, in the order given; empty where there are none.</param>
+/// <param name="FilesMasked">
+/// <c>false</c> where the item has files: each goes as it is, and nothing in it is masked. Null where there are none.
+/// </param>
 public sealed record FeedbackPreviewDto(
     string Mark,
     string Kind,
@@ -42,7 +51,12 @@ public sealed record FeedbackPreviewDto(
     FeedbackAccountDto? Account,
     IReadOnlyList<FeedbackAccountDto> Accounts,
     FeedbackHandOverDto? HandOver,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    IReadOnlyList<FeedbackFileDto> Files,
+    bool? FilesMasked);
+
+/// <summary>A file that goes with an item: its base name, the last part of its path, and its size in bytes.</summary>
+public sealed record FeedbackFileDto(string Name, long Size);
 
 /// <summary>How many places of each kind the masking replaced, in the title, the text and the person's words together.</summary>
 /// <param name="Machine">Names and directories of this machine and the account Jason runs as.</param>
@@ -80,13 +94,20 @@ public sealed record FeedbackHandOverDto(
 /// </summary>
 public sealed record FeedbackSendRequest(string? Mark, ActorRef? Actor, string? Reason);
 
-/// <summary>What became of an item: the request it made and the account it went under, or the hand-over.</summary>
+/// <summary>
+/// What became of an item: the request it made and the account it went under, or the hand-over; and what became of each of
+/// its files, in the order the preview listed them, empty where it has none.
+/// </summary>
 public sealed record FeedbackSendDto(
     string Mark,
     FeedbackOutcome Outcome,
     FeedbackRequestDto? Request,
     FeedbackAccountDto? Account,
-    FeedbackHandOverDto? HandOver);
+    FeedbackHandOverDto? HandOver,
+    IReadOnlyList<FeedbackFileSentDto> Files);
+
+/// <summary>A file of the item, by base name and size, and what became of it.</summary>
+public sealed record FeedbackFileSentDto(string Name, long Size, FeedbackFileOutcome Outcome);
 
 /// <summary>The request the provider made: its own id, which its email to the person names, where it stands, and when it was made.</summary>
 public sealed record FeedbackRequestDto(string Id, string Status, DateTimeOffset CreatedAt);

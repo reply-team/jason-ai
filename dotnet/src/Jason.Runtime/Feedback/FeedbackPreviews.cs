@@ -7,7 +7,8 @@ namespace Jason.Runtime.Feedback;
 /// One item a preview showed, as it would go: the mark that sends it, the kind, the masked title and description, the
 /// parts the masking read — the title, the text and the person's words, masked — which alone the check before a send reads
 /// again, never the facts the runtime added, the marks the masking wrote (which that check leaves out), the account it goes
-/// under with its binding, or the hand-over, and the day it may be sent within.
+/// under with its binding, or the hand-over, and the day it may be sent within; the files that go with it, as the preview
+/// read them, which a send reads again; and the key the provider makes one request by, a digest of what goes.
 /// </summary>
 internal sealed record FeedbackItem(
     string Mark,
@@ -19,7 +20,9 @@ internal sealed record FeedbackItem(
     FeedbackAccountDto? Account,
     JsonObject? Binding,
     FeedbackHandOverDto? HandOver,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    IReadOnlyList<FeedbackFile> Files,
+    string Key);
 
 /// <summary>
 /// A previewed item and what became of its sends: the one running, the answer of the one that made a request, or the
