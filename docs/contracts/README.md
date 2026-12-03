@@ -220,7 +220,8 @@ under `feedback/` and read by a catalog of its own, for the reason the delivery 
 fields and nothing more: its input, its result, nine failure codes, its timeout and its conformance list. Everything
 before the plugin is the runtime's — the masking, the account, the rule that one preview is sent at most once — and the
 plugin sends what it is given and pins nothing. Its fixtures live beside the others' under
-[`fixtures/feedback.send/`](fixtures/feedback.send) and are run by the same tests.
+[`fixtures/feedback.send/`](fixtures/feedback.send) and are run by the same tests; in them `retriable` says whether the
+same mark may be sent again, which every failure allows but one that may have made a request.
 
 ## The provider block
 

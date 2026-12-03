@@ -486,6 +486,9 @@ export const CODES = {
       "reply_code:TEAM_REQUIRED": "unauthorized",
       "reply_code:TEAM_NOT_ACCESSIBLE": "unauthorized",
       "reply_code:jasonFeedback.accountUnresolved": "requester_unresolved",
+      "reply_code:idempotency.idempotencyKeyInUse": "key_in_use",
+      "reply_code:idempotency.idempotencyKeyOutcomeUnknown": "key_unconfirmed",
+      "reply_code:idempotency.idempotencyKeyReused": "key_reused",
       "reply_code:jasonFeedback.dailyLimitReached": "limit_reached",
       "reply_code:jasonFeedback.throttled": "throttled",
       "reply_code:jasonFeedback.unavailable": "not_confirmed",
@@ -2176,6 +2179,24 @@ export const ROWS = {
         "code": "feedback_requester_unresolved",
         "class": "permanent",
         "note": "Reply could not take this account's user as the one who asks, and made no request. The item goes to the person to post themselves."
+      },
+      "key_in_use": {
+        "when": "Reply answered 409 with `idempotency.idempotencyKeyInUse`: a call under the item's key is still being made. Reached only once the call carries the key, which reply-cli cannot send yet.",
+        "code": "feedback_busy",
+        "class": "transient",
+        "note": "Reply is still making the request for this item's key, and this call made none. Send the same item again shortly: Reply answers it with the first call's request."
+      },
+      "key_unconfirmed": {
+        "when": "Reply answered 409 with `idempotency.idempotencyKeyOutcomeUnknown`: an earlier call under the item's key ended in a way Reply could not confirm, and it holds the key as unconfirmed for a day. Reached only once the call carries the key, which reply-cli cannot send yet.",
+        "code": "feedback_outcome_unknown",
+        "class": "ambiguous",
+        "note": "An earlier call for this item ended without Reply confirming it, so the request may have been made, and the item is not sent again. If it was made, the answer comes by Reply's email."
+      },
+      "key_reused": {
+        "when": "Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for an item that differs from this one. Reached only once the call carries the key, which reply-cli cannot send yet.",
+        "code": "feedback_failed",
+        "class": "permanent",
+        "note": "Reply holds this item's key for another item and made no request: each preview has a key of its own, so this is a defect to report. The item goes to the person to post themselves."
       },
       "limit_reached": {
         "when": "Reply answered 429 with `jasonFeedback.dailyLimitReached`: the account's user has sent as many items as Reply takes in a day, and Reply says in how many seconds the next may go (`retryAfterSeconds`), which travels as `retry_after_seconds`.",

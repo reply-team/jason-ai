@@ -2,6 +2,7 @@ using System.CommandLine;
 using Jason.Cli.Human;
 using Jason.Contracts.Api;
 using Jason.Contracts.Feedback;
+using Jason.Contracts.Hosts;
 
 namespace Jason.Cli.Commands;
 
@@ -36,12 +37,14 @@ public static class FeedbackCommands
             + "masked, the account it would go under and the others it could, and a mark that jason feedback send takes within a "
             + "day. Show the person the title and the description whole, and send only on their word. With no account that "
             + "sends feedback, account is null and hand_over says where the person posts the item themselves, and that the "
-            + "place is public. Long text goes best as a JSON object on standard input: --file -.");
+            + "place is public. A preview that masking cannot make clean is refused with feedback_unmasked and gives no mark: word "
+            + "the item otherwise. Any text the person wrote goes as a JSON object on standard input, --file -, never as an option: "
+            + "other processes on this machine can read a command line.");
         var kind = new Option<string?>("--kind") { Description = $"What the item is: {Choices.Spoken(FeedbackContract.Kinds)}." };
         var title = new Option<string?>("--title") { Description = "One line saying what the item is about." };
         var text = new Option<string?>("--text") { Description = "The item, as you wrote it with the person: what happened or what they want, and what they expected." };
         var words = new Option<string?>("--words") { Description = "The person's own words, quoted as they said them, under the text." };
-        var host = new Option<string?>("--host") { Description = "The agent host the person works in, such as claude_code or codex, where it is known." };
+        var host = new Option<string?>("--host") { Description = $"The agent host the person works in, where it is one of {AgentHosts.Vocabulary}; any other is refused." };
         var plugin = new Option<string?>("--plugin") { Description = "With --binding, another account to send under than the one the runtime chooses: one of the accounts a preview lists." };
         var binding = new Option<string?>("--binding") { Description = "That account's binding, as a JSON object, as the preview lists it." };
         var file = VerbOptions.File("The object may hold kind, title, text, words, host, plugin and binding.");
@@ -82,7 +85,8 @@ public static class FeedbackCommands
             + "provider's email; or handed_over, where there is no account, or the provider refused the person or failed "
             + "without making a request, with where they post the item themselves, in public. Sending a mark again makes no second request: one that went is "
             + "answered with what it made, and one whose request may have been made (feedback_outcome_unknown) is not sent "
-            + "again. A limit or a busy provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is "
+            + "again, neither by its mark nor by a new preview of the same item: if the request was made, its answer comes by the "
+            + "provider's email. A limit or a busy provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is "
             + "known for a day, and only to the runtime that previewed it: after a restart, preview again. If this command "
             + "stops waiting, the send still runs to its end; send the mark again to read what it made. "
             + ActorOption.RefusedInsideARun);

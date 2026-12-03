@@ -81,6 +81,8 @@ public sealed partial class FeedbackMasking
 
     private static readonly JavaScriptEncoder JsonEscapes = JavaScriptEncoder.Default;
 
+    private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     private readonly MachineNameFinder _machine;
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
     private readonly Dictionary<string, int> _emails = new(StringComparer.OrdinalIgnoreCase);
@@ -100,7 +102,8 @@ public sealed partial class FeedbackMasking
             var person = new Mark(MaskKind.Contact, contact, null);
             var first = Squash(contacts[contact].FirstName);
             var last = Squash(contacts[contact].LastName);
-            foreach (var name in new[] { string.Join(' ', new[] { first, last }.Where(part => part.Length > 0)), first, last })
+            var whole = first.Length == 0 || last.Length == 0 ? first + last : first + " " + last;
+            foreach (var name in (ReadOnlySpan<string>)[whole, first, last])
             {
                 if (name.Length >= 2)
                 {
@@ -120,11 +123,17 @@ public sealed partial class FeedbackMasking
 
                 var term = new Mark(MaskKind.Company, number, null);
                 AddTerm(company, term, everydayRule: true);
-                foreach (Match word in Word().Matches(company))
+                foreach (var found in Word().EnumerateMatches(company))
                 {
-                    if (word.Length >= 3 && !CompanyKindWords.Contains(word.Value.ToLowerInvariant()) && !string.Equals(word.Value, company, StringComparison.OrdinalIgnoreCase))
+                    if (found.Length < 3 || found.Length == company.Length)
                     {
-                        AddTerm(word.Value, term, everydayRule: true);
+                        continue;
+                    }
+
+                    var word = company.Substring(found.Index, found.Length);
+                    if (!CompanyKindWords.Contains(word.ToLowerInvariant()))
+                    {
+                        AddTerm(word, term, everydayRule: true);
                     }
                 }
             }
@@ -168,12 +177,19 @@ public sealed partial class FeedbackMasking
     /// What this masking would still take out of a text it already masked, by kind: the marks the scope wrote are left out
     /// first, and nothing else is. Empty when the text may be sent.
     /// </summary>
-    public IReadOnlyDictionary<MaskKind, int> StillFound(string text, IReadOnlySet<string> written)
+    public IReadOnlyDictionary<MaskKind, int> StillFound(string text, IReadOnlySet<string> written) => StillFound([text], written);
+
+    /// <summary><see cref="StillFound(string, IReadOnlySet{string})"/> over each of several texts, added up by kind.</summary>
+    public IReadOnlyDictionary<MaskKind, int> StillFound(IEnumerable<string?> texts, IReadOnlySet<string> written)
     {
+        ArgumentNullException.ThrowIfNull(texts);
         ArgumentNullException.ThrowIfNull(written);
-        var stripped = Label().Replace(text ?? string.Empty, match => written.Contains(match.Value) ? " " : match.Value);
         var check = new MaskingScope();
-        Mask(stripped, check);
+        foreach (var text in texts)
+        {
+            Mask(Label().Replace(text ?? string.Empty, match => written.Contains(match.Value) ? " " : match.Value), check);
+        }
+
         return check.Counts;
     }
 
@@ -296,6 +312,11 @@ public sealed partial class FeedbackMasking
             _terms.AddAnyCase(text, term);
         }
 
+        if (!NeedsEscape(text))
+        {
+            return;
+        }
+
         // The same term as JSON writes it: Inés for Inés, \" for a quote. The text is folded to lower case where it
         // is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits differ.
         foreach (var variant in new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal))
@@ -310,10 +331,27 @@ public sealed partial class FeedbackMasking
         }
     }
 
+    /// <summary>
+    /// Whether either encoder may write the text otherwise: anything but ASCII letters, digits, spaces and <c>.-_,</c>,
+    /// which neither escapes. Most names are only those, and every contact is read at every preview and every send.
+    /// </summary>
+    private static bool NeedsEscape(string text)
+    {
+        foreach (var character in text)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not (' ' or '.' or '-' or '_' or ','))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>A text as JSON writes it with only what JSON requires and everything outside ASCII escaped.</summary>
     private static string AsciiEscaped(string text)
     {
-        var written = JsonSerializer.Serialize(text, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        var written = JsonSerializer.Serialize(text, RelaxedJson);
         var builder = new StringBuilder(written.Length);
         foreach (var character in written.AsSpan(1, written.Length - 2))
         {
@@ -338,8 +376,11 @@ public sealed partial class FeedbackMasking
     [GeneratedRegex(@"[^\W_]+", RegexOptions.CultureInvariant)]
     private static partial Regex Word();
 
-    /// <summary>The shape of the marks this masking writes for contacts, companies and anybody else.</summary>
-    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?:Contact|Company)-[0-9]+|\[(?:email|linkedin|phone|secret)\]", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// The shape of every mark this masking writes: for contacts, companies and anybody else, and the machine's marks of
+    /// <see cref="MachineNames"/>, whose words — <c>root</c> in <c>&lt;harness_root&gt;</c> — an account may be named.
+    /// </summary>
+    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?:Contact|Company)-[0-9]+|\[(?:email|linkedin|phone|secret)\]|<(?:data|harness_root|install_dir|user|machine|domain)>|~", RegexOptions.CultureInvariant)]
     private static partial Regex Label();
 
     /// <summary>
