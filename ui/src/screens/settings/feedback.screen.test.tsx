@@ -41,7 +41,7 @@ describe('Feedback in Settings', () => {
         await waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe(checked));
         expect(words(toggle())).toBe(shown);
         expect(toggle().disabled).toBe(false);
-        expect(words(section())).toContain(en['feedback.lead']);
+        expect(words(section())).toContain(en['feedback.settings.lead']);
         expect(writes(fake)).toEqual([]);
     });
 
@@ -74,7 +74,9 @@ describe('Feedback in Settings', () => {
         expect(fake.calls.some((call) => call.operation === 'preference.unset')).toBe(false);
     });
 
-    // Catches a refusal said nowhere, or a switch left showing the level that was not saved.
+    // Catches a failed write the section never mentions, or a switch left showing the level that was not saved. The
+    // stand-in is a runtime that does not answer: the real one accepts every write this page can send, so no refusal of
+    // one can be recorded.
     it('says a change that did not go through, and the switch stays at what the runtime holds', async () => {
         const fake = new FakeApi('Marta').answer('preference.list', 'preference.list/feedback-level-off');
         await settings(fake);
@@ -84,7 +86,7 @@ describe('Feedback in Settings', () => {
         fireEvent.click(toggle());
 
         const alert = await within(section()).findByRole('alert');
-        expect(words(alert)).toBe(en['feedback.refused']);
+        expect(words(alert)).toBe(en['feedback.settings.refused']);
         expect(fake.sent('preference.set')).toEqual({ key: 'feedback.level', value: { level: 'suggest' } });
         expect(toggle().getAttribute('aria-checked')).toBe('false');
         expect(toggle().disabled).toBe(false);
@@ -95,7 +97,7 @@ describe('Feedback in Settings', () => {
         const fake = new FakeApi('Marta');
         fake.unreachable('preference.list');
         await settings(fake);
-        await within(section()).findByText(en['feedback.unreadable']);
+        await within(section()).findByText(en['feedback.settings.unreadable']);
         expect(within(section()).queryByRole('switch')).toBeNull();
     });
 
@@ -104,7 +106,7 @@ describe('Feedback in Settings', () => {
         mode.value = 'demo';
         const fake = new FakeApi();
         await settings(fake);
-        expect(words(section())).toContain(en['feedback.demo']);
+        expect(words(section())).toContain(en['feedback.settings.demo']);
         expect(within(section()).queryByRole('switch')).toBeNull();
         expect(fake.calls.map((call) => call.operation)).toEqual(['system.info']);
     });

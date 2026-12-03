@@ -27,7 +27,7 @@ const names: Record<SettingsSection, () => string> = {
     modes: () => t('modes.settings.heading'),
     models: () => t('settings.models'),
     notifications: () => t('settings.notifications'),
-    feedback: () => t('feedback.heading'),
+    feedback: () => t('feedback.settings.heading'),
     runtime: () => 'Runtime',
     update: () => t('settings.update'),
 };
