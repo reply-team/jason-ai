@@ -30,17 +30,16 @@ internal static class FeedbackErrors
         new(AccountUnknownCode, "No route binds this account at a plugin that sends feedback; name one of the accounts a preview lists, or none.");
 
     /// <summary>
-    /// The check found what masking takes out: at a send, because the contacts or the machine changed since the preview; at
-    /// the preview, in what masking itself could not write over, so the item is reworded rather than shown.
+    /// The preview's check found what masking takes out, in what masking itself could not write over, so the item is
+    /// reworded rather than shown. A send never answers this: it reads no contact and checks no masking.
     /// </summary>
-    public static ConflictException Unmasked(IReadOnlyDictionary<MaskKind, int> found, bool atPreview) =>
+    public static ConflictException Unmasked(IReadOnlyDictionary<MaskKind, int> found) =>
         new(
             UnmaskedCode,
             "The item still holds what masking takes out — "
             + string.Join(", ", found.OrderBy(entry => entry.Key).Select(entry => string.Create(CultureInfo.InvariantCulture, $"{SnakeCaseEnumConverter<MaskKind>.Format(entry.Key)}: {entry.Value}")))
-            + (atPreview
-                ? " — that masking could not write over, so no mark is given. Word the item otherwise and preview it again."
-                : " — since the contact list or this machine changed after it was previewed. Preview it again and send the new mark."));
+            + " — that masking could not write over, so no mark is given."
+            + " Word the item otherwise and preview it again.");
 
     /// <summary>A file of the item is gone, is no longer a file, or has another size than the preview read: nothing went.</summary>
     public static ConflictException FileChanged(string name) =>

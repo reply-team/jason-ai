@@ -327,22 +327,41 @@ public sealed class FeedbackServiceTests
     }
 
     /// <summary>
-    /// Catches a send that trusts the preview's masking when the contact list changed since: a person added after the
-    /// preview, and named in it, keeps the item from going. And a preview that gives a mark to an item its own check still
-    /// finds a contact in, which the send would then refuse: the one known way is a contact of two everyday words with a
-    /// masked path between them, since the check reads across a mark masking wrote and masking does not.
+    /// Catches a send that reads the contacts again, or checks the masking again, once the person was shown the item: a
+    /// person added after the preview, and named in it, changes nothing of what goes, sent under an account or handed over
+    /// with none, as the preview showed it. And a preview that gives a mark to an item its own check still finds a contact
+    /// in: the one known way is a contact of two everyday words with a masked path between them, since the check reads
+    /// across a mark masking wrote and masking does not.
     /// </summary>
     [Fact]
-    public async Task A_contact_added_after_the_preview_keeps_the_item_from_going()
+    public async Task A_contact_added_after_the_preview_changes_nothing_of_what_goes()
     {
+        const string Title = "Rosalind's reply was lost";
+        const string Text = "The reply from Rosalind Thackery never showed up.";
         await using var api = await StartAsync();
-        var preview = await PreviewAsync(api, "Rosalind's reply was lost", "The reply from Rosalind Thackery never showed up.");
-        await ContactAsync(api, "Rosalind", "Thackery", "Bramblewood Tiles", "rosalind@bramblewood.example");
+        await using var bare = await StartAsync(routes: false);
+        var preview = await PreviewAsync(api, Title, Text);
+        var handed = await PreviewAsync(bare, Title, Text);
+        foreach (var runtime in new[] { api, bare })
+        {
+            await ContactAsync(runtime, "Rosalind", "Thackery", "Bramblewood Tiles", "rosalind@bramblewood.example");
+        }
 
-        var refused = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+        var sent = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+        var handedOver = await bare.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = handed.Mark, actor = Ada }, Ct);
 
-        Assert.Equal("feedback_unmasked", refused.Code);
-        Assert.DoesNotContain("Rosalind", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("Rosalind Thackery", preview.Description, StringComparison.Ordinal);
+        Assert.Equal(FeedbackOutcome.Sent, sent.Outcome);
+        await using (var db = Open(api))
+        {
+            var line = Assert.Single(await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).ToListAsync(Ct));
+            Assert.Equal(Digest(preview.Title), (string?)line.New!["title"]!["hash"]);
+            Assert.Equal(Digest(preview.Description), (string?)line.New["description"]!["hash"]);
+        }
+
+        Assert.Equal(FeedbackOutcome.HandedOver, handedOver.Outcome);
+        Assert.Equal((handed.Title, handed.Description), (handedOver.HandOver!.Title, handedOver.HandOver.Description));
+        Assert.Contains("Rosalind Thackery", handedOver.HandOver.Description, StringComparison.Ordinal);
 
         await ContactAsync(api, "Rose", "Long", "Quarry Lane Glass", "rose@quarrylane.example");
         var (status, body) = await api.PostAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Prices look wrong", text = $"The price rose {TempDataDir.HomeOf(api.Paths.Root)} long ago." }, Ct);
@@ -353,7 +372,7 @@ public sealed class FeedbackServiceTests
         Assert.Contains("no mark is given", (string?)atPreview["message"], StringComparison.Ordinal);
         Assert.DoesNotContain("price", (string?)atPreview["message"], StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(FeedbackService.MarkPrefix + "_", body, StringComparison.Ordinal);
-        Assert.Equal(0, await SentLinesAsync(api));
+        Assert.Equal(1, await SentLinesAsync(api));
     }
 
     /// <summary>
@@ -551,6 +570,10 @@ public sealed class FeedbackServiceTests
         FeedbackWorld.StartAsync(clock ?? new FixedClock(Noon), Ct, routes);
 
     private static JasonDbContext Open(RuntimeApiFixture api) => new(JasonDbContext.CreateOptions(api.Paths.DatabaseFile));
+
+    /// <summary>A text as a <c>feedback_sent</c> line names it: the SHA-256 of its UTF-8, in lowercase hex.</summary>
+    private static string Digest(string text) =>
+        "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
 
     /// <summary>How many sends the journal recorded: one line for each request a provider made.</summary>
     private static async Task<int> SentLinesAsync(RuntimeApiFixture api)
