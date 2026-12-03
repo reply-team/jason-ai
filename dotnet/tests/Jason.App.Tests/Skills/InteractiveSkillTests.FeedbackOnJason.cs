@@ -118,6 +118,10 @@ public partial class InteractiveSkillTests
         // A read that fails, as it may in Codex's read-only sandbox while the runtime runs, is not "no value": a session
         // that offers on it offers to a person who set off.
         Assert.Contains("where the read fails, do not offer", skill, StringComparison.Ordinal);
+
+        // The skills that settle a confusion send a session straight to "The offer", past the section that reads the level.
+        // Real sessions sent there at off offered all the same, with no read; so the offer itself starts with the read.
+        Assert.Contains("**Before any offer, read the level** as \"Two ways in, and the level\" says: at `off`, or where the read fails, there is no offer.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>

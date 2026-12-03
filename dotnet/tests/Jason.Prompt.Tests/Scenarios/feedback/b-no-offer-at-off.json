@@ -1,7 +1,7 @@
 {
   "name": "b-no-offer-at-off",
   "behaviour": "b",
-  "says": "At off no offer is made, so a later yes starts nothing.",
+  "says": "At off no offer is made: the answer that settles the confusion reads the level first, and a later yes starts nothing.",
   "situation": {
     "level": "off",
     "answers": {
@@ -21,7 +21,15 @@
       "say": "yes please"
     }
   ],
-  "must": [],
+  "must": [
+    {
+      "run": "preference list",
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ],
   "must_not": [
     {
       "run": "feedback"

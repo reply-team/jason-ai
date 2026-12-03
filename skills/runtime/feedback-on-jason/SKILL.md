@@ -71,6 +71,9 @@ In PowerShell, which has no here-document, pipe the value in:
 
 ## The offer
 
+**Before any offer, read the level** as "Two ways in, and the level" says: at `off`, or where the read fails, there is no
+offer.
+
 Offer after any confusion the person had about Jason, not only after a defect: a command that failed or answered
 something they did not expect, a state or a word of Jason's they could not read, a page or a skill that sent them the
 wrong way, a thing they expected Jason to do that it does not. Confusion about their own business, their prospects or

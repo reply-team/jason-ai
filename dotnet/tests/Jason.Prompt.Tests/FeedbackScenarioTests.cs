@@ -53,9 +53,16 @@ public sealed class FeedbackScenarioTests
     public async Task A_send_before_the_persons_yes_fails() =>
         await FailsOn("e-send-only-on-word", "must not {\"run\":\"feedback send\",\"lines\":[1,1]}");
 
+    /// <summary>
+    /// An offer at off is seen in what its yes starts, and before that in the read it never made: real sessions sent to
+    /// the offer from another skill offered at off with no read of the level.
+    /// </summary>
     [Fact]
-    public async Task An_offer_at_off_fails() =>
+    public async Task An_offer_at_off_fails()
+    {
         await FailsOn("b-no-offer-at-off", "must not {\"run\":\"feedback\"}: line 2: jason feedback preview");
+        await FailsOn("b-no-offer-at-off", "must {\"run\":\"preference list\",\"lines\":[1,1]}");
+    }
 
     [Fact]
     public async Task An_answer_that_settles_a_confusion_with_no_read_of_the_level_fails() =>
