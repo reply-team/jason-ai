@@ -36,7 +36,9 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a preview that leaves a contact, their company, their address, a token or the home directory in the item,
-    /// numbers one person twice, loses the person's words or the facts, picks an account other than the first a route binds
+    /// numbers one person twice, loses the person's words or the facts, joins the facts by anything but a plain ASCII bar
+    /// (a middle dot is the bell on a Central European console), names the plugin without the word that says it is one
+    /// (a bare "reply 0.21.0" reads as the Reply CLI's version), picks an account other than the first a route binds
     /// at a plugin that sends feedback, or records a send. That it asks the provider nothing is held on the real package, in
     /// <c>ReplyFeedbackSendTests</c>.
     /// </summary>
@@ -64,9 +66,8 @@ public sealed class FeedbackServiceTests
         Assert.Equal("Contact-1's enrolment failed", preview.Title);
         Assert.Contains("Enrolling Contact-1 at Company-1 failed; the CLI said token=[secret] and wrote ~/notes.txt. Mail [Contact-1 email] bounced.", preview.Description, StringComparison.Ordinal);
         Assert.Contains("> Contact-1 never got the first email", preview.Description, StringComparison.Ordinal);
-        Assert.Contains($"Jason {JasonVersion.Current}", preview.Description, StringComparison.Ordinal);
-        Assert.Contains($"{Sender} 1.0.0", preview.Description, StringComparison.Ordinal);
-        Assert.Contains("claude_code", preview.Description, StringComparison.Ordinal);
+        Assert.EndsWith(
+            $"\n\nJason {JasonVersion.Current} | {PublicRepository.Platform} | plugin {Sender} 1.0.0 | host claude_code", preview.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("Okafor", preview.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("Brightline", preview.Description, StringComparison.Ordinal);
         Assert.Equal(new FeedbackMaskedDto(Machine: 1, Contacts: 4, Companies: 1, Emails: 0, Phones: 0, LinkedinAddresses: 0, Secrets: 1), preview.Masked);

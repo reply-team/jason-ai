@@ -14,11 +14,11 @@ namespace Jason.Cli.Tests.Commands;
 public class FeedbackCommandsTests
 {
     private const string Previewed = """
-        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","kind":"problem","title":"Contact-1's enrolment failed","description":"Enrolling Contact-1 failed.\n\nIn the person's words:\n> it broke\n\nJason 0.53.0 · linux-x64 · reply 1.4.0","masked":{"machine":1,"contacts":2,"companies":1,"emails":0,"phones":0,"linkedin_addresses":2,"secrets":1},"facts":{"jason_version":"0.53.0","platform":"linux-x64","plugin":"reply","plugin_version":"1.4.0","host":null},"account":{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},"accounts":[],"hand_over":null,"expires_at":"2026-12-03T12:00:00Z"}
+        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","kind":"problem","title":"Contact-1's enrolment failed","description":"Enrolling Contact-1 failed.\n\nIn the person's words:\n> it broke\n\nJason 0.53.0 | linux-x64 | plugin reply 1.4.0","masked":{"machine":1,"contacts":2,"companies":1,"emails":0,"phones":0,"linkedin_addresses":2,"secrets":1},"facts":{"jason_version":"0.53.0","platform":"linux-x64","plugin":"reply","plugin_version":"1.4.0","host":null},"account":{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},"accounts":[],"hand_over":null,"expires_at":"2026-12-03T12:00:00Z"}
         """;
 
     private const string HandedOver = """
-        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","outcome":"handed_over","request":null,"account":null,"hand_over":{"reason":"no_account","title":"A dark theme","description":"A dark theme for the desktop.\n\nJason 0.53.0 · linux-x64","place":"discussions","link":"https://example.com/discussions","public":true,"asks_for_doctor_file":false,"notes":["This place is public: anyone can read what is posted there."]}}
+        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","outcome":"handed_over","request":null,"account":null,"hand_over":{"reason":"no_account","title":"A dark theme","description":"A dark theme for the desktop.\n\nJason 0.53.0 | linux-x64","place":"discussions","link":"https://example.com/discussions","public":true,"asks_for_doctor_file":false,"notes":["This place is public: anyone can read what is posted there."]}}
         """;
 
     /// <summary>Catches a preview that drops a field the agent wrote, or lets the file win over an option typed beside it.</summary>
@@ -71,7 +71,7 @@ public class FeedbackCommandsTests
 
         foreach (var shown in new[]
         {
-            "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 · linux-x64 · reply 1.4.0",
+            "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
             "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret", "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
         })

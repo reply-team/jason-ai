@@ -215,7 +215,7 @@ public sealed class FeedbackService(
         var line = new List<string> { "Jason " + facts.JasonVersion, facts.Platform };
         if (facts.Plugin is not null)
         {
-            line.Add($"{facts.Plugin} {facts.PluginVersion}");
+            line.Add($"plugin {facts.Plugin} {facts.PluginVersion}");
         }
 
         if (facts.Host is not null)
@@ -223,7 +223,7 @@ public sealed class FeedbackService(
             line.Add("host " + facts.Host);
         }
 
-        return description.Append("\n\n").AppendJoin(" · ", line).ToString();
+        return description.Append("\n\n").AppendJoin(" | ", line).ToString();
     }
 
     private static FeedbackMaskedDto Masked(IReadOnlyDictionary<MaskKind, int> counts) =>
