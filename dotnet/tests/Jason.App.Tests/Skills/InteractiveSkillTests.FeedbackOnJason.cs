@@ -42,13 +42,18 @@ public partial class InteractiveSkillTests
         // The level and the send are recorded under the actor the command names. A session that types an example's name, as
         // one did in a real run, records them under somebody who never said them; so no example offers one to copy. The
         // level is a preference, the person's own word, which the command line takes under no name but one given: a session
-        // told it may use the account's sets it under a name nobody gave, where the other skills ask. The send takes the
-        // account's name where none was given, as the command line itself does.
+        // told it may use the account's sets it under a name nobody gave, where the other skills ask. The send takes no name
+        // of its own: told to use "the account's" name, real sessions asked for a name at every preview and sent under the
+        // provider profile's name the preview had just shown; with no actor the command line writes this login's person.
         Assert.Contains(
             "The level is the person's own word, so name them as its actor by the name they gave you, `human:` and that name; where you do not know it, ask it, the one question here, and then set the level:",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("with `human:` and the name they gave you, or else the name of the account you run under, as the actor:", skill, StringComparison.Ordinal);
+        Assert.Contains(
+            "Ask no name for it: where the person gave you their name in this session, name them as its actor, `human:` and that name; where they did not, leave `--actor` out, and the command names the person of this login itself:",
+            skill,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("the name of the account you run under", skill, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"--actor human:[^<]", skill);
 
         // The quote is the one part of the item that is theirs. A session that tidies it, as it tidies its own text,

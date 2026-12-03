@@ -175,11 +175,13 @@ The preview sends nothing and records nothing. Show the person, from its answer:
 4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
-Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read, with `human:`
-and the name they gave you, or else the name of the account you run under, as the actor:
+Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read. Ask no name
+for it: where the person gave you their name in this session, name them as its actor, `human:` and that name; where they
+did not, leave `--actor` out, and the command names the person of this login itself:
 
 ```
 jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:<their-name>
+jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ
 ```
 
 - **A no** sends nothing, and you do nothing more with the item.
