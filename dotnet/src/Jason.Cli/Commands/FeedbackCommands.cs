@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text.Json.Nodes;
 using Jason.Cli.Human;
 using Jason.Contracts.Api;
 using Jason.Contracts.Feedback;
@@ -40,7 +41,12 @@ public static class FeedbackCommands
             + "whole, and send only on their word. With no account that sends feedback, account is null and hand_over says where "
             + "the person posts the item themselves, and that the place is public. A preview that masking cannot make clean is "
             + "refused with feedback_unmasked and gives no mark: word the item otherwise. Any text the person wrote goes as a JSON "
-            + "object on standard input, --file -, never as an option: other processes on this machine can read a command line.");
+            + "object on standard input, --file -, never as an option: other processes on this machine can read a command line. "
+            + "A file goes with the item by --attach, or the object's files, a list of paths: at most ten, each a file of 1 byte "
+            + "to 25 MB, made absolute here from the folder this command runs in. A file goes as it is: nothing in it is masked, "
+            + "and nothing reads it before it goes. The answer lists each by name and size, and files_masked false says so; tell "
+            + "the person, and name each file, before they say to send. A path, unlike the person's words, may be given as an "
+            + "option. A file refused is named by its base name and the rule it broke, never its folder.");
         var kind = new Option<string?>("--kind") { Description = $"What the item is: {Choices.Spoken(FeedbackContract.Kinds)}." };
         var title = new Option<string?>("--title") { Description = "One line saying what the item is about." };
         var text = new Option<string?>("--text") { Description = "The item, as you wrote it with the person: what happened or what they want, and what they expected." };
@@ -48,9 +54,12 @@ public static class FeedbackCommands
         var host = new Option<string?>("--host") { Description = $"The agent host the person works in, where it is one of {AgentHosts.Vocabulary}; any other is refused." };
         var plugin = new Option<string?>("--plugin") { Description = "With --binding, another account to send under than the one the runtime chooses: one of the accounts a preview lists." };
         var binding = new Option<string?>("--binding") { Description = "That account's binding, as a JSON object, as the preview lists it." };
-        var file = VerbOptions.File("The object may hold kind, title, text, words, host, plugin and binding.");
+        var attach = VerbOptions.Repeatable(
+            "--attach",
+            "A file that goes with the item as it is, unmasked: its path, absolute or from the folder this command runs in. Repeat it for each file, at most ten, each of 1 byte to 25 MB.");
+        var file = VerbOptions.File("The object may hold kind, title, text, words, host, plugin, binding and files, a list of paths.");
         var human = VerbOptions.Human();
-        foreach (var option in (Option[])[kind, title, text, words, host, plugin, binding, file, human])
+        foreach (var option in (Option[])[kind, title, text, words, host, plugin, binding, attach, file, human])
         {
             command.Options.Add(option);
         }
@@ -67,6 +76,7 @@ public static class FeedbackCommands
                 .Set("host", parseResult.GetValue(host))
                 .Set("plugin", parseResult.GetValue(plugin))
                 .Set("binding", VerbOptions.Object(parseResult.GetValue(binding), "--binding"));
+            Attach(body, parseResult.GetValue(attach), env.WorkingDirectory);
 
             return await OperationRunner
                 .RunAsync(env, Operations.FeedbackPreview, body, new RunOptions(parseResult.GetValue(human), FeedbackRenderers.Preview), cancellationToken)
@@ -84,14 +94,21 @@ public static class FeedbackCommands
             + "it showed, under the account it named. Run it only once the person has read the item and said to send it. The "
             + "answer's outcome is sent, with the request the provider made, whose answer comes to the person by the "
             + "provider's email; or handed_over, where there is no account, or the provider refused the person or failed "
-            + "without making a request, with where they post the item themselves, in public. Sending a mark again makes no second request: one that went is "
+            + "without making a request, with where they post the item themselves, in public. With files, the provider makes "
+            + "the request first and then adds each file, and files says of each whether it was attached, not_attached, or "
+            + "unknown where no answer says: a request made is sent whatever became of its files, and the item is never sent "
+            + "again for a file that did not go. A file that is gone, is no longer a file or changed size since the preview "
+            + "stops the send before anything goes, with feedback_file_changed: preview again. feedback_files_unsupported says "
+            + "the plugin's tools cannot add a file and nothing was sent: update them as its message says and send the mark "
+            + "again, or preview the item without its files. With files a send may take minutes: give this command the time "
+            + "where your host lets you set one. Sending a mark again makes no second request: one that went is "
             + "answered with what it made, and one whose request may have been made (feedback_outcome_unknown) is not sent "
             + "again by its mark; do not preview the same item again to send it either, since a new preview is a new mark and "
             + "would make a second request: if the first was made, its answer comes by the provider's email. A limit or a busy "
             + "provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is known for a day, and only "
             + "to the runtime that previewed it: after a restart, preview again, but never an item whose send ended in "
             + "feedback_outcome_unknown, request_timed_out or runtime_unreachable, since it may have gone. If this command "
-            + "stops waiting, the send still runs to its end; send the mark again to read what it made. "
+            + "stops waiting, or its host stops it, the send still runs to its end; send the mark again to read what it made. "
             + ActorOption.RefusedInsideARun);
         var mark = new Argument<string>("mark") { Description = "The mark a preview answered, fbk_..." };
         var reason = VerbOptions.Reason();
@@ -112,5 +129,41 @@ public static class FeedbackCommands
         });
 
         return command;
+    }
+
+    /// <summary>
+    /// The files go by absolute path, made here from the folder this command runs in: the runtime reads a path against no
+    /// folder of its own. --attach wins over the object's files, as every option wins over the object.
+    /// </summary>
+    private static void Attach(JsonObject body, string[]? attached, string? workingDirectory)
+    {
+        if (attached is { Length: > 0 })
+        {
+            body["files"] = new JsonArray([.. attached.Select(path => (JsonNode?)Absolute(path, workingDirectory))]);
+            return;
+        }
+
+        if (body["files"] is JsonArray given)
+        {
+            for (var index = 0; index < given.Count; index++)
+            {
+                if (given[index] is JsonValue value && value.TryGetValue<string>(out var path))
+                {
+                    given[index] = Absolute(path, workingDirectory);
+                }
+            }
+        }
+    }
+
+    private static string Absolute(string given, string? workingDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(given) || Path.IsPathFullyQualified(given))
+        {
+            return given;
+        }
+
+        return workingDirectory is { } start
+            ? Path.GetFullPath(given, start)
+            : throw new UsageException("A file's path is relative, and the folder this command runs in cannot be read to read it from: give an absolute path.");
     }
 }

@@ -28,6 +28,13 @@ public static class FeedbackRenderers
         };
         lines.AddRange(RenderText.ShownLines(preview.Description).Select(line => "  " + line));
         lines.Add("Masked:".PadRight(Label) + Masked(preview.Masked));
+        if (preview.Files is { Count: > 0 } files)
+        {
+            lines.Add("Files:");
+            lines.AddRange(files.Select(file => "  " + Named(file.Name, file.Size)));
+            lines.Add("The files go as they are: nothing in them is masked.");
+        }
+
         if (preview.Account is { } account)
         {
             lines.Add("Account:".PadRight(Label) + Account(account));
@@ -64,6 +71,16 @@ public static class FeedbackRenderers
                 lines.Add("Account:".PadRight(Label) + Account(account));
             }
 
+            if (sent.Files is { Count: > 0 } files)
+            {
+                lines.Add("Files:");
+                lines.AddRange(files.Select(file => "  " + Named(file.Name, file.Size) + ": " + Became(file.Outcome)));
+                if (files.Any(file => file.Outcome != FeedbackFileOutcome.Attached))
+                {
+                    lines.Add("The request stands without what did not go, and the item is not sent again for it.");
+                }
+            }
+
             return RenderText.Lines(lines) + Environment.NewLine;
         }
 
@@ -79,6 +96,12 @@ public static class FeedbackRenderers
         };
         handed.AddRange(RenderText.ShownLines(handOver.Description).Select(line => "  " + line));
         handed.AddRange(HandOver(handOver));
+        if (sent.Files is { Count: > 0 } handedFiles)
+        {
+            handed.Add("Add its files there yourself:");
+            handed.AddRange(handedFiles.Select(file => "  " + Named(file.Name, file.Size)));
+        }
+
         return RenderText.Lines(handed) + Environment.NewLine;
     }
 
@@ -99,6 +122,28 @@ public static class FeedbackRenderers
         FeedbackHandOverReason.RequesterUnresolved => "the provider could not take this account as the one who asks",
         _ => "the provider could not make the request",
     };
+
+    private static string Became(FeedbackFileOutcome outcome) => outcome switch
+    {
+        FeedbackFileOutcome.Attached => "attached",
+        FeedbackFileOutcome.NotAttached => "not attached",
+        _ => "may have been attached; not tried again",
+    };
+
+    /// <summary>A file by its base name and its size, in the unit a person reads it in.</summary>
+    private static string Named(string? name, long size)
+    {
+        const double Kilobyte = 1024;
+        const double Megabyte = 1024 * 1024;
+        var said = size switch
+        {
+            1 => "1 byte",
+            < 1024 => size.ToString(CultureInfo.InvariantCulture) + " bytes",
+            < 1024 * 1024 => (size / Kilobyte).ToString("0.#", CultureInfo.InvariantCulture) + " KB",
+            _ => (size / Megabyte).ToString("0.#", CultureInfo.InvariantCulture) + " MB",
+        };
+        return RenderText.Shown(name) + " (" + said + ")";
+    }
 
     private static string Masked(FeedbackMaskedDto masked)
     {
