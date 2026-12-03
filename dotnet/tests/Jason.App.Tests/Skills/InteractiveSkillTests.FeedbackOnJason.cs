@@ -51,10 +51,11 @@ public partial class InteractiveSkillTests
         Assert.Contains("**say that the place is public**", skill, StringComparison.Ordinal);
         Assert.Contains("You post nothing yourself", skill, StringComparison.Ordinal);
 
-        // The problem form asks for what was run and what it answered "exactly as typed", and has no field for a
-        // description. A person handed one block cuts it by hand, and fills the fields from what they typed, the addresses the
-        // masking replaced among it; a session that lays the text out from the conversation does the same for them. The
-        // labels are read from the form, so a field renamed there leaves no layout naming a field the form no longer has.
+        // The problem form asks for what was run "exactly as typed" and what it answered "exactly as printed", and has no
+        // field for a description. A person handed one block cuts it by hand, and fills the fields from what they typed,
+        // the addresses the masking replaced among it; a session that lays the text out from the conversation does the
+        // same for them. The labels are read from the form, so a field renamed there leaves no layout naming a field the
+        // form no longer has.
         foreach (var label in ProblemFormLabels("ran", "answered", "expected", "version", "platform"))
         {
             Assert.Contains($"**{label}**", skill, StringComparison.Ordinal);

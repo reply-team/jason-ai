@@ -201,10 +201,12 @@ The preview's `account` is null and its `hand_over` is set where no account here
 - pass on its `notes` as they are.
 
 The problem form has no field for a description: it asks what was run, what it answered and what was expected. Lay the
-text out for it, so the person pastes each part rather than cutting it by hand: under **What you ran**, each command
-the description names, as it prints it, or where it names none, the sentences that say what was tried; under **What you
-expected**, the sentences that say what was expected; under **What it answered**, every other sentence of the
-description, word for word, the person's words among them. The link fills **Version** and **Platform**. Take every word
+text out for it, so the person pastes each part rather than cutting it by hand: the title in the form's title, after
+the `[Problem]: ` it starts with; under **What you ran**, each command the description names, as the description writes
+it, or where it names none, the sentences that say what was tried; under **What you expected**, the sentences that say
+what was expected; under **What it answered**, every other sentence of the description, word for word, the person's
+words among them. The link fills **Version** and **Platform**, which the description's last line, Jason's facts, also
+gives: the rest of that line, the plugin and the host where it names them, ends **What it answered**. Take every word
 from the masked title and description: nothing from the conversation, which the masking never read. An idea or a
 question goes to its place with the title and the description as they are.
 
