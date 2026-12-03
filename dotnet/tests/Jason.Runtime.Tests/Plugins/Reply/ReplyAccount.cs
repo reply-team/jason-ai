@@ -203,6 +203,27 @@ public sealed class ReplyAccount : IDisposable
         return this;
     }
 
+    /// <summary>
+    /// The stand-in's raw call knows <c>--file</c> and <c>--header</c>, and its <c>api --help</c> lists them, as the reply-cli
+    /// release that added them does; without this it is the release <see cref="ReplyCliRelease"/> names, which knows neither.
+    /// </summary>
+    public ReplyAccount WithFileAndHeader()
+    {
+        File.WriteAllText(Path.Combine(ConfigHome, StoreDirectory, ".jason-stand-in-api"), "--file --header");
+        return this;
+    }
+
+    /// <summary>A file of <paramref name="size"/> bytes beside the account, outside its store, by its absolute path.</summary>
+    public string FileOf(string name, long size)
+    {
+        var folder = Path.Combine(_temporary, "files");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, name);
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
+        stream.SetLength(size);
+        return path;
+    }
+
     /// <summary>The stand-in reports this version to `--version` instead of its release's: a reload finds it older.</summary>
     public ReplyAccount WithCliVersion(string version)
     {

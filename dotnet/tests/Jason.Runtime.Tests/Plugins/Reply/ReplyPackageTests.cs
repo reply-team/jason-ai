@@ -1718,13 +1718,16 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.21.0: the package sends a person's feedback under the feedback contract, by the one raw
-    /// call it makes, the item on stdin and out of every command line and log; each answer of Reply's route ends in the
-    /// contract's code, the two the runtime hands over among them, and the waits Reply names; and it needs the Jason that
-    /// reads the contract, an older one refusing the package at the reload, while the reply-cli it takes stays the same.
+    /// The changelog opens with 0.21.0: the package sends a person's feedback under the feedback contract, by the raw call
+    /// made for it alone, the item on stdin and out of every command line and log; it asks the CLI what that call carries,
+    /// sends the item's key where it carries a header and each file after the request where it carries a file, says what
+    /// became of each, and refuses an item with files to a CLI that sends none, saying how to update it; the request's call
+    /// is given a minute's share of the budget; each answer of Reply's route ends in the contract's code, the two the runtime
+    /// hands over among them, and the waits Reply names; and it needs the Jason that reads the contract, an older one
+    /// refusing the package at the reload, while the reply-cli it takes stays the same.
     /// </summary>
     [Fact]
-    public void The_changelog_opens_with_0_21_0_feedback_sent_by_the_one_raw_call_and_the_jason_it_needs()
+    public void The_changelog_opens_with_0_21_0_feedback_sent_by_the_raw_call_with_its_files_and_key_and_the_jason_it_needs()
     {
         var section = Flat(ChangelogSection(0));
 
@@ -1733,7 +1736,11 @@ public class ReplyPackageTests
             new[]
             {
                 "`contracts.feedback: [1]`", "`feedback.send`", "`reply api /v3/support/jason-feedback --method POST --body -`",
-                "the one raw call the package makes", "on stdin", "nothing of it reaches the command line or a log",
+                "made for feedback alone", "on stdin", "nothing of it reaches the command line or a log",
+                "`reply api --help`", "`Idempotency-Key`", "a digest of the item",
+                "`reply api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`",
+                "attached, not attached, or unknown", "a request made is answered whatever became of its files",
+                "`feedback_files_unsupported`", "`npm install -g reply-cli`", "at most 55 seconds of the send's five minutes",
                 "`feedback_invalid`", "`feedback_refused`", "`feedback_requester_unresolved`", "hands to the person to post themselves",
                 "`feedback_limit_reached`", "`feedback_busy`", "the wait Reply named", "`feedback_outcome_unknown`", "not sent again",
                 "Needs Jason 0.53.0 or newer", "`unknown_field`", $"reply-cli {ReplyCliRelease.Version} is still the oldest it takes",

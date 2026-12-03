@@ -8,15 +8,23 @@ absorbed by a release of this package alone.
 - Sends a person's feedback on Jason. The manifest declares the feedback contract, `contracts.feedback: [1]`, and the
   runtime hands the package `feedback.send`: one item a person read, masked, and agreed to send to the team that makes
   Jason, which Reply makes a request of under the account's own user and answers by email. It goes by the CLI's raw call,
-  `reply api /v3/support/jason-feedback --method POST --body -`, the one raw call the package makes, since no work command
-  sends it. The item goes on stdin exactly as the runtime composed it, and nothing of it reaches the command line or a
-  log. Each answer of Reply's route ends in the contract's own code: a field Reply refused, named by the field alone
+  `reply api /v3/support/jason-feedback --method POST --body -`, made for feedback alone, since no work command sends it.
+  The item goes on stdin exactly as the runtime composed it, and nothing of it reaches the command line or a log. The
+  package asks the CLI once, by `reply api --help`, whether its raw call sends a file and a header. Where it sends a
+  header, the request carries the item's key, a digest of the item, as Reply's `Idempotency-Key`, so a repeat of the same
+  item answers the first request. Where the item has files and the CLI sends a file, each is added after the request is
+  made, one call a file, `reply api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`, and the
+  answer says of each whether it was attached, not attached, or unknown; a request made is answered whatever became of
+  its files, and neither a file nor the request is tried again. Where the item has files and the CLI sends none, the send
+  is refused before anything goes (`feedback_files_unsupported`), saying to update it with `npm install -g reply-cli`. The
+  call that makes the request is given at most 55 seconds of the send's five minutes, and the files the rest. Each answer of Reply's route ends in the contract's own code: a field Reply refused, named by the field alone
   (`feedback_invalid`); the account refused (`feedback_refused`) or its user not taken as the one who asks
   (`feedback_requester_unresolved`), which the runtime hands to the person to post themselves; the day's limit
   (`feedback_limit_reached`) and Reply busy (`feedback_busy`), each with the wait Reply named; and a request Reply could
   not confirm, or whose answer was lost (`feedback_outcome_unknown`), which is not sent again. Needs Jason 0.53.0 or
   newer, the release that reads the contract: an older runtime refuses the package at the reload, `unknown_field`.
-  reply-cli 0.25.0 is still the oldest it takes: `reply api` is in every release from long before it.
+  reply-cli 0.25.0 is still the oldest it takes: `reply api` is in every release from long before it, and an item without
+  files goes through it as it is, without the key.
 
 ## 0.20.1
 

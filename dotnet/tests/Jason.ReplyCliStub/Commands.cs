@@ -71,7 +71,7 @@ internal static class Commands
             ["live-data delete"] = (1, [], []),
             ["live-data filter-values"] = (1, ["--search", "--limit", "--offset"], []),
             ["auth whoami"] = (0, [], []),
-            ["api"] = (1, ["--method", "--body"], []),
+            ["api"] = (1, ["--method", "--body", "--file", "--header"], []),
         };
 
     /// <summary>The options that name stdin as their value, which are the only things a command ever reads from there.</summary>
@@ -80,16 +80,39 @@ internal static class Commands
     public static bool IsKnown(string command) => Grammar.ContainsKey(command);
 
     /// <summary>
-    /// Whether a raw call is the one this stand-in answers: <see cref="FeedbackRoute"/>, as a <c>POST</c>, which reply-cli
-    /// also makes of a call with a body and no method. Anything else of the raw call is refused before it is recorded.
+    /// Whether a raw call is one this stand-in answers, as a <c>POST</c>, which reply-cli also makes of a call with a body
+    /// or a file and no method: <see cref="FeedbackRoute"/> with a body, or a file added to one of its requests (<see
+    /// cref="AttachmentsOf"/>). Anything else of the raw call is refused before it is recorded.
     /// </summary>
     public static bool IsFeedbackCall(IReadOnlyList<string> rest)
     {
         var line = Parse("api", rest);
+        if (line.UsageError is not null)
+        {
+            return false;
+        }
+
         var method = line.Option("--method");
-        return line.UsageError is null
-            && line.Operands[0] == FeedbackRoute
-            && (method is null ? line.Option("--body") is not null : string.Equals(method.Trim(), "POST", StringComparison.OrdinalIgnoreCase));
+        var posted = method is null
+            ? line.Option("--body") is not null || line.Option("--file") is not null
+            : string.Equals(method.Trim(), "POST", StringComparison.OrdinalIgnoreCase);
+        return posted && (line.Operands[0] == FeedbackRoute
+            ? line.Option("--body") is not null && line.Option("--file") is null
+            : AttachmentsOf(line.Operands[0]) is not null && line.Option("--file") is not null && line.Option("--body") is null);
+    }
+
+    /// <summary>The request a path adds a file to, <c>/v3/support/jason-feedback/&lt;id&gt;/attachments</c>, or null for any other path.</summary>
+    public static string? AttachmentsOf(string path)
+    {
+        const string Tail = "/attachments";
+        var head = FeedbackRoute + "/";
+        if (!path.StartsWith(head, StringComparison.Ordinal) || !path.EndsWith(Tail, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var id = Uri.UnescapeDataString(path[head.Length..^Tail.Length]);
+        return id.Length == 0 || id.Contains('/', StringComparison.Ordinal) ? null : id;
     }
 
     /// <summary>Whether the command line names stdin as the contact, the message, the name, the fields, the filters or a raw call's body, the six things ever read from there.</summary>

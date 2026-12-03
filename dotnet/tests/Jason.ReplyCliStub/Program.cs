@@ -5,9 +5,13 @@
 // It stands in for the program from the outside: each work command prints what the reply-cli release `ReplyCliRelease`
 // names documents — its result as JSON on stdout, or one `{"error":…}` line on stderr with exit 1, 2 or 3 — from a
 // small record of what the account holds, so a test can plant a world and read back what happened. It imitates Reply's API
-// for one route alone, the one raw call the plugin makes: `api /v3/support/jason-feedback --method POST --body -`, a
-// person's feedback on Jason, which no work command sends. `api` for any other route or method is a command this program
-// does not know, and a plugin that reached for it fails here. A flag this program does not know is a usage error too, so a plugin that reached for
+// for one route alone, the raw calls the plugin makes for a person's feedback on Jason, which no work command sends:
+// `api /v3/support/jason-feedback --method POST --body -`, which makes the request, and
+// `api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`, which adds a file to it; and it answers
+// `api --help` as the release it stands in for prints it. `--file` and `--header` are the raw call's only from the
+// release that added them: a test's store teaches them (`.jason-stand-in-api`), and without that they are options this
+// program does not know, as the release `ReplyCliRelease` names does not. `api` for any other route or method is a command
+// this program does not know, and a plugin that reached for it fails here. A flag this program does not know is a usage error too, so a plugin that reached for
 // `--api-key`, `--verbose`, `--user-id`, `--user-email` or `--pretty`, or for `--idempotency-key` on anything but a direct
 // send, fails here, before any assertion about the argument vector runs. Which account it works in is never on the command line: it finds its store
 // the way the real CLI does, from the platform's own configuration directory and the profile name.
@@ -75,6 +79,16 @@ if (noun == "api")
     // The raw call is the real CLI's own, and the official package runs it for one request alone, which no work command
     // makes: anything else is refused before stdin is read or the call recorded.
     var call = args[index..];
+    if (call is ["--help"])
+    {
+        return await Account.ApiHelpAsync(profile, args);
+    }
+
+    if (!Account.KnowsFileAndHeader() && call.FirstOrDefault(word => word is "--file" or "--header") is { } unknown)
+    {
+        return await UsageAsync($"unknown option '{unknown}'");
+    }
+
     if (!Commands.IsFeedbackCall(call))
     {
         return await UsageAsync($"unknown command 'api' for anything but POST {Commands.FeedbackRoute}");

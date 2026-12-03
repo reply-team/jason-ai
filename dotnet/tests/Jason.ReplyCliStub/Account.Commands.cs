@@ -147,7 +147,7 @@ internal static partial class Account
         "live-data delete" => LiveDataDelete(root, line),
         "live-data filter-values" => LiveDataFilterValues(root, line),
         "auth whoami" => AuthWhoami(root),
-        "api" => FeedbackMade(root, stdin),
+        "api" => Commands.AttachmentsOf(line.Operands[0]) is { } request ? FileAdded(root, request, line) : FeedbackMade(root, line, stdin),
         _ => throw new InvalidOperationException($"No handler for '{command}'."),
     };
 

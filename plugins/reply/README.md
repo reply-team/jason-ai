@@ -470,16 +470,47 @@ send to the team that makes Jason, which Reply makes a request of under the acco
 over names, as for any call.
 
 No work command of reply-cli sends it, so it goes by the CLI's raw call, `reply api /v3/support/jason-feedback --method
-POST --body -`: the one raw call this package makes and the one route of Reply's it names, both in one place,
+POST --body -`: the one route of Reply's this package names, and the raw call made for it alone, both in one place,
 [`modules/cli.js`](modules/cli.js). The item goes exactly as the runtime composed it, its kind, its title and its
 description, on stdin, with nothing added and nothing left out; the command line carries the route and nothing of the
 item, and none of it is logged or returned. The answer is the request Reply made: its identifier, which Reply's email
 names too; where it stands, in the contract's words, `new`, `in_progress`, `needs_response`, `done`, or `unknown` for a
 word of Reply's this version does not know; and when it was made.
 
-One invocation makes at most one request. Reply takes a key under which a repeat answers the first request, and the
-package is handed one, the preview's mark, but reply-cli has no option that sends a header, so the key does not go yet:
-the runtime alone keeps one request for one mark, and a request whose end is unknown is not made again.
+One invocation makes at most one request, and a request whose end is unknown is not made again. The package first asks
+the CLI, once an invocation, what its raw call carries: `reply api --help`, read for the `--file <path>` and
+`--header <header>` options, and never a call that fails for want of one, which would already have gone. Where it sends
+a header, the request carries the item's key as Reply's `Idempotency-Key`, a digest of the item's kind, title and
+description that is the same for every preview of the same item, so a repeat of the same item answers the first
+request; where it does not, the item goes without the key, as it did before, and the runtime alone keeps one request
+for one preview.
+
+Where the item has files, the request is made first, and then each file is added to it, in order, one call a file:
+`reply api /v3/support/jason-feedback/<id>/attachments --method POST --file <path>`, the path as the runtime gave it.
+The CLI reads the file and sends it as it is; this package never opens it, and the command line, which the invocation's
+log keeps, carries its path and nothing of what it holds. A file's call never fails the send: the request is made, so the
+answer is that request, with what became of each file, and a file that did not go is never tried again, nor is the
+request made again for it. Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
+is refused before anything goes, `feedback_files_unsupported`: update it, `npm install -g reply-cli`, and send the same
+item again, or send it without its files. An item without files goes as it did, whatever the CLI.
+
+The send's budget is five minutes, and the files', not the request's: the call that makes the request is given at most
+55 seconds of it, the minute it had before files went with an item less the five seconds this package keeps back, so a
+request that hangs ends as soon with files as without them. A file the budget leaves less than two seconds for is not
+tried.
+
+| A file's call ended in | What became of it |
+|---|---|
+| Reply's answer at 200 to 299. | `attached` |
+| Reply's answer at 300 to 499: the file empty or over 25 MB (400), the request not found (404, `jasonFeedback.notFound`) or done with (409, `jasonFeedback.alreadyDone`), its tenth file already there (409, `jasonFeedback.fileLimitReached`), a file too large for Reply's front (413), a limit (429), or a sign-in (401, 403). | `not_attached` |
+| Reply's answer at 500 with `jasonFeedback.unknown`: the place Reply keeps requests in refused the file. | `not_attached` |
+| Reply's answer at 503 (`jasonFeedback.unavailable`: the file may have been added), or 500 or above in any other word. | `unknown` |
+| The CLI could not be started, refused the call before sending it (exit 2: a file it cannot read, among others), or explained an ending of its own without Reply's answer (exit 1: Reply not reached, a sign-in). | `not_attached` |
+| The call timed out, exited 3 (`outcome.unknown`), had its answer cut off, exited 0 with nothing readable, or crashed without a word. | `unknown` |
+| The budget left too little to try it. | `not_attached` |
+
+These answers of the attachments route are staged in the package's tests from the route's published shape, as the
+request's are; none was seen from Reply itself.
 
 `reply api` prints Reply's status and body for every answer, and exits 1 at 400 or above, so an answer is read by
 Reply's own code first, then by its status. Where the item is handed over, the runtime gives it back to the person with
@@ -490,8 +521,8 @@ the public place they post it in themselves.
 | Reply answered 400: a field of the item broke one of its rules. | `feedback_invalid` | validation | The message names the fields, never what they hold. Correct the item, preview it again and send the new mark. |
 | Reply answered 403 with `SUBSCRIPTION_INACTIVE` or `ACCOUNT_INACTIVE`: the account may not use Reply's API for now. | `feedback_refused` | permanent | Nothing here: the item is handed over. |
 | Reply answered 409 with `jasonFeedback.accountUnresolved`: it could not take the account's user as the one who asks. | `feedback_requester_unresolved` | permanent | Nothing here: the item is handed over. |
-| Reply answered 409 with `idempotency.idempotencyKeyInUse`: a call under the item's key is still being made. Only once the key goes. | `feedback_busy` | transient | Send the same item again shortly; Reply answers it with the first call's request. |
-| Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for another item. Only once the key goes. | `feedback_failed` | permanent | Nothing here: the item is handed over. A defect of the package, to report. |
+| Reply answered 409 with `idempotency.idempotencyKeyInUse`: a call under the item's key is still being made. | `feedback_busy` | transient | Send the same item again shortly; Reply answers it with the first call's request. |
+| Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for another item. | `feedback_failed` | permanent | Nothing here: the item is handed over. A defect of the package, to report. |
 | Reply answered 429 with `jasonFeedback.dailyLimitReached`: the user has sent as many items as Reply takes in a day. | `feedback_limit_reached` | permanent | Send it once Reply's wait is over; the runtime says when. |
 | Reply answered 429 with `jasonFeedback.throttled`, or 429 with no code; or the CLI answered `rate_limited`. | `feedback_busy` | transient | Send the same item again later; the runtime says when, where Reply did. |
 | Reply answered 500 with `jasonFeedback.unknown`: it took the item and could not make the request. | `feedback_failed` | permanent | Send it again later, or let it be handed over. |
@@ -499,7 +530,8 @@ the public place they post it in themselves.
 | Reply answered at 300 to 499 in a word no row names, or the CLI refused the call before making it (`usage.*`). | `feedback_failed` | permanent | Nothing here: the item is handed over. The message says Reply's status and code; an ending that recurs belongs in this table. |
 | Reply answered 401, or 403 with `TEAM_REQUIRED` or `TEAM_NOT_ACCESSIBLE`; or the CLI refused for want of a working credential (`auth.*`), or answered `access.denied`. | `feedback_unauthorized` | permanent | Sign that profile in again, or name the team in the route's binding (`team_id`), and send it again. |
 | The CLI could not be started, or could not reach Reply and sent nothing (`network`, `reply.unavailable`). | `feedback_unavailable` | transient | Send the same item again later. |
-| The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown` (only once the key goes), or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Nothing: if the request was made, Reply's email says so. The item is not sent again. |
+| The item has files and `reply api --help` lists no `--file`: the CLI predates sending a file, and nothing was sent. | `feedback_files_unsupported` | permanent | Update the CLI, `npm install -g reply-cli`, and send the same item again, or send it without its files. |
+| The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown`, or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Nothing: if the request was made, Reply's email says so. The item is not sent again. |
 
 ## What can go wrong
 

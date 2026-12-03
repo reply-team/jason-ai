@@ -187,7 +187,7 @@ export const COMMANDS = {
   },
   "api": {
     "kind": "write",
-    "note": "The CLI's raw call, made to Reply's route for a person's feedback on Jason alone, with the item on stdin: Reply makes one request of it under the account's own user and answers it by email. What feedback.send answers from. No work command sends it, and a lost answer may have made the request, so it is never made again."
+    "note": "The CLI's raw call, made for a person's feedback on Jason alone: to Reply's route with the item on stdin, where Reply makes one request of it under the account's own user and answers it by email, then to that request's files, one call a file, each ended by what became of it and never failed; `--help` first says whether it sends a file and a header. What feedback.send answers from. No work command sends it, and a lost answer may have made the request, so it is never made again."
   }
 };
 
@@ -2181,22 +2181,22 @@ export const ROWS = {
         "note": "Reply could not take this account's user as the one who asks, and made no request. The item goes to the person to post themselves."
       },
       "key_in_use": {
-        "when": "Reply answered 409 with `idempotency.idempotencyKeyInUse`: a call under the item's key is still being made. Reached only once the call carries the key, which reply-cli cannot send yet.",
+        "when": "Reply answered 409 with `idempotency.idempotencyKeyInUse`: a call under the item's key is still being made.",
         "code": "feedback_busy",
         "class": "transient",
         "note": "Reply is still making the request for this item's key, and this call made none. Send the same item again shortly: Reply answers it with the first call's request."
       },
       "key_unconfirmed": {
-        "when": "Reply answered 409 with `idempotency.idempotencyKeyOutcomeUnknown`: an earlier call under the item's key ended in a way Reply could not confirm, and it holds the key as unconfirmed for a day. Reached only once the call carries the key, which reply-cli cannot send yet.",
+        "when": "Reply answered 409 with `idempotency.idempotencyKeyOutcomeUnknown`: an earlier call under the item's key ended in a way Reply could not confirm, and it holds the key as unconfirmed for a day.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
         "note": "An earlier call for this item ended without Reply confirming it, so the request may have been made, and the item is not sent again. If it was made, the answer comes by Reply's email."
       },
       "key_reused": {
-        "when": "Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for an item that differs from this one. Reached only once the call carries the key, which reply-cli cannot send yet.",
+        "when": "Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for an item that differs from this one.",
         "code": "feedback_failed",
         "class": "permanent",
-        "note": "Reply holds this item's key for another item and made no request: each preview has a key of its own, so this is a defect to report. The item goes to the person to post themselves."
+        "note": "Reply holds this item's key for another item and made no request: the key is a digest of the item, so this is a defect to report. The item goes to the person to post themselves."
       },
       "limit_reached": {
         "when": "Reply answered 429 with `jasonFeedback.dailyLimitReached`: the account's user has sent as many items as Reply takes in a day, and Reply says in how many seconds the next may go (`retryAfterSeconds`), which travels as `retry_after_seconds`.",
@@ -2227,6 +2227,12 @@ export const ROWS = {
         "code": "feedback_failed",
         "class": "permanent",
         "note": "The Reply this account signs in to takes no feedback at its address, so no request was made. The item goes to the person to post themselves."
+      },
+      "files_unsupported": {
+        "when": "The item has files and `reply api --help` lists no `--file`: the Reply CLI installed predates sending a file, so nothing was sent.",
+        "code": "feedback_files_unsupported",
+        "class": "permanent",
+        "note": "The Reply CLI installed here cannot send a file, so nothing was sent. Update it (`npm install -g reply-cli`) and send the same item again, or send it without its files."
       },
       "answer_not_read": {
         "when": "Reply answered at a status of 200 to 299, which says it made the request, with a body this version does not read as one: no identifier of at most 128 characters, or no moment it was made.",
