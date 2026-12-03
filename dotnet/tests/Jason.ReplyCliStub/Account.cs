@@ -48,6 +48,19 @@ internal static partial class Account
     /// </summary>
     private const string VersionFile = ".jason-stand-in-version";
 
+    /// <summary>
+    /// The file a test's store teaches the raw call's <c>--file</c> and <c>--header</c> in, which reply-cli added after the
+    /// release <see cref="Jason.ReplyCliStub.ReplyCliRelease"/> names; read only beside the marker.
+    /// </summary>
+    private const string ApiFile = ".jason-stand-in-api";
+
+    /// <summary>Whether a test's store taught the raw call <c>--file</c> and <c>--header</c>.</summary>
+    public static bool KnowsFileAndHeader()
+    {
+        var store = Locate();
+        return File.Exists(Path.Combine(store, MarkerFile)) && File.Exists(Path.Combine(store, ApiFile));
+    }
+
     /// <summary>The version a test's store asks this stand-in to report, or null for the release's own.</summary>
     public static string? ReportedVersion()
     {

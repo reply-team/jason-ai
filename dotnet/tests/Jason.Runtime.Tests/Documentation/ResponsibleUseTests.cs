@@ -126,9 +126,10 @@ public sealed partial class ResponsibleUseTests
     /// legal read. Have the new wording read again first, then put its digest here. The paragraph on the update of the
     /// Reply CLI that Jason Desktop makes at its start, the sentence on the identifier its updater sends and the words on
     /// which downloads go to the address were added or changed since, and so were the words on the feedback a person
-    /// chooses to send; their wording was read and cleared before its digest was put here.
+    /// chooses to send and the words on the files they choose to add to it; their wording was read and cleared before its
+    /// digest was put here.
     /// </summary>
-    private const string ReadSections = "42a8363dc2b70a70141578b1c12880a8dc14f9f4ff6e11c3490e97d44d56b29d";
+    private const string ReadSections = "a08003d8d0ab5702e9f1f09a59d85bad1b508d4792663e5f8e71cebb78fb0e26";
 
     /// <summary>The two sections that carry the earlier licence's words are held whole, not by the sentences quoted above.</summary>
     [Fact]

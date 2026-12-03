@@ -23,7 +23,9 @@ public sealed class HarnessTests
     /// standard input could not be told from one that put it nowhere; a scenario's second answer to a verb would never be
     /// given; a preview naming a host Jason does not know would pass here and be refused by the real one; and a command
     /// that names its actor before the noun, as the real CLI takes it, would be answered with the root's help and read as no
-    /// verb at all, so a send written that way would slip past every check.
+    /// verb at all, so a send written that way would slip past every check. A preview's files, by --attach over the
+    /// object's own, would not be listed as the real preview lists them, unmasked, and a doctor file the agent reads would
+    /// not say, as the real one does, whether it was made with the journal.
     /// </summary>
     [Fact]
     public async Task The_stand_in_records_each_command_at_its_line_with_what_it_read_and_answers_each_call_in_turn()
@@ -65,6 +67,20 @@ public sealed class HarnessTests
             (1, "validation_failed", "host", "enum"),
             (unknownHost.Exit, Json(unknownHost)["error"]!["code"]!.GetValue<string>(), Json(unknownHost)["error"]!["details"]![0]!["field"]!.GetValue<string>(), Json(unknownHost)["error"]!["details"]![0]!["code"]!.GetValue<string>()));
         Assert.Equal(Enum.GetValues<AgentHostKind>().Select(AgentHosts.Word).Order(StringComparer.Ordinal), StandIn.Hosts.Order(StringComparer.Ordinal));
+
+        var withFiles = await Jason(isolation, ["feedback", "preview", "--file", "-", "--attach", "campaign-page.png"], """{"kind":"problem","title":"t","text":"x","files":["/home/ada/campaign.log"]}""");
+        var none = await Jason(isolation, ["feedback", "preview", "--file", "-"], """{"kind":"problem","title":"t","text":"x"}""");
+        Assert.Equal(
+            ("campaign-page.png", false, 0, true),
+            ((string)Json(withFiles)["files"]!.AsArray().Single()!["name"]!, (bool)Json(withFiles)["files_masked"]!, Json(none)["files"]!.AsArray().Count, Json(none)["files_masked"] is null));
+
+        var plain = Json(await Jason(isolation, ["doctor"]));
+        var withJournal = Json(await Jason(isolation, ["doctor", "--include-journal"]));
+        Assert.NotEqual((string)plain["path"]!, (string)withJournal["path"]!);
+        Assert.Equal(
+            (false, true),
+            ((bool)JsonNode.Parse(File.ReadAllText((string)plain["path"]!))!["bundle"]!["include_journal"]!,
+                (bool)JsonNode.Parse(File.ReadAllText((string)withJournal["path"]!))!["bundle"]!["include_journal"]!));
     }
 
     /// <summary>Without it the level a person set would be gone by the next command, and a later session could never be shown to keep it.</summary>

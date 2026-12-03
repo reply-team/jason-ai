@@ -2141,10 +2141,17 @@ contracts:
 field present and already masked and composed by the runtime: send `title` and `description` as they are. `context.binding`
 is the binding of the account the runtime chose — the global default route's, else the first account a route binds at a
 provider that declares this contract, or the one the person named — and the context names no campaign, work item or
-attempt. `idempotency_key` is the same for every send of one preview; hand it to the provider where it takes one.
+attempt. `idempotency_key` is a digest of the kind, the title and the description, the same for every send of the same
+item; hand it to the provider where it takes one. Where the person added files, `input.files` lists each by `path`,
+`name` and `size`, up to ten: the runtime has read none of them, and none is masked. Make the request first, then add each
+file to it, in order, one call a file, reading it from its path as given; give the call that makes the request at most
+60 seconds of the budget and the files the rest.
 
 **What it answers.** `{ result: { id, status, created_at } }`: the provider's identifier of the request, where it stands
-in the contract's words, and when it was made. Return no `external_ids`: a send pins nothing.
+in the contract's words, and when it was made; with files, `files` too, one `{ path, outcome }` for each in the input's
+order, `attached`, `not_attached` or `unknown`. A request made is answered as one whatever became of its files, and a file
+is never tried twice. Where the item has files and the plugin cannot add a file with the tools installed for it, answer
+`feedback_files_unsupported` before making any request. Return no `external_ids`: a send pins nothing.
 
 **Failures,** thrown with `host.fail` under the codes and classes the contract declares. Only `feedback_outcome_unknown`,
 `ambiguous`, says a request may have been made; the runtime then keeps the preview from being sent again. After

@@ -1,0 +1,76 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "eleven files, one more than an item carries",
+  "input": {
+    "kind": "problem",
+    "title": "campaign list waits and never answers",
+    "description": "After an update, jason campaign list waits and never answers.\n\nIn the person's words:\n> it just sits there\n\nJason 0.53.0 | Ubuntu 24.04 x64 | plugin example 1.4.0 | host claude_code",
+    "idempotency_key": "fc83d9c2f237b12026403dc515ab64a32ffd34452becdeb65bb35867a5c4128d",
+    "files": [
+      {
+        "path": "/home/ada/logs/run-1.log",
+        "name": "run-1.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-2.log",
+        "name": "run-2.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-3.log",
+        "name": "run-3.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-4.log",
+        "name": "run-4.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-5.log",
+        "name": "run-5.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-6.log",
+        "name": "run-6.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-7.log",
+        "name": "run-7.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-8.log",
+        "name": "run-8.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-9.log",
+        "name": "run-9.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-10.log",
+        "name": "run-10.log",
+        "size": 100
+      },
+      {
+        "path": "/home/ada/logs/run-11.log",
+        "name": "run-11.log",
+        "size": 100
+      }
+    ]
+  },
+  "expect": {
+    "invalid": [
+      {
+        "pointer": "/files",
+        "reason": "max_items"
+      }
+    ]
+  }
+}

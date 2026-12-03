@@ -91,6 +91,7 @@ One item, as a JSON object:
 | `text` | what happened or what they want, what they expected, and what was tried, in your words, with Jason's own ids, error codes, commands and versions exactly as printed |
 | `words` | the person's own words about the matter, quoted exactly as they said them |
 | `host` | the agent host you are: `claude_code`, `codex`, `gemini_cli`, `copilot_cli`, `cursor_cli` or `antigravity_cli`; left out if you are none of these |
+| `files` | the absolute paths of the files that go with the item, as "Files" says; left out when none goes |
 
 There is no priority and no severity: the team reads each item for what it says. Never reword `words`, not to fix
 spelling, grammar or tone; quote the sentences that are about the matter, and leave out a sentence rather than change
@@ -106,6 +107,32 @@ it.
   found.
 - **Keep everything of Jason's**: ids such as `wi_…` or `cmp_…`, error codes, the commands that were typed, versions.
   They are what lets the team find the problem, and the masking keeps them.
+
+## Files
+
+A file goes with the item exactly as it is: **nothing in a file is masked**, not by you and not by Jason, which reads
+only its name and its size. Up to ten files go with one item, each from 1 byte to 25 MB, each by its absolute path in
+`files`.
+
+- **The person names a file** ("add this screenshot", "attach the log in my Downloads"): put its absolute path in
+  `files`. A path they give from the folder you work in, make absolute first.
+
+  ```
+  {"kind":"problem","title":"the campaign page shows no replies","text":"...","host":"claude_code","files":["/home/ada/Pictures/campaign-page.png"]}
+  ```
+- **You may propose a file** that bears on the matter: a screenshot or a log the person mentioned, or the file
+  `jason doctor` writes. Propose it in one line, by its name, and say that it goes as it is, unmasked. It goes only on
+  their yes; on a no, the item goes without it.
+- **The file `jason doctor` writes** is made by `jason doctor`, never by feedback. For a problem with Jason itself (a
+  runtime that does not start or answer, an install or an update that failed, work that keeps failing), you may run
+  plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.
+- **A doctor file made with `--include-journal` never goes with feedback.** Never run `jason doctor --include-journal`
+  for an item. For a doctor file the person gives you, read `bundle.include_journal` in it, or ask them how they made
+  it: a file where it is `true`, or one you cannot tell about, stays out. Say why, and that such a file goes only to
+  the support address the README gives under Getting help.
+- **A preview refused for a file** answers `validation_failed`, naming `files[N]` by its base name and the rule it
+  broke (`not_found`, `not_a_file`, `empty`, `too_large`, `duplicate`): tell the person which file and why, and preview
+  again without it, or with its right path, on their word.
 
 ## Preview, then send
 
@@ -137,8 +164,9 @@ The preview sends nothing and records nothing. Show the person, from its answer:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
-3. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
-4. under which account, from `account`; where `accounts` lists more than one, name the others too.
+3. each file, from `files`, by its name and size, and that **the files go as they are: nothing in them is masked**;
+4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
+5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read:
 
@@ -152,6 +180,10 @@ jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:ada
 - **Another account**: a person with two accounts may name the other. Preview again with its `plugin` and `binding`
   exactly as `accounts` lists them, show it again, and send that one's mark on their word.
 
+**A send with files may take minutes**: the request is made first, then each file is added to it, one after another.
+Where your host lets you set how long a command may run, give the send six minutes. A send your host stopped before it
+answered is "the command was stopped" below.
+
 ## When Jason cannot send it
 
 The preview's `account` is null and its `hand_over` is set where no account here sends feedback, and a send answers
@@ -159,6 +191,7 @@ The preview's `account` is null and its `hand_over` is set where no account here
 
 - give the person the masked `title` and `description` from `hand_over`, whole, and its `link`;
 - **say that the place is public**: anyone can read what is posted there, so they read it once more before posting;
+- name the item's files, which did not go: adding them there is theirs too, and a file posted there is public;
 - pass on its `notes` as they are.
 
 Posting it is theirs. You post nothing yourself: no browser, no issue, no message of your own.
@@ -168,10 +201,14 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | The answer | What you say and do |
 |---|---|
 | `outcome` `sent` | It went. Name the request's `id`. The answer comes to them by the provider's email, at the account's address; nothing inside Jason shows the item again. |
+| `outcome` `sent`, a file in `files` `not_attached` | The request was made without that file. Name the file, and say that the request stands without it and that the item is not sent again for it. |
+| `outcome` `sent`, a file in `files` `unknown` | That file may have been added to the request, or may not; name it, and say that it is not tried again and the item is not sent again for it. |
 | `outcome` `handed_over` | "When Jason cannot send it", above. |
 | `feedback_outcome_unknown` | It may have arrived; if it did, the provider's email will say so. **Never send it again**, not by this mark and not by a new preview of the same item. |
 | `feedback_limit_reached`, `feedback_busy` | Nothing was made. Say when it can go, where the answer's message says so; send the same mark again only on their word, then. |
-| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word; but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`: it is not sent again. |
+| `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word; but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`, or whose command was stopped: it is not sent again. |
 | `feedback_unmasked` | Nothing was made: the contacts or this machine changed after the preview, and the item now holds what masking takes out. Preview again, show it again, and send the new mark on their word. |
-| `request_timed_out`, or `runtime_unreachable` from a send | The send may have reached the runtime before the command stopped waiting for it or lost the runtime; if it did, it may make the request, or have made it already. Send the same mark again to read what it made, and never preview this item again to send it. |
+| `feedback_file_changed` | Nothing was made: a file the answer names is gone, or is no longer the size the preview read. Preview again with the file as it is now, or without it, show it again, and send the new mark on their word. |
+| `feedback_files_unsupported` | Nothing was made: the provider's tool on this machine cannot send a file. Pass on the answer's message, which says how to update it; on their word, send the same mark again once it is updated, or preview the item again without its files. |
+| `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped | The send may have reached the runtime before the command stopped waiting for it, lost the runtime, or was stopped by your host or the person; if it did, it may make the request, or have made it already, and add its files. Send the same mark again to read what it made, and never preview this item again to send it. |
 | any other code | Nothing was made. Say what the answer says; `jason feedback send --help` lists each code. |

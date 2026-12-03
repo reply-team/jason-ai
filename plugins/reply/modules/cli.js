@@ -1,12 +1,15 @@
 // The only place in this package where a command line is built.
 //
 // One place, so that "a person's data never travels as an argument", "these flags never appear" and "the raw call is made
-// for one request alone" are properties of the package rather than of whoever wrote the newest module: every line built
-// here is `reply <noun> <verb>` — a work command, or `auth whoami`, the CLI's own answer to whom it signs in as — but one,
-// the CLI's raw call to the one route of Reply's this package names, which sends a person's feedback on Jason and which no
-// work command sends. The `exec` diagnostic records every argument, and the runtime's logs may never hold contact data or
-// what a person wrote, so a person and an item of feedback go on stdin and nowhere else. A test on the runtime side reads
-// the argument vector out of the stand-in's call log and holds it to exactly the shapes built here.
+// for one operation alone" are properties of the package rather than of whoever wrote the newest module: every line built
+// here is `reply <noun> <verb>` — a work command, or `auth whoami`, the CLI's own answer to whom it signs in as — but the
+// CLI's raw call, made for a person's feedback on Jason alone, which no work command sends: to the one route of Reply's
+// this package names, which makes the request, to that request's files, one call a file, and `api --help`, which says what
+// the raw call can carry. The `exec` diagnostic records every argument, and the runtime's logs may never hold contact data
+// or what a person wrote, so a person and an item of feedback go on stdin and nowhere else; a file goes by its path, which
+// the person gave and the runtime's log may hold, and never by what it holds, and the item's key is a digest of it. A test
+// on the runtime side reads the argument vector out of the stand-in's call log and holds it to exactly the shapes built
+// here.
 //
 // This module knows command lines and how the Reply CLI ends, and nothing about operations; the operation modules know
 // which command serves them and nothing about command lines. That split is what makes the rules above assertable
@@ -24,6 +27,29 @@ const FEEDBACK_ROUTE = "/v3/support/jason-feedback";
 
 // The names of an item's fields, which a refusal of Reply's may point at; any other name it points at is not said.
 const FEEDBACK_FIELDS = ["kind", "title", "description"];
+
+// Where a file goes: the request's own path under the route, then this.
+const ATTACHMENTS = "/attachments";
+
+// What `reply api --help` lists a file and a header under, as commander prints an option it knows: `--file <path>` and
+// `--header <header>`. The help's prose names both too, so only the option's own line counts; a CLI that lists neither
+// predates them.
+const FILE_OPTION = /^\s*--file\s+<[^>\n]+>/m;
+const HEADER_OPTION = /^\s*--header\s+<[^>\n]+>/m;
+
+// How long asking for the help may take: commander prints it before any account is read.
+const HELP_MS = 10000;
+
+// What a file may end in, in the feedback contract's words: added to the request, not added, or no answer says.
+const ATTACHED = "attached";
+const NOT_ATTACHED = "not_attached";
+const FILE_UNKNOWN = "unknown";
+
+// Reply's own code, at 500, for what the place it keeps requests in refused: nothing was added.
+const NOT_TAKEN = "jasonFeedback.unknown";
+
+// The least a file is tried with: one the budget leaves less than this for is not tried, and not attached.
+const LEAST_FOR_A_FILE_MS = 2000;
 
 // The longest wait in seconds this package passes on, a year: a longer one is no wait it can say.
 const LONGEST_WAIT_SECONDS = 365 * 24 * 60 * 60;
@@ -73,6 +99,11 @@ const STDERR_TAIL = 8192;
 // `plugin_timeout` itself, and the identifiers this package had learned never leave with it. A call that is cut
 // off sooner is one this package answers, from the row that says what the call was.
 const RESERVE_MS = 5000;
+
+// The most the call that makes a request of a person's feedback is given, whatever is left of the budget: the minute it had
+// before files went with an item, less what is kept back, so a request that hangs ends as soon with files as without
+// them. The rest of the budget is the files'.
+const CREATE_MS = 60000 - RESERVE_MS;
 
 // The SDK reads request objects strictly, so a key whose value is undefined is dropped rather than passed on.
 function compact(request) {
@@ -131,12 +162,22 @@ function timeoutOf(context) {
   return Math.min(total, Math.max(1, Math.floor(left - kept)));
 }
 
-function exec(context, args, stdin) {
+// What is left of the invocation's budget once the whole of what this package keeps back is set aside, or undefined
+// without a deadline to read.
+function spareOf(context) {
+  const deadline = context && typeof context.deadline === "string" ? Date.parse(context.deadline) : Number.NaN;
+  return Number.isFinite(deadline) ? Math.floor(deadline - Date.now() - RESERVE_MS) : undefined;
+}
+
+// `cap`, where given, is the most this one call is given, whatever is left of the budget, and all it is given where no
+// deadline says what is left.
+function exec(context, args, stdin, cap) {
+  const left = timeoutOf(context);
   return host.exec(compact({
     executable: PROGRAM,
     args: args,
     stdin: stdin,
-    timeout_ms: timeoutOf(context),
+    timeout_ms: left === undefined ? cap : cap === undefined ? left : Math.min(left, cap),
     // The two variables this package sets on anything, both ordinary names, so neither needs a capability.
     // REPLY_NO_UPDATE_CHECK: reply-cli 0.11.0 looks for a newer release only under `--version`, which this package
     // never runs; the variable keeps a later release from doing it on a work command, where it would cost time the
@@ -171,27 +212,107 @@ export function run(context, request) {
 }
 
 /**
+ * What this Reply CLI's raw call carries beyond a body, read off `reply api --help` once an invocation and never off a
+ * call that failed for want of it, which would already have been made: `{ read, file, header }`, whether the help was
+ * read at all, and whether it lists a file (`--file`) and a header (`--header`). A CLI that could not be started fails as
+ * every call does, under `operation`. A help that did not end, ended otherwise than with exit 0, or printed nothing was
+ * not read, and says neither: it is no sign of an older CLI, which prints its help and exits 0.
+ */
+export function apiOptions(context, operation) {
+  const answer = exec(context, prefix(context).concat([RAW, "--help"]), undefined, HELP_MS);
+  if (answer.timed_out !== true && answer.exit_code === NEVER_STARTED) {
+    fail(operation, { call: RAW, exit_code: NEVER_STARTED, timed_out: false, row: "program_never_started" }, undefined);
+  }
+
+  const help = answer.timed_out !== true && answer.exit_code === DONE && typeof answer.stdout === "string" ? answer.stdout : "";
+  return { read: help.trim().length > 0, file: FILE_OPTION.test(help), header: HEADER_OPTION.test(help) };
+}
+
+/**
  * The whole argument vector of the raw call that sends one item of feedback, exported so a test can read it rather than
- * infer it from a log: `--json -q [--profile P] [--team-id T] api <FEEDBACK_ROUTE> --method POST --body -`,
- * the item on stdin, and nothing else ever. `key` is the item's key, which Reply takes as the `Idempotency-Key` header so
- * that a repeat answers the first request. reply-cli has no option that sends a header, so the line does not carry it yet
- * and the runtime alone keeps one request for one key; the key reaches this one function so that the day the CLI can
- * send it, it is sent from here.
+ * infer it from a log: `--json -q [--profile P] [--team-id T] api <FEEDBACK_ROUTE> --method POST --body -
+ * [--header "Idempotency-Key: <key>"]`, the item on stdin, and nothing else ever. `key` is the item's key, a digest of
+ * the item and never its words, which Reply takes as the `Idempotency-Key` header so that a repeat of the same item answers
+ * the first request; it is given only where the CLI sends a header (`apiOptions`), and without it the runtime alone keeps
+ * one request for one preview.
  */
 export function feedbackArgs(context, key) {
-  return prefix(context).concat([RAW, FEEDBACK_ROUTE, "--method", "POST", "--body", "-"]);
+  const line = prefix(context).concat([RAW, FEEDBACK_ROUTE, "--method", "POST", "--body", "-"]);
+  return typeof key === "string" && key.length > 0 ? line.concat(["--header", "Idempotency-Key: " + key]) : line;
+}
+
+/**
+ * The whole argument vector of the raw call that adds one file to a request Reply made, exported so a test can read it:
+ * `--json -q [--profile P] [--team-id T] api <FEEDBACK_ROUTE>/<id>/attachments --method POST --file <path>`, the path as
+ * the runtime gave it. The CLI reads the file and sends it as it is; nothing here opens it.
+ */
+export function attachArgs(context, id, path) {
+  return prefix(context).concat([RAW, FEEDBACK_ROUTE + "/" + encodeURIComponent(id) + ATTACHMENTS, "--method", "POST", "--file", path]);
+}
+
+/**
+ * Adds one file to the request Reply made under `id`, and answers what became of it, in the contract's words: `attached`,
+ * `not_attached`, or `unknown` where a call went out and no answer says. It never fails and never tries a file again: a
+ * request made stands whatever becomes of its files, and a file after one that did not go is still tried. A file is
+ * given what is left once all that this package keeps back is set aside, so its call never runs into that; one the
+ * budget leaves too little of that for is not tried, and is not attached.
+ */
+export function attachFile(context, id, path) {
+  const spare = spareOf(context);
+  if (spare !== undefined && spare < LEAST_FOR_A_FILE_MS) {
+    return NOT_ATTACHED;
+  }
+
+  return attachmentEnd(exec(context, attachArgs(context, id, path), undefined, spare));
+}
+
+// What a file's call ended in. Read as the raw call is, a timeout first, since a process ended for it may report -1 as a
+// program never started does: a call cut off may have added the file, and so may one whose answer was cut, one that exited
+// 3, one that exited 0 with nothing readable, one that crashed unexplained, and an answer of Reply's at 500 or above but its
+// own refusal at 500, which says nothing was added. A CLI never started, a call it refused before sending (exit 2), an
+// ending it explained without Reply's answer (exit 1: Reply not reached, a sign-in), and Reply's answer at 300 to 499 —
+// the file empty or too large, the request not found or closed, a tenth file already there, a limit — added nothing.
+function attachmentEnd(answer) {
+  if (answer.timed_out === true) {
+    return FILE_UNKNOWN;
+  }
+
+  if (answer.exit_code === NEVER_STARTED) {
+    return NOT_ATTACHED;
+  }
+
+  if (answer.truncated !== null && typeof answer.truncated === "object" && answer.truncated.stdout === true) {
+    return FILE_UNKNOWN;
+  }
+
+  const printed = answer.exit_code === DONE || answer.exit_code === FAILED ? printedAnswer(answer.stdout) : null;
+  if (printed !== null) {
+    if (printed.code >= 200 && printed.code <= 299) {
+      return ATTACHED;
+    }
+
+    const body = printed.data !== null && typeof printed.data === "object" && !Array.isArray(printed.data) ? printed.data : {};
+    return printed.code >= 500 && !(printed.code === 500 && body.code === NOT_TAKEN) ? FILE_UNKNOWN : NOT_ATTACHED;
+  }
+
+  if (answer.exit_code === REFUSED_THE_CALL || (answer.exit_code === FAILED && verdict(answer.stderr) !== null)) {
+    return NOT_ATTACHED;
+  }
+
+  return FILE_UNKNOWN;
 }
 
 /**
  * The raw call that sends one item of feedback: Reply's body, the request it made, when it answers a status of 200 to
  * 299, and `host.fail` with the row the table decides for every other ending. `request` is `{ operation, item, key }`:
- * the contract the call serves, the item exactly as it goes, and its key. reply-cli prints Reply's status and body,
+ * the contract the call serves, the item exactly as it goes, and its key, where the CLI sends one. The call is given at
+ * most `CREATE_MS`, whatever is left of the budget. reply-cli prints Reply's status and body,
  * `{code, data}`, for every answer, and exits 1 at 400 or above; an ending without that answer is the CLI's own, read as
  * a work command's ending is. An answer read pins nothing.
  */
 export function sendFeedback(context, request) {
   const operation = request.operation;
-  const answer = exec(context, feedbackArgs(context, request.key), JSON.stringify(request.item));
+  const answer = exec(context, feedbackArgs(context, request.key), JSON.stringify(request.item), CREATE_MS);
   const observed = failIfUnread(answer, RAW, operation, undefined, lostAnswerRow(RAW));
   const printed = answer.exit_code === DONE || answer.exit_code === FAILED ? printedAnswer(answer.stdout) : null;
   if (printed === null) {

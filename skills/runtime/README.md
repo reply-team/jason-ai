@@ -46,8 +46,8 @@ description that promises everything matches nothing.
   produced somewhere else, before it acts on a view of the world that is wrong.
 - [`feedback-on-jason`](feedback-on-jason/SKILL.md) — What a person thinks of Jason itself, sent to the team that
   makes it: when a session may offer it and how often, the level the person sets for that, one item written with them
-  and shown to them masked before it goes, sent on their word under their own account, and handed to them to post in
-  public where Jason cannot send it.
+  and shown to them masked before it goes, with the files they choose, which go as they are, sent on their word under
+  their own account, and handed to them to post in public where Jason cannot send it.
 - [`planner-in-session`](planner-in-session/SKILL.md) — The planner's judgement in a person's own
   conversation about a campaign: its first words on where the person's files live, an opening in the order a real
   start needs, with who writes and how the company sounds set as the person's word, taking a brief as it comes and

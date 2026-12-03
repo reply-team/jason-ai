@@ -63,14 +63,7 @@ internal static partial class Account
         switch (instruction is null ? string.Empty : Text(instruction, "kind"))
         {
             case "prints":
-                await Console.Out.WriteAsync(Text(instruction!, "stdout"));
-                await Console.Out.FlushAsync();
-                if (Text(instruction!, "stderr") is { Length: > 0 } said)
-                {
-                    await Console.Error.WriteLineAsync(said);
-                }
-
-                return Number(instruction!, "exit_code");
+                return await PlayAsync(instruction!);
 
             case "hang":
                 await Task.Delay(Number(instruction!, "milliseconds"));
@@ -147,7 +140,7 @@ internal static partial class Account
         "live-data delete" => LiveDataDelete(root, line),
         "live-data filter-values" => LiveDataFilterValues(root, line),
         "auth whoami" => AuthWhoami(root),
-        "api" => FeedbackMade(root, stdin),
+        "api" => Commands.AttachmentsOf(line.Operands[0]) is { } request ? FileAdded(root, request, line) : FeedbackMade(root, line, stdin),
         _ => throw new InvalidOperationException($"No handler for '{command}'."),
     };
 
@@ -1278,6 +1271,19 @@ internal static partial class Account
         return ids.Count == 0 ? null : ids;
     }
 
+    /// <summary>A <c>prints</c> instruction played: its <c>stdout</c>, then its <c>stderr</c> where it has one, and its exit code.</summary>
+    private static async Task<int> PlayAsync(JsonObject instruction)
+    {
+        await Console.Out.WriteAsync(Text(instruction, "stdout"));
+        await Console.Out.FlushAsync();
+        if (Text(instruction, "stderr") is { Length: > 0 } said)
+        {
+            await Console.Error.WriteLineAsync(said);
+        }
+
+        return Number(instruction, "exit_code");
+    }
+
     private static async Task<int> PrintAsync(Ending ending)
     {
         if (ending.Result is not null)
@@ -1314,8 +1320,11 @@ internal static partial class Account
         }
     }
 
-    /// <summary>The first instruction a test left for this command, spent as it is taken; <c>match</c> narrows it to whole words of the argv.</summary>
-    private static JsonObject? TakeCommand(string root, string command, string[] argv)
+    /// <summary>
+    /// The first instruction a test left for this command, spent as it is taken; <c>match</c> narrows it to whole words of
+    /// the argv, and with <paramref name="matchedOnly"/> an instruction that names no <c>match</c> is left for another call.
+    /// </summary>
+    private static JsonObject? TakeCommand(string root, string command, string[] argv, bool matchedOnly = false)
     {
         var file = Path.Combine(root, InstructionsFile);
         if (!File.Exists(file)
@@ -1330,6 +1339,7 @@ internal static partial class Account
         {
             if (scripted[position] is not JsonObject instruction
                 || !string.Equals(Text(instruction, "command"), command, StringComparison.Ordinal)
+                || (matchedOnly && Text(instruction, "match").Length == 0)
                 || (Text(instruction, "match") is { Length: > 0 } match && !line.Contains(" " + match + " ", StringComparison.Ordinal)))
             {
                 continue;

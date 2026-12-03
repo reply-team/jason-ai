@@ -113,6 +113,7 @@ public sealed class FeedbackService(
             errors.Add("plugin", "required", "plugin is required with a binding: the two name an account together.");
         }
 
+        var files = FeedbackFiles.Read(request.Files, errors);
         errors.ThrowIfAny();
 
         var accounts = FeedbackAccounts.Bound(routes.Snapshot, plugins.Snapshot);
@@ -147,7 +148,19 @@ public sealed class FeedbackService(
         var mark = PublicId.New(MarkPrefix);
         var expiresAt = clock.GetUtcNow() + FeedbackPreviews.Lifetime;
         var handOver = account is null ? HandOver(FeedbackHandOverReason.NoAccount, kind!, maskedTitle, description) : null;
-        var item = new FeedbackItem(mark, kind!, maskedTitle, description, parts, scope.Written.ToHashSet(StringComparer.Ordinal), account?.ToDto(), account?.Binding, handOver, expiresAt);
+        var item = new FeedbackItem(
+            mark,
+            kind!,
+            maskedTitle,
+            description,
+            parts,
+            scope.Written.ToHashSet(StringComparer.Ordinal),
+            account?.ToDto(),
+            account?.Binding,
+            handOver,
+            expiresAt,
+            files,
+            FeedbackFiles.Key(kind!, maskedTitle, description));
         previews.Add(item);
 
         return new FeedbackPreviewDto(
@@ -160,7 +173,9 @@ public sealed class FeedbackService(
             item.Account,
             [.. accounts.OrderBy(other => other == account ? 0 : 1).Select(other => other.ToDto())],
             handOver,
-            expiresAt);
+            expiresAt,
+            [.. files.Select(file => new FeedbackFileDto(file.Name, file.Size))],
+            files.Count == 0 ? null : false);
     }
 
     public Task<FeedbackSendDto> SendAsync(FeedbackSendRequest request, CancellationToken cancellationToken)

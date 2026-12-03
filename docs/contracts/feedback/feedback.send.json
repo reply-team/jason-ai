@@ -1,7 +1,7 @@
 {
   "id": "feedback.send",
   "version": 1,
-  "intent": "Send one feedback item about Jason, which the person has read masked and agreed to send, to the team that makes Jason, as a request made under the person's own account at the provider, which answers them by email. The runtime composes the item, masks it, picks the account and makes at most one request for each preview it showed; the plugin sends exactly what it is given.",
+  "intent": "Send one feedback item about Jason, which the person has read masked and agreed to send, to the team that makes Jason, as a request made under the person's own account at the provider, which answers them by email, with the files the person named added to it as they are. The runtime composes the item, masks it, picks the account and makes at most one request for each preview it showed; the plugin sends exactly what it is given.",
   "input_schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:jason:feedback:feedback.send:1:input",
@@ -30,7 +30,37 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "The preview's mark, the same for every send of that preview. Where the provider can be given a key, a repeat with it answers the first request; where it cannot, the runtime alone keeps one request for one mark."
+        "description": "A digest of what goes, the kind, the title and the description, in lowercase hex: the same for every send of the same item, whichever preview showed it. Where the provider can be given a key, a repeat with it answers the first request; where it cannot, the runtime alone keeps one request for one preview."
+      },
+      "files": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "description": "The files the person named, in the order they named them, each to be added to the request as it is: no file is masked, copied or read by the runtime, which checked each one's size when the preview showed it and again before this send. Absent where there are none.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "name", "size"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The file's absolute path on this machine, as the person's command gave it; the file is opened there by whatever sends it, and nowhere else."
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "The file's base name, the last part of its path, as the provider names it."
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 26214400,
+              "description": "Its size in bytes when the runtime last read it, 25 MB at most."
+            }
+          }
+        }
       }
     }
   },
@@ -57,6 +87,28 @@
         "format": "date-time",
         "maxLength": 64,
         "description": "When the provider made the request."
+      },
+      "files": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "description": "What became of each file the input named, one entry a file, in the input's order: present exactly where the input named files.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "outcome"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The file's path, as the input gave it."
+            },
+            "outcome": {
+              "enum": ["attached", "not_attached", "unknown"],
+              "description": "attached: the provider added it to the request. not_attached: no call that adds it was accepted, or none was made. unknown: a call that adds it went out and no answer says whether it was added; it is not tried again."
+            }
+          }
+        }
       }
     }
   },
@@ -105,18 +157,28 @@
       "code": "feedback_outcome_unknown",
       "class": "ambiguous",
       "when": "the request may have been made: it went out and no answer came, or the provider answered that it could not confirm it"
+    },
+    {
+      "code": "feedback_files_unsupported",
+      "class": "permanent",
+      "when": "the item has files and the plugin cannot add a file to a request with the tools installed for it, and made no request; the runtime does not hand the item over, and the message says what to update"
     }
   ],
-  "timeout_ms": 60000,
+  "timeout_ms": 300000,
   "conformance": [
     "Sends exactly the kind, title and description it is given, as one request under the account the binding names: it adds nothing to them and leaves nothing out.",
     "Makes at most one request for one invocation and never sends the item again by itself: a request whose end it cannot know is answered feedback_outcome_unknown.",
-    "Gives the provider idempotency_key where the provider takes a key, so that a repeat answers the first request; a provider that takes none is still sent the item once.",
+    "Gives the provider idempotency_key where the provider takes a key and the plugin can send it, so that a repeat answers the first request; where it cannot, the item is still sent once, without it.",
+    "Makes the request first, and only then adds each file to it, in the order given, one call a file, the file read from its path as given by whatever makes that call and by nothing else: no file is masked, copied, staged or read for its contents.",
+    "Makes the request once whatever becomes of the files: a file that did not go never makes the request again, and a file is never tried twice, not after a refusal and not after an unknown end.",
+    "Answers the request once it is made, with one outcome for each file in files: attached, not_attached or unknown; a refused or failed file does not stop the files after it.",
+    "Gives the call that makes the request at most 60 seconds of the budget, so a request that hangs ends as soon whether or not files go with it, and leaves the rest to the files: a file the budget does not reach is not_attached, and one it cuts off is unknown.",
+    "Answers feedback_files_unsupported, before it makes any request, where the item has files and the plugin cannot add a file with the tools installed for it; an item without files goes as it would have.",
     "Answers the provider's identifier of the request, its status in the words of this contract, and the moment it was made.",
     "Answers feedback_refused where the provider refuses the person, and feedback_requester_unresolved where it cannot take them as the one who asks, so that the runtime hands the item to the person.",
     "Answers feedback_limit_reached where the person has sent as many as the provider takes for now, and feedback_busy where the provider throttles, each with details.retry_after_seconds, a whole number of seconds, where the provider says it.",
     "Answers feedback_unavailable only where no request went out, so that the same item may be sent again without a second request.",
-    "Never logs the title or the description, and never returns them.",
+    "Never logs the title, the description or what a file holds, and never returns them; a file's path may be logged.",
     "Pins nothing: an answer that carries identifiers beside its result is refused.",
     "Keeps its credential out of the binding, out of what it logs and out of what it returns."
   ]

@@ -44,6 +44,18 @@ internal sealed class FakeFeedbackInvoker : IFeedbackInvoker
     public static InvocationOutcome Made(string id, string status = "new", string createdAt = "2026-12-02T10:15:00Z") =>
         new InvocationOutcome.Succeeded(new JsonObject { ["id"] = id, ["status"] = status, ["created_at"] = createdAt }, null, Diagnostics);
 
+    /// <summary>A request made, and an end for each file the send named, in its order, as a provider answers it.</summary>
+    public static InvocationOutcome MadeWith(PluginInvocationRequest request, string id, params string[] outcomes)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var files = request.Input["files"]!.AsArray();
+        var ends = new JsonArray([.. files.Select((file, index) => (JsonNode)new JsonObject { ["path"] = (string)file!["path"]!, ["outcome"] = outcomes[index] })]);
+        return new InvocationOutcome.Succeeded(
+            new JsonObject { ["id"] = id, ["status"] = "new", ["created_at"] = "2026-12-02T10:15:00Z", ["files"] = ends },
+            null,
+            Diagnostics);
+    }
+
     public static InvocationOutcome Failure(string code, FailureClass failureClass, JsonObject? details = null) =>
         new InvocationOutcome.Failed(new OutcomeError(failureClass, code, "the provider said no", details, null), Diagnostics);
 }

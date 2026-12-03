@@ -125,7 +125,7 @@ public static class OperationRunner
                 CliErrors.RequestTimedOut,
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The runtime at {descriptor.BaseUrl} took '{ex.Operation}' and did not answer within {ex.Budget.TotalSeconds:0} seconds, its budget and a margin; it may still be working. Asking again starts the work over."),
+                    $"The runtime at {descriptor.BaseUrl} took '{ex.Operation}' and did not answer within {ex.Budget.TotalSeconds:0} seconds, its budget and a margin; it may still be working. {Again(ex.Operation)}"),
                 retryable: false));
             return (ExitCodes.ApiError, null);
         }
@@ -178,6 +178,15 @@ public static class OperationRunner
             string.Create(CultureInfo.InvariantCulture, $"The runtime answered {response.StatusCode} with a body that is {what}."),
             retryable: response.StatusCode >= 500);
     }
+
+    /// <summary>
+    /// What asking again does after a request the runtime took and did not answer: for most, the work starts over; a
+    /// feedback send runs to its end on the runtime's own clock, and a new preview of the item would be a second request.
+    /// </summary>
+    private static string Again(string operation) =>
+        operation == Operations.FeedbackSend
+            ? "The send runs to its end: send the same mark again to read what it made, and never preview the item again to send it."
+            : "Asking again starts the work over.";
 
     private static bool IsJson(string text)
     {

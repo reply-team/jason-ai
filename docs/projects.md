@@ -183,11 +183,12 @@ A named preference is a structured fact about the client that a person states, w
 skill can check that it is set before it writes for a person to send and a screen can show it. The catalog is a contract
 family of its own, one document per key under `docs/contracts/preferences/`, embedded into the runtime and read by a
 catalog of its own, never the operation catalog: no work item names a key, no route carries one and no plugin is
-invoked for one ([the contracts README](contracts/README.md) describes the family). It holds five keys:
+invoked for one ([the contracts README](contracts/README.md) describes the family). It holds six keys:
 
 | Key | What it says |
 |---|---|
 | `agent.interactive_host` | The agent host `jason session open` starts for the person in a terminal of their own: one of the host words. Unset means `claude_code`. |
+| `feedback.level` | How readily the person's agent offers to send their feedback on Jason to the team that makes it: `suggest`, it may offer once a matter is over, in one closing line, or `off`, it never offers. At either level a person who asks to send feedback is answered; the agent reads the key, the runtime does not. Unset means `suggest`. |
 | `send_mode.cold` | How what Jason sends to a contact who has not answered in the campaign goes: `automatic`, released without asking unless something puts it to a person first (a doubt, a text nobody passed, a reply waiting to be judged or the day's ceiling, among others), or `every_message`, each one to a person first. Unset means `every_message`. |
 | `send_mode.warm` | The same for a contact who has answered in the campaign. Unset means `every_message`. |
 | `sender.identity` | Who messages are written as: one or more senders, the first of whom writes whenever a campaign names no other — each with the name they sign with, the forms a message uses for them in a language that marks them, and what else a writer needs. |

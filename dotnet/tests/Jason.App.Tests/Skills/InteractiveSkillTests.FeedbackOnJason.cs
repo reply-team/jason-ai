@@ -36,17 +36,36 @@ public partial class InteractiveSkillTests
         Assert.Contains("**Never send it again**, not by this mark and not by a new preview of the same item.", skill, StringComparison.Ordinal);
 
         // A send the command stopped waiting for still runs, and may make the request, and so may one whose runtime the
-        // command lost after taking it: told "nothing was made", a session previews the item again at the person's next
-        // change, and its send is a second request.
-        Assert.Contains("| `request_timed_out`, or `runtime_unreachable` from a send |", skill, StringComparison.Ordinal);
+        // command lost after taking it, or one the agent's host stopped, as it stops a command that runs past its limit:
+        // told "nothing was made", a session previews the item again at the person's next change, and its send is a second
+        // request.
+        Assert.Contains("| `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped |", skill, StringComparison.Ordinal);
         Assert.Contains("Send the same mark again to read what it made, and never preview this item again to send it.", skill, StringComparison.Ordinal);
+
+        // A send with files runs for minutes, past the limit an agent's host puts on a command it does not give more.
+        Assert.Contains("give the send six minutes", skill, StringComparison.Ordinal);
 
         // A restart forgets every mark, the unsettled ones too: previewing again is right for an item that never went, and a
         // second request for one that may have.
         Assert.Contains(
-            "but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`",
+            "but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`, or whose command was stopped",
             skill,
             StringComparison.Ordinal);
+
+        // The masking reads the item's words alone. A session that says nothing of the files lets the person take the
+        // preview's "masked" for the screenshot and the log too, and send a customer's name they would never have sent.
+        Assert.Contains("**nothing in a file is masked**", skill, StringComparison.Ordinal);
+        Assert.Contains("**the files go as they are: nothing in them is masked**", skill, StringComparison.Ordinal);
+
+        // A doctor file made with the journal carries what people typed into Jason, which goes only to the support address.
+        // The runtime cannot tell the two files apart, since it never opens one, so this rule is the session's alone.
+        Assert.Contains("**A doctor file made with `--include-journal` never goes with feedback.**", skill, StringComparison.Ordinal);
+        Assert.Contains("a file where it is `true`, or one you cannot tell about, stays out", skill, StringComparison.Ordinal);
+
+        // A preview refused for one file gives no mark at all: a session that drops the file without a word, or reads the
+        // refusal as the item's, sends the person's words without what they chose to add, or nothing.
+        Assert.Contains("**A preview refused for a file**", skill, StringComparison.Ordinal);
+        Assert.Contains("tell the person which file and why, and preview again without it, or with its right path", skill, StringComparison.Ordinal);
 
         // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
         Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);

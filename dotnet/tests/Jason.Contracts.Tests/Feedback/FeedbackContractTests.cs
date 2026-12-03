@@ -15,7 +15,10 @@ namespace Jason.Contracts.Tests.Feedback;
 /// </summary>
 public sealed class FeedbackContractTests
 {
-    /// <summary>Catches the family missing from the catalog, or a code or class changed without the document saying so.</summary>
+    /// <summary>
+    /// Catches the family missing from the catalog, a code or class changed without the document saying so, or a budget
+    /// that cannot carry the files an item may hold.
+    /// </summary>
     [Fact]
     public void The_family_publishes_one_contract_feedback_send_at_version_1()
     {
@@ -24,7 +27,7 @@ public sealed class FeedbackContractTests
         Assert.Equal("feedback.send", contract.Id);
         Assert.Equal(1, contract.Version);
         Assert.Equal(FeedbackContract.CurrentVersion, contract.Version);
-        Assert.Equal(60_000, contract.TimeoutMs);
+        Assert.Equal(300_000, contract.TimeoutMs);
         Assert.Equal(
             [
                 ("feedback_invalid", FailureClass.Validation),
@@ -36,6 +39,7 @@ public sealed class FeedbackContractTests
                 ("feedback_unauthorized", FailureClass.Permanent),
                 ("feedback_unavailable", FailureClass.Transient),
                 ("feedback_outcome_unknown", FailureClass.Ambiguous),
+                ("feedback_files_unsupported", FailureClass.Permanent),
             ],
             contract.FailureCodes.Select(code => (code.Code, code.Class)));
         Assert.Same(contract, FeedbackCatalog.Find("feedback.send"));
@@ -66,6 +70,7 @@ public sealed class FeedbackContractTests
         Assert.Contains(FeedbackContract.Busy, codes);
         Assert.Contains(FeedbackContract.Failed, codes);
         Assert.Contains(FeedbackContract.OutcomeUnknown, codes);
+        Assert.Contains(FeedbackContract.FilesUnsupported, codes);
     }
 
     /// <summary>
@@ -101,6 +106,28 @@ public sealed class FeedbackContractTests
         Assert.Equal(["problem", "idea", "question"], ((JsonArray)input["kind"]!["enum"]!).Select(word => (string)word!));
         Assert.Equal(FeedbackContract.TitleMaxLength, (int)input["title"]!["maxLength"]!);
         Assert.Equal(FeedbackContract.DescriptionMaxLength, (int)input["description"]!["maxLength"]!);
+    }
+
+    /// <summary>
+    /// Catches the runtime's limits on files, its words for a file's end or the key it makes drifting from the document a
+    /// plugin reads: a file the preview admits and the plugin is told it may refuse, or a key longer than the schema takes.
+    /// </summary>
+    [Fact]
+    public void An_item_carries_at_most_ten_files_of_1_byte_to_25_mb_and_the_answer_says_one_end_a_file()
+    {
+        var contract = FeedbackCatalog.Find("feedback.send")!;
+        var input = (JsonObject)contract.InputSchema["properties"]!;
+        var files = (JsonObject)input["files"]!;
+        var file = (JsonObject)files["items"]!["properties"]!;
+        var ends = (JsonObject)contract.OutputSchema["properties"]!["files"]!["items"]!["properties"]!;
+
+        Assert.DoesNotContain("files", ((JsonArray)contract.InputSchema["required"]!).Select(name => (string)name!));
+        Assert.Equal((1, FeedbackContract.MaxFiles), ((int)files["minItems"]!, (int)files["maxItems"]!));
+        Assert.Equal((1L, FeedbackContract.MaxFileBytes), ((long)file["size"]!["minimum"]!, (long)file["size"]!["maximum"]!));
+        Assert.Equal(26_214_400, FeedbackContract.MaxFileBytes);
+        Assert.Equal(FeedbackContract.KeyMaxLength, (int)input["idempotency_key"]!["maxLength"]!);
+        Assert.Equal(FeedbackContract.FileOutcomes, ((JsonArray)ends["outcome"]!["enum"]!).Select(word => (string)word!));
+        Assert.DoesNotContain("files", ((JsonArray)contract.OutputSchema["required"]!).Select(name => (string)name!));
     }
 
     /// <summary>Catches a send that pins an identifier: a request to the team is no provider record of a campaign's.</summary>

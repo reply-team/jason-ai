@@ -35,7 +35,13 @@ namespace Jason.Runtime.Feedback;
 /// words, masked — are read with the masking as it stands now, as the preview read them before it gave the mark: a contact
 /// added since the preview, and named in it, keeps it from going. The facts the runtime added are not read: they are
 /// Jason's own — its version, the system, the plugin and the host, one of the agent hosts' fixed words — so nothing of
-/// that line is the agent's free text, and a contact or a machine may share a word of them.
+/// that line is the agent's free text, and a contact or a machine may share a word of them. Each file is read again as the
+/// file system describes it: one that is gone, is no longer a file or has another size keeps the item from going. What a
+/// file holds is never compared: the runtime never opens one.
+/// </para>
+/// <para>
+/// <b>Files.</b> The plugin makes the request, then adds each file to it, and answers one outcome a file. A request it made
+/// is answered as sent whatever became of the files, so the mark is never sent again for a file that did not go.
 /// </para>
 /// </remarks>
 public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, TimeProvider clock, ILogger<FeedbackSender> logger)
@@ -123,6 +129,11 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             throw FeedbackErrors.Unmasked(found, atPreview: false);
         }
 
+        if (FeedbackFiles.Changed(item.Files) is { } changed)
+        {
+            throw FeedbackErrors.FileChanged(changed.Name);
+        }
+
         var snapshot = services.GetRequiredService<PluginRegistry>().Snapshot;
         if (snapshot.Find(item.Account.Plugin) is not { Status: PluginStatus.Valid } plugin || !plugin.Manifest.SendsFeedback)
         {
@@ -134,8 +145,13 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             ["kind"] = item.Kind,
             ["title"] = item.Title,
             ["description"] = item.Description,
-            ["idempotency_key"] = item.Mark,
+            ["idempotency_key"] = item.Key,
         };
+        if (item.Files.Count > 0)
+        {
+            input["files"] = new JsonArray([.. item.Files.Select(file => (JsonNode)new JsonObject { ["path"] = file.Path, ["name"] = file.Name, ["size"] = file.Size })]);
+        }
+
         if (contract.CheckInput(input) is { Count: > 0 } problems)
         {
             throw new InvalidOperationException($"The item composed for '{contract.Id}' does not satisfy its schema: {problems.Count} problem(s).");
@@ -164,8 +180,9 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
         switch (invoked.Outcome)
         {
             case InvocationOutcome.Succeeded { Result: JsonObject result } when contract.CheckResult(result).Count == 0
-                && FeedbackContract.CheckExternalIds(((InvocationOutcome.Succeeded)invoked.Outcome).ExternalIds).Count == 0:
-                return await SentAsync(services, slot, actor, reason, plugin, result).ConfigureAwait(false);
+                && FeedbackContract.CheckExternalIds(((InvocationOutcome.Succeeded)invoked.Outcome).ExternalIds).Count == 0
+                && FilesOf(item, result) is { } files:
+                return await SentAsync(services, slot, actor, reason, plugin, result, files).ConfigureAwait(false);
             case InvocationOutcome.Succeeded:
                 throw Unknown("The provider answered outside what the feedback contract publishes, so a request may have been made.");
             case InvocationOutcome.Failed { Error: var error }:
@@ -203,7 +220,44 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
         };
     }
 
-    private async Task<FeedbackSendDto> SentAsync(IServiceProvider services, FeedbackSlot slot, ActorRef actor, string? reason, LoadedPlugin plugin, JsonObject result)
+    /// <summary>
+    /// What became of each file, read off a result: one entry for each file of the item, by the path it was given, in its
+    /// order, and none where it has no file; any other answer is outside the contract, so null.
+    /// </summary>
+    private static IReadOnlyList<FeedbackFileSentDto>? FilesOf(FeedbackItem item, JsonObject result)
+    {
+        if (result["files"] is not JsonArray answered)
+        {
+            return item.Files.Count == 0 ? [] : null;
+        }
+
+        if (answered.Count != item.Files.Count)
+        {
+            return null;
+        }
+
+        var files = new List<FeedbackFileSentDto>(item.Files.Count);
+        for (var index = 0; index < item.Files.Count; index++)
+        {
+            var file = item.Files[index];
+            if ((string?)answered[index]!["path"] != file.Path)
+            {
+                return null;
+            }
+
+            var outcome = (string)answered[index]!["outcome"]! switch
+            {
+                FeedbackContract.Attached => FeedbackFileOutcome.Attached,
+                FeedbackContract.NotAttached => FeedbackFileOutcome.NotAttached,
+                _ => FeedbackFileOutcome.Unknown,
+            };
+            files.Add(new FeedbackFileSentDto(file.Name, file.Size, outcome));
+        }
+
+        return files;
+    }
+
+    private async Task<FeedbackSendDto> SentAsync(IServiceProvider services, FeedbackSlot slot, ActorRef actor, string? reason, LoadedPlugin plugin, JsonObject result, IReadOnlyList<FeedbackFileSentDto> files)
     {
         var item = slot.Item;
         if (!DateTimeOffset.TryParse((string)result["created_at"]!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var createdAt))
@@ -214,7 +268,7 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
         }
 
         var made = new FeedbackRequestDto((string)result["id"]!, (string)result["status"]!, createdAt);
-        var answer = new FeedbackSendDto(item.Mark, FeedbackOutcome.Sent, made, item.Account, null);
+        var answer = new FeedbackSendDto(item.Mark, FeedbackOutcome.Sent, made, item.Account, null, files);
         lock (slot.Gate)
         {
             slot.Answer = answer;
@@ -240,6 +294,8 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
                     ["binding_identity"] = item.Account!.BindingIdentity,
                     ["title"] = Measure(item.Title),
                     ["description"] = Measure(item.Description),
+                    ["files"] = files.Count,
+                    ["files_attached"] = files.Count(file => file.Outcome == FeedbackFileOutcome.Attached),
                 },
                 reason: reason);
             await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
@@ -255,9 +311,15 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
     }
 
     private static FeedbackSendDto HandedOver(FeedbackItem item, FeedbackHandOverReason reason) =>
-        new(item.Mark, FeedbackOutcome.HandedOver, null, null, item.HandOver is { } handOver && handOver.Reason == reason
-            ? handOver
-            : FeedbackService.HandOver(reason, item.Kind, item.Title, item.Description));
+        new(
+            item.Mark,
+            FeedbackOutcome.HandedOver,
+            null,
+            null,
+            item.HandOver is { } handOver && handOver.Reason == reason
+                ? handOver
+                : FeedbackService.HandOver(reason, item.Kind, item.Title, item.Description),
+            [.. item.Files.Select(file => new FeedbackFileSentDto(file.Name, file.Size, FeedbackFileOutcome.NotAttached))]);
 
     private static DomainException Unknown(string message) =>
         new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " The item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");
