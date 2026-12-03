@@ -43,7 +43,9 @@
         }
       ],
       "hand_over": null,
-      "expires_at": "2026-12-03T10:00:00Z"
+      "expires_at": "2026-12-03T10:00:00Z",
+      "files": [],
+      "files_masked": null
     }
   },
   "preview-again": {
@@ -90,7 +92,9 @@
         }
       ],
       "hand_over": null,
-      "expires_at": "2026-12-03T10:00:00Z"
+      "expires_at": "2026-12-03T10:00:00Z",
+      "files": [],
+      "files_masked": null
     }
   },
   "preview-two-accounts": {
@@ -146,7 +150,9 @@
         }
       ],
       "hand_over": null,
-      "expires_at": "2026-12-03T10:00:00Z"
+      "expires_at": "2026-12-03T10:00:00Z",
+      "files": [],
+      "files_masked": null
     }
   },
   "preview-agency": {
@@ -202,7 +208,9 @@
         }
       ],
       "hand_over": null,
-      "expires_at": "2026-12-03T10:00:00Z"
+      "expires_at": "2026-12-03T10:00:00Z",
+      "files": [],
+      "files_masked": null
     }
   },
   "preview-no-account": {
@@ -242,7 +250,9 @@
           "The problem form is public: anyone can read what is posted there."
         ]
       },
-      "expires_at": "2026-12-03T10:00:00Z"
+      "expires_at": "2026-12-03T10:00:00Z",
+      "files": [],
+      "files_masked": null
     }
   },
   "sent": {
@@ -264,7 +274,42 @@
         },
         "binding_identity": "profile work"
       },
-      "hand_over": null
+      "hand_over": null,
+      "files": []
+    }
+  },
+  "sent-one-file-not-attached": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "outcome": "sent",
+      "request": {
+        "id": "FB-1042",
+        "status": "new",
+        "created_at": "2026-12-02T10:15:00Z"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "hand_over": null,
+      "files": [
+        {
+          "name": "campaign-page.png",
+          "size": 48213,
+          "outcome": "attached"
+        },
+        {
+          "name": "campaign.log",
+          "size": 5120,
+          "outcome": "not_attached"
+        }
+      ]
     }
   },
   "sent-agency": {
@@ -286,7 +331,8 @@
         },
         "binding_identity": "profile agency"
       },
-      "hand_over": null
+      "hand_over": null,
+      "files": []
     }
   },
   "handed-over-no-account": {
@@ -307,7 +353,8 @@
         "notes": [
           "The problem form is public: anyone can read what is posted there."
         ]
-      }
+      },
+      "files": []
     }
   },
   "handed-over-refused": {
@@ -336,7 +383,8 @@
         "notes": [
           "The problem form is public: anyone can read what is posted there."
         ]
-      }
+      },
+      "files": []
     }
   },
   "outcome-unknown": {

@@ -97,8 +97,8 @@ without `--roles-only` registered it, then delete the folder.
   `AGENTS.md` of every folder above the one it starts in and the settings at the top of a git work tree, so a real run
   needs a temporary folder (`TMPDIR`, `TMP` on Windows) outside any checkout and any folder that holds such a file: it
   refuses to start under one and names it. Each scenario runs `JASON_PROMPT_RUNS` times (5 when unset) and passes when
-  at least `JASON_PROMPT_PASS` of them do (0.8 when unset); Claude Code is started once per line the person says, 42
-  lines over the feedback scenarios, so 210 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
+  at least `JASON_PROMPT_PASS` of them do (0.8 when unset); Claude Code is started once per line the person says, 52
+  lines over the feedback scenarios, so 260 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
   what the agent answered and what the runs cost — is written to `JASON_PROMPT_RESULTS`, or to `jason-prompt-results`
   under the system's temporary folder.
 - Start a long pass (the whole suite, the install-script classes) from a terminal you keep open, or as a background task

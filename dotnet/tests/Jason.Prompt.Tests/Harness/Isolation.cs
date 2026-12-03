@@ -20,7 +20,7 @@ namespace Jason.Prompt.Tests.Harness;
 public sealed class Isolation : IDisposable
 {
     private static readonly string[] HelpVerbs =
-        ["", "feedback", "feedback preview", "feedback send", "preference", "preference set", "preference unset", "preference list"];
+        ["", "feedback", "feedback preview", "feedback send", "preference", "preference set", "preference unset", "preference list", "doctor"];
 
     private static readonly Lazy<Task<IReadOnlyDictionary<string, string>>> Helps = new(RenderHelpsAsync);
 

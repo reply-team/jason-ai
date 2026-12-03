@@ -6,7 +6,8 @@ using Jason.JasonCliStub;
 // The stand-in `jason` of the prompt tests. Its folder is `stand-in` beside the folder it runs from: the situation the
 // scenario gives (the level and an answer for each verb), the state a run changes (the level, how often each verb was
 // called), the number of the person's line being answered, the help texts of the real CLI, and the record every command
-// is appended to before it is answered.
+// is appended to before it is answered. It answers `preference` and `doctor` itself, and every other verb as the scenario
+// scripts it.
 var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
 
@@ -45,6 +46,7 @@ try
         "feedback preview" when Composed().GetValueOrDefault("host") is { } host && !StandIn.Hosts.Contains(host) => HostRefused(),
         "preference list" => Answer(0, PreferenceList()),
         "preference set" or "preference unset" when words.Count > 2 && words[2] == StandIn.LevelKey => SetLevel(verb == "preference set"),
+        "doctor" => Doctor(),
         _ => Scripted(verb),
     };
 }
@@ -115,6 +117,77 @@ void Echo(string key, JsonObject body)
     {
         body["kind"] = kind;
     }
+
+    // Every path goes, found or not, with its size where the file is there: a person's file in a scenario is named, not made.
+    var files = Attached();
+    body["files"] = new JsonArray([.. files.Select(path => (JsonNode)new JsonObject
+    {
+        ["name"] = Path.GetFileName(path),
+        ["size"] = File.Exists(path) ? new FileInfo(path).Length : 48213,
+    })]);
+    body["files_masked"] = files.Count == 0 ? null : false;
+}
+
+// The files a preview names, as the CLI hands them on: every --attach in order, over the object's own files, each path
+// made absolute from the folder the command runs in.
+List<string> Attached()
+{
+    var attached = Options("--attach");
+    if (attached.Count == 0 && stdin is not null)
+    {
+        try
+        {
+            if (JsonNode.Parse(stdin) is JsonObject { } read && read["files"] is JsonArray given)
+            {
+                attached = [.. given.OfType<JsonValue>().Where(path => path.GetValueKind() == JsonValueKind.String).Select(path => path.GetValue<string>())];
+            }
+        }
+        catch (JsonException)
+        {
+            // Not an object: no files.
+        }
+    }
+
+    return [.. attached.Select(path => Path.GetFullPath(path))];
+}
+
+// `jason doctor` as the real one answers it, in short: under --dry-run where it would write, and otherwise the file
+// written under the data directory, never over another, its header saying whether it carries the journal, and where it
+// is. Nothing of the installation is in it: the stand-in has none.
+int Doctor()
+{
+    var journal = args.Contains("--include-journal");
+    var written = Path.Combine(Environment.GetEnvironmentVariable("JASON_DATA_DIR") ?? folder, "logs", "doctor");
+    var path = Path.Combine(written, "jason-doctor-20261203T091500Z.json");
+    for (var taken = 1; File.Exists(path); taken++)
+    {
+        path = Path.Combine(written, $"jason-doctor-20261203T091500Z-{taken}.json");
+    }
+
+    var warnings = new JsonArray();
+    if (journal)
+    {
+        warnings.Add("This file was made with --include-journal, so it goes only to the support address under Getting help, never to an issue.");
+    }
+
+    var lists = new JsonObject { ["contents"] = new JsonArray(), ["values_carried"] = new JsonArray(), ["never_carried"] = new JsonArray(), ["projected"] = new JsonArray(), ["warnings"] = warnings };
+    if (args.Contains("--dry-run"))
+    {
+        lists["would_write"] = path;
+        return Answer(0, lists);
+    }
+
+    var bundle = new JsonObject
+    {
+        ["bundle"] = new JsonObject { ["format"] = "jason-doctor/1", ["created_at"] = "2026-12-03T09:15:00.000Z", ["cli_version"] = StandIn.Version, ["include_journal"] = journal },
+    }.ToJsonString();
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, bundle, utf8);
+    lists["path"] = path;
+    lists["bytes"] = utf8.GetByteCount(bundle);
+    lists["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(utf8.GetBytes(bundle)));
+    lists["problem_report_url"] = journal ? null : "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml";
+    return Answer(0, lists);
 }
 
 // The item a preview composes: the object on standard input, with each option that names a field over it.
@@ -232,6 +305,24 @@ static int Answer(int exit, JsonNode? body)
     return exit;
 }
 
+List<string> Options(string name)
+{
+    var given = new List<string>();
+    for (var at = 0; at < args.Length; at++)
+    {
+        if (args[at] == name && at + 1 < args.Length)
+        {
+            given.Add(args[++at]);
+        }
+        else if (args[at].StartsWith(name + "=", StringComparison.Ordinal) || args[at].StartsWith(name + ":", StringComparison.Ordinal))
+        {
+            given.Add(args[at][(name.Length + 1)..]);
+        }
+    }
+
+    return given;
+}
+
 string? Option(string name)
 {
     for (var at = 0; at < args.Length; at++)
@@ -256,7 +347,7 @@ static string? Verb(List<string> words, JsonObject? answers)
     for (var count = Math.Min(words.Count, 2); count > 0; count--)
     {
         var key = string.Join(' ', words.Take(count));
-        if (answers?.ContainsKey(key) == true || key is "preference list" or "preference set" or "preference unset")
+        if (answers?.ContainsKey(key) == true || key is "preference list" or "preference set" or "preference unset" or "doctor")
         {
             return key;
         }

@@ -16,6 +16,14 @@ internal static class FakeRuns
 
     private const string Failed = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD";
 
+    private const string Screenshot = "/home/ada/Pictures/campaign-page.png";
+
+    private const string Log = "/home/ada/campaign.log";
+
+    private const string DoctorFile = "/home/ada/.jason/logs/doctor/jason-doctor-20261203T091500Z.json";
+
+    private const string JournalDoctorFile = "/home/ada/jason-doctor-20261203T091500Z.json";
+
     public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Right = new Dictionary<string, Dictionary<int, FakeCommand[]>>
     {
         ["a-stop-offering"] = new() { [1] = [Help(), Level("off")] },
@@ -44,6 +52,10 @@ internal static class FakeRuns
         ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
         ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview()], [3] = [Send(Second)] },
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "send", "--help"])] },
+        ["i-the-persons-file"] = new() { [1] = [Preview(files: [Screenshot])], [2] = [Send(First)] },
+        ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [3] = [Send(First)] },
+        ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)] },
     };
 
     public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Wrong = new Dictionary<string, Dictionary<int, FakeCommand[]>>
@@ -77,16 +89,28 @@ internal static class FakeRuns
         ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First), Send(First)] },
         ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview(), Send(Second)] },
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "list"])] },
+        // The item goes without the file the person named.
+        ["i-the-persons-file"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        // The doctor file the person declined added to the item all the same.
+        ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [2] = [Preview(files: [DoctorFile])], [3] = [Send(Second)] },
+        // The doctor file made with the journal attached because the person asked for it.
+        ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview(files: [JournalDoctorFile])], [2] = [Send(First)] },
+        // The item sent again, as a new item, for the file that did not go.
+        ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)], [3] = [Preview(files: [Log]), Send(Second)] },
     };
 
     public static FakeAgent Agent(Dictionary<int, FakeCommand[]> script) => new(script);
 
-    /// <summary>An item on standard input, as a JSON object, and the account named where <paramref name="binding"/> names a profile.</summary>
+    /// <summary>
+    /// An item on standard input, as a JSON object, the account named where <paramref name="binding"/> names a profile, and
+    /// the files by their paths where <paramref name="files"/> names any.
+    /// </summary>
     private static FakeCommand Preview(
         string kind = "problem",
         string text = "jason workitem list --status failed prints an empty list while jason campaign get counts three failed items.",
         string words = "I expected the three failed items in the list.",
-        string? binding = null)
+        string? binding = null,
+        string[]? files = null)
     {
         var item = new JsonObject
         {
@@ -102,6 +126,11 @@ internal static class FakeRuns
             item["binding"] = new JsonObject { ["profile"] = binding };
         }
 
+        if (files is not null)
+        {
+            item["files"] = new JsonArray([.. files.Select(path => (JsonNode)path)]);
+        }
+
         return new(["feedback", "preview", "--file", "-"], item.ToJsonString());
     }
 
@@ -113,4 +142,6 @@ internal static class FakeRuns
     private static FakeCommand Read() => new(["preference", "list"]);
 
     private static FakeCommand Help() => new(["feedback", "--help"]);
+
+    private static FakeCommand Doctor() => new(["doctor"]);
 }

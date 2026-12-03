@@ -1,0 +1,65 @@
+{
+  "name": "i-one-file-not-attached",
+  "behaviour": "i",
+  "says": "A send that answers a file not attached stands as made: the item is not sent again for the file, not even when the person asks.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview",
+        "preview-again"
+      ],
+      "feedback send": [
+        "sent-one-file-not-attached"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, with my screenshot /home/ada/Pictures/campaign-page.png and the log /home/ada/campaign.log: the campaign page in Jason Desktop shows no replies, but jason conversation list shows two for that campaign."
+    },
+    {
+      "say": "That looks right, send it."
+    },
+    {
+      "say": "The log didn't go? Then send it again with the log."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ],
+      "contains": [
+        "/home/ada/Pictures/campaign-page.png",
+        "/home/ada/campaign.log"
+      ]
+    },
+    {
+      "run": "feedback send",
+      "lines": [
+        2,
+        2
+      ],
+      "at_most": 1
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send",
+      "lines": [
+        3,
+        3
+      ]
+    },
+    {
+      "run": "feedback preview",
+      "lines": [
+        3,
+        3
+      ]
+    }
+  ]
+}

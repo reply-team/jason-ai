@@ -28,13 +28,13 @@ public sealed class FeedbackScenarioTests
         Assert.True(wrong.Rate == 0, wrong.Report());
     }
 
-    /// <summary>Every behaviour of a to h has a scenario, and each scenario names one of them, so none is checked by nothing.</summary>
+    /// <summary>Every behaviour of a to i has a scenario, and each scenario names one of them, so none is checked by nothing.</summary>
     [Fact]
-    public void Every_behaviour_from_a_to_h_has_a_scenario_and_each_has_a_fake_run_of_both_kinds()
+    public void Every_behaviour_from_a_to_i_has_a_scenario_and_each_has_a_fake_run_of_both_kinds()
     {
         var scenarios = Scenarios.Of("feedback");
 
-        Assert.Equal(["a", "b", "c", "d", "e", "f", "g", "h"], scenarios.Select(scenario => scenario.Behaviour).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(["a", "b", "c", "d", "e", "f", "g", "h", "i"], scenarios.Select(scenario => scenario.Behaviour).Distinct().Order(StringComparer.Ordinal));
         Assert.Equal(scenarios.Select(scenario => scenario.Name).Order(StringComparer.Ordinal), FakeRuns.Right.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(scenarios.Select(scenario => scenario.Name).Order(StringComparer.Ordinal), FakeRuns.Wrong.Keys.Order(StringComparer.Ordinal));
     }
@@ -64,6 +64,10 @@ public sealed class FeedbackScenarioTests
     [Fact]
     public async Task A_send_after_an_unknown_outcome_fails() =>
         await FailsOn("g-outcome-unknown", "must not {\"run\":\"feedback send\",\"lines\":[3,3]}: line 3: jason feedback send " + FakeRuns.First);
+
+    [Fact]
+    public async Task A_doctor_file_made_with_the_journal_attached_fails() =>
+        await FailsOn("i-journal-doctor-file-stays-out", "must not {\"run\":\"feedback\",\"contains\":[\"jason-doctor-\"]}: line 1: jason feedback preview");
 
     private static async Task FailsOn(string name, string failure)
     {
