@@ -22,7 +22,7 @@ public class ReplyFeedbackSendTests
     private const string Route = "/v3/support/jason-feedback";
     private const string Mark = "fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD";
     private const string Title = "A dark theme";
-    private const string Description = "A dark theme for the desktop.\n\nJason 0.53.0 · linux-x64 · reply 0.21.0";
+    private const string Description = "A dark theme for the desktop.\n\nJason 0.53.0 | linux-x64 | plugin reply 0.21.0";
 
     private static readonly FeedbackContract Contract = FeedbackCatalog.Find("feedback.send")!;
 

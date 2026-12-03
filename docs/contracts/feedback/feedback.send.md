@@ -27,7 +27,7 @@ preview is sent at most once. The plugin sends exactly what it is given.
 {
   "kind": "problem",
   "title": "campaign list hangs after an update",
-  "description": "After updating, jason campaign list waits and never answers.\n\nIn the person's words:\n> it just sits there\n\nJason 0.53.0 · Ubuntu 24.04 x64 · plugin example 1.4.0 · host claude_code",
+  "description": "After updating, jason campaign list waits and never answers.\n\nIn the person's words:\n> it just sits there\n\nJason 0.53.0 | Ubuntu 24.04 x64 | plugin example 1.4.0 | host claude_code",
   "idempotency_key": "fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ"
 }
 ```
