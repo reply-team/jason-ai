@@ -30,6 +30,9 @@ public static class StandIn
     /// <summary>The preference the stand-in keeps itself.</summary>
     public const string LevelKey = "feedback.level";
 
+    /// <summary>The agent hosts a preview's <c>host</c> may name, as Jason's table of hosts words them; any other is refused.</summary>
+    public static readonly string[] Hosts = ["claude_code", "codex", "gemini_cli", "copilot_cli", "cursor_cli", "antigravity_cli"];
+
     /// <summary>Every preference <c>preference list</c> names, as this build's list does.</summary>
     public static readonly string[] PreferenceKeys =
         ["agent.interactive_host", LevelKey, "send_mode.cold", "send_mode.warm", "sender.identity", "tone_of_voice"];

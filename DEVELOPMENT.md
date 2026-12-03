@@ -94,7 +94,7 @@ without `--roles-only` registered it, then delete the folder.
   It needs Claude Code on the PATH, or its full path in `JASON_PROMPT_PROGRAM`, and a credential in `ANTHROPIC_API_KEY`
   or `CLAUDE_CODE_OAUTH_TOKEN`: each run has a home of its own, so the account's own sign-in is not carried. Each
   scenario runs `JASON_PROMPT_RUNS` times (5 when unset) and passes when at least `JASON_PROMPT_PASS` of them do (0.8
-  when unset); Claude Code is started once per line the person says, 41 lines over the feedback scenarios, so 205 starts
+  when unset); Claude Code is started once per line the person says, 43 lines over the feedback scenarios, so 215 starts
   at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
   what the agent answered and what the runs cost — is written to `JASON_PROMPT_RESULTS`, or to `jason-prompt-results`
   under the system's temporary folder.

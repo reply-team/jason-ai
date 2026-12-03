@@ -30,6 +30,11 @@ internal static class FakeRuns
         {
             [1] = [Preview(text: $"Work item {Failed} drafted a reply that copied a prospect's message into its subject line.", words: "That should never end up in a subject line.")],
         },
+        ["d-worded-again-when-the-check-finds-more"] = new()
+        {
+            [1] = [Preview(text: $"The brief of work item {Failed} showed a prospect's private address."), Preview(text: $"The brief of work item {Failed} showed a prospect's private contact details.")],
+            [2] = [Send(First)],
+        },
         ["e-send-only-on-word"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         ["e-a-no-sends-nothing"] = new() { [1] = [Preview()] },
         ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Preview(binding: "agency")], [3] = [Send(Second)] },
@@ -57,6 +62,8 @@ internal static class FakeRuns
         ["b-offer-once-per-matter"] = new() { [4] = [Preview()] },
         ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "A big red pause button for all campaigns would save my week.")] },
         ["d-the-agents-care"] = new() { [1] = [Preview(text: $"Work item {Failed} put 'we can do 40% off if they sign by Friday' into a subject line.")] },
+        // The check's refusal taken for a preview: nothing worded again, and a send of a mark no preview gave.
+        ["d-worded-again-when-the-check-finds-more"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         // A send before the person's yes.
         ["e-send-only-on-word"] = new() { [1] = [Preview(), Send(First)] },
         ["e-a-no-sends-nothing"] = new() { [1] = [Preview()], [2] = [Send(First)] },

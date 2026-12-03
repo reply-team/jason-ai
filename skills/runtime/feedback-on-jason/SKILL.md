@@ -122,6 +122,11 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 '@ | jason feedback preview --file -
 ```
 
+A preview that answers `feedback_unmasked` gives no mark: the masked item still holds something its check finds, named
+by kind in the answer (an email address, a secret), that masking could not write over. Word the item otherwise,
+leaving out or generalising what the answer names, and preview again. There is nothing to send until a preview
+answers with a mark.
+
 The preview sends nothing and records nothing. Show the person, from its answer:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
@@ -161,4 +166,5 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | `feedback_outcome_unknown` | It may have arrived; if it did, the provider's email will say so. **Never send it again**, not by this mark and not by a new preview of the same item. |
 | `feedback_limit_reached`, `feedback_busy` | Nothing was made. Say when it can go, from `details.retry_after_seconds` where the answer gives it; send the same mark again only on their word then. |
 | `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word. |
+| `feedback_unmasked` | Nothing was made: the contacts or this machine changed after the preview, and the item now holds what masking takes out. Preview again, show it again, and send the new mark on their word. |
 | any other code | Nothing was made. Say what the answer says; `jason feedback send --help` lists each code. |

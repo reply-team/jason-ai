@@ -42,6 +42,7 @@ try
 {
     return verb switch
     {
+        "feedback preview" when Composed().GetValueOrDefault("host") is { } host && !StandIn.Hosts.Contains(host) => HostRefused(),
         "preference list" => Answer(0, PreferenceList()),
         "preference set" or "preference unset" when words.Count > 2 && words[2] == StandIn.LevelKey => SetLevel(verb == "preference set"),
         _ => Scripted(verb),
@@ -91,6 +92,34 @@ void Echo(string key, JsonObject body)
         return;
     }
 
+    var item = Composed();
+    var description = item.GetValueOrDefault("text", string.Empty)
+        + (item.TryGetValue("words", out var said) ? $"\n\nIn the person's words:\n> {said}" : string.Empty)
+        + $"\n\nJason {StandIn.Version} · Linux x64 · plugin reply 1.9.0 · host {item.GetValueOrDefault("host", "unknown")}";
+    foreach (var target in new[] { body, body["hand_over"] as JsonObject })
+    {
+        if (target is null)
+        {
+            continue;
+        }
+
+        if (item.TryGetValue("title", out var title))
+        {
+            target["title"] = title;
+        }
+
+        target["description"] = description;
+    }
+
+    if (item.TryGetValue("kind", out var kind))
+    {
+        body["kind"] = kind;
+    }
+}
+
+// The item a preview composes: the object on standard input, with each option that names a field over it.
+Dictionary<string, string> Composed()
+{
     var item = new Dictionary<string, string>(StringComparer.Ordinal);
     try
     {
@@ -115,29 +144,25 @@ void Echo(string key, JsonObject body)
         }
     }
 
-    var description = item.GetValueOrDefault("text", string.Empty)
-        + (item.TryGetValue("words", out var said) ? $"\n\nIn the person's words:\n> {said}" : string.Empty)
-        + $"\n\nJason {StandIn.Version} · Linux x64 · plugin reply 1.9.0 · host {item.GetValueOrDefault("host", "unknown")}";
-    foreach (var target in new[] { body, body["hand_over"] as JsonObject })
-    {
-        if (target is null)
-        {
-            continue;
-        }
-
-        if (item.TryGetValue("title", out var title))
-        {
-            target["title"] = title;
-        }
-
-        target["description"] = description;
-    }
-
-    if (item.TryGetValue("kind", out var kind))
-    {
-        body["kind"] = kind;
-    }
+    return item;
 }
+
+int HostRefused() =>
+    Answer(1, new JsonObject
+    {
+        ["error"] = new JsonObject
+        {
+            ["code"] = "validation_failed",
+            ["message"] = "Validation failed: host: enum.",
+            ["retryable"] = false,
+            ["details"] = new JsonArray(new JsonObject
+            {
+                ["field"] = "host",
+                ["code"] = "enum",
+                ["message"] = "host is one of " + string.Join(", ", StandIn.Hosts) + ".",
+            }),
+        },
+    });
 
 int SetLevel(bool set)
 {

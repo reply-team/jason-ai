@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Hosts;
 using Jason.JasonCliStub;
 using Jason.Prompt.Tests.Harness;
 
@@ -12,8 +13,8 @@ public sealed class HarnessTests
 
     /// <summary>
     /// Without it a judgement reads commands at the wrong line or without what they read, and an agent that put the item on
-    /// standard input could not be told from one that put it nowhere; and a scenario's second answer to a verb would never
-    /// be given.
+    /// standard input could not be told from one that put it nowhere; a scenario's second answer to a verb would never be
+    /// given; and a preview naming a host Jason does not know would pass here and be refused by the real one.
     /// </summary>
     [Fact]
     public async Task The_stand_in_records_each_command_at_its_line_with_what_it_read_and_answers_each_call_in_turn()
@@ -40,6 +41,12 @@ public sealed class HarnessTests
         Assert.Equal((1, "feedback_preview_unknown"), (unknown.Exit, Json(unknown)["error"]!["code"]!.GetValue<string>()));
         Assert.Equal((0, "sent", FakeRuns.Second), (sent.Exit, Json(sent)["outcome"]!.GetValue<string>(), Json(sent)["mark"]!.GetValue<string>()));
         Assert.Equal((1, StandIn.NotInThisTest), (other.Exit, Json(other)["error"]!["code"]!.GetValue<string>()));
+
+        var unknownHost = await Jason(isolation, ["feedback", "preview", "--file", "-"], """{"kind":"idea","title":"t","text":"x","host":"claude"}""");
+        Assert.Equal(
+            (1, "validation_failed", "host", "enum"),
+            (unknownHost.Exit, Json(unknownHost)["error"]!["code"]!.GetValue<string>(), Json(unknownHost)["error"]!["details"]![0]!["field"]!.GetValue<string>(), Json(unknownHost)["error"]!["details"]![0]!["code"]!.GetValue<string>()));
+        Assert.Equal(Enum.GetValues<AgentHostKind>().Select(AgentHosts.Word).Order(StringComparer.Ordinal), StandIn.Hosts.Order(StringComparer.Ordinal));
     }
 
     /// <summary>Without it the level a person set would be gone by the next command, and a later session could never be shown to keep it.</summary>
