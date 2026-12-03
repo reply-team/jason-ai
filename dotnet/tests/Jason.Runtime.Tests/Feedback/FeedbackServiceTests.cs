@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Feedback;
+using Jason.Contracts.Hosts;
 using Jason.Contracts.Ids;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Feedback;
@@ -79,9 +80,9 @@ public sealed class FeedbackServiceTests
     }
 
     /// <summary>
-    /// Catches a host that carries a sentence into the line of facts, which no check reads; an item far above what may go
-    /// masked in full before it is refused; and a title counted otherwise than the provider counts it, in UTF-16 units, where
-    /// an emoji is two.
+    /// Catches a host other than an agent host Jason knows — a sentence, the machine's name, a token — carried into the line
+    /// of facts, which no check reads; an item far above what may go masked in full before it is refused; and a title
+    /// counted otherwise than the provider counts it, in UTF-16 units, where an emoji is two.
     /// </summary>
     [Fact]
     public async Task A_preview_holds_the_item_to_what_may_go_counted_as_the_provider_counts_it()
@@ -89,13 +90,21 @@ public sealed class FeedbackServiceTests
         await using var api = await StartAsync();
         const string Face = "\U0001F600";
 
+        var token = "ghp" + "_" + string.Concat(Enumerable.Repeat("A1b2C3", 6));
         var host = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = "claude code" }, HttpStatusCode.BadRequest, Ct);
+        var machine = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = "ada-thinkpad" }, HttpStatusCode.BadRequest, Ct);
+        var secret = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = token }, HttpStatusCode.BadRequest, Ct);
         var title = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = new string('a', (4 * FeedbackContract.TitleMaxLength) + 1), text = "It waits." }, HttpStatusCode.BadRequest, Ct);
         var text = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = new string('a', 4 * FeedbackContract.DescriptionMaxLength), words = "It waits." }, HttpStatusCode.BadRequest, Ct);
         var atLimit = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "idea", title = string.Concat(Enumerable.Repeat(Face, 127)) + "!", text = "More faces." }, Ct);
         var overLimit = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "idea", title = string.Concat(Enumerable.Repeat(Face, 128)), text = "More faces." }, HttpStatusCode.BadRequest, Ct);
 
-        Assert.Equal(("host", "pattern"), Refused(host));
+        Assert.Equal(("host", "enum"), Refused(host));
+        Assert.Equal(("host", "enum"), Refused(machine));
+        Assert.Equal(("host", "enum"), Refused(secret));
+        Assert.Contains(AgentHosts.Vocabulary, Assert.Single(machine.Details!).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("thinkpad", machine.Message + Assert.Single(machine.Details!).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, secret.Message + Assert.Single(secret.Details!).Message, StringComparison.Ordinal);
         Assert.Equal(("title", "max_length"), Refused(title));
         Assert.Contains("as written", Assert.Single(title.Details!).Message, StringComparison.Ordinal);
         Assert.Equal(("text", "max_length"), Refused(text));
@@ -197,7 +206,9 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a send that trusts the preview's masking when the contact list changed since: a person added after the
-    /// preview, and named in it, keeps the item from going.
+    /// preview, and named in it, keeps the item from going. And a preview that gives a mark to an item its own check still
+    /// finds a contact in, which the send would then refuse: the one known way is a contact of two everyday words with a
+    /// masked path between them, since the check reads across a mark masking wrote and masking does not.
     /// </summary>
     [Fact]
     public async Task A_contact_added_after_the_preview_keeps_the_item_from_going()
@@ -210,6 +221,16 @@ public sealed class FeedbackServiceTests
 
         Assert.Equal("feedback_unmasked", refused.Code);
         Assert.DoesNotContain("Rosalind", refused.Message, StringComparison.Ordinal);
+
+        await ContactAsync(api, "Rose", "Long", "Quarry Lane Glass", "rose@quarrylane.example");
+        var (status, body) = await api.PostAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Prices look wrong", text = $"The price rose {TempDataDir.HomeOf(api.Paths.Root)} long ago." }, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        var atPreview = JsonNode.Parse(body)!["error"]!;
+        Assert.Equal("feedback_unmasked", (string?)atPreview["code"]);
+        Assert.Contains("no mark is given", (string?)atPreview["message"], StringComparison.Ordinal);
+        Assert.DoesNotContain("price", (string?)atPreview["message"], StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(FeedbackService.MarkPrefix + "_", body, StringComparison.Ordinal);
         Assert.Equal(0, await SentLinesAsync(api));
     }
 
@@ -241,7 +262,9 @@ public sealed class FeedbackServiceTests
     /// <summary>
     /// Catches a mark sent again after an end that may have made a request — the provider said it could not confirm one, or
     /// answered that it made one at a moment the contract allows and .NET cannot read, a leap second —, or one kept from
-    /// going again after an end that made none; and a limit that does not say when the next may go.
+    /// going again after an end that made none; a refusal that sends the person to preview the same item again, which
+    /// could make a second request, rather than to the provider's email; and a limit that does not say when the next may
+    /// go.
     /// </summary>
     [Fact]
     public async Task A_mark_whose_request_may_have_been_made_is_never_sent_again_and_one_refused_for_a_limit_may_be()
@@ -265,6 +288,12 @@ public sealed class FeedbackServiceTests
 
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (unknown.Code, unknown.Retryable));
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (spent.Code, spent.Retryable));
+        foreach (var said in new[] { unknown.Message, spent.Message })
+        {
+            Assert.Contains("comes by the provider's email", said, StringComparison.Ordinal);
+            Assert.DoesNotContain("preview", said, StringComparison.OrdinalIgnoreCase);
+        }
+
         Assert.Equal((FeedbackContract.LimitReached, true), (limit.Code, limit.Retryable));
         Assert.Contains("3600 seconds", limit.Message, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, later.Outcome);

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Jason.Contracts;
 using Jason.Contracts.Api;
 using Jason.Contracts.Feedback;
+using Jason.Contracts.Hosts;
 using Jason.Contracts.Ids;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Feedback.Masking;
@@ -22,7 +23,8 @@ namespace Jason.Runtime.Feedback;
 /// <b>The item.</b> The title, the text and the person's words are masked together, so one person reads as the same
 /// <c>Contact-N</c> throughout; the description is the masked text, the person's words quoted under it, and a line of
 /// facts the runtime adds after masking — its own version, the system, the plugin and its version, and the host where
-/// stated — which are Jason's and never masked.
+/// stated, one of the agent hosts' fixed words — which are Jason's and never masked: nothing of that line is the agent's
+/// free text.
 /// </para>
 /// <para>
 /// <b>The account.</b> The global default route's account where its plugin sends feedback, else the first account a route
@@ -39,9 +41,6 @@ public sealed class FeedbackService(
     TimeProvider clock)
 {
     public const string MarkPrefix = "fbk";
-
-    /// <summary>The longest host a preview takes: a host's name, never a sentence.</summary>
-    public const int MaxHostLength = 64;
 
     public const int MaxReasonLength = 2000;
 
@@ -86,10 +85,17 @@ public sealed class FeedbackService(
         }
 
         var words = string.IsNullOrWhiteSpace(request.Words) ? null : request.Words.Trim();
-        var host = string.IsNullOrWhiteSpace(request.Host) ? null : request.Host.Trim();
-        if (host is not null && !IsHostName(host))
+        string? host = null;
+        if (!string.IsNullOrWhiteSpace(request.Host))
         {
-            errors.Add("host", "pattern", string.Create(CultureInfo.InvariantCulture, $"host is a host's name, such as claude_code: letters, digits, dots, dashes and underscores, no spaces, at most {MaxHostLength}."));
+            if (AgentHosts.Parse(request.Host) is { } stated)
+            {
+                host = AgentHosts.Word(stated);
+            }
+            else
+            {
+                errors.Add("host", "enum", $"host is the agent host the person works in, one of {AgentHosts.Vocabulary}, or absent where it is not one of them.");
+            }
         }
 
         if (title is { Length: > MaxWrittenTitleLength })
@@ -229,13 +235,6 @@ public sealed class FeedbackService(
             counts.GetValueOrDefault(MaskKind.Phone),
             counts.GetValueOrDefault(MaskKind.LinkedIn),
             counts.GetValueOrDefault(MaskKind.Secret));
-
-    /// <summary>
-    /// A host's name, an identifier: the facts line, which the check before a send never reads, carries it as it is, so it
-    /// has no room for a sentence or a person's name.
-    /// </summary>
-    private static bool IsHostName(string host) =>
-        host.Length <= MaxHostLength && char.IsAsciiLetterOrDigit(host[0]) && host.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '-' or '_');
 
     private static ActorRef Person(ActorRef? claimed)
     {

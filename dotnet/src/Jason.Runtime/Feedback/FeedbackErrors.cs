@@ -42,7 +42,7 @@ internal static class FeedbackErrors
                 : " — since the contact list or this machine changed after it was previewed. Preview it again and send the new mark."));
 
     public static ConflictException SentBefore() =>
-        new(FeedbackContract.OutcomeUnknown, "An earlier send of this mark may have made a request, so it is not sent again: the answer comes by the provider's email, or a new preview sends it once more.");
+        new(FeedbackContract.OutcomeUnknown, "An earlier send of this mark may have made a request, so the item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");
 
     /// <summary>What the provider said, as the API answers it: a code of the contract's, and whether trying later can change it.</summary>
     public static DomainException Provider(string code, string message, int? retryAfterSeconds)

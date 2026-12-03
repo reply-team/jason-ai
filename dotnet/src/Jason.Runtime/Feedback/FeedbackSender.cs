@@ -33,8 +33,9 @@ namespace Jason.Runtime.Feedback;
 /// <para>
 /// <b>Checked again.</b> Before the plugin is invoked, the parts the masking read — the title, the text and the person's
 /// words, masked — are read with the masking as it stands now, as the preview read them before it gave the mark: a contact
-/// added since the preview, and named in it, keeps it from going. The facts the runtime added are never read: they are
-/// Jason's, and a contact or a machine may share a word of them.
+/// added since the preview, and named in it, keeps it from going. The facts the runtime added are not read: they are
+/// Jason's own — its version, the system, the plugin and the host, one of the agent hosts' fixed words — so nothing of
+/// that line is the agent's free text, and a contact or a machine may share a word of them.
 /// </para>
 /// </remarks>
 public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, TimeProvider clock, ILogger<FeedbackSender> logger)
@@ -259,7 +260,7 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             : FeedbackService.HandOver(reason, item.Kind, item.Title, item.Description));
 
     private static DomainException Unknown(string message) =>
-        new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " It is not sent again: the answer comes by the provider's email.");
+        new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " The item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");
 
     private static int? RetryAfter(JsonNode? details) =>
         details is JsonObject members && members[FeedbackContract.RetryAfterSeconds] is JsonValue value && value.TryGetValue<int>(out var seconds) && seconds >= 0
