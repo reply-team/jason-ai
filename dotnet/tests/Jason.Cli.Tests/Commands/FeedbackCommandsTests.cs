@@ -14,7 +14,7 @@ namespace Jason.Cli.Tests.Commands;
 public class FeedbackCommandsTests
 {
     private const string Previewed = """
-        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","kind":"problem","title":"Contact-1's enrolment failed","description":"Enrolling Contact-1 failed.\n\nIn the person's words:\n> it broke\n\nJason 0.53.0 | linux-x64 | plugin reply 1.4.0","masked":{"machine":1,"contacts":2,"companies":1,"emails":0,"phones":0,"linkedin_addresses":2,"secrets":1},"facts":{"jason_version":"0.53.0","platform":"linux-x64","plugin":"reply","plugin_version":"1.4.0","host":null},"account":{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},"accounts":[],"hand_over":null,"expires_at":"2026-12-03T12:00:00Z","files":[{"name":"campaign.log","size":2048}],"files_masked":false}
+        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","kind":"problem","title":"Contact-1's enrolment failed","description":"Enrolling Contact-1 failed.\n\nIn the person's words:\n> it broke\n\nJason 0.53.0 | linux-x64 | plugin reply 1.4.0","masked":{"machine":1,"contacts":2,"companies":1,"emails":0,"phones":0,"linkedin_addresses":2,"secrets":1},"facts":{"jason_version":"0.53.0","platform":"linux-x64","plugin":"reply","plugin_version":"1.4.0","host":null},"account":{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},"accounts":[{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"work"},"binding_identity":"sha256:00"},{"plugin":"reply","plugin_name":"Reply","plugin_version":"1.4.0","binding":{"profile":"personal"},"binding_identity":"sha256:01"}],"hand_over":null,"expires_at":"2026-12-03T12:00:00Z","files":[{"name":"campaign.log","size":2048}],"files_masked":false}
         """;
 
     private const string HandedOver = """
@@ -90,7 +90,8 @@ public class FeedbackCommandsTests
     /// <summary>
     /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read under
     /// another name than the runtime publishes, a file unnamed or unsaid that it goes unmasked — or one that does not say how
-    /// to send it; a hand-over that does not say where to post, that the place is public, or which files to add there; and a
+    /// to send it, which other accounts it could go under, or how to name one, or that lists the chosen one among them; a
+    /// hand-over that does not say where to post, that the place is public, or which files to add there; and a
     /// send that does not say which files went and which did not, or that the item is not sent again for one that did not.
     /// </summary>
     [Fact]
@@ -109,11 +110,14 @@ public class FeedbackCommandsTests
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
             "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret", "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",
-            "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+            "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
+            "To send it under another, preview it again naming that account: --plugin reply --binding '{\"profile\":\"personal\"}'",
         })
         {
             Assert.Contains(shown, preview.Text, StringComparison.Ordinal);
         }
+
+        Assert.Equal(1, preview.Text.Split("{\"profile\":\"work\"}").Length - 1);
 
         foreach (var shown in new[]
         {
