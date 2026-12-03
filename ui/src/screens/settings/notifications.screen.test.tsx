@@ -509,7 +509,10 @@ describe('Notifications in Settings inside the desktop', () => {
         await screen.findByRole('heading', { name: 'Settings', level: 1 });
         const list = within(screen.getByRole('navigation', { name: 'Settings' }));
         const names = list.getAllByRole('button').map((each) => words(each));
-        expect(names.indexOf('Notifications')).toBe(names.indexOf('Models') - 1);
+        expect(names.slice(names.indexOf('Notifications'), names.indexOf('Models'))).toEqual([
+            'Notifications',
+            'Feedback',
+        ]);
         fireEvent.click(list.getByRole('button', { name: 'Notifications' }));
         await waitFor(() => expect(words(notifications())).toContain('Delivered just now.'));
         expect(words(notifications())).toContain(

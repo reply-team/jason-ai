@@ -9,6 +9,7 @@ import { setTheme, themeChoice, type ThemeChoice } from '../../platform/theme';
 import * as shell from '../../shell/shell';
 import { SendModesSettings } from '../send-modes/settings-section';
 import { chosenSection, type SettingsSection } from './chosen';
+import { FeedbackSection } from './feedback';
 import { NotificationsSection } from './notifications';
 import { UpdateSection } from './update-section';
 import { followUpdates, updateMark, updateShown } from './update-state';
@@ -26,6 +27,7 @@ const names: Record<SettingsSection, () => string> = {
     modes: () => t('modes.settings.heading'),
     models: () => t('settings.models'),
     notifications: () => t('settings.notifications'),
+    feedback: () => t('feedback.heading'),
     runtime: () => 'Runtime',
     update: () => t('settings.update'),
 };
@@ -37,6 +39,7 @@ const marks: Record<SettingsSection, string[]> = {
     modes: ['M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z'],
     models: ['M9 2v6M15 2v6M6 8h12v4a6 6 0 01-12 0zM12 18v4'],
     notifications: ['M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7', 'M10 20a2 2 0 004 0'],
+    feedback: ['M22 2L11 13', 'M22 2l-7 20-4-9-9-4z'],
     runtime: ['M3 12h4l3-8 4 16 3-8h4'],
     update: ['M12 4v11', 'M7 10l5 5 5-5', 'M5 20h14'],
 };
@@ -114,7 +117,7 @@ export function SettingsScreen() {
     // the console in Live lists its sections at the left and shows the chosen one alone; the sheet hides the rest, so the
     // page keeps every section in its markup.
     const listed: SettingsSection[] = ['appearance', 'voice', 'modes'];
-    listed.push('notifications');
+    listed.push('notifications', 'feedback');
     if (Added) listed.push('models');
     if (Added && shell.info.value !== null) listed.push('runtime');
     // Update, where the desktop's own window shows its update item; marked while it knows of a version not installed.
@@ -206,6 +209,7 @@ export function SettingsScreen() {
             <VoiceSection />
             <SendModesSettings />
             <NotificationsSection />
+            <FeedbackSection />
             {Added && <Added />}
             <UpdateSection />
         </div>
