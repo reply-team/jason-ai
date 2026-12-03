@@ -269,11 +269,6 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
 
         var made = new FeedbackRequestDto((string)result["id"]!, (string)result["status"]!, createdAt);
         var answer = new FeedbackSendDto(item.Mark, FeedbackOutcome.Sent, made, item.Account, null, files);
-        lock (slot.Gate)
-        {
-            slot.Answer = answer;
-        }
-
         try
         {
             var db = services.GetRequiredService<JasonDbContext>();
@@ -305,6 +300,15 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             // The request is made and its answer kept: a line the runtime could not write must not turn the person's
             // send into an error they would answer by sending again.
             LineNotWritten(logger, item.Mark, exception);
+        }
+        finally
+        {
+            // Kept only once the line is written or given up: a later send of the mark waits for this one until then, so
+            // it is never answered as sent before the line exists.
+            lock (slot.Gate)
+            {
+                slot.Answer = answer;
+            }
         }
 
         return answer;

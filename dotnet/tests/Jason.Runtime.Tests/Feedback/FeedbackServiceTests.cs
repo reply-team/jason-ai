@@ -457,7 +457,8 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a send that dies with the request that started it: the caller gives up while the provider is still making
-    /// the request, the send runs to its end, and the next send of the mark is answered from it with no second request.
+    /// the request, the send runs to its end, and the next send of the mark is answered from it with no second request. And
+    /// catches that next send answered from it before the first send's journal line is written.
     /// </summary>
     [Fact]
     public async Task A_send_runs_to_its_end_when_the_caller_gives_up()
