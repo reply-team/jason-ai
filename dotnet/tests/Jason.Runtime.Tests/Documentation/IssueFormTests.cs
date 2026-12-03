@@ -1,4 +1,4 @@
-using Jason.Cli.Doctor;
+using Jason.Contracts;
 using YamlDotNet.RepresentationModel;
 using static Jason.Runtime.Tests.Documentation.Workflows;
 
@@ -25,31 +25,31 @@ public sealed class IssueFormTests
     [Fact]
     public void The_problem_form_asks_in_order_for_what_was_run_what_it_answered_the_version_the_platform_and_what_was_expected()
     {
-        var form = Parse(Form(ProblemReport.Template));
+        var form = Parse(Form(PublicRepository.ProblemForm));
 
         Assert.False(string.IsNullOrWhiteSpace(Scalar(form, "name")));
         Assert.False(string.IsNullOrWhiteSpace(Scalar(form, "description")));
         Assert.Equal("[Problem]: ", Scalar(form, "title"));
 
         var ids = Body(form).Select(field => Scalar(field, "id")).OfType<string>().ToList();
-        Assert.Equal(["ran", "answered", ProblemReport.VersionField, ProblemReport.PlatformField, "expected", "without_journal", "doctor_file"], ids);
+        Assert.Equal(["ran", "answered", PublicRepository.ProblemFormVersionField, PublicRepository.ProblemFormPlatformField, "expected", "without_journal", "doctor_file"], ids);
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
 
         // The two the command fills in are single-line inputs, which is what a query parameter fills.
-        foreach (var id in (string[])[ProblemReport.VersionField, ProblemReport.PlatformField])
+        foreach (var id in (string[])[PublicRepository.ProblemFormVersionField, PublicRepository.ProblemFormPlatformField])
         {
             var field = Body(form).Single(item => Scalar(item, "id") == id);
             Assert.Equal("input", Scalar(field, "type"));
             Assert.True(Required(field), $"'{id}' is required.");
         }
 
-        Assert.Contains("jason --version", Scalar(Attributes(Body(form).Single(item => Scalar(item, "id") == ProblemReport.VersionField)), "description"), StringComparison.Ordinal);
+        Assert.Contains("jason --version", Scalar(Attributes(Body(form).Single(item => Scalar(item, "id") == PublicRepository.ProblemFormVersionField)), "description"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void One_required_checkbox_says_the_file_was_made_without_the_journal_and_stands_above_the_attachment()
     {
-        var body = Body(Parse(Form(ProblemReport.Template)));
+        var body = Body(Parse(Form(PublicRepository.ProblemForm)));
         var boxes = body.Where(field => Scalar(field, "type") == "checkboxes").ToList();
         var box = Assert.Single(boxes);
         var options = Assert.IsType<YamlSequenceNode>(Node(Attributes(box), "options")).Children.Cast<YamlMappingNode>().ToList();
@@ -78,8 +78,8 @@ public sealed class IssueFormTests
     {
         var text = string.Join(' ', File.ReadAllText(Path.Combine(RepositoryTree.Root(), page)).Split((char[])[' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Contains($"({Jason.Cli.PublicRepository.Url}/issues/new?template={ProblemReport.Template})", text, StringComparison.Ordinal);
-        Assert.DoesNotContain($"({Jason.Cli.PublicRepository.Url}/issues)", text, StringComparison.Ordinal);
+        Assert.Contains($"({PublicRepository.Url}/issues/new?template={PublicRepository.ProblemForm})", text, StringComparison.Ordinal);
+        Assert.DoesNotContain($"({PublicRepository.Url}/issues)", text, StringComparison.Ordinal);
         Assert.Matches("--include-journal.{0,120}?never (goes )?(to )?an issue", text);
     }
 
@@ -90,6 +90,6 @@ public sealed class IssueFormTests
 
         Assert.Equal("false", Scalar(config, "blank_issues_enabled"));
         var links = Assert.IsType<YamlSequenceNode>(Node(config, "contact_links")).Children.Cast<YamlMappingNode>().Select(link => Scalar(link, "url")).ToList();
-        Assert.Equal([$"{Jason.Cli.PublicRepository.Url}/discussions", $"{Jason.Cli.PublicRepository.Url}/blob/main/SECURITY.md"], links);
+        Assert.Equal([PublicRepository.Discussions, $"{PublicRepository.Url}/blob/main/SECURITY.md"], links);
     }
 }

@@ -69,7 +69,7 @@ public static class OperationFamilies
     /// the envelope handed to it, and a person reads the final one through the run token, so no plugin reads another
     /// chain's envelopes. A review asked of a campaign's manager is a person's word, as a lift of the day's limits is. A
     /// review of a send is the look of a role's run or of a person before the send goes, never a
-    /// plugin's.
+    /// plugin's. Feedback on Jason is the person's, to the team that makes it, and no plugin composes or sends it.
     /// </summary>
     public static IReadOnlySet<string> Never { get; } = new[]
     {
@@ -96,6 +96,7 @@ public static class OperationFamilies
         Operations.RouteSet, Operations.RouteUnset,
         Operations.EventsBackfill, Operations.EventsSignal,
         Operations.SubscriptionRuns, Operations.SubscriptionRewind,
+        Operations.FeedbackPreview, Operations.FeedbackSend,
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>Every operation the Runtime API publishes: the constants of <see cref="Operations"/>.</summary>

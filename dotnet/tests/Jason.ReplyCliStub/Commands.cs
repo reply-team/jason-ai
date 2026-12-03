@@ -2,13 +2,17 @@
 
 /// <summary>
 /// The grammar reply-cli documents, as of the release <see cref="Jason.ReplyCliStub.ReplyCliRelease"/> names, for the
-/// forty-two work commands the official package runs, and for <c>auth whoami</c>, the one command it runs that is not
-/// a work command: how many ids each takes, which options take a value, and which are switches. An option outside a
-/// command's own list is commander's usage error, exit 2. <c>contact update</c> takes its id as an optional argument, or
-/// the contact by the contact options instead.
+/// forty-two work commands the official package runs, for <c>auth whoami</c>, the one command it runs that is not
+/// a work command, and for <c>api</c>, the raw call, which it runs for <see cref="FeedbackRoute"/> alone: how many ids
+/// each takes, which options take a value, and which are switches. An option outside a command's own list is commander's
+/// usage error, exit 2. <c>contact update</c> takes its id as an optional argument, or the contact by the contact options
+/// instead.
 /// </summary>
 internal static class Commands
 {
+    /// <summary>The one route of Reply's the official package names: where Reply makes a request of a person's feedback.</summary>
+    public const string FeedbackRoute = "/v3/support/jason-feedback";
+
     private static readonly string[] ContactOptions =
         ["--contact-id", "--email", "--first-name", "--last-name", "--company", "--title", "--contact"];
 
@@ -67,14 +71,28 @@ internal static class Commands
             ["live-data delete"] = (1, [], []),
             ["live-data filter-values"] = (1, ["--search", "--limit", "--offset"], []),
             ["auth whoami"] = (0, [], []),
+            ["api"] = (1, ["--method", "--body"], []),
         };
 
     /// <summary>The options that name stdin as their value, which are the only things a command ever reads from there.</summary>
-    private static readonly string[] StdinOptions = ["--contact", "--message", "--name", "--fields", "--filters"];
+    private static readonly string[] StdinOptions = ["--contact", "--message", "--name", "--fields", "--filters", "--body"];
 
     public static bool IsKnown(string command) => Grammar.ContainsKey(command);
 
-    /// <summary>Whether the command line names stdin as the contact, the message, the name, the fields or the filters, the five things ever read from there.</summary>
+    /// <summary>
+    /// Whether a raw call is the one this stand-in answers: <see cref="FeedbackRoute"/>, as a <c>POST</c>, which reply-cli
+    /// also makes of a call with a body and no method. Anything else of the raw call is refused before it is recorded.
+    /// </summary>
+    public static bool IsFeedbackCall(IReadOnlyList<string> rest)
+    {
+        var line = Parse("api", rest);
+        var method = line.Option("--method");
+        return line.UsageError is null
+            && line.Operands[0] == FeedbackRoute
+            && (method is null ? line.Option("--body") is not null : string.Equals(method.Trim(), "POST", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Whether the command line names stdin as the contact, the message, the name, the fields, the filters or a raw call's body, the six things ever read from there.</summary>
     public static bool ReadsStdin(IReadOnlyList<string> rest)
     {
         for (var at = 0; at < rest.Count - 1; at++)

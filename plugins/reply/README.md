@@ -44,13 +44,17 @@ A campaign is a **sequence** at Reply and a person is a **contact**. Each operat
 for it — `reply contact find`, `reply sequence add-contact`, `reply inbox list` and the rest, listed under
 [Which command it was](#which-command-it-was) — and translates: the operation's input into the command's arguments,
 the command's result into the operation's answer, and the CLI's error code into the operation's failure. Which of
-Reply's endpoints to call, in what order, and how to tell its answers apart is the CLI's to know, and the package
-never makes the CLI's raw call, `reply api`: every request it makes has a command made for it.
+Reply's endpoints to call, in what order, and how to tell its answers apart is the CLI's to know, and every operation's
+request has a command made for it. The package makes the CLI's raw call, `reply api`, for one request alone, a person's
+feedback on Jason, which no command sends (below).
 
 Beside the operations, the package answers for the account's events. Its manifest declares the events contract,
 `contracts.events: [1]`, so the runtime's own reader asks it what moved in each account a route binds —
 [`events.read`](../../docs/contracts/events/events.read.md), which no work item names — and it answers from Reply's
-change feed: see [The account's events](#the-accounts-events).
+change feed: see [The account's events](#the-accounts-events). It also declares the feedback contract,
+`contracts.feedback: [1]`, so the runtime sends a person's feedback on Jason through it,
+[`feedback.send`](../../docs/contracts/feedback/feedback.send.md), which no work item names either: see
+[A person's feedback on Jason](#a-persons-feedback-on-jason).
 
 This package reads the reserved `provider` object a work item may carry beside an operation's arguments on
 `message.send` alone, where it names the sending schedule a message is timed by ([`message.send`](#messagesend)). Every
@@ -60,8 +64,8 @@ other operation ignores it: it reads none of it, passes none of it to the CLI, a
 shell, and what it leaves behind stays in the CLI's own profile store: this package declares no
 environment variable, is granted no key, passes none on a command line and reads none. Nothing about a
 person reaches an argument either — a person's details travel on stdin, and so do the name a sequence is given,
-the text of a reply, the note of an invitation, the subject and text of a message, the name a search's list is given
-and the definition of an audience —
+the text of a reply, the note of an invitation, the subject and text of a message, the name a search's list is given,
+the definition of an audience and an item of feedback —
 so what Jason keeps of a call, one line in the invocation's `stderr.log` under `~/.jason/work/plugins/` and nothing
 under `~/.jason/logs/`, is the command line, the exit code and how long it took. The command line carries Reply's
 identifiers and flags, on a send the work item's own identifier as the key, the moment the send is to go at and, on an
@@ -120,7 +124,9 @@ trace, the key and the moment included.
   channel the package lists. Among those arguments is `follows` on an email, the earlier email a message follows,
   which a runtime admits only where its `message.send` document names it: an older one refuses it at the reload,
   `argument_invalid`, and with it the whole reload, as it refuses any package problem. Update Jason before the package;
-  `jason update apply` brings the two together. The package keys a LinkedIn profile with the plugin SDK's `host.channelKey`, and the
+  `jason update apply` brings the two together. The manifest also declares the feedback contract
+  (`contracts.feedback`), which a runtime older than 0.53.0 does not read: it refuses the package at the reload,
+  `unknown_field`, in the same way. The package keys a LinkedIn profile with the plugin SDK's `host.channelKey`, and the
   runtime hands `message.send`, `social_invitation.send` and `contact.update` the person's own fields — their names,
   company, title and time zone — to create a person Reply holds nobody for. Given an input without those fields at
   all, which only a runtime older than 0.14.0 composes, the three refuse the work before anything is called, naming
@@ -456,6 +462,45 @@ source stops being healthy and the inbound sync reads the campaigns it covers ag
 | The cursor is none of the three forms this package writes, a spent span's among them. Nothing is asked. | `events_cursor_unknown` | permanent | Nothing. The runtime reads again by date at once. |
 | Reply could not be reached (`reply.unavailable`), asked to wait (`rate_limited`), or refused the read in a word this version does not know, a refusal without a code of Reply's own among them; or the read timed out, exited without an error the CLI explained, printed something that is not a page of the feed, held more items than it asked for, said more follows with no cursor to go on from, or held an item without a thread or a moment. | `events_unreachable` | transient | Nothing. A read changes nothing at Reply, and the runtime reads again later, at a cadence that doubles while the failure lasts. |
 
+## A person's feedback on Jason
+
+The runtime sends a person's feedback on Jason through this package: one item the person read, masked, and agreed to
+send to the team that makes Jason, which Reply makes a request of under the account's own user and answers by email
+([`feedback.send`](../../docs/contracts/feedback/feedback.send.md)). The account is the one the binding the runtime hands
+over names, as for any call.
+
+No work command of reply-cli sends it, so it goes by the CLI's raw call, `reply api /v3/support/jason-feedback --method
+POST --body -`: the one raw call this package makes and the one route of Reply's it names, both in one place,
+[`modules/cli.js`](modules/cli.js). The item goes exactly as the runtime composed it, its kind, its title and its
+description, on stdin, with nothing added and nothing left out; the command line carries the route and nothing of the
+item, and none of it is logged or returned. The answer is the request Reply made: its identifier, which Reply's email
+names too; where it stands, in the contract's words, `new`, `in_progress`, `needs_response`, `done`, or `unknown` for a
+word of Reply's this version does not know; and when it was made.
+
+One invocation makes at most one request. Reply takes a key under which a repeat answers the first request, and the
+package is handed one, the preview's mark, but reply-cli has no option that sends a header, so the key does not go yet:
+the runtime alone keeps one request for one mark, and a request whose end is unknown is not made again.
+
+`reply api` prints Reply's status and body for every answer, and exits 1 at 400 or above, so an answer is read by
+Reply's own code first, then by its status. Where the item is handed over, the runtime gives it back to the person with
+the public place they post it in themselves.
+
+| When | Code | Class | What to do about it |
+|---|---|---|---|
+| Reply answered 400: a field of the item broke one of its rules. | `feedback_invalid` | validation | The message names the fields, never what they hold. Correct the item, preview it again and send the new mark. |
+| Reply answered 403 with `SUBSCRIPTION_INACTIVE` or `ACCOUNT_INACTIVE`: the account may not use Reply's API for now. | `feedback_refused` | permanent | Nothing here: the item is handed over. |
+| Reply answered 409 with `jasonFeedback.accountUnresolved`: it could not take the account's user as the one who asks. | `feedback_requester_unresolved` | permanent | Nothing here: the item is handed over. |
+| Reply answered 409 with `idempotency.idempotencyKeyInUse`: a call under the item's key is still being made. Only once the key goes. | `feedback_busy` | transient | Send the same item again shortly; Reply answers it with the first call's request. |
+| Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for another item. Only once the key goes. | `feedback_failed` | permanent | Nothing here: the item is handed over. A defect of the package, to report. |
+| Reply answered 429 with `jasonFeedback.dailyLimitReached`: the user has sent as many items as Reply takes in a day. | `feedback_limit_reached` | permanent | Send it once Reply's wait is over; the runtime says when. |
+| Reply answered 429 with `jasonFeedback.throttled`, or 429 with no code; or the CLI answered `rate_limited`. | `feedback_busy` | transient | Send the same item again later; the runtime says when, where Reply did. |
+| Reply answered 500 with `jasonFeedback.unknown`: it took the item and could not make the request. | `feedback_failed` | permanent | Send it again later, or let it be handed over. |
+| Reply answered 404 with no code: the Reply the account signs in to takes no feedback at that route. | `feedback_failed` | permanent | Nothing here: the item is handed over. |
+| Reply answered at 300 to 499 in a word no row names, or the CLI refused the call before making it (`usage.*`). | `feedback_failed` | permanent | Nothing here: the item is handed over. The message says Reply's status and code; an ending that recurs belongs in this table. |
+| Reply answered 401, or 403 with `TEAM_REQUIRED` or `TEAM_NOT_ACCESSIBLE`; or the CLI refused for want of a working credential (`auth.*`), or answered `access.denied`. | `feedback_unauthorized` | permanent | Sign that profile in again, or name the team in the route's binding (`team_id`), and send it again. |
+| The CLI could not be started, or could not reach Reply and sent nothing (`network`, `reply.unavailable`). | `feedback_unavailable` | transient | Send the same item again later. |
+| The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown` (only once the key goes), or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Nothing: if the request was made, Reply's email says so. The item is not sent again. |
+
 ## What can go wrong
 
 Every failure carries a code the operation's own contract publishes and a class the runtime acts on:
@@ -520,6 +565,7 @@ route's binding names them.
 | `live-data delete <search>` | write | Deletes the search, whatever its status, which stops it: what `audience.search_cancel` does to a search running or paused. Run again after a lost answer, it answers that Reply holds the search no longer. |
 | `contact-list delete <list>` | write | Deletes a search's list once the search has ended and a read past its last person finds nobody, or once it is cancelled; the contacts on it stay in the account. How it ends changes nothing the operation answers. |
 | `live-data filter-values <kind> [--search] --limit` | read | The values Reply suggests for one of its five typeaheads, containing the text given: what `audience.filter_values` answers from. The text is on the command line, the only place reply-cli takes it. |
+| `api /v3/support/jason-feedback --method POST --body -` | write | The CLI's raw call, for one request alone: a person's feedback on Jason, the item on stdin, which Reply makes a request of under the account's own user. What `feedback.send` answers from. No work command sends it, and a lost answer may have made the request, so it is never made again. |
 
 ### Endings every operation can meet
 

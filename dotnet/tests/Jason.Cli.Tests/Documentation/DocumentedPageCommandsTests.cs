@@ -76,6 +76,7 @@ public class DocumentedPageCommandsTests
         Path.Combine("docs", "notifications.md"),
         Path.Combine("docs", "projects.md"),
         Path.Combine("docs", "contracts", "preferences", "agent.interactive_host.md"),
+        Path.Combine("docs", "contracts", "preferences", "feedback.level.md"),
         Path.Combine("docs", "contracts", "preferences", "sender.identity.md"),
         Path.Combine("docs", "contracts", "preferences", "tone_of_voice.md"),
         Path.Combine("docs", "contracts", "context", "goals.md"),

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Jason.Contracts;
 
 namespace Jason.Cli.Doctor;
@@ -11,17 +10,10 @@ namespace Jason.Cli.Doctor;
 /// </summary>
 public static class ProblemReport
 {
-    /// <summary>The form's file under <c>.github/ISSUE_TEMPLATE/</c>, which the address names.</summary>
-    public const string Template = "problem.yml";
-
-    /// <summary>The form's field for the version, filled in from this build.</summary>
-    public const string VersionField = "version";
-
-    /// <summary>The form's field for the platform, filled in from this machine.</summary>
-    public const string PlatformField = "platform";
-
     /// <summary>The form's address as the help states it, the two filled-in fields by name.</summary>
-    public const string UrlShape = PublicRepository.Url + "/issues/new?template=" + Template + "&" + VersionField + "=<version>&" + PlatformField + "=<platform>";
+    public const string UrlShape =
+        PublicRepository.Url + "/issues/new?template=" + PublicRepository.ProblemForm + "&" + PublicRepository.ProblemFormVersionField + "=<version>&"
+        + PublicRepository.ProblemFormPlatformField + "=<platform>";
 
     /// <summary>What a default file is and where a file with the journal's entries goes instead, in one sentence each.</summary>
     public const string MadeToBeShared =
@@ -32,14 +24,8 @@ public static class ProblemReport
     public const string JournalToSupport =
         "This file was made with --include-journal, so it goes only to the support address under Getting help, " + PublicRepository.GettingHelp + ", never to an issue.";
 
-    /// <summary>
-    /// The platform this command runs on, as a bundle's versions name it: the system's description and its architecture.
-    /// </summary>
-    public static string Platform => $"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant()}";
-
-    /// <summary>The form's address with this build's version and this machine's platform filled in, each encoded as a query value is.</summary>
-    public static string Url =>
-        $"{PublicRepository.Url}/issues/new?template={Template}&{VersionField}={Uri.EscapeDataString(JasonVersion.Current)}&{PlatformField}={Uri.EscapeDataString(Platform)}";
+    /// <summary>The form's address with this build's version and this machine's platform filled in.</summary>
+    public static string Url => PublicRepository.ProblemFormUrl(JasonVersion.Current, PublicRepository.Platform);
 
     /// <summary>
     /// What is printed after a file is written and its warnings: the form, then what the file is for; with the journal's

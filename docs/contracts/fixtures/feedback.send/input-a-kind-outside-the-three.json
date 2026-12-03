@@ -1,0 +1,19 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "a kind that is none of problem, idea and question",
+  "input": {
+    "kind": "praise",
+    "title": "campaign list waits and never answers",
+    "description": "After an update, jason campaign list waits and never answers.\n\nIn the person's words:\n> it just sits there\n\nJason 0.53.0 | Ubuntu 24.04 x64 | plugin example 1.4.0 | host claude_code",
+    "idempotency_key": "fbk_01KBW6G0M3Q7T9X2C5V8N4R6PZ"
+  },
+  "expect": {
+    "invalid": [
+      {
+        "pointer": "/kind",
+        "reason": "enum"
+      }
+    ]
+  }
+}

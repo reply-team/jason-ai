@@ -87,6 +87,7 @@ public sealed class ReplyAccount : IDisposable
     public const string SearchesFile = "searches.json";
     public const string PreviewFile = "preview.json";
     public const string FilterValuesFile = "filter-values.json";
+    public const string FeedbackFile = "feedback.json";
 
     /// <summary>The Reply user the stand-in's credential signs in as, unless a test plants another.</summary>
     public const int Caller = 501;
@@ -1221,6 +1222,9 @@ public sealed class ReplyAccount : IDisposable
 
     /// <summary>Reply's record of each direct send it kept, in order: its reference, channel, contact, state and moment.</summary>
     public JsonArray DirectSends => ReadArray(DirectSendsFile);
+
+    /// <summary>The requests Reply made of the feedback it was sent, in order: the id, the item as it came, its status and moment.</summary>
+    public JsonArray Feedback => ReadArray(FeedbackFile);
 
     /// <summary>Who is on a list right now, which is the only honest answer to "did the add happen at all".</summary>
     public IReadOnlyList<int> MembersOf(int listId) =>

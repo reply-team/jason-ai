@@ -8,7 +8,8 @@ using System.Text.Json.Nodes;
 /// <summary>
 /// The work commands, answered as the reply-cli release <see cref="Jason.ReplyCliStub.ReplyCliRelease"/> names
 /// documents them, from the same files the account keeps. What each one answers is reply-cli's contract — its result,
-/// its error code, its exit code — and never how reply-cli gets there: no Reply endpoint is imitated here.
+/// its error code, its exit code — and never how reply-cli gets there: no Reply endpoint is imitated here, but the one
+/// route the raw call answers for (<c>Account.Feedback.cs</c>).
 /// </summary>
 internal static partial class Account
 {
@@ -85,7 +86,7 @@ internal static partial class Account
                     // goes with it — except a sequence it was making, whose identifier only the lost answer carried.
                     // A send says which contact and account it was about, as reply-cli does for every ending of one.
                     var effect = Handle(root, command, line, stdin);
-                    var learned = command is "sequence create" or "contact-list create" or "live-data start"
+                    var learned = command is "sequence create" or "contact-list create" or "live-data start" or "api"
                         ? null
                         : IsDirectSend(command)
                             ? LostSendIds(command, line, effect)
@@ -146,6 +147,7 @@ internal static partial class Account
         "live-data delete" => LiveDataDelete(root, line),
         "live-data filter-values" => LiveDataFilterValues(root, line),
         "auth whoami" => AuthWhoami(root),
+        "api" => FeedbackMade(root, stdin),
         _ => throw new InvalidOperationException($"No handler for '{command}'."),
     };
 

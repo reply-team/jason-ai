@@ -7,6 +7,7 @@ using System.Text;
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Operations;
 
 namespace Jason.Cli.Http;
@@ -47,12 +48,13 @@ public sealed class RuntimeClient : IDisposable
 
     /// <summary>
     /// How long the CLI waits for the runtime's answer once the request is sent: an operation the catalog publishes, such
-    /// as a campaign's read of an audience, is allowed its own <c>timeout_ms</c>, and the runtime's work around the
-    /// plugin's call needs <see cref="Margin"/> beside it; anything else is <see cref="Ordinary"/>.
+    /// as a campaign's read of an audience, and a send of feedback are allowed their own <c>timeout_ms</c>, and the
+    /// runtime's work around the plugin's call needs <see cref="Margin"/> beside it; anything else is <see cref="Ordinary"/>.
     /// </summary>
     public static TimeSpan Budget(string operation)
     {
-        var own = OperationCatalog.Find(operation) is { } contract ? TimeSpan.FromMilliseconds(contract.TimeoutMs) + Margin : Ordinary;
+        var timeoutMs = OperationCatalog.Find(operation)?.TimeoutMs ?? FeedbackCatalog.Find(operation)?.TimeoutMs;
+        var own = timeoutMs is { } ms ? TimeSpan.FromMilliseconds(ms) + Margin : Ordinary;
         return own > Ordinary ? own : Ordinary;
     }
 

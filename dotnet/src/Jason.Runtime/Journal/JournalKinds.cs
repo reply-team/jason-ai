@@ -411,6 +411,14 @@ public static partial class JournalKinds
     /// </summary>
     public const string ReviewRequested = "review_requested";
 
+    /// <summary>
+    /// A person's feedback on Jason went to the team that makes it: keyed by the preview's mark, with the kind, the request
+    /// the provider made and its status, the plugin and its version, the account's binding identity, and the title's and the
+    /// description's sizes and digests, never their words. Written by <c>feedback.send</c> only, once a mark, as the person
+    /// who sent it, with their reason; it names no campaign, and no program may subscribe to it.
+    /// </summary>
+    public const string FeedbackSent = "feedback_sent";
+
     public static IReadOnlySet<string> Reserved { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         CampaignCreated,
@@ -501,6 +509,7 @@ public static partial class JournalKinds
         SubscriptionCursorRewound,
         LaunchLimitLifted,
         ReviewRequested,
+        FeedbackSent,
     };
 
     public static bool IsWellFormed(string kind) => kind is not null && WellFormed().IsMatch(kind);

@@ -35,9 +35,10 @@ public class DesktopDenyListTests
     /// folder of every chat on the project's campaigns, starting a campaign or resuming one, which is what lets its queued
     /// work run, and archiving one, which no verb undoes: it cancels its open work but a search's stop, with each item's
     /// approval whether still asked or already given, stops its running attempts once the archive is committed, and
-    /// cancels its pending questions.
+    /// cancels its pending questions; asking a campaign's manager for a review; and sending feedback on Jason, which goes
+    /// to the team that makes it under the person's own account.
     /// </summary>
-    private static readonly string[] TheChatsOwnWord = ["role add", "project link", "campaign start", "campaign archive", "campaign review"];
+    private static readonly string[] TheChatsOwnWord = ["role add", "project link", "campaign start", "campaign archive", "campaign review", "feedback send"];
 
     /// <summary>
     /// The verbs the deny list leaves to the agent that still go to a person's card at every use: <c>doctor</c> writes its
@@ -107,7 +108,7 @@ public class DesktopDenyListTests
         "campaign add-contacts", "campaign continue-contacts", "campaign create", "campaign finish-contacts", "campaign pause",
         "campaign remove-contacts",
         "campaign update", "campaign update-context", "contact archive", "contact create", "contact update",
-        "decision raise", "events backfill", "events signal", "journal append", "project create", "project update",
+        "decision raise", "events backfill", "events signal", "feedback preview", "journal append", "project create", "project update",
         "reply record", "rolenote set", "suppression add", "workitem cancel", "workitem complete", "workitem create",
         "workitem heartbeat", "workitem set-result", "workitem update",
     ];
@@ -308,8 +309,9 @@ public class DesktopDenyListTests
             "# work names the role, linking a project's folder, which then becomes a working folder of every chat on the\n" +
             "# project's campaigns, starting a campaign or resuming one, which is what lets its queued work run, archiving one,\n" +
             "# which no verb undoes: it cancels its open work but a search's stop, with each item's approval whether still asked\n" +
-            "# or already given, stops its running attempts once the archive is committed, and cancels its pending questions, and\n" +
-            "# asking a campaign's manager for a review, which launches a check-in on the person's word.\n",
+            "# or already given, stops its running attempts once the archive is committed, and cancels its pending questions,\n" +
+            "# asking a campaign's manager for a review, which launches a check-in on the person's word, and sending feedback on\n" +
+            "# Jason, which goes to the team that makes it under the person's own account.\n",
     };
 
     /// <summary>

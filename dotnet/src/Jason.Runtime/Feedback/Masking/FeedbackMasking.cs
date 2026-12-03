@@ -1,0 +1,491 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Jason.Runtime.Feedback.Masking;
+
+/// <summary>One of Jason's contacts as the masking reads it: the name, the company and every way to reach them.</summary>
+public sealed record MaskedContact(string? FirstName, string? LastName, string? Company, IReadOnlyList<MaskedChannel> Channels);
+
+/// <summary>A way to reach a contact: the channel's name and its value.</summary>
+public sealed record MaskedChannel(string Channel, string Value);
+
+/// <summary>What masking took out of a text, by kind.</summary>
+public enum MaskKind
+{
+    /// <summary>A name or a directory of the machine or the account Jason runs as.</summary>
+    Machine,
+
+    /// <summary>A contact's name or a way to reach them.</summary>
+    Contact,
+
+    /// <summary>A contact's company, or a word of its name.</summary>
+    Company,
+
+    /// <summary>An email address of anybody else.</summary>
+    Email,
+
+    /// <summary>A phone number of anybody else.</summary>
+    Phone,
+
+    /// <summary>A LinkedIn address of anybody else.</summary>
+    LinkedIn,
+
+    /// <summary>A key, a token, a password or a private key.</summary>
+    Secret,
+}
+
+/// <summary>
+/// The masking of a feedback item, in the runtime, over whatever text arrives: the machine's names, Jason's contacts,
+/// anybody else's ways to be reached, and secrets. Jason's own ids, error codes, commands and versions are kept, since the
+/// team needs them to reproduce a problem.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>In order.</b> The machine's names first, so a home directory reads <c>~</c> even where a contact shares the account's
+/// name. Secrets next, so the password of <c>user:password@host</c> is not read as an address. Then email addresses,
+/// LinkedIn addresses, contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
+/// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
+/// </para>
+/// <para>
+/// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
+/// address or a number of theirs <c>[Contact-N email]</c>, <c>[Contact-N phone]</c> or <c>[Contact-N linkedin]</c>,
+/// numbered within one item in the order met, so the same person reads the same throughout it. A name is found in any case
+/// and across a line break, as a whole word: digits and underscores separate words, a letter does not. A name that is also
+/// an everyday word — Grant, Will, Long — is found only as the contact list spells it and capitalised, so "grant access"
+/// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
+/// company it is. A name is also found as JSON writes it, <c>Inés</c> for Inés.
+/// </para>
+/// <para>
+/// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
+/// that masking wrote, and says what it finds: a send is refused while anything is.
+/// </para>
+/// </remarks>
+public sealed partial class FeedbackMasking
+{
+    private static readonly HashSet<string> EverydayWords = new(
+        ("will mark grant long young rose may june april august bill frank hope joy art gene sky summer winter dawn faith "
+            + "grace rich said page case park lane king little white black brown green gray grey hall wood ward bell cook "
+            + "hunt new best love chase hunter cash jay ray sun star stone fox rob sue pat don ben max joe hill field pearl "
+            + "amber sage miles dean wade heath glen bird pine can more free great fair frost jason claude reply")
+            .Split(' '),
+        StringComparer.Ordinal);
+
+    private static readonly HashSet<string> CompanyKindWords = new(
+        ("the and for inc llc ltd corp corporation company group gmbh plc limited holdings partners solutions services labs "
+            + "global international digital media agency consulting technologies technology tech systems software studio "
+            + "studios capital ventures management marketing sales growth consultants associates enterprises")
+            .Split(' '),
+        StringComparer.Ordinal);
+
+    private static readonly JavaScriptEncoder JsonEscapes = JavaScriptEncoder.Default;
+
+    private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private readonly MachineNameFinder _machine;
+    private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
+    private readonly Dictionary<string, int> _emails = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _linkedIns = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _phones = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _phoneTails = new(StringComparer.Ordinal);
+
+    public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(contacts);
+
+        _machine = new MachineNameFinder(machine);
+        var companies = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var contact = 0; contact < contacts.Count; contact++)
+        {
+            var person = new Mark(MaskKind.Contact, contact, null);
+            var first = Squash(contacts[contact].FirstName);
+            var last = Squash(contacts[contact].LastName);
+            var whole = first.Length == 0 || last.Length == 0 ? first + last : first + " " + last;
+            foreach (var name in (ReadOnlySpan<string>)[whole, first, last])
+            {
+                if (name.Length >= 2)
+                {
+                    AddTerm(name, person, everydayRule: true);
+                }
+            }
+
+            var company = Squash(contacts[contact].Company);
+            if (company.Length >= 2)
+            {
+                var key = company.ToLowerInvariant();
+                if (!companies.TryGetValue(key, out var number))
+                {
+                    number = companies.Count;
+                    companies.Add(key, number);
+                }
+
+                var term = new Mark(MaskKind.Company, number, null);
+                AddTerm(company, term, everydayRule: true);
+                foreach (var found in Word().EnumerateMatches(company))
+                {
+                    if (found.Length < 3 || found.Length == company.Length)
+                    {
+                        continue;
+                    }
+
+                    var word = company.Substring(found.Index, found.Length);
+                    if (!CompanyKindWords.Contains(word.ToLowerInvariant()))
+                    {
+                        AddTerm(word, term, everydayRule: true);
+                    }
+                }
+            }
+
+            foreach (var channel in contacts[contact].Channels)
+            {
+                AddChannel(contact, channel.Channel, channel.Value?.Trim() ?? string.Empty);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A copy of the text with everything this masking finds replaced by its mark, numbering contacts and companies within
+    /// <paramref name="scope"/>, which also counts what was masked and remembers the marks written.
+    /// </summary>
+    public string Mask(string text, MaskingScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (string.IsNullOrEmpty(text))
+        {
+            return text ?? string.Empty;
+        }
+
+        var pieces = new Pieces(text);
+        pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
+        pieces.Replace(piece => SecretShapes.Spans(piece).Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
+        pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
+        pieces.Replace(LinkedIns);
+        pieces.Replace(ContactPhones);
+        pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
+        pieces.Replace(piece => ContactShapes.PlainPhone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
+        if (!_terms.IsEmpty)
+        {
+            pieces.Replace(piece => _terms.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
+        }
+
+        return pieces.Render(scope);
+    }
+
+    /// <summary>
+    /// What this masking would still take out of a text it already masked, by kind: the marks the scope wrote are left out
+    /// first, and nothing else is. Empty when the text may be sent.
+    /// </summary>
+    public IReadOnlyDictionary<MaskKind, int> StillFound(string text, IReadOnlySet<string> written) => StillFound([text], written);
+
+    /// <summary><see cref="StillFound(string, IReadOnlySet{string})"/> over each of several texts, added up by kind.</summary>
+    public IReadOnlyDictionary<MaskKind, int> StillFound(IEnumerable<string?> texts, IReadOnlySet<string> written)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentNullException.ThrowIfNull(written);
+        var check = new MaskingScope();
+        foreach (var text in texts)
+        {
+            Mask(Label().Replace(text ?? string.Empty, match => written.Contains(match.Value) ? " " : match.Value), check);
+        }
+
+        return check.Counts;
+    }
+
+    private Mark EmailMark(string address) =>
+        _emails.TryGetValue(address, out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
+
+    private IEnumerable<(int, int, Mark)> LinkedIns(string piece)
+    {
+        foreach (Match match in ContactShapes.LinkedIn().Matches(piece))
+        {
+            var (core, _) = ContactShapes.SplitTail(match.Value);
+            var mark = _linkedIns.TryGetValue(ContactShapes.LinkedInKey(core), out var contact)
+                ? new Mark(MaskKind.Contact, contact, "linkedin")
+                : Mark.Fixed(MaskKind.LinkedIn, "[linkedin]");
+            yield return (match.Index, core.Length, mark);
+        }
+    }
+
+    /// <summary>
+    /// Each contact's number in a run of digits, found by its digits however it is spelled: every stretch of seven to fifteen
+    /// digits is tried from each digit in turn, so a run that holds two numbers gives both, and a number of ten digits or
+    /// more is also known by its last ten, so the national and the international spelling are one number.
+    /// </summary>
+    private IEnumerable<(int, int, Mark)> ContactPhones(string piece)
+    {
+        if (_phones.Count == 0)
+        {
+            yield break;
+        }
+
+        foreach (Match run in ContactShapes.PhoneRun().Matches(piece))
+        {
+            var positions = new List<int>();
+            for (var index = 0; index < run.Length; index++)
+            {
+                if (char.IsAsciiDigit(run.Value[index]))
+                {
+                    positions.Add(index);
+                }
+            }
+
+            var first = 0;
+            while (first < positions.Count)
+            {
+                var digits = new StringBuilder();
+                (int Last, int Contact)? hit = null;
+                for (var last = first; last < Math.Min(first + 15, positions.Count); last++)
+                {
+                    digits.Append(run.Value[positions[last]]);
+                    if (digits.Length >= 7 && PhoneOwner(digits.ToString()) is { } owner)
+                    {
+                        hit = (last, owner);
+                        break;
+                    }
+                }
+
+                if (hit is not { } found)
+                {
+                    first++;
+                    continue;
+                }
+
+                var start = first == 0 ? 0 : positions[first];
+                yield return (run.Index + start, positions[found.Last] + 1 - start, new Mark(MaskKind.Contact, found.Contact, "phone"));
+                first = found.Last + 1;
+            }
+        }
+    }
+
+    private int? PhoneOwner(string digits)
+    {
+        if (_phones.TryGetValue(digits, out var contact))
+        {
+            return contact;
+        }
+
+        return digits.Length >= 10 && _phoneTails.TryGetValue(digits[^10..], out var tail) ? tail : null;
+    }
+
+    private void AddChannel(int contact, string channel, string value)
+    {
+        if (value.Length == 0)
+        {
+            return;
+        }
+
+        if (ContactShapes.IsEmail(value))
+        {
+            _emails.TryAdd(value, contact);
+        }
+        else if (ContactShapes.WholeLinkedIn().IsMatch(value))
+        {
+            _linkedIns.TryAdd(ContactShapes.LinkedInKey(value), contact);
+        }
+        else if (ContactShapes.WholePhone().IsMatch(value) && ContactShapes.Digits(value) is { Length: >= 7 } digits)
+        {
+            _phones.TryAdd(digits, contact);
+            if (digits.Length >= 10)
+            {
+                _phoneTails.TryAdd(digits[^10..], contact);
+            }
+        }
+        else if (value.Length >= 4)
+        {
+            var name = string.IsNullOrWhiteSpace(channel) ? "channel" : channel.Trim();
+            AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), everydayRule: false);
+        }
+    }
+
+    private void AddTerm(string text, Mark term, bool everydayRule)
+    {
+        var key = text.ToLowerInvariant();
+        if (everydayRule && !key.Contains(' ', StringComparison.Ordinal) && EverydayWords.Contains(key))
+        {
+            _terms.AddAsSpelled(text, term);
+            _terms.AddAsSpelled(char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant(), term);
+        }
+        else
+        {
+            _terms.AddAnyCase(text, term);
+        }
+
+        if (!NeedsEscape(text))
+        {
+            return;
+        }
+
+        // The same term as JSON writes it: Inés for Inés, \" for a quote. The text is folded to lower case where it
+        // is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits differ.
+        foreach (var variant in new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal))
+        {
+            foreach (var escaped in new[] { JsonEscapes.Encode(variant), AsciiEscaped(variant) }.Distinct(StringComparer.Ordinal))
+            {
+                if (escaped != variant)
+                {
+                    _terms.AddAnyCase(escaped, term);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether either encoder may write the text otherwise: anything but ASCII letters, digits, spaces and <c>.-_,</c>,
+    /// which neither escapes. Most names are only those, and every contact is read at every preview and every send.
+    /// </summary>
+    private static bool NeedsEscape(string text)
+    {
+        foreach (var character in text)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not (' ' or '.' or '-' or '_' or ','))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A text as JSON writes it with only what JSON requires and everything outside ASCII escaped.</summary>
+    private static string AsciiEscaped(string text)
+    {
+        var written = JsonSerializer.Serialize(text, RelaxedJson);
+        var builder = new StringBuilder(written.Length);
+        foreach (var character in written.AsSpan(1, written.Length - 2))
+        {
+            if (character > 0x7E)
+            {
+                builder.Append(@"\u").Append(((int)character).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>.</summary>
+    private static string Squash(string? text) =>
+        string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>A word of a company's name: letters and digits, never an underscore.</summary>
+    [GeneratedRegex(@"[^\W_]+", RegexOptions.CultureInvariant)]
+    private static partial Regex Word();
+
+    /// <summary>
+    /// The shape of every mark this masking writes: for contacts, companies and anybody else, and the machine's marks of
+    /// <see cref="MachineNames"/>, whose words — <c>root</c> in <c>&lt;harness_root&gt;</c> — an account may be named.
+    /// </summary>
+    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?:Contact|Company)-[0-9]+|\[(?:email|linkedin|phone|secret)\]|<(?:data|harness_root|install_dir|user|machine|domain)>|~", RegexOptions.CultureInvariant)]
+    private static partial Regex Label();
+
+    /// <summary>
+    /// What found text is written as: a fixed mark, or a contact's or a company's, numbered only when the text is put
+    /// together, in reading order. <see cref="Number"/> is the contact's or company's place in what this masking was given,
+    /// and <see cref="Channel"/> the way to reach a contact that was found, or null for their name.
+    /// </summary>
+    private sealed record Mark(MaskKind Kind, int Number, string? Channel, string? Text = null)
+    {
+        public static Mark Fixed(MaskKind kind, string text) => new(kind, -1, null, text);
+
+        public string Render(MaskingScope scope) =>
+            Text is not null ? scope.Count(Kind, Text)
+            : Kind == MaskKind.Company ? scope.Count(Kind, scope.CompanyLabel(Number))
+            : Channel is not null ? scope.Count(Kind, $"[{scope.ContactLabel(Number)} {Channel}]")
+            : scope.Count(Kind, scope.ContactLabel(Number));
+    }
+
+    /// <summary>
+    /// A text as pieces, each either still text or a mark one step found. A step reads only the text pieces, so no mark is
+    /// read again and no step sees across one.
+    /// </summary>
+    private sealed class Pieces(string text)
+    {
+        private List<(string Text, Mark? Mark)> _pieces = [(text, null)];
+
+        public void Replace(Func<string, IEnumerable<(int Start, int Length, Mark Mark)>> find)
+        {
+            var next = new List<(string Text, Mark? Mark)>(_pieces.Count);
+            foreach (var piece in _pieces)
+            {
+                if (piece.Mark is not null)
+                {
+                    next.Add(piece);
+                    continue;
+                }
+
+                var at = 0;
+                foreach (var (start, length, mark) in find(piece.Text).OrderBy(found => found.Start).ToList())
+                {
+                    if (start < at || length <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (start > at)
+                    {
+                        next.Add((piece.Text[at..start], null));
+                    }
+
+                    next.Add((piece.Text.Substring(start, length), mark));
+                    at = start + length;
+                }
+
+                if (at < piece.Text.Length)
+                {
+                    next.Add((piece.Text[at..], null));
+                }
+            }
+
+            _pieces = next;
+        }
+
+        /// <summary>The text with each mark in its place, numbered and counted in reading order.</summary>
+        public string Render(MaskingScope scope) => string.Concat(_pieces.Select(piece => piece.Mark?.Render(scope) ?? piece.Text));
+    }
+}
+
+/// <summary>
+/// One item's masking: the numbers given to contacts and companies in the order met, so the same person reads the same
+/// throughout the item's title, text and quote; how much was masked of each kind; and every mark written, which is what
+/// the check before a send leaves out.
+/// </summary>
+public sealed class MaskingScope
+{
+    private readonly Dictionary<int, int> _contacts = [];
+    private readonly Dictionary<int, int> _companies = [];
+    private readonly Dictionary<MaskKind, int> _counts = [];
+    private readonly HashSet<string> _written = new(StringComparer.Ordinal);
+
+    /// <summary>How many of each kind were masked; a kind not met is absent.</summary>
+    public IReadOnlyDictionary<MaskKind, int> Counts => _counts;
+
+    /// <summary>Every mark written.</summary>
+    public IReadOnlySet<string> Written => _written;
+
+    internal string ContactLabel(int contact) => "Contact-" + Number(_contacts, contact);
+
+    internal string CompanyLabel(int company) => "Company-" + Number(_companies, company);
+
+    internal string Count(MaskKind kind, string mark)
+    {
+        _counts[kind] = _counts.GetValueOrDefault(kind) + 1;
+        _written.Add(mark);
+        return mark;
+    }
+
+    private static int Number(Dictionary<int, int> numbers, int key)
+    {
+        if (!numbers.TryGetValue(key, out var number))
+        {
+            number = numbers.Count + 1;
+            numbers.Add(key, number);
+        }
+
+        return number;
+    }
+}

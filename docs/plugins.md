@@ -132,6 +132,7 @@ subscriptions: [workitem_failed] # optional; required for a subscriber: the jour
 | `contracts.protocol` | required non-empty list of whole numbers; must include `1` | `field_required`, `field_invalid`, `contract_unsupported` |
 | `contracts.operations` | required for a provider, optional for a notification, absent on a subscriber; must include `1` | `field_required`, `field_invalid`, `contract_unsupported` |
 | `contracts.events` | optional, and only on a provider; when present, must include `1` | `field_invalid`, `contract_unsupported`, `events_not_allowed` |
+| `contracts.feedback` | optional, and only on a provider; when present, must include `1` (§18) | `field_invalid`, `contract_unsupported` |
 | `operations` | required non-empty for a provider; each `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$` — at least one dot — and unique | `field_required`, `field_invalid`, `operation_invalid`, `operation_duplicate` |
 | `operations` on a `notification` or a `subscriber` | must be absent or empty | `operations_not_allowed` |
 | `operations` listing `audience.search` | lists `audience.search_status` and `audience.search_cancel` too: a search the provider keeps running is read by its status, and spends until its stop ends it | `audience_family_incomplete` |
@@ -1547,7 +1548,7 @@ No grant opens the rest: the installation's and the UI's own doors (every `syste
 `preference.unset`, `role.add`, `role.set_profile`, `rolenote.set`, the profiles' writes, `notification.enable`,
 `notification.disable`, `events.backfill`, `events.signal`, `subscription.rewind`), a person's decisions (`approval.approve`, `approval.reject`, `approval.set_standing`,
 `approval.unset_standing`, `decision.raise`, `decision.answer`, `block.clear`, `reply.record`, `workitem.resume`,
-`launches.lift`, `campaign.review`, `suppression.remove`, `campaign.set_send_mode`, `campaign.reopen_contacts`), a send's review (`workitem.review`), which a run or a person makes, an
+`launches.lift`, `campaign.review`, `suppression.remove`, `campaign.set_send_mode`, `campaign.reopen_contacts`), a send's review (`workitem.review`), which a run or a person makes, a person's feedback on Jason (`feedback.preview`, `feedback.send`), which is theirs to the team that makes it, an
 executor's fenced verbs (`workitem.heartbeat`, `workitem.set_result`, `workitem.complete`, `workitem.wait`), and the
 conversation reads `contact.threads` and `contact.thread`, a campaign's audience reads `audience.preview`,
 `audience.filter_values` and `audience.availability`, and the provider's accounts, `sender.list`, which are no read here
@@ -2119,3 +2120,41 @@ directory the person grants, under `host.appendLine`, or does both, and answers 
 grant, and it takes no Runtime API family and so no `host.call`. Its README is the operator's page, and its failure
 codes (`forwarder_unreachable`, `forwarder_unauthorized`, `forwarder_refused`, `forwarder_receiver_missing`,
 `forwarder_url_invalid`) show how a handler's own codes sit under the five classes.
+
+## 18. Sending a person's feedback
+
+A provider may carry a person's feedback on Jason — a problem, an idea or a question they read and agreed to send — to
+the team that makes it, as a request under that person's own account at the provider. It is invoked for the feedback
+contract [`feedback.send`](contracts/feedback/feedback.send.md) by the runtime itself, once for each item a person
+sends, with the binding of the account it goes under; no work item names it and no route carries it.
+
+**The manifest.** `kind: provider`, its `operations` as ever, and the feedback contract version it speaks:
+
+```yaml
+contracts:
+  protocol: [1]
+  operations: [1]
+  feedback: [1]            # the feedback contract feedback.send, version 1
+```
+
+**What it is handed.** `operation` is `feedback.send`; `input` is `{ kind, title, description, idempotency_key }`, every
+field present and already masked and composed by the runtime: send `title` and `description` as they are. `context.binding`
+is the binding of the account the runtime chose — the global default route's, else the first account a route binds at a
+provider that declares this contract, or the one the person named — and the context names no campaign, work item or
+attempt. `idempotency_key` is the same for every send of one preview; hand it to the provider where it takes one.
+
+**What it answers.** `{ result: { id, status, created_at } }`: the provider's identifier of the request, where it stands
+in the contract's words, and when it was made. Return no `external_ids`: a send pins nothing.
+
+**Failures,** thrown with `host.fail` under the codes and classes the contract declares. Only `feedback_outcome_unknown`,
+`ambiguous`, says a request may have been made; the runtime then keeps the preview from being sent again. After
+`feedback_refused`, `feedback_requester_unresolved` and `feedback_failed` the runtime hands the item to the person to post
+themselves. A failure under a code the contract does not declare, or under a class it does not declare the code with,
+the host's own codes of §8 included, is read by its class: `ambiguous` as `feedback_outcome_unknown`, `transient` as
+`feedback_unavailable`, and any other as `feedback_failed`. A success the contract refuses is taken as
+`feedback_outcome_unknown`: the provider answered, so the request may stand.
+
+**How the runtime sends.** Never by itself and never twice: a person sends a preview they read, by its mark, and the
+runtime invokes the plugin once for it, keeps the answer, and answers a second send of the same mark from what the first
+returned. The fixtures under [`contracts/fixtures/feedback.send/`](contracts/fixtures/feedback.send/) are what to check a
+plugin against.

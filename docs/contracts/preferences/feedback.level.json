@@ -1,0 +1,14 @@
+{
+  "key": "feedback.level",
+  "version": 1,
+  "summary": "How readily the person's agent offers to send their feedback on Jason to the team that makes it: off, it never offers, and the person may still ask for it; suggest, it may offer once a matter is over. Unset means suggest.",
+  "value_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["level"],
+    "additionalProperties": false,
+    "properties": {
+      "level": { "enum": ["off", "suggest"] }
+    }
+  }
+}

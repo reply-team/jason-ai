@@ -2127,7 +2127,7 @@ public partial class ReleaseWorkflowTests
         Assert.Equal("pwsh", Scalar(writing, "shell"));
         Assert.Null(Node(writing, "continue-on-error"));
         Assert.Equal(
-            $"./.github/scripts/Write-SkillsArchive.ps1 -Tree . -Archive artifacts/release/{ReleaseAssets.Skills} -Repository {Jason.Cli.PublicRepository.Url} -Ref \"v${{{{ needs.version.outputs.version }}}}\" -Commit \"${{{{ github.sha }}}}\"",
+            $"./.github/scripts/Write-SkillsArchive.ps1 -Tree . -Archive artifacts/release/{ReleaseAssets.Skills} -Repository {Jason.Contracts.PublicRepository.Url} -Ref \"v${{{{ needs.version.outputs.version }}}}\" -Commit \"${{{{ github.sha }}}}\"",
             Scalar(writing, "run")!.Trim());
 
         var upload = Mapping(Assert.Single(steps, one => Scalar(one, "uses")?.StartsWith("actions/upload-artifact@", StringComparison.Ordinal) == true), "with");

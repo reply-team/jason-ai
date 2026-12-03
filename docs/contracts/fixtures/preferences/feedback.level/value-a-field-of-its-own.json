@@ -1,0 +1,7 @@
+{
+  "key": "feedback.level",
+  "version": 1,
+  "case": "a member the key does not hold: where feedback goes is the account's, never a field here",
+  "value": { "level": "suggest", "account": "marta" },
+  "expect": { "invalid": [{ "pointer": "/account", "reason": "additional_properties" }] }
+}

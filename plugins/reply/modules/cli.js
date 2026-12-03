@@ -1,20 +1,32 @@
 // The only place in this package where a command line is built.
 //
-// One place, so that "a person's data never travels as an argument", "these flags never appear" and "no raw call is
-// ever made" are properties of the package rather than of whoever wrote the newest module: every line built here is
-// `reply <noun> <verb>` — a work command, or `auth whoami`, the CLI's own answer to whom it signs in as — and every
-// request has a command made for it. The `exec` diagnostic records every argument, and the
-// runtime's logs may never hold contact data, so a person goes on stdin and nowhere else. A test on the runtime side
-// reads the argument vector out of the stand-in's call log and holds it to exactly the shapes built here.
+// One place, so that "a person's data never travels as an argument", "these flags never appear" and "the raw call is made
+// for one request alone" are properties of the package rather than of whoever wrote the newest module: every line built
+// here is `reply <noun> <verb>` — a work command, or `auth whoami`, the CLI's own answer to whom it signs in as — but one,
+// the CLI's raw call to the one route of Reply's this package names, which sends a person's feedback on Jason and which no
+// work command sends. The `exec` diagnostic records every argument, and the runtime's logs may never hold contact data or
+// what a person wrote, so a person and an item of feedback go on stdin and nowhere else. A test on the runtime side reads
+// the argument vector out of the stand-in's call log and holds it to exactly the shapes built here.
 //
 // This module knows command lines and how the Reply CLI ends, and nothing about operations; the operation modules know
 // which command serves them and nothing about command lines. That split is what makes the rules above assertable
 // instead of aspirational.
-import { codeOf, cutAnswerRow, fail, keepsNoSend, lostAnswerRow, rowOf, unexplainedRefusalRow } from "./errors.js";
+import { answerRowOf, codeOf, cutAnswerRow, fail, keepsNoSend, lostAnswerRow, rowOf, unexplainedRefusalRow } from "./errors.js";
 
 // The vendor program, by the name the manifest declares and the operator grants. The runtime decided at reload
 // what that name means on this machine; nothing here looks a program up for itself.
 const PROGRAM = "reply";
+
+// The CLI's raw call, and the one route of Reply's it is made to: where Reply makes a request of a person's feedback on
+// Jason. Named here and nowhere else in the package.
+const RAW = "api";
+const FEEDBACK_ROUTE = "/v3/support/jason-feedback";
+
+// The names of an item's fields, which a refusal of Reply's may point at; any other name it points at is not said.
+const FEEDBACK_FIELDS = ["kind", "title", "description"];
+
+// The longest wait in seconds this package passes on, a year: a longer one is no wait it can say.
+const LONGEST_WAIT_SECONDS = 365 * 24 * 60 * 60;
 
 // The host answers -1 when it could not start the program at all.
 const NEVER_STARTED = -1;
@@ -156,6 +168,53 @@ function exec(context, args, stdin) {
  */
 export function run(context, request) {
   return ended(call(context, request), request);
+}
+
+/**
+ * The whole argument vector of the raw call that sends one item of feedback, exported so a test can read it rather than
+ * infer it from a log: `--json -q [--profile P] [--team-id T] api <FEEDBACK_ROUTE> --method POST --body -`,
+ * the item on stdin, and nothing else ever. `key` is the item's key, which Reply takes as the `Idempotency-Key` header so
+ * that a repeat answers the first request. reply-cli has no option that sends a header, so the line does not carry it yet
+ * and the runtime alone keeps one request for one key; the key reaches this one function so that the day the CLI can
+ * send it, it is sent from here.
+ */
+export function feedbackArgs(context, key) {
+  return prefix(context).concat([RAW, FEEDBACK_ROUTE, "--method", "POST", "--body", "-"]);
+}
+
+/**
+ * The raw call that sends one item of feedback: Reply's body, the request it made, when it answers a status of 200 to
+ * 299, and `host.fail` with the row the table decides for every other ending. `request` is `{ operation, item, key }`:
+ * the contract the call serves, the item exactly as it goes, and its key. reply-cli prints Reply's status and body,
+ * `{code, data}`, for every answer, and exits 1 at 400 or above; an ending without that answer is the CLI's own, read as
+ * a work command's ending is. An answer read pins nothing.
+ */
+export function sendFeedback(context, request) {
+  const operation = request.operation;
+  const answer = exec(context, feedbackArgs(context, request.key), JSON.stringify(request.item));
+  const observed = failIfUnread(answer, RAW, operation, undefined, lostAnswerRow(RAW));
+  const printed = answer.exit_code === DONE || answer.exit_code === FAILED ? printedAnswer(answer.stdout) : null;
+  if (printed === null) {
+    if (answer.exit_code === DONE) {
+      observed.row = lostAnswerRow(RAW);
+      fail(operation, observed, undefined);
+    }
+
+    return ended(answer, { operation: operation, command: RAW, pins: false });
+  }
+
+  if (printed.code >= 200 && printed.code <= 299) {
+    return printed.data;
+  }
+
+  const body = printed.data !== null && typeof printed.data === "object" && !Array.isArray(printed.data) ? printed.data : {};
+  observed.status = printed.code;
+  observed.provider_code = typeof body.code === "string" ? body.code : undefined;
+  observed.retry_after_seconds = waitOf(body.retryAfterSeconds);
+  observed.row = answerRowOf(operation, printed.code, observed.provider_code);
+  observed.reason = fieldsRefused(body)
+    || "Reply answered " + printed.code + (observed.provider_code === undefined ? "." : " with " + observed.provider_code + ".");
+  fail(operation, observed, undefined);
 }
 
 /**
@@ -468,6 +527,37 @@ function verdict(stderr) {
   }
 
   return null;
+}
+
+// What the raw call printed: Reply's status, a whole number from 100 to 599, and its body, which may be anything or null.
+// Anything else — nothing, half a line, a work command's result — is not an answer of Reply's.
+function printedAnswer(stdout) {
+  const parsed = jsonOf(stdout);
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || !Object.prototype.hasOwnProperty.call(parsed, "data")) {
+    return null;
+  }
+
+  return Number.isInteger(parsed.code) && parsed.code >= 100 && parsed.code <= 599 ? { code: parsed.code, data: parsed.data } : null;
+}
+
+// The fields of an item a refusal of Reply's points at, by name, as a sentence, or the empty string where it points at
+// none of them. Reply's own sentences for them are not read: what they quote is the person's to say, never this package's.
+function fieldsRefused(body) {
+  const named = [];
+  for (const error of Array.isArray(body.errors) ? body.errors : []) {
+    const pointer = error !== null && typeof error === "object" && typeof error.pointer === "string" ? error.pointer : "";
+    const field = pointer.replace(/^[/$.]+/, "").toLowerCase();
+    if (FEEDBACK_FIELDS.indexOf(field) >= 0 && named.indexOf(field) < 0) {
+      named.push(field);
+    }
+  }
+
+  return named.length === 0 ? "" : "Reply refused the item's " + named.join(" and ") + ".";
+}
+
+// A wait Reply said in whole seconds, or undefined for anything that is not one.
+function waitOf(value) {
+  return Number.isInteger(value) && value >= 0 && value <= LONGEST_WAIT_SECONDS ? value : undefined;
 }
 
 // A command's result: one JSON object on stdout. Anything else — nothing, half a line, an array — is not an answer.

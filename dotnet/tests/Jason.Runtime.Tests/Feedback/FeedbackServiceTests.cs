@@ -1,0 +1,406 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Jason.Contracts;
+using Jason.Contracts.Api;
+using Jason.Contracts.Feedback;
+using Jason.Contracts.Hosts;
+using Jason.Contracts.Ids;
+using Jason.Contracts.Plugins;
+using Jason.Runtime.Feedback;
+using Jason.Runtime.Journal;
+using Jason.Runtime.Persistence;
+using Jason.Runtime.Routing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Jason.Runtime.Tests.Feedback;
+
+/// <summary>
+/// A person's feedback over the API: the preview that masks an item and shows it as it would go, sending nothing, and the
+/// send that hands exactly that item to the account's plugin once, on the person's word.
+/// </summary>
+public sealed class FeedbackServiceTests
+{
+    private const string Sender = FeedbackWorld.Sender;
+    private const string Other = FeedbackWorld.Other;
+
+    private static readonly DateTimeOffset Noon = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+
+    private static readonly object Ada = new { type = "human", id = "Ada" };
+
+    private static readonly JsonObject Work = FeedbackWorld.Work;
+
+    private static readonly JsonObject Home = FeedbackWorld.Home;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// Catches a preview that leaves a contact, their company, their address, a token or the home directory in the item,
+    /// numbers one person twice, loses the person's words or the facts, joins the facts by anything but a plain ASCII bar
+    /// (a middle dot is the bell on a Central European console), names the plugin without the word that says it is one
+    /// (a bare "reply 0.21.0" reads as the Reply CLI's version), picks an account other than the first a route binds
+    /// at a plugin that sends feedback, or records a send. That it asks the provider nothing is held on the real package, in
+    /// <c>ReplyFeedbackSendTests</c>.
+    /// </summary>
+    [Fact]
+    public async Task A_preview_masks_the_item_adds_the_facts_and_sends_nothing()
+    {
+        await using var api = await StartAsync();
+        var home = api.Resolve<Jason.Runtime.Harness.HarnessHome>().Directory;
+        await ContactAsync(api, "Ines", "Okafor", "Brightline Capital", "ines@brightline.example");
+
+        var preview = await api.PostOkAsync<FeedbackPreviewDto>(
+            Operations.FeedbackPreview,
+            new
+            {
+                kind = "problem",
+                title = "Ines Okafor's enrolment failed",
+                text = $"Enrolling Ines at Brightline Capital failed; the CLI said token=ghp_{new string('a', 36)} and wrote {home}/notes.txt. Mail ines@brightline.example bounced.",
+                words = "Ines never got the first email",
+                host = "claude_code",
+            },
+            Ct);
+
+        Assert.StartsWith("fbk_", preview.Mark, StringComparison.Ordinal);
+        Assert.Equal("problem", preview.Kind);
+        Assert.Equal("Contact-1's enrolment failed", preview.Title);
+        Assert.Contains("Enrolling Contact-1 at Company-1 failed; the CLI said token=[secret] and wrote ~/notes.txt. Mail [Contact-1 email] bounced.", preview.Description, StringComparison.Ordinal);
+        Assert.Contains("> Contact-1 never got the first email", preview.Description, StringComparison.Ordinal);
+        Assert.EndsWith(
+            $"\n\nJason {JasonVersion.Current} | {PublicRepository.Platform} | plugin {Sender} 1.0.0 | host claude_code", preview.Description, StringComparison.Ordinal);
+        Assert.DoesNotContain("Okafor", preview.Description, StringComparison.Ordinal);
+        Assert.DoesNotContain("Brightline", preview.Description, StringComparison.Ordinal);
+        Assert.Equal(new FeedbackMaskedDto(Machine: 1, Contacts: 4, Companies: 1, Emails: 0, Phones: 0, LinkedinAddresses: 0, Secrets: 1), preview.Masked);
+        Assert.Equal(new FeedbackFactsDto(JasonVersion.Current, PublicRepository.Platform, Sender, "1.0.0", "claude_code"), preview.Facts);
+        Assert.Equal(Sender, preview.Account!.Plugin);
+        Assert.Equal(BindingIdentity.Of(Work), preview.Account.BindingIdentity);
+        Assert.Equal([BindingIdentity.Of(Work), BindingIdentity.Of(Home)], preview.Accounts.Select(account => account.BindingIdentity));
+        Assert.Null(preview.HandOver);
+        Assert.Equal(Noon.AddHours(24), preview.ExpiresAt);
+        Assert.Equal(0, await SentLinesAsync(api));
+    }
+
+    /// <summary>
+    /// Catches a host other than an agent host Jason knows — a sentence, the machine's name, a token — carried into the line
+    /// of facts, which no check reads; an item far above what may go masked in full before it is refused; and a title
+    /// counted otherwise than the provider counts it, in UTF-16 units, where an emoji is two.
+    /// </summary>
+    [Fact]
+    public async Task A_preview_holds_the_item_to_what_may_go_counted_as_the_provider_counts_it()
+    {
+        await using var api = await StartAsync();
+        const string Face = "\U0001F600";
+
+        var token = "ghp" + "_" + string.Concat(Enumerable.Repeat("A1b2C3", 6));
+        var host = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = "claude code" }, HttpStatusCode.BadRequest, Ct);
+        var machine = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = "ada-thinkpad" }, HttpStatusCode.BadRequest, Ct);
+        var secret = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", host = token }, HttpStatusCode.BadRequest, Ct);
+        var title = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = new string('a', (4 * FeedbackContract.TitleMaxLength) + 1), text = "It waits." }, HttpStatusCode.BadRequest, Ct);
+        var text = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = new string('a', 4 * FeedbackContract.DescriptionMaxLength), words = "It waits." }, HttpStatusCode.BadRequest, Ct);
+        var atLimit = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "idea", title = string.Concat(Enumerable.Repeat(Face, 127)) + "!", text = "More faces." }, Ct);
+        var overLimit = await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "idea", title = string.Concat(Enumerable.Repeat(Face, 128)), text = "More faces." }, HttpStatusCode.BadRequest, Ct);
+
+        Assert.Equal(("host", "enum"), Refused(host));
+        Assert.Equal(("host", "enum"), Refused(machine));
+        Assert.Equal(("host", "enum"), Refused(secret));
+        Assert.Contains(AgentHosts.Vocabulary, Assert.Single(machine.Details!).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("thinkpad", machine.Message + Assert.Single(machine.Details!).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, secret.Message + Assert.Single(secret.Details!).Message, StringComparison.Ordinal);
+        Assert.Equal(("title", "max_length"), Refused(title));
+        Assert.Contains("as written", Assert.Single(title.Details!).Message, StringComparison.Ordinal);
+        Assert.Equal(("text", "max_length"), Refused(text));
+        Assert.Contains("as written", Assert.Single(text.Details!).Message, StringComparison.Ordinal);
+        Assert.Equal(FeedbackContract.TitleMaxLength, atLimit.Title.Length);
+        Assert.Equal(("title", "max_length"), Refused(overLimit));
+        Assert.Contains("once masked", Assert.Single(overLimit.Details!).Message, StringComparison.Ordinal);
+
+        static (string Field, string Code) Refused(ErrorBody error)
+        {
+            var detail = Assert.Single(error.Details!);
+            return (detail.Field, detail.Code);
+        }
+    }
+
+    /// <summary>
+    /// Catches a preview that refuses when no account sends feedback, or that hands an item over without its masked text,
+    /// its public place or the word that the place is public.
+    /// </summary>
+    [Fact]
+    public async Task With_no_account_the_preview_and_the_send_hand_the_item_to_the_person()
+    {
+        await using var api = await StartAsync(routes: false);
+
+        var preview = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "idea", title = "A dark theme", text = "A dark theme for the desktop." }, Ct);
+        var sent = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+
+        Assert.Null(preview.Account);
+        Assert.Empty(preview.Accounts);
+        var handOver = preview.HandOver!;
+        Assert.Equal(FeedbackHandOverReason.NoAccount, handOver.Reason);
+        Assert.Equal((preview.Title, preview.Description), (handOver.Title, handOver.Description));
+        Assert.Equal((FeedbackHandOver.DiscussionsPlace, PublicRepository.Discussions, true), (handOver.Place, handOver.Link, handOver.Public));
+        Assert.Equal(FeedbackOutcome.HandedOver, sent.Outcome);
+        Assert.Equal(JsonSerializer.Serialize(handOver), JsonSerializer.Serialize(sent.HandOver));
+        Assert.Null(sent.Request);
+        Assert.Equal(0, await SentLinesAsync(api));
+    }
+
+    /// <summary>
+    /// Catches a send under another account than the preview named, a second request for a repeat — the provider's next
+    /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; a moment the
+    /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; and a send refused
+    /// for what the runtime itself added after masking: its own name, which a contact may share, in the facts line. That the
+    /// provider is handed exactly what the preview showed, once, is held on the real package, in <c>ReplyFeedbackSendTests</c>.
+    /// </summary>
+    [Fact]
+    public async Task A_send_hands_over_exactly_what_the_preview_showed_and_a_repeat_makes_no_second_request()
+    {
+        await using var api = await StartAsync();
+        await ContactAsync(api, "Jason", "Pike", "Pike Ceramics", "jason@pike.example");
+        var preview = await PreviewAsync(api, "Campaign list hangs", "After an update, Jason hangs: jason campaign list waits and never answers.");
+
+        api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Made("FB-1", createdAt: "2026-12-02T10:15:00.123456789Z"), FakeFeedbackInvoker.Made("FB-2"));
+
+        var first = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+        var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+
+        Assert.Contains("Contact-1 hangs", preview.Description, StringComparison.Ordinal);
+        Assert.Contains($"Jason {JasonVersion.Current}", preview.Description, StringComparison.Ordinal);
+        Assert.Equal(FeedbackOutcome.Sent, first.Outcome);
+        Assert.Equal(new FeedbackRequestDto("FB-1", "new", new DateTimeOffset(2026, 12, 2, 10, 15, 0, TimeSpan.Zero).AddMilliseconds(123)), first.Request);
+        Assert.Equal(JsonSerializer.Serialize(preview.Account), JsonSerializer.Serialize(first.Account));
+        Assert.Equal(first.Request, again.Request);
+        Assert.Equal(first.Outcome, again.Outcome);
+
+        await using var db = Open(api);
+        var line = Assert.Single(await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).ToListAsync(Ct));
+        Assert.Equal(preview.Mark, line.Key);
+        Assert.Equal("Ada", line.ActorId);
+        Assert.Equal("FB-1", (string?)line.New!["request"]);
+        Assert.Equal(Sender, (string?)line.New["plugin"]);
+        Assert.Equal(BindingIdentity.Of(Work), (string?)line.New["binding_identity"]);
+        Assert.Equal(System.Text.Encoding.UTF8.GetByteCount(preview.Description), (long)line.New["description"]!["bytes"]!);
+        Assert.DoesNotContain("never answers", line.New.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("hangs", line.New.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Catches a send of a text nobody previewed, of a preview past its day, or one made by anybody but a named person.
+    /// </summary>
+    [Fact]
+    public async Task Only_a_person_sends_and_only_a_preview_of_this_runtime_within_its_day()
+    {
+        var clock = new FixedClock(Noon);
+        await using var api = await StartAsync(clock: clock);
+        var preview = await PreviewAsync(api, "Campaign list hangs", "It waits.");
+
+        var unknown = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = PublicId.New("fbk"), actor = Ada }, HttpStatusCode.NotFound, Ct);
+        var role = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = preview.Mark, actor = new { type = "role", id = "manager" } }, HttpStatusCode.BadRequest, Ct);
+        clock.Advance(TimeSpan.FromHours(24) + TimeSpan.FromSeconds(1));
+        var expired = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, HttpStatusCode.NotFound, Ct);
+
+        Assert.Equal("feedback_preview_unknown", unknown.Code);
+        Assert.Equal("feedback_not_human", role.Code);
+        Assert.Equal("feedback_preview_unknown", expired.Code);
+        Assert.Equal(0, await SentLinesAsync(api));
+    }
+
+    /// <summary>
+    /// Catches a send that trusts the preview's masking when the contact list changed since: a person added after the
+    /// preview, and named in it, keeps the item from going. And a preview that gives a mark to an item its own check still
+    /// finds a contact in, which the send would then refuse: the one known way is a contact of two everyday words with a
+    /// masked path between them, since the check reads across a mark masking wrote and masking does not.
+    /// </summary>
+    [Fact]
+    public async Task A_contact_added_after_the_preview_keeps_the_item_from_going()
+    {
+        await using var api = await StartAsync();
+        var preview = await PreviewAsync(api, "Rosalind's reply was lost", "The reply from Rosalind Thackery never showed up.");
+        await ContactAsync(api, "Rosalind", "Thackery", "Bramblewood Tiles", "rosalind@bramblewood.example");
+
+        var refused = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("feedback_unmasked", refused.Code);
+        Assert.DoesNotContain("Rosalind", refused.Message, StringComparison.Ordinal);
+
+        await ContactAsync(api, "Rose", "Long", "Quarry Lane Glass", "rose@quarrylane.example");
+        var (status, body) = await api.PostAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Prices look wrong", text = $"The price rose {TempDataDir.HomeOf(api.Paths.Root)} long ago." }, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        var atPreview = JsonNode.Parse(body)!["error"]!;
+        Assert.Equal("feedback_unmasked", (string?)atPreview["code"]);
+        Assert.Contains("no mark is given", (string?)atPreview["message"], StringComparison.Ordinal);
+        Assert.DoesNotContain("price", (string?)atPreview["message"], StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(FeedbackService.MarkPrefix + "_", body, StringComparison.Ordinal);
+        Assert.Equal(0, await SentLinesAsync(api));
+    }
+
+    /// <summary>
+    /// Catches a refusal of the person read as an error rather than a hand-over, a hand-over without the item, or a code
+    /// mapped to the wrong reason.
+    /// </summary>
+    [Theory]
+    [InlineData(FeedbackContract.Refused, FailureClass.Permanent, FeedbackHandOverReason.Refused)]
+    [InlineData(FeedbackContract.RequesterUnresolved, FailureClass.Permanent, FeedbackHandOverReason.RequesterUnresolved)]
+    [InlineData(FeedbackContract.Failed, FailureClass.Permanent, FeedbackHandOverReason.SendFailed)]
+    [InlineData("provider_something_new", FailureClass.Permanent, FeedbackHandOverReason.SendFailed)]
+    public async Task A_provider_that_refuses_the_person_hands_the_item_over(string code, FailureClass failureClass, FeedbackHandOverReason reason)
+    {
+        await using var api = await StartAsync();
+        var preview = await PreviewAsync(api, "Campaign list hangs", "It waits.");
+        api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Failure(code, failureClass));
+
+        var sent = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+
+        Assert.Equal(FeedbackOutcome.HandedOver, sent.Outcome);
+        Assert.Equal(reason, sent.HandOver!.Reason);
+        Assert.Equal((preview.Title, preview.Description), (sent.HandOver.Title, sent.HandOver.Description));
+        Assert.Equal(PublicRepository.ProblemFormUrl(JasonVersion.Current, PublicRepository.Platform), sent.HandOver.Link);
+        Assert.True(sent.HandOver.AsksForDoctorFile);
+        Assert.Null(sent.Request);
+    }
+
+    /// <summary>
+    /// Catches a mark sent again after an end that may have made a request — the provider said it could not confirm one, or
+    /// answered that it made one at a moment the contract allows and .NET cannot read, a leap second —, or one kept from
+    /// going again after an end that made none; a refusal that sends the person to preview the same item again, which
+    /// could make a second request, rather than to the provider's email; and a limit that does not say when the next may
+    /// go.
+    /// </summary>
+    [Fact]
+    public async Task A_mark_whose_request_may_have_been_made_is_never_sent_again_and_one_refused_for_a_limit_may_be()
+    {
+        await using var api = await StartAsync();
+        var invoker = api.Resolve<FakeFeedbackInvoker>();
+        var unsettled = await PreviewAsync(api, "Campaign list hangs", "It waits.");
+        var limited = await PreviewAsync(api, "Campaign list hangs again", "It still waits.");
+        var leap = await PreviewAsync(api, "Campaign list hangs at midnight", "It waits a second longer.");
+        invoker.Answer(
+            FakeFeedbackInvoker.Failure(FeedbackContract.OutcomeUnknown, FailureClass.Ambiguous),
+            FakeFeedbackInvoker.Failure(FeedbackContract.LimitReached, FailureClass.Permanent, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 3600 }));
+
+        var unknown = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unsettled.Mark, actor = Ada }, HttpStatusCode.BadGateway, Ct);
+        var spent = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unsettled.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+        var limit = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = limited.Mark, actor = Ada }, HttpStatusCode.TooManyRequests, Ct);
+        var later = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = limited.Mark, actor = Ada }, Ct);
+        invoker.Answer(FakeFeedbackInvoker.Made("FB-9", createdAt: "2026-12-31T23:59:60Z"));
+        var unread = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.BadGateway, Ct);
+        var unreadAgain = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal((FeedbackContract.OutcomeUnknown, false), (unknown.Code, unknown.Retryable));
+        Assert.Equal((FeedbackContract.OutcomeUnknown, false), (spent.Code, spent.Retryable));
+        foreach (var said in new[] { unknown.Message, spent.Message })
+        {
+            Assert.Contains("comes by the provider's email", said, StringComparison.Ordinal);
+            Assert.DoesNotContain("preview", said, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal((FeedbackContract.LimitReached, true), (limit.Code, limit.Retryable));
+        Assert.Contains("3600 seconds", limit.Message, StringComparison.Ordinal);
+        Assert.Equal(FeedbackOutcome.Sent, later.Outcome);
+        Assert.Equal((FeedbackContract.OutcomeUnknown, FeedbackContract.OutcomeUnknown), (unread.Code, unreadAgain.Code));
+        await using var db = Open(api);
+        Assert.Equal([limited.Mark], await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).Select(entry => entry.Key).ToListAsync(Ct));
+    }
+
+    /// <summary>
+    /// Catches an account a person names that is ignored, or one accepted that no route binds at a plugin that sends
+    /// feedback.
+    /// </summary>
+    [Fact]
+    public async Task A_person_may_name_another_account_that_sends_feedback_and_no_other()
+    {
+        await using var api = await StartAsync();
+
+        var named = await api.PostOkAsync<FeedbackPreviewDto>(
+            Operations.FeedbackPreview, new { kind = "question", title = "Where are campaigns kept?", text = "Where?", plugin = Sender, binding = Home }, Ct);
+        var unknown = await api.PostErrorAsync(
+            Operations.FeedbackPreview, new { kind = "question", title = "Where?", text = "Where?", plugin = Other, binding = Work }, HttpStatusCode.BadRequest, Ct);
+        var sent = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = named.Mark, actor = Ada }, Ct);
+
+        Assert.Equal(BindingIdentity.Of(Home), named.Account!.BindingIdentity);
+        Assert.Equal("feedback_account_unknown", unknown.Code);
+        Assert.Equal(BindingIdentity.Of(Home), sent.Account!.BindingIdentity);
+        Assert.True(JsonNode.DeepEquals(Home, sent.Account.Binding));
+        await using var db = Open(api);
+        var line = Assert.Single(await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).ToListAsync(Ct));
+        Assert.Equal(BindingIdentity.Of(Home), (string?)line.New!["binding_identity"]);
+    }
+
+    /// <summary>
+    /// Catches a send that dies with the request that started it: the caller gives up while the provider is still making
+    /// the request, the send runs to its end, and the next send of the mark is answered from it with no second request.
+    /// </summary>
+    [Fact]
+    public async Task A_send_runs_to_its_end_when_the_caller_gives_up()
+    {
+        await using var api = await StartAsync();
+        var invoker = api.Resolve<FakeFeedbackInvoker>();
+        var preview = await PreviewAsync(api, "Campaign list hangs", "It waits.");
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        invoker.Answer(async (_, ct) =>
+        {
+            started.SetResult();
+            await release.Task.WaitAsync(ct);
+            return FakeFeedbackInvoker.Made("FB-77");
+        });
+
+        using (var gaveUp = CancellationTokenSource.CreateLinkedTokenSource(Ct))
+        {
+            var send = api.PostAsync(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, gaveUp.Token);
+            await started.Task.WaitAsync(Ct);
+            await gaveUp.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => send);
+        }
+
+        release.SetResult();
+        var after = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+
+        Assert.Equal("FB-77", after.Request!.Id);
+        Assert.Equal(1, await SentLinesAsync(api));
+    }
+
+    /// <summary>
+    /// Catches what a person typed reaching the runtime's log: a request line names the operation and never the body, and
+    /// nothing the feedback operations write names the item.
+    /// </summary>
+    [Fact]
+    public async Task An_item_s_words_never_reach_the_log()
+    {
+        const string Title = "Quillfeather heron sketch";
+        const string Words = "the heron drawing vanished from every draft";
+        await using var api = await StartAsync();
+
+        var preview = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "problem", title = Title, text = Words, words = Words }, Ct);
+        await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+        await api.PostErrorAsync(Operations.FeedbackPreview, new { kind = "praise", title = Title, text = Words }, HttpStatusCode.BadRequest, Ct);
+
+        await api.Runtime.StopAsync();
+        var log = string.Join('\n', Directory.GetFiles(api.Paths.LogsDirectory, "*", SearchOption.AllDirectories).SelectMany(File.ReadAllLines));
+
+        Assert.Contains(Operations.Route(Operations.FeedbackSend), log, StringComparison.Ordinal);
+        Assert.DoesNotContain("heron", log, StringComparison.Ordinal);
+    }
+
+    private static Task<FeedbackPreviewDto> PreviewAsync(RuntimeApiFixture api, string title, string text) =>
+        api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "problem", title, text }, Ct);
+
+    private static Task<ContactDto> ContactAsync(RuntimeApiFixture api, string first, string last, string company, string email) =>
+        api.PostOkAsync<ContactDto>(
+            Operations.ContactCreate,
+            new { first_name = first, last_name = last, company, channels = new[] { new { channel = "email", value = email } }, actor = Ada },
+            Ct);
+
+    private static Task<RuntimeApiFixture> StartAsync(bool routes = true, FixedClock? clock = null) =>
+        FeedbackWorld.StartAsync(clock ?? new FixedClock(Noon), Ct, routes);
+
+    private static JasonDbContext Open(RuntimeApiFixture api) => new(JasonDbContext.CreateOptions(api.Paths.DatabaseFile));
+
+    /// <summary>How many sends the journal recorded: one line for each request a provider made.</summary>
+    private static async Task<int> SentLinesAsync(RuntimeApiFixture api)
+    {
+        await using var db = Open(api);
+        return await db.Journal.CountAsync(entry => entry.Kind == JournalKinds.FeedbackSent, Ct);
+    }
+}

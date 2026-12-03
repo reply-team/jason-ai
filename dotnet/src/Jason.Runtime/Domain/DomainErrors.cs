@@ -454,6 +454,12 @@ public static class DomainErrors
             "decided_inside_a_run",
             $"This request comes from inside attempt `{attempt}`. Asking a campaign's manager for a review is a person's own word, given outside any run: a role leaves it to the cadence and the chronicle, or raises it as a decision.");
 
+    /// <summary>Inside a run, a send of feedback on Jason: the code of a person's word, in a sentence of its own.</summary>
+    public static ForbiddenException FeedbackInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Sending feedback on Jason is a person's own word, given outside any run: the person reads the item and sends it from their own session.");
+
     /// <summary>
     /// Inside a run, a patch of a send's input that names anybody but the run: whoever writes the text is one of its
     /// authors, and a review is told apart from them by the name the edit was made under.

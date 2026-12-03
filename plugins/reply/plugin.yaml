@@ -1,6 +1,6 @@
 manifest_version: 1
 id: reply
-version: 0.20.1
+version: 0.21.0
 kind: provider
 name: Reply
 description: >-
@@ -12,6 +12,9 @@ contracts:
   operations: [1]
   # The runtime's own reader asks the account's events of this package, from Reply's change feed (`reply inbox changes`).
   events: [1]
+  # The runtime sends a person's feedback on Jason through this package, as a request Reply makes under the account's own
+  # user: the one raw call the package makes (`reply api`), since no work command sends it.
+  feedback: [1]
 operations: [campaign.get, campaign.create, list_membership.add, campaign.enroll, enrollment.list, engagement.summarize, conversation.list, conversation.get, campaign.pause, campaign.activate, optout.record, enrollment.stop, conversation.reply, conversation.classify, conversation.close, conversation.reopen, contact.update, contact.delete, sender.list, schedule.list, social_invitation.send, message.send, message.status, message.cancel, audience.preview, audience.search, audience.search_status, audience.search_cancel, audience.filter_values, audience.availability]
 entry:
   module: main.js
@@ -50,7 +53,8 @@ capabilities:
         # computer, which Jason Desktop's Sign out runs and this package never does, from 0.24.0 —
         # and a browser's sign-in, `reply auth login`, that asks who signs in every time and clears a profile's team pin
         # the new sign-in cannot use, which Jason Desktop's sign-ins run and this package never does, from 0.25.0.
-        # This package makes no raw call. A reload runs the version command and refuses an older one.
+        # The one raw call this package makes, `reply api`, which sends a person's feedback on Jason, is in every one of
+        # these releases. A reload runs the version command and refuses an older one.
         min_version: 0.25.0
         version_command: ["--version"]
   # No `http`: every provider call goes through the CLI, which is what holds the credential. A package that could

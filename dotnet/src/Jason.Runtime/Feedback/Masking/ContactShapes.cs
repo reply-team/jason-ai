@@ -1,0 +1,158 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Jason.Runtime.Feedback.Masking;
+
+/// <summary>
+/// The shapes of a way to reach somebody: an email address, a LinkedIn address and a phone number, whether the person is
+/// one of Jason's contacts or anybody else.
+/// </summary>
+internal static partial class ContactShapes
+{
+    private const string LocalCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-";
+
+    /// <summary>Where a LinkedIn address picked up the end of a sentence.</summary>
+    private const string Trailing = ".,;:!?";
+
+    /// <summary>
+    /// Each email address in the text. An address is found from its <c>@</c> outwards rather than by a pattern tried at
+    /// every place, and the stretches between two <c>@</c> are disjoint, so the cost is linear in the text's length
+    /// however long a run of letters without one is. An underscore before the local part is not part of it, so
+    /// <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early.
+    /// </summary>
+    public static IReadOnlyList<(int Start, int End)> Emails(string text)
+    {
+        var spans = new List<(int Start, int End)>();
+        var lastEnd = 0;
+        for (var at = text.IndexOf('@', StringComparison.Ordinal); at >= 0; at = at + 1 < text.Length ? text.IndexOf('@', at + 1) : -1)
+        {
+            var start = at;
+            while (start > lastEnd && LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal))
+            {
+                start--;
+            }
+
+            var end = DomainEnd(text, at + 1);
+            if (start < at && end > 0)
+            {
+                spans.Add((start, end));
+                lastEnd = end;
+            }
+        }
+
+        return spans;
+    }
+
+    /// <summary>Whether the whole value is one email address.</summary>
+    public static bool IsEmail(string value) => Emails(value) is [var only] && only.Start == 0 && only.End == value.Length;
+
+    /// <summary>
+    /// Where a domain that starts at this index ends, or -1: labels of ASCII letters, digits and hyphens joined by single
+    /// dots, the last one two letters or more, not followed by a letter. Of the ends that fit, the furthest.
+    /// </summary>
+    private static int DomainEnd(string text, int from)
+    {
+        var to = from;
+        while (to < text.Length && (char.IsAsciiLetterOrDigit(text[to]) || text[to] is '-' or '.'))
+        {
+            to++;
+        }
+
+        for (var end = to; end > from; end--)
+        {
+            if (!char.IsAsciiLetter(text[end - 1]) || (end < text.Length && char.IsAsciiLetter(text[end])))
+            {
+                continue;
+            }
+
+            var lastDot = text.LastIndexOf('.', end - 1, end - from);
+            if (lastDot <= from || end - lastDot - 1 < 2 || !text.AsSpan(lastDot + 1, end - lastDot - 1).ContainsOnlyAsciiLetters())
+            {
+                continue;
+            }
+
+            if (!text.AsSpan(from, lastDot - from).Contains("..", StringComparison.Ordinal) && text[from] != '.')
+            {
+                return end;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool ContainsOnlyAsciiLetters(this ReadOnlySpan<char> span)
+    {
+        foreach (var character in span)
+        {
+            if (!char.IsAsciiLetter(character))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>A LinkedIn address in one form: lower case, no scheme, no <c>www</c> or country part, no trailing slash.</summary>
+    public static string LinkedInKey(string address)
+    {
+        var key = address.Trim().ToLowerInvariant();
+        key = key.StartsWith("https://", StringComparison.Ordinal) ? key[8..] : key.StartsWith("http://", StringComparison.Ordinal) ? key[7..] : key;
+        var dot = key.IndexOf('.', StringComparison.Ordinal);
+        if (dot is 2 or 3 && key[..dot].All(char.IsAsciiLetterLower) && !key.StartsWith("linkedin.", StringComparison.Ordinal))
+        {
+            key = key[(dot + 1)..];
+        }
+
+        return key.TrimEnd('/');
+    }
+
+    /// <summary>A LinkedIn address found in a text, split from the punctuation of a sentence it picked up.</summary>
+    public static (string Core, string Tail) SplitTail(string found)
+    {
+        var core = found.TrimEnd(Trailing.ToCharArray());
+        return (core, found[core.Length..]);
+    }
+
+    /// <summary>The digits of a text, in order.</summary>
+    public static string Digits(string text)
+    {
+        var digits = new StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            if (char.IsAsciiDigit(character))
+            {
+                digits.Append(character);
+            }
+        }
+
+        return digits.ToString();
+    }
+
+    /// <summary>A LinkedIn address of a person, a company or an old public profile, with or without its scheme.</summary>
+    [GeneratedRegex(@"(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub)/[^\s""'<>)\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    public static partial Regex LinkedIn();
+
+    /// <summary>A whole value that is one LinkedIn address.</summary>
+    [GeneratedRegex(@"\A(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub)/[^\s""'<>)\]]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    public static partial Regex WholeLinkedIn();
+
+    /// <summary>An international number, or a North American one with its area code in brackets.</summary>
+    [GeneratedRegex(@"(?<![\w+])\+[0-9][0-9 ().-]{6,}[0-9](?!\w)|\([0-9]{3}\)\s?[0-9]{3}[-.\s][0-9]{4}\b", RegexOptions.CultureInvariant)]
+    public static partial Regex Phone();
+
+    /// <summary>A North American number written plainly: <c>415-555-0101</c>, <c>415 555 0101</c>.</summary>
+    [GeneratedRegex(@"\b[0-9]{3}[-. ][0-9]{3}[-. ][0-9]{4}\b", RegexOptions.CultureInvariant)]
+    public static partial Regex PlainPhone();
+
+    /// <summary>
+    /// A run of digits with spaces and punctuation, in which a contact's number is looked for by its digits. Letters,
+    /// underscores and plus signs do not hide its digits; another digit does.
+    /// </summary>
+    [GeneratedRegex(@"(?<![0-9])\+?\(?[0-9][0-9 ().+-]{6,}[0-9](?![0-9])", RegexOptions.CultureInvariant)]
+    public static partial Regex PhoneRun();
+
+    /// <summary>A whole value that is a phone number's shape.</summary>
+    [GeneratedRegex(@"\A\+?\(?[0-9][0-9 ().-]*[0-9]\z", RegexOptions.CultureInvariant)]
+    public static partial Regex WholePhone();
+}

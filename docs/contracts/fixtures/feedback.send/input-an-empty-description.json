@@ -1,0 +1,19 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "a description with nothing in it",
+  "input": {
+    "kind": "problem",
+    "title": "campaign list waits and never answers",
+    "description": "",
+    "idempotency_key": "fbk_01KBW6G0M3Q7T9X2C5V8N4R6PZ"
+  },
+  "expect": {
+    "invalid": [
+      {
+        "pointer": "/description",
+        "reason": "min_length"
+      }
+    ]
+  }
+}

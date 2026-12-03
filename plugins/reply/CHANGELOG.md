@@ -3,6 +3,21 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.21.0
+
+- Sends a person's feedback on Jason. The manifest declares the feedback contract, `contracts.feedback: [1]`, and the
+  runtime hands the package `feedback.send`: one item a person read, masked, and agreed to send to the team that makes
+  Jason, which Reply makes a request of under the account's own user and answers by email. It goes by the CLI's raw call,
+  `reply api /v3/support/jason-feedback --method POST --body -`, the one raw call the package makes, since no work command
+  sends it. The item goes on stdin exactly as the runtime composed it, and nothing of it reaches the command line or a
+  log. Each answer of Reply's route ends in the contract's own code: a field Reply refused, named by the field alone
+  (`feedback_invalid`); the account refused (`feedback_refused`) or its user not taken as the one who asks
+  (`feedback_requester_unresolved`), which the runtime hands to the person to post themselves; the day's limit
+  (`feedback_limit_reached`) and Reply busy (`feedback_busy`), each with the wait Reply named; and a request Reply could
+  not confirm, or whose answer was lost (`feedback_outcome_unknown`), which is not sent again. Needs Jason 0.53.0 or
+  newer, the release that reads the contract: an older runtime refuses the package at the reload, `unknown_field`.
+  reply-cli 0.25.0 is still the oldest it takes: `reply api` is in every release from long before it.
+
 ## 0.20.1
 
 - Needs reply-cli 0.25.0 or newer, the release whose browser sign-in, `reply auth login`, asks who signs in every time,

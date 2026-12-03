@@ -233,7 +233,7 @@ export const cliCommandTree: readonly string[] = [
     'campaign pause', 'campaign remove-contacts', 'campaign reopen-contacts', 'campaign review', 'campaign set-send-mode', 'campaign start', 'campaign summary',
     'campaign update', 'campaign update-context', 'contact archive', 'contact create', 'contact get',
     'contact list', 'contact thread', 'contact threads', 'contact update', 'decision answer', 'decision get', 'decision list', 'decision raise',
-    'doctor', 'events backfill', 'events signal', 'events sources', 'export', 'import', 'install', 'journal append', 'journal kinds', 'journal list',
+    'doctor', 'events backfill', 'events signal', 'events sources', 'export', 'feedback preview', 'feedback send', 'import', 'install', 'journal append', 'journal kinds', 'journal list',
     'journal watch', 'launches lift', 'launches list', 'logs', 'notification disable', 'notification enable', 'operation describe', 'plugin grant', 'plugin install', 'plugin list',
     'plugin reload', 'plugin revoke', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
     'profile get', 'profile list', 'profile set-default', 'profile unset-default', 'profile update', 'project create', 'project get', 'project link',
@@ -271,7 +271,7 @@ export function modeFence(fence: ChatFence, mode: ChatMode): ChatFence {
  */
 export const requestFileVerbs: readonly string[] = [
     'campaign add-contacts', 'campaign archive', 'campaign continue-contacts', 'campaign create', 'campaign finish-contacts', 'campaign pause',
-    'campaign remove-contacts', 'campaign reopen-contacts', 'campaign start', 'campaign update', 'campaign update-context', 'contact archive', 'contact create', 'contact update', 'journal append', 'preference set', 'profile create',
+    'campaign remove-contacts', 'campaign reopen-contacts', 'campaign start', 'campaign update', 'campaign update-context', 'contact archive', 'contact create', 'contact update', 'feedback preview', 'journal append', 'preference set', 'profile create',
     'profile update', 'project create', 'project update', 'report submit', 'role add', 'rolenote set', 'workitem cancel', 'workitem complete',
     'workitem create', 'workitem resume', 'workitem set-result', 'workitem update',
 ];

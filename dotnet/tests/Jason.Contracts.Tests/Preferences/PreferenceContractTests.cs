@@ -14,14 +14,15 @@ namespace Jason.Contracts.Tests.Preferences;
 public sealed class PreferenceContractTests
 {
     [Fact]
-    public void The_family_publishes_the_interactive_host_the_two_send_modes_the_sender_s_identity_and_the_tone_of_voice_at_version_1()
+    public void The_family_publishes_the_interactive_host_the_feedback_level_the_two_send_modes_the_sender_s_identity_and_the_tone_of_voice_at_version_1()
     {
-        string[] keys = ["agent.interactive_host", "send_mode.cold", "send_mode.warm", "sender.identity", "tone_of_voice"];
+        string[] keys = ["agent.interactive_host", "feedback.level", "send_mode.cold", "send_mode.warm", "sender.identity", "tone_of_voice"];
         Assert.Equal(keys, PreferenceCatalog.All.Select(contract => contract.Key));
         Assert.All(PreferenceCatalog.All, contract => Assert.True(contract.Version == 1, $"{contract.Key} is at version {contract.Version}."));
-        Assert.Same(PreferenceCatalog.All[3], PreferenceCatalog.Find("sender.identity"));
+        Assert.Same(PreferenceCatalog.All[4], PreferenceCatalog.Find("sender.identity"));
         Assert.True(PreferenceCatalog.Knows("tone_of_voice"));
         Assert.True(PreferenceCatalog.Knows("agent.interactive_host"));
+        Assert.True(PreferenceCatalog.Knows("feedback.level"));
         Assert.True(PreferenceCatalog.Knows("send_mode.cold"));
         Assert.True(PreferenceCatalog.Knows("send_mode.warm"));
         Assert.False(PreferenceCatalog.Knows("tone"));
@@ -60,6 +61,22 @@ public sealed class PreferenceContractTests
         Assert.Equal(
             Enum.GetValues<Jason.Contracts.Api.AgentHostKind>().Select(Jason.Contracts.Hosts.AgentHosts.Word),
             Names(schema["properties"]!["host"]!["enum"]));
+    }
+
+    /// <summary>
+    /// How readily an agent offers to send feedback is one word of two. Catches a third word, such as one that collects
+    /// without asking, being accepted before any agent knows how to honour it, and a level that stops being required.
+    /// </summary>
+    [Fact]
+    public void The_feedback_level_is_one_word_off_or_suggest()
+    {
+        var contract = PreferenceCatalog.Find("feedback.level")!;
+        var schema = contract.ValueSchema;
+        Assert.Equal(["level"], Names(schema["required"]));
+        Assert.Equal(["level"], ((JsonObject)schema["properties"]!).Select(property => property.Key));
+        Assert.False((bool)schema["additionalProperties"]!);
+        Assert.Equal(["off", "suggest"], Names(schema["properties"]!["level"]!["enum"]));
+        Assert.Contains("Unset means suggest.", contract.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

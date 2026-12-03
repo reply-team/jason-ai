@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Events;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Plugins;
 
 namespace Jason.Runtime.Plugins.Manifest;
@@ -34,12 +35,14 @@ public sealed record CapabilityRequests(ExecRequestSpec? Exec, HttpRequestSpec? 
 
 /// <summary>
 /// The contract versions a plugin speaks: the plugin-host protocol, the canonical operations (for a notification plugin,
-/// the delivery contract), and the events contract, which only a provider that reads its accounts' events declares —
-/// empty for every other.
+/// the delivery contract), the events contract, which only a provider that reads its accounts' events declares, and the
+/// feedback contract, which only a provider that sends a person's feedback declares — each empty for every other.
 /// </summary>
 public sealed record ManifestContracts(IReadOnlyList<int> Protocol, IReadOnlyList<int> Operations)
 {
     public IReadOnlyList<int> Events { get; init; } = [];
+
+    public IReadOnlyList<int> Feedback { get; init; } = [];
 }
 
 /// <summary>
@@ -165,6 +168,9 @@ public sealed record PluginManifest(
 
     /// <summary>Whether this is a provider that reads its accounts' events, in a version of the events contract this build speaks.</summary>
     public bool ReadsEvents => Kind == PluginKind.Provider && Contracts.Events.Contains(EventsContract.CurrentVersion);
+
+    /// <summary>Whether this is a provider that sends a person's feedback, in a version of the feedback contract this build speaks.</summary>
+    public bool SendsFeedback => Kind == PluginKind.Provider && Contracts.Feedback.Contains(FeedbackContract.CurrentVersion);
 }
 
 /// <summary>The ceilings of this installation, which a manifest may approach but never raise.</summary>

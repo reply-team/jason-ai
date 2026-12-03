@@ -48,6 +48,7 @@ public sealed class JournalKindInventoryTests
         [JournalKinds.MessageBounceObserved] = "provider identifiers",
         [JournalKinds.MessageUnsentObserved] = "provider identifiers",
         [JournalKinds.ProviderBlocked] = "provider identifiers",
+        [JournalKinds.FeedbackSent] = "provider identifiers",
         [JournalKinds.ExternalEffectReported] = "the effect, tool and operation a report names",
         [JournalKinds.NotificationSent] = "the failure text and receipts notification channels reported",
     };

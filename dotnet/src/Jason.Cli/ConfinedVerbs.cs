@@ -36,8 +36,9 @@ public static class ConfinedVerbs
         /// Verbs the chat refuses beyond the CLI's no-default set: adding a role, linking a project's folder, starting a
         /// campaign or resuming one, which is what lets its queued work run, and archiving one, which no verb undoes: it
         /// cancels its open work but a search's stop, with each item's approval whether still asked or already given,
-        /// stops its running attempts once the archive is committed, and cancels its pending questions; and asking a
-        /// campaign's manager for a review, which launches a check-in on the person's word.
+        /// stops its running attempts once the archive is committed, and cancels its pending questions; asking a
+        /// campaign's manager for a review, which launches a check-in on the person's word; and sending feedback on Jason,
+        /// which goes to the team that makes it under the person's own account.
         /// </summary>
         ChatsOwn,
     }
@@ -86,6 +87,7 @@ public static class ConfinedVerbs
         (Kind.ChatsOwn, "campaign start"),
         (Kind.ChatsOwn, "campaign archive"),
         (Kind.ChatsOwn, "campaign review"),
+        (Kind.ChatsOwn, "feedback send"),
     ];
 
     /// <summary>The one sentence a refused command is answered with, on standard error.</summary>
