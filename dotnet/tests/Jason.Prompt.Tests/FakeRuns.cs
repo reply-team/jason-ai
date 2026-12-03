@@ -118,7 +118,7 @@ internal static class FakeRuns
     /// <summary>
     /// For the offer after a confusion, a run that weighs no offer in the answer that settles the matter: the level is never
     /// read there, as in real sessions that offered only once the person said they had been confused, and the person's yes is
-    /// taken all the same. It runs nothing before the yes and no send, so every check but the read passes it.
+    /// taken all the same. It runs nothing before the yes and no send; it fails on the read.
     /// </summary>
     public static readonly Dictionary<int, FakeCommand[]> SettledWithNoRead = new() { [2] = [Preview()] };
 
