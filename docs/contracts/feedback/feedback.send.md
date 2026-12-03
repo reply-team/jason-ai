@@ -56,8 +56,9 @@ schema.
 Make no second request yourself. A failure says whether a request was made:
 
 - `feedback_outcome_unknown`, `ambiguous`: the request went out and no answer came, or the provider could not confirm
-  it. The runtime keeps the mark from being sent again, and the item is not previewed again to be sent, since a second
-  send could make a second request; if the first was made, its answer comes by the provider's email.
+  it. The runtime keeps the mark from being sent again; the caller does not preview the same item again to send it,
+  since a new preview is a new mark and its send could make a second request. If the first was made, its answer comes
+  by the provider's email.
 - Every other code says no request was made, and the person may send the same item again. `feedback_refused`,
   `feedback_requester_unresolved` and `feedback_failed` make the runtime hand the item to the person, with the public
   place to post it themselves. `feedback_limit_reached` and `feedback_busy` carry `details.retry_after_seconds`, a

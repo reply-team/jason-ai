@@ -85,9 +85,11 @@ public static class FeedbackCommands
             + "provider's email; or handed_over, where there is no account, or the provider refused the person or failed "
             + "without making a request, with where they post the item themselves, in public. Sending a mark again makes no second request: one that went is "
             + "answered with what it made, and one whose request may have been made (feedback_outcome_unknown) is not sent "
-            + "again, neither by its mark nor by a new preview of the same item: if the request was made, its answer comes by the "
-            + "provider's email. A limit or a busy provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is "
-            + "known for a day, and only to the runtime that previewed it: after a restart, preview again. If this command "
+            + "again by its mark; do not preview the same item again to send it either, since a new preview is a new mark and "
+            + "would make a second request: if the first was made, its answer comes by the provider's email. A limit or a busy "
+            + "provider (feedback_limit_reached, feedback_busy) is retryable and says when. A mark is known for a day, and only "
+            + "to the runtime that previewed it: after a restart, preview again, but never an item whose send ended in "
+            + "feedback_outcome_unknown. If this command "
             + "stops waiting, the send still runs to its end; send the mark again to read what it made. "
             + ActorOption.RefusedInsideARun);
         var mark = new Argument<string>("mark") { Description = "The mark a preview answered, fbk_..." };

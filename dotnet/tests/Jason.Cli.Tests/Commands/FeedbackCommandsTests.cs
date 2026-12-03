@@ -94,8 +94,8 @@ public class FeedbackCommandsTests
     /// person the item, that the hand-over's place is public, that whatever the person wrote goes on standard input, never
     /// on a command line another process may read, that a preview may be refused with no mark, and which hosts --host takes;
     /// a send's that does not say it waits for the person's word, what a repeat does, that an item whose request may have
-    /// been made goes no more, not even from a new preview, and its answer comes by email, or that it is refused from
-    /// inside a run.
+    /// been made goes no more and is not previewed again to be sent, since a new preview's mark would make a second request,
+    /// that a restart's new preview excepts it, and that its answer comes by email, or that it is refused from inside a run.
     /// </summary>
     [Fact]
     public async Task Each_verb_s_help_says_what_it_does_and_what_it_never_does()
@@ -121,8 +121,10 @@ public class FeedbackCommandsTests
         foreach (var said in new[]
         {
             "Run it only once the person has read the item and said to send it", "Sending a mark again makes no second request",
-            "feedback_outcome_unknown", "nor by a new preview of the same item", "its answer comes by the provider's email",
-            "after a restart, preview again", "the send still runs to its end",
+            "feedback_outcome_unknown",
+            "do not preview the same item again to send it either, since a new preview is a new mark and would make a second request",
+            "its answer comes by the provider's email",
+            "after a restart, preview again, but never an item whose send ended in feedback_outcome_unknown", "the send still runs to its end",
             Flat(ActorOption.RefusedInsideARun), Flat(ConfinedVerbs.Help),
         })
         {
