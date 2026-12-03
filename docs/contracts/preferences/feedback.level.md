@@ -41,8 +41,10 @@ jason preference unset feedback.level --actor human:Marta
 ```
 
 The file `level.json` holds the value shown above, so the inner quotes reach the runtime on every shell. Unsetting
-removes the value, and the agent may offer again. The installation's record of what changed keeps that it was set and
-unset, by whom and when, with the value's size and a hash of it — never the value itself.
+removes the value, and the agent may offer again. A person also switches it in Jason Desktop's Settings, under
+Feedback: the switch **Suggest feedback** writes `suggest` when turned on and `off` when turned off, in the person's
+name, and never unsets the key. The installation's record of what changed keeps that it was set and unset, by whom and
+when, with the value's size and a hash of it — never the value itself.
 
 ## The fields
 

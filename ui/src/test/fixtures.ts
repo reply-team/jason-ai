@@ -436,10 +436,14 @@ import routeResolveGlobalDefault from '../../../docs/api/fixtures/route.resolve/
 import routeResolveNoRoute from '../../../docs/api/fixtures/route.resolve/no-route.json';
 import routeResolveOwnRoute from '../../../docs/api/fixtures/route.resolve/own-route.json';
 import routeResolveUnroutedFirst from '../../../docs/api/fixtures/route.resolve/unrouted-first.json';
+import preferenceListFeedbackLevelOff from '../../../docs/api/fixtures/preference.list/feedback-level-off.json';
+import preferenceListFeedbackLevelSuggest from '../../../docs/api/fixtures/preference.list/feedback-level-suggest.json';
 import preferenceListModeAutomaticVoiceUnset from '../../../docs/api/fixtures/preference.list/mode-automatic-voice-unset.json';
 import preferenceListModesEveryMessage from '../../../docs/api/fixtures/preference.list/modes-every-message.json';
 import preferenceListNone from '../../../docs/api/fixtures/preference.list/none.json';
 import preferenceListSet from '../../../docs/api/fixtures/preference.list/set.json';
+import preferenceSetFeedbackLevelOff from '../../../docs/api/fixtures/preference.set/feedback-level-off.json';
+import preferenceSetFeedbackLevelSuggest from '../../../docs/api/fixtures/preference.set/feedback-level-suggest.json';
 import preferenceSetSendModeCold from '../../../docs/api/fixtures/preference.set/send-mode-cold.json';
 import preferenceSetSendModeColdEveryMessage from '../../../docs/api/fixtures/preference.set/send-mode-cold-every-message.json';
 import preferenceSetSendModeWarm from '../../../docs/api/fixtures/preference.set/send-mode-warm.json';
@@ -1628,6 +1632,14 @@ export const fixtures = {
     'route.resolve/no-route': routeResolveNoRoute satisfies Exchange<RouteResolveRequest, ErrorEnvelope>,
     'route.resolve/own-route': routeResolveOwnRoute satisfies Exchange<RouteResolveRequest, RouteResolution>,
     'route.resolve/unrouted-first': routeResolveUnroutedFirst satisfies Exchange<RouteResolveRequest, ErrorEnvelope>,
+    'preference.list/feedback-level-off': preferenceListFeedbackLevelOff satisfies Exchange<
+        object,
+        Page<PreferenceItem>
+    >,
+    'preference.list/feedback-level-suggest': preferenceListFeedbackLevelSuggest satisfies Exchange<
+        object,
+        Page<PreferenceItem>
+    >,
     'preference.list/mode-automatic-voice-unset': preferenceListModeAutomaticVoiceUnset satisfies Exchange<
         object,
         Page<PreferenceItem>
@@ -1638,6 +1650,14 @@ export const fixtures = {
     >,
     'preference.list/none': preferenceListNone satisfies Exchange<object, Page<PreferenceItem>>,
     'preference.list/set': preferenceListSet satisfies Exchange<object, Page<PreferenceItem>>,
+    'preference.set/feedback-level-off': preferenceSetFeedbackLevelOff satisfies Exchange<
+        PreferenceSetRequest,
+        PreferenceItem
+    >,
+    'preference.set/feedback-level-suggest': preferenceSetFeedbackLevelSuggest satisfies Exchange<
+        PreferenceSetRequest,
+        PreferenceItem
+    >,
     'preference.set/send-mode-cold': preferenceSetSendModeCold satisfies Exchange<PreferenceSetRequest, PreferenceItem>,
     'preference.set/send-mode-cold-every-message': preferenceSetSendModeColdEveryMessage satisfies Exchange<
         PreferenceSetRequest,

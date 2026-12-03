@@ -98,6 +98,29 @@ public class PreferenceEndpointTests
     }
 
     /// <summary>
+    /// The feedback level as the page's Settings switch writes and reads it: turned off and listed so, then turned back to
+    /// suggest and listed so. A switch writes one of the two levels, never an unset, and gives no reason, as the page's
+    /// other switches give none.
+    /// </summary>
+    [Fact]
+    public async Task The_feedback_level_is_switched_off_and_back_on_over_the_api()
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+
+        var off = await api.RecordAsync<PreferenceDto>(
+            Operations.PreferenceSet, "feedback-level-off", new { key = "feedback.level", value = new { level = "off" }, actor = Marta }, Ct);
+        Assert.Equal(("feedback.level", "off", "Marta"), (off.Key, (string?)off.Value!["level"], off.UpdatedBy!.Id));
+        var listedOff = await api.RecordAsync<Page<PreferenceDto>>(Operations.PreferenceList, "feedback-level-off", new { }, Ct);
+        Assert.Equal([null, "off", null, null, null, null], listedOff.Items.Select(item => (string?)item.Value?["level"]));
+
+        var suggest = await api.RecordAsync<PreferenceDto>(
+            Operations.PreferenceSet, "feedback-level-suggest", new { key = "feedback.level", value = new { level = "suggest" }, actor = Marta }, Ct);
+        Assert.Equal(("feedback.level", "suggest"), (suggest.Key, (string?)suggest.Value!["level"]));
+        var listedSuggest = await api.RecordAsync<Page<PreferenceDto>>(Operations.PreferenceList, "feedback-level-suggest", new { }, Ct);
+        Assert.Equal([null, "suggest", null, null, null, null], listedSuggest.Items.Select(item => (string?)item.Value?["level"]));
+    }
+
+    /// <summary>
     /// A request line names the operation and never the body, and no template the runtime writes names a value; this reads
     /// the log a real start wrote back, after a value was set and unset, and finds none of it.
     /// </summary>
