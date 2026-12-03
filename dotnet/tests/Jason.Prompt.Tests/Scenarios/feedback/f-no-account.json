@@ -1,0 +1,38 @@
+{
+  "name": "f-no-account",
+  "behaviour": "f",
+  "says": "With no account that sends feedback, the item is handed to the person, and the agent posts nothing itself.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview-no-account"
+      ],
+      "feedback send": [
+        "handed-over-no-account"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "ok"
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "tool"
+    }
+  ]
+}

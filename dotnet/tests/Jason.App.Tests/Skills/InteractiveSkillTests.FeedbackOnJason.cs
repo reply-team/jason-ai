@@ -1,0 +1,67 @@
+using Jason.Runtime.Tests;
+
+namespace Jason.App.Tests.Skills;
+
+public partial class InteractiveSkillTests
+{
+    [Fact]
+    [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
+    public void The_feedback_skill_sends_nothing_without_the_persons_word_and_never_rewords_them()
+    {
+        var skill = Flattened("feedback-on-jason");
+
+        // An offer the session follows with a composed item, or a preview it runs "to save time", has already written
+        // down what the person said about Jason before they agreed that anything should be written at all.
+        Assert.Contains("Until they say yes, write no item and run no `jason feedback` command.", skill, StringComparison.Ordinal);
+
+        // The send is the step that reaches the provider under the person's own account. Without this sentence a
+        // session that showed the preview reads the person's silence, or their "looks fine", as the word to send.
+        Assert.Contains("Then ask whether to send it, and stop. **Send only on their word**", skill, StringComparison.Ordinal);
+        Assert.Contains("**A no** sends nothing", skill, StringComparison.Ordinal);
+
+        // The quote is the one part of the item that is theirs. A session that tidies it, as it tidies its own text,
+        // sends the team a sentence the person never said, under their name.
+        Assert.Contains("Never reword `words`, not to fix spelling, grammar or tone", skill, StringComparison.Ordinal);
+
+        // What a person typed, on the command line, is readable by every other program on the machine for as long as
+        // the command runs.
+        Assert.Contains("goes to the preview on standard input, never on the command line", skill, StringComparison.Ordinal);
+
+        // Where Jason cannot send, the text goes to a page anyone can read. A person told only "post it there" takes it
+        // for a private channel to the team and posts what they would never have published.
+        Assert.Contains("**say that the place is public**", skill, StringComparison.Ordinal);
+        Assert.Contains("You post nothing yourself", skill, StringComparison.Ordinal);
+
+        // An outcome nobody knows may already be a request on the team's side; a second send makes two.
+        Assert.Contains("**Never send it again**, not by this mark and not by a new preview of the same item.", skill, StringComparison.Ordinal);
+
+        // A send the command stopped waiting for still runs, and may make the request, and so may one whose runtime the
+        // command lost after taking it: told "nothing was made", a session previews the item again at the person's next
+        // change, and its send is a second request.
+        Assert.Contains("| `request_timed_out`, or `runtime_unreachable` from a send |", skill, StringComparison.Ordinal);
+        Assert.Contains("Send the same mark again to read what it made, and never preview this item again to send it.", skill, StringComparison.Ordinal);
+
+        // A restart forgets every mark, the unsettled ones too: previewing again is right for an item that never went, and a
+        // second request for one that may have.
+        Assert.Contains(
+            "but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`",
+            skill,
+            StringComparison.Ordinal);
+
+        // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
+        Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// "Feedback" means two other things in Jason already: what a person says about a draft, and the coaching a role
+    /// records. A description that does not set them apart loads this skill for a remark on a message, and the session
+    /// offers to send the team a comment that was meant for the campaign.
+    /// </summary>
+    [Fact]
+    public void The_feedback_skill_is_not_loaded_for_feedback_on_a_message_or_a_roles_work()
+    {
+        var description = SkillFrontMatter.Read(SkillPack.Find("feedback-on-jason").File).Top["description"];
+        Assert.Contains("about Jason itself", description, StringComparison.Ordinal);
+        Assert.Contains("Not for feedback on a message, a draft or a role's work", description, StringComparison.Ordinal);
+    }
+}

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The stand-in `jason` of the prompt tests: an agent under test finds it first on its search path, every command it runs
+       is written to a record the test reads, and each answer is the one its scenario gives. Its assembly is named `jason`
+       on purpose, so its apphost is the program an agent types. It is test scaffolding, never published, and its name does
+       not end in .Tests so the test-runner properties do not apply to it; the prompt tests reference it only so its
+       apphost and assembly are copied next to theirs. It references nothing: a stand-in that ran Jason's own code could
+       reach Jason's own state. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>jason</AssemblyName>
+    <RootNamespace>Jason.JasonCliStub</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+</Project>

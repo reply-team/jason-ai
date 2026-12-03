@@ -47,6 +47,7 @@ public partial class NothingHereRegistersClaudeCodesPluginTests
     [InlineData("Jason.Runtime.Tests")]
     [InlineData("Jason.Contracts.Tests")]
     [InlineData("Jason.PluginHost.Tests")]
+    [InlineData("Jason.Prompt.Tests")]
     public void No_file_that_names_a_registering_act_can_also_reach_the_real_environment(string project)
     {
         var offenders = Offenders(Path.Combine(RepositoryRoot(), "dotnet", "tests", project), "NothingHereRegistersClaudeCodesPluginTests.cs");

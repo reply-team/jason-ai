@@ -355,7 +355,7 @@ jobs:
           # one part without anyone naming it.
           PARTS: >-
             [{"part":"the critical tier","tier":"true","projects":"","namespaces":"","classes":"","rest":"false"},
-            {"part":"App","tier":"false","projects":"Jason.App.Tests","namespaces":"","classes":"","rest":"false"},
+            {"part":"App","tier":"false","projects":"Jason.App.Tests Jason.Prompt.Tests","namespaces":"","classes":"","rest":"false"},
             {"part":"Cli, Contracts and PluginHost","tier":"false","projects":"Jason.Cli.Tests Jason.Contracts.Tests Jason.PluginHost.Tests","namespaces":"","classes":"","rest":"false"},
             {"part":"Runtime 1 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Plugins","classes":"","rest":"false"},
             {"part":"Runtime 2 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"","classes":"Jason.Runtime.Tests.Plugins.Reply.ReplyMessage* Jason.Runtime.Tests.Plugins.Reply.ReplySocial* Jason.Runtime.Tests.Plugins.Reply.ReplyStub*","rest":"false"},

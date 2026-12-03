@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prompt tests: a skill's agreed behaviour, read from the commands an agent runs. A scenario is data; the harness runs
+       an agent host in a folder of its own, with the stand-in `jason` first on its search path, and judges the record.
+       Its ordinary tests run the harness with a fake agent; a real agent runs only when a person asks for it (PromptGate). -->
+  <ItemGroup>
+    <!-- Jason's own deployment code places the pack in the agent's folder, and renders the real help the stand-in prints. -->
+    <ProjectReference Include="../../src/Jason.Cli/Jason.Cli.csproj" />
+    <!-- The stand-in, for its apphost `jason` and its assembly, copied next to the tests. -->
+    <ProjectReference Include="../Jason.JasonCliStub/Jason.JasonCliStub.csproj" />
+    <!-- The runtime's own types, which the stand-in's staged answers are held to. -->
+    <ProjectReference Include="../../src/Jason.Runtime/Jason.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Scenarios/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The process table and the program runner that start nothing, for the deployment run in this process. -->
+    <Compile Include="../Jason.Cli.Tests/Process/FakeProcessControl.cs" Link="Harness/FakeProcessControl.cs" />
+    <Compile Include="../Jason.Cli.Tests/Process/FakeProgramRunner.cs" Link="Harness/FakeProgramRunner.cs" />
+    <!-- The muxer by its full path: the stand-in's apphost is given its folder as DOTNET_ROOT. -->
+    <Compile Include="../Jason.Runtime.Tests/Muxer.cs" Link="Harness/Muxer.cs" />
+    <!-- The one rule against a test matching a sentence the system words in the machine's language: each test assembly reads itself. -->
+    <Compile Include="../Jason.Runtime.Tests/SystemSentenceTests.cs" Link="SystemSentenceTests.cs" />
+    <!-- The critical tier's attribute and its families, one vocabulary in every test assembly. -->
+    <Compile Include="../Jason.Runtime.Tests/Critical.cs" Link="Critical.cs" />
+    <!-- The critical tier's table and its guard: each test assembly holds its own column of the table to what it discovers. -->
+    <Compile Include="../Jason.Runtime.Tests/CriticalTier.cs" Link="CriticalTier.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The test platform's repeat of a failed test, which CI turns on: a failed test is run again, alone, at most twice. -->
+    <PackageReference Include="Microsoft.Testing.Extensions.Retry" />
+  </ItemGroup>
+</Project>

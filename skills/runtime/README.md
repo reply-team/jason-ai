@@ -1,14 +1,14 @@
 # Runtime skills
 
 Skills that teach an AI agent how to operate Jason itself: turning an objective into durable campaign work,
-presenting what is waiting on a person, running the installation, reading why something stopped, and telling
-Jason about effects produced outside it. They move in lockstep with the runtime's API and **ship with it**:
+presenting what is waiting on a person, running the installation, reading why something stopped, telling Jason
+about effects produced outside it, and sending what a person thinks of Jason to the team that makes it. They move in lockstep with the runtime's API and **ship with it**:
 this pack ships with Jason **0.53.0**.
 
 Every command any of these skills prints is handed to this build's own argument router by a test on every run,
 so a skill cannot drift from the program it ships beside.
 
-**What they do not teach yet.** Of the nine, `jason skills install` and `jason skills update` are mentioned only
+**What they do not teach yet.** Of the ten, `jason skills install` and `jason skills update` are mentioned only
 by `operating-the-installation`, `jason status` only by it, `troubleshooting-jason`, `customising-jason` and
 `managed-campaign-work`, and `jason logs` and `jason doctor` are taught by `troubleshooting-jason` only. `verified` in
 this repository means a named agent host read *that exact text* — its description and its body — while driving
@@ -44,6 +44,10 @@ description that promises everything matches nothing.
   apart, a subscribing plugin that is behind or failing and the rewind that is a person's, the repairs that are safe, and the diagnostic file `jason doctor` writes.
 - [`reporting-outside-effects`](reporting-outside-effects/SKILL.md) — Telling Jason about an effect
   produced somewhere else, before it acts on a view of the world that is wrong.
+- [`feedback-on-jason`](feedback-on-jason/SKILL.md) — What a person thinks of Jason itself, sent to the team that
+  makes it: when a session may offer it and how often, the level the person sets for that, one item written with them
+  and shown to them masked before it goes, sent on their word under their own account, and handed to them to post in
+  public where Jason cannot send it.
 - [`planner-in-session`](planner-in-session/SKILL.md) — The planner's judgement in a person's own
   conversation about a campaign: its first words on where the person's files live, an opening in the order a real
   start needs, with who writes and how the company sounds set as the person's word, taking a brief as it comes and
@@ -69,7 +73,7 @@ jason skills install --pack jason-runtime-skills
 jason skills update --pack jason-runtime-skills
 ```
 
-That deploys the nine interactive skills into the agent harnesses it finds, and the nine role skills below
+That deploys the ten interactive skills into the agent harnesses it finds, and the nine role skills below
 into the runtime's own data directory, where the runtime reads them at every launch. The second destination is
 not optional: a runtime with no role skills launches every role untaught — which is why it can be deployed on
 its own, into nothing but the runtime's directory:

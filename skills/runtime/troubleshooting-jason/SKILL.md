@@ -538,6 +538,11 @@ text and receipts notification channels reported, entries people and agents wrot
 gave, and the reasons they typed — so use it only when the person asks for it, and pass on the warning it
 prints.
 
+**Feedback comes first.** Whether or not a file was written, a report goes first to the team that makes Jason, as
+feedback, when the person wants it to: `feedback-on-jason` says when to offer it, writes it with them from the four
+things below, shows it to them masked, and sends it only on their word, under their own account. It carries no file.
+The problem form is the public place, and the one the file goes to.
+
 After the file is written, `jason doctor` prints the address of the repository's problem form in its result and
 on stderr, as `problem_report_url` in the result, with the version and the platform filled in. **Offer the person that link: opening the issue, with the file
 attached, is their act, never yours.** A file made with `--include-journal` goes only to the support address

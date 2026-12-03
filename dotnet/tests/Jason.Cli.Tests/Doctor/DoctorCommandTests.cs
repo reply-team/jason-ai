@@ -37,10 +37,13 @@ public sealed class DoctorCommandTests
         "This bundle includes what the journal entries say: campaign names and fields as they changed, project names as they changed, the folders a project link recorded, campaign and work-item contexts as they changed, result formats, the addresses and numbers put on or taken off the do-not-contact register, the accounts a campaign's routes and the global routes bind, the grants people gave plugins: hosts, programs, variable names, API families, directories and journal kinds, the options decisions were answered with, the errors attempts ended with, provider identifiers, the verdicts roles recorded on replies and the decisions whose answers they carry, and the standing approvals people set: their categories, reactions, goals and limits, the effect, tool and operation a report names, the failure text and receipts notification channels reported, entries people and agents wrote themselves, the names actors gave, and the reasons they typed. Read it before you share it.";
 
     /// <summary>
-    /// What a written bundle says on stderr about where a problem goes, typed out for the same reason: the form, with the
-    /// file attached, and the support address for a file made with the journal's entries.
+    /// What a written bundle says on stderr about where a problem goes, typed out for the same reason: feedback first,
+    /// then the form, with the file attached, and the support address for a file made with the journal's entries.
     /// </summary>
-    private const string ToAnIssue = "Report a problem as an issue, with this file attached: ";
+    private const string FeedbackFirst =
+        "A problem goes first to the team that makes Jason, as feedback: your agent writes it with you and sends it on your word, under your own account where one here sends feedback (jason feedback --help).";
+
+    private const string ToAnIssue = "Or report it as an issue, in public, with this file attached: ";
 
     private const string MadeToBeShared =
         "The file is made to be shared; read it first. A file made with --include-journal goes only to the support address under Getting help, https://github.com/reply-team/jason-ai#getting-help, never to an issue.";
@@ -49,7 +52,7 @@ public sealed class DoctorCommandTests
         "This file was made with --include-journal, so it goes only to the support address under Getting help, https://github.com/reply-team/jason-ai#getting-help, never to an issue.";
 
     private const string JournalThenAnIssue =
-        "A problem is reported as an issue with a file made without --include-journal, which is made to be shared; read it first: ";
+        "Or report it as an issue, in public, with a file made without --include-journal, which is made to be shared; read it first: ";
 
     /// <summary>Two in the afternoon two hours east of Greenwich, which is noon in UTC: the name is written in UTC.</summary>
     private static readonly DateTimeOffset Now = new(2026, 10, 4, 14, 0, 0, TimeSpan.FromHours(2));
@@ -87,7 +90,7 @@ public sealed class DoctorCommandTests
         var (exit, output, error) = await RunAsync(dir, runtime, Plain);
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Equal([ToAnIssue + IssueUrl(), MadeToBeShared], Lines(error));
+        Assert.Equal([FeedbackFirst, ToAnIssue + IssueUrl(), MadeToBeShared], Lines(error));
 
         var path = Path.Combine(dir.Paths.LogsDirectory, "doctor", DefaultName + ".json");
         Assert.True(File.Exists(path), $"Nothing at {path}; the data directory holds: {string.Join(", ", Tree(dir.Paths.Root))}");
@@ -531,8 +534,8 @@ public sealed class DoctorCommandTests
             {
                 (true, false) => string.Empty,
                 (true, true) => string.Join(Environment.NewLine, JournalWarning, JournalToSupport, string.Empty),
-                (false, false) => string.Join(Environment.NewLine, ToAnIssue + IssueUrl(), MadeToBeShared, string.Empty),
-                (false, true) => string.Join(Environment.NewLine, JournalWarning, JournalToSupport, JournalThenAnIssue + IssueUrl(), string.Empty),
+                (false, false) => string.Join(Environment.NewLine, FeedbackFirst, ToAnIssue + IssueUrl(), MadeToBeShared, string.Empty),
+                (false, true) => string.Join(Environment.NewLine, JournalWarning, JournalToSupport, FeedbackFirst, JournalThenAnIssue + IssueUrl(), string.Empty),
             },
             error);
         IReadOnlyList<string> warnings = includeJournal ? [JournalWarning, JournalToSupport] : [];
@@ -546,7 +549,8 @@ public sealed class DoctorCommandTests
     // ---- where a problem goes ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A written bundle ends with where a problem is reported: the repository's issue form, with the two fields this
+    /// A written bundle ends with where a problem is reported: feedback to the team that makes Jason first, sent under
+    /// the person's own account and read by no one in public; then the repository's issue form, with the two fields this
     /// command knows, the version and the platform, filled in through the form's own field ids and encoded as a query
     /// is, so a version's plus sign stays one and a space never splits the address. It goes on stderr, where the
     /// journal's warning goes, and into the result on stdout as problem_report_url, since an agent reads the body and not
@@ -564,11 +568,12 @@ public sealed class DoctorCommandTests
 
         Assert.Equal(ExitCodes.Success, exit);
         var lines = Lines(error);
-        Assert.Equal(2, lines.Length);
-        Assert.StartsWith(ToAnIssue, lines[0], StringComparison.Ordinal);
-        Assert.Equal(MadeToBeShared, lines[1]);
+        Assert.Equal(3, lines.Length);
+        Assert.Equal(FeedbackFirst, lines[0]);
+        Assert.StartsWith(ToAnIssue, lines[1], StringComparison.Ordinal);
+        Assert.Equal(MadeToBeShared, lines[2]);
 
-        var address = new Uri(lines[0][ToAnIssue.Length..]);
+        var address = new Uri(lines[1][ToAnIssue.Length..]);
         Assert.Equal("https://github.com/reply-team/jason-ai/issues/new", address.GetLeftPart(UriPartial.Path));
         Assert.DoesNotContain(' ', address.OriginalString);
         Assert.DoesNotContain('+', address.Query);
@@ -605,7 +610,7 @@ public sealed class DoctorCommandTests
         var (exit, output, error) = await RunAsync(dir, Running(dir), Plain with { IncludeJournal = true, Human = human });
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Equal([JournalWarning, JournalToSupport, JournalThenAnIssue + IssueUrl()], Lines(error));
+        Assert.Equal([JournalWarning, JournalToSupport, FeedbackFirst, JournalThenAnIssue + IssueUrl()], Lines(error));
         if (human)
         {
             Assert.DoesNotContain(Lines(output), line => line.Contains("Problem form", StringComparison.Ordinal));
@@ -887,7 +892,8 @@ public sealed class DoctorCommandTests
         // Where a problem goes, said where the contract is.
         Assert.Contains("https://github.com/reply-team/jason-ai/issues/new?template=problem.yml&version=<version>&platform=<platform>", help, StringComparison.Ordinal);
         Assert.Contains("A file made with --include-journal goes only to the support address under Getting help, https://github.com/reply-team/jason-ai#getting-help, never to an issue.", Flat(help), StringComparison.Ordinal);
-        Assert.Contains("Opening the issue is the person's act: nothing is sent.", Flat(help), StringComparison.Ordinal);
+        Assert.Contains(FeedbackFirst, Flat(help), StringComparison.Ordinal);
+        Assert.Contains("Sending feedback and opening the issue are the person's acts: nothing is sent.", Flat(help), StringComparison.Ordinal);
     }
 
     /// <summary>The bounds the help states are the composer's, each in the bundle's own bytes, and the bundle's ceiling.</summary>

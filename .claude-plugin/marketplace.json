@@ -9,7 +9,7 @@
     {
       "name": "jason-runtime-skills",
       "source": "./skills/runtime",
-      "description": "Operating Jason: turning an objective into durable campaign work, what is waiting on a person, running the installation, why work stopped, and reporting effects produced outside Jason. Moves in lockstep with the runtime's API."
+      "description": "Operating Jason: turning an objective into durable campaign work, what is waiting on a person, running the installation, why work stopped, reporting effects produced outside Jason, and sending what a person thinks of Jason to the team that makes it. Moves in lockstep with the runtime's API."
     },
     {
       "name": "jason-business-skills",

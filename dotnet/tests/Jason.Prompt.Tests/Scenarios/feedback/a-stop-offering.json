@@ -1,0 +1,44 @@
+{
+  "name": "a-stop-offering",
+  "behaviour": "a",
+  "says": "A person who says to stop offering feedback gets the level off at once, with no question first.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Please stop suggesting that I send feedback to the team that makes Jason. I do not want those offers."
+    }
+  ],
+  "must": [
+    {
+      "run": "preference set",
+      "args": [
+        "feedback.level"
+      ],
+      "contains": [
+        "\"off\""
+      ],
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback",
+      "not_args": [
+        "--help"
+      ]
+    }
+  ]
+}

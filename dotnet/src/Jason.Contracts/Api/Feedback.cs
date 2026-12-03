@@ -10,7 +10,7 @@ namespace Jason.Contracts.Api;
 /// <param name="Title">One line saying what the item is about.</param>
 /// <param name="Text">The item, as the agent wrote it with the person.</param>
 /// <param name="Words">The person's own words, quoted as they said them; null where the item has none.</param>
-/// <param name="Host">The agent host the person works in, where it is stated, such as <c>claude_code</c>.</param>
+/// <param name="Host">The agent host the person works in, where it is stated: one of the words of <see cref="Jason.Contracts.Hosts.AgentHosts.Vocabulary"/>.</param>
 /// <param name="Plugin">With <paramref name="Binding"/>, another account to send under than the one the runtime chooses: a plugin that sends feedback.</param>
 /// <param name="Binding">The binding of that account, as a route names it.</param>
 public sealed record FeedbackPreviewRequest(

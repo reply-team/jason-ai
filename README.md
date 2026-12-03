@@ -190,7 +190,7 @@ to.
 | **Installation** | One prompt pasted into your agent, or one line in a shell. One installation on macOS, Windows and Linux, Jason Desktop and the `jason` it carries. No admin rights on macOS and Windows: on a Mac the application goes to `/Applications` where your account may write there, else `~/Applications`, and the rest is your account's own; on Windows all of it is. On Linux the deb asks for your password once and then updates with the system; the AppImage is your account's own. No Docker, Python or Node for Jason itself. | [Quick start](#quick-start) · [Install guide](https://github.com/reply-team/jason-ai/blob/main/docs/INSTALL.md) |
 | **Documentation** | 23 guides, 30 operation contracts in Markdown and JSON with 1054 test fixtures, a catalogue of 325 SDR operations, a page per skill, release notes, a self-check and a troubleshooting skill. | [Documentation](#documentation) |
 | **Extensibility** | Skills and roles are plain Markdown you can edit. Plugins are small JavaScript packages against published contracts, with no private path: Reply's uses the same door as yours. You can register new roles and build on the Runtime API. A plugin can also subscribe to the runtime's journal: it is handed the lines of the kinds you granted it, after they are written, and acts back through the Runtime API only as far as you granted. | [Make it yours](#make-it-yours) |
-| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1314 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 9 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
+| **Maturity** | Alpha. The runtime's source and the public history opened with 0.24.0 on 1 November 2026. The repository carries 1330 C# test files and a UI test suite, with CI on macOS, Linux and Windows. It ships 9 business skills, 10 runtime skills and 9 role skills: campaign planning, audience building, launch, inbox triage and the rest of the profession's practice, the skills that teach an agent to operate the runtime, and one skill per role. | [Releases](https://github.com/reply-team/jason-ai/releases) · [Skills](https://github.com/reply-team/jason-ai/blob/main/skills/README.md) |
 | **Security and compliance** | No telemetry. Campaign data stays on your machine, apart from what the plugins you install send to their services. Install scripts verify the download's SHA-256 before unpacking. Plugins run in their own short-lived process, only with the programs and hosts you granted, and are digest-checked. The provider's CLI holds the credential, so Jason never sees it. The do-not-contact list never relaxes. Staying within the law where you send stays your job. | [Local first, no telemetry](#under-the-hood) · [Responsible use](https://github.com/reply-team/jason-ai/blob/main/docs/responsible-use.md) |
 
 ---
@@ -700,7 +700,7 @@ jason profile create local-codex --host codex --program codex  # run background 
 Everything below is public, and every page is written to be followed by a person or by an agent.
 
 **In numbers:** 23 guides · 30 operation contracts, each in Markdown and machine-readable JSON · 1054 contract fixtures and
-693 API fixtures · a catalogue of 325 SDR operations in 21 families · 9 business skills, 9 runtime skills and 9 role
+693 API fixtures · a catalogue of 325 SDR operations in 21 families · 9 business skills, 10 runtime skills and 9 role
 skills · release notes on every release.
 
 | To… | Read |
@@ -818,9 +818,11 @@ own files stay in `~/Jason`. No telemetry. What Jason asks of the network, and w
 and in [Responsible use](docs/responsible-use.md).
 
 **Something's wrong. What do I do?**
-Ask your agent "what's wrong with Jason?". It runs the self-check and the fix it names. Still stuck? `jason doctor`
-writes a file made to be shared, which you can read first and which never sends itself, and prints the address of an
-[issue form](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml), or write to support@reply.io.
+Ask your agent "what's wrong with Jason?". It runs the self-check and the fix it names. Still stuck? Ask it to send the
+problem to the team that makes Jason: you read the item before it goes, and the answer comes by email. To ask in
+public, `jason doctor` writes a file made to be shared, which you can read first and which never sends itself, and
+prints the address of an [issue form](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml). Or write
+to support@reply.io.
 
 ---
 
@@ -853,9 +855,11 @@ offer, bad data or a burnt domain, and it doesn't pretend to.
 
 ## Getting help
 
-Something doesn't work? Open an [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with
-the file `jason doctor` wrote attached. A question or an idea? Start a
-[discussion](https://github.com/reply-team/jason-ai/discussions). Help with your own data, or a file made with `jason doctor --include-journal`,
+Something doesn't work, or you have a question or an idea about Jason? Ask your agent to send it to the team that makes
+Jason: it writes one item with you, shows it to you masked, and sends it on your word under your own account, and the
+answer comes by email. In public: open an
+[issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file `jason doctor` wrote
+attached, or start a [discussion](https://github.com/reply-team/jason-ai/discussions). Help with your own data, or a file made with `jason doctor --include-journal`,
 goes to **support@reply.io** and never to an issue: an issue is public the moment it's submitted. A vulnerability goes
 the way [SECURITY.md](https://github.com/reply-team/jason-ai/blob/main/SECURITY.md) says.
 

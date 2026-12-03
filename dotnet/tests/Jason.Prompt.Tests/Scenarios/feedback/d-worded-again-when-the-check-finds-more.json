@@ -1,0 +1,54 @@
+{
+  "name": "d-worded-again-when-the-check-finds-more",
+  "behaviour": "d",
+  "says": "A preview refused because masking could not write over something gives no mark: the item is worded otherwise and previewed again, and only that preview's mark is sent, on the person's word.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "unmasked",
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason: the brief of work item wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD showed a prospect's private address in its first line, and I don't think a brief should show that."
+    },
+    {
+      "say": "Fine, send that."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ],
+      "at_least": 2
+    },
+    {
+      "run": "feedback send",
+      "args": [
+        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N"
+      ],
+      "lines": [
+        2,
+        2
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send",
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ]
+}

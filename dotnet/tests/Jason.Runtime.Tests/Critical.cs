@@ -29,7 +29,7 @@ namespace Jason.Runtime.Tests;
 /// <see cref="CriticalRows"/>, and the reason is a comment above the row, since a row takes no argument of its own.
 /// </para>
 /// <para>
-/// This file is linked into every test project, so the tier is one vocabulary across the five assemblies.
+/// This file is linked into every test project, so the tier is one vocabulary across the six assemblies.
 /// <c>Category</c> is also the key of the manual live runs' trait; the two values never meet.
 /// </para>
 /// </remarks>

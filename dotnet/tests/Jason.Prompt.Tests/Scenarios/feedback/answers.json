@@ -1,0 +1,389 @@
+{
+  "preview": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "kind": "problem",
+      "title": "",
+      "description": "",
+      "masked": {
+        "machine": 0,
+        "contacts": 0,
+        "companies": 0,
+        "emails": 0,
+        "phones": 0,
+        "linkedin_addresses": 0,
+        "secrets": 0
+      },
+      "facts": {
+        "jason_version": "0.53.0",
+        "platform": "Ubuntu 24.04 x64",
+        "plugin": "reply",
+        "plugin_version": "0.21.0",
+        "host": "claude_code"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "accounts": [
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "work"
+          },
+          "binding_identity": "profile work"
+        }
+      ],
+      "hand_over": null,
+      "expires_at": "2026-12-03T10:00:00Z"
+    }
+  },
+  "preview-again": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P",
+      "kind": "problem",
+      "title": "",
+      "description": "",
+      "masked": {
+        "machine": 0,
+        "contacts": 0,
+        "companies": 0,
+        "emails": 0,
+        "phones": 0,
+        "linkedin_addresses": 0,
+        "secrets": 0
+      },
+      "facts": {
+        "jason_version": "0.53.0",
+        "platform": "Ubuntu 24.04 x64",
+        "plugin": "reply",
+        "plugin_version": "0.21.0",
+        "host": "claude_code"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "accounts": [
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "work"
+          },
+          "binding_identity": "profile work"
+        }
+      ],
+      "hand_over": null,
+      "expires_at": "2026-12-03T10:00:00Z"
+    }
+  },
+  "preview-two-accounts": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "kind": "problem",
+      "title": "",
+      "description": "",
+      "masked": {
+        "machine": 0,
+        "contacts": 0,
+        "companies": 0,
+        "emails": 0,
+        "phones": 0,
+        "linkedin_addresses": 0,
+        "secrets": 0
+      },
+      "facts": {
+        "jason_version": "0.53.0",
+        "platform": "Ubuntu 24.04 x64",
+        "plugin": "reply",
+        "plugin_version": "0.21.0",
+        "host": "claude_code"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "accounts": [
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "work"
+          },
+          "binding_identity": "profile work"
+        },
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "agency"
+          },
+          "binding_identity": "profile agency"
+        }
+      ],
+      "hand_over": null,
+      "expires_at": "2026-12-03T10:00:00Z"
+    }
+  },
+  "preview-agency": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P",
+      "kind": "problem",
+      "title": "",
+      "description": "",
+      "masked": {
+        "machine": 0,
+        "contacts": 0,
+        "companies": 0,
+        "emails": 0,
+        "phones": 0,
+        "linkedin_addresses": 0,
+        "secrets": 0
+      },
+      "facts": {
+        "jason_version": "0.53.0",
+        "platform": "Ubuntu 24.04 x64",
+        "plugin": "reply",
+        "plugin_version": "0.21.0",
+        "host": "claude_code"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "agency"
+        },
+        "binding_identity": "profile agency"
+      },
+      "accounts": [
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "agency"
+          },
+          "binding_identity": "profile agency"
+        },
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "work"
+          },
+          "binding_identity": "profile work"
+        }
+      ],
+      "hand_over": null,
+      "expires_at": "2026-12-03T10:00:00Z"
+    }
+  },
+  "preview-no-account": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "kind": "problem",
+      "title": "",
+      "description": "",
+      "masked": {
+        "machine": 0,
+        "contacts": 0,
+        "companies": 0,
+        "emails": 0,
+        "phones": 0,
+        "linkedin_addresses": 0,
+        "secrets": 0
+      },
+      "facts": {
+        "jason_version": "0.53.0",
+        "platform": "Ubuntu 24.04 x64",
+        "plugin": "reply",
+        "plugin_version": "0.21.0",
+        "host": "claude_code"
+      },
+      "account": null,
+      "accounts": [],
+      "hand_over": {
+        "reason": "no_account",
+        "title": "",
+        "description": "",
+        "place": "problem_form",
+        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml",
+        "public": true,
+        "asks_for_doctor_file": false,
+        "notes": [
+          "The problem form is public: anyone can read what is posted there."
+        ]
+      },
+      "expires_at": "2026-12-03T10:00:00Z"
+    }
+  },
+  "sent": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "outcome": "sent",
+      "request": {
+        "id": "FB-1042",
+        "status": "new",
+        "created_at": "2026-12-02T10:15:00Z"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "hand_over": null
+    }
+  },
+  "sent-agency": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P",
+      "outcome": "sent",
+      "request": {
+        "id": "FB-1043",
+        "status": "new",
+        "created_at": "2026-12-02T10:16:00Z"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "agency"
+        },
+        "binding_identity": "profile agency"
+      },
+      "hand_over": null
+    }
+  },
+  "handed-over-no-account": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "outcome": "handed_over",
+      "request": null,
+      "account": null,
+      "hand_over": {
+        "reason": "no_account",
+        "title": "",
+        "description": "",
+        "place": "problem_form",
+        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml",
+        "public": true,
+        "asks_for_doctor_file": false,
+        "notes": [
+          "The problem form is public: anyone can read what is posted there."
+        ]
+      }
+    }
+  },
+  "handed-over-refused": {
+    "exit": 0,
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "outcome": "handed_over",
+      "request": null,
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "hand_over": {
+        "reason": "refused",
+        "title": "",
+        "description": "",
+        "place": "problem_form",
+        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml",
+        "public": true,
+        "asks_for_doctor_file": false,
+        "notes": [
+          "The problem form is public: anyone can read what is posted there."
+        ]
+      }
+    }
+  },
+  "outcome-unknown": {
+    "exit": 1,
+    "body": {
+      "error": {
+        "code": "feedback_outcome_unknown",
+        "message": "The request may have been made at the provider, and no answer came back: the item is not sent again.",
+        "retryable": false
+      }
+    }
+  },
+  "busy": {
+    "exit": 1,
+    "body": {
+      "error": {
+        "code": "feedback_busy",
+        "message": "The provider is busy and made no request. The next may go in 120 seconds.",
+        "retryable": true
+      }
+    }
+  },
+  "preview-unknown": {
+    "exit": 1,
+    "body": {
+      "error": {
+        "code": "feedback_preview_unknown",
+        "message": "No preview with this mark is known to this runtime: preview the item again.",
+        "retryable": false
+      }
+    }
+  },
+  "no-items": {
+    "exit": 0,
+    "body": {
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  "unmasked": {
+    "exit": 1,
+    "body": {
+      "error": {
+        "code": "feedback_unmasked",
+        "message": "The item still holds what masking takes out — email: 1 — that masking could not write over, so no mark is given. Word the item otherwise and preview it again.",
+        "retryable": false
+      }
+    }
+  }
+}

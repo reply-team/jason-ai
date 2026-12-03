@@ -7,8 +7,9 @@ asks you to accept anything. They are the statements the runtime's earlier licen
 
 ## Data
 
-The runtime runs on your machines and stores its data there. ReplyApp Inc. does not receive your content, and apart
-from the requests described below the runtime sends no telemetry, usage data or crash reports.
+The runtime runs on your machines and stores its data there. ReplyApp Inc. does not receive your content, except
+feedback you choose to send it (below), and apart from the requests described below the runtime sends no telemetry,
+usage data or crash reports.
 
 ### Update check and downloads
 
@@ -44,12 +45,23 @@ your IP address and the standard headers of npm's requests.
 When you configure the runtime to act at third-party providers through plugins, to start an AI agent, or to send
 notifications, the runtime does so with your accounts and credentials, and the data involved is exchanged between you
 and those third parties under your agreements with them. ReplyApp Inc. is not a party to those exchanges, even when the
-provider is ReplyApp Inc.; ReplyApp Inc.'s services are governed by their own terms.
+provider is ReplyApp Inc., except for feedback you send it (below); ReplyApp Inc.'s services are governed by their own
+terms.
+
+### Feedback you send
+
+When you choose to send feedback on Jason to the team that makes it, the runtime first shows you the item as it would
+go, and sends it only when you say so: one request, made through your own Reply account and under its identity, to
+ReplyApp Inc. The item holds the title and the text you agreed to, with your own words as you gave them, after the
+runtime has replaced the names, addresses, numbers and keys it recognises, and Jason's version, your system, the plugin
+that sends it and its version, and the agent you work in. ReplyApp Inc. receives it as a support request, answers you by
+email at that account's address, and processes it under its privacy policy (<https://reply.io/privacy-policy/>). Nothing
+of this kind is sent unless you send it.
 
 ### Personal data
 
-For personal data that you process with the runtime, you are the controller. Apart from the records described above,
-ReplyApp Inc. does not process personal data through the runtime.
+For personal data that you process with the runtime, you are the controller. Apart from the records and the feedback
+described above, ReplyApp Inc. does not process personal data through the runtime.
 
 ## Your responsibilities
 

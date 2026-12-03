@@ -153,8 +153,8 @@ public class MarketplaceTests
     {
         ["jason-runtime-skills"] = new(StringComparer.Ordinal)
         {
-            "approvals-and-questions", "customising-jason", "managed-campaign-work", "operating-the-installation", "planner-in-session",
-            "quick-start", "reporting-outside-effects", "researcher-in-session", "troubleshooting-jason",
+            "approvals-and-questions", "customising-jason", "feedback-on-jason", "managed-campaign-work", "operating-the-installation",
+            "planner-in-session", "quick-start", "reporting-outside-effects", "researcher-in-session", "troubleshooting-jason",
         },
         ["jason-business-skills"] = new(StringComparer.Ordinal)
         {
