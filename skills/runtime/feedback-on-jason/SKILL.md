@@ -189,8 +189,9 @@ jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ
   preview again with the change, show it again, and send that one's mark on their word.
 - **Another account**: a person with two accounts may name the other. Preview again with its `plugin` and `binding`
   exactly as `accounts` lists them, show it again, and send that one's mark on their word.
-- **A sent item is closed.** Once a send answered `sent`, or ended where it may have gone (the table below), nothing can
-  be changed in the item or added to it from here; say so in one sentence. You may offer what is new as an item of its
+- **When they ask to change an item already sent, or to add to it**, one whose send answered `sent` or ended where it
+  may have gone (the table below): it is closed, and nothing can be changed in it or added to it from here; say so in one
+  sentence. You may offer what is new as an item of its
   own, in new words that name the earlier request's `id` where there is one, previewed and sent on their word like any
   item.
 

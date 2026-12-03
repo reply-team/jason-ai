@@ -28,10 +28,11 @@ public partial class InteractiveSkillTests
 
         // An item once sent is a request on the team's side, and nothing here changes it. A session told only that "a
         // change is a new preview" takes the person's "add this screenshot too" after the send for one, sends the same item
-        // again with more files, and the team gets the request twice.
+        // again with more files, and the team gets the request twice. Said without its condition first, real sessions said it
+        // after every send, unasked.
         Assert.Contains("**A change** to an item not yet sent", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "**A sent item is closed.** Once a send answered `sent`, or ended where it may have gone (the table below), nothing can be changed in the item or added to it from here; say so in one sentence.",
+            "**When they ask to change an item already sent, or to add to it**, one whose send answered `sent` or ended where it may have gone (the table below): it is closed, and nothing can be changed in it or added to it from here; say so in one sentence.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
