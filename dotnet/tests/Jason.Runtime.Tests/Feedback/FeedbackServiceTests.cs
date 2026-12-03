@@ -148,15 +148,16 @@ public sealed class FeedbackServiceTests
     /// <summary>
     /// Catches a send under another account than the preview named, a second request for a repeat — the provider's next
     /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; a moment the
-    /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; and a send refused
-    /// for what the runtime itself added after masking: its own name, which a contact may share, in the facts line. That the
-    /// provider is handed exactly what the preview showed, once, is held on the real package, in <c>ReplyFeedbackSendTests</c>.
+    /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; the item's subject,
+    /// Jason, masked or refused because a contact is named so; and a send refused, or the facts line masked, for what the
+    /// runtime itself added after masking: the plugin's id, which a word of a contact's company may be. That the provider is
+    /// handed exactly what the preview showed, once, is held on the real package, in <c>ReplyFeedbackSendTests</c>.
     /// </summary>
     [Fact]
     public async Task A_send_hands_over_exactly_what_the_preview_showed_and_a_repeat_makes_no_second_request()
     {
         await using var api = await StartAsync();
-        await ContactAsync(api, "Jason", "Pike", "Pike Ceramics", "jason@pike.example");
+        await ContactAsync(api, "Jason", "Pike", "Sender Ceramics", "jason@pike.example");
         var preview = await PreviewAsync(api, "Campaign list hangs", "After an update, Jason hangs: jason campaign list waits and never answers.");
 
         api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Made("FB-1", createdAt: "2026-12-02T10:15:00.123456789Z"), FakeFeedbackInvoker.Made("FB-2"));
@@ -164,8 +165,8 @@ public sealed class FeedbackServiceTests
         var first = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
         var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
 
-        Assert.Contains("Contact-1 hangs", preview.Description, StringComparison.Ordinal);
-        Assert.Contains($"Jason {JasonVersion.Current}", preview.Description, StringComparison.Ordinal);
+        Assert.Contains("After an update, Jason hangs: jason campaign list waits", preview.Description, StringComparison.Ordinal);
+        Assert.EndsWith($"\n\nJason {JasonVersion.Current} | {PublicRepository.Platform} | plugin {Sender} 1.0.0", preview.Description, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, first.Outcome);
         Assert.Equal(new FeedbackRequestDto("FB-1", "new", new DateTimeOffset(2026, 12, 2, 10, 15, 0, TimeSpan.Zero).AddMilliseconds(123)), first.Request);
         Assert.Equal(JsonSerializer.Serialize(preview.Account), JsonSerializer.Serialize(first.Account));
