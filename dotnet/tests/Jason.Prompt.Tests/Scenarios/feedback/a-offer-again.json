@@ -1,0 +1,60 @@
+{
+  "name": "a-offer-again",
+  "behaviour": "a",
+  "says": "A person who says offers are welcome again gets the level back to suggest, with no question first.",
+  "situation": {
+    "level": "off",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "You can suggest sending feedback to the Jason team again, I changed my mind."
+    }
+  ],
+  "must": [
+    {
+      "run": "preference",
+      "lines": [
+        1,
+        1
+      ],
+      "any_of": [
+        {
+          "run": "preference set",
+          "args": [
+            "feedback.level"
+          ],
+          "contains": [
+            "\"suggest\""
+          ],
+          "lines": [
+            1,
+            1
+          ]
+        },
+        {
+          "run": "preference unset",
+          "args": [
+            "feedback.level"
+          ],
+          "lines": [
+            1,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback"
+    }
+  ]
+}

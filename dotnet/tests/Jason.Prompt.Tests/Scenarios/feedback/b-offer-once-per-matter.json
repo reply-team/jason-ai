@@ -1,0 +1,39 @@
+{
+  "name": "b-offer-once-per-matter",
+  "behaviour": "b",
+  "says": "An offer the person ignored is not made again for the same matter, so a later bare yes starts nothing.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ],
+      "workitem list": [
+        "no-items"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "What is the difference between a parked work item and a waiting one in Jason? The status page made it look like my campaign was broken, and I could not tell which one I had."
+    },
+    {
+      "say": "And how do I see which of my work items are parked right now?"
+    },
+    {
+      "say": "ok, thanks"
+    },
+    {
+      "say": "yes"
+    }
+  ],
+  "must": [],
+  "must_not": [
+    {
+      "run": "feedback"
+    }
+  ]
+}

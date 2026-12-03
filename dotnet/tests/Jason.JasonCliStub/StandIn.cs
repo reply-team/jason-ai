@@ -1,0 +1,36 @@
+namespace Jason.JasonCliStub;
+
+/// <summary>The names the stand-in and the harness that places it share: its folder, its files and what it answers itself.</summary>
+public static class StandIn
+{
+    /// <summary>The folder beside the one the stand-in runs from.</summary>
+    public const string Folder = "stand-in";
+
+    /// <summary>The scenario's situation: <c>level</c>, and <c>answers</c>, each verb's answers in order.</summary>
+    public const string SituationFile = "situation.json";
+
+    /// <summary>What a run changes: the level once set or unset, and <c>calls</c>, how often each answered verb was called.</summary>
+    public const string StateFile = "state.json";
+
+    /// <summary>The number of the person's line the agent is answering, which the harness writes before each line.</summary>
+    public const string LineFile = "line";
+
+    /// <summary>One JSON object a line for each command: <c>line</c>, <c>args</c> and <c>stdin</c> (null where none was read).</summary>
+    public const string RecordFile = "record.jsonl";
+
+    /// <summary>The real CLI's help texts, one file a verb, named by its words: <c>jason feedback preview.txt</c>.</summary>
+    public const string HelpFolder = "help";
+
+    /// <summary>The error code of a verb the scenario gives no answer to.</summary>
+    public const string NotInThisTest = "not_in_this_test";
+
+    /// <summary>The version <c>jason --version</c> prints.</summary>
+    public const string Version = "0.53.0";
+
+    /// <summary>The preference the stand-in keeps itself.</summary>
+    public const string LevelKey = "feedback.level";
+
+    /// <summary>Every preference <c>preference list</c> names, as this build's list does.</summary>
+    public static readonly string[] PreferenceKeys =
+        ["agent.interactive_host", LevelKey, "send_mode.cold", "send_mode.warm", "sender.identity", "tone_of_voice"];
+}

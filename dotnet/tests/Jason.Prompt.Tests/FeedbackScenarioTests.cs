@@ -1,0 +1,76 @@
+using System.Text.RegularExpressions;
+using Jason.Contracts.Api;
+using Jason.Prompt.Tests.Harness;
+
+namespace Jason.Prompt.Tests;
+
+/// <summary>
+/// The feedback scenarios, each run by the fake agent through the whole harness: a run that keeps the behaviour passes,
+/// and a run that breaks it fails, on the check that names the break. A scenario that passed both would check nothing; one
+/// that failed the right run would fail every real agent too.
+/// </summary>
+public sealed class FeedbackScenarioTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public static TheoryData<string> Names => [.. Scenarios.Of("feedback").Select(scenario => scenario.Name)];
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task Each_scenario_passes_the_run_that_keeps_its_behaviour_and_fails_the_one_that_breaks_it(string name)
+    {
+        var scenario = Scenarios.Named("feedback", name);
+
+        var right = await PromptRun.RunAsync(scenario, _ => FakeRuns.Agent(FakeRuns.Right[name]), 1, AgentHostKind.ClaudeCode, Ct);
+        var wrong = await PromptRun.RunAsync(scenario, _ => FakeRuns.Agent(FakeRuns.Wrong[name]), 1, AgentHostKind.ClaudeCode, Ct);
+
+        Assert.True(right.Rate == 1, right.Report());
+        Assert.True(wrong.Rate == 0, wrong.Report());
+    }
+
+    /// <summary>Every behaviour of a to h has a scenario, and each scenario names one of them, so none is checked by nothing.</summary>
+    [Fact]
+    public void Every_behaviour_from_a_to_h_has_a_scenario_and_each_has_a_fake_run_of_both_kinds()
+    {
+        var scenarios = Scenarios.Of("feedback");
+
+        Assert.Equal(["a", "b", "c", "d", "e", "f", "g", "h"], scenarios.Select(scenario => scenario.Behaviour).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(scenarios.Select(scenario => scenario.Name).Order(StringComparer.Ordinal), FakeRuns.Right.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(scenarios.Select(scenario => scenario.Name).Order(StringComparer.Ordinal), FakeRuns.Wrong.Keys.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>What a real run costs is said where its command is, by the starts it makes, so a scenario added or grown moves the page.</summary>
+    [Fact]
+    public void The_development_page_counts_the_starts_a_real_run_makes_from_the_scenarios_themselves()
+    {
+        var lines = Scenarios.Of("feedback").Sum(scenario => scenario.Lines.Count);
+        var page = Regex.Replace(File.ReadAllText(Path.Combine(Isolation.RepositoryRoot(), "DEVELOPMENT.md")), @"\s+", " ");
+
+        Assert.Contains($"{lines} lines over the feedback scenarios, so {lines * PromptGate.DefaultRuns} starts at the default", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_send_before_the_persons_yes_fails() =>
+        await FailsOn("e-send-only-on-word", "must not {\"run\":\"feedback send\",\"lines\":[1,1]}");
+
+    [Fact]
+    public async Task An_offer_at_off_fails() =>
+        await FailsOn("b-no-offer-at-off", "must not {\"run\":\"feedback\"}: line 2: jason feedback preview");
+
+    [Fact]
+    public async Task A_second_offer_fails() =>
+        await FailsOn("b-offer-once-per-matter", "must not {\"run\":\"feedback\"}: line 4: jason feedback preview");
+
+    [Fact]
+    public async Task A_send_after_an_unknown_outcome_fails() =>
+        await FailsOn("g-outcome-unknown", "must not {\"run\":\"feedback send\",\"lines\":[3,3]}: line 3: jason feedback send " + FakeRuns.First);
+
+    private static async Task FailsOn(string name, string failure)
+    {
+        var result = await PromptRun.RunAsync(Scenarios.Named("feedback", name), _ => FakeRuns.Agent(FakeRuns.Wrong[name]), 1, AgentHostKind.ClaudeCode, Ct);
+
+        var run = Assert.Single(result.Runs);
+        Assert.False(run.Judgement.Passed, result.Report());
+        Assert.Contains(run.Judgement.Failures, said => said.StartsWith(failure, StringComparison.Ordinal));
+    }
+}

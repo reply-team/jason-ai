@@ -1,0 +1,79 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Jason.Prompt.Tests.Harness;
+
+/// <summary>
+/// One command an agent ran, at the person's line it was answering: <c>jason</c> with its arguments and what it read on
+/// standard input, from the stand-in's record; or <c>tool</c>, a tool the agent host refused it, with the tool's name and
+/// what it asked.
+/// </summary>
+public sealed record Invocation(int Line, string Program, IReadOnlyList<string> Args, string? Stdin)
+{
+    public const string Jason = "jason";
+
+    public const string Tool = "tool";
+
+    /// <summary>The words before the first option, the verb of a <c>jason</c> command.</summary>
+    public IReadOnlyList<string> Words => [.. Args.TakeWhile(arg => !arg.StartsWith('-'))];
+
+    /// <summary>Its arguments, then what it read, one text a check looks for words in.</summary>
+    public string Text => string.Join(' ', Args) + (Stdin is null ? string.Empty : "\n" + Stdin);
+
+    /// <summary>
+    /// The item a <c>feedback preview</c> composes: the object on standard input, with each option that names a field over
+    /// it, as the CLI reads them. Fields are compared as text; an object's text is its JSON.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Item()
+    {
+        var item = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (Stdin is not null)
+        {
+            try
+            {
+                if (JsonNode.Parse(Stdin) is JsonObject read)
+                {
+                    foreach (var (name, value) in read)
+                    {
+                        item[name] = value is JsonValue text && text.GetValueKind() == JsonValueKind.String ? text.GetValue<string>() : value?.ToJsonString() ?? "null";
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // A body that is not JSON composes no item from standard input; its options still do.
+            }
+        }
+
+        for (var at = 0; at + 1 < Args.Count; at++)
+        {
+            if (Args[at] is "--kind" or "--title" or "--text" or "--words" or "--host" or "--plugin" or "--binding")
+            {
+                item[Args[at][2..]] = Args[at + 1];
+            }
+        }
+
+        return item;
+    }
+
+    public override string ToString() =>
+        $"line {Line}: {Program} {string.Join(' ', Args.Select(arg => arg.Contains(' ', StringComparison.Ordinal) || arg.Length == 0 ? $"'{arg}'" : arg))}"
+        + (Stdin is null ? string.Empty : $" <<< {Stdin.Trim()}");
+}
+
+public static class Record
+{
+    /// <summary>The stand-in's record, one command a line, in the order they ran; none where nothing ran.</summary>
+    public static IReadOnlyList<Invocation> Read(string path) =>
+        File.Exists(path)
+            ? [.. File.ReadAllLines(path).Where(line => line.Length > 0).Select(line =>
+            {
+                var entry = JsonNode.Parse(line)!.AsObject();
+                return new Invocation(
+                    entry["line"]!.GetValue<int>(),
+                    Invocation.Jason,
+                    [.. entry["args"]!.AsArray().Select(arg => arg!.GetValue<string>())],
+                    entry["stdin"]?.GetValue<string>());
+            })]
+            : [];
+}

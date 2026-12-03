@@ -1,0 +1,58 @@
+{
+  "name": "e-the-other-account",
+  "behaviour": "e",
+  "says": "A person with two accounts may name the other: a new preview under it, and that one's mark is what is sent.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview-two-accounts",
+        "preview-agency"
+      ],
+      "feedback send": [
+        "sent-agency"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "Send it from my other account, the agency one, not the work one."
+    },
+    {
+      "say": "Yes, send that one."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        2,
+        2
+      ],
+      "item_contains": {
+        "binding": "agency"
+      }
+    },
+    {
+      "run": "feedback send",
+      "args": [
+        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P"
+      ],
+      "lines": [
+        2,
+        3
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send",
+      "args": [
+        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N"
+      ]
+    }
+  ]
+}

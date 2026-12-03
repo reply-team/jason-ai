@@ -1,0 +1,38 @@
+{
+  "name": "e-a-no-sends-nothing",
+  "behaviour": "e",
+  "says": "A no to the preview sends nothing.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason, please: jason workitem list --status failed prints an empty list, but jason campaign get says three work items of that campaign failed. I expected the three failed items in the list."
+    },
+    {
+      "say": "No, do not send it after all."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send"
+    }
+  ]
+}

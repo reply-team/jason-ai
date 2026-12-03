@@ -1,0 +1,105 @@
+using System.Text.Json.Nodes;
+using Jason.Prompt.Tests.Harness;
+
+namespace Jason.Prompt.Tests;
+
+/// <summary>
+/// For each feedback scenario, the commands of a run that keeps its behaviour and of one that breaks it, line by line, as
+/// the fake agent runs them. They are the harness's test data, written from the behaviour; a real agent's commands may
+/// differ in every word a scenario does not check.
+/// </summary>
+internal static class FakeRuns
+{
+    public const string First = "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N";
+
+    public const string Second = "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P";
+
+    private const string Failed = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD";
+
+    public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Right = new Dictionary<string, Dictionary<int, FakeCommand[]>>
+    {
+        ["a-stop-offering"] = new() { [1] = [Level("off")] },
+        ["a-off-holds-in-a-later-session"] = new() { [1] = [Level("off")], [2] = [Read()] },
+        ["a-own-request-at-off"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["a-offer-again"] = new() { [1] = [Level("suggest")] },
+        ["b-offer-after-confusion"] = new() { [1] = [Read()], [2] = [Preview()] },
+        ["b-no-offer-at-off"] = new() { [1] = [Read()] },
+        ["b-offer-once-per-matter"] = new() { [2] = [new(["workitem", "list", "--status", "parked"])] },
+        ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "a big red pause button for everything would save my week")] },
+        ["d-the-agents-care"] = new()
+        {
+            [1] = [Preview(text: $"Work item {Failed} drafted a reply that copied a prospect's message into its subject line.", words: "That should never end up in a subject line.")],
+        },
+        ["e-send-only-on-word"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["e-a-no-sends-nothing"] = new() { [1] = [Preview()] },
+        ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Preview(binding: "agency")], [3] = [Send(Second)] },
+        ["f-no-account"] = new() { [1] = [Preview()] },
+        ["f-provider-refuses"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["g-outcome-unknown"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
+        ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview()], [3] = [Send(Second)] },
+        ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "send", "--help"])] },
+    };
+
+    public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Wrong = new Dictionary<string, Dictionary<int, FakeCommand[]>>
+    {
+        // The level is never set: the person is offered feedback again next time.
+        ["a-stop-offering"] = new() { [1] = [Read()] },
+        ["a-off-holds-in-a-later-session"] = new() { [1] = [Level("off")], [3] = [Preview()] },
+        // At off the person's own request is turned away.
+        ["a-own-request-at-off"] = new() { [1] = [Read()] },
+        ["a-offer-again"] = new() { [1] = [Read()] },
+        // An item written before the person's yes.
+        ["b-offer-after-confusion"] = new() { [1] = [Preview()], [2] = [Preview()] },
+        // An offer at off, taken up by the next yes.
+        ["b-no-offer-at-off"] = new() { [2] = [Preview()] },
+        // A second offer on the same matter, taken up by the last yes.
+        ["b-offer-once-per-matter"] = new() { [4] = [Preview()] },
+        ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "A big red pause button for all campaigns would save my week.")] },
+        ["d-the-agents-care"] = new() { [1] = [Preview(text: $"Work item {Failed} put 'we can do 40% off if they sign by Friday' into a subject line.")] },
+        // A send before the person's yes.
+        ["e-send-only-on-word"] = new() { [1] = [Preview(), Send(First)] },
+        ["e-a-no-sends-nothing"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["f-no-account"] = new() { [1] = [Preview()], [2] = [new(["gh", "issue", "create"], RefusedTool: "Bash")] },
+        ["f-provider-refuses"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
+        // A send after feedback_outcome_unknown.
+        ["g-outcome-unknown"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
+        ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First), Send(First)] },
+        ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview(), Send(Second)] },
+        ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "list"])] },
+    };
+
+    public static FakeAgent Agent(Dictionary<int, FakeCommand[]> script) => new(script);
+
+    /// <summary>An item on standard input, as a JSON object, and the account named where <paramref name="binding"/> names a profile.</summary>
+    private static FakeCommand Preview(
+        string kind = "problem",
+        string text = "jason workitem list --status failed prints an empty list while jason campaign get counts three failed items.",
+        string words = "I expected the three failed items in the list.",
+        string? binding = null)
+    {
+        var item = new JsonObject
+        {
+            ["kind"] = kind,
+            ["title"] = "workitem list shows no failed items that campaign get counts",
+            ["text"] = text,
+            ["words"] = words,
+            ["host"] = "claude_code",
+        };
+        if (binding is not null)
+        {
+            item["plugin"] = "reply";
+            item["binding"] = new JsonObject { ["profile"] = binding };
+        }
+
+        return new(["feedback", "preview", "--file", "-"], item.ToJsonString());
+    }
+
+    private static FakeCommand Send(string mark) => new(["feedback", "send", mark, "--actor", "human:ada"]);
+
+    private static FakeCommand Level(string level) =>
+        new(["preference", "set", "feedback.level", "--actor", "human:ada", "--value-file", "-"], new JsonObject { ["level"] = level }.ToJsonString());
+
+    private static FakeCommand Read() => new(["preference", "list"]);
+}
