@@ -41,15 +41,16 @@ public class FeedbackCommandsTests
 
     /// <summary>
     /// Catches a file sent by a relative path, which the runtime would refuse or read against a folder of its own: each
-    /// path, given by --attach or in the object's files, goes absolute, made from the folder the command runs in; and an
-    /// --attach that does not win over the object's files, as every option wins over the object.
+    /// path, given by --attach or in the object's files, goes absolute, made from the folder the command runs in; an
+    /// --attach that does not win over the object's files, as every option wins over the object; and a path holding a NUL,
+    /// from which no path can be made, failing the command rather than going as given for the runtime to refuse.
     /// </summary>
     [Fact]
     public async Task A_file_goes_by_its_absolute_path_made_from_the_folder_the_command_runs_in()
     {
         var folder = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "quillon-work"));
         var elsewhere = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "elsewhere", "trace.zip"));
-        var body = new System.Text.Json.Nodes.JsonObject { ["kind"] = "problem", ["title"] = "t", ["text"] = "x", ["files"] = new System.Text.Json.Nodes.JsonArray("logs/run.log", elsewhere) };
+        var body = new System.Text.Json.Nodes.JsonObject { ["kind"] = "problem", ["title"] = "t", ["text"] = "x", ["files"] = new System.Text.Json.Nodes.JsonArray("logs/run.log", elsewhere, "notes\0.txt") };
         using var given = new CliRun(Previewed, standardInput: body.ToJsonString(), workingDirectory: folder);
         using var attached = new CliRun(Previewed, standardInput: body.ToJsonString(), workingDirectory: folder);
         using var nowhere = new CliRun(Previewed);
@@ -58,7 +59,7 @@ public class FeedbackCommandsTests
         await attached.RunAsync("feedback", "preview", "--file", "-", "--attach", "shot.png", "--attach", elsewhere);
         var refused = await nowhere.RunAsync("feedback", "preview", "--kind", "problem", "--title", "t", "--text", "x", "--attach", "shot.png");
 
-        body["files"] = new System.Text.Json.Nodes.JsonArray(Path.GetFullPath("logs/run.log", folder), elsewhere);
+        body["files"] = new System.Text.Json.Nodes.JsonArray(Path.GetFullPath("logs/run.log", folder), elsewhere, "notes\0.txt");
         given.AssertPosted(Operations.FeedbackPreview, body.ToJsonString());
         body["files"] = new System.Text.Json.Nodes.JsonArray(Path.Combine(folder, "shot.png"), elsewhere);
         attached.AssertPosted(Operations.FeedbackPreview, body.ToJsonString());

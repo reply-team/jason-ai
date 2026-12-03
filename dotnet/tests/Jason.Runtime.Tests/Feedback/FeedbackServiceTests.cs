@@ -150,9 +150,11 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a preview that takes a file it should refuse — a relative path, which the runtime would read against a
-    /// folder of its own choosing; one that is not there; a folder; an empty file; one over 25 MB; the same file twice;
-    /// more than ten —, or a refusal that names the folder a file is in rather than its base name alone. And a preview that
-    /// lists a file otherwise than by its base name and size, or that says nothing of its going unmasked.
+    /// folder of its own choosing; one that is not there; a folder, or a link to one; an empty file, or a device, which
+    /// says no size either and must not be called empty alone; one over 25 MB; the same file twice; more than ten —, a
+    /// path holding a NUL, which no file system holds, answered as a failure of the runtime rather than refused by a rule,
+    /// or a refusal that names the folder a file is in rather than its base name alone. And a preview that lists a file
+    /// otherwise than by its base name and size, or that says nothing of its going unmasked.
     /// </summary>
     [Fact]
     public async Task A_preview_takes_files_by_absolute_path_and_names_each_by_its_base_name_alone()
@@ -164,18 +166,32 @@ public sealed class FeedbackServiceTests
         var large = FileOf(api, Path.Combine(Folder, "huge.bin"), FeedbackContract.MaxFileBytes + 1);
         var folder = Path.GetDirectoryName(log)!;
         var nested = Directory.CreateDirectory(Path.Combine(folder, "older")).FullName;
+        List<(string Path, string? Refused)> rows =
+        [
+            (Path.Combine(Folder, "campaign.log"), "not_absolute"),
+            (Path.Combine(folder, "gone.log"), "not_found"),
+            (nested, "not_a_file"),
+            (empty, "empty"),
+            (large, "too_large"),
+            (log, null),
+            (log, "duplicate"),
+            (Path.Combine(folder, "notes\0.txt"), "not_found"),
+        ];
+        if (LinkTo(Path.Combine(folder, "older-link"), nested) is { } linked)
+        {
+            rows.Add((linked, "not_a_file"));
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            rows.Add(("/dev/null", "empty"));
+        }
 
         var preview = await api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "problem", title = "Campaign list hangs", text = "It waits.", files = new[] { log } }, Ct);
         var plain = await PreviewAsync(api, "Campaign list hangs", "It waits.");
         var refused = await api.PostErrorAsync(
             Operations.FeedbackPreview,
-            new
-            {
-                kind = "problem",
-                title = "Campaign list hangs",
-                text = "It waits.",
-                files = new[] { Path.Combine(Folder, "campaign.log"), Path.Combine(folder, "gone.log"), nested, empty, large, log, log },
-            },
+            new { kind = "problem", title = "Campaign list hangs", text = "It waits.", files = rows.Select(row => row.Path).ToArray() },
             HttpStatusCode.BadRequest,
             Ct);
         var many = await api.PostErrorAsync(
@@ -186,10 +202,11 @@ public sealed class FeedbackServiceTests
         Assert.Empty(plain.Files);
         Assert.Null(plain.FilesMasked);
         Assert.Equal(
-            [("files[0]", "not_absolute"), ("files[1]", "not_found"), ("files[2]", "not_a_file"), ("files[3]", "empty"), ("files[4]", "too_large"), ("files[6]", "duplicate")],
-            refused.Details!.Select(detail => (detail.Field, detail.Code)));
+            rows.Select((row, index) => (Field: $"files[{index}]", Code: row.Refused)).Where(row => row.Code is not null),
+            refused.Details!.Select(detail => (detail.Field, (string?)detail.Code)));
         Assert.Contains("'gone.log'", refused.Details![1].Message, StringComparison.Ordinal);
         Assert.Contains("'huge.bin'", refused.Details![4].Message, StringComparison.Ordinal);
+        Assert.All(refused.Details!.Where(detail => detail.Code == "empty"), detail => Assert.Contains("is not a regular file", detail.Message, StringComparison.Ordinal));
         Assert.DoesNotContain(Folder, refused.Message + string.Concat(refused.Details!.Select(detail => detail.Message)), StringComparison.Ordinal);
         Assert.Equal(("files", "too_many"), (Assert.Single(many.Details!).Field, many.Details![0].Code));
     }
@@ -209,15 +226,24 @@ public sealed class FeedbackServiceTests
         var log = FileOf(api, Path.Combine("Quillfeather-drafts", "campaign.log"), 5);
         var shot = FileOf(api, Path.Combine("Quillfeather-drafts", "screen.png"), 3);
         var grows = FileOf(api, Path.Combine("Quillfeather-drafts", "grows.log"), 4);
+        var goes = FileOf(api, Path.Combine("Quillfeather-drafts", "goes.log"), 4);
+        var turns = FileOf(api, Path.Combine("Quillfeather-drafts", "turns.log"), 4);
         var sent = await FilesPreviewAsync(api, "Campaign list hangs", log, shot);
         var changed = await FilesPreviewAsync(api, "Campaign list hangs again", grows);
+        var gone = await FilesPreviewAsync(api, "Campaign list hangs at noon", goes);
+        var folder = await FilesPreviewAsync(api, "Campaign list hangs at dusk", turns);
         var unread = await FilesPreviewAsync(api, "Campaign list hangs at night", log);
         File.AppendAllText(grows, "!");
+        File.Delete(goes);
+        File.Delete(turns);
+        Directory.CreateDirectory(turns);
 
         invoker.Answer((request, _) => Task.FromResult(FakeFeedbackInvoker.MadeWith(request, "FB-5", FeedbackContract.Attached, FeedbackContract.NotAttached)));
         var first = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = sent.Mark, actor = Ada }, Ct);
         var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = sent.Mark, actor = Ada }, Ct);
         var stopped = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = changed.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+        var vanished = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = gone.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+        var turned = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = folder.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
         invoker.Answer(FakeFeedbackInvoker.Made("FB-6"));
         var outside = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unread.Mark, actor = Ada }, HttpStatusCode.BadGateway, Ct);
 
@@ -226,9 +252,10 @@ public sealed class FeedbackServiceTests
             [new FeedbackFileSentDto("campaign.log", 5, FeedbackFileOutcome.Attached), new FeedbackFileSentDto("screen.png", 3, FeedbackFileOutcome.NotAttached)],
             first.Files);
         Assert.Equal(first.Files, again.Files);
-        Assert.Equal(FeedbackErrors.FileChangedCode, stopped.Code);
-        Assert.Contains("'grows.log'", stopped.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Quillfeather", stopped.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            [(FeedbackErrors.FileChangedCode, true), (FeedbackErrors.FileChangedCode, true), (FeedbackErrors.FileChangedCode, true)],
+            new[] { (stopped, "'grows.log'"), (vanished, "'goes.log'"), (turned, "'turns.log'") }.Select(end => (end.Item1.Code, end.Item1.Message.Contains(end.Item2, StringComparison.Ordinal))));
+        Assert.DoesNotContain("Quillfeather", stopped.Message + vanished.Message + turned.Message, StringComparison.Ordinal);
         Assert.Equal(FeedbackContract.OutcomeUnknown, outside.Code);
         await using var db = Open(api);
         var line = Assert.Single(await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).ToListAsync(Ct));
@@ -481,6 +508,19 @@ public sealed class FeedbackServiceTests
 
     private static Task<FeedbackPreviewDto> FilesPreviewAsync(RuntimeApiFixture api, string title, params string[] files) =>
         api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "problem", title, text = "It waits.", files }, Ct);
+
+    /// <summary>A link at <paramref name="link"/> to the folder <paramref name="target"/>, or null where Windows refuses this account a link.</summary>
+    private static string? LinkTo(string link, string target)
+    {
+        try
+        {
+            return Directory.CreateSymbolicLink(link, target).FullName;
+        }
+        catch (IOException refused) when (OperatingSystem.IsWindows() && refused.HResult == unchecked((int)0x80070522))
+        {
+            return null;
+        }
+    }
 
     /// <summary>A file of <paramref name="size"/> bytes under the test's own data directory, by its absolute path.</summary>
     private static string FileOf(RuntimeApiFixture api, string relative, long size)

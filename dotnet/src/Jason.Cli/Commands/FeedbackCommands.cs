@@ -155,9 +155,13 @@ public static class FeedbackCommands
         }
     }
 
+    /// <summary>
+    /// A path made absolute from the folder the command runs in. One with a NUL, which no file system holds and from which
+    /// no path can be made, goes as given, for the runtime to refuse by its rule.
+    /// </summary>
     private static string Absolute(string given, string? workingDirectory)
     {
-        if (string.IsNullOrWhiteSpace(given) || Path.IsPathFullyQualified(given))
+        if (string.IsNullOrWhiteSpace(given) || given.Contains('\0', StringComparison.Ordinal) || Path.IsPathFullyQualified(given))
         {
             return given;
         }

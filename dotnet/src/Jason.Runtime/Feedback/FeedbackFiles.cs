@@ -49,6 +49,13 @@ internal static class FeedbackFiles
                 continue;
             }
 
+            // No file system holds a NUL in a name, and GetFullPath throws on one.
+            if (path.Contains('\0', StringComparison.Ordinal))
+            {
+                errors.Add(field, "not_found", $"{field} {Said(name)} is not there, or this account cannot see it.");
+                continue;
+            }
+
             var full = Path.GetFullPath(path);
             if (seen.TryGetValue(full, out var first))
             {
@@ -67,7 +74,7 @@ internal static class FeedbackFiles
                     errors.Add(field, "not_a_file", $"{field} {Said(name)} is a folder, not a file.");
                     break;
                 case FileState.File when size < 1:
-                    errors.Add(field, "empty", $"{field} {Said(name)} is empty: a file goes with 1 byte at least.");
+                    errors.Add(field, "empty", $"{field} {Said(name)} has nothing to send: it is empty, or is not a regular file (a device, a pipe or a socket). A file goes with 1 byte at least.");
                     break;
                 case FileState.File when size > FeedbackContract.MaxFileBytes:
                     errors.Add(field, "too_large", string.Create(CultureInfo.InvariantCulture, $"{field} {Said(name)} is {size} bytes, and a file goes with 25 MB ({FeedbackContract.MaxFileBytes} bytes) at most."));
@@ -94,7 +101,8 @@ internal static class FeedbackFiles
 
     /// <summary>
     /// What the file system says of a path, without opening it: a file and its size, following a link to what it names; a
-    /// folder; or nothing this account can see. A device, a pipe or a socket says no size, and is refused as empty.
+    /// folder, or a link to one; or nothing this account can see. A device, a pipe or a socket says a size of 0 and nothing
+    /// else that tells it from an empty file, short of opening it, so it is refused with the empty one.
     /// </summary>
     private static (FileState State, long Size) Look(string path)
     {
