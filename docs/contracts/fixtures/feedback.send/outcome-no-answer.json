@@ -1,7 +1,7 @@
 {
   "operation": "feedback.send",
   "version": 1,
-  "case": "the request went out and no answer came: it may have been made, so the same item is not sent again",
+  "case": "the request went out and no answer came: it may have been made, so its mark is not sent again",
   "outcome": {
     "protocol_version": 1,
     "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",

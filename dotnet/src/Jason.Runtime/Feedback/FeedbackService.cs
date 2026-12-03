@@ -130,7 +130,7 @@ public sealed class FeedbackService(
         string[] parts = maskedWords is null ? [maskedTitle, maskedText] : [maskedTitle, maskedText, maskedWords];
         if (masker.StillFound(parts, scope.Written) is { Count: > 0 } found)
         {
-            throw FeedbackErrors.Unmasked(found, atPreview: true);
+            throw FeedbackErrors.Unmasked(found);
         }
 
         if (maskedTitle.Length > FeedbackContract.TitleMaxLength)
@@ -153,8 +153,6 @@ public sealed class FeedbackService(
             kind!,
             maskedTitle,
             description,
-            parts,
-            scope.Written.ToHashSet(StringComparer.Ordinal),
             account?.ToDto(),
             account?.Binding,
             handOver,

@@ -490,7 +490,11 @@ Where the item has files, the request is made first, and then each file is added
 The CLI reads the file and sends it as it is; this package never opens it, and the command line, which the invocation's
 log keeps, carries its path and nothing of what it holds. A file's call never fails the send: the request is made, so the
 answer is that request, with what became of each file, and a file that did not go is never tried again, nor is the
-request made again for it. Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
+request made again for it. An item sent again with its files, which Reply answers under the key with the request the
+item made the first time, puts them on that request a second time: `reply api` prints that answer as it prints a new
+request, so the package cannot tell the two apart. With ten files Reply refuses each, as the request holds its ten from
+the first send, and each is answered `not_attached`.
+Where the item has files and the CLI sends none — a reply-cli from before `--file` — the send
 is refused before anything goes, `feedback_files_unsupported`: update it, `npm install -g reply-cli`, and send the same
 item again, or send it without its files. A help that does not come, one past ten seconds, an exit other than 0 or
 nothing printed, is no sign of an older CLI, which prints its help and exits 0: an item with files is then refused
@@ -519,6 +523,11 @@ request's are; none was seen from Reply itself.
 Reply's own code first, then by its status. Where the item is handed over, the runtime gives it back to the person with
 the public place they post it in themselves.
 
+A send of feedback is no work item, and the runtime tries none again by itself, so the class below says what kind of end
+it was, and not, as it does for a work item, whether the item may go again. Every code but `feedback_outcome_unknown`
+says no request was made, and the same item may be sent again: `feedback_limit_reached` is `permanent` in the
+contract, and the runtime answers it as retryable, with when the next may go, from the wait Reply named.
+
 | When | Code | Class | What to do about it |
 |---|---|---|---|
 | Reply answered 400: a field of the item broke one of its rules. | `feedback_invalid` | validation | The message names the fields, never what they hold. Correct the item, preview it again and send the new mark. |
@@ -535,7 +544,7 @@ the public place they post it in themselves.
 | The CLI could not be started, or could not reach Reply and sent nothing (`network`, `reply.unavailable`). | `feedback_unavailable` | transient | Send the same item again later. |
 | The item has files and `reply api --help` did not print its help (past ten seconds, an exit other than 0, or nothing printed): whether the CLI sends a file is not known, and nothing was sent. | `feedback_unavailable` | transient | Send the same item again; if the help never comes, `reply api --help` run by hand shows why. |
 | The item has files and `reply api --help` lists no `--file`: the CLI predates sending a file, and nothing was sent. | `feedback_files_unsupported` | permanent | Update the CLI, `npm install -g reply-cli`, and send the same item again, or send it without its files. |
-| The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown`, or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Nothing: if the request was made, Reply's email says so. The item is not sent again. |
+| The request may have been made: Reply answered 503 with `jasonFeedback.unavailable`, or 409 with `idempotency.idempotencyKeyOutcomeUnknown`, or 500 or above with no code a row names, or 200 to 299 with a body that names no request; or the CLI answered `outcome.unknown`, timed out, printed no answer of Reply's, or was cut off at `Plugins:Exec:OutputBytes`. | `feedback_outcome_unknown` | ambiguous | Do not send the item again, by its mark or by a new preview: the runtime keeps only the mark from going again, and a new preview may make a second request. If the request was made, Reply's email says so. |
 
 ## What can go wrong
 

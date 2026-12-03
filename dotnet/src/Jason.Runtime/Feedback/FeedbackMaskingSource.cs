@@ -9,16 +9,16 @@ namespace Jason.Runtime.Feedback;
 
 /// <summary>
 /// The masking as things stand now: this machine's names and directories, and every contact the installation holds,
-/// archived ones too, by their names, companies and channels. Read afresh, whole, for a preview and again for its send, so
-/// a contact added in between is masked, or keeps the item from going: a masking kept between reads would need to know
-/// every way a contact changes, and one it missed would let a name through.
+/// archived ones too, by their names, companies and channels. Read afresh, whole, for each preview, so a contact added
+/// since the last one is masked: a masking kept between reads would need to know every way a contact changes, and one
+/// it missed would let a name through. A send reads none: it hands over what its preview showed.
 /// </summary>
 public sealed class FeedbackMaskingSource(JasonDbContext db, HarnessHome home, JasonPaths paths, HarnessFolders folders)
 {
     public async Task<FeedbackMasking> CreateAsync(CancellationToken cancellationToken)
     {
         // Two flat reads joined here rather than one that nests each contact's channels: tens of thousands of contacts are
-        // read at every preview and every send, and the nested one costs as much again.
+        // read at every preview, and the nested one costs as much again.
         var people = await db.Contacts
             .AsNoTracking()
             .OrderBy(contact => contact.Id)

@@ -31,13 +31,10 @@ namespace Jason.Runtime.Feedback;
 /// refused, could not be reached, or the item was handed over — leaves the mark to be sent again.
 /// </para>
 /// <para>
-/// <b>Checked again.</b> Before the plugin is invoked, the parts the masking read — the title, the text and the person's
-/// words, masked — are read with the masking as it stands now, as the preview read them before it gave the mark: a contact
-/// added since the preview, and named in it, keeps it from going. The facts the runtime added are not read: they are
-/// Jason's own — its version, the system, the plugin and the host, one of the agent hosts' fixed words — so nothing of
-/// that line is the agent's free text, and a contact or a machine may share a word of them. Each file is read again as the
-/// file system describes it: one that is gone, is no longer a file or has another size keeps the item from going. What a
-/// file holds is never compared: the runtime never opens one.
+/// <b>As shown.</b> The item was masked once, at its preview, and what the person was shown is what goes, or is handed
+/// over: a send reads no contact and checks no masking, so a contact added since the preview changes nothing of it.
+/// Each file is read again as the file system describes it: one that is gone, is no longer a file or has another size
+/// keeps the item from going. What a file holds is never compared: the runtime never opens one.
 /// </para>
 /// <para>
 /// <b>Files.</b> The plugin makes the request, then adds each file to it, and answers one outcome a file. A request it made
@@ -123,12 +120,6 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
 
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var masking = await services.GetRequiredService<FeedbackMaskingSource>().CreateAsync(ct).ConfigureAwait(false);
-        if (masking.StillFound(item.Masked, item.Written) is { Count: > 0 } found)
-        {
-            throw FeedbackErrors.Unmasked(found, atPreview: false);
-        }
-
         if (FeedbackFiles.Changed(item.Files) is { } changed)
         {
             throw FeedbackErrors.FileChanged(changed.Name);
@@ -269,11 +260,6 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
 
         var made = new FeedbackRequestDto((string)result["id"]!, (string)result["status"]!, createdAt);
         var answer = new FeedbackSendDto(item.Mark, FeedbackOutcome.Sent, made, item.Account, null, files);
-        lock (slot.Gate)
-        {
-            slot.Answer = answer;
-        }
-
         try
         {
             var db = services.GetRequiredService<JasonDbContext>();
@@ -306,6 +292,15 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             // send into an error they would answer by sending again.
             LineNotWritten(logger, item.Mark, exception);
         }
+        finally
+        {
+            // Kept only once the line is written or given up: a later send of the mark waits for this one until then, so
+            // it is never answered as sent before the line exists.
+            lock (slot.Gate)
+            {
+                slot.Answer = answer;
+            }
+        }
 
         return answer;
     }
@@ -322,7 +317,7 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             [.. item.Files.Select(file => new FeedbackFileSentDto(file.Name, file.Size, FeedbackFileOutcome.NotAttached))]);
 
     private static DomainException Unknown(string message) =>
-        new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " The item is not sent again, under this mark or another: if the request was made, its answer comes by the provider's email.");
+        new(Microsoft.AspNetCore.Http.StatusCodes.Status502BadGateway, FeedbackContract.OutcomeUnknown, message + " " + FeedbackErrors.NotAgain);
 
     private static int? RetryAfter(JsonNode? details) =>
         details is JsonObject members && members[FeedbackContract.RetryAfterSeconds] is JsonValue value && value.TryGetValue<int>(out var seconds) && seconds >= 0

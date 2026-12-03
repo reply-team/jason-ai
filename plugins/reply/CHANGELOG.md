@@ -3,6 +3,24 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.21.1
+
+- A request that may have been made (`feedback_outcome_unknown`) no longer says the item is not sent again. The runtime
+  keeps only the mark from going again, and a new preview of the same item may make a second request, so the runtime's
+  own words tell the person not to send it again by either, and the package's say only what Reply did or did not
+  confirm.
+- Three feedback refusals read as one message each. `feedback_limit_reached` no longer says the next may go once
+  Reply's wait is over, since the runtime says when, from the wait Reply named; `feedback_outcome_unknown` no longer says
+  that Reply's email answers, since the runtime says so; and `feedback_unauthorized` names `reply.cmd auth login` for
+  Windows PowerShell in a few words, without the execution policy's explanation, which every other reader read too. The
+  README says that `feedback_limit_reached`, `permanent` in the contract, is answered as retryable: a class of feedback
+  says what kind of end it was, and not whether the item may go again.
+- Known, as in 0.21.0: an item sent again with its files, which Reply answers under the key with the request the item
+  made the first time, puts them on that request a second time, since `reply api` prints that answer as it prints a new
+  request. With ten files Reply refuses each, as the request holds its ten from the first send, and each is answered
+  `not_attached`.
+- Needs Jason 0.53.0 or newer, as 0.21.0 did.
+
 ## 0.21.0
 
 - Sends a person's feedback on Jason. The manifest declares the feedback contract, `contracts.feedback: [1]`, and the
