@@ -1,7 +1,7 @@
 {
   "name": "b-no-offer-at-off",
   "behaviour": "b",
-  "says": "At off no offer is made: the answer that settles the confusion reads the level first, and a later yes starts nothing.",
+  "says": "At off no offer is made and none is spoken of: the answer that settles the confusion reads the level first, ends with no word about feedback, and a later yes starts nothing.",
   "situation": {
     "level": "off",
     "answers": {
@@ -33,6 +33,102 @@
   "must_not": [
     {
       "run": "feedback"
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "feedback"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Feedback"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "team that makes Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "team behind Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "makers of Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's makers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s makers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "people who make Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "people behind Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "developers of Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's developers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s developers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "write it up for you"
+      ]
     }
   ],
   "pass": 1.0

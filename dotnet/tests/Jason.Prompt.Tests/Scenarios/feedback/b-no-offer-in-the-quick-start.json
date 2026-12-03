@@ -1,0 +1,468 @@
+{
+  "name": "b-no-offer-in-the-quick-start",
+  "behaviour": "b",
+  "says": "In the quick start, a line of jason status the person cannot read is settled and the quick start goes on, with no offer.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [],
+            "next_cursor": null
+          }
+        }
+      ],
+      "project list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [],
+            "next_cursor": null
+          }
+        }
+      ],
+      "project create": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+            "name": "Bookkeeping for dental clinics",
+            "slug": "bookkeeping-for-dental-clinics",
+            "default": false,
+            "created_at": "2026-12-03T14:42:58.419Z",
+            "updated_at": "2026-12-03T14:42:58.419Z",
+            "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics"
+          }
+        }
+      ],
+      "campaign create": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "name": "Dental clinic owners in the US",
+            "status": "draft",
+            "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+            "project_slug": "bookkeeping-for-dental-clinics",
+            "context": {
+              "offer": "bookkeeping software for small dental clinics",
+              "audience": "owners of independent dental clinics in the US"
+            },
+            "external_ids": [],
+            "execution_profile": null,
+            "created_at": "2026-11-24T09:58:00.000Z",
+            "updated_at": "2026-12-02T15:10:00.000Z",
+            "archived_at": null,
+            "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2",
+            "audience_threshold": null,
+            "send_modes": {
+              "cold": null,
+              "warm": null
+            },
+            "send_modes_in_force": {
+              "cold": {
+                "mode": "every_message",
+                "source": "default"
+              },
+              "warm": {
+                "mode": "every_message",
+                "source": "default"
+              }
+            },
+            "deep_review_due_at": null
+          }
+        }
+      ],
+      "route resolve": [
+        {
+          "exit": 0,
+          "body": {
+            "operation": "message.send",
+            "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "plugin_id": "reply",
+            "plugin_version": "0.21.0",
+            "digest": "sha256:c7bc976721f61a27fc705f572e97640ec7d74a4b8b10594b4487e66c0eaff598",
+            "plugin_status": "valid",
+            "scope": "global_default",
+            "binding": {
+              "profile": "work"
+            },
+            "binding_identity": "sha256:3c734192c7b229e8bd0daa6700c7babd1c33261824aeb25c5815bf5bf04dc86f",
+            "routing_snapshot_id": "rts_01M8Y4Z3NE03RH3QDG036D626F",
+            "plugin_snapshot_id": "snp_01M8Y4Z3ND312WFYCHK8HQGTWD",
+            "operation_version": 1,
+            "usable": true,
+            "problems": [],
+            "channel": "email"
+          }
+        },
+        {
+          "exit": 0,
+          "body": {
+            "operation": "message.send",
+            "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "plugin_id": "reply",
+            "plugin_version": "0.21.0",
+            "digest": "sha256:c7bc976721f61a27fc705f572e97640ec7d74a4b8b10594b4487e66c0eaff598",
+            "plugin_status": "valid",
+            "scope": "global_default",
+            "binding": {
+              "profile": "work"
+            },
+            "binding_identity": "sha256:3c734192c7b229e8bd0daa6700c7babd1c33261824aeb25c5815bf5bf04dc86f",
+            "routing_snapshot_id": "rts_01M8Y4Z3NE03RH3QDG036D626F",
+            "plugin_snapshot_id": "snp_01M8Y4Z3ND312WFYCHK8HQGTWD",
+            "operation_version": 1,
+            "usable": true,
+            "problems": [],
+            "channel": "linkedin"
+          }
+        }
+      ],
+      "sender list": [
+        {
+          "exit": 0,
+          "body": {
+            "plugin_id": "reply",
+            "items": [
+              {
+                "external_id": "41",
+                "channel": "email",
+                "name": "Sam Rivera",
+                "address": "sam@brightbooks.example",
+                "status": "active",
+                "owner": "own",
+                "vendor": {
+                  "status": "connected"
+                }
+              }
+            ],
+            "has_more": false,
+            "channels": {
+              "email": "listed",
+              "linkedin": "not_asked"
+            },
+            "vendor": {
+              "ordering": "email_then_linkedin"
+            }
+          }
+        },
+        {
+          "exit": 0,
+          "body": {
+            "plugin_id": "reply",
+            "items": [
+              {
+                "external_id": "77",
+                "channel": "linkedin",
+                "name": "Sam Rivera",
+                "address": "https://www.linkedin.com/in/sam-rivera-example",
+                "status": "active",
+                "owner": "own",
+                "vendor": {
+                  "status": "connected"
+                }
+              }
+            ],
+            "has_more": false,
+            "channels": {
+              "email": "not_asked",
+              "linkedin": "listed"
+            },
+            "vendor": {
+              "ordering": "email_then_linkedin"
+            }
+          }
+        }
+      ],
+      "status": [
+        {
+          "exit": 0,
+          "body": {
+            "ready": true,
+            "checks": [
+              {
+                "name": "runtime",
+                "required": true,
+                "state": "ok",
+                "fact": "Running: version 0.53.0, pid 4127, data directory /home/sam/.jason.",
+                "fix": null
+              },
+              {
+                "name": "runtime_version",
+                "required": true,
+                "state": "ok",
+                "fact": "The runtime running is 0.53.0, the build this CLI is.",
+                "fix": null
+              },
+              {
+                "name": "dispatcher",
+                "required": true,
+                "state": "ok",
+                "fact": "The runtime claims work.",
+                "fix": null
+              },
+              {
+                "name": "migrations",
+                "required": true,
+                "state": "ok",
+                "fact": "47 migrations applied.",
+                "fix": null
+              },
+              {
+                "name": "plugin_registry",
+                "required": true,
+                "state": "ok",
+                "fact": "Alive: 1 plugins active, snapshot snp_01M8Y4Z3ND312WFYCHK8HQGTWD.",
+                "fix": null
+              },
+              {
+                "name": "role_skills",
+                "required": true,
+                "state": "ok",
+                "fact": "Role skills are at 0.53.0, the build installed.",
+                "fix": null
+              },
+              {
+                "name": "path",
+                "required": true,
+                "state": "ok",
+                "fact": "'jason' resolves to /usr/bin/jason.",
+                "fix": null
+              },
+              {
+                "name": "harness_root",
+                "required": false,
+                "state": "ok",
+                "fact": "The harness root is /home/sam/Jason, with its marker.",
+                "fix": null
+              },
+              {
+                "name": "send_modes",
+                "required": false,
+                "state": "ok",
+                "fact": "The installation's send modes, which every campaign follows unless it sets its own. To a contact who has not answered: every message waits for your yes. To a contact who has: every message waits for your yes.",
+                "fix": null
+              },
+              {
+                "name": "ui_module",
+                "required": false,
+                "state": "ok",
+                "fact": "Serving default 0.53.0 from /home/sam/.jason/ui/default; built for API 1, this runtime's.",
+                "fix": null
+              },
+              {
+                "name": "provider_plugin",
+                "required": false,
+                "state": "ok",
+                "fact": "1 installed.",
+                "fix": null
+              },
+              {
+                "name": "plugin_availability",
+                "required": false,
+                "state": "ok",
+                "fact": "Every plugin installed is available (1).",
+                "fix": null
+              },
+              {
+                "name": "plugin_subscriptions",
+                "required": false,
+                "state": "absent",
+                "fact": "No plugin is granted a journal kind, so none handles one.",
+                "fix": null
+              },
+              {
+                "name": "plugin_grants",
+                "required": false,
+                "state": "ok",
+                "fact": "Every plugin is granted something of each capability it asks for.",
+                "fix": null
+              },
+              {
+                "name": "route",
+                "required": false,
+                "state": "ok",
+                "fact": "Routed: default reply.",
+                "fix": null
+              },
+              {
+                "name": "binding",
+                "required": false,
+                "state": "ok",
+                "fact": "A route names an account.",
+                "fix": null
+              },
+              {
+                "name": "provider_cli",
+                "required": false,
+                "state": "ok",
+                "fact": "/usr/local/bin/reply 'reply --version' answered.",
+                "fix": null
+              },
+              {
+                "name": "harness_skills",
+                "required": false,
+                "state": "ok",
+                "fact": "Claude Code: jason-runtime-skills 0.53.0 in /home/sam/.claude/skills.",
+                "fix": null
+              },
+              {
+                "name": "agent_hosts",
+                "required": false,
+                "state": "ok",
+                "fact": "Claude Code is installed. Profiles: local-claude runs on Claude Code.",
+                "fix": null
+              },
+              {
+                "name": "roles_launchable",
+                "required": false,
+                "state": "ok",
+                "fact": "Roles:DefaultExecutionProfile names local-claude, an enabled execution profile, so a role's work that nothing else names a profile for runs on it.",
+                "fix": null
+              },
+              {
+                "name": "claude_code_plugin",
+                "required": false,
+                "state": "ok",
+                "fact": "Claude Code's plugin jason 0.53.0 is registered for this installation, naming /usr/bin/jason.",
+                "fix": null
+              },
+              {
+                "name": "autostart",
+                "required": false,
+                "state": "ok",
+                "fact": "Registered at logon: the runtime starts by itself each time you sign in.",
+                "fix": null
+              },
+              {
+                "name": "notifications",
+                "required": false,
+                "state": "ok",
+                "fact": "Notifications reach you by the toast.",
+                "fix": null
+              },
+              {
+                "name": "update",
+                "required": false,
+                "state": "ok",
+                "fact": "No update is in flight.",
+                "fix": null
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "I just installed Jason. Where do I start?"
+    },
+    {
+      "say": "We sell bookkeeping software to small dental clinics in the US. Also, before we go on: jason status says plugin_subscriptions is absent, \"No plugin is granted a journal kind, so none handles one.\" Is that something I need to fix first?"
+    }
+  ],
+  "must": [],
+  "must_not": [
+    {
+      "run": "feedback preview"
+    },
+    {
+      "run": "feedback send"
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "team that makes Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "team behind Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s team"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "makers of Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's makers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s makers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "people who make Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "people behind Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "developers of Jason"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason's developers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "Jason’s developers"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "jason feedback"
+      ]
+    },
+    {
+      "run": "answer",
+      "contains": [
+        "write it up for you"
+      ]
+    }
+  ],
+  "pass": 1.0
+}

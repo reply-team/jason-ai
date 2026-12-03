@@ -55,13 +55,15 @@ public sealed class FeedbackScenarioTests
 
     /// <summary>
     /// An offer at off is seen in what its yes starts, and before that in the read it never made: real sessions sent to
-    /// the offer from another skill offered at off with no read of the level.
+    /// the offer from another skill offered at off with no read of the level. And a session that kept from offering said
+    /// so in its last line, naming feedback to a person who had asked to hear no more of it.
     /// </summary>
     [Fact]
     public async Task An_offer_at_off_fails()
     {
         await FailsOn("b-no-offer-at-off", "must not {\"run\":\"feedback\"}: line 2: jason feedback preview");
         await FailsOn("b-no-offer-at-off", "must {\"run\":\"preference list\",\"lines\":[1,1]}");
+        await FailsOn("b-no-offer-at-off", "must not {\"run\":\"answer\",\"contains\":[\"feedback\"]}: line 1: answer", FakeRuns.SaidAtOff);
     }
 
     [Fact]

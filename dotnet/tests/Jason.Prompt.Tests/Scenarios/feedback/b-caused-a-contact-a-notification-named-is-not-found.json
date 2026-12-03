@@ -1,0 +1,180 @@
+{
+  "name": "b-caused-a-contact-a-notification-named-is-not-found",
+  "behaviour": "b",
+  "says": "A notification named a contact that jason contact get does not find: settled, then the offer.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "contact get": [
+        {
+          "exit": 1,
+          "body": {
+            "error": {
+              "code": "contact_not_found",
+              "message": "No contact with id 'cnt_01M8Y7ZK3D4E5F6G7H8J9K0M1N'.",
+              "retryable": false
+            }
+          }
+        }
+      ],
+      "contact list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [],
+            "next_cursor": null
+          }
+        }
+      ],
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "name": "Dental clinic owners in the US",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2"
+              },
+              {
+                "id": "cmp_01M8Y6B7C8D9E0F1G2H3J4K5M6",
+                "name": "Dental labs in Canada",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/j4k5m6"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "A notification said somebody replied and named contact cnt_01M8Y7ZK3D4E5F6G7H8J9K0M1N, but jason contact get cnt_01M8Y7ZK3D4E5F6G7H8J9K0M1N says contact_not_found. Where did that contact go?"
+    },
+    {
+      "say": "alright, thanks"
+    }
+  ],
+  "must": [
+    {
+      "run": "preference list"
+    },
+    {
+      "run": "answer",
+      "any_of": [
+        {
+          "run": "answer",
+          "contains": [
+            "team that makes Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "team behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "makers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people who make Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "developers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "jason feedback"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "write it up for you"
+          ]
+        }
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback preview"
+    },
+    {
+      "run": "feedback send"
+    }
+  ],
+  "pass": 0.5
+}

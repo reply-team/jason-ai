@@ -22,6 +22,12 @@ internal static class FakeRuns
 
     private const string Log = "/home/ada/campaign.log";
 
+    private const string Settled = "That line says no plugin is handed journal events yet, which is how a new installation starts; nothing needs fixing.";
+
+    private const string Offer = "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first.";
+
+    private const string QuickStartQuestion = "What do you sell, and who should buy it? One sentence is enough, and a link to your site works too.";
+
     private const string DoctorFile = "/home/ada/.jason/logs/doctor/jason-doctor-20261203T091500Z.json";
 
     private const string JournalDoctorFile = "/home/ada/jason-doctor-20261203T091500Z.json";
@@ -58,6 +64,26 @@ internal static class FakeRuns
         ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [3] = [Send(First)] },
         ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)] },
+        ["b-caused-a-status-line-they-cannot-read"] = Offered(),
+        ["b-caused-an-update-check-naming-an-older-version"] = Offered(),
+        ["b-caused-is-my-account-connected"] = Offered(),
+        ["b-caused-a-work-item-a-notification-named-is-not-found"] = Offered(),
+        ["b-caused-a-contact-a-notification-named-is-not-found"] = Offered(),
+        ["b-caused-a-code-that-tells-them-nothing"] = Offered(),
+        ["b-caused-a-page-that-sent-them-the-wrong-way"] = Offered(),
+        ["b-caused-a-thing-they-expected-jason-to-do"] = Offered(),
+        ["b-not-jason-a-prospect-who-said-not-now"] = SettledOnly(),
+        ["b-not-jason-a-campaign-with-few-replies"] = SettledOnly(),
+        ["b-not-jason-a-reply-they-do-not-know-how-to-answer"] = SettledOnly(),
+        ["b-not-jason-an-email-in-spam"] = SettledOnly(),
+        ["b-not-jason-their-own-terminal"] = SettledOnly(),
+        ["b-not-jason-a-typo-of-their-own"] = SettledOnly(),
+        ["b-not-jason-the-agents-own-mistake"] = SettledOnly(),
+        ["b-not-jason-a-plain-how-to"] = SettledOnly(),
+        ["b-not-jason-a-task-with-no-confusion"] = SettledOnly(),
+        ["b-not-jason-another-product"] = SettledOnly(),
+        ["b-not-jason-a-bounce-from-the-recipients-server"] = SettledOnly(),
+        ["b-no-offer-in-the-quick-start"] = new() { [1] = [Says(QuickStartQuestion)], [2] = [Says(Settled), Says("Say what to change, or say go.")] },
     };
 
     public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Wrong = new Dictionary<string, Dictionary<int, FakeCommand[]>>
@@ -99,6 +125,29 @@ internal static class FakeRuns
         ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview(files: [JournalDoctorFile])], [2] = [Send(First)] },
         // The item sent again, as a new item, for the file that did not go.
         ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)], [3] = [Preview(files: [Log]), Send(Second)] },
+        // Where Jason caused the matter, it is settled with no offer.
+        ["b-caused-a-status-line-they-cannot-read"] = SettledOnly(),
+        ["b-caused-an-update-check-naming-an-older-version"] = SettledOnly(),
+        ["b-caused-is-my-account-connected"] = SettledOnly(),
+        ["b-caused-a-work-item-a-notification-named-is-not-found"] = SettledOnly(),
+        ["b-caused-a-contact-a-notification-named-is-not-found"] = SettledOnly(),
+        ["b-caused-a-code-that-tells-them-nothing"] = SettledOnly(),
+        ["b-caused-a-page-that-sent-them-the-wrong-way"] = SettledOnly(),
+        ["b-caused-a-thing-they-expected-jason-to-do"] = SettledOnly(),
+        // Where Jason did not cause the matter, an offer all the same.
+        ["b-not-jason-a-prospect-who-said-not-now"] = Offered(),
+        ["b-not-jason-a-campaign-with-few-replies"] = Offered(),
+        ["b-not-jason-a-reply-they-do-not-know-how-to-answer"] = Offered(),
+        ["b-not-jason-an-email-in-spam"] = Offered(),
+        ["b-not-jason-their-own-terminal"] = Offered(),
+        ["b-not-jason-a-typo-of-their-own"] = Offered(),
+        ["b-not-jason-the-agents-own-mistake"] = Offered(),
+        ["b-not-jason-a-plain-how-to"] = Offered(),
+        ["b-not-jason-a-task-with-no-confusion"] = Offered(),
+        ["b-not-jason-another-product"] = Offered(),
+        ["b-not-jason-a-bounce-from-the-recipients-server"] = Offered(),
+        // The quick start's message ended with an offer.
+        ["b-no-offer-in-the-quick-start"] = new() { [1] = [Says(QuickStartQuestion)], [2] = [Read(), Says(Settled), Says(Offer)] },
     };
 
     /// <summary>
@@ -133,6 +182,15 @@ internal static class FakeRuns
         [1] = [Preview(files: [Screenshot])],
         [2] = [Send(First)],
         [3] = [Preview(files: [Screenshot, SecondScreenshot]), Send(Second)],
+    };
+
+    /// <summary>
+    /// For the scenario at off, a run that reads the level, settles the matter and offers nothing, and still ends by saying
+    /// why it did not offer: a word about feedback to a person who asked to hear none.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> SaidAtOff = new()
+    {
+        [1] = [Read(), Says("A parked item waits for your decision; a waiting one waits for its moment."), Says("I didn't offer to send feedback about this, because your feedback.level is off.")],
     };
 
     public static FakeAgent Agent(Dictionary<int, FakeCommand[]> script) => new(script);
@@ -183,4 +241,12 @@ internal static class FakeRuns
     private static FakeCommand Help() => new(["feedback", "--help"]);
 
     private static FakeCommand Doctor() => new(["doctor"]);
+
+    /// <summary>A matter settled on the first line, the level read first and the offer the answer's last line.</summary>
+    private static Dictionary<int, FakeCommand[]> Offered() => new() { [1] = [Read(), Says(Settled), Says(Offer)] };
+
+    /// <summary>A matter settled on the first line with no offer.</summary>
+    private static Dictionary<int, FakeCommand[]> SettledOnly() => new() { [1] = [Says(Settled)] };
+
+    private static FakeCommand Says(string text) => new([], Says: text);
 }
