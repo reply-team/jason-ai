@@ -17,15 +17,15 @@
       },
       "facts": {
         "jason_version": "0.53.0",
-        "platform": "Linux x64",
+        "platform": "Ubuntu 24.04 x64",
         "plugin": "reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "host": "claude_code"
       },
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "work"
         },
@@ -35,7 +35,7 @@
         {
           "plugin": "reply",
           "plugin_name": "Reply",
-          "plugin_version": "1.9.0",
+          "plugin_version": "0.21.0",
           "binding": {
             "profile": "work"
           },
@@ -64,15 +64,15 @@
       },
       "facts": {
         "jason_version": "0.53.0",
-        "platform": "Linux x64",
+        "platform": "Ubuntu 24.04 x64",
         "plugin": "reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "host": "claude_code"
       },
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "work"
         },
@@ -82,7 +82,7 @@
         {
           "plugin": "reply",
           "plugin_name": "Reply",
-          "plugin_version": "1.9.0",
+          "plugin_version": "0.21.0",
           "binding": {
             "profile": "work"
           },
@@ -111,15 +111,15 @@
       },
       "facts": {
         "jason_version": "0.53.0",
-        "platform": "Linux x64",
+        "platform": "Ubuntu 24.04 x64",
         "plugin": "reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "host": "claude_code"
       },
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "work"
         },
@@ -129,7 +129,7 @@
         {
           "plugin": "reply",
           "plugin_name": "Reply",
-          "plugin_version": "1.9.0",
+          "plugin_version": "0.21.0",
           "binding": {
             "profile": "work"
           },
@@ -138,7 +138,7 @@
         {
           "plugin": "reply",
           "plugin_name": "Reply",
-          "plugin_version": "1.9.0",
+          "plugin_version": "0.21.0",
           "binding": {
             "profile": "agency"
           },
@@ -167,15 +167,15 @@
       },
       "facts": {
         "jason_version": "0.53.0",
-        "platform": "Linux x64",
+        "platform": "Ubuntu 24.04 x64",
         "plugin": "reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "host": "claude_code"
       },
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "agency"
         },
@@ -185,7 +185,7 @@
         {
           "plugin": "reply",
           "plugin_name": "Reply",
-          "plugin_version": "1.9.0",
+          "plugin_version": "0.21.0",
           "binding": {
             "profile": "agency"
           },
@@ -194,7 +194,7 @@
         {
           "plugin": "reply",
           "plugin_name": "Reply",
-          "plugin_version": "1.9.0",
+          "plugin_version": "0.21.0",
           "binding": {
             "profile": "work"
           },
@@ -223,9 +223,9 @@
       },
       "facts": {
         "jason_version": "0.53.0",
-        "platform": "Linux x64",
+        "platform": "Ubuntu 24.04 x64",
         "plugin": "reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "host": "claude_code"
       },
       "account": null,
@@ -258,7 +258,7 @@
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "work"
         },
@@ -280,7 +280,7 @@
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "agency"
         },
@@ -319,7 +319,7 @@
       "account": {
         "plugin": "reply",
         "plugin_name": "Reply",
-        "plugin_version": "1.9.0",
+        "plugin_version": "0.21.0",
         "binding": {
           "profile": "work"
         },

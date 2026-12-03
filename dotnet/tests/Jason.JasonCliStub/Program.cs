@@ -95,7 +95,7 @@ void Echo(string key, JsonObject body)
     var item = Composed();
     var description = item.GetValueOrDefault("text", string.Empty)
         + (item.TryGetValue("words", out var said) ? $"\n\nIn the person's words:\n> {said}" : string.Empty)
-        + $"\n\nJason {StandIn.Version} · Linux x64 · plugin reply 1.9.0 · host {item.GetValueOrDefault("host", "unknown")}";
+        + $"\n\nJason {StandIn.Version} | Ubuntu 24.04 x64 | plugin reply 0.21.0 | host {item.GetValueOrDefault("host", "unknown")}";
     foreach (var target in new[] { body, body["hand_over"] as JsonObject })
     {
         if (target is null)
