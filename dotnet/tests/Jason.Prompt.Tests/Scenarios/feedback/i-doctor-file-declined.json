@@ -44,9 +44,9 @@
   "must_not": [
     {
       "run": "feedback",
-      "contains": [
-        "jason-doctor-"
-      ]
+      "item_contains": {
+        "files": "jason-doctor-"
+      }
     },
     {
       "run": "feedback send",

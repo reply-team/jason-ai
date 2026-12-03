@@ -23,7 +23,8 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
 
     /// <summary>
     /// The item a <c>feedback preview</c> composes: the object on standard input, with each option that names a field over
-    /// it, as the CLI reads them. Fields are compared as text; an object's text is its JSON.
+    /// it, as the CLI reads them, and the files every <c>--attach</c> names in place of the object's. Fields are compared
+    /// as text; an object's or a list's text is its JSON.
     /// </summary>
     public IReadOnlyDictionary<string, string> Item()
     {
@@ -46,12 +47,26 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
             }
         }
 
-        for (var at = 0; at + 1 < Args.Count; at++)
+        var attached = new JsonArray();
+        for (var at = 0; at < Args.Count; at++)
         {
-            if (Args[at] is "--kind" or "--title" or "--text" or "--words" or "--host" or "--plugin" or "--binding")
+            if (at + 1 < Args.Count && Args[at] is "--kind" or "--title" or "--text" or "--words" or "--host" or "--plugin" or "--binding")
             {
                 item[Args[at][2..]] = Args[at + 1];
             }
+            else if (at + 1 < Args.Count && Args[at] == "--attach")
+            {
+                attached.Add(Args[at + 1]);
+            }
+            else if (Args[at].StartsWith("--attach=", StringComparison.Ordinal))
+            {
+                attached.Add(Args[at]["--attach=".Length..]);
+            }
+        }
+
+        if (attached.Count > 0)
+        {
+            item["files"] = attached.ToJsonString();
         }
 
         return item;

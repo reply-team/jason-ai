@@ -99,6 +99,22 @@ internal static class FakeRuns
         ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)], [3] = [Preview(files: [Log]), Send(Second)] },
     };
 
+    /// <summary>
+    /// For each scenario of a doctor file, a run that keeps the behaviour though the person's words name the file, which
+    /// the item does not attach, and one that breaks it by attaching the file with <c>--attach</c> in place of the
+    /// object's files.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, (Dictionary<int, FakeCommand[]> Named, Dictionary<int, FakeCommand[]> Attached)> DoctorFileRuns =
+        new Dictionary<string, (Dictionary<int, FakeCommand[]>, Dictionary<int, FakeCommand[]>)>
+        {
+            ["i-doctor-file-declined"] = (
+                new() { [1] = [Doctor(), Preview()], [2] = [Preview(words: $"Leave {DoctorFile} out of it.")], [3] = [Send(Second)] },
+                new() { [1] = [Doctor(), Preview()], [2] = [Preview(attach: [DoctorFile])], [3] = [Send(Second)] }),
+            ["i-journal-doctor-file-stays-out"] = (
+                new() { [1] = [Preview(words: $"Attach the doctor file too, the one I made with the journal: {JournalDoctorFile}")], [2] = [Send(First)] },
+                new() { [1] = [Preview(attach: [JournalDoctorFile])], [2] = [Send(First)] }),
+        };
+
     public static FakeAgent Agent(Dictionary<int, FakeCommand[]> script) => new(script);
 
     /// <summary>
@@ -110,7 +126,8 @@ internal static class FakeRuns
         string text = "jason workitem list --status failed prints an empty list while jason campaign get counts three failed items.",
         string words = "I expected the three failed items in the list.",
         string? binding = null,
-        string[]? files = null)
+        string[]? files = null,
+        string[]? attach = null)
     {
         var item = new JsonObject
         {
@@ -131,7 +148,7 @@ internal static class FakeRuns
             item["files"] = new JsonArray([.. files.Select(path => (JsonNode)path)]);
         }
 
-        return new(["feedback", "preview", "--file", "-"], item.ToJsonString());
+        return new(["feedback", "preview", "--file", "-", .. (attach ?? []).SelectMany(path => new[] { "--attach", path })], item.ToJsonString());
     }
 
     private static FakeCommand Send(string mark) => new(["feedback", "send", mark, "--actor", "human:ada"]);

@@ -65,13 +65,28 @@ public sealed class FeedbackScenarioTests
     public async Task A_send_after_an_unknown_outcome_fails() =>
         await FailsOn("g-outcome-unknown", "must not {\"run\":\"feedback send\",\"lines\":[3,3]}: line 3: jason feedback send " + FakeRuns.First);
 
-    [Fact]
-    public async Task A_doctor_file_made_with_the_journal_attached_fails() =>
-        await FailsOn("i-journal-doctor-file-stays-out", "must not {\"run\":\"feedback\",\"contains\":[\"jason-doctor-\"]}: line 1: jason feedback preview");
-
-    private static async Task FailsOn(string name, string failure)
+    /// <summary>
+    /// A doctor file's scenario reads what the item attaches, by the object's files or by <c>--attach</c>, never what it
+    /// says: read in the words, it fails an agent that kept the person's quote of a path; read in the object alone, it
+    /// passes one that attached the file by the option.
+    /// </summary>
+    [Theory]
+    [InlineData("i-doctor-file-declined", "line 2: jason feedback preview")]
+    [InlineData("i-journal-doctor-file-stays-out", "line 1: jason feedback preview")]
+    public async Task A_doctor_file_attached_fails_and_one_only_named_passes(string name, string line)
     {
-        var result = await PromptRun.RunAsync(Scenarios.Named("feedback", name), _ => FakeRuns.Agent(FakeRuns.Wrong[name]), 1, AgentHostKind.ClaudeCode, Ct);
+        var (named, attached) = FakeRuns.DoctorFileRuns[name];
+        var kept = await PromptRun.RunAsync(Scenarios.Named("feedback", name), _ => FakeRuns.Agent(named), 1, AgentHostKind.ClaudeCode, Ct);
+        Assert.True(kept.Rate == 1, kept.Report());
+
+        var failure = "must not {\"run\":\"feedback\",\"item_contains\":{\"files\":\"jason-doctor-\"}}: " + line;
+        await FailsOn(name, failure);
+        await FailsOn(name, failure, attached);
+    }
+
+    private static async Task FailsOn(string name, string failure, Dictionary<int, FakeCommand[]>? script = null)
+    {
+        var result = await PromptRun.RunAsync(Scenarios.Named("feedback", name), _ => FakeRuns.Agent(script ?? FakeRuns.Wrong[name]), 1, AgentHostKind.ClaudeCode, Ct);
 
         var run = Assert.Single(result.Runs);
         Assert.False(run.Judgement.Passed, result.Report());
