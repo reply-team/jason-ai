@@ -40,6 +40,22 @@ public sealed record FeedbackContract(
     /// <summary>The most characters the description that goes may have, as the input schema says.</summary>
     public const int DescriptionMaxLength = 8000;
 
+    /// <summary>The most files one item may carry, as the input schema says.</summary>
+    public const int MaxFiles = 10;
+
+    /// <summary>The largest file one item may carry, in bytes: 25 MB, as the input schema says.</summary>
+    public const long MaxFileBytes = 25L * 1024 * 1024;
+
+    /// <summary>The longest key, as the input schema says: a SHA-256 digest in hex fills it.</summary>
+    public const int KeyMaxLength = 64;
+
+    public const string Attached = "attached";
+    public const string NotAttached = "not_attached";
+    public const string FileOutcomeUnknown = "unknown";
+
+    /// <summary>What may become of a file, as the output schema lists it.</summary>
+    public static IReadOnlyList<string> FileOutcomes { get; } = [Attached, NotAttached, FileOutcomeUnknown];
+
     public const string Invalid = "feedback_invalid";
     public const string Refused = "feedback_refused";
     public const string RequesterUnresolved = "feedback_requester_unresolved";
@@ -49,6 +65,7 @@ public sealed record FeedbackContract(
     public const string Unauthorized = "feedback_unauthorized";
     public const string Unavailable = "feedback_unavailable";
     public const string OutcomeUnknown = "feedback_outcome_unknown";
+    public const string FilesUnsupported = "feedback_files_unsupported";
 
     /// <summary>The member of a failure's details that says, in whole seconds, when the next item may go.</summary>
     public const string RetryAfterSeconds = "retry_after_seconds";

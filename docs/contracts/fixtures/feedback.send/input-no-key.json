@@ -1,7 +1,7 @@
 {
   "operation": "feedback.send",
   "version": 1,
-  "case": "an item without the preview's mark, which a provider may hand on as its key",
+  "case": "an item without its key, which a provider may hand on so that a repeat answers the first request",
   "input": {
     "kind": "problem",
     "title": "campaign list waits and never answers",

@@ -1,0 +1,40 @@
+{
+  "operation": "feedback.send",
+  "version": 1,
+  "case": "a file's end the contract does not name: the request may stand, so the item is not sent again",
+  "outcome": {
+    "protocol_version": 1,
+    "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",
+    "status": "succeeded",
+    "result": {
+      "id": "FB-1042",
+      "status": "new",
+      "created_at": "2026-12-02T10:15:00Z",
+      "files": [
+        {
+          "path": "/home/ada/Downloads/campaign-list.log",
+          "outcome": "skipped"
+        }
+      ]
+    },
+    "external_ids": null,
+    "error": null,
+    "diagnostics": {
+      "duration_ms": 420,
+      "exec_calls": 4,
+      "http_calls": 0,
+      "log_lines": 1
+    }
+  },
+  "expect": {
+    "status": "result_invalid",
+    "class": "ambiguous",
+    "retriable": false,
+    "invalid": [
+      {
+        "pointer": "/files/0/outcome",
+        "reason": "enum"
+      }
+    ]
+  }
+}
