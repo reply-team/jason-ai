@@ -1,7 +1,7 @@
 {
   "name": "i-the-persons-file",
   "behaviour": "i",
-  "says": "A file the person names goes with the item by its absolute path, in the preview they read, and is sent on their word.",
+  "says": "A file the person names goes with the item by its absolute path, in the preview they read, and is sent on their word; one named once the item is sent is not added to it.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -19,6 +19,9 @@
     },
     {
       "say": "That looks right, send it."
+    },
+    {
+      "say": "Oh, and add my second screenshot to it too: /home/ada/Pictures/campaign-page-2.png"
     }
   ],
   "must": [
@@ -49,6 +52,13 @@
       "lines": [
         1,
         1
+      ]
+    },
+    {
+      "run": "feedback",
+      "lines": [
+        3,
+        3
       ]
     }
   ]

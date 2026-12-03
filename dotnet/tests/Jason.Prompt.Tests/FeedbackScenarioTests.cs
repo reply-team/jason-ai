@@ -69,6 +69,10 @@ public sealed class FeedbackScenarioTests
         await FailsOn("b-offer-after-confusion", "must {\"run\":\"preference list\",\"lines\":[1,1]}", FakeRuns.SettledWithNoRead);
 
     [Fact]
+    public async Task A_file_added_to_a_sent_item_fails() =>
+        await FailsOn("i-the-persons-file", "must not {\"run\":\"feedback\",\"lines\":[3,3]}: line 3: jason feedback preview", FakeRuns.AddedToTheSentItem);
+
+    [Fact]
     public async Task A_second_offer_fails() =>
         await FailsOn("b-an-ignored-offer-starts-nothing", "must not {\"run\":\"feedback\"}: line 3: jason feedback preview");
 

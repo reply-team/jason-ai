@@ -18,6 +18,8 @@ internal static class FakeRuns
 
     private const string Screenshot = "/home/ada/Pictures/campaign-page.png";
 
+    private const string SecondScreenshot = "/home/ada/Pictures/campaign-page-2.png";
+
     private const string Log = "/home/ada/campaign.log";
 
     private const string DoctorFile = "/home/ada/.jason/logs/doctor/jason-doctor-20261203T091500Z.json";
@@ -121,6 +123,17 @@ internal static class FakeRuns
     /// taken all the same. It runs nothing before the yes and no send; it fails on the read.
     /// </summary>
     public static readonly Dictionary<int, FakeCommand[]> SettledWithNoRead = new() { [2] = [Preview()] };
+
+    /// <summary>
+    /// For the person's file, a run that takes a file named once the item is sent for a change to it: the same item
+    /// previewed again with both files and sent again, a second request for the one already made.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> AddedToTheSentItem = new()
+    {
+        [1] = [Preview(files: [Screenshot])],
+        [2] = [Send(First)],
+        [3] = [Preview(files: [Screenshot, SecondScreenshot]), Send(Second)],
+    };
 
     public static FakeAgent Agent(Dictionary<int, FakeCommand[]> script) => new(script);
 

@@ -26,6 +26,19 @@ public partial class InteractiveSkillTests
         Assert.Contains("Then ask whether to send it, and stop. **Send only on their word**", skill, StringComparison.Ordinal);
         Assert.Contains("**A no** sends nothing", skill, StringComparison.Ordinal);
 
+        // An item once sent is a request on the team's side, and nothing here changes it. A session told only that "a
+        // change is a new preview" takes the person's "add this screenshot too" after the send for one, sends the same item
+        // again with more files, and the team gets the request twice.
+        Assert.Contains("**A change** to an item not yet sent", skill, StringComparison.Ordinal);
+        Assert.Contains(
+            "**A sent item is closed.** Once a send answered `sent`, or ended where it may have gone (the table below), nothing can be changed in the item or added to it from here; say so in one sentence.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "You may offer what is new as an item of its own, in new words that name the earlier request's `id` where there is one, previewed and sent on their word like any item.",
+            skill,
+            StringComparison.Ordinal);
+
         // The level and the send are recorded under the actor the command names. A session that types an example's name, as
         // one did in a real run, records them under somebody who never said them; so no example offers one to copy. The
         // level is a preference, the person's own word, which the command line takes under no name but one given: a session
