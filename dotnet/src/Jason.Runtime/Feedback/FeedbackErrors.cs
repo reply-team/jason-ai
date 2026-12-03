@@ -66,9 +66,31 @@ internal static class FeedbackErrors
             FeedbackContract.Unavailable => (StatusCodes.Status502BadGateway, true),
             _ => (StatusCodes.Status502BadGateway, false),
         };
-        var later = retryAfterSeconds is { } seconds
-            ? string.Create(CultureInfo.InvariantCulture, $" The next may go in {seconds} seconds.")
-            : string.Empty;
+        var later = retryAfterSeconds is { } seconds ? " The next may go in " + Wait(seconds) + "." : string.Empty;
         return new DomainException(status, code, message + later, retryable);
     }
+
+    /// <summary>
+    /// A wait as a person reads it: under a minute in seconds, otherwise in hours and minutes, rounded up to the minute so
+    /// that a send at the moment said is never too early.
+    /// </summary>
+    private static string Wait(int seconds)
+    {
+        if (seconds < 60)
+        {
+            return Counted(seconds, "second");
+        }
+
+        var minutes = (seconds / 60) + (seconds % 60 > 0 ? 1 : 0);
+        var (hours, rest) = (minutes / 60, minutes % 60);
+        return (hours, rest) switch
+        {
+            (0, _) => Counted(rest, "minute"),
+            (_, 0) => Counted(hours, "hour"),
+            _ => Counted(hours, "hour") + " and " + Counted(rest, "minute"),
+        };
+    }
+
+    private static string Counted(int count, string unit) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} {unit}{(count == 1 ? string.Empty : "s")}");
 }

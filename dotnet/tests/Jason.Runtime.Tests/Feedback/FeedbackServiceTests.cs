@@ -387,7 +387,8 @@ public sealed class FeedbackServiceTests
     /// going again after an end that made none; a refusal that reads as if the runtime kept the item from going under any
     /// mark, where it keeps only this one, rather than telling the person not to send it by this mark or by a new preview,
     /// which may make a second request, and that the provider's email, said once, tells whether the first arrived; and a
-    /// limit that does not say when the next may go.
+    /// limit that does not say when the next may go, or says it in seconds rather than as a person reads a wait, or sooner
+    /// than the provider's wait.
     /// </summary>
     [Fact]
     public async Task A_mark_whose_request_may_have_been_made_is_never_sent_again_and_one_refused_for_a_limit_may_be()
@@ -399,7 +400,7 @@ public sealed class FeedbackServiceTests
         var leap = await PreviewAsync(api, "Campaign list hangs at midnight", "It waits a second longer.");
         invoker.Answer(
             FakeFeedbackInvoker.Failure(FeedbackContract.OutcomeUnknown, FailureClass.Ambiguous),
-            FakeFeedbackInvoker.Failure(FeedbackContract.LimitReached, FailureClass.Permanent, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 3600 }));
+            FakeFeedbackInvoker.Failure(FeedbackContract.LimitReached, FailureClass.Permanent, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 86200 }));
 
         var unknown = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unsettled.Mark, actor = Ada }, HttpStatusCode.BadGateway, Ct);
         var spent = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unsettled.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
@@ -423,7 +424,7 @@ public sealed class FeedbackServiceTests
         }
 
         Assert.Equal((FeedbackContract.LimitReached, true), (limit.Code, limit.Retryable));
-        Assert.Contains("3600 seconds", limit.Message, StringComparison.Ordinal);
+        Assert.EndsWith(" The next may go in 23 hours and 57 minutes.", limit.Message, StringComparison.Ordinal);
         Assert.Equal(FeedbackOutcome.Sent, later.Outcome);
         Assert.Equal((FeedbackContract.OutcomeUnknown, FeedbackContract.OutcomeUnknown), (unread.Code, unreadAgain.Code));
         await using var db = Open(api);

@@ -8,7 +8,14 @@ absorbed by a release of this package alone.
 - A request that may have been made (`feedback_outcome_unknown`) no longer says the item is not sent again. The runtime
   keeps only the mark from going again, and a new preview of the same item may make a second request, so the runtime's
   own words tell the person not to send it again by either, and the package's say only what Reply did or did not
-  confirm. Needs Jason 0.53.0 or newer, as 0.21.0 did.
+  confirm.
+- Three feedback refusals read as one message each. `feedback_limit_reached` no longer says the next may go once
+  Reply's wait is over, since the runtime says when, from the wait Reply named; `feedback_outcome_unknown` no longer says
+  that Reply's email answers, since the runtime says so; and `feedback_unauthorized` names `reply.cmd auth login` for
+  Windows PowerShell in a few words, without the execution policy's explanation, which every other reader read too. The
+  README says that `feedback_limit_reached`, `permanent` in the contract, is answered as retryable: a class of feedback
+  says what kind of end it was, and not whether the item may go again.
+- Needs Jason 0.53.0 or newer, as 0.21.0 did.
 
 ## 0.21.0
 

@@ -402,7 +402,7 @@
     "body": {
       "error": {
         "code": "feedback_busy",
-        "message": "The provider is busy and made no request. The next may go in 120 seconds.",
+        "message": "The provider is busy and made no request. The next may go in 2 minutes.",
         "retryable": true
       }
     }

@@ -519,6 +519,11 @@ request's are; none was seen from Reply itself.
 Reply's own code first, then by its status. Where the item is handed over, the runtime gives it back to the person with
 the public place they post it in themselves.
 
+A send of feedback is no work item, and the runtime tries none again by itself, so the class below says what kind of end
+it was, and not, as it does for a work item, whether the item may go again. Every code but `feedback_outcome_unknown`
+says no request was made, and the same item may be sent again: `feedback_limit_reached` is `permanent` in the
+contract, and the runtime answers it as retryable, with when the next may go, from the wait Reply named.
+
 | When | Code | Class | What to do about it |
 |---|---|---|---|
 | Reply answered 400: a field of the item broke one of its rules. | `feedback_invalid` | validation | The message names the fields, never what they hold. Correct the item, preview it again and send the new mark. |
