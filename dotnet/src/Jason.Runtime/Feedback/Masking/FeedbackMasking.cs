@@ -81,6 +81,8 @@ public sealed partial class FeedbackMasking
 
     private static readonly JavaScriptEncoder JsonEscapes = JavaScriptEncoder.Default;
 
+    private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     private readonly MachineNameFinder _machine;
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
     private readonly Dictionary<string, int> _emails = new(StringComparer.OrdinalIgnoreCase);
@@ -100,7 +102,8 @@ public sealed partial class FeedbackMasking
             var person = new Mark(MaskKind.Contact, contact, null);
             var first = Squash(contacts[contact].FirstName);
             var last = Squash(contacts[contact].LastName);
-            foreach (var name in new[] { string.Join(' ', new[] { first, last }.Where(part => part.Length > 0)), first, last })
+            var whole = first.Length == 0 || last.Length == 0 ? first + last : first + " " + last;
+            foreach (var name in (ReadOnlySpan<string>)[whole, first, last])
             {
                 if (name.Length >= 2)
                 {
@@ -120,11 +123,17 @@ public sealed partial class FeedbackMasking
 
                 var term = new Mark(MaskKind.Company, number, null);
                 AddTerm(company, term, everydayRule: true);
-                foreach (Match word in Word().Matches(company))
+                foreach (var found in Word().EnumerateMatches(company))
                 {
-                    if (word.Length >= 3 && !CompanyKindWords.Contains(word.Value.ToLowerInvariant()) && !string.Equals(word.Value, company, StringComparison.OrdinalIgnoreCase))
+                    if (found.Length < 3 || found.Length == company.Length)
                     {
-                        AddTerm(word.Value, term, everydayRule: true);
+                        continue;
+                    }
+
+                    var word = company.Substring(found.Index, found.Length);
+                    if (!CompanyKindWords.Contains(word.ToLowerInvariant()))
+                    {
+                        AddTerm(word, term, everydayRule: true);
                     }
                 }
             }
@@ -303,6 +312,11 @@ public sealed partial class FeedbackMasking
             _terms.AddAnyCase(text, term);
         }
 
+        if (!NeedsEscape(text))
+        {
+            return;
+        }
+
         // The same term as JSON writes it: Inés for Inés, \" for a quote. The text is folded to lower case where it
         // is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits differ.
         foreach (var variant in new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal))
@@ -317,10 +331,27 @@ public sealed partial class FeedbackMasking
         }
     }
 
+    /// <summary>
+    /// Whether either encoder may write the text otherwise: anything but ASCII letters, digits, spaces and <c>.-_,</c>,
+    /// which neither escapes. Most names are only those, and every contact is read at every preview and every send.
+    /// </summary>
+    private static bool NeedsEscape(string text)
+    {
+        foreach (var character in text)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not (' ' or '.' or '-' or '_' or ','))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>A text as JSON writes it with only what JSON requires and everything outside ASCII escaped.</summary>
     private static string AsciiEscaped(string text)
     {
-        var written = JsonSerializer.Serialize(text, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        var written = JsonSerializer.Serialize(text, RelaxedJson);
         var builder = new StringBuilder(written.Length);
         foreach (var character in written.AsSpan(1, written.Length - 2))
         {

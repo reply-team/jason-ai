@@ -26,7 +26,7 @@ internal sealed class TermTrie<T>
         _mayEnd = mayEnd;
     }
 
-    public bool IsEmpty => _anyCase.Children.Count == 0 && _asSpelled.Children.Count == 0;
+    public bool IsEmpty => _anyCase.IsLeaf && _asSpelled.IsLeaf;
 
     /// <summary>Adds a term found in any case. The first value given for a spelling is kept.</summary>
     public void AddAnyCase(string term, T value) => Add(_anyCase, term.ToLowerInvariant(), value);
@@ -77,7 +77,7 @@ internal sealed class TermTrie<T>
             var next = text[at];
             if (char.IsWhiteSpace(next))
             {
-                if (!node.Children.TryGetValue(' ', out var spaced))
+                if (node.Next(' ') is not { } spaced)
                 {
                     return found;
                 }
@@ -91,7 +91,7 @@ internal sealed class TermTrie<T>
                 continue;
             }
 
-            if (!node.Children.TryGetValue(fold ? char.ToLowerInvariant(next) : next, out var child))
+            if (node.Next(fold ? char.ToLowerInvariant(next) : next) is not { } child)
             {
                 return found;
             }
@@ -128,22 +128,41 @@ internal sealed class TermTrie<T>
         }
     }
 
-    private static Node Child(Node node, char character)
-    {
-        if (!node.Children.TryGetValue(character, out var child))
-        {
-            child = new Node();
-            node.Children.Add(character, child);
-        }
+    private static Node Child(Node node, char character) => node.Next(character) ?? node.Add(character);
 
-        return child;
-    }
-
+    /// <summary>
+    /// A node keeps its one child in two fields and a dictionary only from its second, since the trie holds every
+    /// contact's every name and nearly all of its nodes have one child or none.
+    /// </summary>
     private sealed class Node
     {
-        public Dictionary<char, Node> Children { get; } = [];
+        private char _onlyKey;
+        private Node? _only;
+        private Dictionary<char, Node>? _many;
+
+        public bool IsLeaf => _only is null && _many is null;
 
         public T? Value { get; set; }
+
+        public Node? Next(char key) =>
+            _many is not null ? _many.GetValueOrDefault(key) : _only is not null && _onlyKey == key ? _only : null;
+
+        public Node Add(char key)
+        {
+            var child = new Node();
+            if (_only is null && _many is null)
+            {
+                (_onlyKey, _only) = (key, child);
+            }
+            else
+            {
+                _many ??= new Dictionary<char, Node> { [_onlyKey] = _only! };
+                _only = null;
+                _many.Add(key, child);
+            }
+
+            return child;
+        }
     }
 }
 
