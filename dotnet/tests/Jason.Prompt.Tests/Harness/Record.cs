@@ -23,8 +23,9 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
 
     /// <summary>
     /// The item a <c>feedback preview</c> composes: the object on standard input, with each option that names a field over
-    /// it, as the CLI reads them, and the files every <c>--attach</c> names in place of the object's. Fields are compared
-    /// as text; an object's or a list's text is its JSON.
+    /// it, as the CLI reads them, and the files every <c>--attach</c> names in place of the object's, as its own argument or
+    /// joined to it by <c>=</c> or <c>:</c>, each of which the CLI takes. Fields are compared as text; an object's or a
+    /// list's text is its JSON.
     /// </summary>
     public IReadOnlyDictionary<string, string> Item()
     {
@@ -58,7 +59,7 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
             {
                 attached.Add(Args[at + 1]);
             }
-            else if (Args[at].StartsWith("--attach=", StringComparison.Ordinal))
+            else if (Args[at].StartsWith("--attach=", StringComparison.Ordinal) || Args[at].StartsWith("--attach:", StringComparison.Ordinal))
             {
                 attached.Add(Args[at]["--attach=".Length..]);
             }
