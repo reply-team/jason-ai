@@ -18,15 +18,16 @@ internal static partial class ContactShapes
 
     /// <summary>
     /// Each email address in the text. An address is found from its <c>@</c> outwards rather than by a pattern tried at
-    /// every place, and the stretches between two <c>@</c> are disjoint, so the cost is linear in the text's length
-    /// however long a run of letters without one is. An underscore before the local part is not part of it, so
-    /// <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The at sign may be
-    /// percent-encoded, <c>%40</c>, as a link's query writes it.
+    /// every place, and a local part is read back no further than the last at sign, found or not, so the stretches read
+    /// are disjoint and the cost is linear in the text's length however long a run of letters without one is, and however
+    /// many <c>%40</c> stand in a row, whose characters a local part may hold. An underscore before the local part is not
+    /// part of it, so <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The
+    /// at sign may be percent-encoded, <c>%40</c>, as a link's query writes it.
     /// </summary>
     public static IReadOnlyList<(int Start, int End)> Emails(string text)
     {
         var spans = new List<(int Start, int End)>();
-        var lastEnd = 0;
+        var floor = 0;
         for (var at = 0; at < text.Length; at++)
         {
             var width = text[at] == '@' ? 1 : string.CompareOrdinal(text, at, EncodedAt, 0, EncodedAt.Length) == 0 ? EncodedAt.Length : 0;
@@ -36,7 +37,7 @@ internal static partial class ContactShapes
             }
 
             var start = at;
-            while (start > lastEnd && LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal))
+            while (start > floor && LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal))
             {
                 start--;
             }
@@ -45,7 +46,11 @@ internal static partial class ContactShapes
             if (start < at && end > 0)
             {
                 spans.Add((start, end));
-                lastEnd = end;
+                floor = end;
+            }
+            else
+            {
+                floor = at + width;
             }
         }
 
