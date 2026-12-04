@@ -29,7 +29,7 @@ public static class FeedbackRenderers
         };
         lines.AddRange(RenderText.ShownLines(preview.Description).Select(line => "  " + line));
         lines.Add("Masked:".PadRight(Label) + Masked(preview.Masked));
-        lines.Add(string.Empty.PadRight(Label) + "A name spelled otherwise than the contact list spells it, a nickname or a misspelling, is not recognised.");
+        lines.Add(string.Empty.PadRight(Label) + "A nickname or a misspelling of a name is not recognised.");
         if (preview.Files is { Count: > 0 } files)
         {
             lines.Add("Files:");

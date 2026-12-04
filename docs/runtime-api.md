@@ -776,8 +776,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `Plugins:Config` and in the variables granted to them, as they are, each of eight characters or more; Jason's own ids,
   codes, commands and versions stay. A contact's name is found as the contact list spells it, without its accents, with
   any spelling of an apostrophe, and, in a script written without spaces, joined; a contact's number is found written
-  nationally too, without its country code and with or without a leading 0, where eight digits or more are left. A name
-  spelled otherwise, a nickname or a misspelling, is not found. The words
+  nationally too, without its country code and with or without a leading 0, where eight digits or more are left. A
+  nickname or a misspelling of a name is not found. The words
   Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
   Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
   the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,

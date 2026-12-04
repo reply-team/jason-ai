@@ -111,7 +111,7 @@ public class FeedbackCommandsTests
         {
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
             "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret",
-            "             A name spelled otherwise than the contact list spells it, a nickname or a misspelling, is not recognised.",
+            "             A nickname or a misspelling of a name is not recognised.",
             "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",
             "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
