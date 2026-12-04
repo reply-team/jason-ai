@@ -88,13 +88,13 @@ public class FeedbackCommandsTests
     }
 
     /// <summary>
-    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read
-    /// under another name than the runtime publishes, the masking's limit with names unsaid, so a person trusts it with a
-    /// nickname, a file unnamed or unsaid that it goes unmasked — or one that does
-    /// not say how to send it, with the reason every send carries, which other accounts it could go under, or how to name one, as an example of one, or
-    /// that lists the chosen one among them; a hand-over that does not say where to post, that the place is public, or
-    /// which files to add there; and a send that does not say which files went and which did not, or that the item is
-    /// not sent again for one that did not.
+    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid, read under
+    /// another name than the runtime publishes or counted as people where the runtime counts places, the masking's
+    /// limit with names unsaid, so a person trusts it with a nickname, a file unnamed or unsaid that it goes unmasked —
+    /// or one that does not say how to send it, with the reason every send carries, which other accounts it could go
+    /// under, or how to name one, as an example of one, or that lists the chosen one among them; a hand-over that does
+    /// not say where to post, that the place is public, or which files to add there; and a send that does not say which
+    /// files went and which did not, or that the item is not sent again for one that did not.
     /// </summary>
     [Fact]
     public async Task For_a_person_the_preview_shows_the_item_whole_and_a_hand_over_says_where_and_that_it_is_public()
@@ -110,7 +110,7 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
-            "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret",
+            "Masked:      a name or folder of this machine in 1 place, contacts in 2, a company in 1, LinkedIn addresses in 2, a secret in 1",
             "             A nickname or a misspelling of a name is not recognised.",
             "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",

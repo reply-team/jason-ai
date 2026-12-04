@@ -156,21 +156,26 @@ public static class FeedbackRenderers
         return RenderText.Shown(name) + " (" + said + ")";
     }
 
+    /// <summary>
+    /// Each kind by the places it was replaced in, which is what the runtime counts: one contact named twice is two places,
+    /// and so is a contact's name with their address.
+    /// </summary>
     private static string Masked(FeedbackMaskedDto masked)
     {
         var counts = new (int Count, string One, string Many)[]
         {
-            (masked.Machine, "name or folder of this machine", "names or folders of this machine"),
-            (masked.Contacts, "contact", "contacts"),
-            (masked.Companies, "company", "companies"),
-            (masked.Emails, "email address", "email addresses"),
-            (masked.Phones, "phone number", "phone numbers"),
-            (masked.LinkedinAddresses, "LinkedIn address", "LinkedIn addresses"),
-            (masked.Secrets, "secret", "secrets"),
+            (masked.Machine, "a name or folder of this machine", "names or folders of this machine"),
+            (masked.Contacts, "a contact", "contacts"),
+            (masked.Companies, "a company", "companies"),
+            (masked.Emails, "an email address", "email addresses"),
+            (masked.Phones, "a phone number", "phone numbers"),
+            (masked.LinkedinAddresses, "a LinkedIn address", "LinkedIn addresses"),
+            (masked.Secrets, "a secret", "secrets"),
         };
         var said = counts
             .Where(entry => entry.Count > 0)
-            .Select(entry => entry.Count.ToString(CultureInfo.InvariantCulture) + " " + (entry.Count == 1 ? entry.One : entry.Many))
+            .Select((entry, index) => (entry.Count == 1 ? entry.One : entry.Many) + " in " + entry.Count.ToString(CultureInfo.InvariantCulture)
+                + (index > 0 ? string.Empty : entry.Count == 1 ? " place" : " places"))
             .ToList();
         return said.Count == 0 ? "nothing" : string.Join(", ", said);
     }
