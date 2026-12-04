@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { markupOf } from '../console/html';
+import { readAnswer } from './answer';
+import { pageView, type View } from './page';
+
+const id = (n: number) => `cmp_01ARZ3NDEKTSV4RRFFQ69G${String(n).padStart(4, '0')}`;
+
+const row = (n: number, status: string, over: Record<string, unknown> = {}) => ({
+    id: id(n),
+    name: `Agent <b>${n}</b>`,
+    project: { id: 'prj_1', name: 'Default <i>ops</i>' },
+    status,
+    people: 3,
+    waiting: n === 1 ? 2 : 0,
+    contacted: 1,
+    replied: 0,
+    ...over,
+});
+
+const agents = (over: Record<string, unknown> = {}) =>
+    readAnswer({
+        card: 'agents',
+        summary: '3 agents.',
+        as_of: '2026-11-29T09:41:00Z',
+        window: { since: '2026-10-31T00:00:00.000Z', until: '2026-11-29T09:41:00.000Z', days: 30 },
+        status: null,
+        agents: 60,
+        agents_more: false,
+        waiting: 2,
+        contacted: 3,
+        replied: 0,
+        statuses: [
+            { status: 'active', agents: 50 },
+            { status: 'paused', agents: 8 },
+            { status: 'draft', agents: 2 },
+        ],
+        rows: [row(1, 'active'), row(2, 'paused'), row(3, 'draft')],
+        ...over,
+    });
+
+const view = (over: Partial<View> = {}): string =>
+    markupOf(
+        pageView({
+            answer: agents(),
+            failure: null,
+            wide: false,
+            canExpand: true,
+            canSend: true,
+            now: Date.parse('2026-11-29T09:41:00Z'),
+            zone: 'UTC',
+            ...over,
+        }),
+    );
+
+describe('the Agents card', () => {
+    it('is headed Agents, with the agents in all and the people waiting on you under it', () => {
+        const page = view();
+        expect(page).toContain('<span class="card-head">Agents</span>');
+        expect(page).toContain('60 in all · 2 people wait on you');
+    });
+
+    it('draws a filter for All and each status an agent has, in the answer order, with counts', () => {
+        const filters = [...view().matchAll(/data-filter="([^"]+)"/g)].map(([, key]) => key);
+        expect(filters).toEqual(['all', 'active', 'paused', 'draft']);
+        expect(view()).toMatch(/aria-pressed="true"\s+data-filter="all"/);
+    });
+
+    it('switches a filter inside the card: a press names the filter, never a sentence', () => {
+        expect(view()).toContain('data-action="cards.filter" data-args="[&quot;paused&quot;]"');
+        const paused = view({ filter: 'paused' });
+        expect(paused).toMatch(/aria-pressed="true"\s+data-filter="paused"/);
+        expect(paused).toContain(`data-id="${id(2)}"`);
+        expect(paused).not.toContain(`data-id="${id(1)}"`);
+    });
+
+    it('draws a row per agent with its project, status and numbers, every name escaped', () => {
+        const page = view();
+        expect(page).toContain('Agent &lt;b&gt;1&lt;/b&gt;');
+        expect(page).toContain('Default &lt;i&gt;ops&lt;/i&gt;');
+        expect(page).not.toContain('<b>1</b>');
+        expect(page).toContain('Paused');
+        // Waiting on you is the number that stands out where it is more than none.
+        expect(page).toMatch(/<td class="jcards-num jcards-waiting">\s*<b>2<\/b>\s*<\/td>/);
+    });
+
+    it('says the window where Contacted and Replied stand', () => {
+        const page = view();
+        expect(page).toContain('Contacted and Replied: the last 30 days');
+        expect(page).toContain('>Contacted<');
+        expect(page).toContain('>Replied<');
+    });
+
+    it('draws a dash where a number was not read', () => {
+        const page = view({ answer: agents({ rows: [row(1, 'active', { people: null, contacted: null })] }) });
+        expect(page.match(/class="dash-none"/g)?.length).toBe(2);
+    });
+
+    it('offers Open on a row, asking for that agent report by its id, only where the host takes a message', () => {
+        expect(view()).toContain(`data-action="cards.report" data-args="[&quot;${id(1)}&quot;]"`);
+        expect(view({ canSend: false })).not.toContain('cards.report');
+        const odd = view({ answer: agents({ rows: [row(1, 'active', { id: 'cmp_1' })] }) });
+        expect(odd).not.toContain('cards.report');
+    });
+
+    it('says 3 of 60 for All and offers no More there, as All names no status', () => {
+        const page = view();
+        expect(page).toContain('3 of 60');
+        expect(page).not.toContain('cards.agents');
+    });
+
+    it('says 1 of 8 for a status and offers More, asking for the Agents card of that status', () => {
+        const page = view({ filter: 'paused' });
+        expect(page).toContain('1 of 8');
+        expect(page).toContain('data-action="cards.agents" data-args="[&quot;paused&quot;]"');
+        expect(view({ filter: 'paused', canSend: false })).not.toContain('cards.agents');
+    });
+
+    it('starts on the status it was asked for, and Refresh asks for that status again', () => {
+        const page = view({ answer: agents({ status: 'paused' }) });
+        expect(page).toMatch(/aria-pressed="true"\s+data-filter="paused"/);
+        expect(page).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;,&quot;paused&quot;]"');
+        expect(view()).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;]"');
+    });
+
+    it('says 1000+ where the list had a further page', () => {
+        const page = view({ answer: agents({ agents: 1000, agents_more: true }) });
+        expect(page).toContain('1000+ in all');
+        expect(page).toContain('3 of 1000+');
+    });
+
+    it('says so where there is no agent yet, or the list could not be read', () => {
+        expect(view({ answer: agents({ agents: 0, statuses: [], rows: [], waiting: 0 }) })).toContain('No agents yet.');
+        expect(view({ answer: agents({ agents: null, statuses: [], rows: [] }) })).toContain(
+            'The agents could not be read.',
+        );
+    });
+
+    it('draws no New test agent button', () => {
+        expect(view()).not.toMatch(/New test agent/i);
+    });
+});
+
+describe('All agents on the Agent report', () => {
+    const report = readAnswer({
+        card: 'agent',
+        summary: 'The agent is active.',
+        campaign: { id: id(1), name: 'Q1', status: 'active' },
+    });
+
+    it('stands above the report and asks for the Agents card', () => {
+        const page = view({ answer: report });
+        const back = page.indexOf('data-action="cards.agents"');
+        expect(back).toBeGreaterThan(0);
+        expect(back).toBeLessThan(page.indexOf('class="ask-h card-top"'));
+        expect(page).toContain('← All agents');
+        // No argument: the Agents card of every agent.
+        expect(page).not.toMatch(/data-action="cards\.agents" data-args/);
+    });
+
+    it('is drawn only where the host takes a message', () => {
+        expect(view({ answer: report, canSend: false })).not.toContain('All agents');
+    });
+});

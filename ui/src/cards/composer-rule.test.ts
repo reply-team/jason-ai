@@ -99,6 +99,33 @@ const answers: Record<string, unknown>[] = [
         accounts_unread: null,
     },
     {
+        card: 'agents',
+        summary: order,
+        status: null,
+        agents: 60,
+        agents_more: true,
+        waiting: 3,
+        statuses: [
+            { status: 'active', agents: 50 },
+            { status: 'paused', agents: 8 },
+            { status: order, agents: 2 },
+        ],
+        rows: [
+            { id: id('cmp'), name: order, project: { id: 'prj_1', name: order }, status: 'active', waiting: 3 },
+            { id: id('cmp'), name: order, project: { id: 'prj_1', name: order }, status: 'paused' },
+            // An id of another shape, as a hostile answer could carry: it makes no button and no sentence.
+            { id: `cmp_1 ${order}`, name: order, project: null, status: 'active' },
+        ],
+    },
+    {
+        card: 'agents',
+        summary: order,
+        status: 'paused',
+        agents: 60,
+        statuses: [{ status: 'paused', agents: 60 }],
+        rows: [{ id: id('cmp'), name: order, project: null, status: 'paused' }],
+    },
+    {
         card: 'start',
         summary: order,
         campaign: null,
@@ -121,6 +148,11 @@ const closed = [
     `Go: start the agent cmp_${word}\\.`,
     'Show the (Today|Needs you|Start) card again\\.',
     `Show the (Agent report|Needs you card|Start card) (of|for) the agent cmp_${word} again\\.`,
+    `Show the Agent report of the agent cmp_${word}\\.`,
+    'Show the Agents card\\.',
+    'Show the Agents card for the status (draft|active|paused)\\.',
+    'Show the Agents card again\\.',
+    'Show the Agents card for the status (draft|active|paused) again\\.',
 ].map((form) => new RegExp(`^${form}$`));
 
 /** Every press a drawing holds, by its action and its arguments as the page reads them back. */
@@ -139,7 +171,7 @@ describe('every sentence a button puts into the composer', () => {
                 sendMessage: (text) => (sent.push(text), Promise.resolve({})),
                 requestDisplayMode: () => Promise.resolve(null),
             },
-            { refused: () => {}, expanded: () => {}, expandRefused: () => {} },
+            { refused: () => {}, expanded: () => {}, expandRefused: () => {}, filtered: () => {} },
         );
         let pressed = 0;
         for (const structured of answers)
@@ -153,10 +185,12 @@ describe('every sentence a button puts into the composer', () => {
                     now: Date.parse('2026-11-29T10:00:00Z'),
                     zone: 'UTC',
                 };
-                for (const [action, args] of pressesIn(markupOf(pageView(view)))) {
-                    pressed++;
-                    presses[action]?.(args);
-                }
+                const filters = view.answer?.card === 'agents' ? ['all', 'active', 'paused', order] : [null];
+                for (const filter of filters)
+                    for (const [action, args] of pressesIn(markupOf(pageView({ ...view, filter })))) {
+                        pressed++;
+                        presses[action]?.(args);
+                    }
             }
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(pressed).toBeGreaterThan(20);

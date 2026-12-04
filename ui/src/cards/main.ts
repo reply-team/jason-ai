@@ -24,6 +24,8 @@ let refused = false;
 let expandRefused = false;
 /** The card is taller than the height the host names. */
 let tall = false;
+/** The Agents card's filter chosen inside the card, until the next answer; null for the one the card was asked for. */
+let filter: string | null = null;
 
 /** The text blocks of a result, joined: what a host that reads text would show. */
 function textOf(result: ToolResult): string {
@@ -45,6 +47,7 @@ const bridge = new Bridge(port, {
         answer = readAnswer(result.structuredContent);
         failure = answer === null ? { code: null, message: textOf(result) || 'The tool answered with no card.' } : null;
         refused = false;
+        filter = null;
         draw();
     },
     toolCancelled: (reason) => {
@@ -80,6 +83,7 @@ function draw(): void {
             zone: typeof context['timeZone'] === 'string' ? context['timeZone'] : zone,
             refused,
             tall,
+            filter,
         }),
     );
 }
@@ -118,6 +122,10 @@ const presses = pressesOf(bridge, {
     },
     expandRefused: () => {
         expandRefused = true;
+        draw();
+    },
+    filtered: (chosen) => {
+        filter = chosen;
         draw();
     },
 });

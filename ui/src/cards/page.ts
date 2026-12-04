@@ -8,7 +8,17 @@ import { asOf } from '../console/card-model';
 import { html, type Html } from '../console/html';
 import { t } from '../platform/i18n';
 import { agentReport, agentTitle, type AgentCount } from './agent-model';
-import type { AgentFacts, Answer, CardName, Refusal, StartFacts, TodayFacts } from './answer';
+import {
+    agentsFilters,
+    agentsHead,
+    agentsLines,
+    agentsShown,
+    agentsWindow,
+    filterOf,
+    isAskable,
+    type AgentsLine,
+} from './agents-model';
+import type { AgentFacts, AgentsFacts, Answer, CardName, Refusal, StartFacts, TodayFacts } from './answer';
 import { needsHead } from './needs-model';
 import { needsView } from './needs-view';
 import { rowsView } from './rows-view';
@@ -54,6 +64,8 @@ export interface View {
     refused?: boolean;
     /** The host names a height limit and the card is taller: the line under an opened item says to read it whole. */
     tall?: boolean;
+    /** The Agents card's filter the person chose inside the card; null for the one the card was asked for. */
+    filter?: string | null;
 }
 
 /** Each card's header, in the words of Desktop's own card of that kind. */
@@ -62,6 +74,7 @@ const heads: Readonly<Record<CardName, string>> = {
     agent: 'Agent',
     needs: 'Waiting for your decision',
     start: 'Start',
+    agents: 'Agents',
 };
 
 const sparkWidth = 64;
@@ -381,6 +394,111 @@ function agent(facts: AgentFacts, view: View): Html {
         }`;
 }
 
+/** A number of a row: a dash where it was not read; Waiting on you stands out where it is more than none. */
+function numberCell(value: number | null, key: string): Html {
+    const strong = key === 'waiting' && value !== null && value > 0;
+    return html`<td class="jcards-num jcards-${key}">
+        ${
+            value === null
+                ? html`<b class="dash-none" aria-label="${t('dash.tile.none')}">${t('dash.dash')}</b>`
+                : strong
+                  ? html`<b>${value}</b>`
+                  : value
+        }
+    </td>`;
+}
+
+/** One agent's row: its name and project, its status as the agent list says it, its numbers, and Open. */
+function agentsRow(line: AgentsLine, canSend: boolean): Html {
+    const state = html`<span class="jcards-state"
+        ><span class="jcards-dot ${line.tone}" aria-hidden="true"></span>${line.state}</span
+    >`;
+    return html`<tr data-id="${line.id}">
+        <td class="jcards-agent">
+            <div class="acct-name">${line.name}</div>
+            <div class="acct-sub">
+                ${line.project === null ? null : html`<span>${line.project}</span>`}<span class="jcards-narrow-state"
+                    >${state}</span
+                >
+            </div>
+        </td>
+        <td class="jcards-col-state">${state}</td>
+        ${numberCell(line.people, 'people')} ${numberCell(line.waiting, 'waiting')}
+        ${numberCell(line.contacted, 'contacted')} ${numberCell(line.replied, 'replied')}
+        <td class="jcards-open">
+            ${
+                // Open asks for the agent's report by its id: only an id of the runtime's shape makes a sentence.
+                canSend && isId('campaign', line.id)
+                    ? html`<button class="btn sm card-open" type="button" ${act('cards.report', line.id)}>Open</button>`
+                    : null
+            }
+        </td>
+    </tr>`;
+}
+
+/**
+ * The Agents card: the agents in all and the people waiting on the person; a filter for All and for each status an agent
+ * has, switched inside the card; the rows of the filter chosen; "4 of 19" where it counts more than it shows, with More
+ * for a status; and the window Contacted and Replied count.
+ */
+function agentsCard(facts: AgentsFacts, view: View): Html {
+    const filter = filterOf(facts, view.filter ?? null);
+    const lines = agentsLines(facts, filter);
+    const shown = agentsShown(facts, filter);
+    const filters = agentsFilters(facts);
+    const empty = facts.agents === 0 && !facts.agentsMore;
+    return html`<div class="card-status jcards-agents-head">${agentsHead(facts)}</div>
+        ${
+            facts.agents === null || empty
+                ? empty
+                    ? html`<div class="card-empty">No agents yet.</div>`
+                    : null
+                : html`<div class="jcards-filters" role="group" aria-label="Agents by status">
+                          ${filters.map(
+                              (each) =>
+                                  html`<button
+                                      class="jcards-filter"
+                                      type="button"
+                                      aria-pressed="${each.key === filter ? 'true' : 'false'}"
+                                      data-filter="${each.key}"
+                                      ${act('cards.filter', each.key)}
+                                  >
+                                      ${each.label}<span class="jcards-filter-n">${each.count}</span>
+                                  </button>`,
+                          )}
+                      </div>
+                      <div class="jcards-agents-wrap">
+                          <table class="card-tbl jcards-agents">
+                              <thead>
+                                  <tr>
+                                      <th>Agent</th>
+                                      <th class="jcards-col-state">Status</th>
+                                      <th class="jcards-num jcards-people">People</th>
+                                      <th class="jcards-num jcards-waiting" title="People waiting on you">Waiting</th>
+                                      <th class="jcards-num jcards-contacted">Contacted</th>
+                                      <th class="jcards-num jcards-replied">Replied</th>
+                                      <th class="jcards-open"><span class="jcards-hidden">Open</span></th>
+                                  </tr>
+                              </thead>
+                              <tbody>
+                                  ${lines.map((line) => agentsRow(line, view.canSend))}
+                              </tbody>
+                          </table>
+                      </div>
+                      <div class="meta jcards-agents-foot">
+                          <span>${agentsWindow(facts)}</span>
+                          ${shown.line === null ? null : html`<span class="jcards-shown">${shown.line}</span>`}
+                          ${
+                              shown.more !== null && view.canSend
+                                  ? html`<button class="card-more" type="button" ${act('cards.agents', shown.more)}>
+                                        More
+                                    </button>`
+                                  : null
+                          }
+                      </div>`
+        }`;
+}
+
 /** A refusal, as Desktop's cards say one: the runtime's code, then its words. */
 export const refusalView = (said: Refusal): Html =>
     html`<div class="note am card-said" role="alert">
@@ -392,6 +510,7 @@ function body(answer: Answer, view: View): Html {
     if (answer.card === 'today') return today(answer.today, view);
     if (answer.card === 'needs') return needsView(answer.needs, view);
     if (answer.card === 'agent') return agent(answer.agent, view);
+    if (answer.card === 'agents') return agentsCard(answer.agents, view);
     return start(answer.start, view);
 }
 
@@ -424,7 +543,13 @@ export function pageView(view: View): Html {
               </button>`;
     // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
     const kind = answer?.card === 'start' ? ' chat-proposal' : '';
+    // The way back from one agent's report to the list: a button that steers, as Open and Review do.
+    const back =
+        answer?.card === 'agent' && view.canSend
+            ? html`<button class="jcards-back" type="button" ${act('cards.agents')}>← All agents</button>`
+            : null;
     return html`<div class="ask chat-card chat-data jcards-card${kind}" role="group" aria-label="${head}">
+        ${back}
         <div class="ask-h card-top">
             <span class="jcards-mark" aria-hidden="true"></span>
             <span class="card-head">${head}</span>
@@ -466,5 +591,11 @@ function refreshArgs(answer: Answer): [string] | [string, string] | null {
             return answer.needs.campaign === null ? ['needs'] : agentOf('needs', answer.needs.campaign.id);
         case 'start':
             return answer.start.campaign === null ? ['start'] : agentOf('start', answer.start.campaign.id);
+        case 'agents':
+            return answer.agents.status === null
+                ? ['agents']
+                : isAskable(answer.agents.status)
+                  ? ['agents', answer.agents.status]
+                  : null;
     }
 }
