@@ -182,8 +182,8 @@ it, the masking did not recognise it: word it otherwise in `title` and `text`, l
 holds it, and preview again.
 
 Where the preview's `hand_over` is set, no account here sends feedback, and a send of its mark only hands it over again:
-give the item to the person at once, as "When Jason cannot send it" says; there is nothing to ask and no send to run.
-Where it is null, show the person, from the preview where none is left:
+give the item to the person at once, as "When Jason cannot send it" says; there is no send to ask about and none to
+run. Where it is null, show the person, from the preview where none is left:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words: each number counts places in the item, and a contact's own address,

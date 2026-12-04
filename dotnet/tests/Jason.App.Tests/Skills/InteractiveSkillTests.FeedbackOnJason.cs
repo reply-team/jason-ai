@@ -213,7 +213,7 @@ public partial class InteractiveSkillTests
         // with it: a skill that also listed where it goes among what is shown before the question to send left a session
         // two ways on, and the scenario took either.
         Assert.Contains(
-            "Where the preview's `hand_over` is set, no account here sends feedback, and a send of its mark only hands it over again: give the item to the person at once, as \"When Jason cannot send it\" says; there is nothing to ask and no send to run. Where it is null, show the person, from the preview where none is left:",
+            "Where the preview's `hand_over` is set, no account here sends feedback, and a send of its mark only hands it over again: give the item to the person at once, as \"When Jason cannot send it\" says; there is no send to ask about and none to run. Where it is null, show the person, from the preview where none is left:",
             skill,
             StringComparison.Ordinal);
         Assert.Contains("4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;", skill, StringComparison.Ordinal);
