@@ -48,7 +48,8 @@ public sealed record MachineNames(
 /// number of them, since a path that went through JSON has its separators doubled, and only where it ends where a name
 /// ends: <c>/home/ada</c> is not the home of <c>/home/adam</c>. Of two directories that begin at one place the longer is
 /// taken, so a data directory inside home reads as its own mark, and home's default one, <c>~/.jason</c>, as <c>~</c> and
-/// a path. The executable's directory inside home reads as a path in home. A name is found as a whole token in any case;
+/// a path. The executable's directory inside home reads as a path in home. A directory is also found as an address writes
+/// it, each part percent-encoded: <c>file:///C:/Users/Ada%20Quist/</c>. A name is found as a whole token in any case;
 /// one under three characters, or one that is a word Jason's own output needs, is found only inside a path, so an account
 /// called <c>jason</c> does not erase every command.
 /// </summary>
@@ -189,6 +190,11 @@ internal sealed class MachineNameFinder
         if (parts.Length > 0)
         {
             _paths.Add((parts, path[0] is '/' or '\\', mark));
+            var encoded = parts.Select(part => Uri.EscapeDataString(part).Replace("%3A", ":", StringComparison.Ordinal)).ToArray();
+            if (!encoded.SequenceEqual(parts, StringComparer.Ordinal))
+            {
+                _paths.Add((encoded, path[0] is '/' or '\\', mark));
+            }
         }
     }
 

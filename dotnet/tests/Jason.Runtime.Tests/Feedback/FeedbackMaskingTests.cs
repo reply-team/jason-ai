@@ -468,7 +468,7 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Company-1", Mask(quoted, "The \"Best\" Co"));
     }
 
-    /// <summary>Catches a path that names the person reaching the team, on any system and through JSON.</summary>
+    /// <summary>Catches a path that names the person reaching the team, on any system, through JSON and percent-encoded in an address.</summary>
     [Fact]
     public void The_home_directory_reads_as_a_tilde_wherever_it_stands()
     {
@@ -483,6 +483,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(@"""~\\x""", Mask(windows, @"""C:\\Users\\rilo\\x"""));
         Assert.Equal("/home/rilowe/x", Mask(linux, "/home/rilowe/x"));
         Assert.Equal("/home/<user>-old/x", Mask(linux, "/home/rilo-old/x"));
+
+        var spaced = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), []);
+        Assert.Equal("open file:///~/AppData/x.log", MaskedAndClean(spaced, "open file:///C:/Users/Ada%20Quist/AppData/x.log"));
+        var accented = new FeedbackMasking(new MachineNames("/home/zoë", "/home/zoë/.jason", null, null, "zoë", "desk", null), []);
+        Assert.Equal("open file:~/notes.txt", MaskedAndClean(accented, "open file:///home/zo%C3%AB/notes.txt"));
     }
 
     /// <summary>Catches the account's or the machine's name passing as a word, and words that only begin like them being eaten.</summary>
