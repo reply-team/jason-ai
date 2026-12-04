@@ -272,6 +272,11 @@ public sealed class FeedbackMaskingTests
             Assert.True(Found(spelled, text) > 0, text);
         }
 
+        // A part under three letters is found only as the list spells it: Tô folded is every "to".
+        var shortPart = Masking(Person("Lâm", "Tô"));
+        Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
+        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
+
         var joined = Masking(Person("小明", "王"), Person("太郎", "山田"), Person("민준", "김"));
         Assert.Equal("Contact-1说他没收到邮件", MaskedAndClean(joined, "王小明说他没收到邮件"));
         Assert.Equal("Contact-1は返事がない", MaskedAndClean(joined, "小明王は返事がない"));
