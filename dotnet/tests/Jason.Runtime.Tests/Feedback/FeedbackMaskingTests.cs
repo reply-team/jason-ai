@@ -140,8 +140,9 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a key, a token or a password passing because of how it was written down, and an item masked right refused
-    /// because a word follows the mark, which the check must not read as the value.
+    /// Catches a key, a token or a password passing because of how it was written down; the rest of one left beside the
+    /// mark of a value the installation holds inside it; and an item masked right refused because a word follows the
+    /// mark, which the check must not read as the value.
     /// </summary>
     [Theory]
     [InlineData("REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
@@ -179,14 +180,22 @@ public sealed class FeedbackMaskingTests
     [InlineData("API key = 4f3a9c2b1d8e7f6a next", "4f3a9c2b1d8e7f6a")]
     [InlineData("the bot's token is 7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
     [InlineData("curl https://api.telegram.org/bot7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh/getUpdates", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
-    public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret)
+    [InlineData("DB_PASSWORD=mira.k.dev2024!", "mira.k.dev2024!", "DB_PASSWORD=[secret]", "mira.k.dev")]
+    [InlineData("DB_PASS=\"abcd1234efgh rest of it\"", "abcd1234efgh rest of it", "DB_PASS=\"[secret]\"", "abcd1234efgh")]
+    [InlineData("OPENAI_API_KEY=sk" + "-abcdefghXYZ12345ijklmnop", "sk" + "-abcdefghXYZ12345ijklmnop", "OPENAI_API_KEY=[secret]", "XYZ12345")]
+    [InlineData("postgres://reporting_user:Hunter2pass@localhost:5432/crm", "Hunter2pass", "postgres://[secret]:[secret]@localhost:5432/crm", "reporting_user")]
+    public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
-        var masking = new FeedbackMasking(Nobody, Contacts);
+        var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);
 
         Assert.True(Found(masking, text) > 0, "the check must refuse the raw text");
-        var masked = MaskedAndClean(masking, text);
-        Assert.DoesNotContain(secret, masked, StringComparison.Ordinal);
-        Assert.Contains("[secret]", masked, StringComparison.Ordinal);
+        var result = MaskedAndClean(masking, text);
+        Assert.DoesNotContain(secret, result, StringComparison.Ordinal);
+        Assert.Contains("[secret]", result, StringComparison.Ordinal);
+        if (masked is not null)
+        {
+            Assert.Equal(masked, result);
+        }
     }
 
     /// <summary>

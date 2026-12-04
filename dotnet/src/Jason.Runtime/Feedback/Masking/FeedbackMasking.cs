@@ -45,7 +45,8 @@ public enum MaskKind
 /// <remarks>
 /// <para>
 /// <b>In order.</b> Secrets first: the values the installation holds for its plugins, under <c>Plugins:Config</c> and in the
-/// variables granted to them, wherever they stand, then the secrets by their shape or name, so the password of
+/// variables granted to them, wherever they stand, found with the secrets by their shape or name in the same text, so a
+/// longer secret that holds such a value is taken whole; then the secrets by their shape or name, so the password of
 /// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
 /// it; a secret that overlaps a name or a directory of the machine takes it whole, so no part of the account's name is left
 /// beside it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
@@ -217,7 +218,7 @@ public sealed partial class FeedbackMasking
         var pieces = new Pieces(Composed(text));
         if (!_secrets.IsEmpty)
         {
-            pieces.Replace(piece => Secrets(piece, _secrets.Find(piece).Select(found => (found.Start, found.Start + found.Length))));
+            pieces.Replace(piece => Secrets(piece, _secrets.Find(piece).Select(found => (found.Start, found.Start + found.Length)).Concat(SecretShapes.Spans(piece))));
         }
 
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
