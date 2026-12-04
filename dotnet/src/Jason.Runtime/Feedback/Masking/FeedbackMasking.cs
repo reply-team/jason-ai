@@ -94,6 +94,13 @@ public sealed partial class FeedbackMasking
     private readonly Dictionary<string, int> _linkedIns = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _phones = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _phoneTails = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<(string Digits, int Contact)>> _phoneEnds = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The fewest digits a number written nationally has once its trunk 0 is dropped: Singapore's and Denmark's eight.
+    /// Fewer would take a year, a short id or a time for a contact's number.
+    /// </summary>
+    private const int NationalDigits = 8;
 
     public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts)
     {
@@ -216,7 +223,11 @@ public sealed partial class FeedbackMasking
     /// <summary>
     /// Each contact's number in a run of digits, found by its digits however it is spelled: every stretch of seven to fifteen
     /// digits is tried from each digit in turn, so a run that holds two numbers gives both, and a number of ten digits or
-    /// more is also known by its last ten, so the national and the international spelling are one number.
+    /// more is also known by its last ten, so the national and the international spelling are one number. A stretch that
+    /// is whole groups of the run — it starts and ends where a space, a dash or the run's end parts the digits — is also a
+    /// contact's number written nationally where, with a leading 0 dropped, it has eight digits or more and the contact's
+    /// number ends with it, or it ends with the contact's: <c>0412 345 678</c> for <c>+61 412 345 678</c>, and the other
+    /// way round.
     /// </summary>
     private IEnumerable<(int, int, Mark)> ContactPhones(string piece)
     {
@@ -244,7 +255,14 @@ public sealed partial class FeedbackMasking
                 for (var last = first; last < Math.Min(first + 15, positions.Count); last++)
                 {
                     digits.Append(run.Value[positions[last]]);
-                    if (digits.Length >= 7 && PhoneOwner(digits.ToString()) is { } owner)
+                    if (digits.Length < 7)
+                    {
+                        continue;
+                    }
+
+                    var wholeGroups = (first == 0 || positions[first - 1] != positions[first] - 1)
+                        && (last == positions.Count - 1 || positions[last + 1] != positions[last] + 1);
+                    if ((PhoneOwner(digits.ToString()) ?? (wholeGroups ? NationalOwner(digits.ToString()) : null)) is { } owner)
                     {
                         hit = (last, owner);
                         break;
@@ -274,6 +292,28 @@ public sealed partial class FeedbackMasking
         return digits.Length >= 10 && _phoneTails.TryGetValue(digits[^10..], out var tail) ? tail : null;
     }
 
+    private int? NationalOwner(string digits)
+    {
+        var national = Trunkless(digits);
+        if (national.Length < NationalDigits || !_phoneEnds.TryGetValue(national[^NationalDigits..], out var numbers))
+        {
+            return null;
+        }
+
+        foreach (var (number, contact) in numbers)
+        {
+            if (number.EndsWith(national, StringComparison.Ordinal) || national.EndsWith(number, StringComparison.Ordinal))
+            {
+                return contact;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The digits without the one 0 a national number begins with, its trunk prefix.</summary>
+    private static string Trunkless(string digits) => digits.StartsWith('0') ? digits[1..] : digits;
+
     private void AddChannel(int contact, string channel, string value)
     {
         if (value.Length == 0)
@@ -295,6 +335,16 @@ public sealed partial class FeedbackMasking
             if (digits.Length >= 10)
             {
                 _phoneTails.TryAdd(digits[^10..], contact);
+            }
+
+            if (Trunkless(digits) is { Length: >= NationalDigits } national)
+            {
+                if (!_phoneEnds.TryGetValue(national[^NationalDigits..], out var numbers))
+                {
+                    _phoneEnds.Add(national[^NationalDigits..], numbers = []);
+                }
+
+                numbers.Add((national, contact));
             }
         }
         else if (value.Length >= 4)

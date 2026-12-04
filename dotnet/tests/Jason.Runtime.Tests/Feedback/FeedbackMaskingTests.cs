@@ -85,6 +85,8 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("see [linkedin]", Mask("see www.linkedin.com/company/acme"));
         Assert.Equal("call [phone]", Mask("call 415-555-0101"));
         Assert.Equal("call [phone]", Mask("call 415 555 0101"));
+        Assert.Equal("call [phone]", Mask("call +1\u00A0415\u00A0555\u00A00101"));
+        Assert.Equal("call [phone]", Mask("call 415\u202F555\u202F0101"));
     }
 
     /// <summary>Catches the masking eating what the team needs to reproduce a problem: ids, versions, moments, exit codes.</summary>
@@ -283,7 +285,10 @@ public sealed class FeedbackMaskingTests
     public void Underscores_and_digits_do_not_hide_a_name(string text, string masked) =>
         Assert.Equal(masked, Mask(text));
 
-    /// <summary>Catches a contact's number passing under another spelling, and other numbers taken for it.</summary>
+    /// <summary>
+    /// Catches a contact's number passing under another spelling — written nationally, where the national number has
+    /// fewer than ten digits, with the trunk 0 or none, or grouped with no-break spaces — and other numbers taken for it.
+    /// </summary>
     [Fact]
     public void A_contact_s_number_is_found_by_its_digits_however_it_is_spelled()
     {
@@ -295,6 +300,30 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("[Contact-1 phone] [phone]", Mask(masking, "44 20 7946 0958 415-555-0101"));
         Assert.Equal("x+[Contact-1 phone]", Mask(masking, "x++442079460958"));
         Assert.Equal("tel_[Contact-1 phone]", Mask(masking, "tel_02079460958"));
+        Assert.Equal("call [Contact-1 phone]", MaskedAndClean(masking, "call 020 7946 0958"));
+
+        foreach (var (stored, written) in new[]
+        {
+            ("+61 412 345 678", "0412 345 678"),
+            ("+61412345678", "0412 345 678"),
+            ("+33 6 12 34 56 78", "06 12 34 56 78"),
+            ("+34 612 34 56 78", "612 34 56 78"),
+            ("+31 6 12345678", "06-12345678"),
+            ("+65 9123 4567", "9123 4567"),
+            ("0412 345 678", "+61 412 345 678"),
+            ("0412 345 678", "+61412345678"),
+            ("+33 6 12 34 56 78", "0033 6 12 34 56 78"),
+        })
+        {
+            var national = Masking(Channel("phone", stored));
+            Assert.Equal("the mobile [Contact-1 phone] rejects the step", MaskedAndClean(national, $"the mobile {written} rejects the step"));
+        }
+
+        var australian = Masking(Channel("phone", "+61 412 345 678"));
+        foreach (var kept in new[] { "build 412345 of 2026", "ticket 2345678", "order 412-345 at 06:12", "the id 7412345678" })
+        {
+            Assert.Equal(kept, Mask(australian, kept));
+        }
     }
 
     /// <summary>Catches a short value of a contact's eating parts of longer words.</summary>

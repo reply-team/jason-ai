@@ -137,22 +137,25 @@ internal static partial class ContactShapes
     [GeneratedRegex(@"\A(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub)/[^\s""'<>)\]]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     public static partial Regex WholeLinkedIn();
 
-    /// <summary>An international number, or a North American one with its area code in brackets.</summary>
-    [GeneratedRegex(@"(?<![\w+])\+[0-9][0-9 ().-]{6,}[0-9](?!\w)|\([0-9]{3}\)\s?[0-9]{3}[-.\s][0-9]{4}\b", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// An international number, or a North American one with its area code in brackets. Its groups may be parted by a
+    /// no-break space, wide or narrow, as a word processor or a phone's contact card writes them.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\w+])\+[0-9][0-9 \u00A0\u202F().-]{6,}[0-9](?!\w)|\([0-9]{3}\)\s?[0-9]{3}[-.\s][0-9]{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex Phone();
 
     /// <summary>A North American number written plainly: <c>415-555-0101</c>, <c>415 555 0101</c>.</summary>
-    [GeneratedRegex(@"\b[0-9]{3}[-. ][0-9]{3}[-. ][0-9]{4}\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b[0-9]{3}[-. \u00A0\u202F][0-9]{3}[-. \u00A0\u202F][0-9]{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex PlainPhone();
 
     /// <summary>
     /// A run of digits with spaces and punctuation, in which a contact's number is looked for by its digits. Letters,
-    /// underscores and plus signs do not hide its digits; another digit does.
+    /// underscores and plus signs do not hide its digits; another digit does. A no-break space parts its groups as a space does.
     /// </summary>
-    [GeneratedRegex(@"(?<![0-9])\+?\(?[0-9][0-9 ().+-]{6,}[0-9](?![0-9])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![0-9])\+?\(?[0-9][0-9 \u00A0\u202F().+-]{6,}[0-9](?![0-9])", RegexOptions.CultureInvariant)]
     public static partial Regex PhoneRun();
 
     /// <summary>A whole value that is a phone number's shape.</summary>
-    [GeneratedRegex(@"\A\+?\(?[0-9][0-9 ().-]*[0-9]\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A\+?\(?[0-9][0-9 \u00A0\u202F().-]*[0-9]\z", RegexOptions.CultureInvariant)]
     public static partial Regex WholePhone();
 }
