@@ -172,12 +172,11 @@ public partial class InteractiveSkillTests
 
         Assert.Contains("On their yes, run plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.", skill, StringComparison.Ordinal);
 
-        // Both skills read before any doctor run: the troubleshooting skill its four readings, the feedback skill the two of
-        // them a feedback item's problem turns on. Sessions asked for feedback hold the feedback skill alone, so without it
-        // the two skills would make the same file on two different rules.
-        Assert.Contains("**Before any `jason doctor` — the dry run included — run these four readings, in this order.", troubleshooting, StringComparison.Ordinal);
+        // The feedback skill attaches the doctor's file to an item the person asked for: the troubleshooting skill's two
+        // steps and its one question, and none of its readings, which diagnose. Told to read jason status first, sessions
+        // asked only to send an item went on to start the runtime the person had reported.
         Assert.Contains(
-            "is made by `jason doctor`, never by feedback, for a problem with Jason itself (a runtime that does not start or answer, an install or an update that failed, work that keeps failing) that `jason status` and the failed work's own `jason workitem get` do not explain: read those first. It is made in two steps, `jason doctor --dry-run` and then `jason doctor`.",
+            "**The file `jason doctor` writes** is made by `jason doctor`, never by feedback. For a problem with Jason itself (a runtime that does not start or answer, an install or an update that failed, work that keeps failing), it is made in two steps, `jason doctor --dry-run` and then `jason doctor`. **Run the dry run first",
             skill,
             StringComparison.Ordinal);
 
