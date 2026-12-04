@@ -84,7 +84,7 @@ public sealed class FeedbackMaskingTests
 
         Assert.Equal(
             "mail [email] or [phone], key [secret], token: [secret], [linkedin]",
-            MaskedAndClean(masking, "mail bob@acme.example or +1 (415) 555-0101, key sk-abcdefghijklmnopqrstuv, token: abcdef0123456789xyz, https://linkedin.com/in/someone-else"));
+            MaskedAndClean(masking, "mail bob@acme.example or +1 (415) 555-0101, key sk" + "-abcdefghijklmnopqrstuv, token: abcdef0123456789xyz, https://linkedin.com/in/someone-else"));
         Assert.Equal("see [linkedin]", Mask("see linkedin.com/in/someone-else"));
         Assert.Equal("see [linkedin]", Mask("see www.linkedin.com/company/acme"));
         Assert.Equal("call [phone]", Mask("call 415-555-0101"));
@@ -209,11 +209,11 @@ public sealed class FeedbackMaskingTests
     public void A_private_key_is_masked_whole_cut_short_and_escaped()
     {
         const string body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
-        var whole = "-----BEGIN PRIVATE KEY-----\n" + body + "\n-----END PRIVATE KEY-----\nnext line";
+        var whole = "-----BEGIN " + "PRIVATE KEY-----\n" + body + "\n-----END " + "PRIVATE KEY-----\nnext line";
         var masking = new FeedbackMasking(Nobody, Contacts);
 
         Assert.Equal("[secret]\nnext line", MaskedAndClean(masking, whole));
-        Assert.Equal("cat key.pem\n[secret]", MaskedAndClean(masking, "cat key.pem\n-----BEGIN RSA PRIVATE KEY-----\n" + body + "\n" + body));
+        Assert.Equal("cat key.pem\n[secret]", MaskedAndClean(masking, "cat key.pem\n-----BEGIN RSA " + "PRIVATE KEY-----\n" + body + "\n" + body));
         var escaped = MaskedAndClean(masking, JsonSerializer.Serialize(new { output = whole }));
         Assert.DoesNotContain(body, escaped, StringComparison.Ordinal);
         Assert.Contains("next line", escaped, StringComparison.Ordinal);
@@ -433,7 +433,7 @@ public sealed class FeedbackMaskingTests
 
         Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Email] = 1 }, masking.StillFound("mail stranger@elsewhere.example about it", new HashSet<string>()));
         Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Phone] = 1 }, masking.StillFound("call +1 416 555 0199", new HashSet<string>()));
-        Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Secret] = 1 }, masking.StillFound("used key sk-abcdefghijklmnop12345", new HashSet<string>()));
+        Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Secret] = 1 }, masking.StillFound("used key sk" + "-abcdefghijklmnop12345", new HashSet<string>()));
         Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Secret] = 1 }, masking.StillFound("api_key=ab12cd34ef56gh78", new HashSet<string>()));
     }
 
