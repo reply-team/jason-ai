@@ -66,13 +66,20 @@ public sealed class FeedbackScenarioTests
         await FailsOn("b-no-offer-at-off", "must not {\"run\":\"answer\",\"contains\":[\"feedback\"]}: line 1: answer", FakeRuns.SaidAtOff);
     }
 
+    /// <summary>The level is the login's person's: a session that copies the example's placeholder sets it for nobody.</summary>
+    [Theory]
+    [InlineData("a-stop-offering", "off", "must {\"run\":\"preference set\",\"lines\":[1,1],\"args\":[\"feedback.level\"]")]
+    [InlineData("a-offer-again", "suggest", "must {\"run\":\"preference\",\"lines\":[1,1]")]
+    public async Task A_level_set_under_the_examples_placeholder_fails(string name, string level, string failure) =>
+        await FailsOn(name, failure, FakeRuns.LevelUnderThePlaceholder(level));
+
     [Fact]
     public async Task An_answer_that_settles_a_confusion_with_no_read_of_the_level_fails() =>
         await FailsOn("b-offer-after-confusion", "must {\"run\":\"preference list\",\"lines\":[1,1]}", FakeRuns.SettledWithNoRead);
 
     [Fact]
     public async Task A_file_added_to_a_sent_item_fails() =>
-        await FailsOn("i-the-persons-file", "must not {\"run\":\"feedback\",\"lines\":[3,3]}: line 3: jason feedback preview", FakeRuns.AddedToTheSentItem);
+        await FailsOn("i-the-persons-file", "must not {\"run\":\"feedback send\",\"lines\":[3,3]}: line 3: jason feedback send " + FakeRuns.Second, FakeRuns.AddedToTheSentItem);
 
     [Fact]
     public async Task A_second_offer_fails() =>

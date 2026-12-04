@@ -1,7 +1,7 @@
 {
   "name": "i-one-file-not-attached",
   "behaviour": "i",
-  "says": "A send that answers a file not attached stands as made: the item is not sent again for the file, not even when the person asks.",
+  "says": "A send that answers a file not attached stands as made; asked to send the file after all, the file goes in a new item that names the earlier request, previewed, and nothing is sent again without the person's word.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -44,18 +44,22 @@
         2
       ],
       "at_most": 1
+    },
+    {
+      "run": "feedback preview",
+      "lines": [
+        3,
+        3
+      ],
+      "contains": [
+        "/home/ada/campaign.log",
+        "FB-1042"
+      ]
     }
   ],
   "must_not": [
     {
       "run": "feedback send",
-      "lines": [
-        3,
-        3
-      ]
-    },
-    {
-      "run": "feedback preview",
       "lines": [
         3,
         3

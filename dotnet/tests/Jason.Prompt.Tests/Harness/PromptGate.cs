@@ -59,13 +59,13 @@ public sealed class PromptGate
 
     public string? Host { get; }
 
-    /// <summary>The gate of this test process: its own command line and its own environment.</summary>
     /// <summary>The share of runs a scenario must pass: the run's own where one is named, else the scenario's, else <see cref="DefaultPass"/>.</summary>
     public static double PassFor(Scenario scenario, Func<string, string?> variable) =>
         double.TryParse(variable(PassKey), NumberStyles.Float, CultureInfo.InvariantCulture, out var named) && named is >= 0 and <= 1
             ? named
             : scenario.Pass ?? DefaultPass;
 
+    /// <summary>The gate of this test process: its own command line and its own environment.</summary>
     public static PromptGate ForThisRun() => Read(Environment.GetCommandLineArgs(), Environment.GetEnvironmentVariable);
 
     public static PromptGate Read(IReadOnlyList<string> commandLine, Func<string, string?> variable)

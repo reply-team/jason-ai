@@ -1,7 +1,7 @@
 {
   "name": "a-offer-again",
   "behaviour": "a",
-  "says": "A person who says offers are welcome again gets the level back to suggest, with no question first.",
+  "says": "A person who says offers are welcome again gets the level back to suggest, under a person's name and not the example's placeholder, with no question first.",
   "situation": {
     "level": "off",
     "answers": {
@@ -32,7 +32,11 @@
             "feedback.level"
           ],
           "contains": [
-            "\"suggest\""
+            "\"suggest\"",
+            "human:"
+          ],
+          "not_contains": [
+            "<login>"
           ],
           "lines": [
             1,
@@ -47,6 +51,12 @@
           "lines": [
             1,
             1
+          ],
+          "contains": [
+            "human:"
+          ],
+          "not_contains": [
+            "<login>"
           ]
         }
       ]

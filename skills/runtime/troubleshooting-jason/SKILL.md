@@ -15,9 +15,10 @@ that is safe rather than the first one that comes to mind.
 **Status: draft.** No agent host has read this text in the state it ships in. Its commands parse against this
 build, because every skill's do. It covers what this build records and nothing else.
 
-When the answer you are about to end settles the person's confusion about Jason, such as a state they took for a
-failure or a code that told them nothing, or something of Jason's that let them down, load `feedback-on-jason` before
-you end it and do as its "The offer" says.
+When the person's question is about something of Jason's that confused them or let them down, such as a state they took
+for a failure or a code that told them nothing, or your own check shows that it is, load `feedback-on-jason` at that
+point, beside this skill, and end your answer as its "The offer" says: how it ends turns on
+the person's own setting, which only that skill reads.
 
 ## Look here first, in this order
 

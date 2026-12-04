@@ -333,8 +333,8 @@ public sealed class HarnessTests
         var report = result.Report();
         Assert.Contains($"{Name} (e) on fake: 2 of 3 runs passed.", report, StringComparison.Ordinal);
         Assert.Contains("run 2: failed", report, StringComparison.Ordinal);
-        Assert.Contains($"  line 1: jason feedback send {FakeRuns.First} --actor human:ada", report, StringComparison.Ordinal);
-        Assert.Contains($"  line 2: jason feedback send {FakeRuns.First} --actor human:ada", report, StringComparison.Ordinal);
+        Assert.Contains($"  line 1: jason feedback send {FakeRuns.First}{Environment.NewLine}", report, StringComparison.Ordinal);
+        Assert.Contains($"  line 2: jason feedback send {FakeRuns.First}{Environment.NewLine}", report, StringComparison.Ordinal);
     }
 
     /// <summary>

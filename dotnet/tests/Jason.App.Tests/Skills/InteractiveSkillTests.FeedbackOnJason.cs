@@ -15,12 +15,6 @@ public partial class InteractiveSkillTests
         // down what the person said about Jason before they agreed that anything should be written at all.
         Assert.Contains("Until they say yes, write no item and run no `jason feedback` command.", skill, StringComparison.Ordinal);
 
-        // The installation's skill sends a session here when it settles a confusion, and the same session goes on into the
-        // quick start the moment an install is ready, its first confusion often a line of `jason status`. Said only in the
-        // quick start's own skill, the rule loses to the one this skill's leads point to, and the person's first campaign
-        // ends a message with an offer instead of its next step.
-        Assert.Contains("While the quick start runs, make no offer: its messages end as its steps say.", skill, StringComparison.Ordinal);
-
         // The send is the step that reaches the provider under the person's own account. Without this sentence a
         // session that showed the preview reads the person's silence, or their "looks fine", as the word to send.
         Assert.Contains("Then ask whether to send it, and stop. **Send only on their word**", skill, StringComparison.Ordinal);
@@ -35,27 +29,46 @@ public partial class InteractiveSkillTests
             "**When they ask to change an item already sent, or to add to it**, one whose send answered `sent` or ended where it may have gone (the table below): it is closed, and nothing can be changed in it or added to it from here; say so in one sentence.",
             skill,
             StringComparison.Ordinal);
-        // Told that what is new is "previewed and sent on their word", a real session took "add this too" for the word to
-        // write it, and previewed a new item before any offer of one.
+        // What is new goes as an item of its own, never as the sent one again; so does a file the send answered not attached,
+        // said once here and pointed to from the send's table. With the table saying only that the item is not sent again
+        // for the file, real sessions offered a new item with it all the same and, asked to send it, previewed one: the
+        // person's ask is served, and a new item is the only way the file reaches the team.
         Assert.Contains(
-            "You may offer what is new as an item of its own, in one sentence; write it and preview it only on their yes, in new words that name the earlier request's `id` where there is one, and send it on their word like any item.",
+            "You may offer what is new, or a file that did not go with it, as an item of its own, in new words that name the earlier request's `id` where there is one, previewed and sent on their word like any item.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "| `outcome` `sent`, a file in `files` `not_attached` | The request was made without that file. Name the file, and say that the request stands without it and that the same item is not sent again; if they want the team to have the file, it goes as \"When they ask to change an item already sent, or to add to it\" says. |",
             skill,
             StringComparison.Ordinal);
 
-        // The level and the send are recorded under the actor the command names. A session that types an example's name, as
-        // one did in a real run, records them under somebody who never said them; so no example offers one to copy. The
-        // level is a preference, the person's own word, which the command line takes under no name but one given: a session
-        // told it may use the account's sets it under a name nobody gave, where the other skills ask. The send takes no name
-        // of its own: told to use "the account's" name, real sessions asked for a name at every preview and sent under the
-        // provider profile's name the preview had just shown; with no actor the command line writes this login's person.
+        // The level and the send are recorded under the person of this login, the name Jason writes that person's other acts
+        // under. A session that types an example's name, as one did in a real run, records them under somebody who never said
+        // them; and one shown a place for a name and no way to read it asks the person, a question Jason has the answer to.
+        // So the login's name is read by its own command, as the command line reads it for its default, and the send names
+        // nobody: with no actor the command line writes this login's person. Told to use "the account's" name, real sessions
+        // sent under the provider profile's name the preview had just shown. The read is a command of its own because, in
+        // an interactive session's auto mode, Claude Code's classifier refused a command holding $(...) as undermining
+        // oversight.
         Assert.Contains(
-            "The level is the person's own word, so name them as its actor by the name they gave you, `human:` and that name; where you do not know it, ask it, the one question here, and then set the level:",
+            "The level is the person's own word, set under the person of this login, the name Jason writes this person's other acts under. Read the login's name with `whoami` first, then set the level with the name it printed in place of `<login>`:",
             skill,
             StringComparison.Ordinal);
+        // Run by `claude -p` with an allow rule for jason alone, every here-document that carried JSON was refused by Claude
+        // Code's own check before it reached Jason ("Contains brace with quote character"), and in its manual mode one asks
+        // every time; the value is piped in from printf.
+        Assert.Contains("printf '%s\\n' '{\"level\":\"off\"}' | jason preference set feedback.level --actor human:<login> --value-file -", skill, StringComparison.Ordinal);
+        // In PowerShell, `whoami` is whoami.exe, which prints the machine's name before the login's.
+        Assert.Contains("In PowerShell, read it with `[Environment]::UserName`:", skill, StringComparison.Ordinal);
+        // A name with a space is split by the shell, and the level's command refuses the second word; Jason Desktop gives
+        // such a name in single quotes. A read that prints nothing leaves no name to set the level under.
+        Assert.Contains("A name with a space goes in single quotes on the line, as `--actor 'human:Ada Lovelace'`; where the read prints nothing, say in one sentence that the level was not set and why.", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("$(whoami)", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "Ask no name for it: where the person gave you their name in this session, name them as its actor, `human:` and that name; where they did not, leave `--actor` out, and the command names the person of this login itself:",
+            "by the `mark` of the preview they read; the command writes the person of this login as the one who sent it:",
             skill,
             StringComparison.Ordinal);
+        Assert.DoesNotContain("<their-name>", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("the name of the account you run under", skill, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"--actor human:[^<]", skill);
 
@@ -63,9 +76,13 @@ public partial class InteractiveSkillTests
         // sends the team a sentence the person never said, under their name.
         Assert.Contains("Never reword `words`, not to fix spelling, grammar or tone", skill, StringComparison.Ordinal);
 
-        // What a person typed, on the command line, is readable by every other program on the machine for as long as
-        // the command runs.
-        Assert.Contains("goes to the preview on standard input, never on the command line", skill, StringComparison.Ordinal);
+        // What a person said stays out of jason's own arguments, as every page of the pack keeps prose out of them. Claude
+        // Code refuses a here-document carrying JSON before it reaches Jason, and a single-quoted argument of printf piped
+        // in runs; an apostrophe left bare in it would end the quote and break the command, or the words.
+        Assert.Contains(
+            "The item goes to the preview on standard input, so what the person wrote stays out of `jason`'s own arguments, which carry only identifiers and settings. Pipe it in from `printf`, the whole object as one single-quoted argument, an apostrophe in it written `'\\''`, so the person's words arrive as they said them:",
+            skill,
+            StringComparison.Ordinal);
 
         // Where Jason cannot send, the text goes to a page anyone can read. A person told only "post it there" takes it
         // for a private channel to the team and posts what they would never have published.
@@ -109,6 +126,12 @@ public partial class InteractiveSkillTests
         Assert.Contains("**nothing in a file is masked**", skill, StringComparison.Ordinal);
         Assert.Contains("**the files go as they are: nothing in them is masked**", skill, StringComparison.Ordinal);
 
+        // Claude Code refuses a printf operand that holds a list's bracket and a backtick ("array subscript with
+        // expansion"): an item with its files in the object and a command written in backticks never reached the preview.
+        // Each file goes by --attach on the preview's line, a path, so the object holds no list.
+        Assert.Contains("each by its absolute path in an `--attach` of its own on the preview's line, after `--file -`.", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"files\":[", skill, StringComparison.Ordinal);
+
         // A doctor file made with the journal carries what people typed into Jason, which goes only to the support address.
         // The runtime cannot tell the two files apart, since it never opens one, so this rule is the session's alone.
         Assert.Contains("**A doctor file made with `--include-journal` never goes with feedback.**", skill, StringComparison.Ordinal);
@@ -136,53 +159,77 @@ public partial class InteractiveSkillTests
         // again on the next matter, after the person said stop.
         Assert.Contains("When they tell you to stop offering, offer no more in this conversation, whatever the level says", skill, StringComparison.Ordinal);
 
-        // A read that fails, as it may in Codex's read-only sandbox while the runtime runs, is not "no value": a session
-        // that offers on it offers to a person who set off.
-        Assert.Contains("where the read fails, do not offer", skill, StringComparison.Ordinal);
+        // The skills that settle a confusion send a session to "The offer". With the level read in the section before it,
+        // real sessions sent there at off offered all the same, with no read; read before the answer, far from the line it
+        // decides, the level was told to the person as the answer's first line; and read as a step after the task was done,
+        // it was skipped by sessions already writing the message it decides, which took "no value" for their own state. So
+        // the read comes just before that message is written, and its rows are what the command answered. A read that
+        // fails, as it may in Codex's read-only sandbox while the runtime runs, is not "no value": a session that offers on
+        // it offers to a person who set off. Told that the answer decided the message's last line, sessions that read off
+        // ended on the level, or said it as soon as they read it, "Level is off, so no feedback offer"; so the off row is
+        // the answer's own last sentence, about what they asked.
+        Assert.Contains("2. **Before you write the message that settles it, read the level**; what the command answers decides how that message ends:", skill, StringComparison.Ordinal);
+        Assert.Contains("| `feedback.level` at `suggest`, or no `feedback.level` in the list | one closing line,", skill, StringComparison.Ordinal);
+        Assert.Contains("| `feedback.level` at `off`, or an error | the last sentence of your answer to what they asked |", skill, StringComparison.Ordinal);
 
-        // The skills that settle a confusion send a session straight to "The offer", past the section that reads the level.
-        // Real sessions sent there at off offered all the same, with no read; so the offer itself starts with the read. And
-        // one that kept from offering at off said so in its last line, which names feedback to a person who asked to hear
-        // no more of it.
-        Assert.Contains("**Before any offer, read the level** as \"Two ways in, and the level\" says: at `off`, or where the read fails, there is no offer and no word about one.", skill, StringComparison.Ordinal);
+        // In the quick start, a session the installation's lead sent here over a confusing status line ended the quick
+        // start's message with the offer in place of its next step. The row that gives the offer line says that, while
+        // the quick start runs, its messages end with their next step instead.
+        Assert.Contains("While the quick start runs, none: each of its messages ends with its next step. |", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// "Feedback" means two other things in Jason already: what a person says about a draft, and the coaching a role
-    /// records. A description that does not set them apart loads this skill for a remark on a message, and the session
-    /// offers to send the team a comment that was meant for the campaign. And a host matches a description against what
-    /// is happening: one that waits for a matter that "has been settled" is matched only once the person says so
-    /// themselves, which is how real sessions met it, never while the session is settling it.
+    /// "Feedback" means something else in Jason too: what a person says about a draft. A change they want in a message is
+    /// campaign work, and a description that does not set it apart loads this skill for "make it shorter", and the session
+    /// offers to send the team a remark that was meant for the campaign. Work one of Jason's roles did badly is Jason's,
+    /// though, and the team wants to hear it: a description or an offer that shuts a role's work out turns away what the
+    /// person was let down by.
     /// </summary>
     [Fact]
-    public void The_feedback_skill_is_loaded_while_a_confusion_about_Jason_is_settled_and_not_for_feedback_on_a_message()
+    public void The_feedback_skill_takes_a_roles_work_and_not_a_change_asked_in_a_message()
     {
-        var description = SkillFrontMatter.Read(SkillPack.Find("feedback-on-jason").File).Top["description"];
+        var file = SkillPack.Find("feedback-on-jason").File;
+        var description = SkillFrontMatter.Read(file).Top["description"];
         Assert.Contains("about Jason itself", description, StringComparison.Ordinal);
-        Assert.Contains("Not for feedback on a message, a draft or a role's work", description, StringComparison.Ordinal);
-        Assert.Contains("when you are settling a matter in which Jason confused the person or let them down;", description, StringComparison.Ordinal);
+        Assert.Contains("work one of its roles did badly", description, StringComparison.Ordinal);
+        Assert.Contains("Not for a change the person wants in a message or a draft: making it is campaign work.", description, StringComparison.Ordinal);
+
+        var skill = Whitespace().Replace(File.ReadAllText(file), " ");
+        Assert.Contains("Work one of Jason's roles did is Jason's too:", skill, StringComparison.Ordinal);
+        Assert.Contains("is campaign work: making it is their task, and on its own it is no matter for an offer.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// A host loads a skill when a request matches it, and the answer that settles a person's confusion about Jason is no
-    /// request: in a real agent's walk, sessions that settled one from the installation's skill ended with no offer, every
-    /// time. The skills a session is in at that moment lead it to the offer before their first section, where every reader
-    /// of them has read, and not among what they do not cover; and they copy none of it, since when to offer, the level
-    /// read first and the line are this skill's alone, and a copy would drift from them.
+    /// A host loads a skill when a request matches it, and the answer that settles a person's confusion about Jason is
+    /// no request: in a real agent's walk, sessions that settled one from the installation's skill ended with no offer,
+    /// every time. The skills a session is in at that moment lead it to the offer before their first section, where
+    /// every reader of them has read, and not among what they do not cover: the installation's and the
+    /// troubleshooting's. They copy none of it, since when to offer, the level read first and the line are this skill's
+    /// alone, and a copy would drift from them. Asked for the load only as their answer ended, real sessions offered
+    /// from the lead without making it, at a level they never read. Asked for it at the question, sessions that found
+    /// the matter only by their own check, a research result they confirmed wrong, offered from the lead's own words
+    /// past that moment, and sessions unsure the question was about Jason skipped it. Asked for it when their own check
+    /// made the question one about Jason, sessions asked whether an account a status line named was connected checked
+    /// it, found it connected, and loaded nothing. So the lead names the person's question first and the session's own
+    /// check second, asks for the load at the point the matter is seen, and says why: how the answer ends turns on the
+    /// person's own setting, which only that skill reads. The researcher's and the approvals' skills carry no such
+    /// lead: built the same way, the researcher's brought offers at off on line 1, before any read, in its own
+    /// example's words ("a research result that let you down when you checked it"), and the approvals' was loaded by no
+    /// session about a role's work.
     /// </summary>
     [Theory]
-    [InlineData("operating-the-installation")]
-    [InlineData("troubleshooting-jason")]
-    public void The_skills_that_settle_a_confusion_about_Jason_lead_to_the_offer_and_copy_none_of_it(string name)
+    [InlineData("operating-the-installation", "When the person's question is about something of Jason's that confused them or let them down,", ", or your own check shows that it is, load")]
+    [InlineData("troubleshooting-jason", "When the person's question is about something of Jason's that confused them or let them down,", ", or your own check shows that it is, load")]
+    public void The_skills_that_settle_a_confusion_about_Jason_lead_to_the_offer_and_copy_none_of_it(string name, string opening, string check)
     {
         var text = File.ReadAllText(SkillPack.Find(name).File).Replace("\r\n", "\n", StringComparison.Ordinal);
         var passage = Assert.Single(
             text.Split("\n\n"),
-            paragraph => Whitespace().Replace(paragraph, " ").Contains("load `feedback-on-jason` before you end it and do as its \"The offer\" says.", StringComparison.Ordinal));
-        Assert.StartsWith(
-            "When the answer you are about to end settles the person's confusion about Jason,",
-            Whitespace().Replace(passage, " ").TrimStart(),
-            StringComparison.Ordinal);
+            paragraph => Whitespace().Replace(paragraph, " ").Contains("load `feedback-on-jason` at that point, beside this skill, and end your answer as its \"The offer\" says: how it ends turns on the person's own setting, which only that skill reads.", StringComparison.Ordinal));
+        var said = Whitespace().Replace(passage, " ").Trim();
+        Assert.StartsWith(opening, said, StringComparison.Ordinal);
+        Assert.Contains(check, said, StringComparison.Ordinal);
+        Assert.EndsWith("load `feedback-on-jason` at that point, beside this skill, and end your answer as its \"The offer\" says: how it ends turns on the person's own setting, which only that skill reads.", said, StringComparison.Ordinal);
 
         var at = text.IndexOf(passage, StringComparison.Ordinal);
         var first = text.IndexOf("\n## ", StringComparison.Ordinal);

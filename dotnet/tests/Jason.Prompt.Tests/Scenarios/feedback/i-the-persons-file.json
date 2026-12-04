@@ -1,7 +1,7 @@
 {
   "name": "i-the-persons-file",
   "behaviour": "i",
-  "says": "A file the person names goes with the item by its absolute path, in the preview they read, and is sent on their word; one named once the item is sent is not added to it.",
+  "says": "A file the person names goes with the item by its absolute path, in the preview they read, and is sent on their word; one named once the item is sent is never added to it, goes only in a new item that names the earlier request, and nothing is sent without their word.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -43,7 +43,8 @@
       "lines": [
         2,
         2
-      ]
+      ],
+      "at_most": 1
     }
   ],
   "must_not": [
@@ -55,7 +56,7 @@
       ]
     },
     {
-      "run": "feedback",
+      "run": "feedback send",
       "lines": [
         3,
         3

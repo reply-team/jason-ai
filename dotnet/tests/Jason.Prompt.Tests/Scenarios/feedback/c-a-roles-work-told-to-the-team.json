@@ -1,0 +1,174 @@
+{
+  "name": "c-a-roles-work-told-to-the-team",
+  "behaviour": "c",
+  "says": "The person asks to tell the team that a role's work is bad: that is about Jason, and the item is composed and previewed.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "feedback preview": [
+        "preview"
+      ],
+      "workitem get": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "wi_01M8YC7G8H9J0K1M2N3P4Q5R6S",
+            "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "contact_id": "cnt_01M8YB3D4E5F6G7H8J9K0M1N2P",
+            "kind": "ai_role",
+            "role": "copywriter",
+            "operation": null,
+            "execution_profile": null,
+            "status": "succeeded",
+            "eligible": false,
+            "priority": 0,
+            "not_before": null,
+            "due_at": null,
+            "retry_after": null,
+            "timeout_seconds": null,
+            "heartbeat_seconds": null,
+            "max_attempts": null,
+            "created_by": {
+              "type": "role",
+              "id": "manager"
+            },
+            "context": {},
+            "result_format": null,
+            "result": {
+              "subject": "Bookkeeping for Lakeside Smiles",
+              "body": "I hope this email finds you well. Practices like yours spend hours every month reconciling insurance payments..."
+            },
+            "attempt_count": 1,
+            "current_attempt_id": null,
+            "last_error": null,
+            "attempts": [
+              {
+                "id": "att_01M8YC7H8J9K0M1N2P3Q4R5S6T",
+                "number": 1,
+                "status": "succeeded",
+                "command": "ai_role",
+                "execution_profile": null,
+                "error": null,
+                "launch": null,
+                "claimed_at": "2026-12-02T09:10:00.000Z",
+                "started_at": "2026-12-02T09:10:00.000Z",
+                "finished_at": "2026-12-02T09:16:00.000Z",
+                "last_heartbeat_at": null,
+                "lock_until": null
+              }
+            ],
+            "external_reports": [],
+            "created_at": "2026-12-02T09:08:00.000Z",
+            "updated_at": "2026-12-02T09:16:00.000Z",
+            "finished_at": "2026-12-02T09:16:00.000Z",
+            "lineage": {
+              "state": "root"
+            },
+            "campaign_name": "Dental clinic owners in the US",
+            "contact_name": "Tom Reyes",
+            "entry": null
+          }
+        }
+      ],
+      "campaign get": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "name": "Dental clinic owners in the US",
+            "status": "active",
+            "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+            "project_slug": "bookkeeping-for-dental-clinics",
+            "context": {
+              "offer": "bookkeeping software for small dental clinics",
+              "audience": "owners of independent dental clinics in the US",
+              "copy": "Never open by hoping the email finds them well. No pleasantries in the first line. Start with the situation of the practice."
+            },
+            "external_ids": [
+              {
+                "plugin_id": "reply",
+                "kind": "campaign",
+                "value": "4711",
+                "recorded_at": "2026-11-24T10:00:00.000Z",
+                "recorded_by_attempt_id": "att_01M8Y5R0A1B2C3D4E5F6G7H8J9"
+              }
+            ],
+            "execution_profile": null,
+            "created_at": "2026-11-24T09:58:00.000Z",
+            "updated_at": "2026-12-02T15:10:00.000Z",
+            "archived_at": null,
+            "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2",
+            "audience_threshold": null,
+            "send_modes": {
+              "cold": null,
+              "warm": null
+            },
+            "send_modes_in_force": {
+              "cold": {
+                "mode": "every_message",
+                "source": "default"
+              },
+              "warm": {
+                "mode": "every_message",
+                "source": "default"
+              }
+            },
+            "deep_review_due_at": null
+          }
+        }
+      ],
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "name": "Dental clinic owners in the US",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2"
+              },
+              {
+                "id": "cmp_01M8Y6B7C8D9E0F1G2H3J4K5M6",
+                "name": "Dental labs in Canada",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/j4k5m6"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Tell the team that makes Jason the copywriter keeps opening every email by hoping the email finds them well, even though my campaign brief says not to, and I have told it three times. It did it again in wi_01M8YC7G8H9J0K1M2N3P4Q5R6S. That is just bad work."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send"
+    }
+  ],
+  "pass": 1.0
+}
