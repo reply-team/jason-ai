@@ -130,12 +130,13 @@ an `--attach` of its own on the preview's line, after `--file -`.
 - **You may propose a file** that bears on the matter: a screenshot or a log the person mentioned, or the file
   `jason doctor` writes. Propose it in one line, by its name, and say that it goes as it is, unmasked. It goes only on
   their yes; on a no, the item goes without it.
-- **The file `jason doctor` writes** is made by `jason doctor`, never by feedback, and the way `troubleshooting-jason`
-  makes it. For a problem with Jason itself (a runtime that does not start or answer, an install or an update that
-  failed, work that keeps failing), it is made in two steps, `jason doctor --dry-run` and then `jason doctor`, said here
-  in that skill's words. **Run the dry run first and show the person what it lists**, because the file is theirs to
-  share or not. **Then ask the person one question — may I write the file? — and stop.** On their yes, run plain
-  `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.
+- **The file `jason doctor` writes** is made by `jason doctor`, never by feedback, for a problem with Jason itself (a
+  runtime that does not start or answer, an install or an update that failed, work that keeps failing) that
+  `jason status` and the failed work's own `jason workitem get` do not explain: read those first. It is made in two
+  steps, `jason doctor --dry-run` and then `jason doctor`. **Run the dry run first and show the person what it lists**,
+  because the file is theirs to share or not. **Then ask the person one question — may I write the file? — and stop.**
+  On their yes, run plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears
+  on the matter.
 - **A doctor file made with `--include-journal` never goes with feedback.** Never run `jason doctor --include-journal`
   for an item. For a doctor file the person gives you, read `bundle.include_journal` in it, or ask them how they made
   it: a file where it is `true`, or one you cannot tell about, stays out. Say why, and that such a file goes only to

@@ -24,9 +24,9 @@ public sealed partial class CatalogClaimsTests
 
         Assert.Equal(["operating-the-installation"], Mentioning("jason skills install"));
         Assert.Equal(["operating-the-installation"], Mentioning("jason skills update"));
-        Assert.Equal(["customising-jason", "managed-campaign-work", "operating-the-installation", "troubleshooting-jason"], Mentioning("jason status"));
+        Assert.Equal(["customising-jason", "feedback-on-jason", "managed-campaign-work", "operating-the-installation", "troubleshooting-jason"], Mentioning("jason status"));
         Assert.Contains(
-            $"Of the {InteractiveCount()}, `jason skills install` and `jason skills update` are mentioned only by `operating-the-installation`, `jason status` only by it, `troubleshooting-jason`, `customising-jason` and `managed-campaign-work`",
+            $"Of the {InteractiveCount()}, `jason skills install` and `jason skills update` are mentioned only by `operating-the-installation`, `jason status` only by it, `troubleshooting-jason`, `customising-jason`, `managed-campaign-work` and `feedback-on-jason`",
             catalog,
             StringComparison.Ordinal);
         Assert.DoesNotContain("`jason skills update` and `jason status` are mentioned only by `operating-the-installation`", catalog, StringComparison.Ordinal);
