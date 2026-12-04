@@ -50,13 +50,17 @@ public class InsideARunTests
         Operations.FeedbackSend,
     ];
 
+    // Critical: a feedback item goes from inside a run, on no person's word.
+    public static TheoryData<string> CriticalPersonsVerbs() =>
+        CriticalRows.Mark(PersonsVerbs, Family.S2, data => data is [Operations.FeedbackSend]);
+
     /// <summary>
     /// The request is the one a person would send, naming the person; the header alone refuses it, before its actor is
     /// read, and nothing about the approval, the decision or the chronicle moves. Sent again without the header, it is
     /// answered as it always was, so the refusal is the header's and nothing else's.
     /// </summary>
     [Theory]
-    [MemberData(nameof(PersonsVerbs))]
+    [MemberData(nameof(CriticalPersonsVerbs))]
     public async Task A_persons_verb_sent_from_inside_a_run_is_refused_whatever_actor_it_names_and_changes_nothing(string operation)
     {
         await using var api = operation == Operations.FeedbackSend

@@ -47,7 +47,7 @@ internal static partial class CriticalTier
         //              App  Cli  Contracts  PluginHost  Runtime  Prompt
         [Family.B1] =  [  9,   2,   4,   2,   9,   0],
         [Family.B2] =  [  4,   2,   0,   0,   6,   0],
-        [Family.B3] =  [  0,   0,   4,   1,  29,   0],
+        [Family.B3] =  [  0,   0,   4,   1,  30,   0],
         [Family.B4] =  [  0,   0,   0,   0,   7,   0],
         [Family.B5] =  [  0,   0,   0,   0,   2,   0],
         [Family.B6] =  [  0,   1,   2,   0,   3,   0],
@@ -69,8 +69,8 @@ internal static partial class CriticalTier
         [Family.P2] =  [  0,   5,   0,   0, 115,   0],
         [Family.P3] =  [  0,   0,   0,   0,   3,   0],
         [Family.S1] =  [  0,   1,   9,   0,  25,   0],
-        [Family.S2] =  [  2,   1,  10,   0,  94,   0],
-        [Family.S3] =  [  0,   3,   3,   9,  27,   0],
+        [Family.S2] =  [  2,   1,  10,   0,  96,   0],
+        [Family.S3] =  [  0,   3,   3,   9,  28,   0],
         [Family.S4] =  [  0,  30,   0,   0,   3,   0],
         [Family.S5] =  [  0,   0,   0,   0,  23,   0],
         [Family.S6] =  [  0,   0,   0,   0, 133,   0],
@@ -120,7 +120,7 @@ internal static partial class CriticalTier
         (416, 3585, 6898, 912),   // Jason.Cli.Tests
         (107, 864, 4589, 138),    // Jason.Contracts.Tests
         (48, 302, 479, 54),       // Jason.PluginHost.Tests
-        (869, 6754, 13954, 1456), // Jason.Runtime.Tests
+        (873, 6809, 14126, 1460), // Jason.Runtime.Tests
         (7, 27, 72, 7),           // Jason.Prompt.Tests
     ];
 

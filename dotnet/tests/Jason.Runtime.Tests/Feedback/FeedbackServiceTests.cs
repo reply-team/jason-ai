@@ -45,6 +45,7 @@ public sealed class FeedbackServiceTests
     /// <c>ReplyFeedbackSendTests</c>.
     /// </summary>
     [Fact]
+    [Critical(Family.S3, "a feedback item leaves the machine with a contact, a secret or the home directory in it")]
     public async Task A_preview_masks_the_item_adds_the_facts_and_sends_nothing()
     {
         const string Granted = "Marlow-Tessellate-5503";
@@ -325,6 +326,7 @@ public sealed class FeedbackServiceTests
     /// Catches a send of a text nobody previewed, of a preview past its day, or one made by anybody but a named person.
     /// </summary>
     [Fact]
+    [Critical(Family.S2, "a feedback item goes on no person's word, or one nobody was shown")]
     public async Task Only_a_person_sends_and_only_a_preview_of_this_runtime_within_its_day()
     {
         var clock = new FixedClock(Noon);
@@ -540,6 +542,7 @@ public sealed class FeedbackServiceTests
     /// nothing the feedback operations write names the item.
     /// </summary>
     [Fact]
+    [Critical(Family.B3, "a feedback item's words reach the log")]
     public async Task An_item_s_words_never_reach_the_log()
     {
         const string Title = "Quillfeather heron sketch";
