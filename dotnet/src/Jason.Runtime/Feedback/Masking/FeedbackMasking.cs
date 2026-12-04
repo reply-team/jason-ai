@@ -241,7 +241,9 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// What this masking would still take out of a text it already masked, by kind: the marks the scope wrote are left out
-    /// first, and nothing else is. Empty when the text may be sent.
+    /// first, and nothing else is. A secret's mark leaves a <c>[</c>, which no secret's value begins with, so what follows
+    /// it is not read as the value it stood for; any other mark leaves a space, so a name it cut in two is read across it.
+    /// Empty when the text may be sent.
     /// </summary>
     public IReadOnlyDictionary<MaskKind, int> StillFound(string text, IReadOnlySet<string> written) => StillFound([text], written);
 
@@ -253,7 +255,7 @@ public sealed partial class FeedbackMasking
         var check = new MaskingScope();
         foreach (var text in texts)
         {
-            Mask(Label().Replace(text ?? string.Empty, match => written.Contains(match.Value) ? " " : match.Value), check);
+            Mask(Label().Replace(text ?? string.Empty, match => !written.Contains(match.Value) ? match.Value : match.Value == SecretShapes.Mark ? "[" : " "), check);
         }
 
         return check.Counts;
