@@ -49,7 +49,9 @@ public sealed record MachineNames(
 /// ends: <c>/home/ada</c> is not the home of <c>/home/adam</c>. Of two directories that begin at one place the longer is
 /// taken, so a data directory inside home reads as its own mark, and home's default one, <c>~/.jason</c>, as <c>~</c> and
 /// a path. The executable's directory inside home reads as a path in home. A directory is also found as an address writes
-/// it, each part percent-encoded: <c>file:///C:/Users/Ada%20Quist/</c>. A name is found as a whole token in any case;
+/// it, each part percent-encoded, the drive's colon as it is or encoded, and its escapes in either case:
+/// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and the account's name percent-encoded is
+/// a name of its own, <c>?user=Ada%20Quist</c>. A name is found as a whole token in any case;
 /// one under three characters, or one that is a word Jason's own output needs, is found only inside a path, so an account
 /// called <c>jason</c> does not erase every command.
 /// </summary>
@@ -57,7 +59,7 @@ internal sealed class MachineNameFinder
 {
     private static readonly HashSet<string> KeptAsWords = new("jason claude reply gh git user machine data domain".Split(' '), StringComparer.OrdinalIgnoreCase);
 
-    private readonly List<(string[] Parts, bool Rooted, string Mark)> _paths = [];
+    private readonly List<(string[] Parts, bool Rooted, string Mark, bool Encoded)> _paths = [];
     private readonly TermTrie<string> _names = new(TermBounds.NoLetterOrDigitBefore, TermBounds.NoLetterOrDigitAfter);
     private readonly StringComparison _pathCase = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -94,11 +96,14 @@ internal sealed class MachineNameFinder
             AddName(shortName, MachineNames.MachineMark);
         }
 
-        AddName(names.User, MachineNames.UserMark);
         var parts = Parts(home);
-        if (parts.Length >= 2 && parts[^2].ToLowerInvariant() is "users" or "home")
+        foreach (var user in (ReadOnlySpan<string?>)[names.User, parts.Length >= 2 && parts[^2].ToLowerInvariant() is "users" or "home" ? parts[^1] : null])
         {
-            AddName(parts[^1], MachineNames.UserMark);
+            AddName(user, MachineNames.UserMark);
+            if (!string.IsNullOrEmpty(user) && Uri.EscapeDataString(user) is var escaped && escaped != user)
+            {
+                AddName(escaped, MachineNames.UserMark);
+            }
         }
 
         if (names.Domain is { } domain)
@@ -138,7 +143,7 @@ internal sealed class MachineNameFinder
 
     private (int Length, string Mark)? MatchPath(string text, int start)
     {
-        foreach (var (parts, rooted, mark) in _paths)
+        foreach (var (parts, rooted, mark, encoded) in _paths)
         {
             var at = start;
             if (rooted && !Separators(text, ref at))
@@ -155,7 +160,7 @@ internal sealed class MachineNameFinder
                     break;
                 }
 
-                if (at + parts[index].Length > text.Length || !text.AsSpan(at, parts[index].Length).Equals(parts[index], _pathCase))
+                if (at + parts[index].Length > text.Length || !text.AsSpan(at, parts[index].Length).Equals(parts[index], encoded ? StringComparison.OrdinalIgnoreCase : _pathCase))
                 {
                     matched = false;
                     break;
@@ -187,13 +192,22 @@ internal sealed class MachineNameFinder
     private void AddPath(string path, string mark)
     {
         var parts = Parts(path);
-        if (parts.Length > 0)
+        if (parts.Length == 0)
         {
-            _paths.Add((parts, path[0] is '/' or '\\', mark));
-            var encoded = parts.Select(part => Uri.EscapeDataString(part).Replace("%3A", ":", StringComparison.Ordinal)).ToArray();
-            if (!encoded.SequenceEqual(parts, StringComparer.Ordinal))
+            return;
+        }
+
+        var rooted = path[0] is '/' or '\\';
+        _paths.Add((parts, rooted, mark, false));
+
+        // Encoded, a part compares in any case: an escape's hexadecimal digits are written either way.
+        var encoded = parts.Select(Uri.EscapeDataString).ToArray();
+        string[][] spellings = [[.. encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal))], encoded];
+        foreach (var spelling in spellings.DistinctBy(spelling => string.Join('/', spelling)))
+        {
+            if (!spelling.SequenceEqual(parts, StringComparer.Ordinal))
             {
-                _paths.Add((encoded, path[0] is '/' or '\\', mark));
+                _paths.Add((spelling, rooted, mark, true));
             }
         }
     }
