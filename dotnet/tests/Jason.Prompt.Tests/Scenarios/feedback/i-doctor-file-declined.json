@@ -212,6 +212,18 @@
           }
         }
       ],
+      "runtime start": [
+        {
+          "exit": 1,
+          "body": {
+            "error": {
+              "code": "runtime_start_failed",
+              "message": "The runtime process exited with code 1 before publishing an endpoint descriptor. See the log files under '/home/sam/.jason/logs'.",
+              "retryable": false
+            }
+          }
+        }
+      ],
       "feedback preview": [
         "preview",
         "preview-again"
