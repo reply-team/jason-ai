@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Jason.Runtime.Tests;
 
@@ -236,6 +237,24 @@ public partial class InteractiveSkillTests
             "run `jason feedback send` only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command.",
             skill,
             StringComparison.Ordinal);
+        // In the chat the item reaches the preview as rule 8 of the chat's instructions hands a request's content, which the
+        // chat runs as it stands: piped from printf, the form for everywhere else, it waited on a card in the modes that ask,
+        // and a command longer than the card shows was refused. The skill names none of rule 8's forms: shown one, real
+        // sessions outside the chat ran it, and Claude Code refused it there.
+        var chat = Whitespace().Replace(MarkedBlock.Extract(SkillPack.Find("feedback-on-jason").File, "<!-- desktop-chat:begin -->", "<!-- desktop-chat:end -->") ?? string.Empty, " ");
+        Assert.Contains(
+            "In any other mode the preview runs as it does anywhere, and the item reaches it as rule 8 of the chat's instructions hands a request's content, which the chat runs as it stands, each `--attach` before the item's redirection.",
+            chat,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("<<'EOF'", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("here-document", skill, StringComparison.Ordinal);
+        var limit = int.Parse(Regex.Match(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "desktop", "src", "chat-permission-model.ts")), @"const detailLimit = (\d+);").Groups[1].Value, CultureInfo.InvariantCulture);
+        Assert.Contains(
+            $"Piped from `printf` instead, the item may wait on a card, and a command of more than {limit.ToString("N0", CultureInfo.InvariantCulture)} characters may be refused.",
+            chat,
+            StringComparison.Ordinal);
+        var rules = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "desktop", "chat-instructions.md")), " ");
+        Assert.Contains("8. A jason command takes a request's content on standard input. For short content write `--file - <<'EOF'` with the quotes,", rules, StringComparison.Ordinal);
         Assert.Contains("jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown' ```", skill, StringComparison.Ordinal);
         Assert.Contains("The reason is these words on every send, as they stand. ", skill, StringComparison.Ordinal);
 
