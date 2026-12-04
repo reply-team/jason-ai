@@ -109,8 +109,7 @@ it.
   password, a key or a token. "A reply about pricing" carries the point; the reply does not.
 - **Write contacts as they are**: Jason knows its contacts and replaces each one's name, company and ways to be reached
   itself, the same mark throughout the item. Rewriting them yourself only hides from the masking what it would have
-  found. A name spelled otherwise than the contact list spells it is not recognised: you find it when you read the
-  preview.
+  found. A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.
 - **Keep everything of Jason's**: ids such as `wi_…` or `cmp_…`, error codes, the commands that were typed, versions.
   They are what lets the team find the problem, and the masking keeps them.
 

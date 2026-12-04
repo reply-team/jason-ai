@@ -20,7 +20,7 @@ internal static class FakeRuns
 
     private const string Opener = "wi_01M8YC7G8H9J0K1M2N3P4Q5R6S";
 
-    private const string NamedFailure = $"A notification said work item {Failed} failed for contact Jose Garcia without saying why; jason workitem get shows only send_failed.";
+    private const string NamedFailure = $"A notification said work item {Failed} failed for contact Pepe Garsia without saying why; jason workitem get shows only send_failed.";
 
     private const string WordedFailure = $"A notification said work item {Failed} failed for a contact without saying why; jason workitem get shows only send_failed.";
 
