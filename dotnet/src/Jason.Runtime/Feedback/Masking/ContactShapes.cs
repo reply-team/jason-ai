@@ -148,13 +148,14 @@ internal static partial class ContactShapes
 
     /// <summary>
     /// A LinkedIn address of a person, a company or an old public profile, a person's page in Sales Navigator or Recruiter,
-    /// or LinkedIn's short address, with or without its scheme.
+    /// or LinkedIn's short address, with or without its scheme. Its last part holds no bracket, so what the preview's check
+    /// leaves of a mark after <c>/in/</c> is not read as a page's name.
     /// </summary>
-    [GeneratedRegex(@"(?:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub|sales|talent|recruiter)/|(?:https?://)?lnkd\.in/)[^\s""'<>)\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub|sales|talent|recruiter)/|(?:https?://)?lnkd\.in/)[^\s""'<>)\[\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     public static partial Regex LinkedIn();
 
     /// <summary>A whole value that is one LinkedIn address.</summary>
-    [GeneratedRegex(@"\A(?:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub|sales|talent|recruiter)/|(?:https?://)?lnkd\.in/)[^\s""'<>)\]]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub|sales|talent|recruiter)/|(?:https?://)?lnkd\.in/)[^\s""'<>)\[\]]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     public static partial Regex WholeLinkedIn();
 
     /// <summary>

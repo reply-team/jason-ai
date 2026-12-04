@@ -139,10 +139,16 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(0, Found(masking, text));
     }
 
-    /// <summary>Catches a key, a token or a password passing because of how it was written down.</summary>
+    /// <summary>
+    /// Catches a key, a token or a password passing because of how it was written down; the rest of one left beside the
+    /// mark of a value the installation holds inside it; and an item masked right refused because a word follows the
+    /// mark, which the check must not read as the value.
+    /// </summary>
     [Theory]
     [InlineData("REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
     [InlineData("export REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
+    [InlineData("set API_TOKEN=abc123def whatever comes next", "abc123def", "set API_TOKEN=[secret] whatever comes next")]
+    [InlineData("export API_KEY=sk" + "-abcdefghijklmnop12345 then run", "sk" + "-abcdefghijklmnop12345", "export API_KEY=[secret] then run")]
     [InlineData("JASON_RUN_TOKEN=tKn5Vb8Wc2Xd4Ye6", "tKn5Vb8Wc2Xd4Ye6")]
     [InlineData("client_secret=cs_9f8e7d6c5b4a", "cs_9f8e7d6c5b4a")]
     [InlineData("github" + "_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz", "github" + "_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz")]
@@ -161,6 +167,8 @@ public sealed class FeedbackMaskingTests
     [InlineData("curl -H 'Authorization: token ghx0123456789abcdefghij'", "ghx0123456789abcdefghij")]
     [InlineData("jason plugin login --token tok9876543210ab", "tok9876543210ab")]
     [InlineData("--api-key=abcd1234efgh", "abcd1234efgh")]
+    [InlineData("set X_TOKEN=~/key.json then ran it", "~/key.json", "set X_TOKEN=[secret] then ran it")]
+    [InlineData("api_key=~/keys/k1 done", "~/keys/k1", "api_key=[secret] done")]
     [InlineData("https://api.example/v1?access_token=at0123456789&x=1", "at0123456789")]
     [InlineData("git clone https://deploy:s3cretPassw0rd@git.example/repo.git", "s3cretPassw0rd")]
     [InlineData("password: hunter2hunter2", "hunter2hunter2")]
@@ -169,16 +177,25 @@ public sealed class FeedbackMaskingTests
     [InlineData("API key: 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
     [InlineData("Secret key: 9d8c7b6a5f4e3d2c1b0a", "9d8c7b6a5f4e3d2c1b0a")]
     [InlineData("API key = 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
+    [InlineData("API key = 4f3a9c2b1d8e7f6a next", "4f3a9c2b1d8e7f6a", "API key = [secret] next")]
     [InlineData("the bot's token is 7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
     [InlineData("curl https://api.telegram.org/bot7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh/getUpdates", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
-    public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret)
+    [InlineData("DB_PASSWORD=mira.k.dev2024!", "mira.k.dev2024!", "DB_PASSWORD=[secret]", "mira.k.dev")]
+    [InlineData("DB_PASS=\"abcd1234efgh rest of it\"", "abcd1234efgh rest of it", "DB_PASS=\"[secret]\"", "abcd1234efgh")]
+    [InlineData("OPENAI_API_KEY=sk" + "-abcdefghXYZ12345ijklmnop", "sk" + "-abcdefghXYZ12345ijklmnop", "OPENAI_API_KEY=[secret]", "XYZ12345")]
+    [InlineData("postgres://reporting_user:Hunter2pass@localhost:5432/crm", "Hunter2pass", "postgres://[secret]:[secret]@localhost:5432/crm", "reporting_user")]
+    public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
-        var masking = new FeedbackMasking(Nobody, Contacts);
+        var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);
 
         Assert.True(Found(masking, text) > 0, "the check must refuse the raw text");
-        var masked = MaskedAndClean(masking, text);
-        Assert.DoesNotContain(secret, masked, StringComparison.Ordinal);
-        Assert.Contains("[secret]", masked, StringComparison.Ordinal);
+        var result = MaskedAndClean(masking, text);
+        Assert.DoesNotContain(secret, result, StringComparison.Ordinal);
+        Assert.Contains("[secret]", result, StringComparison.Ordinal);
+        if (masked is not null)
+        {
+            Assert.Equal(masked, result);
+        }
     }
 
     /// <summary>
@@ -275,10 +292,15 @@ public sealed class FeedbackMaskingTests
             Assert.True(Found(spelled, text) > 0, text);
         }
 
-        // A part under three letters is found only as the list spells it: Tô folded is every "to".
+        // A name whose every word is under three letters is found only as the list spells it, whole or a part: Tô folded is
+        // every "to", and Tô Ân folded every "to an". A name with a longer word is folded whole, short words and all.
         var shortPart = Masking(Person("Lâm", "Tô"));
         Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
         Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
+        Assert.Equal("Contact-1 replied", MaskedAndClean(Masking(Person("Văn An", "Nguyễn")), "Van An Nguyen replied"));
+        var shortParts = Masking(Person("Tô", "Ân"), Person("Hà", "Mỹ"));
+        Assert.Equal("go to an office and ha my god", Mask(shortParts, "go to an office and ha my god"));
+        Assert.Equal("Contact-1 and Contact-2 replied", MaskedAndClean(shortParts, "Tô Ân and Hà Mỹ replied"));
 
         // A name no normal form can hold, a lone surrogate in it, is taken as it is, and the contact is still found.
         Assert.Equal("Contact-1 replied", Mask(Masking(Person("Ab\uD800c", "Okafor")), "Okafor replied"));
@@ -415,6 +437,12 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(
             "[email], [phone]",
             MaskedAndClean(masking, "stranger@elsewhere.example, +1 416 555 0199"));
+        Assert.Equal(
+            "OAuth: [Contact-1 email] 2026-11-02T14:21:07Z token refreshed",
+            MaskedAndClean(masking, "OAuth: mateo@soluna.example 2026-11-02T14:21:07Z token refreshed"));
+        Assert.Equal(
+            "see https://www.linkedin.com/in/[secret]",
+            MaskedAndClean(new FeedbackMasking(Nobody, Contacts, ["john-doe-12345678"]), "see https://www.linkedin.com/in/john-doe-12345678"));
     }
 
     /// <summary>
@@ -539,13 +567,23 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(2, Found(mac, "in /Users/rilo/x, Rilo said"));
         Assert.Equal("<domain>\\<user> signed in", Mask(new FeedbackMasking(Linux with { Domain = "CORPNET" }, []), "CORPNET\\rilo signed in"));
 
-        // The secrets go first: a database user named like the account must not hide the password after it, and a secret
-        // that ends inside the home's path takes the whole path, so no part of the account's name is left after it.
+        // The secrets go first: a database user named like the account must not hide the password after it, a secret that
+        // holds a name of the machine is masked whole, and one that ends inside the home's path takes the whole path, so no
+        // part of the account's name is left after it.
         var mira = new FeedbackMasking(new MachineNames("/home/mira", "/home/mira/.jason", null, null, "mira", "mira-desk", null), []);
         Assert.Equal("postgres://<user>:[secret]@localhost:5432/crm", MaskedAndClean(mira, "postgres://mira:Hunter2pass@localhost:5432/crm"));
+        Assert.Equal("DB_PASSWORD=[secret] then ~/x", MaskedAndClean(linux, "DB_PASSWORD=rilo2024 then ~/x"));
+        Assert.Equal("token=[secret] whatever", MaskedAndClean(linux, "token=rilo-laptop whatever"));
         var spaced = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), []);
-        Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", Mask(spaced,"set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
+        Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", MaskedAndClean(spaced, "set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
         Assert.Equal("{\"private_key\":\"[secret]/.ssh/id\"}", MaskedAndClean(spaced, "{\"private_key\":\"C:/Users/Ada Quist/.ssh/id\"}"));
+
+        // Where the home or the account's name is not taken as a secret, what follows its mark is not read as the value
+        // of the name before it.
+        Assert.Equal("private key: ~/.ssh/id_ed25519", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist/.ssh/id_ed25519"));
+        Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: ~/creds2.json", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
+        Assert.Equal("jason plugin login --token ~/tok3n.txt", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
+        Assert.Equal("token: <user> v0.53.0", MaskedAndClean(linux, "token: rilo v0.53.0"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>

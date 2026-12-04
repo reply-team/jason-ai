@@ -45,7 +45,8 @@ public enum MaskKind
 /// <remarks>
 /// <para>
 /// <b>In order.</b> Secrets first: the values the installation holds for its plugins, under <c>Plugins:Config</c> and in the
-/// variables granted to them, wherever they stand, then the secrets by their shape or name, so the password of
+/// variables granted to them, wherever they stand, found with the secrets by their shape or name in the same text, so a
+/// longer secret that holds such a value is taken whole; then the secrets by their shape or name, so the password of
 /// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
 /// it; a secret that overlaps a name or a directory of the machine takes it whole, so no part of the account's name is left
 /// beside it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
@@ -61,11 +62,12 @@ public enum MaskKind
 /// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
 /// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
 /// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés; without its accents where it has three letters or more, <c>Jose Garcia</c> for
-/// José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and decomposed, as a file listing writes
-/// it, since a text is compared composed. A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name
-/// first or last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled,
-/// glued into a file's name — is not found: no list holds every spelling.
+/// JSON writes it, <c>Inés</c> for Inés; without its accents where any of its words has three letters or more,
+/// <c>Jose Garcia</c> for José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
+/// decomposed, as a file listing writes it, since a text is compared composed. A name in a script written without
+/// spaces — Chinese, Japanese, Korean — is also found joined, family name first or last, wherever it stands, since the
+/// words around it touch it. A name spelled otherwise — inflected, misspelled, glued into a file's name — is not found: no
+/// list holds every spelling.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -216,7 +218,7 @@ public sealed partial class FeedbackMasking
         var pieces = new Pieces(Composed(text));
         if (!_secrets.IsEmpty)
         {
-            pieces.Replace(piece => Secrets(piece, _secrets.Find(piece).Select(found => (found.Start, found.Start + found.Length))));
+            pieces.Replace(piece => Secrets(piece, _secrets.Find(piece).Select(found => (found.Start, found.Start + found.Length)).Concat(SecretShapes.Spans(piece))));
         }
 
         pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
@@ -241,7 +243,9 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// What this masking would still take out of a text it already masked, by kind: the marks the scope wrote are left out
-    /// first, and nothing else is. Empty when the text may be sent.
+    /// first, and nothing else is. A contact's or a company's name leaves a space, so another contact's name it cut in two
+    /// is read across it; every other mark leaves a <c>[</c>, which no secret finder takes as a value's start, so what
+    /// follows a mark is not read as the value of a secret's name before it. Empty when the text may be sent.
     /// </summary>
     public IReadOnlyDictionary<MaskKind, int> StillFound(string text, IReadOnlySet<string> written) => StillFound([text], written);
 
@@ -253,7 +257,7 @@ public sealed partial class FeedbackMasking
         var check = new MaskingScope();
         foreach (var text in texts)
         {
-            Mask(Label().Replace(text ?? string.Empty, match => written.Contains(match.Value) ? " " : match.Value), check);
+            Mask(Label().Replace(text ?? string.Empty, match => !written.Contains(match.Value) ? match.Value : match.Groups["name"].Success ? " " : "["), check);
         }
 
         return check.Counts;
@@ -522,12 +526,13 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
-    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name under
-    /// three letters is not folded: <c>Tô</c> without its accent is every "to".
+    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name whose
+    /// every word is under three letters is not folded: <c>Tô</c> without its accent is every "to", and <c>Tô Ân</c> every
+    /// "to an".
     /// </summary>
     private static IEnumerable<string> Spellings(string name)
     {
-        var folded = name.Length < 3 ? name : WithoutAccents(name);
+        var folded = name.Split(' ').All(word => word.Length < 3) ? name : WithoutAccents(name);
         var spellings = new List<string> { name };
         if (folded != name)
         {
@@ -623,9 +628,10 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// The shape of every mark this masking writes: for contacts, companies and anybody else, and the machine's marks of
-    /// <see cref="MachineNames"/>, whose words — <c>root</c> in <c>&lt;harness_root&gt;</c> — an account may be named.
+    /// <see cref="MachineNames"/>, whose words — <c>root</c> in <c>&lt;harness_root&gt;</c> — an account may be named. A
+    /// contact's or a company's name alone, <c>Contact-N</c> or <c>Company-N</c>, is the group <c>name</c>.
     /// </summary>
-    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?:Contact|Company)-[0-9]+|\[(?:email|linkedin|phone|secret)\]|<(?:data|harness_root|install_dir|user|machine|domain)>|~", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?<name>(?:Contact|Company)-[0-9]+)|\[(?:email|linkedin|phone|secret)\]|<(?:data|harness_root|install_dir|user|machine|domain)>|~", RegexOptions.CultureInvariant)]
     private static partial Regex Label();
 
     /// <summary>
