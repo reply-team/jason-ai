@@ -283,10 +283,14 @@ public sealed class FeedbackMaskingTests
             Assert.True(Found(spelled, text) > 0, text);
         }
 
-        // A part under three letters is found only as the list spells it: Tô folded is every "to".
+        // A part under three letters is found only as the list spells it, and so is a whole name that holds one: Tô folded
+        // is every "to", and Tô Ân folded every "to an".
         var shortPart = Masking(Person("Lâm", "Tô"));
         Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
-        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
+        Assert.Equal("Contact-1 To replied", MaskedAndClean(shortPart, "Lam To replied"));
+        var shortParts = Masking(Person("Tô", "Ân"), Person("Hà", "Mỹ"));
+        Assert.Equal("go to an office and ha my god", Mask(shortParts, "go to an office and ha my god"));
+        Assert.Equal("Contact-1 and Contact-2 replied", MaskedAndClean(shortParts, "Tô Ân and Hà Mỹ replied"));
 
         // A name no normal form can hold, a lone surrogate in it, is taken as it is, and the contact is still found.
         Assert.Equal("Contact-1 replied", Mask(Masking(Person("Ab\uD800c", "Okafor")), "Okafor replied"));

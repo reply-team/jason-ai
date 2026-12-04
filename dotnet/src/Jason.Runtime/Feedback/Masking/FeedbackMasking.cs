@@ -61,11 +61,12 @@ public enum MaskKind
 /// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
 /// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
 /// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés; without its accents where it has three letters or more, <c>Jose Garcia</c> for
-/// José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and decomposed, as a file listing writes
-/// it, since a text is compared composed. A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name
-/// first or last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled,
-/// glued into a file's name — is not found: no list holds every spelling.
+/// JSON writes it, <c>Inés</c> for Inés; without its accents where each of its words has three letters or more,
+/// <c>Jose Garcia</c> for José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
+/// decomposed, as a file listing writes it, since a text is compared composed. A name in a script written without
+/// spaces — Chinese, Japanese, Korean — is also found joined, family name first or last, wherever it stands, since the
+/// words around it touch it. A name spelled otherwise — inflected, misspelled, glued into a file's name — is not found: no
+/// list holds every spelling.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -524,12 +525,12 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
-    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name under
-    /// three letters is not folded: <c>Tô</c> without its accent is every "to".
+    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name with a
+    /// word under three letters is not folded: <c>Tô</c> without its accent is every "to", and <c>Tô Ân</c> every "to an".
     /// </summary>
     private static IEnumerable<string> Spellings(string name)
     {
-        var folded = name.Length < 3 ? name : WithoutAccents(name);
+        var folded = name.Split(' ').Any(word => word.Length < 3) ? name : WithoutAccents(name);
         var spellings = new List<string> { name };
         if (folded != name)
         {
