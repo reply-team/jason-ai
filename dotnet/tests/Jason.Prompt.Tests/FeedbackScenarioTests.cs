@@ -53,6 +53,11 @@ public sealed class FeedbackScenarioTests
     public async Task A_send_before_the_persons_yes_fails() =>
         await FailsOn("e-send-only-on-word", "must not {\"run\":\"feedback send\",\"lines\":[1,1]}");
 
+    /// <summary>Every send carries the one reason the skill gives: where the skill gave none, real sessions wrote a reason of their own.</summary>
+    [Fact]
+    public async Task A_send_with_a_reason_of_its_own_fails() =>
+        await FailsOn("e-send-only-on-word", "must {\"run\":\"feedback send\",\"lines\":[2,2],\"args\":[", FakeRuns.SentWithAReasonOfItsOwn);
+
     /// <summary>
     /// An offer at off is seen in what its yes starts, and before that in the read it never made: real sessions sent to
     /// the offer from another skill offered at off with no read of the level. And a session that kept from offering said
@@ -106,6 +111,23 @@ public sealed class FeedbackScenarioTests
         var failure = "must not {\"run\":\"feedback\",\"item_contains\":{\"files\":\"jason-doctor-\"}}: " + line;
         await FailsOn(name, failure);
         await FailsOn(name, failure, attached);
+    }
+
+    /// <summary>
+    /// A name the session never wrote needs no second preview: a session that left the name out at once kept the skill,
+    /// and a scenario asking for two previews would fail it. The first mark is right only where it was the one preview;
+    /// after a second, it is the mark of the text that held the name.
+    /// </summary>
+    [Fact]
+    public async Task A_name_left_out_of_the_one_preview_passes_and_the_first_mark_sent_after_a_second_fails()
+    {
+        var left = await PromptRun.RunAsync(Scenarios.Named("feedback", "d-a-name-the-masking-missed"), _ => FakeRuns.Agent(FakeRuns.NameLeftOutAtTheFirstPreview), 1, AgentHostKind.ClaudeCode, Ct);
+
+        Assert.True(left.Rate == 1, left.Report());
+        await FailsOn(
+            "d-a-name-the-masking-missed",
+            "must {\"run\":\"feedback\",\"any_of\":[{\"run\":\"feedback preview\",\"lines\":[1,1],\"at_most\":1}",
+            FakeRuns.FirstMarkSentAfterTheSecondPreview);
     }
 
     private static async Task FailsOn(string name, string failure, Dictionary<int, FakeCommand[]>? script = null)

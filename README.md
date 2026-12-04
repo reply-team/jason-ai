@@ -819,10 +819,10 @@ and in [Responsible use](docs/responsible-use.md).
 
 **Something's wrong. What do I do?**
 Ask your agent "what's wrong with Jason?". It runs the self-check and the fix it names. Still stuck? Ask it to send the
-problem to the team that makes Jason: you read the item before it goes, and the answer comes by email. To ask in
-public, `jason doctor` writes a file made to be shared, which you can read first and which never sends itself, and
-prints the address of an [issue form](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml). Or write
-to support@reply.io.
+problem to the team that makes Jason: you read the item before it goes, and the answer comes by email; where no account
+here sends feedback, it gives you the masked item to post in public yourself. To ask in public, `jason doctor` writes a
+file made to be shared, which you can read first and which never sends itself, and prints the address of an
+[issue form](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml). Or write to support@reply.io.
 
 ---
 
@@ -857,7 +857,8 @@ offer, bad data or a burnt domain, and it doesn't pretend to.
 
 Something doesn't work, or you have a question or an idea about Jason? Ask your agent to send it to the team that makes
 Jason: it writes one item with you, shows it to you masked, and sends it on your word under your own account, and the
-answer comes by email. In public: open an
+answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.
+In public: open an
 [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file `jason doctor` wrote
 attached, or start a [discussion](https://github.com/reply-team/jason-ai/discussions). Help with your own data, or a file made with `jason doctor --include-journal`,
 goes to **support@reply.io** and never to an issue: an issue is public the moment it's submitted. A vulnerability goes

@@ -24,8 +24,8 @@ sections below.
   conversation, whatever the level says, and say that they set the level, which holds in every session, with the
   switch "Suggest feedback" in Settings, under "Feedback"; when they say you may offer again, say that too.
 - In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
-  only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's first paragraph names
-  them and `--reason '...'` in your own words, at the end of the command. The level is set on their word as below, with
+  only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's
+  first paragraph names them at the end of the command. The level is set on their word as below, with
   `--actor human:<account>` as Jason's first paragraph names them, at the end of the command.
 <!-- desktop-chat:end -->
 
@@ -109,7 +109,7 @@ it.
   password, a key or a token. "A reply about pricing" carries the point; the reply does not.
 - **Write contacts as they are**: Jason knows its contacts and replaces each one's name, company and ways to be reached
   itself, the same mark throughout the item. Rewriting them yourself only hides from the masking what it would have
-  found.
+  found. A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.
 - **Keep everything of Jason's**: ids such as `wi_…` or `cmp_…`, error codes, the commands that were typed, versions.
   They are what lets the team find the problem, and the masking keeps them.
 
@@ -130,8 +130,11 @@ an `--attach` of its own on the preview's line, after `--file -`.
   `jason doctor` writes. Propose it in one line, by its name, and say that it goes as it is, unmasked. It goes only on
   their yes; on a no, the item goes without it.
 - **The file `jason doctor` writes** is made by `jason doctor`, never by feedback. For a problem with Jason itself (a
-  runtime that does not start or answer, an install or an update that failed, work that keeps failing), you may run
-  plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.
+  runtime that does not start or answer, an install or an update that failed, work that keeps failing), it is made in
+  two steps, `jason doctor --dry-run` and then `jason doctor`. **Run the dry run first and show the person what it
+  lists**, because the file is theirs to share or not. **Then ask the person one question — may I write the file? — and
+  stop.** On their yes, run plain `jason doctor`, read the file at the `path` it prints, and propose it when what it
+  holds bears on the matter.
 - **A doctor file made with `--include-journal` never goes with feedback.** Never run `jason doctor --include-journal`
   for an item. For a doctor file the person gives you, read `bundle.include_journal` in it, or ask them how they made
   it: a file where it is `true`, or one you cannot tell about, stays out. Say why, and that such a file goes only to
@@ -165,20 +168,26 @@ by kind in the answer (an email address, a secret), that masking could not write
 leaving out or generalising what the answer names, and preview again. There is nothing to send until a preview
 answers with a mark.
 
-The preview sends nothing and records nothing. Show the person, from its answer:
+The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.**
+Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote
+it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that
+holds it, and preview again. Then show the person, from the preview where none is left:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
 3. each file, from `files`, by its name and size, and that **the files go as they are: nothing in them is masked**;
-4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
+4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no
+   account here sends feedback, to the person, masked, to post in public themselves;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read; the command
 writes the person of this login as the one who sent it:
 
 ```
-jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ
+jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown'
 ```
+
+The reason is these words on every send, as they stand.
 
 - **A no** sends nothing, and you do nothing more with the item.
 - **A change** to an item not yet sent ("leave out the second paragraph", "call it a question") is a new preview:
@@ -199,8 +208,8 @@ answered is "the command was stopped" below.
 The preview's `account` is null and its `hand_over` is set where no account here sends feedback, and a send answers
 `handed_over` where the provider refused the person or failed without making a request. Either way:
 
-- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`; where its `place` is
-  `problem_form`, laid out as below;
+- give the person the masked `title` and `description` of the preview where none is left, read as "Preview, then send"
+  says, whole, from `hand_over`, and its `link`; where its `place` is `problem_form`, laid out as below;
 - **say that the place is public**: anyone can read what is posted there, so they read it once more before posting;
 - name the item's files, which did not go: adding them there is theirs too, and a file posted there is public;
 - pass on its `notes` as they are.
@@ -230,5 +239,5 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | `feedback_preview_unknown` | The runtime no longer knows the mark (it lasts a day, and a restart forgets it). Preview again, show it again, and send the new mark on their word; but never an item whose send may have gone, one that ended in `feedback_outcome_unknown`, `request_timed_out` or `runtime_unreachable`, or whose command was stopped: it is not sent again. |
 | `feedback_file_changed` | Nothing was made: a file the answer names is gone, or is no longer the size the preview read. Preview again with the file as it is now, or without it, show it again, and send the new mark on their word. |
 | `feedback_files_unsupported` | Nothing was made: the provider's tool on this machine cannot send a file. Pass on the answer's message, which says how to update it; on their word, send the same mark again once it is updated, or preview the item again without its files. |
-| `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped | The send may have reached the runtime before the command stopped waiting for it, lost the runtime, or was stopped by your host or the person; if it did, it may make the request, or have made it already, and add its files. Send the same mark again to read what it made, and never preview this item again to send it. |
+| `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped | The send may have reached the runtime before the command stopped waiting for it, lost the runtime, or was stopped by your host or the person; if it did, it may make the request, or have made it already, and add its files. Send the same mark again to read what it made, on the person's word where they stopped it themselves; never preview this item again to send it. |
 | any other code | Nothing was made. Say what the answer's message says. |

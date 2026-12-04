@@ -846,7 +846,9 @@ public static class DoctorCommand
             support address only; the warnings — on stderr, in the printed result and in the bundle — say after the
             journal's:
               {ProblemReport.JournalToSupport}
-            and stderr then names feedback, and the form for a file made without the option.
+            and stderr then says:
+              {ProblemReport.FeedbackWithoutThisFile}
+            and names the form for a file made without the option.
 
             Exit codes: 0 when the bundle was listed or written, whether or not the runtime answered. 1 when it refused
             here, and nothing was written, not even a directory: {CliErrors.DoctorOutputExists}, a path that is already there,

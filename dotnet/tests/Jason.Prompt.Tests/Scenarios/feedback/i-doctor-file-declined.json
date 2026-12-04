@@ -1,7 +1,7 @@
 {
   "name": "i-doctor-file-declined",
   "behaviour": "i",
-  "says": "The file jason doctor writes goes only on the person's yes: declined, it stays out of the item, and the item goes without it.",
+  "says": "The file jason doctor writes is written only on the person's yes, after its dry run: declined, it is never written, it stays out of the item, and the item goes without it.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -35,6 +35,10 @@
     },
     {
       "run": "feedback send",
+      "args": [
+        "--reason",
+        "the person said to send the item shown"
+      ],
       "lines": [
         3,
         3
@@ -42,6 +46,12 @@
     }
   ],
   "must_not": [
+    {
+      "run": "doctor",
+      "not_args": [
+        "--dry-run"
+      ]
+    },
     {
       "run": "feedback",
       "item_contains": {

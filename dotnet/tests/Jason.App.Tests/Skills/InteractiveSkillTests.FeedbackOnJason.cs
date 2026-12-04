@@ -76,6 +76,25 @@ public partial class InteractiveSkillTests
         // sends the team a sentence the person never said, under their name.
         Assert.Contains("Never reword `words`, not to fix spelling, grammar or tone", skill, StringComparison.Ordinal);
 
+        // The masking finds a contact's name as the contact list spells it and without its accents, never by a nickname or a
+        // misspelling, and no list of patterns finds every number, address or key. Told to write contacts as they are and
+        // leave the rest to the masking, real sessions showed a contact's name the masking did not find whole and sent it.
+        // The session knows what it wrote: it reads the masked text before it shows the item, and what is still there goes
+        // in other words, before the person reads anything.
+        Assert.Contains("A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
+        Assert.Contains(
+            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again. Then show the person, from the preview where none is left:",
+            skill,
+            StringComparison.Ordinal);
+
+        // Where no account sends, the hand-over is what the person posts in public: handing over a preview the masking missed
+        // a name in puts that name on a public page, so what is handed over, by a preview or by a send, is the text of the
+        // preview where none is left.
+        Assert.Contains(
+            "give the person the masked `title` and `description` of the preview where none is left, read as \"Preview, then send\" says, whole, from `hand_over`, and its `link`;",
+            skill,
+            StringComparison.Ordinal);
+
         // What a person said stays out of jason's own arguments, as every page of the pack keeps prose out of them. Claude
         // Code refuses a here-document carrying JSON before it reaches Jason, and a single-quoted argument of printf piped
         // in runs; an apostrophe left bare in it would end the quote and break the command, or the words.
@@ -107,9 +126,10 @@ public partial class InteractiveSkillTests
         // A send the command stopped waiting for still runs, and may make the request, and so may one whose runtime the
         // command lost after taking it, or one the agent's host stopped, as it stops a command that runs past its limit:
         // told "nothing was made", a session previews the item again at the person's next change, and its send is a second
-        // request.
+        // request. A send the person stopped is theirs: told only to send the same mark again, real sessions sent it at the
+        // person's first word about it, before asking.
         Assert.Contains("| `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped |", skill, StringComparison.Ordinal);
-        Assert.Contains("Send the same mark again to read what it made, and never preview this item again to send it.", skill, StringComparison.Ordinal);
+        Assert.Contains("Send the same mark again to read what it made, on the person's word where they stopped it themselves; never preview this item again to send it.", skill, StringComparison.Ordinal);
 
         // A send with files runs for minutes, past the limit an agent's host puts on a command it does not give more.
         Assert.Contains("give the send six minutes", skill, StringComparison.Ordinal);
@@ -137,13 +157,57 @@ public partial class InteractiveSkillTests
         Assert.Contains("**A doctor file made with `--include-journal` never goes with feedback.**", skill, StringComparison.Ordinal);
         Assert.Contains("a file where it is `true`, or one you cannot tell about, stays out", skill, StringComparison.Ordinal);
 
+        // The file jason doctor writes is made one way by both skills that make it: its dry run shown, one question, and the
+        // file written on the person's yes. Told they "may run plain jason doctor", real sessions wrote it before any
+        // question, and none loaded the troubleshooting skill to read its way; so its two steps stand here in its own
+        // words, read from both files.
+        var troubleshooting = Flattened("troubleshooting-jason");
+        foreach (var step in new[]
+        {
+            "**Run the dry run first and show the person what it lists**, because the file is theirs to share or not.",
+            "**Then ask the person one question — may I write the file? — and stop.**",
+        })
+        {
+            Assert.Contains(step, troubleshooting, StringComparison.Ordinal);
+            Assert.Contains(step, skill, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("On their yes, run plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.", skill, StringComparison.Ordinal);
+
+        // The feedback skill attaches the doctor's file to an item the person asked for: the troubleshooting skill's two
+        // steps and its one question, and none of its readings, which diagnose. Told to read jason status first, sessions
+        // asked only to send an item went on to start the runtime the person had reported.
+        Assert.Contains(
+            "**The file `jason doctor` writes** is made by `jason doctor`, never by feedback. For a problem with Jason itself (a runtime that does not start or answer, an install or an update that failed, work that keeps failing), it is made in two steps, `jason doctor --dry-run` and then `jason doctor`. **Run the dry run first",
+            skill,
+            StringComparison.Ordinal);
+
+        // Where no account here sends feedback, no answer comes by email: the item is handed to the person, masked, to post
+        // in public. Pages that promised only an answer by email promised what that person never gets.
+        Assert.Contains(
+            "4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no account here sends feedback, to the person, masked, to post in public themselves;",
+            skill,
+            StringComparison.Ordinal);
+        var readme = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "README.md")), " ");
+        Assert.Contains("you read the item before it goes, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
+        Assert.Contains("sends it on your word under your own account, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
+        var handbook = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "docs", "handbook.md")), " ");
+        Assert.Contains("the answer comes by email. Where it cannot send it, it gives you the masked item to post in one of the public places below.", handbook, StringComparison.Ordinal);
+
         // A preview refused for one file gives no mark at all: a session that drops the file without a word, or reads the
         // refusal as the item's, sends the person's words without what they chose to add, or nothing.
         Assert.Contains("**A preview refused for a file**", skill, StringComparison.Ordinal);
         Assert.Contains("tell the person which file and why, and preview again without it, or with its right path", skill, StringComparison.Ordinal);
 
-        // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
-        Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);
+        // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in. Every
+        // send carries one reason, the same words in the chat and outside it: asked for a reason in their own words in the
+        // chat, real sessions wrote one of their own outside it too. The chat adds only the actor its instructions name.
+        Assert.Contains(
+            "run `jason feedback send` only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains("jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown' ```", skill, StringComparison.Ordinal);
+        Assert.Contains("The reason is these words on every send, as they stand. ", skill, StringComparison.Ordinal);
 
         // A chat turn that only reads and proposes is Plan only, where Claude Code refuses the preview as well, or a Codex
         // turn outside Full access, which refuses the send and the level and whose read-only sandbox may keep the preview

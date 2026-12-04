@@ -30,6 +30,12 @@ public sealed partial class CatalogClaimsTests
             catalog,
             StringComparison.Ordinal);
         Assert.DoesNotContain("`jason skills update` and `jason status` are mentioned only by `operating-the-installation`", catalog, StringComparison.Ordinal);
+
+        // The feedback skill makes the doctor's file too, so the catalog that named one skill for the verb sent a reader
+        // past the other.
+        Assert.Equal(["troubleshooting-jason"], Mentioning("jason logs"));
+        Assert.Equal(["feedback-on-jason", "troubleshooting-jason"], Mentioning("jason doctor"));
+        Assert.Contains("`jason logs` is taught by `troubleshooting-jason` only, and `jason doctor` by it and `feedback-on-jason`.", catalog, StringComparison.Ordinal);
         Assert.DoesNotContain($"None of the {InteractiveCount()} mentions `jason skills install`", catalog, StringComparison.Ordinal);
         Assert.DoesNotContain("mentions `jason skills install` or `jason skills update`", catalog, StringComparison.Ordinal);
         Assert.DoesNotContain("None of the five mentions `jason skills install`, `jason skills update` or `jason status`", catalog, StringComparison.Ordinal);
