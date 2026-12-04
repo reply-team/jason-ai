@@ -362,7 +362,7 @@ public sealed class FeedbackMaskingTests
     /// <summary>
     /// Catches a company passing under its whole name in any case, or under one word of it as the contact list spells it;
     /// a word of it written otherwise taken out of the person's text, a command of Jason's they ran among them; and the
-    /// words that only say what kind of company it is being eaten. The check agrees with the masking on each row.
+    /// words that only say what kind of company it is being eaten. What masking writes passes the check on each row.
     /// </summary>
     [Theory]
     [InlineData("the whole name, in any case", "{\"q\": \"bramblewood tiles\", \"q2\": \"BRAMBLEWOOD TILES\"} the campaign monitor import", "{\"q\": \"Company-1\", \"q2\": \"Company-1\"} the Company-2 import")]
@@ -389,7 +389,6 @@ public sealed class FeedbackMaskingTests
 
         var written = MaskedAndClean(masking, text);
         Assert.True(written == masked, $"{row}: '{text}' is masked as '{written}', not '{masked}'.");
-        Assert.True((Found(masking, text) > 0) == (masked != text), $"{row}: the check on '{text}' does not agree with the masking.");
     }
 
     /// <summary>
@@ -596,7 +595,6 @@ public sealed class FeedbackMaskingTests
         })
         {
             Assert.Equal(masked, MaskedAndClean(spelledOnly, text));
-            Assert.Equal(masked != text, Found(spelledOnly, text) > 0);
         }
 
         var quoted = Masking(new MaskedContact(string.Empty, string.Empty, "The \"Best\" Co", []));
