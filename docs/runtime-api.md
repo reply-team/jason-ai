@@ -775,8 +775,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   addresses, and secrets by their shape, by their name, and, where the installation holds them for its plugins, under
   `Plugins:Config` and in the variables granted to them, as they are, each of eight characters or more; Jason's own ids,
   codes, commands and versions stay, but such a value is masked as a secret wherever it stands, inside a longer id or
-  command too. A contact's name is found as the contact list spells it, without its accents (a part under three
-  letters, and a whole name that holds one, only as spelled), with any spelling of an apostrophe, and, in a script
+  command too. A contact's name is found as the contact list spells it, without its accents (a name whose words
+  are all under three letters, only as spelled), with any spelling of an apostrophe, and, in a script
   written without spaces, joined; a contact's number is found written nationally too, without its country code and
   with or without a leading 0, where eight digits or more are left. A nickname or a misspelling of a name is not
   found. The words

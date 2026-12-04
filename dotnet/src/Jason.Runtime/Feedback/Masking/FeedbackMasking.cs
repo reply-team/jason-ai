@@ -62,7 +62,7 @@ public enum MaskKind
 /// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
 /// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
 /// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés; without its accents where each of its words has three letters or more,
+/// JSON writes it, <c>Inés</c> for Inés; without its accents where any of its words has three letters or more,
 /// <c>Jose Garcia</c> for José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
 /// decomposed, as a file listing writes it, since a text is compared composed. A name in a script written without
 /// spaces — Chinese, Japanese, Korean — is also found joined, family name first or last, wherever it stands, since the
@@ -526,12 +526,13 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
-    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name with a
-    /// word under three letters is not folded: <c>Tô</c> without its accent is every "to", and <c>Tô Ân</c> every "to an".
+    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name whose
+    /// every word is under three letters is not folded: <c>Tô</c> without its accent is every "to", and <c>Tô Ân</c> every
+    /// "to an".
     /// </summary>
     private static IEnumerable<string> Spellings(string name)
     {
-        var folded = name.Split(' ').Any(word => word.Length < 3) ? name : WithoutAccents(name);
+        var folded = name.Split(' ').All(word => word.Length < 3) ? name : WithoutAccents(name);
         var spellings = new List<string> { name };
         if (folded != name)
         {
