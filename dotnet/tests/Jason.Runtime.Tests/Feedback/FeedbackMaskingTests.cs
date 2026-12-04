@@ -195,6 +195,9 @@ public sealed class FeedbackMaskingTests
     [InlineData("jason plugin login --token mybox Hunter2pass99", "Hunter2pass99", "jason plugin login --token mybox [secret]")]
     [InlineData("credentials: robert Hunter2pass99", "Hunter2pass99", "credentials: robert [secret]")]
     [InlineData("auth: jane Winter2024! then restart", "Winter2024!", "auth: jane [secret] then restart")]
+    [InlineData("auth: pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth: pwd: \"[secret]\"")]
+    [InlineData("auth:\n  pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  pwd: \"[secret]\"")]
+    [InlineData("credentials:\n  auth: \"Zm9vOmJhcjEyMw==\"", "Zm9vOmJhcjEyMw==", "credentials:\n  auth: \"[secret]\"")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
         var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);
