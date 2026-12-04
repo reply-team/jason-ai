@@ -57,7 +57,11 @@ public enum MaskKind
 /// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
 /// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
 /// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés.
+/// JSON writes it, <c>Inés</c> for Inés; without its accents, <c>Jose Garcia</c> for José García; with any of an
+/// apostrophe's spellings, <c>O’Brien</c> for O'Brien; and decomposed, as a file listing writes it, since a text is compared
+/// composed. A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name
+/// first or last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled,
+/// glued into a file's name — is not found: no list holds every spelling.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -84,12 +88,18 @@ public sealed partial class FeedbackMasking
             .Split(' '),
         StringComparer.Ordinal);
 
+    /// <summary>An apostrophe as a keyboard, a word processor, a phone and a linguist type it.</summary>
+    private static readonly char[] Apostrophes = ['\'', '\u2019', '\u2018', '\u02BC'];
+
     private static readonly JavaScriptEncoder JsonEscapes = JavaScriptEncoder.Default;
 
     private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly MachineNameFinder _machine;
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
+
+    /// <summary>Names in a script written without spaces, joined, found wherever they stand: the next word touches them.</summary>
+    private readonly TermTrie<Mark> _joined = new(TermBounds.Anywhere, TermBounds.Anywhere);
     private readonly Dictionary<string, int> _emails = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _linkedIns = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _phones = new(StringComparer.Ordinal);
@@ -115,11 +125,20 @@ public sealed partial class FeedbackMasking
             var first = Squash(contacts[contact].FirstName);
             var last = Squash(contacts[contact].LastName);
             var whole = first.Length == 0 || last.Length == 0 ? first + last : first + " " + last;
+            if (first.Length > 0 && last.Length > 0 && WrittenWithoutSpaces().IsMatch(first) && WrittenWithoutSpaces().IsMatch(last))
+            {
+                _joined.AddAnyCase(last + first, person);
+                _joined.AddAnyCase(first + last, person);
+            }
+
             foreach (var name in (ReadOnlySpan<string>)[whole, first, last])
             {
                 if (name.Length >= 2)
                 {
-                    AddTerm(name, person, everydayRule: true);
+                    foreach (var spelling in Spellings(name))
+                    {
+                        AddTerm(spelling, person, everydayRule: true);
+                    }
                 }
             }
 
@@ -169,7 +188,7 @@ public sealed partial class FeedbackMasking
             return text ?? string.Empty;
         }
 
-        var pieces = new Pieces(text);
+        var pieces = new Pieces(Composed(text));
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(piece => SecretShapes.Spans(piece).Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
         pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
@@ -177,6 +196,11 @@ public sealed partial class FeedbackMasking
         pieces.Replace(ContactPhones);
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
         pieces.Replace(piece => ContactShapes.PlainPhone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
+        if (!_joined.IsEmpty)
+        {
+            pieces.Replace(piece => _joined.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
+        }
+
         if (!_terms.IsEmpty)
         {
             pieces.Replace(piece => _terms.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
@@ -428,9 +452,71 @@ public sealed partial class FeedbackMasking
         return builder.ToString();
     }
 
-    /// <summary>Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>.</summary>
+    /// <summary>
+    /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
+    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>.
+    /// </summary>
+    private static IEnumerable<string> Spellings(string name)
+    {
+        var folded = WithoutAccents(name);
+        var spellings = new List<string> { name };
+        if (folded != name)
+        {
+            spellings.Add(folded);
+        }
+
+        if (name.IndexOfAny(Apostrophes) < 0)
+        {
+            return spellings;
+        }
+
+        return spellings
+            .SelectMany(spelling => Apostrophes.Select(apostrophe => string.Concat(spelling.Select(character => Apostrophes.Contains(character) ? apostrophe : character))))
+            .Distinct(StringComparer.Ordinal);
+    }
+
+    /// <summary>The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or <c>ł</c>, stays.</summary>
+    private static string WithoutAccents(string text)
+    {
+        var decomposed = text.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(character) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>
+    /// Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>, and composed
+    /// as a text is before it is masked.
+    /// </summary>
     private static string Squash(string? text) =>
-        string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Composed(string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+
+    /// <summary>
+    /// The text in its composed form, so a name a file listing wrote decomposed, an <c>e</c> and its accent apart, is the
+    /// name the contact list holds; a text no normal form can hold, a lone surrogate in it, as it is.
+    /// </summary>
+    private static string Composed(string text)
+    {
+        try
+        {
+            return text.IsNormalized(NormalizationForm.FormC) ? text : text.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return text;
+        }
+    }
+
+    /// <summary>A name in a script that is written without spaces between words: Chinese, Japanese, Korean.</summary>
+    [GeneratedRegex(@"\A[\p{IsCJKUnifiedIdeographs}\p{IsCJKUnifiedIdeographsExtensionA}\p{IsCJKCompatibilityIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsHangulSyllables}\p{IsHangulJamo}\p{IsHangulCompatibilityJamo}]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex WrittenWithoutSpaces();
 
     /// <summary>A word of a company's name: letters and digits, never an underscore.</summary>
     [GeneratedRegex(@"[^\W_]+", RegexOptions.CultureInvariant)]

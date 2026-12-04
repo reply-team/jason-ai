@@ -219,7 +219,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Contact-1 access", Mask(Masking(Person("grant", "Holt")), "grant access"));
     }
 
-    /// <summary>Catches a name passing because of its case or a line break inside it.</summary>
+    /// <summary>
+    /// Catches a name passing because of its case, a line break inside it, or another of its ordinary spellings: without
+    /// its accents, with another apostrophe, decomposed where the contact list holds it composed, and in a script written
+    /// without spaces, joined in either order and touched by the next word.
+    /// </summary>
     [Fact]
     public void A_name_or_a_company_is_found_in_any_case_and_across_white_space()
     {
@@ -230,6 +234,28 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(1, Found(masking, "oops mateo ruiz"));
         Assert.Equal(1, Found(masking, "at SOLUNA"));
         Assert.Equal(1, Found(masking, "oops MATEO@SOLUNA.EXAMPLE"));
+
+        var spelled = Masking(Person("José", "García"), Person("Seán", "O'Brien"), Person("Aoife", "O’Hara"));
+        foreach (var (text, masked) in new[]
+        {
+            ("Jose Garcia never got it", "Contact-1 never got it"),
+            ("GARCIA and garcía", "Contact-1 and Contact-1"),
+            ("José García never got it", "Contact-1 never got it"),
+            ("Seán O’Brien replied, then O‘Brien and Sean OʼBrien", "Contact-1 replied, then Contact-1 and Contact-1"),
+            ("Aoife O'Hara and O’Hara", "Contact-1 and Contact-1"),
+            (JsonSerializer.Serialize(new { name = "Seán O’Brien" }), "{\"name\":\"Contact-1\"}"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(spelled, text));
+            Assert.True(Found(spelled, text) > 0, text);
+        }
+
+        var joined = Masking(Person("小明", "王"), Person("太郎", "山田"), Person("민준", "김"));
+        Assert.Equal("Contact-1说他没收到邮件", MaskedAndClean(joined, "王小明说他没收到邮件"));
+        Assert.Equal("Contact-1は返事がない", MaskedAndClean(joined, "小明王は返事がない"));
+        Assert.Equal("Contact-1さんから返事がない", MaskedAndClean(joined, "山田太郎さんから返事がない"));
+        Assert.Equal("Contact-1이 답장을 안 했어요", MaskedAndClean(joined, "김민준이 답장을 안 했어요"));
+        Assert.Equal("田太", Mask(joined, "田太"));
     }
 
     /// <summary>Catches a company passing under one word of its name, and the words that only say what kind it is being eaten.</summary>
