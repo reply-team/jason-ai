@@ -23,9 +23,9 @@ internal sealed record ShellCommand(IReadOnlyList<string> Words, ShellRedirectio
 
 /// <summary>
 /// A printed command line, split the way a shell would hand it to the program: quoted runs stay together
-/// whichever quote was used, an escape inside double quotes is understood, and the program's own name is
-/// dropped. A JSON argument is the reason this exists — <c>--note '{"a":"two words"}'</c> is one argument
-/// however many spaces it contains.
+/// whichever quote was used, a backslash escape inside double quotes or outside any quote is understood (so
+/// <c>'it'\''s'</c> is the one word <c>it's</c>), and the program's own name is dropped. A JSON argument is the
+/// reason this exists — <c>--note '{"a":"two words"}'</c> is one argument however many spaces it contains.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -84,6 +84,14 @@ internal static class ShellWords
                 continue;
             }
 
+            if (escaped)
+            {
+                current.Append(character);
+                started = true;
+                escaped = false;
+                continue;
+            }
+
             if (!started && character == '<' && Redirection(command, index) is { } redirection)
             {
                 return new ShellCommand([.. arguments.Skip(1)], redirection);
@@ -93,6 +101,11 @@ internal static class ShellWords
             {
                 case '\'' or '"':
                     quote = character;
+                    started = true;
+                    break;
+
+                case '\\':
+                    escaped = true;
                     started = true;
                     break;
 

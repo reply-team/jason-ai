@@ -132,7 +132,8 @@ internal static class SkillPack
     /// <summary>
     /// Every <c>jason …</c> line inside a fenced block, with the body it hands the program on standard input. A line that
     /// ends <c>&lt;&lt;'EOF'</c> carries the fence's lines after it, up to the delimiter, as its body — which is never read
-    /// as a command, whatever its lines begin with; a line that ends <c>&lt; file</c> names the file.
+    /// as a command, whatever its lines begin with; a line that ends <c>&lt; file</c> names the file; and a line
+    /// <c>printf '%s' '…' | jason …</c> is the command after the pipe, the printf's argument its body.
     /// </summary>
     /// <remarks>
     /// Two pages are refused rather than read, naming <paramref name="source"/> and the line: a here-document the fence
@@ -157,6 +158,13 @@ internal static class SkillPack
             }
 
             var text = line.Trim();
+            string? piped = null;
+            if (fence is not null && text.StartsWith("printf ", StringComparison.Ordinal) && text.LastIndexOf(" | jason ", StringComparison.Ordinal) is var bar and > 0)
+            {
+                piped = PrintfArgument(text[..bar], source, index + 1);
+                text = text[(bar + 3)..];
+            }
+
             if (fence is null || !text.StartsWith("jason ", StringComparison.Ordinal))
             {
                 continue;
@@ -170,6 +178,17 @@ internal static class SkillPack
             catch (FormatException ex)
             {
                 throw new InvalidDataException($"{source}:{index + 1}: {ex.Message}", ex);
+            }
+
+            if (piped is not null)
+            {
+                if (parsed.Input is not null)
+                {
+                    throw new InvalidDataException($"{source}:{index + 1}: '{line.Trim()}' pipes into jason and redirects its standard input too.");
+                }
+
+                commands.Add(new PrintedCommand(text, piped, null, index + 1));
+                continue;
             }
 
             switch (parsed.Input)
@@ -214,6 +233,27 @@ internal static class SkillPack
         }
 
         return commands;
+    }
+
+    /// <summary>
+    /// What <c>printf '%s' '…'</c> (or <c>'%s\n'</c>) writes, the one argument after the format, read as a shell reads it.
+    /// Any other printf is refused: with more arguments, or another format, what reaches jason is not that argument.
+    /// </summary>
+    private static string PrintfArgument(string printf, string source, int number)
+    {
+        IReadOnlyList<string> words;
+        try
+        {
+            words = ShellWords.Split(printf);
+        }
+        catch (FormatException ex)
+        {
+            throw new InvalidDataException($"{source}:{number}: {ex.Message}", ex);
+        }
+
+        return words is [@"%s" or @"%s\n", var argument]
+            ? argument
+            : throw new InvalidDataException($"{source}:{number}: '{printf}' is not printf '%s' with one argument, so what it pipes is not read.");
     }
 
     /// <summary>
