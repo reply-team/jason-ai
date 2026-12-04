@@ -163,10 +163,16 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 '@ | jason feedback preview --file -
 ```
 
-A preview that answers `feedback_unmasked` gives no mark: the masked item still holds something its check finds, named
-by kind in the answer (an email address, a secret), that masking could not write over. Word the item otherwise,
-leaving out or generalising what the answer names, and preview again. There is nothing to send until a preview
-answers with a mark.
+A preview that answers `feedback_unmasked` gives no mark. Its message names only kinds and counts, such as `contact: 1`.
+What the check found stands beside a contact's or a company's name: once masking took the name out, the words on either
+side of it read as another contact's name, or as the name of a key and its value. Keep the names, which masking
+replaces, and change the words beside them: in `title` and `text`, write each contact's and company's name between
+ordinary words, apart from other names and from the name of a key, a token or a password; leave out of `words` each
+sentence that holds such a name. Then preview again. There is nothing to send until a preview answers with a mark.
+
+**A second `feedback_unmasked` for the item is the person's to settle**: what is left out changes what the team reads,
+so the choice is theirs. Tell them in one sentence that Jason's masking could not clear the item, ask them what to leave
+out, and stop. Preview again with what they answer.
 
 The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.**
 Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote

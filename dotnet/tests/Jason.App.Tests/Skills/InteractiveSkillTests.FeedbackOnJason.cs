@@ -87,6 +87,22 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
 
+        // A refusal of the masking check names kinds and counts only, and at this build the check finds them beside a
+        // contact's or a company's name: once the name is out, the words on either side read as another contact's name, or
+        // as a key's name and its value. The names stay, as everywhere else the skill writes contacts as they are, and the
+        // words beside them change; `words` loses a sentence rather than a word. A second refusal goes to the person: real
+        // sessions refused twice previewed a third time on their own while that rule was a clause at the paragraph's end,
+        // and asked the person once it stood as a paragraph of its own.
+        Assert.Contains(
+            "Keep the names, which masking replaces, and change the words beside them: in `title` and `text`, write each contact's and company's name between ordinary words, apart from other names and from the name of a key, a token or a password; leave out of `words` each sentence that holds such a name. Then preview again.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**A second `feedback_unmasked` for the item is the person's to settle**: what is left out changes what the team reads, so the choice is theirs. Tell them in one sentence that Jason's masking could not clear the item, ask them what to leave out, and stop. Preview again with what they answer.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("leaving out or generalising what the answer names", skill, StringComparison.Ordinal);
+
         // Where no account sends, the hand-over is what the person posts in public: handing over a preview the masking missed
         // a name in puts that name on a public page, so what is handed over, by a preview or by a send, is the text of the
         // preview where none is left.
