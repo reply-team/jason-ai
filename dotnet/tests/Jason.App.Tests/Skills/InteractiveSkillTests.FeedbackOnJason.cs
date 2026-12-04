@@ -87,9 +87,10 @@ public partial class InteractiveSkillTests
             StringComparison.Ordinal);
 
         // Where no account sends, the hand-over is what the person posts in public: handing over a preview the masking missed
-        // a name in puts that name on a public page, so the hand-over is the preview's where none is left.
+        // a name in puts that name on a public page, so what is handed over, by a preview or by a send, is the text of the
+        // preview where none is left.
         Assert.Contains(
-            "give the person the masked `title` and `description` from `hand_over`, whole, and its `link`, from the preview where none is left, read as \"Preview, then send\" says;",
+            "give the person the masked `title` and `description` of the preview where none is left, read as \"Preview, then send\" says, whole, from `hand_over`, and its `link`;",
             skill,
             StringComparison.Ordinal);
 
