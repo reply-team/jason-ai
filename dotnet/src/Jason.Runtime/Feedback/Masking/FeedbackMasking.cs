@@ -243,9 +243,9 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// What this masking would still take out of a text it already masked, by kind: the marks the scope wrote are left out
-    /// first, and nothing else is. A secret's mark leaves a <c>[</c>, which no secret's value begins with, so what follows
-    /// it is not read as the value it stood for; any other mark leaves a space, so a name it cut in two is read across it.
-    /// Empty when the text may be sent.
+    /// first, and nothing else is. A contact's or a company's name leaves a space, so another contact's name it cut in two
+    /// is read across it; every other mark leaves a <c>[</c>, which no secret finder takes as a value's start, so what
+    /// follows a mark is not read as the value of a secret's name before it. Empty when the text may be sent.
     /// </summary>
     public IReadOnlyDictionary<MaskKind, int> StillFound(string text, IReadOnlySet<string> written) => StillFound([text], written);
 
@@ -257,7 +257,7 @@ public sealed partial class FeedbackMasking
         var check = new MaskingScope();
         foreach (var text in texts)
         {
-            Mask(Label().Replace(text ?? string.Empty, match => !written.Contains(match.Value) ? match.Value : match.Value == SecretShapes.Mark ? "[" : " "), check);
+            Mask(Label().Replace(text ?? string.Empty, match => !written.Contains(match.Value) ? match.Value : match.Groups["name"].Success ? " " : "["), check);
         }
 
         return check.Counts;
@@ -627,9 +627,10 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// The shape of every mark this masking writes: for contacts, companies and anybody else, and the machine's marks of
-    /// <see cref="MachineNames"/>, whose words — <c>root</c> in <c>&lt;harness_root&gt;</c> — an account may be named.
+    /// <see cref="MachineNames"/>, whose words — <c>root</c> in <c>&lt;harness_root&gt;</c> — an account may be named. A
+    /// contact's or a company's name alone, <c>Contact-N</c> or <c>Company-N</c>, is the group <c>name</c>.
     /// </summary>
-    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?:Contact|Company)-[0-9]+|\[(?:email|linkedin|phone|secret)\]|<(?:data|harness_root|install_dir|user|machine|domain)>|~", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\[(?:Contact|Company)-[0-9]+[^\]\n]*\]|(?<name>(?:Contact|Company)-[0-9]+)|\[(?:email|linkedin|phone|secret)\]|<(?:data|harness_root|install_dir|user|machine|domain)>|~", RegexOptions.CultureInvariant)]
     private static partial Regex Label();
 
     /// <summary>

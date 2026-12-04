@@ -349,8 +349,8 @@ public sealed class FeedbackServiceTests
     /// Catches a send that reads the contacts again, or checks the masking again, once the person was shown the item: a
     /// person added after the preview, and named in it, changes nothing of what goes, sent under an account or handed over
     /// with none, as the preview showed it. And a preview that gives a mark to an item its own check still finds a contact
-    /// in: the one known way is a contact of two everyday words with a masked path between them, since the check reads
-    /// across a mark masking wrote and masking does not.
+    /// in: the one known way is a contact of two everyday words with another contact's name masked between them, since
+    /// the check reads across a contact's or a company's mark and masking does not.
     /// </summary>
     [Fact]
     public async Task A_contact_added_after_the_preview_changes_nothing_of_what_goes()
@@ -383,7 +383,7 @@ public sealed class FeedbackServiceTests
         Assert.Contains("Rosalind Thackery", handedOver.HandOver.Description, StringComparison.Ordinal);
 
         await ContactAsync(api, "Rose", "Long", "Quarry Lane Glass", "rose@quarrylane.example");
-        var (status, body) = await api.PostAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Prices look wrong", text = $"The price rose {TempDataDir.HomeOf(api.Paths.Root)} long ago." }, Ct);
+        var (status, body) = await api.PostAsync(Operations.FeedbackPreview, new { kind = "problem", title = "Prices look wrong", text = "The price rose Rosalind Thackery long ago." }, Ct);
 
         Assert.Equal(HttpStatusCode.Conflict, status);
         var atPreview = JsonNode.Parse(body)!["error"]!;

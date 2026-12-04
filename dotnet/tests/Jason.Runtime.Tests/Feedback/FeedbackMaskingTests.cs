@@ -437,6 +437,9 @@ public sealed class FeedbackMaskingTests
             "[email], [phone]",
             MaskedAndClean(masking, "stranger@elsewhere.example, +1 416 555 0199"));
         Assert.Equal(
+            "OAuth: [Contact-1 email] 2026-11-02T14:21:07Z token refreshed",
+            MaskedAndClean(masking, "OAuth: mateo@soluna.example 2026-11-02T14:21:07Z token refreshed"));
+        Assert.Equal(
             "see https://www.linkedin.com/in/[secret]",
             MaskedAndClean(new FeedbackMasking(Nobody, Contacts, ["john-doe-12345678"]), "see https://www.linkedin.com/in/john-doe-12345678"));
     }
@@ -573,6 +576,13 @@ public sealed class FeedbackMaskingTests
         var spaced = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), []);
         Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", MaskedAndClean(spaced, "set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
         Assert.Equal("{\"private_key\":\"[secret]/.ssh/id\"}", MaskedAndClean(spaced, "{\"private_key\":\"C:/Users/Ada Quist/.ssh/id\"}"));
+
+        // Where the home or the account's name is not taken as a secret, what follows its mark is not read as the value
+        // of the name before it.
+        Assert.Equal("private key: ~/.ssh/id_ed25519", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist/.ssh/id_ed25519"));
+        Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: ~/creds2.json", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
+        Assert.Equal("jason plugin login --token ~/tok3n.txt", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
+        Assert.Equal("token: <user> v0.53.0", MaskedAndClean(linux, "token: rilo v0.53.0"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
