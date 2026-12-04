@@ -170,9 +170,9 @@ leaving out or generalising what the answer names, and preview again. There is n
 answers with a mark.
 
 The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.**
-Where a person's or a company's name, a phone number, an address or a key you wrote is still there as you wrote it,
-the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds
-it, and preview again. Then show the person, from the preview where none is left:
+Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote
+it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that
+holds it, and preview again. Then show the person, from the preview where none is left:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");

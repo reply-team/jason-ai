@@ -82,7 +82,7 @@ public partial class InteractiveSkillTests
         // shows the item, and what is still there goes in other words, before the person reads anything.
         Assert.Contains("A name spelled otherwise than the contact list spells it is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's or a company's name, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again. Then show the person, from the preview where none is left:",
+            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again. Then show the person, from the preview where none is left:",
             skill,
             StringComparison.Ordinal);
 
