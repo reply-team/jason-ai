@@ -189,7 +189,7 @@ writes the person of this login as the one who sent it:
 jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown'
 ```
 
-The reason is these words on every send, as they stand: they are not an example to vary.
+The reason is these words on every send, as they stand.
 
 - **A no** sends nothing, and you do nothing more with the item.
 - **A change** to an item not yet sent ("leave out the second paragraph", "call it a question") is a new preview:

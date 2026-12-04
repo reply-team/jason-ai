@@ -206,7 +206,7 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
         Assert.Contains("jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown' ```", skill, StringComparison.Ordinal);
-        Assert.Contains("The reason is these words on every send, as they stand: they are not an example to vary.", skill, StringComparison.Ordinal);
+        Assert.Contains("The reason is these words on every send, as they stand. ", skill, StringComparison.Ordinal);
 
         // A chat turn that only reads and proposes is Plan only, where Claude Code refuses the preview as well, or a Codex
         // turn outside Full access, which refuses the send and the level and whose read-only sandbox may keep the preview
