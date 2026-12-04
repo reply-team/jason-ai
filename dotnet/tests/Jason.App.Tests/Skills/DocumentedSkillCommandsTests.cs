@@ -170,6 +170,33 @@ public class DocumentedSkillCommandsTests
     }
 
     /// <summary>
+    /// A page prints a file's path from the root, as Linux and a Mac write it. Windows reads such a path from the current
+    /// drive, not as absolute, so the program, typed here with no folder to read a relative path from, refused the feedback
+    /// skill's <c>--attach</c> line on Windows, though it understands the line everywhere else. The guard types such a path
+    /// inside its own directory, absolute on every platform and by the same code on each. A relative path is typed as
+    /// printed and refused: a file goes with an item by its absolute path, and a page that printed it otherwise would teach
+    /// it wrong.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D1, "a skill prints a command the CLI does not understand")]
+    public async Task A_path_a_page_prints_from_the_root_is_absolute_on_every_platform_and_a_relative_one_is_refused()
+    {
+        const string Item = "{\"kind\":\"problem\",\"title\":\"the campaign page shows no replies\",\"text\":\"...\"}";
+        const string Printed = "jason feedback preview --file - --attach /home/ada/Pictures/campaign-page.png";
+
+        using (var tree = new TempTree())
+        {
+            Assert.Equal(Path.Combine(tree.Root, "campaign-page.png"), Named([.. ShellWords.Split(Printed)], tree.Root)[^1]);
+        }
+
+        await AssertUnderstoodAsync(Printed, "this test", variables: null, Item);
+
+        var refused = await Assert.ThrowsAsync<Xunit.Sdk.TrueException>(() => AssertUnderstoodAsync(
+            "jason feedback preview --file - --attach campaign-page.png", "this test", variables: null, Item));
+        Assert.Contains("A file's path is relative", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The command line a published installation runs in the background, which is the shape that proves this
     /// guard goes through the router: it is answered by the runtime service and never by the CLI.
     /// </summary>
@@ -325,6 +352,13 @@ public class DocumentedSkillCommandsTests
     /// and a relative name would otherwise be written wherever the suite runs — the repository, or the test
     /// host's own directory. It is not made to exist, because the verb refuses a file that is already there.
     /// </para>
+    /// <para>
+    /// A file a command sends, <c>--attach</c>'s, is moved there too where the page prints it from the root, as Linux and a
+    /// Mac write a path: Windows reads such a path from the current drive, and the CLI, with no folder to read it from here,
+    /// would refuse a line it takes everywhere else. It is moved on every platform alike, so Linux runs what Windows does.
+    /// A relative one stays as printed, and is refused: a file goes by its absolute path. Nothing reads it while the line is
+    /// typed, so it is not made to exist.
+    /// </para>
     /// </remarks>
     private static string[] Named(string[] arguments, string root)
     {
@@ -345,6 +379,12 @@ public class DocumentedSkillCommandsTests
             }
 
             if (arguments[index] == Output)
+            {
+                arguments[index + 1] = Path.Combine(root, Path.GetFileName(arguments[index + 1]));
+                continue;
+            }
+
+            if (arguments[index] == "--attach" && arguments[index + 1].StartsWith('/'))
             {
                 arguments[index + 1] = Path.Combine(root, Path.GetFileName(arguments[index + 1]));
                 continue;
