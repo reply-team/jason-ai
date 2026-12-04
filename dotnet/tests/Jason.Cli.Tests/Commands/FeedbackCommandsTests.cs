@@ -18,7 +18,7 @@ public class FeedbackCommandsTests
         """;
 
     private const string HandedOver = """
-        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","outcome":"handed_over","request":null,"account":null,"hand_over":{"reason":"no_account","title":"A dark theme","description":"A dark theme for the desktop.\n\nJason 0.53.0 | linux-x64","place":"discussions","link":"https://example.com/discussions","public":true,"asks_for_doctor_file":false,"notes":["This place is public: anyone can read what is posted there."]},"files":[{"name":"mockup.png","size":12,"outcome":"not_attached"}]}
+        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","outcome":"handed_over","request":null,"account":null,"hand_over":{"reason":"no_account","title":"A dark theme","description":"A dark theme for the desktop.\n\nJason 0.53.0 | linux-x64","place":"discussions","link":"https://example.com/discussions","public":true,"asks_for_doctor_file":false,"notes":["This place is public: anyone can read what is posted there.","The item's files were never masked: read each one before you add it there, and never add a file jason doctor --include-journal wrote."]},"files":[{"name":"mockup.png","size":12,"outcome":"not_attached"}]}
         """;
 
     private const string Sent = """
@@ -89,7 +89,8 @@ public class FeedbackCommandsTests
 
     /// <summary>
     /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read
-    /// under another name than the runtime publishes, a file unnamed or unsaid that it goes unmasked — or one that does
+    /// under another name than the runtime publishes, the masking's limit with names unsaid, so a person trusts it with a
+    /// nickname, a file unnamed or unsaid that it goes unmasked — or one that does
     /// not say how to send it, which other accounts it could go under, or how to name one, as an example of one, or
     /// that lists the chosen one among them; a hand-over that does not say where to post, that the place is public, or
     /// which files to add there; and a send that does not say which files went and which did not, or that the item is
@@ -109,7 +110,9 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
-            "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret", "Account:     reply 1.4.0 {\"profile\":\"work\"}",
+            "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret",
+            "             A nickname or a misspelling of a name is not recognised.",
+            "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",
             "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
             "To send it under another, preview it again naming that account, for example: --plugin reply --binding '{\"profile\":\"personal\"}'",
@@ -123,7 +126,7 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       A dark theme", "  A dark theme for the desktop.", "Not sent: no connected account sends feedback.",
-            "Post it yourself at https://example.com/discussions", FeedbackHandOver.PublicNote,
+            "Post it yourself at https://example.com/discussions", FeedbackHandOver.PublicNote, FeedbackHandOver.FilesNote,
             "Add its files there yourself:", "  mockup.png (12 bytes)",
         })
         {

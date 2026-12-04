@@ -313,7 +313,7 @@ public sealed class FeedbackSender(IServiceScopeFactory scopes, IHostApplication
             null,
             item.HandOver is { } handOver && handOver.Reason == reason
                 ? handOver
-                : FeedbackService.HandOver(reason, item.Kind, item.Title, item.Description),
+                : FeedbackService.HandOver(reason, item.Kind, item.Title, item.Description, item.Files.Count > 0),
             [.. item.Files.Select(file => new FeedbackFileSentDto(file.Name, file.Size, FeedbackFileOutcome.NotAttached))]);
 
     private static DomainException Unknown(string message) =>
