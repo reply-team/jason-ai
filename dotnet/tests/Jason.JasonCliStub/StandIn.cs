@@ -27,6 +27,9 @@ public static class StandIn
     /// <summary>The version <c>jason --version</c> prints.</summary>
     public const string Version = "0.53.0";
 
+    /// <summary>The platform a preview's facts name, as the runtime would word this machine's.</summary>
+    public const string Platform = "Ubuntu 24.04 x64";
+
     /// <summary>The preference the stand-in keeps itself.</summary>
     public const string LevelKey = "feedback.level";
 
