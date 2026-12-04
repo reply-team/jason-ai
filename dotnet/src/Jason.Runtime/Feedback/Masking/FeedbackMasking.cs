@@ -64,9 +64,11 @@ public enum MaskKind
 /// beside a contact at Campaign Monitor. A name of several words is found in any case, a company's whole name among them;
 /// a company of one word is a name alone. The words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
-/// A name is also found, in the cases it is found in, as JSON writes it, <c>Inés</c> for Inés; without its accents
-/// where any of its words has three letters or more, <c>Jose Garcia</c> for José García; with any of an apostrophe's
-/// spellings, <c>O’Brien</c> for O'Brien; and decomposed, as a file listing writes it, since a text is compared composed.
+/// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
+/// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
+/// José García, <c>cafe rouge</c> for Café Rouge; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
+/// decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is found
+/// as JSON writes it and decomposed, but not without its accents.
 /// A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name first or
 /// last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled, glued
 /// into a file's name — is not found: no list holds every spelling.
@@ -182,7 +184,11 @@ public sealed partial class FeedbackMasking
                 }
 
                 var term = new Mark(MaskKind.Company, number, null);
-                AddTerm(company, term, AsSpelled(company));
+                foreach (var spelling in Spellings(company))
+                {
+                    AddTerm(spelling, term, AsSpelled(spelling));
+                }
+
                 foreach (var found in Word().EnumerateMatches(company))
                 {
                     if (found.Length < 3 || found.Length == company.Length)

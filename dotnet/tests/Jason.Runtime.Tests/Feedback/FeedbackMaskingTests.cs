@@ -356,6 +356,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("a sentence that begins with a word of the name loses it, the price of the rule", "Campaign list hangs since Monday", "Company-1 list hangs since Monday")]
     [InlineData("a company of one word is its whole name, in any case", "the stripe webhook failed", "the Company-1 webhook failed")]
     [InlineData("a word that only says what kind of company it is stays", "the group said inc. and the labs", "the group said inc. and the labs")]
+    [InlineData("the whole name without its accents or with another apostrophe, in any case", "cafe rouge, ZURICH INSURANCE and o’reilly media", "Company-1, Company-2 and Company-3")]
     public void A_company_is_found_whole_in_any_case_and_a_word_of_it_alone_only_as_spelled_and_capitalised(string row, string text, string masked)
     {
         var masking = Masking(
@@ -363,7 +364,10 @@ public sealed class FeedbackMaskingTests
             Person("Oriel", "Quist", "The Acme Group, Inc."),
             Person("Mara", "Vence", "Campaign Monitor"),
             Person("Ines", "Okafor", "Status Labs"),
-            Person("Tomas", "Brandt", "Stripe"));
+            Person("Tomas", "Brandt", "Stripe"),
+            Person("Ada", "Lindqvist", "Café Rouge"),
+            Person("Bo", "Lund", "Zürich Insurance"),
+            Person("Cleo", "Marsh", "O'Reilly Media"));
 
         var written = MaskedAndClean(masking, text);
         Assert.True(written == masked, $"{row}: '{text}' is masked as '{written}', not '{masked}'.");
