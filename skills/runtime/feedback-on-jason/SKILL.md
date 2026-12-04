@@ -80,7 +80,7 @@ their own business, their prospects or what a campaign brought back is not about
 
    | What `jason preference list` answers | The message that settles it ends with |
    |---|---|
-   | `feedback.level` at `suggest`, or no `feedback.level` in the list | one closing line, said as a fact they may take up or leave, never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first." While the quick start runs, none: each of its messages ends with its next step. |
+   | `feedback.level` at `suggest`, or its `value` null, never set | one closing line, said as a fact they may take up or leave, never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first." While the quick start runs, none: each of its messages ends with its next step. |
    | `feedback.level` at `off`, or an error | the last sentence of your answer to what they asked |
 3. **Once per matter.** A matter they ignored the offer on is closed: do not offer for it again, in this message or a
    later one, however the conversation goes on. A new matter may get its own line.

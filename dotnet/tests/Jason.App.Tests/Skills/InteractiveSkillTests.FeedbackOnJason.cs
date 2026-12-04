@@ -233,9 +233,10 @@ public partial class InteractiveSkillTests
         // fails, as it may in Codex's read-only sandbox while the runtime runs, is not "no value": a session that offers on
         // it offers to a person who set off. Told that the answer decided the message's last line, sessions that read off
         // ended on the level, or said it as soon as they read it, "Level is off, so no feedback offer"; so the off row is
-        // the answer's own last sentence, about what they asked.
+        // the answer's own last sentence, about what they asked. The list names every key, one never set with its value
+        // null: a row for a level missing from the list matched no answer the command gives.
         Assert.Contains("2. **Before you write the message that settles it, read the level**; what the command answers decides how that message ends:", skill, StringComparison.Ordinal);
-        Assert.Contains("| `feedback.level` at `suggest`, or no `feedback.level` in the list | one closing line,", skill, StringComparison.Ordinal);
+        Assert.Contains("| `feedback.level` at `suggest`, or its `value` null, never set | one closing line,", skill, StringComparison.Ordinal);
         Assert.Contains("| `feedback.level` at `off`, or an error | the last sentence of your answer to what they asked |", skill, StringComparison.Ordinal);
 
         // In the quick start, a session the installation's lead sent here over a confusing status line ended the quick
