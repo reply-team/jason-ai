@@ -99,13 +99,13 @@ public sealed class McpServerTests
     }
 
     [Fact]
-    public async Task Tools_list_names_four_read_only_tools_each_drawn_by_the_page()
+    public async Task Tools_list_names_five_read_only_tools_each_drawn_by_the_page()
     {
         using var runtime = new CardsRuntime();
 
         var tools = (await runtime.TranscriptAsync(Initialize, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"))[1]["result"]!["tools"]!.AsArray();
 
-        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
+        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start", "show_agents"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
         foreach (var tool in tools)
         {
             Assert.Equal("ui://jason/cards.html", tool!["_meta"]!["ui"]!["resourceUri"]!.GetValue<string>());
@@ -123,6 +123,13 @@ public sealed class McpServerTests
         Assert.Contains("the account it sends as", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.DoesNotContain("Reply", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(["campaign_id"], tools[1]!["inputSchema"]!["required"]!.AsArray().Select(each => each!.GetValue<string>()));
+
+        // The Agents card: an optional status of three closed words, and the sentence after it the other cards ask for.
+        var agents = tools[4]!;
+        Assert.Null(agents["inputSchema"]!["required"]);
+        Assert.Equal(["status"], agents["inputSchema"]!["properties"]!.AsObject().Select(pair => pair.Key));
+        Assert.Equal(["draft", "active", "paused"], agents["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(each => each!.GetValue<string>()));
+        Assert.Contains("Read-only. After it, say one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -161,11 +168,13 @@ public sealed class McpServerTests
         var answers = await runtime.TranscriptAsync(
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
             Call(2, "show_today"),
-            Call(3, "show_needs"));
+            Call(3, "show_needs"),
+            Call(4, "show_agents"));
 
         Assert.Empty(answers[0]["result"]!["tools"]!.AsArray());
         Assert.True(answers[1]["result"]!["isError"]!.GetValue<bool>());
         Assert.True(answers[2]["result"]!["isError"]!.GetValue<bool>());
+        Assert.True(answers[3]["result"]!["isError"]!.GetValue<bool>());
         Assert.Empty(runtime.Requests);
     }
 
@@ -220,10 +229,11 @@ public sealed class McpServerTests
             Call(5, "show_needs"),
             Call(6, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"),
             Call(7, "show_start", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"who\":\"Heads of sales\"}"),
+            Call(8, "show_agents", "{\"status\":\"active\"}"),
             "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":4}}");
 
         var lines = runtime.Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(8, lines.Length);
+        Assert.Equal(9, lines.Length);
         for (var index = 0; index < lines.Length; index++)
         {
             var answer = JsonNode.Parse(lines[index])!;
@@ -632,6 +642,8 @@ internal sealed class CardsRuntime : IDisposable
         ["reply.count"] = CopyPromptTests.Fixture("reply.count", "every-campaign"),
         ["campaign.get"] = CopyPromptTests.Fixture("campaign.get", "card-status"),
         ["campaign.summary"] = CopyPromptTests.Fixture("campaign.summary", "card-status"),
+        ["campaign.list"] = CopyPromptTests.Fixture("campaign.list", "screen"),
+        ["project.list"] = CopyPromptTests.Fixture("project.list", "all"),
         ["sender.list"] = CopyPromptTests.Fixture("sender.list", "card-accounts-reply"),
         ["journal.list"] = CopyPromptTests.Fixture("journal.list", "by-campaign"),
     };
@@ -1090,7 +1102,7 @@ public sealed class NeedsCardTests
         Assert.Equal(mark, card["decide"]!["items"]![0]!["mark"]!.GetValue<string>());
     }
 
-    /// <summary>Ruling 13: each of the four tools says, in the protocol's own annotation, that it changes nothing.</summary>
+    /// <summary>Ruling 13: each of the five tools says, in the protocol's own annotation, that it changes nothing.</summary>
     [Fact]
     public async Task Every_card_tool_says_it_only_reads()
     {
@@ -1098,7 +1110,7 @@ public sealed class NeedsCardTests
 
         var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
 
-        Assert.Equal(4, tools.Count);
+        Assert.Equal(5, tools.Count);
         Assert.All(tools, tool => Assert.True(tool!["annotations"]!["readOnlyHint"]!.GetValue<bool>()));
     }
 }
