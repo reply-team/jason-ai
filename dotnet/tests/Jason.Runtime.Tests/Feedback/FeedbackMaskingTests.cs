@@ -340,9 +340,9 @@ public sealed class FeedbackMaskingTests
 
         // A name whose every word is under three letters is found only as the list spells it, whole or a part: Tô folded is
         // every "to", and Tô Ân folded every "to an". A name with a longer word is folded whole, short words and all.
-        var shortPart = Masking(Person("Lâm", "Tô"));
+        var shortPart = Masking(Person("Kiêm", "Tô"));
         Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
-        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
+        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Kiem To replied"));
         Assert.Equal("Contact-1 replied", MaskedAndClean(Masking(Person("Văn An", "Nguyễn")), "Van An Nguyen replied"));
         var shortParts = Masking(Person("Tô", "Ân"), Person("Hà", "Mỹ"));
         Assert.Equal("go to an office and ha my god", Mask(shortParts, "go to an office and ha my god"));
@@ -586,7 +586,7 @@ public sealed class FeedbackMaskingTests
 
         // A word of a company's name alone, and a name of two letters, are found as JSON spells them only where they are
         // spelled and capitalised as the contact list writes them, in either case of an escape's digits.
-        var spelledOnly = Masking(new MaskedContact("Tô", "Lâm", "Café Rouge", []));
+        var spelledOnly = Masking(new MaskedContact("Tô", "Kiêm", "Café Rouge", []));
         foreach (var (text, masked) in new[]
         {
             ("{\"v\": \"Caf\\u00e9\", \"w\": \"Caf\\u00E9\"}", "{\"v\": \"Company-1\", \"w\": \"Company-1\"}"),
