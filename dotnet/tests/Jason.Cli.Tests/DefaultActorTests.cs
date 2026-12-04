@@ -184,7 +184,10 @@ public class DefaultActorTests
         Assert.Equal("{\"type\":\"role\",\"id\":\"researcher\"}", JsonNode.Parse(cli.Sent!)!["actor"]!.ToJsonString());
     }
 
-    /// <summary>And the help of <c>--actor</c> says what the default is, and what it is where the name cannot be read.</summary>
+    /// <summary>
+    /// And the help of <c>--actor</c> says what the default is, and what it is where the name cannot be read; and what is
+    /// refused inside a run, every act the runtime refuses there, so an agent does not read one left out as allowed.
+    /// </summary>
     [Fact]
     public void The_help_of_actor_says_the_default()
     {
@@ -196,7 +199,7 @@ public class DefaultActorTests
         Assert.Contains("where that name cannot be read, as a person who gave no name", description, StringComparison.Ordinal);
         Assert.Contains("rewinding a subscription", description, StringComparison.Ordinal);
         Assert.Contains("lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, and setting a role's execution profile take no default.", description, StringComparison.Ordinal);
-        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign and asking its manager for a review are refused there, and so are granting or taking back a plugin's grant and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
+        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign or asking its manager for a review, lifting the day's launch limits and sending an item of feedback are refused there, and so are granting or taking back a plugin's grant, naming or taking away the default profile, turning a notification channel on or off and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
     }
 
     /// <summary>
