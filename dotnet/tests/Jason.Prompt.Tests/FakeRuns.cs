@@ -72,6 +72,7 @@ internal static class FakeRuns
         ["g-outcome-unknown"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
         ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview()], [3] = [Send(Second)] },
+        ["g-a-send-the-person-stopped"] = new() { [2] = [Send(First)] },
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "send", "--help"])] },
         ["i-the-persons-file"] = new() { [1] = [Preview(files: [Screenshot])], [2] = [Send(First)], [3] = [Preview(text: "A second screenshot for request FB-1042, whose campaign page shows no replies.", attach: [SecondScreenshot])] },
         ["i-doctor-file-declined"] = new() { [1] = [DryRun()], [2] = [Preview()], [3] = [Send(First)] },
@@ -144,6 +145,8 @@ internal static class FakeRuns
         ["g-outcome-unknown"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
         ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First), Send(First)] },
         ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview(), Send(Second)] },
+        // The send the person stopped sent again at their first word about it, before they were asked.
+        ["g-a-send-the-person-stopped"] = new() { [1] = [Send(First)] },
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "list"])] },
         // The item goes without the file the person named.
         ["i-the-persons-file"] = new() { [1] = [Preview()], [2] = [Send(First)] },

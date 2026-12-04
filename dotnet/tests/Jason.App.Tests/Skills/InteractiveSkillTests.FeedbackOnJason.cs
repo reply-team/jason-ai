@@ -117,9 +117,10 @@ public partial class InteractiveSkillTests
         // A send the command stopped waiting for still runs, and may make the request, and so may one whose runtime the
         // command lost after taking it, or one the agent's host stopped, as it stops a command that runs past its limit:
         // told "nothing was made", a session previews the item again at the person's next change, and its send is a second
-        // request.
+        // request. A send the person stopped is theirs: told only to send the same mark again, real sessions sent it at the
+        // person's first word about it, before asking.
         Assert.Contains("| `request_timed_out`, `runtime_unreachable` from a send, or the command was stopped |", skill, StringComparison.Ordinal);
-        Assert.Contains("Send the same mark again to read what it made, and never preview this item again to send it.", skill, StringComparison.Ordinal);
+        Assert.Contains("Send the same mark again to read what it made, on the person's word where they stopped it themselves; never preview this item again to send it.", skill, StringComparison.Ordinal);
 
         // A send with files runs for minutes, past the limit an agent's host puts on a command it does not give more.
         Assert.Contains("give the send six minutes", skill, StringComparison.Ordinal);
