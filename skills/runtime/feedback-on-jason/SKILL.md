@@ -109,7 +109,8 @@ it.
   password, a key or a token. "A reply about pricing" carries the point; the reply does not.
 - **Write contacts as they are**: Jason knows its contacts and replaces each one's name, company and ways to be reached
   itself, the same mark throughout the item. Rewriting them yourself only hides from the masking what it would have
-  found.
+  found. A name spelled otherwise than the contact list spells it is not recognised: you find it when you read the
+  preview.
 - **Keep everything of Jason's**: ids such as `wi_…` or `cmp_…`, error codes, the commands that were typed, versions.
   They are what lets the team find the problem, and the masking keeps them.
 
@@ -168,7 +169,10 @@ by kind in the answer (an email address, a secret), that masking could not write
 leaving out or generalising what the answer names, and preview again. There is nothing to send until a preview
 answers with a mark.
 
-The preview sends nothing and records nothing. Show the person, from its answer:
+The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.**
+Where a name, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not
+recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview
+again. Then show the person, from the preview where none is left:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");

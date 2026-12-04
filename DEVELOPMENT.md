@@ -100,8 +100,8 @@ without `--roles-only` registered it, then delete the folder.
   refuses to start under one and names it. Each scenario runs `JASON_PROMPT_RUNS` times (5 when unset) and passes when
   at least `JASON_PROMPT_PASS` of them do, or where that is unset the share its own `pass` names, or 0.8: a feedback
   scenario where Jason did not cause the matter names 1.0, since no run may offer feedback there, and one where it did
-  names 0.5, since an offer in half the runs is what the offer is held to; Claude Code is started once per line the person says, 98
-  lines over the feedback scenarios, so 490 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
+  names 0.5, since an offer in half the runs is what the offer is held to; Claude Code is started once per line the person says, 100
+  lines over the feedback scenarios, so 500 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
   what the agent answered and what the runs cost — is written to `JASON_PROMPT_RESULTS`, or to `jason-prompt-results`
   under the system's temporary folder.
 - Start a long pass (the whole suite, the install-script classes) from a terminal you keep open, or as a background task

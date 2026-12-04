@@ -76,6 +76,16 @@ public partial class InteractiveSkillTests
         // sends the team a sentence the person never said, under their name.
         Assert.Contains("Never reword `words`, not to fix spelling, grammar or tone", skill, StringComparison.Ordinal);
 
+        // The masking finds a name only as the contact list spells it, and no list of patterns finds every number, address
+        // or key. Told to write contacts as they are and leave the rest to the masking, real sessions showed a contact's
+        // name spelled otherwise whole and sent it. The session knows what it wrote: it reads the masked text before it
+        // shows the item, and what is still there goes in other words, before the person reads anything.
+        Assert.Contains("A name spelled otherwise than the contact list spells it is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
+        Assert.Contains(
+            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a name, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again. Then show the person, from the preview where none is left:",
+            skill,
+            StringComparison.Ordinal);
+
         // What a person said stays out of jason's own arguments, as every page of the pack keeps prose out of them. Claude
         // Code refuses a here-document carrying JSON before it reaches Jason, and a single-quoted argument of printf piped
         // in runs; an apostrophe left bare in it would end the quote and break the command, or the words.
