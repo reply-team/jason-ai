@@ -415,7 +415,7 @@
     "body": {
       "error": {
         "code": "feedback_preview_unknown",
-        "message": "No preview of this runtime has this mark, or its day is over: only a text feedback.preview showed is sent, so preview the item and send the mark it answers.",
+        "message": "No preview of this runtime has this mark, or its day is over: only a text feedback.preview showed is sent. Preview the item again and send the mark it answers, unless a send of this mark may have made a request: that item is not sent again, by this mark or by a new preview.",
         "retryable": false
       }
     }
