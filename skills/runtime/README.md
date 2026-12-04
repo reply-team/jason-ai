@@ -8,14 +8,13 @@ this pack ships with Jason **0.53.0**.
 Every command any of these skills prints is handed to this build's own argument router by a test on every run,
 so a skill cannot drift from the program it ships beside.
 
-**What they do not teach yet.** Of the ten, `jason skills install` and `jason skills update` are mentioned only
-by `operating-the-installation`, `jason status` only by it, `troubleshooting-jason`, `customising-jason` and
+**What they do not teach yet.** Of the ten, `jason skills install` and `jason skills update` are mentioned only by
+`operating-the-installation`, `jason status` only by it, `troubleshooting-jason`, `customising-jason` and
 `managed-campaign-work`; `jason logs` is taught by `troubleshooting-jason` only, and `jason doctor` by it and
-`feedback-on-jason`. `verified` in this repository means a named agent host read *that exact text* — its description
-and its body — while driving this runtime and the digest of what it read is recorded, so a verified text cannot gain
-the new verbs without
-being re-read by a host — which is why the ones verified before 0.2.0 still teach what this build did before those
-verbs existed, correctly and incompletely.
+`feedback-on-jason`. `verified` in this repository means a named agent host read *that exact text* — its description and
+its body — while driving this runtime and the digest of what it read is recorded, so a verified text cannot gain the new
+verbs without being re-read by a host — which is why the ones verified before 0.2.0 still teach what this build did
+before those verbs existed, correctly and incompletely.
 
 ## The skills a person's own session reads
 
