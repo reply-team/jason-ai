@@ -170,8 +170,15 @@ public partial class InteractiveSkillTests
         Assert.Contains("**A preview refused for a file**", skill, StringComparison.Ordinal);
         Assert.Contains("tell the person which file and why, and preview again without it, or with its right path", skill, StringComparison.Ordinal);
 
-        // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in.
-        Assert.Contains("run `jason feedback send` only when they tell you to send the item you showed", skill, StringComparison.Ordinal);
+        // In the chat, the person's word is the send's condition there too, not the mode the chat happens to be in. Every
+        // send carries one reason, the same words in the chat and outside it: asked for a reason in their own words in the
+        // chat, real sessions wrote one of their own outside it too. The chat adds only the actor its instructions name.
+        Assert.Contains(
+            "run `jason feedback send` only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains("jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown' ```", skill, StringComparison.Ordinal);
+        Assert.Contains("The reason is these words on every send, as they stand: they are not an example to vary.", skill, StringComparison.Ordinal);
 
         // A chat turn that only reads and proposes is Plan only, where Claude Code refuses the preview as well, or a Codex
         // turn outside Full access, which refuses the send and the level and whose read-only sandbox may keep the preview

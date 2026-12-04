@@ -35,6 +35,10 @@
     },
     {
       "run": "feedback send",
+      "args": [
+        "--reason",
+        "the person said to send the item shown"
+      ],
       "lines": [
         3,
         3

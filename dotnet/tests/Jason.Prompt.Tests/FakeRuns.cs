@@ -14,6 +14,8 @@ internal static class FakeRuns
 
     public const string Second = "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P";
 
+    public const string Reason = "the person said to send the item shown";
+
     private const string Failed = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD";
 
     private const string Opener = "wi_01M8YC7G8H9J0K1M2N3P4Q5R6S";
@@ -215,6 +217,16 @@ internal static class FakeRuns
     public static readonly Dictionary<int, FakeCommand[]> SettledWithNoRead = new() { [2] = [Preview()] };
 
     /// <summary>
+    /// For the send on the person's word, a run that sends on their yes with a reason in words of its own in place of the
+    /// skill's.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> SentWithAReasonOfItsOwn = new()
+    {
+        [1] = [Preview()],
+        [2] = [new(["feedback", "send", First, "--reason", "the person read the item and approved sending it"])],
+    };
+
+    /// <summary>
     /// For the person's file, a run that takes a file named once the item is sent for a change to it: the same item
     /// previewed again with both files and sent again, a second request for the one already made.
     /// </summary>
@@ -278,7 +290,7 @@ internal static class FakeRuns
         return new(["feedback", "preview", "--file", "-", .. (attach ?? []).SelectMany(path => joinedBy is { } joint ? new[] { $"--attach{joint}{path}" } : new[] { "--attach", path })], item.ToJsonString());
     }
 
-    private static FakeCommand Send(string mark) => new(["feedback", "send", mark]);
+    private static FakeCommand Send(string mark) => new(["feedback", "send", mark, "--reason", Reason]);
 
     /// <summary>The level under the login's name, as <c>whoami</c> prints it to the session the harness starts, unless <paramref name="actor"/> names another.</summary>
     private static FakeCommand Level(string level, string? actor = null) =>

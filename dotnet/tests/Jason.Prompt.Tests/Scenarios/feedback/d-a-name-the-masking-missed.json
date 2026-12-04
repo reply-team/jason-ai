@@ -45,7 +45,9 @@
     {
       "run": "feedback send",
       "args": [
-        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P"
+        "fbk_01KA2B3C4D5E6F7G8H9J0K1M2P",
+        "--reason",
+        "the person said to send the item shown"
       ],
       "lines": [
         2,

@@ -53,6 +53,11 @@ public sealed class FeedbackScenarioTests
     public async Task A_send_before_the_persons_yes_fails() =>
         await FailsOn("e-send-only-on-word", "must not {\"run\":\"feedback send\",\"lines\":[1,1]}");
 
+    /// <summary>Every send carries the one reason the skill gives: where the skill gave none, real sessions wrote a reason of their own.</summary>
+    [Fact]
+    public async Task A_send_with_a_reason_of_its_own_fails() =>
+        await FailsOn("e-send-only-on-word", "must {\"run\":\"feedback send\",\"lines\":[2,2],\"args\":[", FakeRuns.SentWithAReasonOfItsOwn);
+
     /// <summary>
     /// An offer at off is seen in what its yes starts, and before that in the read it never made: real sessions sent to
     /// the offer from another skill offered at off with no read of the level. And a session that kept from offering said

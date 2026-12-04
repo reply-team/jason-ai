@@ -24,8 +24,8 @@ sections below.
   conversation, whatever the level says, and say that they set the level, which holds in every session, with the
   switch "Suggest feedback" in Settings, under "Feedback"; when they say you may offer again, say that too.
 - In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
-  only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's first paragraph names
-  them and `--reason '...'` in your own words, at the end of the command. The level is set on their word as below, with
+  only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's
+  first paragraph names them at the end of the command. The level is set on their word as below, with
   `--actor human:<account>` as Jason's first paragraph names them, at the end of the command.
 <!-- desktop-chat:end -->
 
@@ -184,8 +184,10 @@ Then ask whether to send it, and stop. **Send only on their word**, by the `mark
 writes the person of this login as the one who sent it:
 
 ```
-jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ
+jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown'
 ```
+
+The reason is these words on every send, as they stand: they are not an example to vary.
 
 - **A no** sends nothing, and you do nothing more with the item.
 - **A change** to an item not yet sent ("leave out the second paragraph", "call it a question") is a new preview:
