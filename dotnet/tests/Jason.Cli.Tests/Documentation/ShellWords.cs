@@ -46,6 +46,38 @@ internal static class ShellWords
 {
     public static IReadOnlyList<string> Split(string command) => Parse(command).Words;
 
+    /// <summary>
+    /// The words of a printed line with this run's own values in place of what the page printed for them: a path of this
+    /// machine, an id the runtime answered. The values go into the words after the split and never through it, so each
+    /// reaches the program as it is, a Windows path with its backslashes and a path with a space or an apostrophe; read as
+    /// a shell reads it, the first loses its backslashes and the others split.
+    /// </summary>
+    /// <remarks>
+    /// What the page printed may hold a space of its own (<c>&lt;temporary directory&gt;</c>), so it is marked in the line
+    /// first by a stand-in the splitter reads as it is, in a quote or out of one, and the stand-in is replaced in the words.
+    /// </remarks>
+    public static IReadOnlyList<string> Split(string command, params (string Printed, string Real)[] values)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        for (var index = 0; index < values.Length; index++)
+        {
+            command = command.Replace(values[index].Printed, StandIn(index), StringComparison.Ordinal);
+        }
+
+        return [.. Split(command).Select(word =>
+        {
+            for (var index = 0; index < values.Length; index++)
+            {
+                word = word.Replace(StandIn(index), values[index].Real, StringComparison.Ordinal);
+            }
+
+            return word;
+        })];
+    }
+
+    private static string StandIn(int index) => $"\u0001{index}\u0001";
+
     public static ShellCommand Parse(string command)
     {
         ArgumentNullException.ThrowIfNull(command);

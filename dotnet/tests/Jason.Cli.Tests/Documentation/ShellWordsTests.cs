@@ -60,6 +60,25 @@ public class ShellWordsTests
     public void A_backslash_outside_quotes_takes_the_next_character_as_it_is(string line, string[] words) =>
         Assert.Equal(words, ShellWords.Parse(line).Words);
 
+    /// <summary>
+    /// What a run puts into a printed line in place of what the page printed, a path of this machine say, is the run's own
+    /// and never a shell's to read: it reaches the program as it is, whatever it holds. Read as a shell reads it, a Windows
+    /// path loses its backslashes and a path with a space or an apostrophe splits, and the program is handed a file that is
+    /// not there; and what the page printed may hold a space of its own.
+    /// </summary>
+    [Theory]
+    [InlineData("contacts.json", "contacts.json", @"C:\Users\runner\AppData\Local\Temp\jason-skill\contacts.json", @"C:\Users\runner\AppData\Local\Temp\jason-skill\contacts.json")]
+    [InlineData("contacts.json", "contacts.json", "/tmp/ada's files/contacts.json", "/tmp/ada's files/contacts.json")]
+    [InlineData("<temporary directory>/contacts.json", "<temporary directory>", @"C:\Users\ada\Local Temp", @"C:\Users\ada\Local Temp/contacts.json")]
+    public void A_value_put_into_a_printed_line_reaches_the_program_as_it_is(string file, string printed, string real, string word)
+    {
+        var line = $"jason campaign add-contacts cmp_1 --file {file} --match-by email";
+
+        Assert.Equal(
+            ["campaign", "add-contacts", "cmp_X", "--file", word, "--match-by", "email"],
+            ShellWords.Split(line, ("cmp_1", "cmp_X"), (printed, real)));
+    }
+
     /// <summary>A word printed after the redirection would reach the program in a shell and never in this reading, so it is refused.</summary>
     [Theory]
     [InlineData("jason campaign create --file - <<'EOF' --human")]
