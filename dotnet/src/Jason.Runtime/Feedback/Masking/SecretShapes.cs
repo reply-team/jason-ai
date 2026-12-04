@@ -183,14 +183,14 @@ internal static partial class SecretShapes
     /// and JSON write it, reads its own: <c>auth: pwd: "Hunter2pass99"</c>. Only the first colon is looked for, so a long
     /// word of colons is read once.
     /// </summary>
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?![^\s""'\\,;)}\]:]*:(?![^\s""'\\,;)}\]]))(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?![^\s""'\\,;)}\]:]*:(?![^\s""'\\,;)}\]]))(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?:\\*[""']|\\+u002[27])?(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Colon();
 
     /// <summary>
     /// A secret's name as an option, then its value and the word after it; an option's name starts at its first dash, so a
     /// run of dashes is read once, and a value that begins with a dash is the next option, which reads its own.
     /// </summary>
-    [GeneratedRegex(@"(?<![A-Za-z0-9_.-])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?!-)(?<v>[^\s""'\\]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_.-])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?!-)(?<v>[^\s""'\\]+)(?=(?:,?[ \t]+(?:\\*[""']|\\+u002[27])?(?<next>[^\s""'\\]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Flag();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_])(?:bearer|basic|token|secret|password|api[_ -]?key)\s+(?<v>[A-Za-z0-9._~+/=-]{12,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

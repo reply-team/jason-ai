@@ -195,6 +195,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("jason plugin login --token mybox Hunter2pass99", "Hunter2pass99", "jason plugin login --token mybox [secret]")]
     [InlineData("credentials: robert Hunter2pass99", "Hunter2pass99", "credentials: robert [secret]")]
     [InlineData("auth: jane Winter2024! then restart", "Winter2024!", "auth: jane [secret] then restart")]
+    [InlineData("auth: jane \"Winter2024!\"", "Winter2024!", "auth: jane \"[secret]\"")]
     [InlineData("auth: pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth: pwd: \"[secret]\"")]
     [InlineData("auth:\n  pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  pwd: \"[secret]\"")]
     [InlineData("credentials:\n  auth: \"Zm9vOmJhcjEyMw==\"", "Zm9vOmJhcjEyMw==", "credentials:\n  auth: \"[secret]\"")]
