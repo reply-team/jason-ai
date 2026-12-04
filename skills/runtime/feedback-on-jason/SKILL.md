@@ -27,8 +27,8 @@ sections below.
   hands a request's content, which the chat runs at any length, each `--attach` before the item's redirection. The send
   is the person's word: run `jason feedback send` only when they tell you to send the item you showed, as the send
   below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command. The level is
-  set on their word as below, its value handed as rule 8 hands content too, with `--actor human:<account>` as Jason's
-  first paragraph names them, before its redirection.
+  set on their word as below, its value handed by `--value-file -` as rule 8 hands content, with
+  `--actor human:<account>` as Jason's first paragraph names them, before its redirection.
 <!-- desktop-chat:end -->
 
 ## Two ways in, and the level

@@ -245,10 +245,14 @@ public partial class InteractiveSkillTests
             "In any other mode the preview runs as it does anywhere, and the item reaches it as rule 8 of the chat's instructions hands a request's content, which the chat runs at any length, each `--attach` before the item's redirection.",
             chat,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "The level is set on their word as below, its value handed by `--value-file -` as rule 8 hands content, with `--actor human:<account>` as Jason's first paragraph names them, before its redirection.",
+            chat,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("<<'EOF'", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("here-document", skill, StringComparison.Ordinal);
         var rules = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "desktop", "chat-instructions.md")), " ");
-        Assert.Contains("8. A jason command takes a request's content on standard input. For short content write `--file - <<'EOF'` with the quotes,", rules, StringComparison.Ordinal);
+        Assert.Contains("8. A jason command takes a request's content on standard input.", rules, StringComparison.Ordinal);
         Assert.Contains("jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown' ```", skill, StringComparison.Ordinal);
         Assert.Contains("The reason is these words on every send, as they stand. ", skill, StringComparison.Ordinal);
 
