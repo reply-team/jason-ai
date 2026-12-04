@@ -2,7 +2,8 @@
 
 The plugin that brings Jason's cards into a Claude Code conversation. The cards themselves are pages that Jason's
 MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
-the act is the person's own: the decide strip (Approve, Reject, a question's options) and the connect strip.
+the act is the person's own: the decide strip (Approve, Reject, a question's options), the connect strip, and the
+agents strip (New agent, Refresh).
 
 Jason places and registers the plugin itself; nothing here is installed by hand.
 
@@ -15,6 +16,8 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
   provider's program and carries out a press, a plain core with no engine in it. `hooks/connect-launch.ts`: how the
   program is found and started, and how a link reaches the system's opener.
+- `hooks/agents.tsx`: the agents strip, its tool and its drawing. `hooks/agents-core.ts`: its two sentences and its
+  press rules, a plain core with no engine in it.
 - `types/index.d.ts`: the plugin's values in `$.state`.
 - `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
 
@@ -76,7 +79,7 @@ A press runs in the button's handler, as the person, with no model in between:
 - a press tells the model nothing.
 
 No deciding button has a hotkey, `autoFocus` or an `action`. When `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or
-`JASON_CONFINED` is in the environment the module registers no tool, denies a call that reaches either strip, and draws
+`JASON_CONFINED` is in the environment the module registers no tool, denies a call that reaches any strip, and draws
 nothing.
 
 ## The connect strip
@@ -163,27 +166,67 @@ Desktop's own sentence for its code; a failed sign-in shows the program's last l
 control characters dropped and anything shaped like a link said as "(a link)". A press's line is drawn only where the
 buttons are; it tells the model nothing.
 
+## The agents strip
+
+The model calls `mcp__jason__agents` (no input) right after the Agents card, as it calls the connect strip after the
+Start card. The tool reads nothing and runs nothing; it records that the call was made, so its row may draw, and answers
+the model one sentence saying where the person's buttons are, or that none are drawn.
+
+Under the call's row: one line ("A press sends its words as your message: New agent starts setting one up, Refresh
+draws this list again.") and two buttons, New agent and Refresh. The Agents card's page carries neither: a page cannot
+start a turn without the person's composer, and a plugin can.
+
+A press sends one fixed sentence as the person's own message, with `$.prompt.submit({ text, asUser: true, consent })`:
+read bare, as if the person had typed it, and, since the press is theirs and made in the button's own handler, a turn
+that counts as theirs. It does nothing else: no program is started, no file is read or written, and nothing is
+written in Jason. So a card is still not an act: the turn the press starts is the agent's, under the skills' rules.
+
+- New agent sends "I want a new agent: a new campaign set up with me. Tell me where to begin.": the words the
+  descriptions of `quick-start` ("where to begin", where there is no campaign yet) and `managed-campaign-work` ("a
+  campaign set up", otherwise) are chosen by, so the turn takes the set-up that ends at the Start card. A skill test
+  holds the sentence to those descriptions.
+- Refresh sends "Show the Agents card again.", which the Agents card's own server words answer.
+
+Neither sentence carries an id or a name: the same words for every person, whatever the card or the model passed.
+The rules of the other strips hold:
+
+- drawn on the `desktop` surface alone; every other surface says to ask the agent in words for a new agent or for the
+  Agents card again. There is no "this computer only" rule: a press opens nothing, it only sends words into the
+  session the row stands in;
+- keyed `agents:new` and `agents:refresh`, with no hotkey, `autoFocus`, `action` or `role`;
+- one press at a time, whichever row it came from, and for a second after any press, by the engine's clock, no button
+  of the strip acts: a double click sends one sentence. A press by a clock read as earlier than the strip's moment sends
+  nothing, and its moment becomes the strip's, so a press a second later acts. A press under way is read as free past a
+  minute, so a send that never returned cannot hold the strip;
+- a press reads again where it came from and inert, and sends nothing where either no longer holds;
+- a plugin's prompt waits for the session to be idle and then starts a turn of its own, so a press while the session is
+  busy (a turn or a background agent runs) or waiting on the person sends nothing and says "The agent is still
+  working: press again once its turn has ended."; where the session has said nothing of its state, the prompt still
+  only waits for idle, and is sent;
+- a send the engine dropped (a Stop stands, a host's limit) says "It was not sent: ask the agent in words.".
+
 ## Auto mode
 
 In Claude Code's permission mode Auto, a call that no rule, hook or check settled is put to auto mode's classifier,
 and its verdict on the model's call of a strip's tool is not stable: a refused call leaves no strip under the card. So
-the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its two tools
+the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its three tools
 that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
 Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
 installation's own program); the connect strip's run never reads its input and only runs `jason route list`, through
 the same program, and the Reply CLI's own read verbs (`--version`, `profile list`, `auth status`, `account list`,
-`account pending`), and what those do to their own sign-in is the CLI's. Each run fixes what its row draws, and every
-decision, sign-in and connected mailbox or LinkedIn account is the person's own press. Three conditions hold it:
+`account pending`), and what those do to their own sign-in is the CLI's; the agents strip's run never reads its input
+and runs nothing. Each run fixes what its row draws, and every decision, sign-in, connected mailbox or LinkedIn account
+and sentence sent is the person's own press. Three conditions hold it:
 
-- only its own two tools, each heard by its full name, `mcp__jason__decide` and `mcp__jason__connect`; the question
-  about any other tool is never the module's;
+- only its own three tools, each heard by its full name, `mcp__jason__decide`, `mcp__jason__connect` and
+  `mcp__jason__agents`; the question about any other tool is never the module's;
 - never over an organization's limit: where the question carries a ceiling, or says the organization's rules could not
   be read, the module answers what lies beneath;
 - never where the module registers no tool: in one of Jason's own runs, a confined call or a Desktop chat turn, the
   module answers what lies beneath, and the run itself still refuses the call.
 
 The module answers in a classifier's place and never in a person's: it hooks no `tool.check`, so in a mode that asks
-the person about a tool, Claude Code asks about these two as about any other, and a person's own rule or refusal is
+the person about a tool, Claude Code asks about these three as about any other, and a person's own rule or refusal is
 settled before the event is raised. The hook has no `.catch`: a hook that fails is skipped, and the classifier decides.
 
 ## The mark
@@ -270,7 +313,8 @@ is caught even where the hash would not show it.
 
 ## installation.json
 
-Each strip runs the Jason of the installation that placed the plugin, never one found on the `PATH`. That
+The decide and connect strips run the Jason of the installation that placed the plugin, never one found on the
+`PATH`; the agents strip runs nothing. That
 installation writes, beside `.claude-plugin/`, one file:
 
 ```json
@@ -294,7 +338,7 @@ Named here, not mended:
 
 - Another plugin installed in the same Claude Code can hook this one's presses, its state and the programs it runs;
   the connect strip's link travels in the opener's argv through the engine's process runner, where such a hook can
-  read it.
+  read it, and the agents strip's sentence passes every `prompt.submit` hook, which can rewrite or drop it.
 - Whoever sets the session's environment chooses the programs the connect strip starts: `PATH` (and `PATHEXT`) finds
   `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
   plain drive path, names the folder whose `rundll32.exe` and `url.dll` open a link. Every child gets the session's
