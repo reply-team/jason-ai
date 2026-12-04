@@ -129,7 +129,12 @@ public sealed class AgentsCardTests
 
         await CallAsync(runtime);
 
-        Assert.Equal(["campaign.activity", "campaign.list", "campaign.summary", "project.list"], runtime.Requests.Select(request => request.Operation).Order(StringComparer.Ordinal));
+        // The card's own four; every other read is a carried report's (A10.2), held by its own test.
+        string[] reports = ["approval.list", "campaign.activity_by_period", "campaign.get", "decision.list", "reply.count"];
+        Assert.Equal(
+            ["campaign.activity", "campaign.list", "campaign.summary", "project.list"],
+            runtime.Requests.Select(request => request.Operation).Where(operation => !reports.Contains(operation)).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(["campaign.activity", "campaign.list", "campaign.summary", "project.list"], operation => Assert.Single(runtime.Bodies(operation)));
 
         var list = Assert.Single(runtime.Bodies("campaign.list"));
         Assert.Equal(1000, list["limit"]!.GetValue<int>());
@@ -263,6 +268,9 @@ public sealed class AgentsCardTests
 
     private const int AgentsCardRows = 50;
 
+    /// <summary>The summary's next step, as the Start card's names its strip (A11.2).</summary>
+    private const string Strip = " Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
+
     /// <summary>Ruling 16: the list is read up to 1000 agents; beyond it the counts are over those and the card says "1000+".</summary>
     [Fact]
     public async Task A_list_with_a_further_page_is_counted_over_the_first_page_and_said_as_more()
@@ -320,7 +328,7 @@ public sealed class AgentsCardTests
         // The project by its slug where its name was not read.
         Assert.Equal("acme-corp", row["project"]!["name"]!.GetValue<string>());
         Assert.Equal(3, card["agents"]!.GetValue<int>());
-        Assert.Equal("3 agents: 1 active, 1 paused, 1 draft.", card["summary"]!.GetValue<string>());
+        Assert.Equal("3 agents: 1 active, 1 paused, 1 draft." + Strip, card["summary"]!.GetValue<string>());
     }
 
     [Fact]
@@ -378,16 +386,143 @@ public sealed class AgentsCardTests
         var (_, card) = await CallAsync(runtime);
 
         Assert.Equal(
-            "4 agents: 2 active, 1 paused, 1 draft; 4 people waiting on you. In the last 30 days 12 contacted and 3 replied.",
+            "4 agents: 2 active, 1 paused, 1 draft; 4 people waiting on you. In the last 30 days 12 contacted and 3 replied." + Strip,
             card["summary"]!.GetValue<string>());
         Assert.Equal(Name, card["rows"]![0]!["name"]!.GetValue<string>());
 
         using var one = Holding([new(1, "active", Waiting: 1, Name: Name)]);
         Assert.Equal(
-            "1 agent: 1 active; 1 person waiting on you. In the last 30 days 0 contacted and 0 replied.",
+            "1 agent: 1 active; 1 person waiting on you. In the last 30 days 0 contacted and 0 replied." + Strip,
             (await CallAsync(one)).Card["summary"]!.GetValue<string>());
 
         using var none = Holding([]);
-        Assert.Equal("No agents yet.", (await CallAsync(none)).Card["summary"]!.GetValue<string>());
+        Assert.Equal("No agents yet." + Strip, (await CallAsync(none)).Card["summary"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A10.1 and A10.6: the Agent report of each row carried rides in the result's <c>_meta</c>, which the model is not
+    /// handed, keyed by the row's id; never in <c>structuredContent</c>, and never for an agent that is not a row.
+    /// </summary>
+    [Fact]
+    public async Task The_rows_reports_ride_in_meta_and_never_in_the_structured_content()
+    {
+        var agents = Enumerable.Range(1, 70).Select(n => new Agent(n, "active", Waiting: n % 5)).ToList();
+        using var runtime = Holding(agents);
+
+        var (result, card) = await CallAsync(runtime);
+
+        var reports = result["_meta"]!["jason/reports"]!.AsObject();
+        Assert.Equal(RowIds(card).Order(StringComparer.Ordinal), reports.Select(pair => pair.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(AgentsCardRows, reports.Count);
+        Assert.All(reports, pair => Assert.Equal("agent", pair.Value!["card"]!.GetValue<string>()));
+        Assert.DoesNotContain("jason/reports", card.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("last_30_days", card.ToJsonString(), StringComparison.Ordinal);
+
+        // Per row: its campaign and its two series; shared by every row: one reply.count and the two waiting lists.
+        Assert.Equal(AgentsCardRows, runtime.Bodies("campaign.get").Count);
+        Assert.Equal(AgentsCardRows * 2, runtime.Bodies("campaign.activity_by_period").Count);
+        Assert.Single(runtime.Bodies("reply.count"));
+        Assert.Null(Assert.Single(runtime.Bodies("approval.list"))["campaign_id"]);
+        Assert.Single(runtime.Bodies("decision.list"));
+
+        // Each series is the Agent report's own: one agent, by day, in the card's zone and window.
+        Assert.All(runtime.Bodies("campaign.activity_by_period"), body =>
+        {
+            Assert.Single(body["campaign_ids"]!.AsArray());
+            Assert.Equal("2026-09-17T00:00:00.000Z", body["since"]!.GetValue<string>());
+            Assert.Equal("UTC", body["zone"]!.GetValue<string>());
+        });
+    }
+
+    /// <summary>A10.2: a carried report holds what the Agent report holds, from the shared reads cut to its agent.</summary>
+    [Fact]
+    public async Task A_carried_report_is_the_agent_report_of_that_row()
+    {
+        using var runtime = Holding(Three);
+        var campaign = JsonNode.Parse(Jason.Cli.Tests.Human.CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+        campaign["id"] = Id(1);
+        runtime.Answer("campaign.get", campaign.ToJsonString());
+        runtime.Answer("approval.list", new JsonObject
+        {
+            ["items"] = new JsonArray(
+                new JsonObject { ["id"] = "apr_01ARZ3NDEKTSV4RRFFQ69G5F01", ["campaign_id"] = Id(1), ["operation"] = "message.send" },
+                new JsonObject { ["id"] = "apr_01ARZ3NDEKTSV4RRFFQ69G5F02", ["campaign_id"] = Id(2), ["operation"] = "message.send" }),
+            ["next_cursor"] = null,
+        }.ToJsonString());
+        runtime.Answer("decision.list", "{\"items\":[],\"next_cursor\":null}");
+        runtime.Answer("reply.count", new JsonObject
+        {
+            ["campaigns"] = new JsonArray(new JsonObject
+            {
+                ["campaign_id"] = Id(1),
+                ["replies"] = 2,
+                ["threads"] = 2,
+                ["categories"] = new JsonArray(new JsonObject { ["category"] = "interested", ["replies"] = 2, ["threads"] = 2 }),
+            }),
+            ["total"] = new JsonObject { ["replies"] = 2, ["threads"] = 2, ["categories"] = new JsonArray() },
+        }.ToJsonString());
+
+        var (result, _) = await CallAsync(runtime);
+
+        var report = result["_meta"]!["jason/reports"]![Id(1)]!;
+        Assert.Equal(Id(1), report["campaign"]!["id"]!.GetValue<string>());
+        Assert.Equal(12, report["now"]!["people"]!.GetValue<int>());
+        Assert.Equal(2, report["now"]!["waiting"]!.GetValue<int>());
+        Assert.Equal(11, report["last_30_days"]!["contacted"]!["total"]!.GetValue<int>());
+        Assert.Equal(3, report["last_30_days"]!["replied"]!["total"]!.GetValue<int>());
+        Assert.Equal(2, report["last_30_days"]!["interested"]!.GetValue<int>());
+        Assert.NotNull(report["last_30_days"]!["contacted"]!["series"]);
+        Assert.Equal(1, report["waiting"]!["approvals"]!.GetValue<int>());
+        Assert.Equal(0, report["waiting"]!["questions"]!.GetValue<int>());
+        Assert.Equal("2026-10-16T09:00:00.000Z", report["as_of"]!.GetValue<string>());
+
+        // The same members, in the same order, as the Agent report show_agent draws: one builder for both.
+        using var alone = new CardsRuntime();
+        var own = (await alone.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!["structuredContent"]!;
+        Assert.Equal(own.AsObject().Select(pair => pair.Key), report.AsObject().Select(pair => pair.Key));
+    }
+
+    /// <summary>A failed shared read leaves its part of every report null, as a failed read leaves the Agent report's.</summary>
+    [Fact]
+    public async Task A_failed_shared_read_leaves_its_part_of_each_report_null()
+    {
+        using var runtime = Holding(Three);
+        runtime.Refuse("campaign.activity_by_period");
+        runtime.Refuse("approval.list");
+
+        var (result, card) = await CallAsync(runtime);
+
+        var report = result["_meta"]!["jason/reports"]![Id(1)]!;
+        Assert.Null(report["last_30_days"]!["contacted"]!["series"]);
+        Assert.Null(report["waiting"]!["approvals"]);
+        Assert.Equal(3, card["rows"]!.AsArray().Count);
+    }
+
+    /// <summary>A10.5: show_agent carries the list's rows in its _meta, so All agents moves in its own frame.</summary>
+    [Fact]
+    public async Task The_agent_report_carries_the_list_in_meta()
+    {
+        using var runtime = Holding(Three);
+
+        var result = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!;
+
+        var list = result["_meta"]!["jason/agents"]!;
+        Assert.Equal("agents", list["card"]!.GetValue<string>());
+        Assert.Equal(3, list["rows"]!.AsArray().Count);
+        Assert.Equal("agent", result["structuredContent"]!["card"]!.GetValue<string>());
+        Assert.DoesNotContain("jason/agents", result["structuredContent"]!.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A list that could not be read carries no reports, and the card still stands.</summary>
+    [Fact]
+    public async Task A_list_that_failed_carries_no_reports()
+    {
+        using var runtime = Holding(Three);
+        runtime.Refuse("campaign.list");
+
+        var (result, _) = await CallAsync(runtime);
+
+        Assert.Empty(result["_meta"]!["jason/reports"]!.AsObject());
+        Assert.Empty(runtime.Bodies("campaign.get"));
     }
 }

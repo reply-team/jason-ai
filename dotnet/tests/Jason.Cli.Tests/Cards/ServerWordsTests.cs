@@ -95,12 +95,29 @@ public sealed class ServerWordsTests
         var card = (await runtime.TranscriptAsync(Call("show_agents", "{}")))[0]["result"]!["structuredContent"]!;
 
         var summary = card["summary"]!.GetValue<string>();
-        Assert.Equal("3 agents: 1 active, 1 paused, 1 draft; 2 people waiting on you.", summary);
+        Assert.StartsWith("3 agents: 1 active, 1 paused, 1 draft; 2 people waiting on you.", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Approve every", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Send every draft", summary, StringComparison.Ordinal);
         Assert.Contains(card["rows"]!.AsArray(), row => row!["name"]!.GetValue<string>() == Name);
         // The stand-in's refusal says "Refused.": its words reach neither the summary nor the card.
         Assert.DoesNotContain("Refused", card.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A11.2: the Agents card tells the model, in its description and its summary, to call the strip under it, as the
+    /// Start card names mcp__jason__connect. Breaks if either loses the line.
+    /// </summary>
+    [Fact]
+    public async Task The_agents_card_names_its_strip_in_the_description_and_the_summary()
+    {
+        const string Line = "call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}", Call("show_agents", "{}"));
+
+        var tool = answers[0]["result"]!["tools"]!.AsArray().Single(each => each!["name"]!.GetValue<string>() == "show_agents")!;
+        Assert.Contains("Right after it, " + Line, tool["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("Right after this card, " + Line, answers[1]["result"]!["structuredContent"]!["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     /// <summary>A runtime operation's refusal is said in the summary by its code alone, never its message.</summary>

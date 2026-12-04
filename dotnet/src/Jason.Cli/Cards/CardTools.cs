@@ -3,9 +3,14 @@ using Jason.Contracts.Execution;
 
 namespace Jason.Cli.Cards;
 
-/// <summary>What a card's builder gives: the card, or a sentence that says why there is none.</summary>
+/// <summary>
+/// What a card's builder gives: the card, or a sentence that says why there is none; and what rides in the result's
+/// <c>_meta</c>, the channel the page reads and the model is not handed.
+/// </summary>
 internal sealed record CardAnswer(JsonObject? Card, string? Refusal)
 {
+    public JsonObject? Meta { get; init; }
+
     public static CardAnswer Of(JsonObject card) => new(card, null);
 
     public static CardAnswer Refused(string sentence) => new(null, sentence);
@@ -99,7 +104,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Agents,
                 "Agents",
-                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Read-only. After it, say one sentence; the card shows the rest.",
+                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. Read-only. After that call, say one sentence; the card shows the rest.",
                 new JsonObject
                 {
                     ["status"] = new JsonObject
@@ -155,7 +160,7 @@ internal sealed class CardTools(CliEnvironment env)
                 Today => await TodayCard.BuildAsync(reads, now, zone, cancellationToken).ConfigureAwait(false),
                 Agent => await AgentCard.BuildAsync(reads, given["campaign_id"]!, now, zone, cancellationToken).ConfigureAwait(false),
                 Needs => await NeedsCard.BuildAsync(reads, given.GetValueOrDefault("campaign_id"), given.GetValueOrDefault("item_id"), now, cancellationToken).ConfigureAwait(false),
-                Agents => await AgentsCard.BuildAsync(reads, given.GetValueOrDefault("status"), now, zone, cancellationToken).ConfigureAwait(false),
+                Agents => await AgentsCard.ReadAsync(reads, given.GetValueOrDefault("status"), now, zone, reports: true, cancellationToken).ConfigureAwait(false),
                 _ => await StartCard.BuildAsync(reads, given, now, cancellationToken).ConfigureAwait(false),
             };
         }
@@ -181,12 +186,18 @@ internal sealed class CardTools(CliEnvironment env)
         }
 
         var card = answer.Card!;
-        return new JsonObject
+        var result = new JsonObject
         {
             ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = card["summary"]!.DeepClone() }),
             ["structuredContent"] = card,
             ["isError"] = false,
         };
+        if (answer.Meta is { } meta)
+        {
+            result["_meta"] = meta;
+        }
+
+        return result;
     }
 
     /// <summary>Whether every argument given is one the tool's schema lists.</summary>

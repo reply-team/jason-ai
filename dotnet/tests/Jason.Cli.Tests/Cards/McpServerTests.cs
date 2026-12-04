@@ -129,7 +129,7 @@ public sealed class McpServerTests
         Assert.Null(agents["inputSchema"]!["required"]);
         Assert.Equal(["status"], agents["inputSchema"]!["properties"]!.AsObject().Select(pair => pair.Key));
         Assert.Equal(["draft", "active", "paused"], agents["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(each => each!.GetValue<string>()));
-        Assert.Contains("Read-only. After it, say one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("Read-only. After that call, say one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -11,6 +11,13 @@ namespace Jason.Cli.Cards;
 /// projects' names, <c>campaign.summary</c> over every agent not archived for the people and those waiting on the person,
 /// and <c>campaign.activity</c> over the Agent report's own window, the last <see cref="AgentCard.Days"/> days, for
 /// Contacted and Replied. A read that failed leaves its numbers null; the page draws a dash there.
+/// <para>
+/// With <c>reports</c>, the result's <c>_meta</c> carries under <see cref="ReportsKey"/> the Agent report of every row
+/// carried, keyed by its id, each the object <c>show_agent</c> gives, composed by <see cref="AgentCard.Compose"/>: the page
+/// opens a row in its own frame, and the model, which is handed <c>structuredContent</c> alone, never reads them. Per row
+/// its <c>campaign.get</c> and its two daily series; shared by every row, one <c>reply.count</c> and the two waiting
+/// lists, cut to each agent; never more than <see cref="InFlight"/> reads at once.
+/// </para>
 /// </summary>
 /// <remarks>
 /// Bounds: at most <see cref="Rows"/> rows, ordered by the people waiting on the person, most first; then by the people
@@ -34,17 +41,23 @@ internal static class AgentsCard
 
     private const string Archived = "archived";
 
-    public static async Task<CardAnswer> BuildAsync(CardReads reads, string? status, DateTimeOffset now, TimeZoneInfo zone, CancellationToken cancellationToken)
+    /// <summary>The key of the rows' reports in the result's <c>_meta</c>.</summary>
+    public const string ReportsKey = "jason/reports";
+
+    /// <summary>The key of the Agents card in an Agent report's <c>_meta</c>, so "All agents" moves in the report's frame.</summary>
+    public const string ListKey = "jason/agents";
+
+    /// <summary>The summary's next step: the strip under the card holds New agent and Refresh, as the Start card's holds the sign-in.</summary>
+    private const string Strip = "Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
+
+    /// <summary>How many of the reports' reads are in flight at once.</summary>
+    public const int InFlight = 4;
+
+    public static async Task<CardAnswer> ReadAsync(CardReads reads, string? status, DateTimeOffset now, TimeZoneInfo zone, bool reports, CancellationToken cancellationToken)
     {
-        var zoneName = CardReads.ZoneName(zone);
-
-        // A zone with no IANA name is asked for in UTC, so its window is cut in UTC too, as the Agent report cuts it.
-        if (zoneName == "UTC")
-        {
-            zone = TimeZoneInfo.Utc;
-        }
-
-        var since = CardReads.MidnightBefore(now, zone, AgentCard.Days - 1);
+        var span = AgentCard.Window.Of(now, zone);
+        var zoneName = span.ZoneName;
+        var since = span.Since;
 
         var list = reads.ReadAsync(Operations.CampaignList, RequestBody.Empty().Set("limit", CardFacts.ListLimit), cancellationToken);
         var projects = reads.ReadAsync(Operations.ProjectList, RequestBody.Empty().Set("limit", CardFacts.ListLimit), cancellationToken);
@@ -53,6 +66,7 @@ internal static class AgentsCard
             Operations.CampaignActivity,
             RequestBody.Empty().Set("since", CardReads.Moment(since)).Set("until", CardReads.Moment(now)).Set("exclude_archived_contacts", true),
             cancellationToken);
+        var shared = reports ? SharedAsync(reads, span, cancellationToken) : null;
         await Task.WhenAll(list, projects, summary, activity).ConfigureAwait(false);
 
         var listed = await list.ConfigureAwait(false);
@@ -92,7 +106,7 @@ internal static class AgentsCard
         var contacted = CardFacts.Int(touched.Body?["total"]?["contacted"]);
         var replied = CardFacts.Int(touched.Body?["total"]?["replied"]);
 
-        return CardAnswer.Of(new JsonObject
+        var card = new JsonObject
         {
             ["card"] = "agents",
             ["summary"] = Summary(read ? agents.Count : null, more, counts, waiting, contacted, replied, status),
@@ -107,7 +121,105 @@ internal static class AgentsCard
             ["replied"] = replied,
             ["statuses"] = new JsonArray(counts.Select(pair => (JsonNode)new JsonObject { ["status"] = pair.Status, ["agents"] = pair.Agents }).ToArray()),
             ["rows"] = new JsonArray(ordered.Select(agent => (JsonNode)agent.Row()).ToArray()),
-        });
+        };
+        if (shared is null)
+        {
+            return CardAnswer.Of(card);
+        }
+
+        var carried = await ReportsAsync(reads, [.. ordered.Select(agent => agent.Id)], people, touched, await shared.ConfigureAwait(false), now, span, cancellationToken).ConfigureAwait(false);
+        return CardAnswer.Of(card) with { Meta = new JsonObject { [ReportsKey] = carried } };
+    }
+
+    /// <summary>The reads every report shares: the replies judged over the window, and what waits, in every agent.</summary>
+    private static async Task<(CardRead Replies, CardRead Approvals, CardRead Questions)> SharedAsync(CardReads reads, AgentCard.Window span, CancellationToken cancellationToken)
+    {
+        var replies = reads.ReadAsync(Operations.ReplyCount, span.Body(RequestBody.Empty()), cancellationToken);
+        var (approvals, questions) = await CardFacts.WaitingAsync(reads, null, cancellationToken).ConfigureAwait(false);
+        return (await replies.ConfigureAwait(false), approvals, questions);
+    }
+
+    /// <summary>The Agent report of each row, keyed by its id: its own three reads, the shared ones cut to it.</summary>
+    private static async Task<JsonObject> ReportsAsync(
+        CardReads reads,
+        List<string> ids,
+        CardRead people,
+        CardRead touched,
+        (CardRead Replies, CardRead Approvals, CardRead Questions) shared,
+        DateTimeOffset now,
+        AgentCard.Window span,
+        CancellationToken cancellationToken)
+    {
+        using var gate = new SemaphoreSlim(InFlight);
+        async Task<CardRead> Gated(string operation, JsonObject body)
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await reads.ReadAsync(operation, body, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        var standing = ById(people);
+        var window = ById(touched);
+        var replied = ById(shared.Replies);
+        var built = ids.Select(async id =>
+        {
+            var campaign = Gated(Operations.CampaignGet, RequestBody.Empty().Set("campaign_id", id));
+            var contacted = Gated(Operations.CampaignActivityByPeriod, span.Series(id, "contacted"));
+            var repliedSeries = Gated(Operations.CampaignActivityByPeriod, span.Series(id, "replied"));
+            await Task.WhenAll(campaign, contacted, repliedSeries).ConfigureAwait(false);
+            var facts = new AgentCard.Facts(
+                await campaign.ConfigureAwait(false),
+                Cut(people, standing, id, row => new JsonObject { ["campaigns"] = row is null ? new JsonArray() : new JsonArray(row) }),
+                Cut(touched, window, id, row => new JsonObject { ["total"] = row }),
+                await contacted.ConfigureAwait(false),
+                await repliedSeries.ConfigureAwait(false),
+                Cut(shared.Replies, replied, id, row => new JsonObject { ["total"] = row ?? new JsonObject { ["categories"] = new JsonArray() } }),
+                Of(shared.Approvals, id),
+                Of(shared.Questions, id));
+            return (Id: id, Report: AgentCard.Compose(facts, now, span));
+        }).ToList();
+        await Task.WhenAll(built).ConfigureAwait(false);
+
+        var carried = new JsonObject();
+        foreach (var each in built)
+        {
+            var (id, report) = await each.ConfigureAwait(false);
+            carried[id] = report;
+        }
+
+        return carried;
+    }
+
+    /// <summary>
+    /// A shared read cut to one agent, in the shape the Agent report reads it in; failed where it failed. A read that
+    /// succeeded and holds no row of the agent counted nothing of it: the shape is given the row absent.
+    /// </summary>
+    private static CardRead Cut(CardRead read, Dictionary<string, JsonObject>? byId, string id, Func<JsonObject?, JsonObject> shape)
+    {
+        if (read.Body is null || byId is null)
+        {
+            return read;
+        }
+
+        return new CardRead(shape(byId.TryGetValue(id, out var row) ? (JsonObject)row.DeepClone() : null), null);
+    }
+
+    /// <summary>A waiting list cut to one agent's items, its further page kept: beyond the page the count is "more".</summary>
+    private static CardRead Of(CardRead page, string id)
+    {
+        if (page.Body is null)
+        {
+            return page;
+        }
+
+        var items = CardFacts.Items(page).OfType<JsonObject>().Where(item => CardFacts.Text(item["campaign_id"]) == id).Select(item => (JsonNode)item.DeepClone()).ToArray();
+        return new CardRead(new JsonObject { ["items"] = new JsonArray(items), ["next_cursor"] = page.Body["next_cursor"]?.DeepClone() }, null);
     }
 
     /// <summary>A read's rows by their campaign id; null where the read failed, so every number of it is unknown.</summary>
@@ -153,7 +265,7 @@ internal static class AgentsCard
 
         if (all == 0 && !more)
         {
-            return "No agents yet.";
+            return "No agents yet. " + Strip;
         }
 
         var said = new List<string>();
@@ -172,6 +284,8 @@ internal static class AgentsCard
         {
             said.Add($"The card lists the {status} ones.");
         }
+
+        said.Add(Strip);
 
         return string.Join(' ', said);
     }
