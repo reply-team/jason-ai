@@ -209,8 +209,8 @@ answered is "the command was stopped" below.
 The preview's `account` is null and its `hand_over` is set where no account here sends feedback, and a send answers
 `handed_over` where the provider refused the person or failed without making a request. Either way:
 
-- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`; where its `place` is
-  `problem_form`, laid out as below;
+- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`, from the preview where
+  none is left, read as "Preview, then send" says; where its `place` is `problem_form`, laid out as below;
 - **say that the place is public**: anyone can read what is posted there, so they read it once more before posting;
 - name the item's files, which did not go: adding them there is theirs too, and a file posted there is public;
 - pass on its `notes` as they are.

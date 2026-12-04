@@ -86,6 +86,13 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
 
+        // Where no account sends, the hand-over is what the person posts in public: handing over a preview the masking missed
+        // a name in puts that name on a public page, so the hand-over is the preview's where none is left.
+        Assert.Contains(
+            "give the person the masked `title` and `description` from `hand_over`, whole, and its `link`, from the preview where none is left, read as \"Preview, then send\" says;",
+            skill,
+            StringComparison.Ordinal);
+
         // What a person said stays out of jason's own arguments, as every page of the pack keeps prose out of them. Claude
         // Code refuses a here-document carrying JSON before it reaches Jason, and a single-quoted argument of printf piped
         // in runs; an apostrophe left bare in it would end the quote and break the command, or the words.
