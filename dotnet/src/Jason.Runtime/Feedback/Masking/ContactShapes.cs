@@ -11,6 +11,8 @@ internal static partial class ContactShapes
 {
     private const string LocalCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-";
 
+    private const string EncodedAt = "%40";
+
     /// <summary>Where a LinkedIn address picked up the end of a sentence.</summary>
     private const string Trailing = ".,;:!?";
 
@@ -18,21 +20,28 @@ internal static partial class ContactShapes
     /// Each email address in the text. An address is found from its <c>@</c> outwards rather than by a pattern tried at
     /// every place, and the stretches between two <c>@</c> are disjoint, so the cost is linear in the text's length
     /// however long a run of letters without one is. An underscore before the local part is not part of it, so
-    /// <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early.
+    /// <c>Soluna_ines@x.example</c> is caught; a letter right after the domain does not end it early. The at sign may be
+    /// percent-encoded, <c>%40</c>, as a link's query writes it.
     /// </summary>
     public static IReadOnlyList<(int Start, int End)> Emails(string text)
     {
         var spans = new List<(int Start, int End)>();
         var lastEnd = 0;
-        for (var at = text.IndexOf('@', StringComparison.Ordinal); at >= 0; at = at + 1 < text.Length ? text.IndexOf('@', at + 1) : -1)
+        for (var at = 0; at < text.Length; at++)
         {
+            var width = text[at] == '@' ? 1 : string.CompareOrdinal(text, at, EncodedAt, 0, EncodedAt.Length) == 0 ? EncodedAt.Length : 0;
+            if (width == 0)
+            {
+                continue;
+            }
+
             var start = at;
             while (start > lastEnd && LocalCharacters.Contains(text[start - 1], StringComparison.Ordinal))
             {
                 start--;
             }
 
-            var end = DomainEnd(text, at + 1);
+            var end = DomainEnd(text, at + width);
             if (start < at && end > 0)
             {
                 spans.Add((start, end));
@@ -42,6 +51,9 @@ internal static partial class ContactShapes
 
         return spans;
     }
+
+    /// <summary>An address with its at sign as it is written, <c>%40</c> read as <c>@</c>, so both spellings are one address.</summary>
+    public static string WithAtSign(string address) => address.Replace(EncodedAt, "@", StringComparison.Ordinal);
 
     /// <summary>Whether the whole value is one email address.</summary>
     public static bool IsEmail(string value) => Emails(value) is [var only] && only.Start == 0 && only.End == value.Length;
@@ -129,19 +141,23 @@ internal static partial class ContactShapes
         return digits.ToString();
     }
 
-    /// <summary>A LinkedIn address of a person, a company or an old public profile, with or without its scheme.</summary>
-    [GeneratedRegex(@"(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub)/[^\s""'<>)\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A LinkedIn address of a person, a company or an old public profile, a person's page in Sales Navigator or Recruiter,
+    /// or LinkedIn's short address, with or without its scheme.
+    /// </summary>
+    [GeneratedRegex(@"(?:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub|sales|talent|recruiter)/|(?:https?://)?lnkd\.in/)[^\s""'<>)\]]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     public static partial Regex LinkedIn();
 
     /// <summary>A whole value that is one LinkedIn address.</summary>
-    [GeneratedRegex(@"\A(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub)/[^\s""'<>)\]]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/(?:in|company|pub|sales|talent|recruiter)/|(?:https?://)?lnkd\.in/)[^\s""'<>)\]]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     public static partial Regex WholeLinkedIn();
 
     /// <summary>
     /// An international number, or a North American one with its area code in brackets. Its groups may be parted by a
-    /// no-break space, wide or narrow, as a word processor or a phone's contact card writes them.
+    /// no-break space, wide or narrow, as a word processor or a phone's contact card writes them, and its plus sign written
+    /// <c>\u002B</c>, as JSON's default encoder writes it.
     /// </summary>
-    [GeneratedRegex(@"(?<![\w+])\+[0-9][0-9 \u00A0\u202F().-]{6,}[0-9](?!\w)|\([0-9]{3}\)\s?[0-9]{3}[-.\s][0-9]{4}\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\w+])(?:\+|\\u002[Bb])[0-9][0-9 \u00A0\u202F().-]{6,}[0-9](?!\w)|\([0-9]{3}\)\s?[0-9]{3}[-.\s][0-9]{4}\b", RegexOptions.CultureInvariant)]
     public static partial Regex Phone();
 
     /// <summary>A North American number written plainly: <c>415-555-0101</c>, <c>415 555 0101</c>.</summary>

@@ -259,7 +259,7 @@ public sealed partial class FeedbackMasking
     }
 
     private Mark EmailMark(string address) =>
-        _emails.TryGetValue(address, out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
+        _emails.TryGetValue(ContactShapes.WithAtSign(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
 
     private IEnumerable<(int, int, Mark)> LinkedIns(string piece)
     {
@@ -376,7 +376,7 @@ public sealed partial class FeedbackMasking
 
         if (ContactShapes.IsEmail(value))
         {
-            _emails.TryAdd(value, contact);
+            _emails.TryAdd(ContactShapes.WithAtSign(value), contact);
         }
         else if (ContactShapes.WholeLinkedIn().IsMatch(value))
         {

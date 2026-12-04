@@ -72,7 +72,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(["Company-1", "Contact-1", "Contact-2"], scope.Written.Order(StringComparer.Ordinal));
     }
 
-    /// <summary>Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact.</summary>
+    /// <summary>
+    /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
+    /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, an at sign as <c>%40</c>, a page of LinkedIn's
+    /// Sales Navigator or Recruiter, or its short address.
+    /// </summary>
     [Fact]
     public void Anybody_else_s_address_number_and_linkedin_page_and_a_key_go_by_their_shape()
     {
@@ -87,6 +91,19 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("call [phone]", Mask("call 415 555 0101"));
         Assert.Equal("call [phone]", Mask("call +1\u00A0415\u00A0555\u00A00101"));
         Assert.Equal("call [phone]", Mask("call 415\u202F555\u202F0101"));
+        Assert.Equal("{\"phone\":\"[phone]\"}", MaskedAndClean(masking, JsonSerializer.Serialize(new { phone = "+44 20 7946 0123" })));
+        Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(masking, "mail bob%40acme.example or ines%40brightline.example"));
+        foreach (var page in new[]
+        {
+            "https://www.linkedin.com/sales/lead/ACwAAA1b2C3d4E5,NAME_SEARCH,x9Yz",
+            "https://www.linkedin.com/sales/people/ACwAAA1b2C3d4E5",
+            "https://www.linkedin.com/talent/profile/AEMAAA1b2C3d4E5",
+            "linkedin.com/recruiter/profile/123456789",
+            "https://lnkd.in/dQ4w9WgX",
+        })
+        {
+            Assert.Equal("see [linkedin].", MaskedAndClean(masking, $"see {page}."));
+        }
     }
 
     /// <summary>Catches the masking eating what the team needs to reproduce a problem: ids, versions, moments, exit codes.</summary>
