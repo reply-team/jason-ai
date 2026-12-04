@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Jason.Contracts.Plugins;
 
 namespace Jason.Runtime.Feedback.Masking;
 
@@ -43,8 +44,10 @@ public enum MaskKind
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>In order.</b> The machine's names first, so a home directory reads <c>~</c> even where a contact shares the account's
-/// name. Secrets next, so the password of <c>user:password@host</c> is not read as an address. Then email addresses,
+/// <b>In order.</b> Secrets first: the values the installation holds for its plugins, under <c>Plugins:Config</c> and in the
+/// variables granted to them, wherever they stand, then the secrets by their shape or name, so the password of
+/// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
+/// it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
 /// LinkedIn addresses, contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
 /// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
@@ -96,6 +99,9 @@ public sealed partial class FeedbackMasking
     private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly MachineNameFinder _machine;
+
+    /// <summary>The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand.</summary>
+    private readonly TermTrie<Mark> _secrets = new(TermBounds.Anywhere, TermBounds.Anywhere);
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
 
     /// <summary>Names in a script written without spaces, joined, found wherever they stand: the next word touches them.</summary>
@@ -112,12 +118,30 @@ public sealed partial class FeedbackMasking
     /// </summary>
     private const int NationalDigits = 8;
 
-    public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts)
+    /// <param name="machine">The machine's and the account's names and directories.</param>
+    /// <param name="contacts">Every contact the installation holds.</param>
+    /// <param name="secrets">
+    /// The secret values the installation holds for its plugins; one shorter than <see cref="Redactor.MinimumSecretLength"/>
+    /// would match ordinary text, so it masks nothing, as it redacts nothing.
+    /// </param>
+    public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts, IEnumerable<string?>? secrets = null)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(contacts);
 
         _machine = new MachineNameFinder(machine);
+        var secret = Mark.Fixed(MaskKind.Secret, SecretShapes.Mark);
+        foreach (var value in secrets ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(value) && value.Length >= Redactor.MinimumSecretLength)
+            {
+                foreach (var spelling in SecretSpellings(value))
+                {
+                    _secrets.AddAsSpelled(spelling, secret);
+                }
+            }
+        }
+
         var companies = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var contact = 0; contact < contacts.Count; contact++)
         {
@@ -189,8 +213,13 @@ public sealed partial class FeedbackMasking
         }
 
         var pieces = new Pieces(Composed(text));
-        pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
+        if (!_secrets.IsEmpty)
+        {
+            pieces.Replace(piece => _secrets.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
+        }
+
         pieces.Replace(piece => SecretShapes.Spans(piece).Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
+        pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
         pieces.Replace(LinkedIns);
         pieces.Replace(ContactPhones);
@@ -473,6 +502,23 @@ public sealed partial class FeedbackMasking
         return spellings
             .SelectMany(spelling => Apostrophes.Select(apostrophe => string.Concat(spelling.Select(character => Apostrophes.Contains(character) ? apostrophe : character))))
             .Distinct(StringComparer.Ordinal);
+    }
+
+    /// <summary>A secret value as it is and as JSON writes it, escaped as the runtime writes it and with only what JSON requires.</summary>
+    private static IEnumerable<string> SecretSpellings(string value)
+    {
+        string[] spellings;
+        try
+        {
+            spellings = [value, JsonEncodedText.Encode(value).ToString(), JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString()];
+        }
+        catch (ArgumentException)
+        {
+            // A value that is no valid UTF-16 has no JSON spelling.
+            spellings = [value];
+        }
+
+        return spellings.Distinct(StringComparer.Ordinal);
     }
 
     /// <summary>The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or <c>ł</c>, stays.</summary>

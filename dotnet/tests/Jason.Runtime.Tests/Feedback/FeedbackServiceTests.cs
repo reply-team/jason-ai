@@ -36,8 +36,9 @@ public sealed class FeedbackServiceTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// Catches a preview that leaves a contact, their company, their address, a token or the home directory in the item,
-    /// numbers one person twice, loses the person's words or the facts, joins the facts by anything but a plain ASCII bar
+    /// Catches a preview that leaves a contact, their company, their address, a token, a secret value the installation holds
+    /// for a plugin, under its configuration or in a variable granted to it, written with no name, or the home directory in
+    /// the item, numbers one person twice, loses the person's words or the facts, joins the facts by anything but a plain ASCII bar
     /// (a middle dot is the bell on a Central European console), names the plugin without the word that says it is one
     /// (a bare "reply 0.21.0" reads as the Reply CLI's version), picks an account other than the first a route binds
     /// at a plugin that sends feedback, or records a send. That it asks the provider nothing is held on the real package, in
@@ -46,32 +47,42 @@ public sealed class FeedbackServiceTests
     [Fact]
     public async Task A_preview_masks_the_item_adds_the_facts_and_sends_nothing()
     {
+        const string Granted = "Marlow-Tessellate-5503";
         await using var api = await StartAsync();
         var home = api.Resolve<Jason.Runtime.Harness.HarnessHome>().Directory;
         await ContactAsync(api, "Ines", "Okafor", "Brightline Capital", "ines@brightline.example");
 
-        var preview = await api.PostOkAsync<FeedbackPreviewDto>(
-            Operations.FeedbackPreview,
-            new
-            {
-                kind = "problem",
-                title = "Ines Okafor's enrolment failed",
-                text = $"Enrolling Ines at Brightline Capital failed; the CLI said token=ghp_{new string('a', 36)} and wrote {home}/notes.txt. Mail ines@brightline.example bounced.",
-                words = "Ines never got the first email",
-                host = "claude_code",
-            },
-            Ct);
+        FeedbackPreviewDto preview;
+        Environment.SetEnvironmentVariable(FeedbackWorld.GrantedVariable, Granted);
+        try
+        {
+            preview = await api.PostOkAsync<FeedbackPreviewDto>(
+                Operations.FeedbackPreview,
+                new
+                {
+                    kind = "problem",
+                    title = "Ines Okafor's enrolment failed",
+                    text = $"Enrolling Ines at Brightline Capital failed; the CLI said token=ghp_{new string('a', 36)} and wrote {home}/notes.txt. Mail ines@brightline.example bounced. The plugin printed {FeedbackWorld.ConfiguredSecret} and {Granted}.",
+                    words = "Ines never got the first email",
+                    host = "claude_code",
+                },
+                Ct);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(FeedbackWorld.GrantedVariable, null);
+        }
 
         Assert.StartsWith("fbk_", preview.Mark, StringComparison.Ordinal);
         Assert.Equal("problem", preview.Kind);
         Assert.Equal("Contact-1's enrolment failed", preview.Title);
-        Assert.Contains("Enrolling Contact-1 at Company-1 failed; the CLI said token=[secret] and wrote ~/notes.txt. Mail [Contact-1 email] bounced.", preview.Description, StringComparison.Ordinal);
+        Assert.Contains("Enrolling Contact-1 at Company-1 failed; the CLI said token=[secret] and wrote ~/notes.txt. Mail [Contact-1 email] bounced. The plugin printed [secret] and [secret].", preview.Description, StringComparison.Ordinal);
         Assert.Contains("> Contact-1 never got the first email", preview.Description, StringComparison.Ordinal);
         Assert.EndsWith(
             $"\n\nJason {JasonVersion.Current} | {PublicRepository.Platform} | plugin {Sender} 1.0.0 | host claude_code", preview.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("Okafor", preview.Description, StringComparison.Ordinal);
         Assert.DoesNotContain("Brightline", preview.Description, StringComparison.Ordinal);
-        Assert.Equal(new FeedbackMaskedDto(Machine: 1, Contacts: 4, Companies: 1, Emails: 0, Phones: 0, LinkedinAddresses: 0, Secrets: 1), preview.Masked);
+        Assert.Equal(new FeedbackMaskedDto(Machine: 1, Contacts: 4, Companies: 1, Emails: 0, Phones: 0, LinkedinAddresses: 0, Secrets: 3), preview.Masked);
         Assert.Equal(new FeedbackFactsDto(JasonVersion.Current, PublicRepository.Platform, Sender, "1.0.0", "claude_code"), preview.Facts);
         Assert.Equal(Sender, preview.Account!.Plugin);
         Assert.Equal(BindingIdentity.Of(Work), preview.Account.BindingIdentity);

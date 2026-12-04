@@ -10,11 +10,13 @@ namespace Jason.Runtime.Feedback.Masking;
 /// <para>
 /// <b>By shape.</b> A value that announces itself by its first characters: a GitHub token, fine-grained or classic, a
 /// GitLab one, an <c>sk-</c> key, a Stripe key, a Slack token, an AWS access key id, a Google API key, a JSON web token,
-/// and a private key's PEM block, whole or cut short.
+/// a Telegram bot's token, alone or in the Bot API's address after <c>/bot</c>, and a private key's PEM block, whole or cut
+/// short.
 /// </para>
 /// <para>
 /// <b>By name.</b> A value given a name that says it is secret — anything ending in <c>token</c>, <c>secret</c>,
-/// <c>password</c>, <c>pwd</c>, <c>credential</c>, <c>auth</c>, an <c>apikey</c>, <c>accesskey</c> and their kin, or a
+/// <c>password</c>, <c>pwd</c>, <c>credential</c>, <c>auth</c>, an <c>apikey</c>, <c>accesskey</c> and their kin, written
+/// as one word or two (<c>API key</c>, <c>Secret key</c>), or a
 /// <c>key</c> or <c>pass</c> after a separator (<c>X_API_KEY</c>, <c>DB_PASS</c>) — quoted in JSON, assigned, after a colon,
 /// after an option, or after <c>Bearer</c> and the like, and a password in an address before its <c>@</c>. A value
 /// quoted or assigned is a secret whatever it looks like; one after a colon, an option or a word is one only where it
@@ -148,22 +150,22 @@ internal static partial class SecretShapes
         }
     }
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_])|(?<=\\[nrtbf])|(?<=\\u002[27]))(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{16,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|xox[abprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_])|(?<=\\[nrtbf])|(?<=\\u002[27])|(?<=/bot))(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{16,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|xox[abprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[0-9]{5,12}:[A-Za-z0-9_-]{30,})", RegexOptions.CultureInvariant)]
     private static partial Regex Known();
 
-    [GeneratedRegex(@"(?:\\*[""']|\\+u002[27])(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session)key|token|secret|passw(?:or)?d|pwd|credentials?|auth)(?:\\*[""']|\\+u002[27])\s*:\s*(?:\\*[""']|\\+u002[27])(?<v>[^""'\\\s]{4,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\\*[""']|\\+u002[27])(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)(?:\\*[""']|\\+u002[27])\s*:\s*(?:\\*[""']|\\+u002[27])(?<v>[^""'\\\s]{4,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Quoted();
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session)key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*=\s*(?:(?<!\\)""(?<v>[^""]{4,300}?)""|(?<!\\)'(?<v>[^']{4,300}?)'|\\+""(?<v>(?:(?!\\+"").){4,300}?)(?=\\+"")|\\+'(?<v>(?:(?!\\+').){4,300}?)(?=\\+')|\\+u0022(?<v>(?:(?!\\+u0022).){4,300}?)(?=\\+u0022)|\\+u0027(?<v>(?:(?!\\+u0027).){4,300}?)(?=\\+u0027))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*=\s*(?:(?<!\\)""(?<v>[^""]{4,300}?)""|(?<!\\)'(?<v>[^']{4,300}?)'|\\+""(?<v>(?:(?!\\+"").){4,300}?)(?=\\+"")|\\+'(?<v>(?:(?!\\+').){4,300}?)(?=\\+')|\\+u0022(?<v>(?:(?!\\+u0022).){4,300}?)(?=\\+u0022)|\\+u0027(?<v>(?:(?!\\+u0027).){4,300}?)(?=\\+u0027))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AssignedQuoted();
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session)key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*=\s*(?<v>[^\s""'\\&;,|<>(){}\[\]`]{4,})(?![(\w])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*=\s*(?<v>[^\s""'\\&;,|<>(){}\[\]`]{4,})(?![(\w])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Assigned();
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session)key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\,;)}\]]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\,;)}\]]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Colon();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session)key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Flag();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_])(?:bearer|basic|token|secret|password|api[_ -]?key)\s+(?<v>[A-Za-z0-9._~+/=-]{12,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

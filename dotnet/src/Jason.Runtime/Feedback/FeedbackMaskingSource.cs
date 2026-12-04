@@ -3,17 +3,20 @@ using Jason.Runtime.Domain;
 using Jason.Runtime.Feedback.Masking;
 using Jason.Runtime.Harness;
 using Jason.Runtime.Persistence;
+using Jason.Runtime.Plugins.Registry;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jason.Runtime.Feedback;
 
 /// <summary>
-/// The masking as things stand now: this machine's names and directories, and every contact the installation holds,
-/// archived ones too, by their names, companies and channels. Read afresh, whole, for each preview, so a contact added
-/// since the last one is masked: a masking kept between reads would need to know every way a contact changes, and one
-/// it missed would let a name through. A send reads none: it hands over what its preview showed.
+/// The masking as things stand now: this machine's names and directories, every contact the installation holds,
+/// archived ones too, by their names, companies and channels, and the secret values it holds for its plugins, the same the
+/// plugin host's redactor is given: each plugin's configuration and the variables granted to it. Read afresh, whole, for
+/// each preview, so a contact added since the last one is masked: a masking kept between reads would need to know every
+/// way a contact changes, and one it missed would let a name through. A send reads none: it hands over what its preview
+/// showed.
 /// </summary>
-public sealed class FeedbackMaskingSource(JasonDbContext db, HarnessHome home, JasonPaths paths, HarnessFolders folders)
+public sealed class FeedbackMaskingSource(JasonDbContext db, HarnessHome home, JasonPaths paths, HarnessFolders folders, PluginRegistry plugins)
 {
     public async Task<FeedbackMasking> CreateAsync(CancellationToken cancellationToken)
     {
@@ -51,8 +54,12 @@ public sealed class FeedbackMaskingSource(JasonDbContext db, HarnessHome home, J
             contacts.Add(new MaskedContact(person.FirstName, person.LastName, person.Company, own));
         }
 
-        return new FeedbackMasking(MachineNames.Current(home.Directory, paths.Root, HarnessRoot()), contacts);
+        return new FeedbackMasking(MachineNames.Current(home.Directory, paths.Root, HarnessRoot()), contacts, Secrets());
     }
+
+    private IEnumerable<string?> Secrets() =>
+        plugins.Snapshot.Plugins.SelectMany(plugin => plugin.Config.Values.Concat(
+            plugin.Manifest.Capabilities.Env is null ? [] : plugin.Grants.Env.Select(Environment.GetEnvironmentVariable)));
 
     private string? HarnessRoot()
     {

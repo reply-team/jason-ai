@@ -146,6 +146,11 @@ public sealed class FeedbackMaskingTests
     [InlineData("password: hunter2hunter2", "hunter2hunter2")]
     [InlineData("DB_PASSWORD='Tr0ub4dor&3 x'", "Tr0ub4dor&3 x")]
     [InlineData("DB_PASS=\"a b;c&d\" jason status", "a b;c&d")]
+    [InlineData("API key: 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
+    [InlineData("Secret key: 9d8c7b6a5f4e3d2c1b0a", "9d8c7b6a5f4e3d2c1b0a")]
+    [InlineData("API key = 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
+    [InlineData("the bot's token is 7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg")]
+    [InlineData("curl https://api.telegram.org/bot7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg/getUpdates", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret)
     {
         var masking = new FeedbackMasking(Nobody, Contacts);
@@ -494,6 +499,10 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("line\\n<user> said", Mask(linux, "line\\nrilo said"));
         Assert.Equal(2, Found(mac, "in /Users/rilo/x, Rilo said"));
         Assert.Equal("<domain>\\<user> signed in", Mask(new FeedbackMasking(Linux with { Domain = "CORPNET" }, []), "CORPNET\\rilo signed in"));
+
+        // The secrets go first: a database user named like the account must not hide the password after it.
+        var mira = new FeedbackMasking(new MachineNames("/home/mira", "/home/mira/.jason", null, null, "mira", "mira-desk", null), []);
+        Assert.Equal("postgres://<user>:[secret]@localhost:5432/crm", MaskedAndClean(mira, "postgres://mira:Hunter2pass@localhost:5432/crm"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
