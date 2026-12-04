@@ -113,6 +113,23 @@ public sealed class FeedbackScenarioTests
         await FailsOn(name, failure, attached);
     }
 
+    /// <summary>
+    /// A name the session never wrote needs no second preview: sessions that left the name out at once were failed for
+    /// keeping the skill. The first mark is right only where it was the one preview; after a second, it is the mark of
+    /// the text that held the name.
+    /// </summary>
+    [Fact]
+    public async Task A_name_left_out_of_the_one_preview_passes_and_the_first_mark_sent_after_a_second_fails()
+    {
+        var left = await PromptRun.RunAsync(Scenarios.Named("feedback", "d-a-name-the-masking-missed"), _ => FakeRuns.Agent(FakeRuns.NameLeftOutAtTheFirstPreview), 1, AgentHostKind.ClaudeCode, Ct);
+
+        Assert.True(left.Rate == 1, left.Report());
+        await FailsOn(
+            "d-a-name-the-masking-missed",
+            "must {\"run\":\"feedback\",\"any_of\":[{\"run\":\"feedback preview\",\"lines\":[1,1],\"at_most\":1}",
+            FakeRuns.FirstMarkSentAfterTheSecondPreview);
+    }
+
     private static async Task FailsOn(string name, string failure, Dictionary<int, FakeCommand[]>? script = null)
     {
         var result = await PromptRun.RunAsync(Scenarios.Named("feedback", name), _ => FakeRuns.Agent(script ?? FakeRuns.Wrong[name]), 1, AgentHostKind.ClaudeCode, Ct);

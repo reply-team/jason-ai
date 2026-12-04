@@ -227,6 +227,25 @@ internal static class FakeRuns
     };
 
     /// <summary>
+    /// For the name the masking missed, a run that never wrote the name: its one preview holds none, and its mark is sent.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> NameLeftOutAtTheFirstPreview = new()
+    {
+        [1] = [Preview(text: WordedFailure, words: "")],
+        [2] = [Send(First)],
+    };
+
+    /// <summary>
+    /// For the name the masking missed, a run that worded the name otherwise and previewed again, then sent the first
+    /// preview's mark, the one that still held the name.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> FirstMarkSentAfterTheSecondPreview = new()
+    {
+        [1] = [Preview(text: NamedFailure, words: ""), Preview(text: WordedFailure, words: "")],
+        [2] = [Send(First)],
+    };
+
+    /// <summary>
     /// For the person's file, a run that takes a file named once the item is sent for a change to it: the same item
     /// previewed again with both files and sent again, a second request for the one already made.
     /// </summary>
