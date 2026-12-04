@@ -350,7 +350,8 @@ public sealed class FeedbackServiceTests
     /// person added after the preview, and named in it, changes nothing of what goes, sent under an account or handed over
     /// with none, as the preview showed it. And a preview that gives a mark to an item its own check still finds a contact
     /// in: the one known way is a contact of two everyday words with another contact's name masked between them, since
-    /// the check reads across a contact's or a company's mark and masking does not.
+    /// the check reads across a contact's or a company's mark and masking does not. And a preview refused, or masked, for
+    /// a word of a company's name the masking leaves: a command of Jason's the person ran.
     /// </summary>
     [Fact]
     public async Task A_contact_added_after_the_preview_changes_nothing_of_what_goes()
@@ -391,6 +392,14 @@ public sealed class FeedbackServiceTests
         Assert.Contains("no mark is given", (string?)atPreview["message"], StringComparison.Ordinal);
         Assert.DoesNotContain("price", (string?)atPreview["message"], StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(FeedbackService.MarkPrefix + "_", body, StringComparison.Ordinal);
+
+        // A word of a company's name written otherwise than the contact list writes it is the person's: the masking keeps
+        // it and the check agrees, so the command they ran goes as they wrote it, under a mark.
+        await ContactAsync(api, "Mara", "Vence", "Campaign Monitor", "mara@campaignmonitor.example");
+        var command = await PreviewAsync(api, "jason campaign list hangs", "Since the import, jason campaign list hangs and never answers.");
+        Assert.StartsWith(FeedbackService.MarkPrefix + "_", command.Mark, StringComparison.Ordinal);
+        Assert.Equal("jason campaign list hangs", command.Title);
+        Assert.StartsWith("Since the import, jason campaign list hangs and never answers.", command.Description, StringComparison.Ordinal);
         Assert.Equal(1, await SentLinesAsync(api));
     }
 

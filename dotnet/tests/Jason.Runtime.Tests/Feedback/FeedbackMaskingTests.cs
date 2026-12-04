@@ -239,9 +239,12 @@ public sealed class FeedbackMaskingTests
         Assert.Contains("next line", escaped, StringComparison.Ordinal);
     }
 
-    /// <summary>Catches a name that is an everyday word erasing the word, and the name passing in the case it was stored in.</summary>
+    /// <summary>
+    /// Catches a name that is an everyday word, or of two letters, erasing the word wherever it stands, and the name passing
+    /// in the case it was stored in.
+    /// </summary>
     [Fact]
-    public void A_name_that_is_an_everyday_word_is_found_only_as_spelled_and_capitalised()
+    public void A_name_that_is_an_everyday_word_or_of_two_letters_is_found_only_as_spelled_and_capitalised()
     {
         var willLong = Masking(Person("Will", "Long"));
         Assert.Equal("this will take long", Mask(willLong, "this will take long"));
@@ -259,6 +262,19 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("grant access", Mask(capitalised, "grant access"));
         Assert.Equal(0, Found(capitalised, "grant access"));
         Assert.Equal("Contact-1 access", Mask(Masking(Person("grant", "Holt")), "grant access"));
+
+        // A name of two letters is every "to", "an", "do" or "so" too, and a company of two letters every "hp" a text
+        // holds. A name of several words is found whole in any case, as any name is.
+        var twoLetters = Masking(Person("To", "Nguyen"), Person("An", "Do"), Person("Mi", "So"), Person("Lena", "Holt", "HP"));
+        foreach (var kept in new[] { "how to export so it can do an import", "TO DO: an export", "the hp printer" })
+        {
+            Assert.Equal(kept, Mask(twoLetters, kept));
+            Assert.Equal(0, Found(twoLetters, kept));
+        }
+
+        Assert.Equal("Contact-1 said so; Contact-2 and Contact-3 replied", MaskedAndClean(twoLetters, "To said so; An Do and Mi So replied"));
+        Assert.Equal("Contact-1 replied, then Contact-1", MaskedAndClean(twoLetters, "an do replied, then AN DO"));
+        Assert.Equal("sold by Company-1", MaskedAndClean(twoLetters, "sold by HP"));
     }
 
     /// <summary>
@@ -313,16 +329,31 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("田太", Mask(joined, "田太"));
     }
 
-    /// <summary>Catches a company passing under one word of its name, and the words that only say what kind it is being eaten.</summary>
-    [Fact]
-    public void A_word_of_a_company_s_name_is_found_alone_unless_it_only_says_what_kind_of_company_it_is()
+    /// <summary>
+    /// Catches a company passing under its whole name in any case, or under one word of it as the contact list spells it;
+    /// a word of it written otherwise taken out of the person's text, a command of Jason's they ran among them; and the
+    /// words that only say what kind of company it is being eaten. The check agrees with the masking on each row.
+    /// </summary>
+    [Theory]
+    [InlineData("the whole name, in any case", "{\"q\": \"bramblewood tiles\", \"q2\": \"BRAMBLEWOOD TILES\"} the campaign monitor import", "{\"q\": \"Company-1\", \"q2\": \"Company-1\"} the Company-2 import")]
+    [InlineData("a word alone as the list spells it", "{\"query\": \"Bramblewood\"} Acme said hi, the Campaign team too", "{\"query\": \"Company-1\"} Company-2 said hi, the Company-3 team too")]
+    [InlineData("a word alone written otherwise is the person's", "{\"q3\": \"BRAMBLEWOOD\"} talked to monitor yesterday", "{\"q3\": \"BRAMBLEWOOD\"} talked to monitor yesterday")]
+    [InlineData("a command of Jason's the person ran stays", "jason campaign list hangs; jason status says not ready", "jason campaign list hangs; jason status says not ready")]
+    [InlineData("a sentence that begins with a word of the name loses it, the price of the rule", "Campaign list hangs since Monday", "Company-1 list hangs since Monday")]
+    [InlineData("a company of one word is its whole name, in any case", "the stripe webhook failed", "the Company-1 webhook failed")]
+    [InlineData("a word that only says what kind of company it is stays", "the group said inc. and the labs", "the group said inc. and the labs")]
+    public void A_company_is_found_whole_in_any_case_and_a_word_of_it_alone_only_as_spelled_and_capitalised(string row, string text, string masked)
     {
-        var masking = Masking(Person("Rosalind", "Thackery", "Bramblewood Tiles"), Person("Oriel", "Quist", "The Acme Group, Inc."));
+        var masking = Masking(
+            Person("Rosalind", "Thackery", "Bramblewood Tiles"),
+            Person("Oriel", "Quist", "The Acme Group, Inc."),
+            Person("Mara", "Vence", "Campaign Monitor"),
+            Person("Ines", "Okafor", "Status Labs"),
+            Person("Tomas", "Brandt", "Stripe"));
 
-        var masked = MaskedAndClean(masking, "{\"query\": \"Bramblewood\", \"q2\": \"bramblewood tiles\", \"q3\": \"BRAMBLEWOOD\"} Acme said hi");
-        Assert.Equal("{\"query\": \"Company-1\", \"q2\": \"Company-1\", \"q3\": \"Company-1\"} Company-2 said hi", masked);
-        Assert.Equal(1, Found(masking, "search \"Bramblewood\""));
-        Assert.Equal("the group said inc. and the", Mask(masking, "the group said inc. and the"));
+        var written = MaskedAndClean(masking, text);
+        Assert.True(written == masked, $"{row}: '{text}' is masked as '{written}', not '{masked}'.");
+        Assert.True((Found(masking, text) > 0) == (masked != text), $"{row}: the check on '{text}' does not agree with the masking.");
     }
 
     /// <summary>
@@ -517,6 +548,20 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("{\"name\":\"Contact-1\"}", Mask(masking, JsonSerializer.Serialize(new { name = "INÉS" })));
         Assert.Equal("{\"co\":\"Company-1\"}", Mask(masking, JsonSerializer.Serialize(new { co = "Café Rouge" })));
         Assert.Equal("Contact-1 of Company-1", Mask(masking, "Inés Okafor of Café Rouge"));
+
+        // A word of a company's name alone, and a name of two letters, are found as JSON spells them only where they are
+        // spelled and capitalised as the contact list writes them, in either case of an escape's digits.
+        var spelledOnly = Masking(new MaskedContact("Tô", "Lâm", "Café Rouge", []));
+        foreach (var (text, masked) in new[]
+        {
+            ("{\"v\": \"Caf\\u00e9\", \"w\": \"Caf\\u00E9\"}", "{\"v\": \"Company-1\", \"w\": \"Company-1\"}"),
+            ("{\"v\": \"T\\u00f4\", \"w\": \"T\\u00F4\"}", "{\"v\": \"Contact-1\", \"w\": \"Contact-1\"}"),
+            ("{\"v\": \"caf\\u00e9\", \"w\": \"CAF\\u00C9\", \"x\": \"t\\u00f4\", \"y\": \"T\\u00D4\"}", "{\"v\": \"caf\\u00e9\", \"w\": \"CAF\\u00C9\", \"x\": \"t\\u00f4\", \"y\": \"T\\u00D4\"}"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(spelledOnly, text));
+            Assert.Equal(masked != text, Found(spelledOnly, text) > 0);
+        }
 
         var quoted = Masking(new MaskedContact(string.Empty, string.Empty, "The \"Best\" Co", []));
         Assert.Equal("{\"co\": \"Company-1\"}", Mask(quoted, "{\"co\": \"The \\\"Best\\\" Co\"}"));

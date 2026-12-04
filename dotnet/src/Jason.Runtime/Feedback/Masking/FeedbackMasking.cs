@@ -57,17 +57,19 @@ public enum MaskKind
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
 /// address or a number of theirs <c>[Contact-N email]</c>, <c>[Contact-N phone]</c> or <c>[Contact-N linkedin]</c>,
 /// numbered within one item in the order met, so the same person reads the same throughout it. A name is found in any case
-/// and across a line break, as a whole word: digits and underscores separate words, a letter does not. A name that is also
-/// an everyday word — Grant, Will, Long — is found only as the contact list spells it and capitalised, so "grant access"
-/// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
-/// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
-/// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés; without its accents where any of its words has three letters or more,
-/// <c>Jose Garcia</c> for José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
-/// decomposed, as a file listing writes it, since a text is compared composed. A name in a script written without
-/// spaces — Chinese, Japanese, Korean — is also found joined, family name first or last, wherever it stands, since the
-/// words around it touch it. A name spelled otherwise — inflected, misspelled, glued into a file's name — is not found: no
-/// list holds every spelling.
+/// and across a line break, as a whole word: digits and underscores separate words, a letter does not. A name alone that is
+/// also an everyday word — Grant, Will, Long — or of two letters — To, An, HP — is found only as the contact list spells it
+/// and capitalised, so "grant access" and "how to" stay. Each word of a company's name of three letters or more is found
+/// on its own too, unless it only says what kind of company it is, and only so spelled: <c>jason campaign list</c> stays
+/// beside a contact at Campaign Monitor. A name of several words is found in any case, a company's whole name among them;
+/// a company of one word is a name alone. The words Jason, Claude and Reply, however capitalised, are never found alone,
+/// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
+/// A name is also found, in the cases it is found in, as JSON writes it, <c>Inés</c> for Inés; without its accents
+/// where any of its words has three letters or more, <c>Jose Garcia</c> for José García; with any of an apostrophe's
+/// spellings, <c>O’Brien</c> for O'Brien; and decomposed, as a file listing writes it, since a text is compared composed.
+/// A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name first or
+/// last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled, glued
+/// into a file's name — is not found: no list holds every spelling.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -164,7 +166,7 @@ public sealed partial class FeedbackMasking
                 {
                     foreach (var spelling in Spellings(name))
                     {
-                        AddTerm(spelling, person, everydayRule: true);
+                        AddTerm(spelling, person, AsSpelled(spelling));
                     }
                 }
             }
@@ -180,7 +182,7 @@ public sealed partial class FeedbackMasking
                 }
 
                 var term = new Mark(MaskKind.Company, number, null);
-                AddTerm(company, term, everydayRule: true);
+                AddTerm(company, term, AsSpelled(company));
                 foreach (var found in Word().EnumerateMatches(company))
                 {
                     if (found.Length < 3 || found.Length == company.Length)
@@ -188,10 +190,12 @@ public sealed partial class FeedbackMasking
                         continue;
                     }
 
+                    // A word alone is every such word a text holds, a command of Jason's among them (campaign for Campaign
+                    // Monitor), so it is found only as written here; the whole name above is found in any case.
                     var word = company.Substring(found.Index, found.Length);
                     if (!CompanyKindWords.Contains(word.ToLowerInvariant()))
                     {
-                        AddTerm(word, term, everydayRule: true);
+                        AddTerm(word, term, asSpelled: true);
                     }
                 }
             }
@@ -446,26 +450,37 @@ public sealed partial class FeedbackMasking
         else if (value.Length >= 4)
         {
             var name = string.IsNullOrWhiteSpace(channel) ? "channel" : channel.Trim();
-            AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), everydayRule: false);
+            AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), asSpelled: false);
         }
     }
 
-    private void AddTerm(string text, Mark term, bool everydayRule)
+    /// <summary>
+    /// Whether a name alone is found only as the contact list spells it and capitalised: an everyday word, Grant or Will,
+    /// and a name of two letters, To or HP, which is every "to" and "hp" a text holds. A name of several words is found in
+    /// any case.
+    /// </summary>
+    private static bool AsSpelled(string name) =>
+        !name.Contains(' ', StringComparison.Ordinal) && (name.Length == 2 || EverydayWords.Contains(name.ToLowerInvariant()));
+
+    /// <param name="text">The term.</param>
+    /// <param name="term">What it is written as.</param>
+    /// <param name="asSpelled">
+    /// Whether it is found only as spelled here and capitalised, as a sentence's first word or a title writes it, in each
+    /// of its spellings; otherwise in any case.
+    /// </param>
+    private void AddTerm(string text, Mark term, bool asSpelled)
     {
         if (ProductNames.Contains(text))
         {
             return;
         }
 
-        var key = text.ToLowerInvariant();
-        if (everydayRule && !key.Contains(' ', StringComparison.Ordinal) && EverydayWords.Contains(key))
+        string[] spellings = asSpelled
+            ? [.. new[] { text, char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant() }.Distinct(StringComparer.Ordinal)]
+            : [text];
+        foreach (var spelling in spellings)
         {
-            _terms.AddAsSpelled(text, term);
-            _terms.AddAsSpelled(char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant(), term);
-        }
-        else
-        {
-            _terms.AddAnyCase(text, term);
+            Add(spelling);
         }
 
         if (!NeedsEscape(text))
@@ -473,16 +488,31 @@ public sealed partial class FeedbackMasking
             return;
         }
 
-        // The same term as JSON writes it: Inés for Inés, \" for a quote. The text is folded to lower case where it
-        // is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits differ.
-        foreach (var variant in new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal))
+        // The same term as JSON writes it: Inés for Inés, \" for a quote. A term found in any case is folded to lower
+        // case where it is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits
+        // differ; one found only as spelled, by the escapes of its own spellings, the two encoders writing the digits in
+        // either case.
+        var variants = asSpelled ? spellings : new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal);
+        foreach (var variant in variants)
         {
             foreach (var escaped in new[] { JsonEscapes.Encode(variant), AsciiEscaped(variant) }.Distinct(StringComparer.Ordinal))
             {
                 if (escaped != variant)
                 {
-                    _terms.AddAnyCase(escaped, term);
+                    Add(escaped);
                 }
+            }
+        }
+
+        void Add(string spelling)
+        {
+            if (asSpelled)
+            {
+                _terms.AddAsSpelled(spelling, term);
+            }
+            else
+            {
+                _terms.AddAnyCase(spelling, term);
             }
         }
     }
