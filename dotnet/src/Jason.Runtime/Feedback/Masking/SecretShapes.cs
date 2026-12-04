@@ -21,7 +21,10 @@ namespace Jason.Runtime.Feedback.Masking;
 /// <c>key</c> or <c>pass</c> after a separator (<c>X_API_KEY</c>, <c>DB_PASS</c>) — quoted in JSON, assigned, after a colon,
 /// after an option, or after <c>Bearer</c> and the like, and a password in an address before its <c>@</c>. A value
 /// quoted or assigned is a secret whatever it looks like; one after a colon, an option or a word is one only where it
-/// looks like a key, so prose such as "the token: expired" stays. A quote may be escaped, once or more, with a backslash or
+/// looks like a key, so prose such as "the token: expired" stays. Where the value after a colon or an option does not,
+/// the word after it on the same line is the secret if it looks like one — a user's name or an address, then the
+/// password: <c>auth: jane Winter2024!</c> — and no word further; a version or a moment there goes too, the price of it.
+/// A value that is a reference, below, stops it. A quote may be escaped, once or more, with a backslash or
 /// as <c>\u0022</c>, which is how Jason's own answers write one inside a string, so JSON inside JSON is read too.
 /// </para>
 /// <para>
@@ -38,6 +41,9 @@ internal static partial class SecretShapes
         "null none true false undefined value example placeholder redacted secret password token string your-key your_key yourkey changeme"
             .Split(' '),
         StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The fewest characters a value after a colon or an option has to be a secret by its look.</summary>
+    private const int MinimumUnquoted = 6;
 
     private const string PemBody = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=:,- \t\r\n\\";
 
@@ -65,9 +71,15 @@ internal static partial class SecretShapes
                     continue;
                 }
 
-                if (always || LooksSecret(value.Value))
+                if (always || value.Length >= MinimumUnquoted && LooksSecret(value.Value))
                 {
                     found.Add((value.Index, value.Index + value.Length));
+                }
+                else if (match.Groups["next"] is { Success: true } next && !IsReference(next.Value) && !next.Value.StartsWith('-') && LooksSecret(next.Value))
+                {
+                    // A user's name or an address, then the password: auth: jane Winter2024!. One word further, on the
+                    // same line, and no more.
+                    found.Add((next.Index, next.Index + next.Length));
                 }
             }
         }
@@ -163,10 +175,10 @@ internal static partial class SecretShapes
     [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*=\s*(?<v>[^\s""'\\&;,|<>(){}\[\]`]{4,})(?![(\w])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Assigned();
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\,;)}\]]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Colon();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Flag();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_])(?:bearer|basic|token|secret|password|api[_ -]?key)\s+(?<v>[A-Za-z0-9._~+/=-]{12,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

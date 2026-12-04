@@ -115,6 +115,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("jason journal list --key approvals --limit 50")]
     [InlineData("jason preference set key tone_of_voice")]
     [InlineData("the token: expired")]
+    [InlineData("the token: expired\nv0.53.0 retried it")]
     [InlineData("export REPLY_API_KEY=$REPLY_API_KEY")]
     [InlineData("TOKEN=${GITHUB_TOKEN}")]
     [InlineData("the secret sauce of a good campaign")]
@@ -140,9 +141,10 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a key, a token or a password passing because of how it was written down; the rest of one left beside the
-    /// mark of a value the installation holds inside it; and an item masked right refused because a word follows the
-    /// mark, which the check must not read as the value.
+    /// Catches a key, a token or a password passing because of how it was written down, a password after a user's name or
+    /// an address in the same slot among them; the rest of one left beside the mark of a value the installation holds
+    /// inside it; and an item masked right refused because a word follows the mark, which the check must not read as the
+    /// value.
     /// </summary>
     [Theory]
     [InlineData("REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
@@ -184,6 +186,15 @@ public sealed class FeedbackMaskingTests
     [InlineData("DB_PASS=\"abcd1234efgh rest of it\"", "abcd1234efgh rest of it", "DB_PASS=\"[secret]\"", "abcd1234efgh")]
     [InlineData("OPENAI_API_KEY=sk" + "-abcdefghXYZ12345ijklmnop", "sk" + "-abcdefghXYZ12345ijklmnop", "OPENAI_API_KEY=[secret]", "XYZ12345")]
     [InlineData("postgres://reporting_user:Hunter2pass@localhost:5432/crm", "Hunter2pass", "postgres://[secret]:[secret]@localhost:5432/crm", "reporting_user")]
+    [InlineData("OAuth: mateo@soluna.example ya29.a0AfH6SMBx3kqZ9pQ", "ya29.a0AfH6SMBx3kqZ9pQ", "OAuth: [Contact-1 email] [secret]")]
+    [InlineData("auth: jane@acme.example Winter2024!", "Winter2024!", "auth: [email] [secret]")]
+    [InlineData("auth: jane@acme.example, Winter2024!", "Winter2024!", "auth: [email], [secret]")]
+    [InlineData("auth: janedoe Winter2024!", "Winter2024!", "auth: janedoe [secret]")]
+    [InlineData("credentials: bob Hunter2pass99", "Hunter2pass99", "credentials: bob [secret]")]
+    [InlineData("OAuth: someone ya29.a0AfH6SMBx3kqZ9pQ", "ya29.a0AfH6SMBx3kqZ9pQ", "OAuth: someone [secret]")]
+    [InlineData("jason plugin login --token mybox Hunter2pass99", "Hunter2pass99", "jason plugin login --token mybox [secret]")]
+    [InlineData("credentials: robert Hunter2pass99", "Hunter2pass99", "credentials: robert [secret]")]
+    [InlineData("auth: jane Winter2024! then restart", "Winter2024!", "auth: jane [secret] then restart")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
         var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);
@@ -469,7 +480,7 @@ public sealed class FeedbackMaskingTests
             "[email], [phone]",
             MaskedAndClean(masking, "stranger@elsewhere.example, +1 416 555 0199"));
         Assert.Equal(
-            "OAuth: [Contact-1 email] 2026-11-02T14:21:07Z token refreshed",
+            "OAuth: [Contact-1 email] [secret] token refreshed",
             MaskedAndClean(masking, "OAuth: mateo@soluna.example 2026-11-02T14:21:07Z token refreshed"));
         Assert.Equal(
             "see https://www.linkedin.com/in/[secret]",
@@ -623,12 +634,16 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", MaskedAndClean(spaced, "set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
         Assert.Equal("{\"private_key\":\"[secret]/.ssh/id\"}", MaskedAndClean(spaced, "{\"private_key\":\"C:/Users/Ada Quist/.ssh/id\"}"));
 
-        // Where the home or the account's name is not taken as a secret, what follows its mark is not read as the value
-        // of the name before it.
-        Assert.Equal("private key: ~/.ssh/id_ed25519", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist/.ssh/id_ed25519"));
-        Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: ~/creds2.json", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
-        Assert.Equal("jason plugin login --token ~/tok3n.txt", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
-        Assert.Equal("token: <user> v0.53.0", MaskedAndClean(linux, "token: rilo v0.53.0"));
+        // Where the home or the account's name stands first in a secret's slot and is no secret, the word after it is
+        // taken if it looks like one, a password or, the price, a version or a file's name; the check, which does not
+        // read what follows a mark as the value of the name before it, passes what is left.
+        Assert.Equal("credentials: <user> [secret]", MaskedAndClean(linux, "credentials: rilo Hunter2pass99"));
+        Assert.Equal("jason plugin login --token <machine> [secret]", MaskedAndClean(linux, "jason plugin login --token rilo-laptop Hunter2pass99"));
+        Assert.Equal("token: <user> [secret]", MaskedAndClean(linux, "token: rilo v0.53.0"));
+        Assert.Equal("private key: [secret]", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist/.ssh/id_ed25519"));
+        Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: [secret]", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
+        Assert.Equal("jason plugin login --token [secret]", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
+        Assert.Equal("private key: ~ 2026-11-02T14:21:07Z", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist 2026-11-02T14:21:07Z"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
