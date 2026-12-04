@@ -345,7 +345,9 @@ public partial class InteractiveSkillTests
 
     /// <summary>
     /// After the dry run, one question and nothing else. A host that offered a report instead, or beside the file, left
-    /// the person choosing between things they had not asked about, and wrote nothing they had.
+    /// the person choosing between things they had not asked about, and wrote nothing they had. The lead to the feedback
+    /// offer ends the answer that settles a matter, and the question is not that answer: told both to offer no
+    /// alternatives and to end its answer with the offer, a session had two rules for one message.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
@@ -354,7 +356,7 @@ public partial class InteractiveSkillTests
         var skill = Flattened("troubleshooting-jason");
 
         Assert.Contains(
-            "It writes nothing; it lists what a plain run would write, and where. **Then ask the person one question — may I write the file? — and stop. Offer no alternatives; a report written instead, or beside it, is not what they were asked about.** The bundle holds",
+            "It writes nothing; it lists what a plain run would write, and where. **Then ask the person one question — may I write the file? — and stop.** That question ends the message: a report written instead, or beside it, is not what they were asked about, and the matter is not settled yet, so the feedback offer the lead above names waits for the message that settles it. The bundle holds",
             skill,
             StringComparison.Ordinal);
     }

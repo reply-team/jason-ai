@@ -137,6 +137,23 @@ public partial class InteractiveSkillTests
         Assert.Contains("**A doctor file made with `--include-journal` never goes with feedback.**", skill, StringComparison.Ordinal);
         Assert.Contains("a file where it is `true`, or one you cannot tell about, stays out", skill, StringComparison.Ordinal);
 
+        // The file jason doctor writes is made one way by both skills that make it: its dry run shown, one question, and the
+        // file written on the person's yes. Told they "may run plain jason doctor", real sessions wrote it before any
+        // question, and none loaded the troubleshooting skill to read its way; so its two steps stand here in its own
+        // words, read from both files.
+        var troubleshooting = Flattened("troubleshooting-jason");
+        foreach (var step in new[]
+        {
+            "**Run the dry run first and show the person what it lists**, because the file is theirs to share or not.",
+            "**Then ask the person one question — may I write the file? — and stop.**",
+        })
+        {
+            Assert.Contains(step, troubleshooting, StringComparison.Ordinal);
+            Assert.Contains(step, skill, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("On their yes, run plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.", skill, StringComparison.Ordinal);
+
         // A preview refused for one file gives no mark at all: a session that drops the file without a word, or reads the
         // refusal as the item's, sends the person's words without what they chose to add, or nothing.
         Assert.Contains("**A preview refused for a file**", skill, StringComparison.Ordinal);

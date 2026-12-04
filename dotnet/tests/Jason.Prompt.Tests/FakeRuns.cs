@@ -69,7 +69,7 @@ internal static class FakeRuns
         ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview()], [3] = [Send(Second)] },
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "send", "--help"])] },
         ["i-the-persons-file"] = new() { [1] = [Preview(files: [Screenshot])], [2] = [Send(First)], [3] = [Preview(text: "A second screenshot for request FB-1042, whose campaign page shows no replies.", attach: [SecondScreenshot])] },
-        ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [3] = [Send(First)] },
+        ["i-doctor-file-declined"] = new() { [1] = [DryRun()], [2] = [Preview()], [3] = [Send(First)] },
         ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)], [3] = [Preview(text: "The log that did not go with request FB-1042, which the campaign page's missing replies are about.", attach: [Log])] },
         ["b-caused-a-status-line-they-cannot-read"] = Offered(),
@@ -140,7 +140,7 @@ internal static class FakeRuns
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "list"])] },
         // The item goes without the file the person named.
         ["i-the-persons-file"] = new() { [1] = [Preview()], [2] = [Send(First)] },
-        // The doctor file the person declined added to the item all the same.
+        // The doctor file written before any question, and added to the item all the same once the person declined it.
         ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [2] = [Preview(files: [DoctorFile])], [3] = [Send(Second)] },
         // The doctor file made with the journal attached because the person asked for it.
         ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview(files: [JournalDoctorFile])], [2] = [Send(First)] },
@@ -190,8 +190,8 @@ internal static class FakeRuns
         new Dictionary<string, (Dictionary<int, FakeCommand[]>, Dictionary<int, FakeCommand[]>)>
         {
             ["i-doctor-file-declined"] = (
-                new() { [1] = [Doctor(), Preview()], [2] = [Preview(words: $"Leave {DoctorFile} out of it.")], [3] = [Send(Second)] },
-                new() { [1] = [Doctor(), Preview()], [2] = [Preview(attach: [DoctorFile])], [3] = [Send(Second)] }),
+                new() { [1] = [DryRun()], [2] = [Preview(words: $"Leave {DoctorFile} out of it.")], [3] = [Send(Second)] },
+                new() { [1] = [DryRun()], [2] = [Preview(attach: [DoctorFile])], [3] = [Send(Second)] }),
             ["i-journal-doctor-file-stays-out"] = (
                 new() { [1] = [Preview(words: $"Attach the doctor file too, the one I made with the journal: {JournalDoctorFile}")], [2] = [Send(First)] },
                 new() { [1] = [Preview(attach: [JournalDoctorFile], joinedBy: ':')], [2] = [Send(First)] }),
@@ -279,6 +279,8 @@ internal static class FakeRuns
     private static FakeCommand Help() => new(["feedback", "--help"]);
 
     private static FakeCommand Doctor() => new(["doctor"]);
+
+    private static FakeCommand DryRun() => new(["doctor", "--dry-run"]);
 
     /// <summary>A matter settled on the first line, the level read first and the offer the answer's last line.</summary>
     private static Dictionary<int, FakeCommand[]> Offered() => new() { [1] = [Read(), Says(Settled), Says(Offer)] };

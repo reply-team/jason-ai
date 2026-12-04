@@ -519,8 +519,9 @@ jason doctor
 
 **Run the dry run first and show the person what it lists**, because the file is theirs to share or not. It
 writes nothing; it lists what a plain run would write, and where. **Then ask the person one question — may I
-write the file? — and stop. Offer no alternatives; a report written instead, or beside it, is not what they
-were asked about.** The bundle holds the versions; whether the
+write the file? — and stop.** That question ends the message: a report written instead, or beside it, is not what
+they were asked about, and the matter is not settled yet, so the feedback offer the lead above names waits for the
+message that settles it. The bundle holds the versions; whether the
 runtime answered and what it says about itself; the shape of the settings — keys, types and lengths, with a
 value only for the settings its own list names; the work items counted by kind and status, and the newest
 failures by their codes; recent errors and a bounded slice of the logs; and the chronicle's metadata — how
