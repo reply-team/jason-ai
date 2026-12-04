@@ -772,7 +772,13 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   refused as `host` `enum`, naming those words and never the value given. The masking
   replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
   (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
-  addresses, and secrets by their shape and by their name; Jason's own ids, codes, commands and versions stay. The words
+  addresses, and secrets by their shape, by their name, and, where the installation holds them for its plugins, under
+  `Plugins:Config` and in the variables granted to them, as they are, each of eight characters or more; Jason's own ids,
+  codes, commands and versions stay, unless one of those values is the same text, which is masked as a secret. A
+  contact's name is found as the contact list spells it, without its accents (a part under three letters only as
+  spelled), with any spelling of an apostrophe, and, in a script written without spaces, joined; a contact's number is found written
+  nationally too, without its country code and with or without a leading 0, where eight digits or more are left. A
+  nickname or a misspelling of a name is not found. The words
   Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
   Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
   the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,
@@ -786,7 +792,9 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   The account is the global default route's where its plugin sends feedback, else the first a route binds at one that
   does; `plugin` and `binding` name another of them, and one no route binds at such a plugin is
   `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item
-  themselves, and that the place is public.
+  themselves, and that the place is public; for an item with files, its `notes` say too that the files were never
+  masked, that each is read before it is added there, and that a file `jason doctor --include-journal` wrote is never
+  added.
   `files` names up to ten files that go with the item, each by its absolute path, in the order given: a file of 1 byte
   to 25 MB this account can see. A relative path, one that is not there, a folder, an empty file, one over 25 MB and the
   same file twice are refused as `files[N]` `not_absolute`, `not_found`, `not_a_file`, `empty`, `too_large` and
@@ -808,8 +816,9 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   takes at most one and the files the rest, so a send with files may take minutes. A send runs to its end when its caller
   gives up, and a repeat of a mark that made a request is answered with it again and makes no second one. Each file is
   read again before the plugin is invoked: one that is gone, is no longer a file or has another size is
-  `feedback_file_changed`, `409`, and nothing is sent; the person previews the item again. A mark no preview of this runtime made, or one past its day, is
-  `feedback_preview_unknown`; one whose request may have been made is `feedback_outcome_unknown`: the runtime never sends that mark again, and the
+  `feedback_file_changed`, `409`, and nothing is sent; the person previews the item again. A mark no preview of this runtime made, one past its day, or one
+  that made no request and was pushed out, the oldest of those, by a preview that came while 64 were held, is `feedback_preview_unknown`; a mark whose send made a request, or may
+  have made one, is kept for its whole day, however many previews come after it; one whose request may have been made is `feedback_outcome_unknown`: the runtime never sends that mark again, and the
   caller does not preview the same item again to send it, which may make a second request; if the first was made, its
   answer comes by the provider's email. A provider's limit or
   throttle is `429` and retryable. An actor not `human` is refused with `feedback_not_human`, no named person with
@@ -906,8 +915,10 @@ interrupted.
   `launches.lift`, which needs a person by name: a run that lifted the daily limits would let every role in every
   campaign past them for the rest of the day on no person's word. So is `campaign.review`, which needs a person by name
   too: a run that asked a campaign's manager for a review would launch a check-in on no person's word, and a check-in
-  that asked for its own successor would review for ever. So is `feedback.send`, which needs a person by name: an item
-  goes to the team that makes Jason under the person's own account, and only once they have read it.
+  that asked for its own successor would review for ever. So is `feedback.send`, which takes a person: an item goes to
+  the team that makes Jason under the person's own account, and only once they have read it. Outside a run,
+  `jason feedback send` given no `--actor` names the operating system account's user, as the CLI's default actor does; inside one
+  it is refused whatever it names.
 - **Work**: `workitem.create`, with `kind` `ai_role` for a role's work or `provider_op` for an operation a plugin
   performs, its arguments in the context's `input` and checked against the operation's contract
   ([docs/contracts/](contracts/README.md)). Work that reaches a real person waits for a person's approval, however it

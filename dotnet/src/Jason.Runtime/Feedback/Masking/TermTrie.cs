@@ -180,6 +180,9 @@ internal static class TermBounds
     /// <summary>A contact's name or company ends where the next character is not a letter.</summary>
     public static bool NoLetterAfter(string text, int index) => index >= text.Length || !IsLetter(text[index]);
 
+    /// <summary>A name joined in a script written without spaces begins and ends anywhere: the words around it touch it.</summary>
+    public static bool Anywhere(string text, int index) => true;
+
     /// <summary>
     /// The machine's or the account's name begins where no letter or digit touches it, or after a JSON escape, a quote's
     /// and a slash's included; an underscore separates.

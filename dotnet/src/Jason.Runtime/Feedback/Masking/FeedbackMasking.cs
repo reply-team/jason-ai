@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Jason.Contracts.Plugins;
 
 namespace Jason.Runtime.Feedback.Masking;
 
@@ -43,8 +44,11 @@ public enum MaskKind
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>In order.</b> The machine's names first, so a home directory reads <c>~</c> even where a contact shares the account's
-/// name. Secrets next, so the password of <c>user:password@host</c> is not read as an address. Then email addresses,
+/// <b>In order.</b> Secrets first: the values the installation holds for its plugins, under <c>Plugins:Config</c> and in the
+/// variables granted to them, wherever they stand, then the secrets by their shape or name, so the password of
+/// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
+/// it; a secret that overlaps a name or a directory of the machine takes it whole, so no part of the account's name is left
+/// beside it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
 /// LinkedIn addresses, contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
 /// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
@@ -57,7 +61,11 @@ public enum MaskKind
 /// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
 /// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
 /// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés.
+/// JSON writes it, <c>Inés</c> for Inés; without its accents where it has three letters or more, <c>Jose Garcia</c> for
+/// José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and decomposed, as a file listing writes
+/// it, since a text is compared composed. A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name
+/// first or last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled,
+/// glued into a file's name — is not found: no list holds every spelling.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -84,23 +92,57 @@ public sealed partial class FeedbackMasking
             .Split(' '),
         StringComparer.Ordinal);
 
+    /// <summary>An apostrophe as a keyboard, a word processor, a phone and a linguist type it.</summary>
+    private static readonly char[] Apostrophes = ['\'', '\u2019', '\u2018', '\u02BC'];
+
     private static readonly JavaScriptEncoder JsonEscapes = JavaScriptEncoder.Default;
 
     private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly MachineNameFinder _machine;
+
+    /// <summary>The installation's own secret values, found exactly, as written and as JSON writes them, wherever they stand.</summary>
+    private readonly TermTrie<Mark> _secrets = new(TermBounds.Anywhere, TermBounds.Anywhere);
     private readonly TermTrie<Mark> _terms = new(TermBounds.NoLetterBefore, TermBounds.NoLetterAfter);
+
+    /// <summary>Names in a script written without spaces, joined, found wherever they stand: the next word touches them.</summary>
+    private readonly TermTrie<Mark> _joined = new(TermBounds.Anywhere, TermBounds.Anywhere);
     private readonly Dictionary<string, int> _emails = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _linkedIns = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _phones = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _phoneTails = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<(string Digits, int Contact)>> _phoneEnds = new(StringComparer.Ordinal);
 
-    public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts)
+    /// <summary>
+    /// The fewest digits a number written nationally has once its trunk 0 is dropped: Singapore's and Denmark's eight.
+    /// Fewer would take a year, a short id or a time for a contact's number.
+    /// </summary>
+    private const int NationalDigits = 8;
+
+    /// <param name="machine">The machine's and the account's names and directories.</param>
+    /// <param name="contacts">Every contact the installation holds.</param>
+    /// <param name="secrets">
+    /// The secret values the installation holds for its plugins, found composed and as given; one shorter than <see cref="Redactor.MinimumSecretLength"/>
+    /// would match ordinary text, so it masks nothing, as it redacts nothing.
+    /// </param>
+    public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts, IEnumerable<string?>? secrets = null)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(contacts);
 
         _machine = new MachineNameFinder(machine);
+        var secret = Mark.Fixed(MaskKind.Secret, SecretShapes.Mark);
+        foreach (var value in secrets ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(value) && value.Length >= Redactor.MinimumSecretLength)
+            {
+                foreach (var spelling in new[] { Composed(value), value }.SelectMany(SecretSpellings).Distinct(StringComparer.Ordinal))
+                {
+                    _secrets.AddAsSpelled(spelling, secret);
+                }
+            }
+        }
+
         var companies = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var contact = 0; contact < contacts.Count; contact++)
         {
@@ -108,11 +150,20 @@ public sealed partial class FeedbackMasking
             var first = Squash(contacts[contact].FirstName);
             var last = Squash(contacts[contact].LastName);
             var whole = first.Length == 0 || last.Length == 0 ? first + last : first + " " + last;
+            if (first.Length > 0 && last.Length > 0 && WrittenWithoutSpaces().IsMatch(first) && WrittenWithoutSpaces().IsMatch(last))
+            {
+                _joined.AddAnyCase(last + first, person);
+                _joined.AddAnyCase(first + last, person);
+            }
+
             foreach (var name in (ReadOnlySpan<string>)[whole, first, last])
             {
                 if (name.Length >= 2)
                 {
-                    AddTerm(name, person, everydayRule: true);
+                    foreach (var spelling in Spellings(name))
+                    {
+                        AddTerm(spelling, person, everydayRule: true);
+                    }
                 }
             }
 
@@ -162,14 +213,24 @@ public sealed partial class FeedbackMasking
             return text ?? string.Empty;
         }
 
-        var pieces = new Pieces(text);
+        var pieces = new Pieces(Composed(text));
+        if (!_secrets.IsEmpty)
+        {
+            pieces.Replace(piece => Secrets(piece, _secrets.Find(piece).Select(found => (found.Start, found.Start + found.Length))));
+        }
+
+        pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
-        pieces.Replace(piece => SecretShapes.Spans(piece).Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
         pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
         pieces.Replace(LinkedIns);
         pieces.Replace(ContactPhones);
         pieces.Replace(piece => ContactShapes.Phone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
         pieces.Replace(piece => ContactShapes.PlainPhone().Matches(piece).Select(match => (match.Index, match.Length, Mark.Fixed(MaskKind.Phone, "[phone]"))));
+        if (!_joined.IsEmpty)
+        {
+            pieces.Replace(piece => _joined.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
+        }
+
         if (!_terms.IsEmpty)
         {
             pieces.Replace(piece => _terms.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
@@ -198,8 +259,46 @@ public sealed partial class FeedbackMasking
         return check.Counts;
     }
 
+    /// <summary>
+    /// The secrets in a piece, each grown over a name or a directory of the machine it overlaps, so a value that stops at
+    /// a space inside the home's path takes the whole path rather than leave the rest of the account's name after it.
+    /// </summary>
+    private IEnumerable<(int, int, Mark)> Secrets(string piece, IEnumerable<(int Start, int End)> spans)
+    {
+        var found = spans.OrderBy(span => span.Start).ToList();
+        if (found.Count == 0)
+        {
+            return [];
+        }
+
+        var names = _machine.Find(piece).Select(name => (Start: name.Start, End: name.Start + name.Length)).ToList();
+        var grown = new List<(int Start, int End)>();
+        foreach (var (start, end) in found)
+        {
+            var (from, to) = (start, end);
+            foreach (var name in names)
+            {
+                if (name.Start < to && name.End > from)
+                {
+                    (from, to) = (Math.Min(from, name.Start), Math.Max(to, name.End));
+                }
+            }
+
+            if (grown.Count > 0 && from <= grown[^1].End)
+            {
+                grown[^1] = (grown[^1].Start, Math.Max(grown[^1].End, to));
+            }
+            else
+            {
+                grown.Add((from, to));
+            }
+        }
+
+        return grown.Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark)));
+    }
+
     private Mark EmailMark(string address) =>
-        _emails.TryGetValue(address, out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
+        _emails.TryGetValue(ContactShapes.WithAtSign(address), out var contact) ? new Mark(MaskKind.Contact, contact, "email") : Mark.Fixed(MaskKind.Email, "[email]");
 
     private IEnumerable<(int, int, Mark)> LinkedIns(string piece)
     {
@@ -216,7 +315,11 @@ public sealed partial class FeedbackMasking
     /// <summary>
     /// Each contact's number in a run of digits, found by its digits however it is spelled: every stretch of seven to fifteen
     /// digits is tried from each digit in turn, so a run that holds two numbers gives both, and a number of ten digits or
-    /// more is also known by its last ten, so the national and the international spelling are one number.
+    /// more is also known by its last ten, so the national and the international spelling are one number. A stretch that
+    /// is whole groups of the run — it starts and ends where a space, a dash or the run's end parts the digits — is also a
+    /// contact's number written nationally where, with a leading 0 dropped, it has eight digits or more and the contact's
+    /// number ends with it, or it ends with the contact's: <c>0412 345 678</c> for <c>+61 412 345 678</c>, and the other
+    /// way round.
     /// </summary>
     private IEnumerable<(int, int, Mark)> ContactPhones(string piece)
     {
@@ -244,7 +347,14 @@ public sealed partial class FeedbackMasking
                 for (var last = first; last < Math.Min(first + 15, positions.Count); last++)
                 {
                     digits.Append(run.Value[positions[last]]);
-                    if (digits.Length >= 7 && PhoneOwner(digits.ToString()) is { } owner)
+                    if (digits.Length < 7)
+                    {
+                        continue;
+                    }
+
+                    var wholeGroups = (first == 0 || positions[first - 1] != positions[first] - 1)
+                        && (last == positions.Count - 1 || positions[last + 1] != positions[last] + 1);
+                    if ((PhoneOwner(digits.ToString()) ?? (wholeGroups ? NationalOwner(digits.ToString()) : null)) is { } owner)
                     {
                         hit = (last, owner);
                         break;
@@ -274,6 +384,28 @@ public sealed partial class FeedbackMasking
         return digits.Length >= 10 && _phoneTails.TryGetValue(digits[^10..], out var tail) ? tail : null;
     }
 
+    private int? NationalOwner(string digits)
+    {
+        var national = Trunkless(digits);
+        if (national.Length < NationalDigits || !_phoneEnds.TryGetValue(national[^NationalDigits..], out var numbers))
+        {
+            return null;
+        }
+
+        foreach (var (number, contact) in numbers)
+        {
+            if (number.EndsWith(national, StringComparison.Ordinal) || national.EndsWith(number, StringComparison.Ordinal))
+            {
+                return contact;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The digits without the one 0 a national number begins with, its trunk prefix.</summary>
+    private static string Trunkless(string digits) => digits.StartsWith('0') ? digits[1..] : digits;
+
     private void AddChannel(int contact, string channel, string value)
     {
         if (value.Length == 0)
@@ -283,7 +415,7 @@ public sealed partial class FeedbackMasking
 
         if (ContactShapes.IsEmail(value))
         {
-            _emails.TryAdd(value, contact);
+            _emails.TryAdd(ContactShapes.WithAtSign(value), contact);
         }
         else if (ContactShapes.WholeLinkedIn().IsMatch(value))
         {
@@ -295,6 +427,16 @@ public sealed partial class FeedbackMasking
             if (digits.Length >= 10)
             {
                 _phoneTails.TryAdd(digits[^10..], contact);
+            }
+
+            if (Trunkless(digits) is { Length: >= NationalDigits } national)
+            {
+                if (!_phoneEnds.TryGetValue(national[^NationalDigits..], out var numbers))
+                {
+                    _phoneEnds.Add(national[^NationalDigits..], numbers = []);
+                }
+
+                numbers.Add((national, contact));
             }
         }
         else if (value.Length >= 4)
@@ -378,9 +520,102 @@ public sealed partial class FeedbackMasking
         return builder.ToString();
     }
 
-    /// <summary>Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>.</summary>
+    /// <summary>
+    /// A name as the contact list spells it and, where they differ, without its accents, <c>Jose Garcia</c> for
+    /// <c>José García</c>, and with each of an apostrophe's spellings, <c>O’Brien</c> for <c>O'Brien</c>. A name under
+    /// three letters is not folded: <c>Tô</c> without its accent is every "to".
+    /// </summary>
+    private static IEnumerable<string> Spellings(string name)
+    {
+        var folded = name.Length < 3 ? name : WithoutAccents(name);
+        var spellings = new List<string> { name };
+        if (folded != name)
+        {
+            spellings.Add(folded);
+        }
+
+        if (name.IndexOfAny(Apostrophes) < 0)
+        {
+            return spellings;
+        }
+
+        return spellings
+            .SelectMany(spelling => Apostrophes.Select(apostrophe => string.Concat(spelling.Select(character => Apostrophes.Contains(character) ? apostrophe : character))))
+            .Distinct(StringComparer.Ordinal);
+    }
+
+    /// <summary>A secret value as it is and as JSON writes it, escaped as the runtime writes it and with only what JSON requires.</summary>
+    private static IEnumerable<string> SecretSpellings(string value)
+    {
+        string[] spellings;
+        try
+        {
+            spellings = [value, JsonEncodedText.Encode(value).ToString(), JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString()];
+        }
+        catch (ArgumentException)
+        {
+            // A value that is no valid UTF-16 has no JSON spelling.
+            spellings = [value];
+        }
+
+        return spellings.Distinct(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or
+    /// <c>ł</c>, stays. A text no normal form can hold, a lone surrogate in it, as it is.
+    /// </summary>
+    private static string WithoutAccents(string text)
+    {
+        string decomposed;
+        try
+        {
+            decomposed = text.Normalize(NormalizationForm.FormD);
+        }
+        catch (ArgumentException)
+        {
+            return text;
+        }
+
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(character) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>
+    /// Trimmed, with every run of white space one space, so <c>Mateo\nRuiz</c> is the name <c>Mateo Ruiz</c>, and composed
+    /// as a text is before it is masked.
+    /// </summary>
     private static string Squash(string? text) =>
-        string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Composed(string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+
+    /// <summary>
+    /// The text in its composed form, so a name a file listing wrote decomposed, an <c>e</c> and its accent apart, is the
+    /// name the contact list holds; a text no normal form can hold, a lone surrogate in it, as it is. What a text is compared
+    /// with — names, the machine's paths, secret values — is composed too.
+    /// </summary>
+    internal static string Composed(string text)
+    {
+        try
+        {
+            return text.IsNormalized(NormalizationForm.FormC) ? text : text.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return text;
+        }
+    }
+
+    /// <summary>A name in a script that is written without spaces between words: Chinese, Japanese, Korean.</summary>
+    [GeneratedRegex(@"\A[\p{IsCJKUnifiedIdeographs}\p{IsCJKUnifiedIdeographsExtensionA}\p{IsCJKCompatibilityIdeographs}\p{IsHiragana}\p{IsKatakana}\p{IsHangulSyllables}\p{IsHangulJamo}\p{IsHangulCompatibilityJamo}]+\z", RegexOptions.CultureInvariant)]
+    private static partial Regex WrittenWithoutSpaces();
 
     /// <summary>A word of a company's name: letters and digits, never an underscore.</summary>
     [GeneratedRegex(@"[^\W_]+", RegexOptions.CultureInvariant)]

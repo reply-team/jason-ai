@@ -72,7 +72,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(["Company-1", "Contact-1", "Contact-2"], scope.Written.Order(StringComparer.Ordinal));
     }
 
-    /// <summary>Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact.</summary>
+    /// <summary>
+    /// Catches anybody else's address, number or LinkedIn page, or a key, passing because they are not a contact, or because
+    /// of how an address or JSON writes them: a plus sign as <c>\u002B</c>, an at sign as <c>%40</c>, a page of LinkedIn's
+    /// Sales Navigator or Recruiter, or its short address.
+    /// </summary>
     [Fact]
     public void Anybody_else_s_address_number_and_linkedin_page_and_a_key_go_by_their_shape()
     {
@@ -80,11 +84,26 @@ public sealed class FeedbackMaskingTests
 
         Assert.Equal(
             "mail [email] or [phone], key [secret], token: [secret], [linkedin]",
-            MaskedAndClean(masking, "mail bob@acme.example or +1 (415) 555-0101, key sk-abcdefghijklmnopqrstuv, token: abcdef0123456789xyz, https://linkedin.com/in/someone-else"));
+            MaskedAndClean(masking, "mail bob@acme.example or +1 (415) 555-0101, key sk" + "-abcdefghijklmnopqrstuv, token: abcdef0123456789xyz, https://linkedin.com/in/someone-else"));
         Assert.Equal("see [linkedin]", Mask("see linkedin.com/in/someone-else"));
         Assert.Equal("see [linkedin]", Mask("see www.linkedin.com/company/acme"));
         Assert.Equal("call [phone]", Mask("call 415-555-0101"));
         Assert.Equal("call [phone]", Mask("call 415 555 0101"));
+        Assert.Equal("call [phone]", Mask("call +1\u00A0415\u00A0555\u00A00101"));
+        Assert.Equal("call [phone]", Mask("call 415\u202F555\u202F0101"));
+        Assert.Equal("{\"phone\":\"[phone]\"}", MaskedAndClean(masking, JsonSerializer.Serialize(new { phone = "+44 20 7946 0123" })));
+        Assert.Equal("mail [email] or [Contact-1 email]", MaskedAndClean(masking, "mail bob%40acme.example or ines%40brightline.example"));
+        foreach (var page in new[]
+        {
+            "https://www.linkedin.com/sales/lead/ACwAAA1b2C3d4E5,NAME_SEARCH,x9Yz",
+            "https://www.linkedin.com/sales/people/ACwAAA1b2C3d4E5",
+            "https://www.linkedin.com/talent/profile/AEMAAA1b2C3d4E5",
+            "linkedin.com/recruiter/profile/123456789",
+            "https://lnkd.in/dQ4w9WgX",
+        })
+        {
+            Assert.Equal("see [linkedin].", MaskedAndClean(masking, $"see {page}."));
+        }
     }
 
     /// <summary>Catches the masking eating what the team needs to reproduce a problem: ids, versions, moments, exit codes.</summary>
@@ -109,6 +128,9 @@ public sealed class FeedbackMaskingTests
     [InlineData("scheme://user:password@host")]
     [InlineData("API_KEY=xxxxxxxx")]
     [InlineData("error code feedback_limit_reached, retry with jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ")]
+    [InlineData("line 123456:cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD")]
+    [InlineData("event cursor 1733140800:evt_01JB6K8TQ2W9V4MZ0C3Y7H5NRDXX")]
+    [InlineData("sha 1234567:9bced8f0f6c7d2c6765bd7964a20d1a28569cd2c")]
     public void What_the_team_needs_to_reproduce_a_problem_is_kept(string text)
     {
         var masking = new FeedbackMasking(Nobody, Contacts);
@@ -144,6 +166,11 @@ public sealed class FeedbackMaskingTests
     [InlineData("password: hunter2hunter2", "hunter2hunter2")]
     [InlineData("DB_PASSWORD='Tr0ub4dor&3 x'", "Tr0ub4dor&3 x")]
     [InlineData("DB_PASS=\"a b;c&d\" jason status", "a b;c&d")]
+    [InlineData("API key: 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
+    [InlineData("Secret key: 9d8c7b6a5f4e3d2c1b0a", "9d8c7b6a5f4e3d2c1b0a")]
+    [InlineData("API key = 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
+    [InlineData("the bot's token is 7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
+    [InlineData("curl https://api.telegram.org/bot7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh/getUpdates", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret)
     {
         var masking = new FeedbackMasking(Nobody, Contacts);
@@ -185,11 +212,11 @@ public sealed class FeedbackMaskingTests
     public void A_private_key_is_masked_whole_cut_short_and_escaped()
     {
         const string body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7";
-        var whole = "-----BEGIN PRIVATE KEY-----\n" + body + "\n-----END PRIVATE KEY-----\nnext line";
+        var whole = "-----BEGIN " + "PRIVATE KEY-----\n" + body + "\n-----END " + "PRIVATE KEY-----\nnext line";
         var masking = new FeedbackMasking(Nobody, Contacts);
 
         Assert.Equal("[secret]\nnext line", MaskedAndClean(masking, whole));
-        Assert.Equal("cat key.pem\n[secret]", MaskedAndClean(masking, "cat key.pem\n-----BEGIN RSA PRIVATE KEY-----\n" + body + "\n" + body));
+        Assert.Equal("cat key.pem\n[secret]", MaskedAndClean(masking, "cat key.pem\n-----BEGIN RSA " + "PRIVATE KEY-----\n" + body + "\n" + body));
         var escaped = MaskedAndClean(masking, JsonSerializer.Serialize(new { output = whole }));
         Assert.DoesNotContain(body, escaped, StringComparison.Ordinal);
         Assert.Contains("next line", escaped, StringComparison.Ordinal);
@@ -217,7 +244,11 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Contact-1 access", Mask(Masking(Person("grant", "Holt")), "grant access"));
     }
 
-    /// <summary>Catches a name passing because of its case or a line break inside it.</summary>
+    /// <summary>
+    /// Catches a name passing because of its case, a line break inside it, or another of its ordinary spellings: without
+    /// its accents, with another apostrophe, decomposed where the contact list holds it composed, and in a script written
+    /// without spaces, joined in either order and touched by the next word.
+    /// </summary>
     [Fact]
     public void A_name_or_a_company_is_found_in_any_case_and_across_white_space()
     {
@@ -228,6 +259,36 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(1, Found(masking, "oops mateo ruiz"));
         Assert.Equal(1, Found(masking, "at SOLUNA"));
         Assert.Equal(1, Found(masking, "oops MATEO@SOLUNA.EXAMPLE"));
+
+        var spelled = Masking(Person("José", "García"), Person("Seán", "O'Brien"), Person("Aoife", "O’Hara"));
+        foreach (var (text, masked) in new[]
+        {
+            ("Jose Garcia never got it", "Contact-1 never got it"),
+            ("GARCIA and garcía", "Contact-1 and Contact-1"),
+            ("José García never got it", "Contact-1 never got it"),
+            ("Seán O’Brien replied, then O‘Brien and Sean OʼBrien", "Contact-1 replied, then Contact-1 and Contact-1"),
+            ("Aoife O'Hara and O’Hara", "Contact-1 and Contact-1"),
+            (JsonSerializer.Serialize(new { name = "Seán O’Brien" }), "{\"name\":\"Contact-1\"}"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(spelled, text));
+            Assert.True(Found(spelled, text) > 0, text);
+        }
+
+        // A part under three letters is found only as the list spells it: Tô folded is every "to".
+        var shortPart = Masking(Person("Lâm", "Tô"));
+        Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
+        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
+
+        // A name no normal form can hold, a lone surrogate in it, is taken as it is, and the contact is still found.
+        Assert.Equal("Contact-1 replied", Mask(Masking(Person("Ab\uD800c", "Okafor")), "Okafor replied"));
+
+        var joined = Masking(Person("小明", "王"), Person("太郎", "山田"), Person("민준", "김"));
+        Assert.Equal("Contact-1说他没收到邮件", MaskedAndClean(joined, "王小明说他没收到邮件"));
+        Assert.Equal("Contact-1は返事がない", MaskedAndClean(joined, "小明王は返事がない"));
+        Assert.Equal("Contact-1さんから返事がない", MaskedAndClean(joined, "山田太郎さんから返事がない"));
+        Assert.Equal("Contact-1이 답장을 안 했어요", MaskedAndClean(joined, "김민준이 답장을 안 했어요"));
+        Assert.Equal("田太", Mask(joined, "田太"));
     }
 
     /// <summary>Catches a company passing under one word of its name, and the words that only say what kind it is being eaten.</summary>
@@ -283,7 +344,10 @@ public sealed class FeedbackMaskingTests
     public void Underscores_and_digits_do_not_hide_a_name(string text, string masked) =>
         Assert.Equal(masked, Mask(text));
 
-    /// <summary>Catches a contact's number passing under another spelling, and other numbers taken for it.</summary>
+    /// <summary>
+    /// Catches a contact's number passing under another spelling — written nationally, where the national number has
+    /// fewer than ten digits, with the trunk 0 or none, or grouped with no-break spaces — and other numbers taken for it.
+    /// </summary>
     [Fact]
     public void A_contact_s_number_is_found_by_its_digits_however_it_is_spelled()
     {
@@ -295,6 +359,30 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("[Contact-1 phone] [phone]", Mask(masking, "44 20 7946 0958 415-555-0101"));
         Assert.Equal("x+[Contact-1 phone]", Mask(masking, "x++442079460958"));
         Assert.Equal("tel_[Contact-1 phone]", Mask(masking, "tel_02079460958"));
+        Assert.Equal("call [Contact-1 phone]", MaskedAndClean(masking, "call 020 7946 0958"));
+
+        foreach (var (stored, written) in new[]
+        {
+            ("+61 412 345 678", "0412 345 678"),
+            ("+61412345678", "0412 345 678"),
+            ("+33 6 12 34 56 78", "06 12 34 56 78"),
+            ("+34 612 34 56 78", "612 34 56 78"),
+            ("+31 6 12345678", "06-12345678"),
+            ("+65 9123 4567", "9123 4567"),
+            ("0412 345 678", "+61 412 345 678"),
+            ("0412 345 678", "+61412345678"),
+            ("+33 6 12 34 56 78", "0033 6 12 34 56 78"),
+        })
+        {
+            var national = Masking(Channel("phone", stored));
+            Assert.Equal("the mobile [Contact-1 phone] rejects the step", MaskedAndClean(national, $"the mobile {written} rejects the step"));
+        }
+
+        var australian = Masking(Channel("phone", "+61 412 345 678"));
+        foreach (var kept in new[] { "build 412345 of 2026", "ticket 2345678", "order 412-345 at 06:12", "the id 7412345678" })
+        {
+            Assert.Equal(kept, Mask(australian, kept));
+        }
     }
 
     /// <summary>Catches a short value of a contact's eating parts of longer words.</summary>
@@ -356,7 +444,7 @@ public sealed class FeedbackMaskingTests
 
         Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Email] = 1 }, masking.StillFound("mail stranger@elsewhere.example about it", new HashSet<string>()));
         Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Phone] = 1 }, masking.StillFound("call +1 416 555 0199", new HashSet<string>()));
-        Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Secret] = 1 }, masking.StillFound("used key sk-abcdefghijklmnop12345", new HashSet<string>()));
+        Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Secret] = 1 }, masking.StillFound("used key sk" + "-abcdefghijklmnop12345", new HashSet<string>()));
         Assert.Equal(new Dictionary<MaskKind, int> { [MaskKind.Secret] = 1 }, masking.StillFound("api_key=ab12cd34ef56gh78", new HashSet<string>()));
     }
 
@@ -408,7 +496,7 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("Company-1", Mask(quoted, "The \"Best\" Co"));
     }
 
-    /// <summary>Catches a path that names the person reaching the team, on any system and through JSON.</summary>
+    /// <summary>Catches a path that names the person reaching the team, on any system, through JSON and percent-encoded in an address.</summary>
     [Fact]
     public void The_home_directory_reads_as_a_tilde_wherever_it_stands()
     {
@@ -423,6 +511,17 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(@"""~\\x""", Mask(windows, @"""C:\\Users\\rilo\\x"""));
         Assert.Equal("/home/rilowe/x", Mask(linux, "/home/rilowe/x"));
         Assert.Equal("/home/<user>-old/x", Mask(linux, "/home/rilo-old/x"));
+
+        var spaced = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), []);
+        Assert.Equal("open file:///~/AppData/x.log", MaskedAndClean(spaced, "open file:///C:/Users/Ada%20Quist/AppData/x.log"));
+        Assert.Equal("see file:///~/AppData/x.log", MaskedAndClean(spaced, "see file:///C%3A/Users/Ada%20Quist/AppData/x.log"));
+        Assert.Equal("see file:///~/x.log", MaskedAndClean(spaced, "see file:///c%3A/Users/Ada%20Quist/x.log"));
+        Assert.Equal("?user=<user>&page=2", MaskedAndClean(spaced, "?user=Ada%20Quist&page=2"));
+        var accented = new FeedbackMasking(new MachineNames("/home/zoë", "/home/zoë/.jason", null, null, "zoë", "desk", null), []);
+        Assert.Equal("open file:~/notes.txt", MaskedAndClean(accented, "open file:///home/zo%C3%AB/notes.txt"));
+        Assert.Equal("open file:~/notes.txt", MaskedAndClean(accented, "open file:///home/zo%c3%ab/notes.txt"));
+        var decomposed = new FeedbackMasking(new MachineNames("/Users/zoe\u0308", "/Users/zoe\u0308/.jason", null, null, "zoe\u0308", "desk", null), []);
+        Assert.Equal("wrote ~/notes.txt", MaskedAndClean(decomposed, "wrote /Users/zoe\u0308/notes.txt"));
     }
 
     /// <summary>Catches the account's or the machine's name passing as a word, and words that only begin like them being eaten.</summary>
@@ -439,6 +538,14 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("line\\n<user> said", Mask(linux, "line\\nrilo said"));
         Assert.Equal(2, Found(mac, "in /Users/rilo/x, Rilo said"));
         Assert.Equal("<domain>\\<user> signed in", Mask(new FeedbackMasking(Linux with { Domain = "CORPNET" }, []), "CORPNET\\rilo signed in"));
+
+        // The secrets go first: a database user named like the account must not hide the password after it, and a secret
+        // that ends inside the home's path takes the whole path, so no part of the account's name is left after it.
+        var mira = new FeedbackMasking(new MachineNames("/home/mira", "/home/mira/.jason", null, null, "mira", "mira-desk", null), []);
+        Assert.Equal("postgres://<user>:[secret]@localhost:5432/crm", MaskedAndClean(mira, "postgres://mira:Hunter2pass@localhost:5432/crm"));
+        var spaced = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), []);
+        Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", Mask(spaced,"set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
+        Assert.Equal("{\"private_key\":\"[secret]/.ssh/id\"}", MaskedAndClean(spaced, "{\"private_key\":\"C:/Users/Ada Quist/.ssh/id\"}"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
