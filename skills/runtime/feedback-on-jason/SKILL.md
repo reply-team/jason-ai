@@ -24,12 +24,11 @@ sections below.
   conversation, whatever the level says, and say that they set the level, which holds in every session, with the
   switch "Suggest feedback" in Settings, under "Feedback"; when they say you may offer again, say that too.
 - In any other mode the preview runs as it does anywhere, and the item reaches it as rule 8 of the chat's instructions
-  hands a request's content, which the chat runs as it stands, each `--attach` before the item's redirection. Piped from
-  `printf` instead, the item may wait on a card, and a command of more than 4,000 characters may be refused. The send is
-  the person's word: run `jason feedback send` only when they tell you to send the item you showed, as the send below,
-  adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command. The level is set on
-  their word as below, its value handed as rule 8 hands content too, with `--actor human:<account>` as Jason's first
-  paragraph names them, before its redirection.
+  hands a request's content, which the chat runs at any length, each `--attach` before the item's redirection. The send
+  is the person's word: run `jason feedback send` only when they tell you to send the item you showed, as the send
+  below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command. The level is
+  set on their word as below, its value handed as rule 8 hands content too, with `--actor human:<account>` as Jason's
+  first paragraph names them, before its redirection.
 <!-- desktop-chat:end -->
 
 ## Two ways in, and the level
