@@ -436,6 +436,9 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(
             "[email], [phone]",
             MaskedAndClean(masking, "stranger@elsewhere.example, +1 416 555 0199"));
+        Assert.Equal(
+            "see https://www.linkedin.com/in/[secret]",
+            MaskedAndClean(new FeedbackMasking(Nobody, Contacts, ["john-doe-12345678"]), "see https://www.linkedin.com/in/john-doe-12345678"));
     }
 
     /// <summary>
