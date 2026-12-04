@@ -174,7 +174,9 @@ it, the masking did not recognise it: word it otherwise in `title` and `text`, l
 holds it, and preview again. Then show the person, from the preview where none is left:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
-2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
+2. what was masked, from `masked`, in words: each number counts places in the item, and a contact's own address,
+   number or LinkedIn address counts as a contact ("contacts were replaced in three places, and an email address in
+   one");
 3. each file, from `files`, by its name and size, and that **the files go as they are: nothing in them is masked**;
 4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no
    account here sends feedback, to the person, masked, to post in public themselves;

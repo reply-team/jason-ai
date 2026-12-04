@@ -182,6 +182,15 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
 
+        // What was masked is counted by places: each mark written is one, and a contact's own address or number is the
+        // contact's. An example that counted people, "two contacts and one email address were replaced", taught a session
+        // to tell the person of two contacts where one contact was named twice.
+        Assert.Contains(
+            "2. what was masked, from `masked`, in words: each number counts places in the item, and a contact's own address, number or LinkedIn address counts as a contact (\"contacts were replaced in three places, and an email address in one\");",
+            skill,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("two contacts and one email address were replaced", skill, StringComparison.Ordinal);
+
         // Where no account here sends feedback, no answer comes by email: the item is handed to the person, masked, to post
         // in public. Pages that promised only an answer by email promised what that person never gets.
         Assert.Contains(
