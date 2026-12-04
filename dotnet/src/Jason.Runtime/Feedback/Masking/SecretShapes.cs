@@ -24,7 +24,9 @@ namespace Jason.Runtime.Feedback.Masking;
 /// looks like a key, so prose such as "the token: expired" stays. Where the value after a colon or an option does not,
 /// the word after it on the same line is the secret if it looks like one — a user's name or an address, then the
 /// password: <c>auth: jane Winter2024!</c> — and no word further; a version or a moment there goes too, the price of it.
-/// A value that is a reference, below, stops it. A quote may be escaped, once or more, with a backslash or
+/// A value that is a reference, below, stops it. A slot's name where a value would stand — <c>pwd:</c> in
+/// <c>auth: pwd: "Hunter2pass99"</c>, <c>--pwd</c> after <c>--auth</c> — is no value, and the slot it names reads its
+/// own. A quote may be escaped, once or more, with a backslash or
 /// as <c>\u0022</c>, which is how Jason's own answers write one inside a string, so JSON inside JSON is read too.
 /// </para>
 /// <para>
@@ -61,7 +63,7 @@ internal static partial class SecretShapes
             found.Add((match.Index, match.Index + match.Length));
         }
 
-        foreach (var (pattern, always) in new[] { (Quoted(), true), (AssignedQuoted(), true), (Assigned(), true), (Colon(), false), (Flag(), false), (ColonFirst(), false), (FlagFirst(), false), (Spaced(), false) })
+        foreach (var (pattern, always) in new[] { (Quoted(), true), (AssignedQuoted(), true), (Assigned(), true), (Colon(), false), (Flag(), false), (Spaced(), false) })
         {
             foreach (Match match in pattern.Matches(text))
             {
@@ -175,23 +177,21 @@ internal static partial class SecretShapes
     [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*=\s*(?<v>[^\s""'\\&;,|<>(){}\[\]`]{4,})(?![(\w])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Assigned();
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A secret's name and a colon, then its value and the word after it. A value that is a slot's own name — up to its
+    /// first colon, the colon followed by a space, a quote or the end — is no value, so the slot it names, nested as YAML
+    /// and JSON write it, reads its own: <c>auth: pwd: "Hunter2pass99"</c>. Only the first colon is looked for, so a long
+    /// word of colons is read once.
+    /// </summary>
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?![^\s""'\\,;)}\]:]*:(?![^\s""'\\,;)}\]]))(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Colon();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_.-])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Flag();
-
     /// <summary>
-    /// <see cref="Colon"/> and <see cref="Flag"/> as they read before they took the word after a value: a value of six
-    /// characters or more. Theirs is short and ends where the value does, so it may be the name of the slot inside, which
-    /// they then pass over — <c>pwd:</c> in <c>auth: pwd: "Hunter2pass99"</c>, <c>--pwd</c> after <c>--auth</c> — and
-    /// these, failing there, read that slot's own value.
+    /// A secret's name as an option, then its value and the word after it; an option's name starts at its first dash, so a
+    /// run of dashes is read once, and a value that begins with a dash is the next option, which reads its own.
     /// </summary>
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\,;)}\]]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ColonFirst();
-
-    [GeneratedRegex(@"(?<![A-Za-z0-9_.-])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?<v>[^\s""'\\]{6,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex FlagFirst();
+    [GeneratedRegex(@"(?<![A-Za-z0-9_.-])--?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s+(?:(?:\\*[""']|\\+u002[27]))?(?!-)(?<v>[^\s""'\\]+)(?=(?:,?[ \t]+(?<next>[^\s""'\\]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Flag();
 
     [GeneratedRegex(@"(?<![A-Za-z0-9_])(?:bearer|basic|token|secret|password|api[_ -]?key)\s+(?<v>[A-Za-z0-9._~+/=-]{12,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Spaced();

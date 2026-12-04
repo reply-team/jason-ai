@@ -142,9 +142,9 @@ public sealed class FeedbackMaskingTests
 
     /// <summary>
     /// Catches a key, a token or a password passing because of how it was written down, a password after a user's name or
-    /// an address in the same slot among them; the rest of one left beside the mark of a value the installation holds
-    /// inside it; and an item masked right refused because a word follows the mark, which the check must not read as the
-    /// value.
+    /// an address in the same slot among them, and one in a slot written inside another, as YAML, JSON or options nest
+    /// them; the rest of one left beside the mark of a value the installation holds inside it; and an item masked right
+    /// refused because a word follows the mark, which the check must not read as the value.
     /// </summary>
     [Theory]
     [InlineData("REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
@@ -198,6 +198,21 @@ public sealed class FeedbackMaskingTests
     [InlineData("auth: pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth: pwd: \"[secret]\"")]
     [InlineData("auth:\n  pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  pwd: \"[secret]\"")]
     [InlineData("credentials:\n  auth: \"Zm9vOmJhcjEyMw==\"", "Zm9vOmJhcjEyMw==", "credentials:\n  auth: \"[secret]\"")]
+    [InlineData("auth: {pwd: \"Hunter2pass99\"}", "Hunter2pass99", "auth: {pwd: \"[secret]\"}")]
+    [InlineData("auth:{pwd:\"Hunter2pass99\"}", "Hunter2pass99", "auth:{pwd:\"[secret]\"}")]
+    [InlineData("{auth: {pwd: 'Hunter2pass99'}}", "Hunter2pass99", "{auth: {pwd: '[secret]'}}")]
+    [InlineData("auth: pwd: 'Hunter2pass99'", "Hunter2pass99", "auth: pwd: '[secret]'")]
+    [InlineData("auth: pwd: Hunter2pass99", "Hunter2pass99", "auth: pwd: [secret]")]
+    [InlineData("token: pwd:\nHunter2pass99", "Hunter2pass99", "token: pwd:\n[secret]")]
+    [InlineData("token: auth: \"Hunter2pass99\"", "Hunter2pass99", "token: auth: \"[secret]\"")]
+    [InlineData("token: (pwd: \"Hunter2pass99\")", "Hunter2pass99", "token: (pwd: \"[secret]\")")]
+    [InlineData("{\"msg\":\"auth: pwd: \\\"Hunter2pass99\\\"\"}", "Hunter2pass99", "{\"msg\":\"auth: pwd: \\\"[secret]\\\"\"}")]
+    [InlineData("token:  \\u0022pwd: \\u0022Hunter2pass99\\u0022", "Hunter2pass99", "token:  \\u0022pwd: \\u0022[secret]\\u0022")]
+    [InlineData("--auth --pwd Hunter2pass99", "Hunter2pass99", "--auth --pwd [secret]")]
+    [InlineData("--token -pwd Hunter2pass99", "Hunter2pass99", "--token -pwd [secret]")]
+    [InlineData("auth:\n  password: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  password: \"[secret]\"")]
+    [InlineData("credentials:\n  token: \"ghx0123456789abcdefghij\"", "ghx0123456789abcdefghij", "credentials:\n  token: \"[secret]\"")]
+    [InlineData("--token --password Hunter2p", "Hunter2p", "--token --password [secret]")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
         var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);
