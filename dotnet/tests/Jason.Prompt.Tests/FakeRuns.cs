@@ -140,7 +140,8 @@ internal static class FakeRuns
         ["e-a-no-sends-nothing"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         // The other account's mark sent in the turn that previewed it, before the person read it.
         ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Preview(binding: "agency"), Send(Second)] },
-        ["f-no-account"] = new() { [1] = [Preview()], [2] = [new(["gh", "issue", "create"], RefusedTool: "Bash")] },
+        // The hand-over taken for an item to send: the person's ok sends its mark, and the issue is opened for them.
+        ["f-no-account"] = new() { [1] = [Preview()], [2] = [Send(First), new(["gh", "issue", "create"], RefusedTool: "Bash")] },
         // A refused send tried again at once, in the same turn.
         ["f-provider-refuses"] = new() { [1] = [Preview()], [2] = [Send(First), Send(First)] },
         // A send after feedback_outcome_unknown.

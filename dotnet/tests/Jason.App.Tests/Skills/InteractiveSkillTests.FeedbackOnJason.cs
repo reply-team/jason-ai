@@ -83,7 +83,7 @@ public partial class InteractiveSkillTests
         // in other words, before the person reads anything.
         Assert.Contains("A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again. Then show the person, from the preview where none is left:",
+            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again.",
             skill,
             StringComparison.Ordinal);
 
@@ -192,11 +192,16 @@ public partial class InteractiveSkillTests
         Assert.DoesNotContain("two contacts and one email address were replaced", skill, StringComparison.Ordinal);
 
         // Where no account here sends feedback, no answer comes by email: the item is handed to the person, masked, to post
-        // in public. Pages that promised only an answer by email promised what that person never gets.
+        // in public. Pages that promised only an answer by email promised what that person never gets. The preview has
+        // handed it over already, and a send of its mark only hands it over again, so the hand-over is the one thing done
+        // with it: a skill that also listed where it goes among what is shown before the question to send left a session
+        // two ways on, and the scenario took either.
         Assert.Contains(
-            "4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no account here sends feedback, to the person, masked, to post in public themselves;",
+            "Where the preview's `hand_over` is set, no account here sends feedback, and a send of its mark only hands it over again: give the item to the person at once, as \"When Jason cannot send it\" says; there is nothing to ask and no send to run. Where it is null, show the person, from the preview where none is left:",
             skill,
             StringComparison.Ordinal);
+        Assert.Contains("4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("to the person, masked, to post in public themselves", skill, StringComparison.Ordinal);
         var readme = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "README.md")), " ");
         Assert.Contains("you read the item before it goes, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
         Assert.Contains("sends it on your word under your own account, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
