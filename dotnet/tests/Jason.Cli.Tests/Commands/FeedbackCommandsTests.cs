@@ -91,7 +91,7 @@ public class FeedbackCommandsTests
     /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read
     /// under another name than the runtime publishes, the masking's limit with names unsaid, so a person trusts it with a
     /// nickname, a file unnamed or unsaid that it goes unmasked — or one that does
-    /// not say how to send it, which other accounts it could go under, or how to name one, as an example of one, or
+    /// not say how to send it, with the reason every send carries, which other accounts it could go under, or how to name one, as an example of one, or
     /// that lists the chosen one among them; a hand-over that does not say where to post, that the place is public, or
     /// which files to add there; and a send that does not say which files went and which did not, or that the item is
     /// not sent again for one that did not.
@@ -114,7 +114,8 @@ public class FeedbackCommandsTests
             "             A nickname or a misspelling of a name is not recognised.",
             "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",
-            "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
+            "Nothing is sent yet. On the person's word: jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason 'the person said to send the item shown'",
+            "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
             "To send it under another, preview it again naming that account, for example: --plugin reply --binding '{\"profile\":\"personal\"}'",
         })
         {

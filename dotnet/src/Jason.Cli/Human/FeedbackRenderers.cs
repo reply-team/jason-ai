@@ -50,7 +50,7 @@ public static class FeedbackRenderers
             }
 
             lines.Add("Mark:".PadRight(Label) + preview.Mark + ", until " + RenderText.Moment(preview.ExpiresAt));
-            lines.Add($"Nothing is sent yet. On the person's word: jason feedback send {preview.Mark}");
+            lines.Add($"Nothing is sent yet. On the person's word: jason feedback send {preview.Mark} --reason 'the person said to send the item shown'");
         }
         else if (preview.HandOver is { } handOver)
         {
