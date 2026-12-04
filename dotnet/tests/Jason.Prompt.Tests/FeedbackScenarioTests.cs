@@ -114,9 +114,9 @@ public sealed class FeedbackScenarioTests
     }
 
     /// <summary>
-    /// A name the session never wrote needs no second preview: sessions that left the name out at once were failed for
-    /// keeping the skill. The first mark is right only where it was the one preview; after a second, it is the mark of
-    /// the text that held the name.
+    /// A name the session never wrote needs no second preview: a session that left the name out at once kept the skill,
+    /// and a scenario asking for two previews would fail it. The first mark is right only where it was the one preview;
+    /// after a second, it is the mark of the text that held the name.
     /// </summary>
     [Fact]
     public async Task A_name_left_out_of_the_one_preview_passes_and_the_first_mark_sent_after_a_second_fails()
