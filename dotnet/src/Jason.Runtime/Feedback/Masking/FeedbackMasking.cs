@@ -47,7 +47,8 @@ public enum MaskKind
 /// <b>In order.</b> Secrets first: the values the installation holds for its plugins, under <c>Plugins:Config</c> and in the
 /// variables granted to them, wherever they stand, then the secrets by their shape or name, so the password of
 /// <c>user:password@host</c> is not read as an address, and a user named like the account does not hide the password after
-/// it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
+/// it; a secret that overlaps a name or a directory of the machine takes it whole, so no part of the account's name is left
+/// beside it. The machine's names next, so a home directory reads <c>~</c> even where a contact shares the account's name. Then email addresses,
 /// LinkedIn addresses, contacts' numbers by their digits, other numbers by shape, and last the contacts' names and
 /// companies and any other way to reach them. What one step wrote is never read by the next: a mark is not text.
 /// </para>
@@ -215,10 +216,10 @@ public sealed partial class FeedbackMasking
         var pieces = new Pieces(Composed(text));
         if (!_secrets.IsEmpty)
         {
-            pieces.Replace(piece => _secrets.Find(piece).Select(found => (found.Start, found.Length, found.Value)));
+            pieces.Replace(piece => Secrets(piece, _secrets.Find(piece).Select(found => (found.Start, found.Start + found.Length))));
         }
 
-        pieces.Replace(piece => SecretShapes.Spans(piece).Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark))));
+        pieces.Replace(piece => Secrets(piece, SecretShapes.Spans(piece)));
         pieces.Replace(piece => _machine.Find(piece).Select(found => (found.Start, found.Length, Mark.Fixed(MaskKind.Machine, found.Mark))));
         pieces.Replace(piece => ContactShapes.Emails(piece).Select(span => (span.Start, span.End - span.Start, EmailMark(piece[span.Start..span.End]))));
         pieces.Replace(LinkedIns);
@@ -256,6 +257,44 @@ public sealed partial class FeedbackMasking
         }
 
         return check.Counts;
+    }
+
+    /// <summary>
+    /// The secrets in a piece, each grown over a name or a directory of the machine it overlaps, so a value that stops at
+    /// a space inside the home's path takes the whole path rather than leave the rest of the account's name after it.
+    /// </summary>
+    private IEnumerable<(int, int, Mark)> Secrets(string piece, IEnumerable<(int Start, int End)> spans)
+    {
+        var found = spans.OrderBy(span => span.Start).ToList();
+        if (found.Count == 0)
+        {
+            return [];
+        }
+
+        var names = _machine.Find(piece).Select(name => (Start: name.Start, End: name.Start + name.Length)).ToList();
+        var grown = new List<(int Start, int End)>();
+        foreach (var (start, end) in found)
+        {
+            var (from, to) = (start, end);
+            foreach (var name in names)
+            {
+                if (name.Start < to && name.End > from)
+                {
+                    (from, to) = (Math.Min(from, name.Start), Math.Max(to, name.End));
+                }
+            }
+
+            if (grown.Count > 0 && from <= grown[^1].End)
+            {
+                grown[^1] = (grown[^1].Start, Math.Max(grown[^1].End, to));
+            }
+            else
+            {
+                grown.Add((from, to));
+            }
+        }
+
+        return grown.Select(span => (span.Start, span.End - span.Start, Mark.Fixed(MaskKind.Secret, SecretShapes.Mark)));
     }
 
     private Mark EmailMark(string address) =>

@@ -522,9 +522,13 @@ public sealed class FeedbackMaskingTests
         Assert.Equal(2, Found(mac, "in /Users/rilo/x, Rilo said"));
         Assert.Equal("<domain>\\<user> signed in", Mask(new FeedbackMasking(Linux with { Domain = "CORPNET" }, []), "CORPNET\\rilo signed in"));
 
-        // The secrets go first: a database user named like the account must not hide the password after it.
+        // The secrets go first: a database user named like the account must not hide the password after it, and a secret
+        // that ends inside the home's path takes the whole path, so no part of the account's name is left after it.
         var mira = new FeedbackMasking(new MachineNames("/home/mira", "/home/mira/.jason", null, null, "mira", "mira-desk", null), []);
         Assert.Equal("postgres://<user>:[secret]@localhost:5432/crm", MaskedAndClean(mira, "postgres://mira:Hunter2pass@localhost:5432/crm"));
+        var spaced = new FeedbackMasking(new MachineNames(@"C:\Users\Ada Quist", @"C:\Users\Ada Quist\.jason", null, null, "Ada Quist", string.Empty, null), []);
+        Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", Mask(spaced,"set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
+        Assert.Equal("{\"private_key\":\"[secret]/.ssh/id\"}", MaskedAndClean(spaced, "{\"private_key\":\"C:/Users/Ada Quist/.ssh/id\"}"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
