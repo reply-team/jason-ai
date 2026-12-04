@@ -1,6 +1,7 @@
 // The page the host draws for every card: it shakes hands with the host, waits for the tool's result, and paints the
 // card it names. Light or dark as the host says (the system's choice where it says nothing), as tall as its content so
 // the conversation never holds a scroll inside a scroll, and moved into the pane on "Expand" where the host offers it.
+// Between the Agents card and one agent's report it moves inside its own frame, from what the result carried.
 import '../console/console.css';
 import '../console/chat-cards.css';
 import './cards.css';
@@ -8,6 +9,7 @@ import { define, listen } from '../console/actions';
 import { paint } from '../console/html';
 import { startLocale } from '../platform/i18n';
 import { readAnswer, type Answer, type Refusal } from './answer';
+import { bundleOf, lists, openList, openReport, type Bundle, type Screen } from './agents-move';
 import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
 import { frameFollower } from './frame';
@@ -26,6 +28,10 @@ let expandRefused = false;
 let tall = false;
 /** The Agents card's filter chosen inside the card, until the next answer; null for the one the card was asked for. */
 let filter: string | null = null;
+/** What the last result carried to move in the frame: the Agents card and its rows' reports. */
+let bundle: Bundle = { list: null, reports: new Map() };
+/** The report on screen is the one the list carried: the list's read moment. */
+let asOfList: string | null = null;
 
 /** The text blocks of a result, joined: what a host that reads text would show. */
 function textOf(result: ToolResult): string {
@@ -48,6 +54,8 @@ const bridge = new Bridge(port, {
         failure = answer === null ? { code: null, message: textOf(result) || 'The tool answered with no card.' } : null;
         refused = false;
         filter = null;
+        bundle = bundleOf(result, answer);
+        asOfList = null;
         draw();
     },
     toolCancelled: (reason) => {
@@ -84,6 +92,10 @@ function draw(): void {
             refused,
             tall,
             filter,
+            carried: new Set(bundle.reports.keys()),
+            serverTools: bridge.offersServerTools(),
+            canList: lists(bundle, bridge.offersServerTools()),
+            asOfList,
         }),
     );
 }
@@ -128,7 +140,20 @@ const presses = pressesOf(bridge, {
         filter = chosen;
         draw();
     },
+    opened: (campaignId) => void openReport(bridge, bundle, campaignId).then(show),
+    listed: () => void openList(bridge, bundle).then(show),
 });
+
+/** A move inside the frame: what it shows, or nothing changed where there was nothing to show. */
+function show(screen: Screen | null): void {
+    if (screen === null) return;
+    answer = screen.answer;
+    asOfList = screen.asOfList;
+    bundle = screen.bundle;
+    failure = null;
+    refused = false;
+    draw();
+}
 for (const [name, press] of Object.entries(presses)) define(name, (args) => press(args));
 
 startLocale();

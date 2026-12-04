@@ -129,6 +129,76 @@ describe('whether the host takes a message', () => {
     });
 });
 
+describe("whether the host runs the server's tools for the page", () => {
+    async function answeredWith(hostCapabilities: unknown) {
+        const frame = host();
+        const bridge = new Bridge(frame.port, {});
+        const starting = bridge.start();
+        frame.say({ jsonrpc: '2.0', id: 1, result: { hostCapabilities, hostContext: {} } });
+        await starting;
+        return { ...frame, bridge };
+    }
+
+    it('is no in the Code tab, whose capabilities name no serverTools, and while the handshake is under way', async () => {
+        expect(
+            (
+                await answeredWith({ message: { text: {} }, updateModelContext: { text: {} } })
+            ).bridge.offersServerTools(),
+        ).toBe(false);
+        expect(new Bridge(host().port, {}).offersServerTools()).toBe(false);
+    });
+
+    it('is yes where they name serverTools, and a call is tools/call with the tool and its arguments', async () => {
+        const { bridge, sent, say } = await answeredWith({ serverTools: {} });
+        expect(bridge.offersServerTools()).toBe(true);
+        const calling = bridge.callServerTool('show_agent', { campaign_id: 'cmp_1' });
+        expect(sent.at(-1)).toEqual({
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'tools/call',
+            params: { name: 'show_agent', arguments: { campaign_id: 'cmp_1' } },
+        });
+        say({ jsonrpc: '2.0', id: 2, result: { structuredContent: { card: 'agent' }, _meta: { m: 1 } } });
+        await expect(calling).resolves.toEqual({ structuredContent: { card: 'agent' }, _meta: { m: 1 } });
+    });
+
+    it('refuses to call where the host does not offer it, asking it nothing', async () => {
+        const { bridge, sent } = await answeredWith({ message: {} });
+        const before = sent.length;
+        await expect(bridge.callServerTool('show_agent', {})).rejects.toBeInstanceOf(HostError);
+        expect(sent.length).toBe(before);
+    });
+});
+
+describe('what the page tells the model', () => {
+    async function answeredWith(hostCapabilities: unknown) {
+        const frame = host();
+        const bridge = new Bridge(frame.port, {});
+        const starting = bridge.start();
+        frame.say({ jsonrpc: '2.0', id: 1, result: { hostCapabilities, hostContext: {} } });
+        await starting;
+        return { ...frame, bridge };
+    }
+
+    it('says what is on screen as ui/update-model-context with one text block', async () => {
+        const { bridge, sent } = await answeredWith({ updateModelContext: { text: {} } });
+        void bridge.updateModelContext('The card shows the list of agents.');
+        expect(sent.at(-1)).toEqual({
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'ui/update-model-context',
+            params: { content: [{ type: 'text', text: 'The card shows the list of agents.' }] },
+        });
+    });
+
+    it('says nothing where the capabilities are known and lack it', async () => {
+        const { bridge, sent } = await answeredWith({ message: {} });
+        const before = sent.length;
+        await bridge.updateModelContext('The card shows the list of agents.');
+        expect(sent.length).toBe(before);
+    });
+});
+
 describe('what the host sends', () => {
     it('hands on the tool input and the tool result, even when they arrive before the handshake ends', () => {
         const inputs: unknown[] = [];

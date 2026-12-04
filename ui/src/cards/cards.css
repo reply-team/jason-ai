@@ -256,6 +256,10 @@ body {
     color: var(--ink);
     text-decoration: underline;
 }
+/* A report the list carried says, under its title, that it is as of the list's read. */
+.jc-console .jcards-asof-list {
+    margin: 2px 0 4px;
+}
 
 /* The Agents card: a filter for All and each status, the chosen one filled; a table of the agents, each with its project
    under its name, its status as a dot and a word, its numbers right-aligned, Waiting on you standing out; the window and

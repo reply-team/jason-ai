@@ -8,7 +8,6 @@ import {
     agentsShown,
     agentsWindow,
     filterOf,
-    reportSentence,
 } from './agents-model';
 
 const ulid = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G${String(n).padStart(4, '0')}`;
@@ -177,8 +176,6 @@ describe('the header and the window', () => {
 
 describe('the sentences', () => {
     it('are fixed words and an id or a closed status', () => {
-        expect(reportSentence(id(1))).toBe(`Show the Agent report of the agent ${id(1)}.`);
-        expect(agentsSentence()).toBe('Show the Agents card.');
         expect(agentsSentence('paused')).toBe('Show the Agents card for the status paused.');
     });
 });

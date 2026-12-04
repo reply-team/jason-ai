@@ -95,11 +95,24 @@ describe('the Agents card', () => {
         expect(page.match(/class="dash-none"/g)?.length).toBe(2);
     });
 
-    it('offers Open on a row, asking for that agent report by its id, only where the host takes a message', () => {
-        expect(view()).toContain(`data-action="cards.report" data-args="[&quot;${id(1)}&quot;]"`);
-        expect(view({ canSend: false })).not.toContain('cards.report');
-        const odd = view({ answer: agents({ rows: [row(1, 'active', { id: 'cmp_1' })] }) });
+    it('offers Open on a row whose report is carried, by its id, whether or not the host takes a message', () => {
+        const carried = new Set([id(1)]);
+        expect(view({ carried })).toContain(`data-action="cards.report" data-args="[&quot;${id(1)}&quot;]"`);
+        expect(view({ carried })).not.toContain(`[&quot;${id(2)}&quot;]`);
+        expect(view({ carried, canSend: false })).toContain('cards.report');
+        const odd = view({
+            carried: new Set(['cmp_1']),
+            answer: agents({ rows: [row(1, 'active', { id: 'cmp_1' })] }),
+        });
         expect(odd).not.toContain('cards.report');
+    });
+
+    it('offers Open on every row where the host runs the server tools, and on none where no report is carried', () => {
+        expect(view({ serverTools: true }).match(/data-action="cards\.report"/g)?.length).toBe(3);
+        // A host that drops _meta and runs no tools for the page: the rows stand, with no Open.
+        const page = view();
+        expect(page).not.toContain('cards.report');
+        expect(page).toContain(`data-id="${id(1)}"`);
     });
 
     it('says 3 of 60 for All and offers no More there, as All names no status', () => {
@@ -115,11 +128,12 @@ describe('the Agents card', () => {
         expect(view({ filter: 'paused', canSend: false })).not.toContain('cards.agents');
     });
 
-    it('starts on the status it was asked for, and Refresh asks for that status again', () => {
+    it('starts on the status it was asked for, and draws no Refresh of its own: the strip under it holds one', () => {
         const page = view({ answer: agents({ status: 'paused' }) });
         expect(page).toMatch(/aria-pressed="true"\s+data-filter="paused"/);
-        expect(page).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;,&quot;paused&quot;]"');
-        expect(view()).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;]"');
+        expect(page).not.toContain('cards.refresh');
+        expect(view()).not.toContain('cards.refresh');
+        expect(view()).not.toMatch(/New agent/);
     });
 
     it('says 1000+ where the list had a further page', () => {
@@ -144,20 +158,31 @@ describe('All agents on the Agent report', () => {
     const report = readAnswer({
         card: 'agent',
         summary: 'The agent is active.',
+        as_of: '2026-11-29T09:30:00.000Z',
         campaign: { id: id(1), name: 'Q1', status: 'active' },
     });
 
-    it('stands above the report and asks for the Agents card', () => {
-        const page = view({ answer: report });
-        const back = page.indexOf('data-action="cards.agents"');
+    it('stands above the report and moves to the list inside the card, with no argument', () => {
+        const page = view({ answer: report, canList: true });
+        const back = page.indexOf('data-action="cards.list"');
         expect(back).toBeGreaterThan(0);
         expect(back).toBeLessThan(page.indexOf('class="ask-h card-top"'));
         expect(page).toContain('← All agents');
-        // No argument: the Agents card of every agent.
-        expect(page).not.toMatch(/data-action="cards\.agents" data-args/);
+        expect(page).not.toMatch(/data-action="cards\.list" data-args/);
+        expect(page).not.toContain('cards.agents');
     });
 
-    it('is drawn only where the host takes a message', () => {
-        expect(view({ answer: report, canSend: false })).not.toContain('All agents');
+    it('is drawn where the list can be shown, whether or not the host takes a message, and nowhere else', () => {
+        expect(view({ answer: report, canList: true, canSend: false })).toContain('All agents');
+        expect(view({ answer: report })).not.toContain('All agents');
+        expect(view({ canList: true })).not.toContain('All agents');
+    });
+
+    it('says a report opened from the list is as of the list read, with its moment', () => {
+        const page = view({ answer: report, canList: true, asOfList: '2026-11-29T09:30:00.000Z' });
+        expect(page).toMatch(/class="meta jcards-asof-list"[^>]*>\s*As of [^<]*, when the list was read\.\s*</);
+        // The line stands for the head's own "As of": the moment is said once.
+        expect(page).not.toContain('card-asof"');
+        expect(view({ answer: report, canList: true })).not.toContain('when the list was read');
     });
 });

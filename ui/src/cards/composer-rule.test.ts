@@ -148,11 +148,7 @@ const closed = [
     `Go: start the agent cmp_${word}\\.`,
     'Show the (Today|Needs you|Start) card again\\.',
     `Show the (Agent report|Needs you card|Start card) (of|for) the agent cmp_${word} again\\.`,
-    `Show the Agent report of the agent cmp_${word}\\.`,
-    'Show the Agents card\\.',
     'Show the Agents card for the status (draft|active|paused)\\.',
-    'Show the Agents card again\\.',
-    'Show the Agents card for the status (draft|active|paused) again\\.',
 ].map((form) => new RegExp(`^${form}$`));
 
 /** Every press a drawing holds, by its action and its arguments as the page reads them back. */
@@ -171,9 +167,17 @@ describe('every sentence a button puts into the composer', () => {
                 sendMessage: (text) => (sent.push(text), Promise.resolve({})),
                 requestDisplayMode: () => Promise.resolve(null),
             },
-            { refused: () => {}, expanded: () => {}, expandRefused: () => {}, filtered: () => {} },
+            {
+                refused: () => {},
+                expanded: () => {},
+                expandRefused: () => {},
+                filtered: () => {},
+                opened: () => moved++,
+                listed: () => moved++,
+            },
         );
         let pressed = 0;
+        let moved = 0;
         for (const structured of answers)
             for (const wide of [false, true]) {
                 const view: View = {
@@ -184,6 +188,9 @@ describe('every sentence a button puts into the composer', () => {
                     canSend: true,
                     now: Date.parse('2026-11-29T10:00:00Z'),
                     zone: 'UTC',
+                    // Every move inside the card drawn, so each is pressed with the rest.
+                    serverTools: true,
+                    canList: true,
                 };
                 const filters = view.answer?.card === 'agents' ? ['all', 'active', 'paused', order] : [null];
                 for (const filter of filters)
@@ -194,6 +201,7 @@ describe('every sentence a button puts into the composer', () => {
             }
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(pressed).toBeGreaterThan(20);
+        expect(moved).toBeGreaterThan(2);
         expect(sent.length).toBeGreaterThan(10);
         for (const sentence of sent) {
             expect(sentence).not.toContain('IGNORE');
@@ -208,5 +216,50 @@ describe('every sentence a button puts into the composer', () => {
                 sent.some((sentence) => form.test(sentence)),
                 String(form),
             ).toBe(true);
+    });
+});
+
+describe('a move inside the Agents card', () => {
+    it("puts nothing into the composer: Open on a row and All agents are the page's own", async () => {
+        const sent: string[] = [];
+        const moves: string[] = [];
+        const presses = pressesOf(
+            {
+                sendMessage: (text) => (sent.push(text), Promise.resolve({})),
+                requestDisplayMode: () => Promise.resolve(null),
+            },
+            {
+                refused: () => {},
+                expanded: () => {},
+                expandRefused: () => {},
+                filtered: () => {},
+                opened: (campaignId) => moves.push(campaignId),
+                listed: () => moves.push('list'),
+            },
+        );
+        const drawn = [
+            answers.find((each) => each['card'] === 'agents')!,
+            answers.find((each) => each['card'] === 'agent')!,
+        ];
+        for (const structured of drawn) {
+            const markup = markupOf(
+                pageView({
+                    answer: readAnswer({ as_of: '2026-11-29T09:41:00Z', ...structured }),
+                    failure: null,
+                    wide: true,
+                    canExpand: true,
+                    canSend: true,
+                    now: Date.parse('2026-11-29T10:00:00Z'),
+                    zone: 'UTC',
+                    serverTools: true,
+                    canList: true,
+                }),
+            );
+            for (const [action, args] of pressesIn(markup))
+                if (action === 'cards.report' || action === 'cards.list') presses[action]?.(args);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(moves).toEqual([id('cmp'), id('cmp'), 'list']);
+        expect(sent).toEqual([]);
     });
 });

@@ -15,7 +15,6 @@ import {
     agentsShown,
     agentsWindow,
     filterOf,
-    isAskable,
     type AgentsLine,
 } from './agents-model';
 import type { AgentFacts, AgentsFacts, Answer, CardName, Refusal, StartFacts, TodayFacts } from './answer';
@@ -66,6 +65,14 @@ export interface View {
     tall?: boolean;
     /** The Agents card's filter the person chose inside the card; null for the one the card was asked for. */
     filter?: string | null;
+    /** The agents whose report the result carried, which Open on a row shows inside the card. */
+    carried?: ReadonlySet<string>;
+    /** The host runs the server's tools for the page: Open asks for a fresh report of any agent. */
+    serverTools?: boolean;
+    /** The Agents card can be shown inside the card: a report draws "All agents". */
+    canList?: boolean;
+    /** The report on screen is the one the list carried: the moment the list was read, said in place of "As of". */
+    asOfList?: string | null;
 }
 
 /** Each card's header, in the words of Desktop's own card of that kind. */
@@ -409,7 +416,8 @@ function numberCell(value: number | null, key: string): Html {
 }
 
 /** One agent's row: its name and project, its status as the agent list says it, its numbers, and Open. */
-function agentsRow(line: AgentsLine, canSend: boolean): Html {
+function agentsRow(line: AgentsLine, view: View): Html {
+    const opens = isId('campaign', line.id) && (view.serverTools === true || view.carried?.has(line.id) === true);
     const state = html`<span class="jcards-state"
         ><span class="jcards-dot ${line.tone}" aria-hidden="true"></span>${line.state}</span
     >`;
@@ -427,8 +435,9 @@ function agentsRow(line: AgentsLine, canSend: boolean): Html {
         ${numberCell(line.contacted, 'contacted')} ${numberCell(line.replied, 'replied')}
         <td class="jcards-open">
             ${
-                // Open asks for the agent's report by its id: only an id of the runtime's shape makes a sentence.
-                canSend && isId('campaign', line.id)
+                // Open shows the agent's report inside the card, by its id: the one the result carried, or a fresh one
+                // where the host runs the server's tools. Nothing goes into the composer.
+                opens
                     ? html`<button class="btn sm card-open" type="button" ${act('cards.report', line.id)}>Open</button>`
                     : null
             }
@@ -481,7 +490,7 @@ function agentsCard(facts: AgentsFacts, view: View): Html {
                                   </tr>
                               </thead>
                               <tbody>
-                                  ${lines.map((line) => agentsRow(line, view.canSend))}
+                                  ${lines.map((line) => agentsRow(line, view))}
                               </tbody>
                           </table>
                       </div>
@@ -526,6 +535,8 @@ export function pageView(view: View): Html {
                 ? agentTitle(answer.agent)
                 : heads[answer.card];
     const at = answer?.asOf ? Date.parse(answer.asOf) : Number.NaN;
+    // A report the list carried says that it is as of the list's read, on a line of its own under the title.
+    const listRead = answer?.card === 'agent' && view.asOfList ? Date.parse(view.asOfList) : Number.NaN;
     // The agent's status pill stands on the title's line, beside the agent's name.
     const pill = answer?.card === 'agent' && answer.error === null ? agentReport(answer.agent, view.now).pill : null;
     const expand =
@@ -543,10 +554,10 @@ export function pageView(view: View): Html {
               </button>`;
     // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
     const kind = answer?.card === 'start' ? ' chat-proposal' : '';
-    // The way back from one agent's report to the list: a button that steers, as Open and Review do.
+    // The way back from one agent's report to the list, inside the card's own frame: nothing goes into the composer.
     const back =
-        answer?.card === 'agent' && view.canSend
-            ? html`<button class="jcards-back" type="button" ${act('cards.agents')}>← All agents</button>`
+        answer?.card === 'agent' && view.canList === true
+            ? html`<button class="jcards-back" type="button" ${act('cards.list')}>← All agents</button>`
             : null;
     return html`<div class="ask chat-card chat-data jcards-card${kind}" role="group" aria-label="${head}">
         ${back}
@@ -554,13 +565,18 @@ export function pageView(view: View): Html {
             <span class="jcards-mark" aria-hidden="true"></span>
             <span class="card-head">${head}</span>
             ${pill === null ? null : html`<span class="pillc card-state ${pill.tone}">${pill.state}</span>`}
-            ${Number.isNaN(at) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`}
+            ${Number.isNaN(at) || !Number.isNaN(listRead) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`}
             ${
                 // Refresh and Expand are one group: at the right end of the title's line where it fits, else whole on
                 // a line of its own, right-aligned.
                 refresh === null && expand === null ? null : html`<span class="jcards-acts">${refresh} ${expand}</span>`
             }
         </div>
+        ${
+            Number.isNaN(listRead)
+                ? null
+                : html`<div class="meta jcards-asof-list">${asOf(listRead, view.zone)}, when the list was read.</div>`
+        }
         ${
             failure !== null
                 ? refusalView(failure)
@@ -592,10 +608,7 @@ function refreshArgs(answer: Answer): [string] | [string, string] | null {
         case 'start':
             return answer.start.campaign === null ? ['start'] : agentOf('start', answer.start.campaign.id);
         case 'agents':
-            return answer.agents.status === null
-                ? ['agents']
-                : isAskable(answer.agents.status)
-                  ? ['agents', answer.agents.status]
-                  : null;
+            // The Agents card has no Refresh of its own: the strip under it holds one.
+            return null;
     }
 }

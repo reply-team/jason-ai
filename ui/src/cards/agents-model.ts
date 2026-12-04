@@ -100,9 +100,5 @@ export function agentsHead(facts: AgentsFacts): string {
 /** Where Contacted and Replied are drawn, the window they count. */
 export const agentsWindow = (facts: AgentsFacts): string => `Contacted and Replied: the last ${facts.days} days`;
 
-/** What Open on a row puts into the composer: that agent's report, asked for by its id alone. */
-export const reportSentence = (campaignId: string): string => `Show the Agent report of the agent ${campaignId}.`;
-
-/** What "All agents" puts into the composer, and More with the status it names. */
-export const agentsSentence = (status: Askable | null = null): string =>
-    status === null ? 'Show the Agents card.' : `Show the Agents card for the status ${status}.`;
+/** What More puts into the composer: the Agents card of the status it names, beyond the rows carried. */
+export const agentsSentence = (status: Askable): string => `Show the Agents card for the status ${status}.`;
