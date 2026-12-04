@@ -517,6 +517,8 @@ public sealed class FeedbackMaskingTests
         var accented = new FeedbackMasking(new MachineNames("/home/zoë", "/home/zoë/.jason", null, null, "zoë", "desk", null), []);
         Assert.Equal("open file:~/notes.txt", MaskedAndClean(accented, "open file:///home/zo%C3%AB/notes.txt"));
         Assert.Equal("open file:~/notes.txt", MaskedAndClean(accented, "open file:///home/zo%c3%ab/notes.txt"));
+        var decomposed = new FeedbackMasking(new MachineNames("/Users/zoe\u0308", "/Users/zoe\u0308/.jason", null, null, "zoe\u0308", "desk", null), []);
+        Assert.Equal("wrote ~/notes.txt", MaskedAndClean(decomposed, "wrote /Users/zoe\u0308/notes.txt"));
     }
 
     /// <summary>Catches the account's or the machine's name passing as a word, and words that only begin like them being eaten.</summary>

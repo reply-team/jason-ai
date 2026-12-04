@@ -122,7 +122,7 @@ public sealed partial class FeedbackMasking
     /// <param name="machine">The machine's and the account's names and directories.</param>
     /// <param name="contacts">Every contact the installation holds.</param>
     /// <param name="secrets">
-    /// The secret values the installation holds for its plugins; one shorter than <see cref="Redactor.MinimumSecretLength"/>
+    /// The secret values the installation holds for its plugins, found composed and as given; one shorter than <see cref="Redactor.MinimumSecretLength"/>
     /// would match ordinary text, so it masks nothing, as it redacts nothing.
     /// </param>
     public FeedbackMasking(MachineNames machine, IReadOnlyList<MaskedContact> contacts, IEnumerable<string?>? secrets = null)
@@ -136,7 +136,7 @@ public sealed partial class FeedbackMasking
         {
             if (!string.IsNullOrWhiteSpace(value) && value.Length >= Redactor.MinimumSecretLength)
             {
-                foreach (var spelling in SecretSpellings(value))
+                foreach (var spelling in new[] { Composed(value), value }.SelectMany(SecretSpellings).Distinct(StringComparer.Ordinal))
                 {
                     _secrets.AddAsSpelled(spelling, secret);
                 }
@@ -586,9 +586,10 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// The text in its composed form, so a name a file listing wrote decomposed, an <c>e</c> and its accent apart, is the
-    /// name the contact list holds; a text no normal form can hold, a lone surrogate in it, as it is.
+    /// name the contact list holds; a text no normal form can hold, a lone surrogate in it, as it is. What a text is compared
+    /// with — names, the machine's paths, secret values — is composed too.
     /// </summary>
-    private static string Composed(string text)
+    internal static string Composed(string text)
     {
         try
         {

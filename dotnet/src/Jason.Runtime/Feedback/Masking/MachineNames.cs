@@ -51,9 +51,9 @@ public sealed record MachineNames(
 /// a path. The executable's directory inside home reads as a path in home. A directory is also found as an address writes
 /// it, each part percent-encoded, the drive's colon as it is or encoded, and its escapes in either case:
 /// <c>file:///C:/Users/Ada%20Quist/</c>, <c>file:///c%3A/Users/Ada%20Quist/</c>; and the account's name percent-encoded is
-/// a name of its own, <c>?user=Ada%20Quist</c>. A name is found as a whole token in any case;
-/// one under three characters, or one that is a word Jason's own output needs, is found only inside a path, so an account
-/// called <c>jason</c> does not erase every command.
+/// a name of its own, <c>?user=Ada%20Quist</c>. Paths and names are compared composed, as the text is. A name is found as
+/// a whole token in any case; one under three characters, or one that is a word Jason's own output needs, is found only
+/// inside a path, so an account called <c>jason</c> does not erase every command.
 /// </summary>
 internal sealed class MachineNameFinder
 {
@@ -100,9 +100,12 @@ internal sealed class MachineNameFinder
         foreach (var user in (ReadOnlySpan<string?>)[names.User, parts.Length >= 2 && parts[^2].ToLowerInvariant() is "users" or "home" ? parts[^1] : null])
         {
             AddName(user, MachineNames.UserMark);
-            if (!string.IsNullOrEmpty(user) && Uri.EscapeDataString(user) is var escaped && escaped != user)
+            if (!string.IsNullOrEmpty(user))
             {
-                AddName(escaped, MachineNames.UserMark);
+                foreach (var escaped in new[] { FeedbackMasking.Composed(user), user }.Select(Uri.EscapeDataString).Distinct(StringComparer.Ordinal))
+                {
+                    AddName(escaped, MachineNames.UserMark);
+                }
             }
         }
 
@@ -191,7 +194,7 @@ internal sealed class MachineNameFinder
 
     private void AddPath(string path, string mark)
     {
-        var parts = Parts(path);
+        var parts = Parts(FeedbackMasking.Composed(path));
         if (parts.Length == 0)
         {
             return;
@@ -200,9 +203,11 @@ internal sealed class MachineNameFinder
         var rooted = path[0] is '/' or '\\';
         _paths.Add((parts, rooted, mark, false));
 
-        // Encoded, a part compares in any case: an escape's hexadecimal digits are written either way.
-        var encoded = parts.Select(Uri.EscapeDataString).ToArray();
-        string[][] spellings = [[.. encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal))], encoded];
+        // Encoded, a part compares in any case: an escape's hexadecimal digits are written either way. A directory the
+        // system named decomposed is encoded as it was given too, since an address of it keeps its bytes.
+        var spellings = new[] { parts, Parts(path) }
+            .Select(form => form.Select(Uri.EscapeDataString).ToArray())
+            .SelectMany(encoded => new[] { encoded.Select(part => part.Replace("%3A", ":", StringComparison.Ordinal)).ToArray(), encoded });
         foreach (var spelling in spellings.DistinctBy(spelling => string.Join('/', spelling)))
         {
             if (!spelling.SequenceEqual(parts, StringComparer.Ordinal))
@@ -219,7 +224,7 @@ internal sealed class MachineNameFinder
             return;
         }
 
-        _names.AddAnyCase(name, mark);
+        _names.AddAnyCase(FeedbackMasking.Composed(name), mark);
     }
 
     private bool SamePath(string path, string? other) =>

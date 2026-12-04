@@ -48,7 +48,8 @@ public sealed class FeedbackServiceTests
     [Critical(Family.S3, "a feedback item leaves the machine with a contact, a secret or the home directory in it")]
     public async Task A_preview_masks_the_item_adds_the_facts_and_sends_nothing()
     {
-        const string Granted = "Marlow-Tessellate-5503";
+        // Decomposed, as a variable copied from a file listing may be: the text is compared composed.
+        const string Granted = "Marlo\u0301w-Tessellate-5503";
         await using var api = await StartAsync();
         var home = api.Resolve<Jason.Runtime.Harness.HarnessHome>().Directory;
         await ContactAsync(api, "Ines", "Okafor", "Brightline Capital", "ines@brightline.example");
