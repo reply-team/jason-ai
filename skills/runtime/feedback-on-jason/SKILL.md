@@ -177,7 +177,8 @@ again. Then show the person, from the preview where none is left:
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
 2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
 3. each file, from `files`, by its name and size, and that **the files go as they are: nothing in them is masked**;
-4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
+4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no
+   account here sends feedback, to the person, masked, to post in public themselves;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read; the command

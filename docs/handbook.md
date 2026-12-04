@@ -732,8 +732,8 @@ Jason is in alpha. Where to write ([CONTRIBUTING.md](../CONTRIBUTING.md) says th
 
 - **A problem, a question or an idea about Jason**, first: ask your agent to send it to the team that makes Jason as
   feedback. It writes one item with you, shows it to you masked, and sends it only on your word, under your own
-  account; the answer comes by email. Where it cannot send it, it gives you the item to post in one of the public
-  places below.
+  account; the answer comes by email. Where it cannot send it, it gives you the masked item to post in one of the
+  public places below.
 - **A problem**, in public — something that does not work: an
   [issue](https://github.com/reply-team/jason-ai/issues/new?template=problem.yml) with the file `jason doctor` wrote
   attached. That file is made to be shared, and `jason doctor` prints the form's address with the version and the

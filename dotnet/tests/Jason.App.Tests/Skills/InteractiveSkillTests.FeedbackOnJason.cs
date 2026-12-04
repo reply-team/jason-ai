@@ -165,6 +165,18 @@ public partial class InteractiveSkillTests
 
         Assert.Contains("On their yes, run plain `jason doctor`, read the file at the `path` it prints, and propose it when what it holds bears on the matter.", skill, StringComparison.Ordinal);
 
+        // Where no account here sends feedback, no answer comes by email: the item is handed to the person, masked, to post
+        // in public. Pages that promised only an answer by email promised what that person never gets.
+        Assert.Contains(
+            "4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no account here sends feedback, to the person, masked, to post in public themselves;",
+            skill,
+            StringComparison.Ordinal);
+        var readme = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "README.md")), " ");
+        Assert.Contains("you read the item before it goes, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
+        Assert.Contains("sends it on your word under your own account, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
+        var handbook = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "docs", "handbook.md")), " ");
+        Assert.Contains("the answer comes by email. Where it cannot send it, it gives you the masked item to post in one of the public places below.", handbook, StringComparison.Ordinal);
+
         // A preview refused for one file gives no mark at all: a session that drops the file without a word, or reads the
         // refusal as the item's, sends the person's words without what they chose to add, or nothing.
         Assert.Contains("**A preview refused for a file**", skill, StringComparison.Ordinal);
