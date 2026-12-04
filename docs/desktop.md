@@ -217,6 +217,11 @@ drawn in the light theme it was built in); one that existed before keeps what it
 its settings and the starting page and the window's background before the page loads follow it, and on Windows and
 Linux the window's minimize, maximize and close buttons, as the theme changes.
 
+**Feedback** (Settings), after Notifications, is one switch, **Suggest feedback**: whether your agent may offer, once a
+matter is over, to send what you think of Jason to the team that makes it. You can always ask it to send feedback
+yourself, whichever way the switch is. A press changes the named preference `feedback.level` in your name at once
+([ui.md](ui.md#settings) says what the section shows).
+
 The View menu carries the keys (New Chat, What Needs You, Performance, Agents, Work Items, People, System, Reload).
 Beside Quit Jason, two more items of the Jason menu have keys of their own: the update item, Ctrl+Shift+D, and Back to
 Your Own Installation in the demo, Ctrl+Shift+L (Cmd on a Mac). The update item's key acts on the item's current step:

@@ -4,19 +4,16 @@ using Jason.Contracts.Api;
 namespace Jason.Runtime.Feedback;
 
 /// <summary>
-/// One item a preview showed, as it would go: the mark that sends it, the kind, the masked title and description, the
-/// parts the masking read — the title, the text and the person's words, masked — which alone the check before a send reads
-/// again, never the facts the runtime added, the marks the masking wrote (which that check leaves out), the account it goes
-/// under with its binding, or the hand-over, and the day it may be sent within; the files that go with it, as the preview
-/// read them, which a send reads again; and the key the provider makes one request by, a digest of what goes.
+/// One item a preview showed, as it would go: the mark that sends it, the kind, the masked title and description, which
+/// a send hands over as they are and never masks again, the account it goes under with its binding, or the hand-over,
+/// and the day it may be sent within; the files that go with it, as the preview read them, which a send reads again;
+/// and the key the provider makes one request by, a digest of what goes.
 /// </summary>
 internal sealed record FeedbackItem(
     string Mark,
     string Kind,
     string Title,
     string Description,
-    IReadOnlyList<string> Masked,
-    IReadOnlySet<string> Written,
     FeedbackAccountDto? Account,
     JsonObject? Binding,
     FeedbackHandOverDto? HandOver,

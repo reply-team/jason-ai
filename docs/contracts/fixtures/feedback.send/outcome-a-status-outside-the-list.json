@@ -1,7 +1,7 @@
 {
   "operation": "feedback.send",
   "version": 1,
-  "case": "a status the contract does not name: the provider answered, so the request may stand, and the item is not sent again",
+  "case": "a status the contract does not name: the provider answered, so the request may stand, and its mark is not sent again",
   "outcome": {
     "protocol_version": 1,
     "invocation_id": "pin_01JB6K8TQ2W9V4MZ0C3Y7H5NRD",

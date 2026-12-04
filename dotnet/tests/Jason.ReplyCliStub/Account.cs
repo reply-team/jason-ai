@@ -49,13 +49,13 @@ internal static partial class Account
     private const string VersionFile = ".jason-stand-in-version";
 
     /// <summary>
-    /// The file a test's store teaches the raw call's <c>--file</c> and <c>--header</c> in, which reply-cli added after the
+    /// The file a test's store teaches the raw call's <c>--form</c> and <c>--header</c> in, which reply-cli added after the
     /// release <see cref="Jason.ReplyCliStub.ReplyCliRelease"/> names; read only beside the marker.
     /// </summary>
     private const string ApiFile = ".jason-stand-in-api";
 
-    /// <summary>Whether a test's store taught the raw call <c>--file</c> and <c>--header</c>.</summary>
-    public static bool KnowsFileAndHeader()
+    /// <summary>Whether a test's store taught the raw call <c>--form</c> and <c>--header</c>.</summary>
+    public static bool KnowsFormAndHeader()
     {
         var store = Locate();
         return File.Exists(Path.Combine(store, MarkerFile)) && File.Exists(Path.Combine(store, ApiFile));

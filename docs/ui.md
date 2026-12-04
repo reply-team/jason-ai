@@ -556,7 +556,13 @@ jason session open --setup --host codex
 
 **Settings** holds the theme, Light, Dark or the system's, in that order, which the runtime never hears of: Jason Desktop
 keeps the choice in its own settings, so its starting page follows it ([desktop.md](desktop.md) says what a new
-installation meets). Its **Notifications** section is [described below](#notifications-in-settings). It also has an
+installation meets). Its **Notifications** section is [described below](#notifications-in-settings). Its **Feedback**
+section, after Notifications, holds one switch, **Suggest feedback**, for the named preference
+[`feedback.level`](contracts/preferences/feedback.level.md): on while the level is `suggest` or unset, which the person's
+agent reads as `suggest`, and off at `off`. A press writes the other level at once (`preference.set`, as
+`jason preference set feedback.level` does) in the paired person's name, and never unsets it; while it waits the switch
+is inert, and a refusal is said in the section with the switch where the runtime holds it. A level the page does not
+know is shown as it is, with no switch, and the Demo says the switch is set in Live and reads nothing. It also has an
 **Update** section, the last, which shows the desktop's version and its update item, and a quiet mark while the desktop
 knows of a version it has not installed ([desktop.md](desktop.md#updating)); the Demo draws none.
 

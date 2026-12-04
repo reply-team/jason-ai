@@ -2134,7 +2134,7 @@ export const ROWS = {
         "when": "The raw call exited 3 (the CLI's `outcome.unknown`: the request may have reached Reply and no answer came back), timed out, exited without an answer or an error the CLI explained, printed something that is not Reply's status and body, had its answer cut off at `Plugins:Exec:OutputBytes`, or printed an answer of Reply's at 500 or above that no row below names.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "The request may have been made at Reply, and no answer says whether it was, so the item is not sent again. If it was made, the answer comes by Reply's email."
+        "note": "The request may have been made at Reply, and no answer says whether it was."
       },
       "reply_not_reached": {
         "when": "The CLI could not reach Reply and sent nothing (`network`), or answered `reply.unavailable`.",
@@ -2146,7 +2146,7 @@ export const ROWS = {
         "when": "The CLI refused for want of a working credential (`auth.*`, exit 2), answered `access.denied` or `access.feature_unavailable`, or Reply answered 401, or 403 with `TEAM_REQUIRED` or `TEAM_NOT_ACCESSIBLE`: it could not tell which of the user's teams the call acts in.",
         "code": "feedback_unauthorized",
         "class": "permanent",
-        "note": "The profile this route names is not signed in, Reply refused its credential, or Reply could not tell which team it acts in, and no request was made. Sign in with `reply auth login` for that profile — in Windows PowerShell, `reply.cmd auth login`, because its default execution policy refuses npm's `reply.ps1`; PowerShell 7 and Command Prompt take `reply auth login` as written — or name the team in the route's binding (`team_id`), and send the item again."
+        "note": "The profile this route names is not signed in, Reply refused its credential, or Reply could not tell which team it acts in, and no request was made. Sign in with `reply auth login` for that profile (`reply.cmd auth login` in Windows PowerShell), or name the team in the route's binding (`team_id`), and send the item again."
       },
       "rate_limited": {
         "when": "The CLI answered `rate_limited`: Reply asked to wait longer than the CLI waits on its own. The raw call prints Reply's own answer at 429 instead, which the two rows below read.",
@@ -2190,7 +2190,7 @@ export const ROWS = {
         "when": "Reply answered 409 with `idempotency.idempotencyKeyOutcomeUnknown`: an earlier call under the item's key ended in a way Reply could not confirm, and it holds the key as unconfirmed for a day.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "An earlier call for this item ended without Reply confirming it, so the request may have been made, and the item is not sent again. If it was made, the answer comes by Reply's email."
+        "note": "An earlier call for this item ended without Reply confirming it, so the request may have been made."
       },
       "key_reused": {
         "when": "Reply answered 409 with `idempotency.idempotencyKeyReused`: it holds the item's key for an item that differs from this one.",
@@ -2202,7 +2202,7 @@ export const ROWS = {
         "when": "Reply answered 429 with `jasonFeedback.dailyLimitReached`: the account's user has sent as many items as Reply takes in a day, and Reply says in how many seconds the next may go (`retryAfterSeconds`), which travels as `retry_after_seconds`.",
         "code": "feedback_limit_reached",
         "class": "permanent",
-        "note": "This account has sent as many items as Reply takes in a day, and no request was made. The next may go once Reply's wait is over."
+        "note": "This account has sent as many items as Reply takes in a day, and no request was made."
       },
       "throttled": {
         "when": "Reply answered 429 with `jasonFeedback.throttled`, the place it makes requests in throttling it, with the seconds to wait (`retryAfterSeconds`), which travel as `retry_after_seconds`; or 429 with no code, Reply's own limit on requests a minute, which names no wait the CLI prints.",
@@ -2214,7 +2214,7 @@ export const ROWS = {
         "when": "Reply answered 503 with `jasonFeedback.unavailable`: the place it makes requests in did not confirm the request, which may or may not exist.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "Reply could not confirm the request, which may or may not have been made, so the item is not sent again. If it was made, the answer comes by Reply's email."
+        "note": "Reply could not confirm the request, which may or may not have been made."
       },
       "request_not_made": {
         "when": "Reply answered 500 with `jasonFeedback.unknown`: the place it makes requests in refused what was sent, or is not set up.",
@@ -2229,7 +2229,7 @@ export const ROWS = {
         "note": "The Reply this account signs in to takes no feedback at its address, so no request was made. The item goes to the person to post themselves."
       },
       "files_unsupported": {
-        "when": "The item has files and `reply api --help` lists no `--file`: the Reply CLI installed predates sending a file, so nothing was sent.",
+        "when": "The item has files and `reply api --help` lists no `--form`: the Reply CLI installed predates sending a file, so nothing was sent.",
         "code": "feedback_files_unsupported",
         "class": "permanent",
         "note": "The Reply CLI installed here cannot send a file, so nothing was sent. Update it (`npm install -g reply-cli`) and send the same item again, or send it without its files."
@@ -2244,7 +2244,7 @@ export const ROWS = {
         "when": "Reply answered at a status of 200 to 299, which says it made the request, with a body this version does not read as one: no identifier of at most 128 characters, or no moment it was made.",
         "code": "feedback_outcome_unknown",
         "class": "ambiguous",
-        "note": "Reply answered that it made the request, in a shape this version of the package does not read, so the item is not sent again. The answer comes by Reply's email."
+        "note": "Reply answered that it made the request, in a shape this version of the package does not read."
       }
     }
   }

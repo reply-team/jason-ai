@@ -28,13 +28,14 @@ const FEEDBACK_ROUTE = "/v3/support/jason-feedback";
 // The names of an item's fields, which a refusal of Reply's may point at; any other name it points at is not said.
 const FEEDBACK_FIELDS = ["kind", "title", "description"];
 
-// Where a file goes: the request's own path under the route, then this.
+// Where a file goes: the request's own path under the route, then this; and the form part Reply's route reads it from.
 const ATTACHMENTS = "/attachments";
+const FILE_PART = "file";
 
-// What `reply api --help` lists a file and a header under, as commander prints an option it knows: `--file <path>` and
-// `--header <header>`. The help's prose names both too, so only the option's own line counts; a CLI that lists neither
-// predates them.
-const FILE_OPTION = /^\s*--file\s+<[^>\n]+>/m;
+// What `reply api --help` lists a form and a header under, as commander prints an option it knows: `--form <field>` and
+// `--header <header>`. The help's prose and examples name both too, so only the option's own line counts; a CLI that
+// lists neither predates them.
+const FORM_OPTION = /^\s*--form\s+<[^>\n]+>/m;
 const HEADER_OPTION = /^\s*--header\s+<[^>\n]+>/m;
 
 // How long asking for the help may take: commander prints it before any account is read.
@@ -214,9 +215,9 @@ export function run(context, request) {
 /**
  * What this Reply CLI's raw call carries beyond a body, read off `reply api --help` once an invocation and never off a
  * call that failed for want of it, which would already have been made: `{ read, file, header }`, whether the help was
- * read at all, and whether it lists a file (`--file`) and a header (`--header`). A CLI that could not be started fails as
- * every call does, under `operation`. A help that did not end, ended otherwise than with exit 0, or printed nothing was
- * not read, and says neither: it is no sign of an older CLI, which prints its help and exits 0.
+ * read at all, and whether it sends a file (it lists `--form`) and a header (`--header`). A CLI that could not be
+ * started fails as every call does, under `operation`. A help that did not end, ended otherwise than with exit 0, or
+ * printed nothing was not read, and says neither: it is no sign of an older CLI, which prints its help and exits 0.
  */
 export function apiOptions(context, operation) {
   const answer = exec(context, prefix(context).concat([RAW, "--help"]), undefined, HELP_MS);
@@ -225,7 +226,7 @@ export function apiOptions(context, operation) {
   }
 
   const help = answer.timed_out !== true && answer.exit_code === DONE && typeof answer.stdout === "string" ? answer.stdout : "";
-  return { read: help.trim().length > 0, file: FILE_OPTION.test(help), header: HEADER_OPTION.test(help) };
+  return { read: help.trim().length > 0, file: FORM_OPTION.test(help), header: HEADER_OPTION.test(help) };
 }
 
 /**
@@ -243,11 +244,13 @@ export function feedbackArgs(context, key) {
 
 /**
  * The whole argument vector of the raw call that adds one file to a request Reply made, exported so a test can read it:
- * `--json -q [--profile P] [--team-id T] api <FEEDBACK_ROUTE>/<id>/attachments --method POST --file <path>`, the path as
- * the runtime gave it. The CLI reads the file and sends it as it is; nothing here opens it.
+ * `--json -q [--profile P] [--team-id T] api <FEEDBACK_ROUTE>/<id>/attachments --method POST --form file=@<path>`, the
+ * path as the runtime gave it, in the same argument: the CLI reads all after the `@` as the path, a space, a `;` or an
+ * `=` in it included. The CLI reads the file and sends it as it is; nothing here opens it.
  */
 export function attachArgs(context, id, path) {
-  return prefix(context).concat([RAW, FEEDBACK_ROUTE + "/" + encodeURIComponent(id) + ATTACHMENTS, "--method", "POST", "--file", path]);
+  const route = FEEDBACK_ROUTE + "/" + encodeURIComponent(id) + ATTACHMENTS;
+  return prefix(context).concat([RAW, route, "--method", "POST", "--form", FILE_PART + "=@" + path]);
 }
 
 /**

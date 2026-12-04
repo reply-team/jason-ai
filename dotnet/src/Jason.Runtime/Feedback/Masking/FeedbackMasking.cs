@@ -61,7 +61,7 @@ public enum MaskKind
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
-/// that masking wrote, and says what it finds: a send is refused while anything is.
+/// that masking wrote, and says what it finds: it is the preview's, and a preview gives no mark while anything is.
 /// </para>
 /// </remarks>
 public sealed partial class FeedbackMasking
@@ -343,7 +343,7 @@ public sealed partial class FeedbackMasking
 
     /// <summary>
     /// Whether either encoder may write the text otherwise: anything but ASCII letters, digits, spaces and <c>.-_,</c>,
-    /// which neither escapes. Most names are only those, and every contact is read at every preview and every send.
+    /// which neither escapes. Most names are only those, and every contact is read at every preview.
     /// </summary>
     private static bool NeedsEscape(string text)
     {
@@ -462,7 +462,7 @@ public sealed partial class FeedbackMasking
 /// <summary>
 /// One item's masking: the numbers given to contacts and companies in the order met, so the same person reads the same
 /// throughout the item's title, text and quote; how much was masked of each kind; and every mark written, which is what
-/// the check before a send leaves out.
+/// the preview's check leaves out.
 /// </summary>
 public sealed class MaskingScope
 {

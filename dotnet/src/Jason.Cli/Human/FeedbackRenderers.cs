@@ -10,7 +10,8 @@ public static class FeedbackRenderers
 
     /// <summary>
     /// The item whole, as the provider would be handed it — the title, then the description line by line — what was
-    /// masked, the account it goes under, and the mark that sends it, or, with no account, where the person posts it.
+    /// masked, the account it goes under, each other one it could and how to name one, and the mark that sends it, or, with
+    /// no account, where the person posts it.
     /// </summary>
     public static string? Preview(string json)
     {
@@ -38,6 +39,15 @@ public static class FeedbackRenderers
         if (preview.Account is { } account)
         {
             lines.Add("Account:".PadRight(Label) + Account(account));
+            var others = (preview.Accounts ?? [])
+                .Where(other => other.Plugin != account.Plugin || other.BindingIdentity != account.BindingIdentity)
+                .ToList();
+            if (others.Count > 0)
+            {
+                lines.AddRange(others.Select((other, index) => (index == 0 ? "Also:" : string.Empty).PadRight(Label) + Account(other)));
+                lines.Add("To send it under another, preview it again naming that account, for example: " + Naming(others[0]));
+            }
+
             lines.Add("Mark:".PadRight(Label) + preview.Mark + ", until " + RenderText.Moment(preview.ExpiresAt));
             lines.Add($"Nothing is sent yet. On the person's word: jason feedback send {preview.Mark}");
         }
@@ -168,5 +178,12 @@ public static class FeedbackRenderers
     {
         var binding = account.Binding is null ? string.Empty : " " + RenderText.Shown(RenderText.Compact(account.Binding));
         return RenderText.Shown(account.Plugin) + " " + RenderText.Shown(account.PluginVersion) + binding;
+    }
+
+    /// <summary>The options of <c>jason feedback preview</c> that name this account, as a POSIX shell takes them.</summary>
+    private static string Naming(FeedbackAccountDto account)
+    {
+        var binding = account.Binding is null ? string.Empty : " --binding '" + RenderText.Shown(RenderText.Compact(account.Binding)) + "'";
+        return "--plugin " + RenderText.Shown(account.Plugin) + binding;
     }
 }

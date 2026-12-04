@@ -6,7 +6,7 @@ namespace Jason.Runtime.Tests.Feedback;
 
 /// <summary>
 /// The masking of a feedback item over whatever text arrives: Jason's contacts, anybody else's ways to be reached, and
-/// what names the machine, each replaced by its mark, and the check before a send that finds what is left. Every person,
+/// what names the machine, each replaced by its mark, and the preview's check that finds what is left. Every person,
 /// company, address and number here is made up, and every key only has a real one's shape.
 /// </summary>
 public sealed class FeedbackMaskingTests
@@ -33,7 +33,7 @@ public sealed class FeedbackMaskingTests
 
     private static MaskedContact Channel(string channel, string value) => new(string.Empty, string.Empty, string.Empty, [new(channel, value)]);
 
-    /// <summary>What the check finds in a text no masking wrote: anything counted means a send is refused.</summary>
+    /// <summary>What the check finds in a text no masking wrote: anything counted means no mark is given.</summary>
     private static int Found(FeedbackMasking masking, string text) => masking.StillFound(text, new HashSet<string>()).Values.Sum();
 
     /// <summary>Masks the text and holds the result to the check: what masking writes, the check never refuses.</summary>

@@ -392,7 +392,7 @@
     "body": {
       "error": {
         "code": "feedback_outcome_unknown",
-        "message": "The request may have been made at the provider, and no answer came back: the item is not sent again.",
+        "message": "The request may have been made at the provider, and no answer came back. Do not send this item again, by this mark or by a new preview: a new preview may make a second request. If the first request arrived, the provider's email says so.",
         "retryable": false
       }
     }
@@ -402,7 +402,7 @@
     "body": {
       "error": {
         "code": "feedback_busy",
-        "message": "The provider is busy and made no request. The next may go in 120 seconds.",
+        "message": "The provider is busy and made no request. The next may go in 2 minutes.",
         "retryable": true
       }
     }

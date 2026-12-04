@@ -28,6 +28,16 @@ public class ReplyFeedbackSendTests
 
     private static readonly FeedbackContract Contract = FeedbackCatalog.Find("feedback.send")!;
 
+    /// <summary>The options of a <c>reply api --help</c> that sends a file by a <c>--file</c> of its own, which no release printed.</summary>
+    private const string UnreleasedHelp = """
+        Options:
+          --method <verb>    HTTP method (default GET; POST when --body or --file is given)
+          --body <json>      JSON body: inline, @file, or - for stdin
+          --file <path>      Send a file as multipart/form-data, in one part named "file"
+          --header <header>  Add a request header, 'Name: value' (repeat for more)
+          -h, --help         display help for command
+        """;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
@@ -71,7 +81,7 @@ public class ReplyFeedbackSendTests
     [Fact]
     public async Task Where_the_cli_sends_a_header_the_same_item_goes_under_one_key_and_reply_makes_one_request()
     {
-        using var account = new ReplyAccount().WithFileAndHeader();
+        using var account = new ReplyAccount().WithFormAndHeader();
         using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
         await using var api = await ReplyPlugins.StartAsync(Ct);
         await api.PostOkAsync<RoutesDto>(Operations.RouteSet, new { scope = "global", plugin = ReplyPlugins.PluginId, binding = new { profile = account.Profile } }, Ct);
@@ -98,16 +108,19 @@ public class ReplyFeedbackSendTests
     /// <summary>
     /// Catches files sent otherwise than after the request, one call a file, in order, by the path given: a file before the
     /// request, two in one call, a file's call that stops the files after it, a file tried again, a request made again for a
-    /// file that did not go, or an end of a file's call read otherwise than the table says.
+    /// file that did not go, or an end of a file's call read otherwise than the table says. And a file's call that is not
+    /// the CLI's form option as Reply's route reads it, <c>--form file=@&lt;path&gt;</c> in one argument with the path as
+    /// given: another option, a part of another name, two arguments, or a path quoted, escaped or cut at a space, a
+    /// <c>;</c> or an <c>=</c>, which curl's own form syntax would read as a part's attributes.
     /// </summary>
     [Fact]
     public async Task Each_file_goes_after_the_request_in_order_one_call_a_file_and_none_twice()
     {
-        using var account = new ReplyAccount().WithFileAndHeader();
-        var log = account.FileOf("campaign.log", 5);
+        using var account = new ReplyAccount().WithFormAndHeader();
+        var log = account.FileOf("campaign log;type=text.log", 5);
         var shot = account.FileOf("screen.png", 7);
         var trace = account.FileOf("trace.zip", 3);
-        account.Prints("api", 1, Printed(413, "null"), match: shot).LosesTheOutcome("api", match: trace);
+        account.Prints("api", 1, Printed(413, "null"), match: "file=@" + shot).LosesTheOutcome("api", match: "file=@" + trace);
         using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
         await using var api = await ReplyPlugins.StartAsync(Ct);
 
@@ -119,8 +132,10 @@ public class ReplyFeedbackSendTests
         Assert.Equal(
             ["api --help", "api " + Route, $"api {Route}/FB-1/attachments", $"api {Route}/FB-1/attachments", $"api {Route}/FB-1/attachments"],
             account.Calls.Select(call => call.Line));
-        Assert.Equal([log, shot, trace], account.Calls.Skip(2).Select(call => call.Option("--file")));
-        Assert.Equal(["campaign.log", "trace.zip"], Assert.Single(account.Feedback)!["files"]!.AsArray().Select(file => (string?)file!["name"]));
+        Assert.Equal(
+            new[] { log, shot, trace }.Select(path => new[] { "--json", "-q", "api", $"{Route}/FB-1/attachments", "--method", "POST", "--form", "file=@" + path }),
+            account.Calls.Skip(2).Select(call => call.Args.ToArray()));
+        Assert.Equal(["campaign log;type=text.log", "trace.zip"], Assert.Single(account.Feedback)!["files"]!.AsArray().Select(file => (string?)file!["name"]));
     }
 
     /// <summary>
@@ -147,15 +162,16 @@ public class ReplyFeedbackSendTests
     [InlineData("unread", "", "unknown")]
     public async Task Each_end_of_a_file_s_call_is_what_became_of_the_file(string ending, string body, string outcome)
     {
-        using var account = new ReplyAccount().WithFileAndHeader();
+        using var account = new ReplyAccount().WithFormAndHeader();
         var file = account.FileOf("screen.png", 7);
+        var part = "file=@" + file;
         _ = ending switch
         {
-            "lost" => account.LosesTheOutcome("api", match: file),
-            "usage" => account.Refuses("api", "usage.api", exitCode: 2, match: file),
-            "network" => account.Refuses("api", "network", match: file),
-            "unread" => account.Prints("api", 0, "half an answer", match: file),
-            _ => account.Prints("api", ending.StartsWith('2') ? 0 : 1, Printed(int.Parse(ending, CultureInfo.InvariantCulture), body), match: file),
+            "lost" => account.LosesTheOutcome("api", match: part),
+            "usage" => account.Refuses("api", "usage.api", exitCode: 2, match: part),
+            "network" => account.Refuses("api", "network", match: part),
+            "unread" => account.Prints("api", 0, "half an answer", match: part),
+            _ => account.Prints("api", ending.StartsWith('2') ? 0 : 1, Printed(int.Parse(ending, CultureInfo.InvariantCulture), body), match: part),
         };
         using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
         await using var api = await ReplyPlugins.StartAsync(Ct);
@@ -172,10 +188,13 @@ public class ReplyFeedbackSendTests
     /// the request made and its files lost without a word, or the send refused only after the request was made. It is
     /// refused before anything goes: a CLI whose help lists no file in its own code, saying how the CLI is updated; one whose
     /// help exited otherwise than with 0, or printed nothing, as a provider that did not answer, to be tried again, and
-    /// never sending the person to update a CLI that may be current.
+    /// never sending the person to update a CLI that may be current. And a CLI whose help lists a <c>--file</c> option, which
+    /// no released CLI ever had, read as one that sends a file: the CLI sends a file by <c>--form</c> alone, and no second
+    /// way is kept.
     /// </summary>
     [Theory]
     [InlineData("older", "feedback_files_unsupported", "`npm install -g reply-cli`")]
+    [InlineData("unreleased", "feedback_files_unsupported", "`npm install -g reply-cli`")]
     [InlineData("failed", "feedback_unavailable", "did not answer")]
     [InlineData("silent", "feedback_unavailable", "did not answer")]
     public async Task An_item_with_files_is_refused_before_anything_goes_by_a_cli_that_sends_none_or_does_not_say(string help, string code, string said)
@@ -183,8 +202,9 @@ public class ReplyFeedbackSendTests
         using var account = help switch
         {
             "older" => new ReplyAccount(),
-            "failed" => new ReplyAccount().WithFileAndHeader().Prints("api", 1, string.Empty, "error: something went wrong", match: "--help"),
-            _ => new ReplyAccount().WithFileAndHeader().Prints("api", 0, string.Empty, match: "--help"),
+            "unreleased" => new ReplyAccount().WithFormAndHeader().Prints("api", 0, UnreleasedHelp, match: "--help"),
+            "failed" => new ReplyAccount().WithFormAndHeader().Prints("api", 1, string.Empty, "error: something went wrong", match: "--help"),
+            _ => new ReplyAccount().WithFormAndHeader().Prints("api", 0, string.Empty, match: "--help"),
         };
         var file = account.FileOf("screen.png", 7);
         using var found = new ProcessVariable(ReplyAccount.ConfigHomeVariable, account.ConfigHome);
@@ -194,7 +214,7 @@ public class ReplyFeedbackSendTests
 
         Assert.Equal(code, failed.Code);
         Assert.Contains(said, failed.Message, StringComparison.Ordinal);
-        Assert.Equal(help == "older", failed.Message.Contains("npm install", StringComparison.Ordinal));
+        Assert.Equal(help is "older" or "unreleased", failed.Message.Contains("npm install", StringComparison.Ordinal));
         Assert.Equal(["api --help"], account.Calls.Select(call => call.Line));
         Assert.Empty(account.Feedback);
     }
@@ -202,8 +222,12 @@ public class ReplyFeedbackSendTests
     /// <summary>
     /// Catches an answer of Reply's read otherwise than the route publishes it — a refusal of the person read as one to
     /// try again, a limit read without its wait, a request Reply could not confirm read as one it never made, a call still
-    /// running under the item's key read as a failure, a key Reply holds as unconfirmed read as one free to send again — and
-    /// a wait Reply named that does not reach the runtime.
+    /// running under the item's key read as a failure, a key Reply holds as unconfirmed read as one free to send again —, a
+    /// wait Reply named that does not reach the runtime, and a sentence that says the item is not sent again, which the
+    /// runtime does not keep: it keeps only the mark from going again, and says what a new preview may do. And catches a
+    /// sentence the runtime adds of its own said here too, so that a person reads it twice — when the next may go, from the
+    /// wait Reply named, and that the provider's email says whether a request arrived —, and a sign-in remedy that explains
+    /// Windows PowerShell's execution policy to every reader, though the package cannot tell the platform it runs on.
     /// </summary>
     [Theory]
     [InlineData(400, """{"title":"Bad Request","status":400,"errors":[{"pointer":"/description","detail":"Description is too long."}]}""", "feedback_invalid", null)]
@@ -232,6 +256,11 @@ public class ReplyFeedbackSendTests
 
         Assert.Equal(code, failed.Code);
         Assert.Equal(wait, failed.Details?[FeedbackContract.RetryAfterSeconds]?.GetValue<int>());
+        foreach (var word in new[] { "is not sent again", "The next may go", "email", "execution policy" })
+        {
+            Assert.DoesNotContain(word, failed.Message, StringComparison.Ordinal);
+        }
+
         Assert.Single(account.Calls, call => call.Args.Contains(Route));
     }
 
@@ -288,8 +317,9 @@ public class ReplyFeedbackSendTests
     /// Catches an answer that Reply made the request read in Reply's words rather than the contract's, a word of Reply's
     /// this version does not know refused rather than said as <c>unknown</c>, a body that names no request read as one, a
     /// request's id or moment read for a shape of its own rather than handed on as Reply gave them — the moment with any
-    /// number of digits of a second, or none —, and a package that writes the item where its invocation's log keeps what it
-    /// ran.
+    /// number of digits of a second, or none —, a package that writes the item where its invocation's log keeps what it
+    /// ran, and a body that names no request said as an item that is not sent again, which the runtime does not keep, or
+    /// with the provider's email, which the runtime says.
     /// </summary>
     [Theory]
     [InlineData("""{"id":"FB-7","kind":"idea","title":"A dark theme","status":"needsResponse","createdAt":"2026-12-02T10:00:00Z"}""", "needs_response")]
@@ -308,6 +338,8 @@ public class ReplyFeedbackSendTests
         if (status is null)
         {
             Assert.Equal("feedback_outcome_unknown", Failure(result).Code);
+            Assert.DoesNotContain("is not sent again", Failure(result).Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("email", Failure(result).Message, StringComparison.Ordinal);
             return;
         }
 
