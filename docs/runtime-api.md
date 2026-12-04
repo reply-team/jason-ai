@@ -775,9 +775,14 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   addresses, and secrets by their shape, by their name, and, where the installation holds them for its plugins, under
   `Plugins:Config` and in the variables granted to them, as they are, each of eight characters or more; Jason's own ids,
   codes, commands and versions stay, but a value the installation holds is masked as a secret wherever it stands,
-  inside a longer id or command too. A contact's name is found as the contact list spells it, without its accents (a
-  name whose words are all under three letters, only as spelled), with any spelling of an apostrophe, and, in a script
-  written without spaces, joined; a contact's number is found written nationally too, without its country code and
+  inside a longer id or command too. A contact's names and company are found in any case. Each word of a company's
+  name of three letters or more is found alone too, unless it only says what kind of company it is, but only as the
+  contact list spells it and capitalised; so is a name that is an everyday word (Grant, Will), and a name or a company
+  of two letters (To, An, HP). Beside a contact at Campaign Monitor, or one named To, `jason campaign list` and `how to`
+  stay, `Campaign Monitor` is masked in any case and `Campaign` as written, and a sentence that begins with `Campaign`
+  loses the word. A contact's name is found as the contact list spells it, without its accents (a name whose words are
+  all under three letters, only as spelled), with any spelling of an apostrophe, and, in a script written without
+  spaces, joined; a contact's number is found written nationally too, without its country code and
   with or without a leading 0, where eight digits or more are left. A nickname or a misspelling of a name is not
   found. The words
   Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
