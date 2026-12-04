@@ -136,7 +136,8 @@ public sealed class FeedbackServiceTests
     /// <summary>
     /// Catches a preview that refuses when no account sends feedback, or that hands an item over without its masked text,
     /// its public place or the word that the place is public; and a hand-over that says nothing of the item's files, which
-    /// the person then adds to the place themselves.
+    /// the person then adds to the place themselves, or does not tell them that the files were never masked, so each is
+    /// read first and a file the journal's entries went into is never added.
     /// </summary>
     [Fact]
     public async Task With_no_account_the_preview_and_the_send_hand_the_item_to_the_person()
@@ -153,6 +154,7 @@ public sealed class FeedbackServiceTests
         Assert.Equal(FeedbackHandOverReason.NoAccount, handOver.Reason);
         Assert.Equal((preview.Title, preview.Description), (handOver.Title, handOver.Description));
         Assert.Equal((FeedbackHandOver.DiscussionsPlace, PublicRepository.Discussions, true), (handOver.Place, handOver.Link, handOver.Public));
+        Assert.Equal([FeedbackHandOver.PublicNote, FeedbackHandOver.FilesNote], handOver.Notes);
         Assert.Equal(FeedbackOutcome.HandedOver, sent.Outcome);
         Assert.Equal(JsonSerializer.Serialize(handOver), JsonSerializer.Serialize(sent.HandOver));
         Assert.Null(sent.Request);

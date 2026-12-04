@@ -147,7 +147,7 @@ public sealed class FeedbackService(
 
         var mark = PublicId.New(MarkPrefix);
         var expiresAt = clock.GetUtcNow() + FeedbackPreviews.Lifetime;
-        var handOver = account is null ? HandOver(FeedbackHandOverReason.NoAccount, kind!, maskedTitle, description) : null;
+        var handOver = account is null ? HandOver(FeedbackHandOverReason.NoAccount, kind!, maskedTitle, description, files.Count > 0) : null;
         var item = new FeedbackItem(
             mark,
             kind!,
@@ -198,9 +198,9 @@ public sealed class FeedbackService(
     }
 
     /// <summary>Where the person posts an item themselves, the item as it would have gone with it.</summary>
-    internal static FeedbackHandOverDto HandOver(FeedbackHandOverReason reason, string kind, string title, string description)
+    internal static FeedbackHandOverDto HandOver(FeedbackHandOverReason reason, string kind, string title, string description, bool withFiles)
     {
-        var place = FeedbackHandOver.For(kind, JasonVersion.Current, PublicRepository.Platform);
+        var place = FeedbackHandOver.For(kind, JasonVersion.Current, PublicRepository.Platform, withFiles);
         return new FeedbackHandOverDto(reason, title, description, place.Place, place.Link, Public: true, place.AsksForDoctorFile, place.Notes);
     }
 

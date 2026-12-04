@@ -18,7 +18,7 @@ public class FeedbackCommandsTests
         """;
 
     private const string HandedOver = """
-        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","outcome":"handed_over","request":null,"account":null,"hand_over":{"reason":"no_account","title":"A dark theme","description":"A dark theme for the desktop.\n\nJason 0.53.0 | linux-x64","place":"discussions","link":"https://example.com/discussions","public":true,"asks_for_doctor_file":false,"notes":["This place is public: anyone can read what is posted there."]},"files":[{"name":"mockup.png","size":12,"outcome":"not_attached"}]}
+        {"mark":"fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD","outcome":"handed_over","request":null,"account":null,"hand_over":{"reason":"no_account","title":"A dark theme","description":"A dark theme for the desktop.\n\nJason 0.53.0 | linux-x64","place":"discussions","link":"https://example.com/discussions","public":true,"asks_for_doctor_file":false,"notes":["This place is public: anyone can read what is posted there.","The item's files were never masked: read each one before you add it there, and never add a file jason doctor --include-journal wrote."]},"files":[{"name":"mockup.png","size":12,"outcome":"not_attached"}]}
         """;
 
     private const string Sent = """
@@ -123,7 +123,7 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       A dark theme", "  A dark theme for the desktop.", "Not sent: no connected account sends feedback.",
-            "Post it yourself at https://example.com/discussions", FeedbackHandOver.PublicNote,
+            "Post it yourself at https://example.com/discussions", FeedbackHandOver.PublicNote, FeedbackHandOver.FilesNote,
             "Add its files there yourself:", "  mockup.png (12 bytes)",
         })
         {
