@@ -42,8 +42,11 @@ internal sealed class FeedbackSlot(FeedbackItem item, DateTimeOffset createdAt)
 
 /// <summary>
 /// The previews this runtime showed, held in memory for a day each and at most <see cref="Capacity"/> at once, the oldest
-/// given up first, never one being sent. A mark is known to the runtime that minted it only: after a restart, or once its
-/// day is over, a send of it is refused, so a mark is never sent twice, and never sent without the item it showed.
+/// given up first, never one being sent, and never within its day one whose send made a request or may have made one: a
+/// repeat of that mark is answered from it, or refused as one that may have gone, and never as a mark no preview made,
+/// whose advice is to preview the item again. Those are held beyond <see cref="Capacity"/> where they must be, as many as
+/// requests a provider made in a day. A mark is known to the runtime that minted it only: after a restart, or once its day
+/// is over, a send of it is refused, so a mark is never sent twice, and never sent without the item it showed.
 /// </summary>
 public sealed class FeedbackPreviews(TimeProvider clock)
 {
@@ -65,7 +68,7 @@ public sealed class FeedbackPreviews(TimeProvider clock)
             }
 
             while (_slots.Count >= Capacity
-                && _slots.Values.Where(slot => !Busy(slot)).OrderBy(slot => slot.CreatedAt).FirstOrDefault() is { } oldest)
+                && _slots.Values.Where(slot => !Kept(slot)).OrderBy(slot => slot.CreatedAt).FirstOrDefault() is { } oldest)
             {
                 _slots.Remove(oldest.Item.Mark);
             }
@@ -89,6 +92,15 @@ public sealed class FeedbackPreviews(TimeProvider clock)
         lock (slot.Gate)
         {
             return slot.Sending is not null;
+        }
+    }
+
+    /// <summary>Whether a slot is being sent, or its send made a request or may have made one.</summary>
+    private static bool Kept(FeedbackSlot slot)
+    {
+        lock (slot.Gate)
+        {
+            return slot.Sending is not null || slot.Answer is not null || slot.Unsettled;
         }
     }
 }

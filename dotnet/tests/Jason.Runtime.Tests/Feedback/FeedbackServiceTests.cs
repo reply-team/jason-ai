@@ -278,7 +278,8 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a send under another account than the preview named, a second request for a repeat — the provider's next
-    /// answer would show it —, a journal line holding the item's words, or a repeat answered differently; a moment the
+    /// answer would show it —, a journal line holding the item's words, or a repeat answered differently, or not known
+    /// at all once as many later previews as the runtime holds have been made within the mark's day; a moment the
     /// provider gives with more digits of a second than .NET keeps, which the contract allows, not read; the item's
     /// subject, Jason, masked or refused because a contact is named so; and a preview refused, or the facts line
     /// masked, for what the runtime itself added after masking: the plugin's id, which a word of a contact's company
@@ -295,6 +296,7 @@ public sealed class FeedbackServiceTests
         api.Resolve<FakeFeedbackInvoker>().Answer(FakeFeedbackInvoker.Made("FB-1", createdAt: "2026-12-02T10:15:00.123456789Z"), FakeFeedbackInvoker.Made("FB-2"));
 
         var first = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
+        await PreviewsAsync(api, FeedbackPreviews.Capacity);
         var again = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = preview.Mark, actor = Ada }, Ct);
 
         Assert.Contains("After an update, Jason hangs: jason campaign list waits", preview.Description, StringComparison.Ordinal);
@@ -414,7 +416,8 @@ public sealed class FeedbackServiceTests
 
     /// <summary>
     /// Catches a mark sent again after an end that may have made a request — the provider said it could not confirm one, or
-    /// answered that it made one at a moment the contract allows and .NET cannot read, a leap second —, or one kept from
+    /// answered that it made one at a moment the contract allows and .NET cannot read, a leap second —, even after as many
+    /// later previews as the runtime holds, or one kept from
     /// going again after an end that made none; a refusal that reads as if the runtime kept the item from going under any
     /// mark, where it keeps only this one, rather than telling the person not to send it by this mark or by a new preview,
     /// which may make a second request, and that the provider's email, said once, tells whether the first arrived; and a
@@ -443,6 +446,9 @@ public sealed class FeedbackServiceTests
         var unreadAgain = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = leap.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
         invoker.Answer(FakeFeedbackInvoker.Failure(FeedbackContract.Busy, FailureClass.Transient, new JsonObject { [FeedbackContract.RetryAfterSeconds] = 0 }));
         var noWait = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = busy.Mark, actor = Ada }, HttpStatusCode.TooManyRequests, Ct);
+        await PreviewsAsync(api, FeedbackPreviews.Capacity);
+        var spentLater = await api.PostErrorAsync(Operations.FeedbackSend, new { mark = unsettled.Mark, actor = Ada }, HttpStatusCode.Conflict, Ct);
+        var laterAgain = await api.PostOkAsync<FeedbackSendDto>(Operations.FeedbackSend, new { mark = limited.Mark, actor = Ada }, Ct);
 
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (unknown.Code, unknown.Retryable));
         Assert.Equal((FeedbackContract.OutcomeUnknown, false), (spent.Code, spent.Retryable));
@@ -462,6 +468,8 @@ public sealed class FeedbackServiceTests
         Assert.Equal(FeedbackOutcome.Sent, later.Outcome);
         Assert.Equal((FeedbackContract.OutcomeUnknown, FeedbackContract.OutcomeUnknown), (unread.Code, unreadAgain.Code));
         Assert.Equal((FeedbackContract.Busy, "the provider said no"), (noWait.Code, noWait.Message));
+        Assert.Equal(FeedbackContract.OutcomeUnknown, spentLater.Code);
+        Assert.Equal(later.Request, laterAgain.Request);
         await using var db = Open(api);
         Assert.Equal([limited.Mark], await db.Journal.AsNoTracking().Where(entry => entry.Kind == JournalKinds.FeedbackSent).Select(entry => entry.Key).ToListAsync(Ct));
     }
@@ -549,6 +557,15 @@ public sealed class FeedbackServiceTests
 
     private static Task<FeedbackPreviewDto> PreviewAsync(RuntimeApiFixture api, string title, string text) =>
         api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "problem", title, text }, Ct);
+
+    /// <summary>As many previews of other items, one after another, as <paramref name="count"/> says.</summary>
+    private static async Task PreviewsAsync(RuntimeApiFixture api, int count)
+    {
+        for (var other = 0; other < count; other++)
+        {
+            await PreviewAsync(api, $"Campaign list hangs, take {other}", "It waits.");
+        }
+    }
 
     private static Task<FeedbackPreviewDto> FilesPreviewAsync(RuntimeApiFixture api, string title, params string[] files) =>
         api.PostOkAsync<FeedbackPreviewDto>(Operations.FeedbackPreview, new { kind = "problem", title, text = "It waits.", files }, Ct);
