@@ -772,10 +772,13 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   refused as `host` `enum`, naming those words and never the value given. The masking
   replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
   (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
-  addresses, and secrets by their shape, by their name, and, where the installation holds them for its plugins, under
+  addresses, and secrets by their shape, by their name (the value after `token:`, `--password` and the like, and,
+  where that value is no key, as a user's name or an address is not, the word after it on the same line if that word
+  looks like one: `auth: jane Winter2024!`), and, where the installation holds them for its plugins, under
   `Plugins:Config` and in the variables granted to them, as they are, each of eight characters or more; Jason's own ids,
   codes, commands and versions stay, but a value the installation holds is masked as a secret wherever it stands,
-  inside a longer id or command too. A contact's names and company are found in any case. Each word of a company's
+  inside a longer id or command too, and a version or a moment in a secret's place goes as one: `token: rilo v0.53.0`
+  is sent as `token: <user> [secret]`. A contact's names and company are found in any case. Each word of a company's
   name of three letters or more is found alone too, unless it only says what kind of company it is, but only as the
   contact list spells it and capitalised; so is a name that is an everyday word (Grant, Will), and a name or a company
   of two letters (To, An, HP). Beside a contact at Campaign Monitor, or one named To, `jason campaign list` and `how to`
