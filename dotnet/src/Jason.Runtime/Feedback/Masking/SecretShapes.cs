@@ -10,8 +10,9 @@ namespace Jason.Runtime.Feedback.Masking;
 /// <para>
 /// <b>By shape.</b> A value that announces itself by its first characters: a GitHub token, fine-grained or classic, a
 /// GitLab one, an <c>sk-</c> key, a Stripe key, a Slack token, an AWS access key id, a Google API key, a JSON web token,
-/// a Telegram bot's token, alone or in the Bot API's address after <c>/bot</c>, and a private key's PEM block, whole or cut
-/// short.
+/// a Telegram bot's token — the bot's number of eight to ten digits, a colon and exactly 35 letters, digits, hyphens and
+/// underscores — alone or in the Bot API's address after <c>/bot</c>, and a private key's PEM block, whole or cut short. A
+/// longer or shorter run after digits and a colon is not a token: Jason's ids, cursors and hashes are written so too.
 /// </para>
 /// <para>
 /// <b>By name.</b> A value given a name that says it is secret — anything ending in <c>token</c>, <c>secret</c>,
@@ -150,7 +151,7 @@ internal static partial class SecretShapes
         }
     }
 
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_])|(?<=\\[nrtbf])|(?<=\\u002[27])|(?<=/bot))(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{16,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|xox[abprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[0-9]{5,12}:[A-Za-z0-9_-]{30,})", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_])|(?<=\\[nrtbf])|(?<=\\u002[27])|(?<=/bot))(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{16,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|xox[abprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|[0-9]{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))", RegexOptions.CultureInvariant)]
     private static partial Regex Known();
 
     [GeneratedRegex(@"(?:\\*[""']|\\+u002[27])(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)(?:\\*[""']|\\+u002[27])\s*:\s*(?:\\*[""']|\\+u002[27])(?<v>[^""'\\\s]{4,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

@@ -128,6 +128,9 @@ public sealed class FeedbackMaskingTests
     [InlineData("scheme://user:password@host")]
     [InlineData("API_KEY=xxxxxxxx")]
     [InlineData("error code feedback_limit_reached, retry with jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ")]
+    [InlineData("line 123456:cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD")]
+    [InlineData("event cursor 1733140800:evt_01JB6K8TQ2W9V4MZ0C3Y7H5NRDXX")]
+    [InlineData("sha 1234567:9bced8f0f6c7d2c6765bd7964a20d1a28569cd2c")]
     public void What_the_team_needs_to_reproduce_a_problem_is_kept(string text)
     {
         var masking = new FeedbackMasking(Nobody, Contacts);
@@ -166,8 +169,8 @@ public sealed class FeedbackMaskingTests
     [InlineData("API key: 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
     [InlineData("Secret key: 9d8c7b6a5f4e3d2c1b0a", "9d8c7b6a5f4e3d2c1b0a")]
     [InlineData("API key = 4f3a9c2b1d8e7f6a5b4c3d2e", "4f3a9c2b1d8e7f6a5b4c3d2e")]
-    [InlineData("the bot's token is 7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg")]
-    [InlineData("curl https://api.telegram.org/bot7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg/getUpdates", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fg")]
+    [InlineData("the bot's token is 7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
+    [InlineData("curl https://api.telegram.org/bot7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh/getUpdates", "7012345678" + ":AAFq3Zt8Lm2Np5Rs0Tu7Vw4Yx1Bc9De6Fgh")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret)
     {
         var masking = new FeedbackMasking(Nobody, Contacts);
