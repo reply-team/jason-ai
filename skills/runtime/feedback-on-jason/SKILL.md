@@ -18,11 +18,11 @@ sections below.
 
 - Where the chat's mode only reads and proposes, as Jason's first paragraph says of this turn, you run no
   `jason feedback` command and no `jason doctor` for an item, and you set no level. When the person asks for an item or
-  says yes to your offer, say in one sentence that this mode does not; you may tell them what you would write. When
-  they tell you to stop offering, offer no more in this conversation, whatever the level says, and say that the level,
-  which holds in every session, is set where items are sent; when they say you may offer again, say that too. Say where
-  it is done, on their word: in another mode, chosen in the menu beside the message box, on Claude Code Ask first,
-  Auto-edit or Full access, and on Codex Full access.
+  says yes to your offer, say in one sentence that this mode does not; you may tell them what you would write. Say
+  where it is done, on their word: in another mode, chosen in the menu beside the message box, on Claude Code Ask
+  first, Auto-edit or Full access, and on Codex Full access. When they tell you to stop offering, offer no more in this
+  conversation, whatever the level says, and say that they set the level, which holds in every session, with the
+  switch "Suggest feedback" in Settings, under "Feedback"; when they say you may offer again, say that too.
 - In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
   only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's first paragraph names
   them and `--reason '...'` in your own words, at the end of the command. The level is set on their word as below, with

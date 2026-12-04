@@ -156,8 +156,10 @@ public partial class InteractiveSkillTests
         Assert.Contains("on Claude Code Ask first, Auto-edit or Full access, and on Codex Full access.", skill, StringComparison.Ordinal);
 
         // Such a turn cannot write the level, which still says suggest: a session that only names another mode offers
-        // again on the next matter, after the person said stop.
+        // again on the next matter, after the person said stop. Jason Desktop's Settings holds the level's own switch,
+        // so that is where the person is sent for it, by the names the page shows.
         Assert.Contains("When they tell you to stop offering, offer no more in this conversation, whatever the level says", skill, StringComparison.Ordinal);
+        Assert.Contains("say that they set the level, which holds in every session, with the switch \"Suggest feedback\" in Settings, under \"Feedback\";", skill, StringComparison.Ordinal);
 
         // The skills that settle a confusion send a session to "The offer". With the level read in the section before it,
         // real sessions sent there at off offered all the same, with no read; read before the answer, far from the line it
