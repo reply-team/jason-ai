@@ -7,12 +7,14 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
+using Jason.Contracts.Feedback;
 using Jason.Contracts.Ui;
 using Jason.Runtime.Api;
 using Jason.Runtime.Campaigns;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Domain;
 using Jason.Runtime.Hosting;
+using Jason.Runtime.Persistence;
 using Jason.Runtime.Ui;
 
 namespace Jason.Runtime.Tests.Documentation;
@@ -83,6 +85,14 @@ public partial class RuntimeApiDocTests
         var said = Regex.Matches(page, @"good for (?<span>\S+ \S+?)[ ,.]").Select(match => match.Groups["span"].Value).ToList();
         Assert.NotEmpty(said);
         Assert.All(said, span => Assert.Equal(lifetime, span));
+
+        // A hand-over is read by name by the agent that gives it to the person, so the page names every member and value.
+        var feedback = Flat(Section(Page(), "### `feedback`"));
+        var handOver = typeof(FeedbackHandOverDto).GetProperties().Select(property => $"\"{JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name)}\"");
+        Assert.Contains($"`hand_over` is `{{{string.Join(", ", handOver)}}}`", feedback, StringComparison.Ordinal);
+        Assert.All(Enum.GetValues<FeedbackHandOverReason>(), reason => Assert.Contains($"`{SnakeCaseEnumConverter<FeedbackHandOverReason>.Format(reason)}`", feedback, StringComparison.Ordinal));
+        Assert.Contains($"`{FeedbackHandOver.ProblemFormPlace}` for a problem", feedback, StringComparison.Ordinal);
+        Assert.Contains($"`{FeedbackHandOver.DiscussionsPlace}` for an idea or a question", feedback, StringComparison.Ordinal);
     }
 
     /// <summary>
