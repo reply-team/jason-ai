@@ -354,17 +354,19 @@ public sealed class FeedbackMaskingTests
     [InlineData("a word alone written otherwise is the person's", "{\"q3\": \"BRAMBLEWOOD\"} talked to monitor yesterday", "{\"q3\": \"BRAMBLEWOOD\"} talked to monitor yesterday")]
     [InlineData("a command of Jason's the person ran stays", "jason campaign list hangs; jason status says not ready", "jason campaign list hangs; jason status says not ready")]
     [InlineData("a sentence that begins with a word of the name loses it, the price of the rule", "Campaign list hangs since Monday", "Company-1 list hangs since Monday")]
-    [InlineData("a company of one word is its whole name, in any case", "the stripe webhook failed", "the Company-1 webhook failed")]
-    [InlineData("a word that only says what kind of company it is stays", "the group said inc. and the labs", "the group said inc. and the labs")]
+    [InlineData("a company of one word beside its legal form is that word, in any case", "the stripe webhook failed; the google calendar sync failed", "the Company-1 webhook failed; the Company-2 calendar sync failed")]
+    [InlineData("a word that says what kind of company it is still counts, so the other word alone is the person's", "acme is down again", "acme is down again")]
+    [InlineData("a word that only says what kind of company it is stays", "the group said inc., llc and the labs", "the group said inc., llc and the labs")]
     [InlineData("the whole name without its accents or with another apostrophe, in any case", "cafe rouge, ZURICH INSURANCE and o’reilly media", "Company-1, Company-2 and Company-3")]
     public void A_company_is_found_whole_in_any_case_and_a_word_of_it_alone_only_as_spelled_and_capitalised(string row, string text, string masked)
     {
         var masking = Masking(
             Person("Rosalind", "Thackery", "Bramblewood Tiles"),
-            Person("Oriel", "Quist", "The Acme Group, Inc."),
+            Person("Oriel", "Quist", "Acme Labs"),
             Person("Mara", "Vence", "Campaign Monitor"),
             Person("Ines", "Okafor", "Status Labs"),
-            Person("Tomas", "Brandt", "Stripe"),
+            Person("Tomas", "Brandt", "Stripe, Inc."),
+            Person("Dana", "Fell", "Google LLC"),
             Person("Ada", "Lindqvist", "Café Rouge"),
             Person("Bo", "Lund", "Zürich Insurance"),
             Person("Cleo", "Marsh", "O'Reilly Media"));

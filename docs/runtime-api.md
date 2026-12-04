@@ -781,13 +781,15 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   is sent as `token: <user> [secret]`. A contact's names and company are found in any case. Each word of a company's
   name of three letters or more is found alone too, unless it only says what kind of company it is, but only as the
   contact list spells it and capitalised; so is a name that is an everyday word (Grant, Will), and a name or a company
-  of two letters (To, An, HP). Beside a contact at Campaign Monitor, or one named To, `jason campaign list` and `how to`
-  stay, `Campaign Monitor` is masked in any case and `Campaign` as written, and a sentence that begins with `Campaign`
-  loses the word. A contact's name and a company's whole name are found as the contact list spells them, without their
-  accents (a name whose words are all under three letters, only as spelled) and with any spelling of an apostrophe; a
-  contact's name in a script written without spaces is found joined too, and a contact's number written nationally,
-  without its country code and with or without a leading 0, where eight digits or more are left. A nickname or a misspelling of a name is not
-  found. The words
+  of two letters (To, An, HP). A company whose other words give only its legal form (Google LLC, Stripe, Inc.) is found
+  by its one word as a company of one word is; a word that says what kind of company it is still counts, so `acme`
+  stays beside a contact at Acme Labs. Beside a contact at Campaign Monitor, or one named To, `jason campaign list` and
+  `how to` stay, `Campaign Monitor` is masked in any case and `Campaign` as written, and a sentence that begins with
+  `Campaign` loses the word. A contact's name and a company's whole name are found as the contact list spells them,
+  without their accents (a name whose words are all under three letters, only as spelled) and with any spelling of an
+  apostrophe; a contact's name in a script written without spaces is found joined too, and a contact's number written
+  nationally, without its country code and with or without a leading 0, where eight digits or more are left. A nickname
+  or a misspelling of a name is not found. The words
   Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
   Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
   the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,

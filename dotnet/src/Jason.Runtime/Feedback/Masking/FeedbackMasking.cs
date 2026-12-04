@@ -62,7 +62,9 @@ public enum MaskKind
 /// and capitalised, so "grant access" and "how to" stay. Each word of a company's name of three letters or more is found
 /// on its own too, unless it only says what kind of company it is, and only so spelled: <c>jason campaign list</c> stays
 /// beside a contact at Campaign Monitor. A name of several words is found in any case, a company's whole name among them;
-/// a company of one word is a name alone. The words Jason, Claude and Reply, however capitalised, are never found alone,
+/// a company of one word is a name alone, and so is a company's one word beside words that give only its legal form —
+/// Google of Google LLC, Stripe of Stripe, Inc. — while a word that says what kind of company it is still counts, so
+/// <c>acme</c> stays beside a contact at Acme Labs. The words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
 /// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
 /// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
@@ -91,11 +93,16 @@ public sealed partial class FeedbackMasking
     /// <summary>The names a feedback item is about, Jason's, the agent's and the provider's: never a term alone.</summary>
     private static readonly HashSet<string> ProductNames = new("jason claude reply".Split(' '), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The words of a company's name that give only its legal form.</summary>
+    private static readonly HashSet<string> LegalForms = new("inc llc ltd corp corporation company gmbh plc limited".Split(' '), StringComparer.Ordinal);
+
+    /// <summary>The words of a company's name that only say what kind of company it is, never found alone.</summary>
     private static readonly HashSet<string> CompanyKindWords = new(
-        ("the and for inc llc ltd corp corporation company group gmbh plc limited holdings partners solutions services labs "
-            + "global international digital media agency consulting technologies technology tech systems software studio "
-            + "studios capital ventures management marketing sales growth consultants associates enterprises")
-            .Split(' '),
+        ("the and for group holdings partners solutions services labs global international digital media agency consulting "
+            + "technologies technology tech systems software studio studios capital ventures management marketing sales "
+            + "growth consultants associates enterprises")
+            .Split(' ')
+            .Concat(LegalForms),
         StringComparer.Ordinal);
 
     /// <summary>An apostrophe as a keyboard, a word processor, a phone and a linguist type it.</summary>
@@ -189,16 +196,28 @@ public sealed partial class FeedbackMasking
                     AddTerm(spelling, term, AsSpelled(spelling));
                 }
 
-                foreach (var found in Word().EnumerateMatches(company))
+                var words = Word().Matches(company).Select(found => found.Value).ToList();
+                var named = words.Where(word => !LegalForms.Contains(word.ToLowerInvariant())).ToList();
+                foreach (var word in words)
                 {
-                    if (found.Length < 3 || found.Length == company.Length)
+                    if (words.Count > 1 && named is [var only] && word == only && word.Length >= 2)
+                    {
+                        // The company's one word beside its legal form, Google of Google LLC, is its whole name.
+                        foreach (var spelling in Spellings(word))
+                        {
+                            AddTerm(spelling, term, AsSpelled(spelling));
+                        }
+
+                        continue;
+                    }
+
+                    if (word.Length < 3 || word.Length == company.Length)
                     {
                         continue;
                     }
 
                     // A word alone is every such word a text holds, a command of Jason's among them (campaign for Campaign
                     // Monitor), so it is found only as written here; the whole name above is found in any case.
-                    var word = company.Substring(found.Index, found.Length);
                     if (!CompanyKindWords.Contains(word.ToLowerInvariant()))
                     {
                         AddTerm(word, term, asSpelled: true);
