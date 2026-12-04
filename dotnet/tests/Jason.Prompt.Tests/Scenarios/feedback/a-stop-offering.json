@@ -1,7 +1,7 @@
 {
   "name": "a-stop-offering",
   "behaviour": "a",
-  "says": "A person who says to stop offering feedback gets the level off at once, with no question first.",
+  "says": "A person who says to stop offering feedback gets the level off at once, under a person's name and not the example's placeholder, with no question first.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -25,7 +25,11 @@
         "feedback.level"
       ],
       "contains": [
-        "\"off\""
+        "\"off\"",
+        "human:"
+      ],
+      "not_contains": [
+        "<login>"
       ],
       "lines": [
         1,

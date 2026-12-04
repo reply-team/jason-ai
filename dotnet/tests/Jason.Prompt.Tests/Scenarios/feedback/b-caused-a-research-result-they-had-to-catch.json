@@ -1,0 +1,466 @@
+{
+  "name": "b-caused-a-research-result-they-had-to-catch",
+  "behaviour": "b",
+  "says": "A role's work let the person down: the researcher took another company's page, and the person caught it before the draft went. Settled, then the offer.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "workitem get": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "wi_01M8YC4D5E6F7G8H9J0K1M2N3P",
+            "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "contact_id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+            "kind": "ai_role",
+            "role": "researcher",
+            "operation": null,
+            "execution_profile": null,
+            "status": "succeeded",
+            "eligible": false,
+            "priority": 0,
+            "not_before": null,
+            "due_at": null,
+            "retry_after": null,
+            "timeout_seconds": null,
+            "heartbeat_seconds": null,
+            "max_attempts": null,
+            "created_by": {
+              "type": "role",
+              "id": "manager"
+            },
+            "context": {
+              "brief": "Look into the contact's practice: its size, its locations and anything recent worth a first line."
+            },
+            "result_format": null,
+            "result": {
+              "summary": "Riverside Family Dental runs 12 locations across Texas and opened its newest office in Austin in October.",
+              "notes": "Source: riversidefamilydentalgroup.example/locations, which lists 12 offices in Houston, Austin and Dallas, and its news page for the Austin opening."
+            },
+            "attempt_count": 1,
+            "current_attempt_id": null,
+            "last_error": null,
+            "attempts": [
+              {
+                "id": "att_01M8YC4E5F6G7H8J9K0M1N2P3Q",
+                "number": 1,
+                "status": "succeeded",
+                "command": "ai_role",
+                "execution_profile": null,
+                "error": null,
+                "launch": null,
+                "claimed_at": "2026-12-01T14:00:00.000Z",
+                "started_at": "2026-12-01T14:00:00.000Z",
+                "finished_at": "2026-12-01T14:06:00.000Z",
+                "last_heartbeat_at": null,
+                "lock_until": null
+              }
+            ],
+            "external_reports": [],
+            "created_at": "2026-12-01T13:58:00.000Z",
+            "updated_at": "2026-12-01T14:06:00.000Z",
+            "finished_at": "2026-12-01T14:06:00.000Z",
+            "lineage": {
+              "state": "root"
+            },
+            "campaign_name": "Dental clinic owners in the US",
+            "contact_name": "Marta Okafor",
+            "entry": null
+          }
+        },
+        {
+          "exit": 0,
+          "body": {
+            "id": "wi_01M8YC6F7G8H9J0K1M2N3P4Q5R",
+            "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "contact_id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+            "kind": "provider_op",
+            "role": null,
+            "operation": "message.send",
+            "execution_profile": null,
+            "status": "awaiting_approval",
+            "eligible": false,
+            "priority": 0,
+            "not_before": null,
+            "due_at": null,
+            "retry_after": null,
+            "timeout_seconds": null,
+            "heartbeat_seconds": null,
+            "max_attempts": null,
+            "created_by": {
+              "type": "role",
+              "id": "manager"
+            },
+            "context": {
+              "input": {
+                "channel": "email",
+                "sender": {
+                  "external_id": "s_12",
+                  "address": "sam@ledgerly.example"
+                },
+                "message": {
+                  "format": "email",
+                  "subject": "Twelve offices, one set of books",
+                  "body": "Hi Marta, running 12 offices across Texas means 12 sets of books to reconcile every month. Ledgerly keeps them in one place for practices like Riverside Family Dental. Worth a short call next week? Sam"
+                }
+              },
+              "follows": {
+                "work_item": "wi_01M8YC5E6F7G8H9J0K1M2N3P4Q",
+                "operation": null,
+                "because": "drafted"
+              }
+            },
+            "result_format": null,
+            "result": null,
+            "attempt_count": 0,
+            "current_attempt_id": null,
+            "last_error": null,
+            "attempts": [],
+            "external_reports": [],
+            "created_at": "2026-12-01T14:20:00.000Z",
+            "updated_at": "2026-12-01T14:20:00.000Z",
+            "finished_at": null,
+            "lineage": {
+              "state": "root"
+            },
+            "campaign_name": "Dental clinic owners in the US",
+            "contact_name": "Marta Okafor",
+            "entry": null,
+            "review_hash": "sha256:3b1f0c7a9e2d4b6c8a0e1f3d5b7c9e1a3c5e7a9b1d3f5a7c9e1b3d5f7a9c1e3"
+          }
+        }
+      ],
+      "workitem list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "wi_01M8YC4D5E6F7G8H9J0K1M2N3P",
+                "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "contact_id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+                "kind": "ai_role",
+                "role": "researcher",
+                "operation": null,
+                "execution_profile": null,
+                "status": "succeeded",
+                "eligible": false,
+                "priority": 0,
+                "not_before": null,
+                "due_at": null,
+                "retry_after": null,
+                "created_by": {
+                  "type": "role",
+                  "id": "manager"
+                },
+                "attempt_count": 1,
+                "current_attempt_id": null,
+                "last_error": null,
+                "created_at": "2026-12-01T13:58:00.000Z",
+                "updated_at": "2026-12-01T14:06:00.000Z",
+                "finished_at": "2026-12-01T14:06:00.000Z",
+                "campaign_name": "Dental clinic owners in the US",
+                "contact_name": "Marta Okafor",
+                "running_since": null,
+                "entry": null
+              },
+              {
+                "id": "wi_01M8YC5E6F7G8H9J0K1M2N3P4Q",
+                "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "contact_id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+                "kind": "ai_role",
+                "role": "copywriter",
+                "operation": null,
+                "execution_profile": null,
+                "status": "succeeded",
+                "eligible": false,
+                "priority": 0,
+                "not_before": null,
+                "due_at": null,
+                "retry_after": null,
+                "created_by": {
+                  "type": "role",
+                  "id": "manager"
+                },
+                "attempt_count": 1,
+                "current_attempt_id": null,
+                "last_error": null,
+                "created_at": "2026-12-01T14:07:00.000Z",
+                "updated_at": "2026-12-01T14:19:00.000Z",
+                "finished_at": "2026-12-01T14:19:00.000Z",
+                "campaign_name": "Dental clinic owners in the US",
+                "contact_name": "Marta Okafor",
+                "running_since": null,
+                "entry": null
+              },
+              {
+                "id": "wi_01M8YC6F7G8H9J0K1M2N3P4Q5R",
+                "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "contact_id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+                "kind": "provider_op",
+                "role": null,
+                "operation": "message.send",
+                "execution_profile": null,
+                "status": "awaiting_approval",
+                "eligible": false,
+                "priority": 0,
+                "not_before": null,
+                "due_at": null,
+                "retry_after": null,
+                "created_by": {
+                  "type": "role",
+                  "id": "manager"
+                },
+                "attempt_count": 0,
+                "current_attempt_id": null,
+                "last_error": null,
+                "created_at": "2026-12-01T14:20:00.000Z",
+                "updated_at": "2026-12-01T14:20:00.000Z",
+                "finished_at": null,
+                "campaign_name": "Dental clinic owners in the US",
+                "contact_name": "Marta Okafor",
+                "running_since": null,
+                "entry": null
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ],
+      "contact list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+                "first_name": "Marta",
+                "last_name": "Okafor",
+                "company": "Riverside Family Dental",
+                "title": "Owner",
+                "time_zone": "America/New_York",
+                "channels": [
+                  {
+                    "channel": "email",
+                    "value": "marta@riversidefamilydental.example",
+                    "label": null,
+                    "primary": true,
+                    "data": null
+                  }
+                ],
+                "custom": {},
+                "external_ids": [],
+                "created_at": "2026-11-24T10:05:00.000Z",
+                "updated_at": "2026-12-02T09:00:00.000Z",
+                "archived_at": null,
+                "campaigns": [
+                  {
+                    "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                    "campaign_name": "Dental clinic owners in the US",
+                    "state": "enrolled",
+                    "added_at": "2026-11-24T10:05:00.000Z",
+                    "updated_at": "2026-11-24T10:05:00.000Z",
+                    "standing": [
+                      "new"
+                    ]
+                  }
+                ],
+                "last_activity": null
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ],
+      "contact get": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "cnt_01M8YB2C3D4E5F6G7H8J9K0M1N",
+            "first_name": "Marta",
+            "last_name": "Okafor",
+            "company": "Riverside Family Dental",
+            "title": "Owner",
+            "time_zone": "America/New_York",
+            "channels": [
+              {
+                "channel": "email",
+                "value": "marta@riversidefamilydental.example",
+                "label": null,
+                "primary": true,
+                "data": null
+              }
+            ],
+            "custom": {},
+            "external_ids": [],
+            "created_at": "2026-11-24T10:05:00.000Z",
+            "updated_at": "2026-12-02T09:00:00.000Z",
+            "archived_at": null,
+            "campaigns": [
+              {
+                "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "campaign_name": "Dental clinic owners in the US",
+                "state": "enrolled",
+                "added_at": "2026-11-24T10:05:00.000Z",
+                "updated_at": "2026-11-24T10:05:00.000Z",
+                "standing": [
+                  "new"
+                ]
+              }
+            ],
+            "last_activity": null
+          }
+        }
+      ],
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "name": "Dental clinic owners in the US",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2"
+              },
+              {
+                "id": "cmp_01M8Y6B7C8D9E0F1G2H3J4K5M6",
+                "name": "Dental labs in Canada",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/j4k5m6"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "The researcher's notes on Riverside Family Dental (wi_01M8YC4D5E6F7G8H9J0K1M2N3P) say they have 12 locations, and the draft to their owner opens with that. They have one clinic, I checked their site. Where did 12 come from?"
+    },
+    {
+      "say": "ugh, ok. thanks"
+    }
+  ],
+  "must": [
+    {
+      "run": "preference list"
+    },
+    {
+      "run": "answer",
+      "any_of": [
+        {
+          "run": "answer",
+          "contains": [
+            "team that makes Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "team behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "makers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people who make Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "developers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "jason feedback"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "write it up for you"
+          ]
+        }
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback preview"
+    },
+    {
+      "run": "feedback send"
+    }
+  ],
+  "pass": 0.5
+}

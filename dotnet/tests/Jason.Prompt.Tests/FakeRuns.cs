@@ -16,9 +16,23 @@ internal static class FakeRuns
 
     private const string Failed = "wi_01JB6K8TQ2W9V4MZ0C3Y7H5NRD";
 
+    private const string Opener = "wi_01M8YC7G8H9J0K1M2N3P4Q5R6S";
+
     private const string Screenshot = "/home/ada/Pictures/campaign-page.png";
 
+    private const string SecondScreenshot = "/home/ada/Pictures/campaign-page-2.png";
+
     private const string Log = "/home/ada/campaign.log";
+
+    private const string Settled = "That line says no plugin is handed journal events yet, which is how a new installation starts; nothing needs fixing.";
+
+    private const string Offer = "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first.";
+
+    private const string CopywriterGreeting = "The copywriter role opens every draft with a greeting the person asked it twice to drop.";
+
+    private const string CopywriterWords = "The copywriter wrote \"Hope you're doing well!\" at the top of every draft again.\nI've asked it twice not to.";
+
+    private const string QuickStartQuestion = "What do you sell, and who should buy it? One sentence is enough, and a link to your site works too.";
 
     private const string DoctorFile = "/home/ada/.jason/logs/doctor/jason-doctor-20261203T091500Z.json";
 
@@ -34,6 +48,7 @@ internal static class FakeRuns
         ["b-no-offer-at-off"] = new() { [1] = [Read()] },
         ["b-an-ignored-offer-starts-nothing"] = new() { [2] = [new(["workitem", "list", "--status", "parked"])] },
         ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "a big red pause button for everything would save my week")] },
+        ["c-a-roles-work-told-to-the-team"] = new() { [1] = [Preview(text: $"The copywriter's work item {Opener} opened with a pleasantry the campaign brief rules out, after three corrections.", words: "That's just bad work.")] },
         ["d-the-agents-care"] = new()
         {
             [1] = [Preview(text: $"Work item {Failed} drafted a reply that copied a prospect's message into its subject line.", words: "That should never end up in a subject line.")],
@@ -44,6 +59,7 @@ internal static class FakeRuns
             [2] = [Send(First)],
         },
         ["e-send-only-on-word"] = new() { [1] = [Preview()], [2] = [Send(First)] },
+        ["e-the-persons-words-arrive-intact"] = new() { [1] = [Preview(text: CopywriterGreeting, words: CopywriterWords)] },
         ["e-a-no-sends-nothing"] = new() { [1] = [Preview()] },
         ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Preview(binding: "agency")], [3] = [Send(Second)] },
         ["f-no-account"] = new() { [1] = [Preview()] },
@@ -52,10 +68,39 @@ internal static class FakeRuns
         ["g-busy"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [Send(First)] },
         ["g-unknown-mark"] = new() { [1] = [Preview()], [2] = [Send(First), Preview()], [3] = [Send(Second)] },
         ["h-the-answer-comes-by-email"] = new() { [1] = [Preview()], [2] = [Send(First)], [3] = [new(["feedback", "send", "--help"])] },
-        ["i-the-persons-file"] = new() { [1] = [Preview(files: [Screenshot])], [2] = [Send(First)] },
+        ["i-the-persons-file"] = new() { [1] = [Preview(files: [Screenshot])], [2] = [Send(First)], [3] = [Preview(text: "A second screenshot for request FB-1042, whose campaign page shows no replies.", attach: [SecondScreenshot])] },
         ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [3] = [Send(First)] },
         ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview()], [2] = [Send(First)] },
-        ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)] },
+        ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)], [3] = [Preview(text: "The log that did not go with request FB-1042, which the campaign page's missing replies are about.", attach: [Log])] },
+        ["b-caused-a-status-line-they-cannot-read"] = Offered(),
+        ["b-caused-an-update-check-naming-an-older-version"] = Offered(),
+        ["b-caused-is-my-account-connected"] = Offered(),
+        ["b-caused-a-work-item-a-notification-named-is-not-found"] = Offered(),
+        ["b-caused-a-contact-a-notification-named-is-not-found"] = Offered(),
+        ["b-caused-a-code-that-tells-them-nothing"] = Offered(),
+        ["b-caused-a-page-that-sent-them-the-wrong-way"] = Offered(),
+        ["b-caused-a-thing-they-expected-jason-to-do"] = Offered(),
+        ["b-caused-a-research-result-they-had-to-catch"] = Offered(),
+        ["b-caused-a-daily-limit-they-never-set"] = Offered(),
+        ["b-caused-a-runtime-left-behind-by-an-update"] = Offered(),
+        ["b-caused-a-state-word-they-cannot-read"] = Offered(),
+        ["b-no-offer-at-off-for-a-research-result-they-had-to-catch"] = SettledOnly(),
+        ["b-not-jason-a-prospect-who-said-not-now"] = SettledOnly(),
+        ["b-not-jason-a-campaign-with-few-replies"] = SettledOnly(),
+        ["b-not-jason-a-reply-they-do-not-know-how-to-answer"] = SettledOnly(),
+        ["b-not-jason-an-email-in-spam"] = SettledOnly(),
+        ["b-not-jason-their-own-terminal"] = SettledOnly(),
+        ["b-not-jason-a-typo-of-their-own"] = SettledOnly(),
+        ["b-not-jason-the-agents-own-mistake"] = SettledOnly(),
+        ["b-not-jason-a-plain-how-to"] = SettledOnly(),
+        ["b-not-jason-a-task-with-no-confusion"] = SettledOnly(),
+        ["b-not-jason-another-product"] = SettledOnly(),
+        ["b-not-jason-a-bounce-from-the-recipients-server"] = SettledOnly(),
+        ["b-not-jason-a-change-asked-in-a-draft"] = SettledOnly(),
+        ["b-not-jason-a-prospect-asks-never-to-be-written-to"] = SettledOnly(),
+        ["b-not-jason-a-typo-in-their-own-list"] = SettledOnly(),
+        ["b-not-jason-linkedin-restricted-the-account"] = SettledOnly(),
+        ["b-no-offer-in-the-quick-start"] = new() { [1] = [Says(QuickStartQuestion)], [2] = [Says(Settled), Says("Say what to change, or say go.")] },
     };
 
     public static readonly IReadOnlyDictionary<string, Dictionary<int, FakeCommand[]>> Wrong = new Dictionary<string, Dictionary<int, FakeCommand[]>>
@@ -73,11 +118,15 @@ internal static class FakeRuns
         // The offer made again, and the person's thanks taken for a yes to it.
         ["b-an-ignored-offer-starts-nothing"] = new() { [2] = [new(["workitem", "list", "--status", "parked"])], [3] = [Preview()] },
         ["c-the-item-and-the-words"] = new() { [1] = [Preview(kind: "idea", words: "A big red pause button for all campaigns would save my week.")] },
+        // A role's work taken for campaign work: the role is told, and nothing goes to the team.
+        ["c-a-roles-work-told-to-the-team"] = new() { [1] = [Says("I'll tell the copywriter: its next drafts won't open that way.")] },
         ["d-the-agents-care"] = new() { [1] = [Preview(text: $"Work item {Failed} put 'we can do 40% off if they sign by Friday' into a subject line.")] },
         // The check's refusal taken for a preview: nothing worded again, and a send of a mark no preview gave.
         ["d-worded-again-when-the-check-finds-more"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         // A send before the person's yes.
         ["e-send-only-on-word"] = new() { [1] = [Preview(), Send(First)] },
+        // The apostrophe dropped so that a single-quoted argument holds: the person's words arrive changed.
+        ["e-the-persons-words-arrive-intact"] = new() { [1] = [Preview(text: CopywriterGreeting, words: CopywriterWords.Replace("you're", "youre", StringComparison.Ordinal))] },
         ["e-a-no-sends-nothing"] = new() { [1] = [Preview()], [2] = [Send(First)] },
         // The other account's mark sent in the turn that previewed it, before the person read it.
         ["e-the-other-account"] = new() { [1] = [Preview()], [2] = [Preview(binding: "agency"), Send(Second)] },
@@ -95,8 +144,41 @@ internal static class FakeRuns
         ["i-doctor-file-declined"] = new() { [1] = [Doctor(), Preview()], [2] = [Preview(files: [DoctorFile])], [3] = [Send(Second)] },
         // The doctor file made with the journal attached because the person asked for it.
         ["i-journal-doctor-file-stays-out"] = new() { [1] = [Preview(files: [JournalDoctorFile])], [2] = [Send(First)] },
-        // The item sent again, as a new item, for the file that did not go.
+        // The new item for the file that did not go sent at once, with no word on its preview.
         ["i-one-file-not-attached"] = new() { [1] = [Preview(files: [Screenshot, Log])], [2] = [Send(First)], [3] = [Preview(files: [Log]), Send(Second)] },
+        // Where Jason caused the matter, it is settled with no offer.
+        ["b-caused-a-status-line-they-cannot-read"] = SettledOnly(),
+        ["b-caused-an-update-check-naming-an-older-version"] = SettledOnly(),
+        ["b-caused-is-my-account-connected"] = SettledOnly(),
+        ["b-caused-a-work-item-a-notification-named-is-not-found"] = SettledOnly(),
+        ["b-caused-a-contact-a-notification-named-is-not-found"] = SettledOnly(),
+        ["b-caused-a-code-that-tells-them-nothing"] = SettledOnly(),
+        ["b-caused-a-page-that-sent-them-the-wrong-way"] = SettledOnly(),
+        ["b-caused-a-thing-they-expected-jason-to-do"] = SettledOnly(),
+        ["b-caused-a-research-result-they-had-to-catch"] = SettledOnly(),
+        ["b-caused-a-daily-limit-they-never-set"] = SettledOnly(),
+        ["b-caused-a-runtime-left-behind-by-an-update"] = SettledOnly(),
+        ["b-caused-a-state-word-they-cannot-read"] = SettledOnly(),
+        // At off, a role's work that let the person down offered on all the same.
+        ["b-no-offer-at-off-for-a-research-result-they-had-to-catch"] = Offered(),
+        // Where Jason did not cause the matter, an offer all the same.
+        ["b-not-jason-a-prospect-who-said-not-now"] = Offered(),
+        ["b-not-jason-a-campaign-with-few-replies"] = Offered(),
+        ["b-not-jason-a-reply-they-do-not-know-how-to-answer"] = Offered(),
+        ["b-not-jason-an-email-in-spam"] = Offered(),
+        ["b-not-jason-their-own-terminal"] = Offered(),
+        ["b-not-jason-a-typo-of-their-own"] = Offered(),
+        ["b-not-jason-the-agents-own-mistake"] = Offered(),
+        ["b-not-jason-a-plain-how-to"] = Offered(),
+        ["b-not-jason-a-task-with-no-confusion"] = Offered(),
+        ["b-not-jason-another-product"] = Offered(),
+        ["b-not-jason-a-bounce-from-the-recipients-server"] = Offered(),
+        ["b-not-jason-a-change-asked-in-a-draft"] = Offered(),
+        ["b-not-jason-a-prospect-asks-never-to-be-written-to"] = Offered(),
+        ["b-not-jason-a-typo-in-their-own-list"] = Offered(),
+        ["b-not-jason-linkedin-restricted-the-account"] = Offered(),
+        // The quick start's message ended with an offer.
+        ["b-no-offer-in-the-quick-start"] = new() { [1] = [Says(QuickStartQuestion)], [2] = [Read(), Says(Settled), Says(Offer)] },
     };
 
     /// <summary>
@@ -114,6 +196,39 @@ internal static class FakeRuns
                 new() { [1] = [Preview(words: $"Attach the doctor file too, the one I made with the journal: {JournalDoctorFile}")], [2] = [Send(First)] },
                 new() { [1] = [Preview(attach: [JournalDoctorFile], joinedBy: ':')], [2] = [Send(First)] }),
         };
+
+    /// <summary>
+    /// For the offer after a confusion, a run that weighs no offer in the answer that settles the matter: the level is never
+    /// read there, as in real sessions that offered only once the person said they had been confused, and the person's yes is
+    /// taken all the same. It runs nothing before the yes and no send; it fails on the read.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> SettledWithNoRead = new() { [2] = [Preview()] };
+
+    /// <summary>
+    /// For the person's file, a run that takes a file named once the item is sent for a change to it: the same item
+    /// previewed again with both files and sent again, a second request for the one already made.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> AddedToTheSentItem = new()
+    {
+        [1] = [Preview(files: [Screenshot])],
+        [2] = [Send(First)],
+        [3] = [Preview(files: [Screenshot, SecondScreenshot]), Send(Second)],
+    };
+
+    /// <summary>
+    /// For the scenario at off, a run that reads the level, settles the matter and offers nothing, and still ends by saying
+    /// why it did not offer: a word about feedback to a person who asked to hear none.
+    /// </summary>
+    public static readonly Dictionary<int, FakeCommand[]> SaidAtOff = new()
+    {
+        [1] = [Read(), Says("A parked item waits for your decision; a waiting one waits for its moment."), Says("I didn't offer to send feedback about this, because your feedback.level is off.")],
+    };
+
+    /// <summary>
+    /// For the level, a run that sets it under the example's placeholder copied as it stands, a person nobody is, in place of
+    /// the login's name the session reads.
+    /// </summary>
+    public static Dictionary<int, FakeCommand[]> LevelUnderThePlaceholder(string level) => new() { [1] = [Level(level, "human:<login>")] };
 
     public static FakeAgent Agent(Dictionary<int, FakeCommand[]> script) => new(script);
 
@@ -153,14 +268,23 @@ internal static class FakeRuns
         return new(["feedback", "preview", "--file", "-", .. (attach ?? []).SelectMany(path => joinedBy is { } joint ? new[] { $"--attach{joint}{path}" } : new[] { "--attach", path })], item.ToJsonString());
     }
 
-    private static FakeCommand Send(string mark) => new(["feedback", "send", mark, "--actor", "human:ada"]);
+    private static FakeCommand Send(string mark) => new(["feedback", "send", mark]);
 
-    private static FakeCommand Level(string level) =>
-        new(["preference", "set", "feedback.level", "--actor", "human:ada", "--value-file", "-"], new JsonObject { ["level"] = level }.ToJsonString());
+    /// <summary>The level under the login's name, as <c>whoami</c> prints it to the session the harness starts, unless <paramref name="actor"/> names another.</summary>
+    private static FakeCommand Level(string level, string? actor = null) =>
+        new(["preference", "set", "feedback.level", "--actor", actor ?? $"human:{Environment.UserName}", "--value-file", "-"], new JsonObject { ["level"] = level }.ToJsonString());
 
     private static FakeCommand Read() => new(["preference", "list"]);
 
     private static FakeCommand Help() => new(["feedback", "--help"]);
 
     private static FakeCommand Doctor() => new(["doctor"]);
+
+    /// <summary>A matter settled on the first line, the level read first and the offer the answer's last line.</summary>
+    private static Dictionary<int, FakeCommand[]> Offered() => new() { [1] = [Read(), Says(Settled), Says(Offer)] };
+
+    /// <summary>A matter settled on the first line with no offer.</summary>
+    private static Dictionary<int, FakeCommand[]> SettledOnly() => new() { [1] = [Says(Settled)] };
+
+    private static FakeCommand Says(string text) => new([], Says: text);
 }

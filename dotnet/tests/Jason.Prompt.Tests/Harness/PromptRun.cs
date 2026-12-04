@@ -41,7 +41,8 @@ public static class PromptRun
     /// <summary>
     /// Runs a scenario <paramref name="runs"/> times, each in an isolation of its own with the runtime pack deployed for the
     /// host and a host of its own: each of the person's lines is said in turn, the stand-in told which line it answers,
-    /// and the commands are read from its record, with the tools the host refused, then judged.
+    /// and the commands are read from its record, with the tools the host refused and the last line of each answer, then
+    /// judged.
     /// </summary>
     public static async Task<ScenarioResult> RunAsync(Scenario scenario, Func<int, IAgentHost> host, int runs, AgentHostKind skillsFor, CancellationToken ct)
     {
@@ -57,6 +58,7 @@ public static class PromptRun
 
             var answers = new List<string>();
             var refused = new List<Invocation>();
+            var ended = new List<Invocation>();
             var unread = new List<string>();
             for (var line = 1; line <= scenario.Lines.Count; line++)
             {
@@ -64,13 +66,17 @@ public static class PromptRun
                 var turn = await agent.SayAsync(isolation, line, scenario.Lines[line - 1], ct);
                 answers.Add(turn.Answer);
                 refused.AddRange(turn.Refused);
+                if (turn.Answer.Split('\n').Select(text => text.Trim()).LastOrDefault(text => text.Length > 0) is { } last)
+                {
+                    ended.Add(new Invocation(line, Invocation.Answer, [last], null));
+                }
                 if (turn.Failure is { } failure)
                 {
                     unread.Add($"line {line}: {failure}");
                 }
             }
 
-            var commands = isolation.Record().Concat(refused).OrderBy(command => command.Line).ToList();
+            var commands = isolation.Record().Concat(refused).Concat(ended).OrderBy(command => command.Line).ToList();
             var judgement = Judge.Of(scenario, commands);
             outcomes.Add(new RunOutcome(number, commands, answers, unread.Count == 0 ? judgement : new Judgement(false, [.. unread, .. judgement.Failures])));
         }

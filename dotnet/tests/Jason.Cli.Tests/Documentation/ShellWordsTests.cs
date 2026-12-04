@@ -48,6 +48,18 @@ public class ShellWordsTests
         Assert.Null(command.Input);
     }
 
+    /// <summary>
+    /// A shell takes the character after a backslash outside quotes as it is: an apostrophe in a single-quoted argument is
+    /// written <c>'\''</c>. Read as two quoted runs around a backslash, the JSON after it splits at its first space and a
+    /// page printing the person's words with an apostrophe is reported as a command the CLI does not understand.
+    /// </summary>
+    [Theory]
+    [InlineData("printf '%s' '{\"words\":\"it'\\''s stuck\"}'", new[] { "%s", "{\"words\":\"it's stuck\"}" })]
+    [InlineData("jason contact list --query x\\ y", new[] { "contact", "list", "--query", "x y" })]
+    [InlineData("jason contact list --query \\<<EOF", new[] { "contact", "list", "--query", "<<EOF" })]
+    public void A_backslash_outside_quotes_takes_the_next_character_as_it_is(string line, string[] words) =>
+        Assert.Equal(words, ShellWords.Parse(line).Words);
+
     /// <summary>A word printed after the redirection would reach the program in a shell and never in this reading, so it is refused.</summary>
     [Theory]
     [InlineData("jason campaign create --file - <<'EOF' --human")]

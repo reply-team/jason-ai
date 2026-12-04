@@ -27,10 +27,11 @@ public sealed class RealRunTests
         Assert.SkipUnless(gate.Open, gate.Why);
 
         var runs = Setting(PromptGate.RunsKey, PromptGate.DefaultRuns);
-        var pass = Setting(PromptGate.PassKey, PromptGate.DefaultPass);
+        var scenario = Scenarios.Named("feedback", name);
+        var pass = PromptGate.PassFor(scenario, Environment.GetEnvironmentVariable);
         var hosts = new List<ClaudeCodeHost>();
         var result = await PromptRun.RunAsync(
-            Scenarios.Named("feedback", name),
+            scenario,
             _ =>
             {
                 var host = ClaudeCodeHost.From(gate, Environment.GetEnvironmentVariable);
@@ -65,7 +66,4 @@ public sealed class RealRunTests
 
     private static int Setting(string key, int unset) =>
         int.TryParse(Environment.GetEnvironmentVariable(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : unset;
-
-    private static double Setting(string key, double unset) =>
-        double.TryParse(Environment.GetEnvironmentVariable(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value is >= 0 and <= 1 ? value : unset;
 }

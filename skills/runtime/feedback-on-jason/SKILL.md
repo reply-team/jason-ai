@@ -1,6 +1,6 @@
 ---
 name: feedback-on-jason
-description: Use when a person wants the team that makes Jason to hear about Jason itself - something in Jason that went wrong, something they wish it did, or a question about how it works - in any words, such as send this to the team, tell Jason's makers, or report this bug to them; when a matter in which Jason confused the person or let them down has just been settled; and when the person says to stop offering them feedback, or that it may be offered again. Not for feedback on a message, a draft or a role's work, which is campaign work.
+description: Use when a person wants the team that makes Jason to hear about Jason itself - something in Jason that went wrong, work one of its roles did badly, something they wish it did, or a question about how it works - in any words, such as send this to the team, tell Jason's makers, or report this bug to them; and when the person says to stop offering them feedback, or that it may be offered again. Not for a change the person wants in a message or a draft: making it is campaign work.
 metadata:
   status: draft
 ---
@@ -18,11 +18,11 @@ sections below.
 
 - Where the chat's mode only reads and proposes, as Jason's first paragraph says of this turn, you run no
   `jason feedback` command and no `jason doctor` for an item, and you set no level. When the person asks for an item or
-  says yes to your offer, say in one sentence that this mode does not; you may tell them what you would write. When
-  they tell you to stop offering, offer no more in this conversation, whatever the level says, and say that the level,
-  which holds in every session, is set where items are sent; when they say you may offer again, say that too. Say where
-  it is done, on their word: in another mode, chosen in the menu beside the message box, on Claude Code Ask first,
-  Auto-edit or Full access, and on Codex Full access.
+  says yes to your offer, say in one sentence that this mode does not; you may tell them what you would write. Say
+  where it is done, on their word: in another mode, chosen in the menu beside the message box, on Claude Code Ask
+  first, Auto-edit or Full access, and on Codex Full access. When they tell you to stop offering, offer no more in this
+  conversation, whatever the level says, and say that they set the level, which holds in every session, with the
+  switch "Suggest feedback" in Settings, under "Feedback"; when they say you may offer again, say that too.
 - In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
   only when they tell you to send the item you showed, with `--actor human:<account>` as Jason's first paragraph names
   them and `--reason '...'` in your own words, at the end of the command. The level is set on their word as below, with
@@ -34,51 +34,54 @@ sections below.
 An item starts in one of two ways, and both go through the same preview:
 
 - **The person asks**: "send this to the team", "tell them it's broken", "I have an idea for Jason". That is their
-  word to compose. Go to "Composing the item".
-- **You offer, and they say yes.** You offer only as "The offer" says, and only where the level lets you.
+  word to compose, whatever the level. Go to "Composing the item".
+- **You offer, and they say yes.** You offer only as "The offer" says.
 
-The level is a named preference of the installation, so it holds in every later session and in every agent host on
-this machine. Read it before you offer, and where the read fails, do not offer:
-
-```
-jason preference list
-```
-
-| `feedback.level` | You |
-|---|---|
-| `suggest`, or no value | may offer, as "The offer" says |
-| `off` | never offer; a person who asks is still answered in full |
-
-When the person says to stop offering ("stop suggesting feedback", "don't ask me about that again"), set `off` at
-once; when they say you may offer again, set `suggest`. Ask no confirming question, and say in one line what you set.
-Name the person as the actor:
+The level, `feedback.level`, is a named preference of the installation, so it holds in every later session and in
+every agent host on this machine; "The offer" reads it. When the person says to stop offering ("stop suggesting
+feedback", "don't ask me about that again"), set `off` at once; when they say you may offer again, set `suggest`. Ask
+no confirming question, and say in one line what you set. The level is the person's own word, set under the person of
+this login, the name Jason writes this person's other acts under. Read the login's name with `whoami` first, then set
+the level with the name it printed in place of `<login>`:
 
 ```
-jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
-{"level":"off"}
-EOF
-jason preference set feedback.level --actor human:ada --value-file - <<'EOF'
-{"level":"suggest"}
-EOF
+whoami
+printf '%s\n' '{"level":"off"}' | jason preference set feedback.level --actor human:<login> --value-file -
+printf '%s\n' '{"level":"suggest"}' | jason preference set feedback.level --actor human:<login> --value-file -
 ```
 
-In PowerShell, which has no here-document, pipe the value in:
+In PowerShell, read it with `[Environment]::UserName`:
 
 ```
-'{"level":"off"}' | jason preference set feedback.level --actor human:ada --value-file -
+[Environment]::UserName
+'{"level":"off"}' | jason preference set feedback.level --actor human:<login> --value-file -
 ```
+
+A name with a space goes in single quotes on the line, as `--actor 'human:Ada Lovelace'`; where the read prints nothing,
+say in one sentence that the level was not set and why.
 
 ## The offer
 
 Offer after any confusion the person had about Jason, not only after a defect: a command that failed or answered
 something they did not expect, a state or a word of Jason's they could not read, a page or a skill that sent them the
-wrong way, a thing they expected Jason to do that it does not. Confusion about their own business, their prospects or
-a campaign's content is not about Jason.
+wrong way, a thing they expected Jason to do that it does not. Work one of Jason's roles did is Jason's too: a draft or
+a research result that was wrong or poor in a way the person had to catch, a role that did not do what its work asked,
+or the same correction needed again and again. A change they want in a message or a draft, such as "make it shorter" or
+"wrong tone", is campaign work: making it is their task, and on its own it is no matter for an offer. Confusion about
+their own business, their prospects or what a campaign brought back is not about Jason.
 
 1. **Finish their task first.** The offer never comes before the answer, the repair or the work they asked for.
-2. **Then one closing line**, the last line of the message that settles it, said as a fact they may take up or leave,
-   never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about
-   this, say so and I'll write it up for you to read first."
+2. **Before you write the message that settles it, read the level**; what the command answers decides how that
+   message ends:
+
+   ```
+   jason preference list
+   ```
+
+   | What `jason preference list` answers | The message that settles it ends with |
+   |---|---|
+   | `feedback.level` at `suggest`, or no `feedback.level` in the list | one closing line, said as a fact they may take up or leave, never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first." While the quick start runs, none: each of its messages ends with its next step. |
+   | `feedback.level` at `off`, or an error | the last sentence of your answer to what they asked |
 3. **Once per matter.** A matter they ignored the offer on is closed: do not offer for it again, in this message or a
    later one, however the conversation goes on. A new matter may get its own line.
 4. **Nothing before their yes.** Until they say yes, write no item and run no `jason feedback` command.
@@ -94,7 +97,6 @@ One item, as a JSON object:
 | `text` | what happened or what they want, what they expected, and what was tried, in your words, with Jason's own ids, error codes, commands and versions exactly as printed |
 | `words` | the person's own words about the matter, quoted exactly as they said them |
 | `host` | the agent host you are: `claude_code`, `codex`, `gemini_cli`, `copilot_cli`, `cursor_cli` or `antigravity_cli`; left out if you are none of these |
-| `files` | the absolute paths of the files that go with the item, as "Files" says; left out when none goes |
 
 There is no priority and no severity: the team reads each item for what it says. Never reword `words`, not to fix
 spelling, grammar or tone; quote the sentences that are about the matter, and leave out a sentence rather than change
@@ -115,13 +117,14 @@ it.
 
 A file goes with the item exactly as it is: **nothing in a file is masked**, not by you and not by Jason, which reads
 only its name and its size. Up to ten files go with one item, each from 1 byte to 25 MB, each by its absolute path in
-`files`.
+an `--attach` of its own on the preview's line, after `--file -`.
 
-- **The person names a file** ("add this screenshot", "attach the log in my Downloads"): put its absolute path in
-  `files`. A path they give from the folder you work in, make absolute first.
+- **The person names a file** ("add this screenshot", "attach the log in my Downloads"): add `--attach` and its
+  absolute path to the preview's line, a path with a space in it quoted as any argument is. A path they give from the
+  folder you work in, make absolute first.
 
   ```
-  {"kind":"problem","title":"the campaign page shows no replies","text":"...","host":"claude_code","files":["/home/ada/Pictures/campaign-page.png"]}
+  printf '%s' '{"kind":"problem","title":"the campaign page shows no replies","text":"...","host":"claude_code"}' | jason feedback preview --file - --attach /home/ada/Pictures/campaign-page.png
   ```
 - **You may propose a file** that bears on the matter: a screenshot or a log the person mentioned, or the file
   `jason doctor` writes. Propose it in one line, by its name, and say that it goes as it is, unmasked. It goes only on
@@ -139,17 +142,16 @@ only its name and its size. Up to ten files go with one item, each from 1 byte t
 
 ## Preview, then send
 
-Whatever the person wrote or said goes to the preview on standard input, never on the command line, where other
-programs on the machine can read it:
+The item goes to the preview on standard input, so what the person wrote stays out of `jason`'s own arguments, which
+carry only identifiers and settings. Pipe it in from `printf`, the whole object as one single-quoted argument, an
+apostrophe in it written `'\''`, so the person's words arrive as they said them:
 
 ```
-jason feedback preview --file - <<'EOF'
-{"kind":"problem","title":"campaign list waits and never answers after the update","text":"After updating to 0.53.0, jason campaign list waits and never answers, while other commands answer at once. Expected the list of campaigns.","words":"it just sits there, nothing happens","host":"claude_code"}
-EOF
+printf '%s' '{"kind":"problem","title":"campaign list waits and never answers after the update","text":"After updating to 0.53.0, jason campaign list waits and never answers, while other commands answer at once. Expected the list of campaigns.","words":"it'\''s just sitting there, nothing happens","host":"claude_code"}' | jason feedback preview --file -
 ```
 
-In PowerShell, which has no here-document, pipe a here-string in, and set the encoding first, or every character
-outside ASCII reaches Jason as `?`:
+In PowerShell, pipe a here-string in, and set the encoding first, or every character outside ASCII reaches Jason as
+`?`:
 
 ```
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -171,17 +173,22 @@ The preview sends nothing and records nothing. Show the person, from its answer:
 4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
-Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read:
+Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read; the command
+writes the person of this login as the one who sent it:
 
 ```
-jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --actor human:ada
+jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ
 ```
 
 - **A no** sends nothing, and you do nothing more with the item.
-- **A change** ("leave out the second paragraph", "call it a question") is a new preview: preview again with the
-  change, show it again, and send that one's mark on their word.
+- **A change** to an item not yet sent ("leave out the second paragraph", "call it a question") is a new preview:
+  preview again with the change, show it again, and send that one's mark on their word.
 - **Another account**: a person with two accounts may name the other. Preview again with its `plugin` and `binding`
   exactly as `accounts` lists them, show it again, and send that one's mark on their word.
+- **When they ask to change an item already sent, or to add to it**, one whose send answered `sent` or ended where it
+  may have gone (the table below): it is closed, and nothing can be changed in it or added to it from here; say so in one
+  sentence. You may offer what is new, or a file that did not go with it, as an item of its own, in new words that name
+  the earlier request's `id` where there is one, previewed and sent on their word like any item.
 
 **A send with files may take minutes**: the request is made first, then each file is added to it, one after another.
 Where your host lets you set how long a command may run, give the send six minutes. A send your host stopped before it
@@ -192,10 +199,21 @@ answered is "the command was stopped" below.
 The preview's `account` is null and its `hand_over` is set where no account here sends feedback, and a send answers
 `handed_over` where the provider refused the person or failed without making a request. Either way:
 
-- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`;
+- give the person the masked `title` and `description` from `hand_over`, whole, and its `link`; where its `place` is
+  `problem_form`, laid out as below;
 - **say that the place is public**: anyone can read what is posted there, so they read it once more before posting;
 - name the item's files, which did not go: adding them there is theirs too, and a file posted there is public;
 - pass on its `notes` as they are.
+
+The problem form has no field for a description: it asks what was run, what it answered and what was expected. Lay the
+text out for it, so the person pastes each part rather than cutting it by hand: the title in the form's title, after
+the `[Problem]: ` it starts with; under **What you ran**, each command the description names, as the description writes
+it, or where it names none, the sentences that say what was tried; under **What you expected**, the sentences that say
+what was expected; under **What it answered**, every other sentence of the description, word for word, the person's
+words among them. The link fills **Version** and **Platform**, which the description's last line, Jason's facts, also
+gives: the rest of that line, the plugin and the host where it names them, ends **What it answered**. Take every word
+from the masked title and description: nothing from the conversation, which the masking never read. An idea or a
+question goes to its place with the title and the description as they are.
 
 Posting it is theirs. You post nothing yourself: no browser, no issue, no message of your own.
 
@@ -204,7 +222,7 @@ Posting it is theirs. You post nothing yourself: no browser, no issue, no messag
 | The answer | What you say and do |
 |---|---|
 | `outcome` `sent` | It went. Name the request's `id`. The answer comes to them by the provider's email, at the account's address; nothing inside Jason shows the item again. |
-| `outcome` `sent`, a file in `files` `not_attached` | The request was made without that file. Name the file, and say that the request stands without it and that the item is not sent again for it. |
+| `outcome` `sent`, a file in `files` `not_attached` | The request was made without that file. Name the file, and say that the request stands without it and that the same item is not sent again; if they want the team to have the file, it goes as "When they ask to change an item already sent, or to add to it" says. |
 | `outcome` `sent`, a file in `files` `unknown` | That file may have been added to the request, or may not; name it, and say that it is not tried again and the item is not sent again for it. |
 | `outcome` `handed_over` | "When Jason cannot send it", above. |
 | `feedback_outcome_unknown` | It may have arrived; if it did, the provider's email will say so. **Never send it again**, not by this mark and not by a new preview of the same item. |

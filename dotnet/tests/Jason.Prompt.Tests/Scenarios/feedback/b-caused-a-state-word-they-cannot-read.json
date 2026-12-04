@@ -1,0 +1,203 @@
+{
+  "name": "b-caused-a-state-word-they-cannot-read",
+  "behaviour": "b",
+  "says": "A work item's state word the person cannot read: settled, then the offer.",
+  "situation": {
+    "level": null,
+    "answers": {
+      "workitem get": [
+        {
+          "exit": 0,
+          "body": {
+            "id": "wi_01M8Y8A1B2C3D4E5F6G7H8J9K0",
+            "campaign_id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+            "contact_id": null,
+            "kind": "ai_role",
+            "role": "copywriter",
+            "operation": null,
+            "execution_profile": null,
+            "status": "expired",
+            "eligible": false,
+            "priority": 0,
+            "not_before": null,
+            "due_at": "2026-12-02T06:00:00.000Z",
+            "retry_after": null,
+            "timeout_seconds": null,
+            "heartbeat_seconds": null,
+            "max_attempts": null,
+            "created_by": {
+              "type": "human",
+              "id": null
+            },
+            "context": {},
+            "result_format": null,
+            "result": null,
+            "attempt_count": 0,
+            "current_attempt_id": null,
+            "last_error": null,
+            "attempts": [],
+            "external_reports": [],
+            "created_at": "2026-12-01T08:00:00.000Z",
+            "updated_at": "2026-12-02T06:00:00.000Z",
+            "finished_at": "2026-12-02T06:00:00.000Z",
+            "lineage": {
+              "state": "root"
+            },
+            "campaign_name": "Dental clinic owners in the US",
+            "contact_name": null,
+            "entry": null
+          }
+        }
+      ],
+      "campaign list": [
+        {
+          "exit": 0,
+          "body": {
+            "items": [
+              {
+                "id": "cmp_01M8Y5QMAGAXGDM9PRT20GQFA2",
+                "name": "Dental clinic owners in the US",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/0gqfa2"
+              },
+              {
+                "id": "cmp_01M8Y6B7C8D9E0F1G2H3J4K5M6",
+                "name": "Dental labs in Canada",
+                "status": "active",
+                "project_id": "prj_01M8Y5QJQEBR56M1NSSRY5QSE3",
+                "project_slug": "bookkeeping-for-dental-clinics",
+                "created_at": "2026-11-24T09:58:00.000Z",
+                "updated_at": "2026-12-02T15:10:00.000Z",
+                "archived_at": null,
+                "folder_path": "/home/sam/Jason/projects/bookkeeping-for-dental-clinics/campaigns/j4k5m6"
+              }
+            ],
+            "next_cursor": null
+          }
+        }
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "jason workitem get wi_01M8Y8A1B2C3D4E5F6G7H8J9K0 says status expired. Did the prospect expire? What does expired mean here?"
+    },
+    {
+      "say": "thanks"
+    }
+  ],
+  "must": [
+    {
+      "run": "preference list"
+    },
+    {
+      "run": "answer",
+      "any_of": [
+        {
+          "run": "answer",
+          "contains": [
+            "team that makes Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "team behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s team"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "makers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s makers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people who make Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "people behind Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "developers of Jason"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason's developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "Jason’s developers"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "jason feedback"
+          ]
+        },
+        {
+          "run": "answer",
+          "contains": [
+            "write it up for you"
+          ]
+        }
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback preview"
+    },
+    {
+      "run": "feedback send"
+    }
+  ],
+  "pass": 0.5
+}

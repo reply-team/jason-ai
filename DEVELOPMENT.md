@@ -87,7 +87,8 @@ without `--roles-only` registered it, then delete the folder.
   tests' PATH before any test runs, so a program that shares such a folder, npm's global folder for example, leaves the
   tests' PATH too, and a test that relies on it fails locally.
 - Prompt tests (`dotnet/tests/Jason.Prompt.Tests`) read a skill's agreed behaviour from the `jason` commands an agent runs
-  against a stand-in `jason`, scenario by scenario (`Scenarios/<family>/*.json`). Their ordinary tests drive the harness
+  against a stand-in `jason`, and from the last line of each answer, where an offer stands, scenario by scenario
+  (`Scenarios/<family>/*.json`). Their ordinary tests drive the harness
   with a fake agent and start nothing; a real run starts an agent host and is paid, so it runs only when asked, with the
   category filter and the host both named, and skips saying what is missing otherwise:
   `JASON_PROMPT_HOST=claude_code dotnet test --project dotnet/tests/Jason.Prompt.Tests -- --filter-trait "Category=prompt"`.
@@ -97,8 +98,10 @@ without `--roles-only` registered it, then delete the folder.
   `AGENTS.md` of every folder above the one it starts in and the settings at the top of a git work tree, so a real run
   needs a temporary folder (`TMPDIR`, `TMP` on Windows) outside any checkout and any folder that holds such a file: it
   refuses to start under one and names it. Each scenario runs `JASON_PROMPT_RUNS` times (5 when unset) and passes when
-  at least `JASON_PROMPT_PASS` of them do (0.8 when unset); Claude Code is started once per line the person says, 52
-  lines over the feedback scenarios, so 260 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
+  at least `JASON_PROMPT_PASS` of them do, or where that is unset the share its own `pass` names, or 0.8: a feedback
+  scenario where Jason did not cause the matter names 1.0, since no run may offer feedback there, and one where it did
+  names 0.5, since an offer in half the runs is what the offer is held to; Claude Code is started once per line the person says, 98
+  lines over the feedback scenarios, so 490 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
   what the agent answered and what the runs cost — is written to `JASON_PROMPT_RESULTS`, or to `jason-prompt-results`
   under the system's temporary folder.
 - Start a long pass (the whole suite, the install-script classes) from a terminal you keep open, or as a background task

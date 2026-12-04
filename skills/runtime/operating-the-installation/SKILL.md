@@ -19,6 +19,11 @@ starts because you started it, or because somebody registered it to start at log
 configured**: a fresh installation performs no provider work at all until an operator has installed a plugin and
 written a route.
 
+When the person's question is about something of Jason's that confused them or let them down, such as a line of
+`jason status` they could not read or a version that looked wrong, or your own check shows that it is, load
+`feedback-on-jason` at that point, beside this skill, and end your answer as its "The offer" says: how it ends
+turns on the person's own setting, which only that skill reads.
+
 ## Is it running
 
 ```
