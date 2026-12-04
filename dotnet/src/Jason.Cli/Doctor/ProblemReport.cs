@@ -24,6 +24,14 @@ public static class ProblemReport
         "A problem goes first to the team that makes Jason, as feedback: your agent writes it with you and sends it on your word, "
         + "under your own account where one here sends feedback (jason feedback --help).";
 
+    /// <summary>
+    /// What a file made with the journal's entries says of feedback in the place of <see cref="FeedbackFirst"/>: an item goes
+    /// without it, since that file goes to the support address only.
+    /// </summary>
+    public const string FeedbackWithoutThisFile =
+        "An item of feedback to the team that makes Jason goes without this file: your agent writes it with you and sends it on your word, "
+        + "under your own account where one here sends feedback (jason feedback --help).";
+
     /// <summary>What a default file is and where a file with the journal's entries goes instead, in one sentence each.</summary>
     public const string MadeToBeShared =
         "The file is made to be shared; read it first. A file made with --include-journal goes only to the support address under Getting help, "
@@ -39,10 +47,11 @@ public static class ProblemReport
     /// <summary>
     /// What is printed after a file is written and its warnings: feedback, then the form, then what the file is for; with
     /// the journal's entries, whose warnings have just said that the file goes to the support address only
-    /// (<see cref="JournalToSupport"/> among them), feedback, then the form for a file made without them.
+    /// (<see cref="JournalToSupport"/> among them), that an item of feedback goes without it, then the form for a file made
+    /// without them.
     /// </summary>
     public static IReadOnlyList<string> Lines(bool includeJournal) =>
         includeJournal
-            ? [FeedbackFirst, "Or report it as an issue, in public, with a file made without --include-journal, which is made to be shared; read it first: " + Url]
+            ? [FeedbackWithoutThisFile, "Or report it as an issue, in public, with a file made without --include-journal, which is made to be shared; read it first: " + Url]
             : [FeedbackFirst, "Or report it as an issue, in public, with this file attached: " + Url, MadeToBeShared];
 }

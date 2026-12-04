@@ -45,6 +45,13 @@ public sealed class DoctorCommandTests
 
     private const string ToAnIssue = "Or report it as an issue, in public, with this file attached: ";
 
+    /// <summary>
+    /// What a file made with the journal's entries says of feedback: an item goes without it. Sent to feedback first, the
+    /// person was led to the one place this file never goes, just after being told it goes to support only.
+    /// </summary>
+    private const string FeedbackWithoutThisFile =
+        "An item of feedback to the team that makes Jason goes without this file: your agent writes it with you and sends it on your word, under your own account where one here sends feedback (jason feedback --help).";
+
     private const string MadeToBeShared =
         "The file is made to be shared; read it first. A file made with --include-journal goes only to the support address under Getting help, https://github.com/reply-team/jason-ai#getting-help, never to an issue.";
 
@@ -535,7 +542,7 @@ public sealed class DoctorCommandTests
                 (true, false) => string.Empty,
                 (true, true) => string.Join(Environment.NewLine, JournalWarning, JournalToSupport, string.Empty),
                 (false, false) => string.Join(Environment.NewLine, FeedbackFirst, ToAnIssue + IssueUrl(), MadeToBeShared, string.Empty),
-                (false, true) => string.Join(Environment.NewLine, JournalWarning, JournalToSupport, FeedbackFirst, JournalThenAnIssue + IssueUrl(), string.Empty),
+                (false, true) => string.Join(Environment.NewLine, JournalWarning, JournalToSupport, FeedbackWithoutThisFile, JournalThenAnIssue + IssueUrl(), string.Empty),
             },
             error);
         IReadOnlyList<string> warnings = includeJournal ? [JournalWarning, JournalToSupport] : [];
@@ -610,7 +617,7 @@ public sealed class DoctorCommandTests
         var (exit, output, error) = await RunAsync(dir, Running(dir), Plain with { IncludeJournal = true, Human = human });
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Equal([JournalWarning, JournalToSupport, FeedbackFirst, JournalThenAnIssue + IssueUrl()], Lines(error));
+        Assert.Equal([JournalWarning, JournalToSupport, FeedbackWithoutThisFile, JournalThenAnIssue + IssueUrl()], Lines(error));
         if (human)
         {
             Assert.DoesNotContain(Lines(output), line => line.Contains("Problem form", StringComparison.Ordinal));
@@ -893,6 +900,7 @@ public sealed class DoctorCommandTests
         Assert.Contains("https://github.com/reply-team/jason-ai/issues/new?template=problem.yml&version=<version>&platform=<platform>", help, StringComparison.Ordinal);
         Assert.Contains("A file made with --include-journal goes only to the support address under Getting help, https://github.com/reply-team/jason-ai#getting-help, never to an issue.", Flat(help), StringComparison.Ordinal);
         Assert.Contains(FeedbackFirst, Flat(help), StringComparison.Ordinal);
+        Assert.Contains(FeedbackWithoutThisFile, Flat(help), StringComparison.Ordinal);
         Assert.Contains("Sending feedback and opening the issue are the person's acts: nothing is sent.", Flat(help), StringComparison.Ordinal);
     }
 
