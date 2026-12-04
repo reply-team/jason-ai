@@ -40,7 +40,8 @@ public enum MaskKind
 /// <summary>
 /// The masking of a feedback item, in the runtime, over whatever text arrives: the machine's names, Jason's contacts,
 /// anybody else's ways to be reached, and secrets. Jason's own ids, error codes, commands and versions are kept, since the
-/// team needs them to reproduce a problem.
+/// team needs them to reproduce a problem, unless one holds a value the installation keeps secret or stands in a secret's
+/// place, where <see cref="SecretShapes"/> takes it.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -772,24 +772,27 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   refused as `host` `enum`, naming those words and never the value given. The masking
   replaces this machine's and account's names and directories, each contact's names, company and ways to be reached
   (`Contact-N`, `Company-N`, the same throughout one item), anybody else's email addresses, phone numbers and LinkedIn
-  addresses, and secrets by their shape, by their name (the value after `token:`, `--password` and the like, and,
-  where that value is no key, as a user's name or an address is not, the word after it on the same line if that word
-  looks like one: `auth: jane Winter2024!`), and, where the installation holds them for its plugins, under
-  `Plugins:Config` and in the variables granted to them, as they are, each of eight characters or more; Jason's own ids,
-  codes, commands and versions stay, but a value the installation holds is masked as a secret wherever it stands,
-  inside a longer id or command too, and a version or a moment in a secret's place goes as one: `token: rilo v0.53.0`
-  is sent as `token: <user> [secret]`. A contact's names and company are found in any case. Each word of a company's
-  name of three letters or more is found alone too, unless it only says what kind of company it is, but only as the
-  contact list spells it and capitalised; so is a name that is an everyday word (Grant, Will), and a name or a company
-  of two letters (To, An, HP). A company whose other words give only its legal form (Google LLC, Stripe, Inc.) is found
-  by its one word as a company of one word is; a word that says what kind of company it is still counts, so `acme`
-  stays beside a contact at Acme Labs. Beside a contact at Campaign Monitor, or one named To, `jason campaign list` and
-  `how to` stay, `Campaign Monitor` is masked in any case and `Campaign` as written, and a sentence that begins with
-  `Campaign` loses the word. A contact's name and a company's whole name are found as the contact list spells them,
-  without their accents (a name whose words are all under three letters, only as spelled) and with any spelling of an
-  apostrophe; a contact's name in a script written without spaces is found joined too, and a contact's number written
-  nationally, without its country code and with or without a leading 0, where eight digits or more are left. A nickname
-  or a misspelling of a name is not found. The words
+  addresses, and secrets by their shape, by their name (the value after `token:`, `--password` and the like, a slot
+  nested in another, as YAML writes it, read for its own, and, where that value is no key, as a user's name or an
+  address is not, the word after it on the same line if that word looks like one: `auth: jane Winter2024!`), and, where
+  the installation holds them for its plugins, under `Plugins:Config` and in the variables granted to them, as they
+  are, each of eight characters or more. Jason's own ids, codes, commands and versions stay, with two exceptions: a
+  value the installation holds is masked as a secret wherever it stands, inside a longer id or command too; and in a
+  secret's place, the word after a first value that is no key goes as a secret if it looks like one, whatever it is, an
+  id of Jason's, a version, a moment, an address or a path among them: `token: expired cmp_…` is sent as
+  `token: expired [secret]`, and, where the account's name is `rilo`, `token: rilo v0.53.0` as
+  `token: <user> [secret]`. A contact's names and company are found in any case, but for these: each word of a
+  company's name of three letters or more is found alone too, unless it only says what kind of company it is, but only
+  as the contact list spells it and capitalised; so is a name, or a company of one word, that is an everyday word
+  (Grant, Will, Frost), and a name or a company of two letters (To, An, HP). A company whose other words give only its
+  legal form (Google LLC, Stripe, Inc.) is found by its one word as a company of one word is; a word that says what
+  kind of company it is still counts, so `acme` stays beside a contact at Acme Labs. Beside a contact at Campaign
+  Monitor, or one named To, `jason campaign list` and `how to` stay, `Campaign Monitor` is masked in any case and
+  `Campaign` as written, and a sentence that begins with `Campaign` loses the word. A contact's name and a company's
+  whole name are found as the contact list spells them, without their accents (a name whose words are all under three
+  letters, only as spelled) and with any spelling of an apostrophe; a contact's name in a script written without spaces
+  is found joined too, and a contact's number written nationally, without its country code and with or without a
+  leading 0, where eight digits or more are left. A nickname or a misspelling of a name is not found. The words
   Jason, Claude and Reply, however capitalised, are never masked alone: a contact Jason Pike is masked as Jason Pike or
   Pike, and a company called Reply not at all. After masking the runtime adds a line of facts: its version, the system,
   the plugin and its version, and the host. The answer is the item as the plugin would be handed it (`kind`, `title`,
@@ -798,8 +801,12 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   The title is at most 255 characters once masked and the description 8000, counted in UTF-16 units, so an emoji is
   two; a title of more than 1020 as written, or a text and words of more than 32000 together, is refused before it is
   masked. The masked title, text and words are read once more before a mark is given, and an item that still holds what
-  masking takes out is `feedback_unmasked`, with no mark. The facts are not read: they are Jason's own, the host one of
-  those fixed words, so nothing of that line is the agent's free text.
+  masking takes out is `feedback_unmasked`, with no mark. That reading leaves out the marks masking wrote and reads
+  across a contact's or a company's mark, so a few items masking left whole are refused: a name masking keeps word by
+  word (two everyday words, a company's words, a name of two letters) with another contact's name masked between its
+  words, and a contact's name or company standing first in a secret's place, where the reading takes the word after
+  the next one as the secret: `OAuth: Google expired 2026-11-02T14:21:07Z` beside a contact at Google. The facts are
+  not read: they are Jason's own, the host one of those fixed words, so nothing of that line is the agent's free text.
   The account is the global default route's where its plugin sends feedback, else the first a route binds at one that
   does; `plugin` and `binding` name another of them, and one no route binds at such a plugin is
   `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item
