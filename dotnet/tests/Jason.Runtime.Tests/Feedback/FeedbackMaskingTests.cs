@@ -280,6 +280,9 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
         Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
 
+        // A name no normal form can hold, a lone surrogate in it, is taken as it is, and the contact is still found.
+        Assert.Equal("Contact-1 replied", Mask(Masking(Person("Ab\uD800c", "Okafor")), "Okafor replied"));
+
         var joined = Masking(Person("小明", "王"), Person("太郎", "山田"), Person("민준", "김"));
         Assert.Equal("Contact-1说他没收到邮件", MaskedAndClean(joined, "王小明说他没收到邮件"));
         Assert.Equal("Contact-1は返事がない", MaskedAndClean(joined, "小明王は返事がない"));

@@ -561,10 +561,22 @@ public sealed partial class FeedbackMasking
         return spellings.Distinct(StringComparer.Ordinal);
     }
 
-    /// <summary>The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or <c>ł</c>, stays.</summary>
+    /// <summary>
+    /// The text with every mark a letter carries taken off: <c>é</c> is <c>e</c>; a letter of its own, <c>ø</c> or
+    /// <c>ł</c>, stays. A text no normal form can hold, a lone surrogate in it, as it is.
+    /// </summary>
     private static string WithoutAccents(string text)
     {
-        var decomposed = text.Normalize(NormalizationForm.FormD);
+        string decomposed;
+        try
+        {
+            decomposed = text.Normalize(NormalizationForm.FormD);
+        }
+        catch (ArgumentException)
+        {
+            return text;
+        }
+
         var builder = new StringBuilder(decomposed.Length);
         foreach (var character in decomposed)
         {
