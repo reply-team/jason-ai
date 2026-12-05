@@ -128,12 +128,34 @@ describe('the Agents card', () => {
         expect(view({ filter: 'paused', canSend: false })).not.toContain('cards.agents');
     });
 
-    it('starts on the status it was asked for, and draws no Refresh of its own: the strip under it holds one', () => {
+    it('starts on the status it was asked for', () => {
         const page = view({ answer: agents({ status: 'paused' }) });
         expect(page).toMatch(/aria-pressed="true"\s+data-filter="paused"/);
+    });
+
+    it("has New agent and Refresh in its header, the agents strip's two sentences, whatever status it shows", () => {
+        for (const page of [view(), view({ answer: agents({ status: 'paused' }) }), view({ filter: 'draft' })]) {
+            const head = page.slice(page.indexOf('card-top'), page.indexOf('</div>', page.indexOf('card-top')));
+            expect(head).toMatch(
+                /<button class="btn sm card-read" type="button" data-action="cards\.new">\s*New agent\s*<\/button>/,
+            );
+            expect(head).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;]"');
+            expect(head.indexOf('cards.new')).toBeLessThan(head.indexOf('cards.refresh'));
+        }
+    });
+
+    it('draws neither where the host takes no message', () => {
+        const page = view({ canSend: false });
+        expect(page).not.toContain('cards.new');
         expect(page).not.toContain('cards.refresh');
-        expect(view()).not.toContain('cards.refresh');
-        expect(view()).not.toMatch(/New agent/);
+    });
+
+    it('draws Refresh alone on a card that could not be read', () => {
+        const page = view({
+            answer: readAnswer({ card: 'agents', error: { code: 'runtime_unreachable', message: 'x' } }),
+        });
+        expect(page).not.toContain('cards.new');
+        expect(page).toContain('data-action="cards.refresh" data-args="[&quot;agents&quot;]"');
     });
 
     it('says 1000+ where the list had a further page', () => {

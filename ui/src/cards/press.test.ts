@@ -37,9 +37,17 @@ describe('the sentence a press puts into the composer', () => {
         expect(sentenceOf('cards.refresh', ['needs', cmp])).toBe(`Show the Needs you card for the agent ${cmp} again.`);
         expect(sentenceOf('cards.refresh', ['start'])).toBe('Show the Start card again.');
         expect(sentenceOf('cards.refresh', ['start', cmp])).toBe(`Show the Start card for the agent ${cmp} again.`);
-        // The Agents card has no Refresh of its own: the strip under it holds one.
-        expect(sentenceOf('cards.refresh', ['agents'])).toBeNull();
+        // The Agents card's Refresh asks for the whole card again, in the agents strip's own words.
+        expect(sentenceOf('cards.refresh', ['agents'])).toBe('Show the Agents card again.');
         expect(sentenceOf('cards.refresh', ['agents', 'paused'])).toBeNull();
+    });
+
+    it("is the agents strip's own sentence for New agent on the Agents card, and takes nothing", () => {
+        expect(sentenceOf('cards.new', [])).toBe(
+            'I want a new agent: a new campaign set up with me. Tell me where to begin.',
+        );
+        expect(sentenceOf('cards.new', ['agent'])).toBeNull();
+        expect(sentenceOf('cards.new', [cmp])).toBeNull();
     });
 
     it('is fixed words and a closed status for More on the Agents card, and none for a move inside the card', () => {

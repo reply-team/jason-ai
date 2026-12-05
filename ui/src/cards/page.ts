@@ -552,6 +552,12 @@ export function pageView(view: View): Html {
             : html`<button class="btn sm ghost card-read" type="button" ${act('cards.refresh', ...again)}>
                   Refresh
               </button>`;
+    // New agent stands in the Agents card's header before Refresh: a new campaign set up with the person, asked for by
+    // the agents strip's own sentence. Only on a card that was read.
+    const create =
+        answer?.card === 'agents' && answer.error === null && view.canSend
+            ? html`<button class="btn sm card-read" type="button" ${act('cards.new')}>New agent</button>`
+            : null;
     // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
     const kind = answer?.card === 'start' ? ' chat-proposal' : '';
     // The way back from one agent's report to the list, inside the card's own frame: nothing goes into the composer.
@@ -567,9 +573,11 @@ export function pageView(view: View): Html {
             ${pill === null ? null : html`<span class="pillc card-state ${pill.tone}">${pill.state}</span>`}
             ${Number.isNaN(at) || !Number.isNaN(listRead) ? null : html`<span class="meta card-asof">${asOf(at, view.zone)}</span>`}
             ${
-                // Refresh and Expand are one group: at the right end of the title's line where it fits, else whole on
+                // New agent, Refresh and Expand are one group: at the right end of the title's line where it fits, else whole on
                 // a line of its own, right-aligned.
-                refresh === null && expand === null ? null : html`<span class="jcards-acts">${refresh} ${expand}</span>`
+                create === null && refresh === null && expand === null
+                    ? null
+                    : html`<span class="jcards-acts">${create} ${refresh} ${expand}</span>`
             }
         </div>
         ${
@@ -608,7 +616,6 @@ function refreshArgs(answer: Answer): [string] | [string, string] | null {
         case 'start':
             return answer.start.campaign === null ? ['start'] : agentOf('start', answer.start.campaign.id);
         case 'agents':
-            // The Agents card has no Refresh of its own: the strip under it holds one.
-            return null;
+            return ['agents'];
     }
 }

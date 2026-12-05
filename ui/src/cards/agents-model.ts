@@ -102,3 +102,9 @@ export const agentsWindow = (facts: AgentsFacts): string => `Contacted and Repli
 
 /** What More puts into the composer: the Agents card of the status it names, beyond the rows carried. */
 export const agentsSentence = (status: Askable): string => `Show the Agents card for the status ${status}.`;
+
+/**
+ * What New agent in the Agents card's header puts into the composer: the agents strip's own sentence under the card,
+ * word for word, which the skills answer with the set-up that ends at the Start card.
+ */
+export const newAgentSentence = 'I want a new agent: a new campaign set up with me. Tell me where to begin.';
