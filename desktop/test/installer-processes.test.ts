@@ -1012,6 +1012,11 @@ test('the end, run as it ships, ends each server of Jason’s cards the carried 
         const ended = `[pscustomobject]@{ ProcessId = ${gone.pid}; CreationDate = [datetime]::new(2000, 1, 1) }`;
         assert.equal(exitOf(cardsEnded(`@(${ended}, ${stale})`), own.image), 0);
         for (const child of survivors) assert.equal(await endsWithin(child, 300), false, `ended by an end that could not decide: ${child.spawnargs.join(' ')}`);
+        // A process whose start Windows does not hand over, to the look or again to the end, cannot be told from one that
+        // took its id since: it is not ended. The end's own reading is stood in for by one that hands over no start.
+        const startless = `[pscustomobject]@{ ProcessId = ${cards[1]!.pid}; CreationDate = $null }`;
+        assert.equal(exitOf(`function Get-CimInstance { [pscustomobject]@{ CreationDate = $null } }; ${cardsEnded(`@(${startless})`)}`, own.image), 0);
+        for (const child of survivors) assert.equal(await endsWithin(child, 300), false, `ended though its start was not known: ${child.spawnargs.join(' ')}`);
 
         // The end as it ships: every server of the cards of this executable is ended, before it exits.
         assert.equal(exitOf(cardsEnded(), own.image), 0);

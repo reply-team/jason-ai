@@ -71,8 +71,9 @@
 ; The servers of the cards are ended where a runtime is stopped: once every question a person is asked has been answered
 ; OK, and without one in an update and a silent run. Each is taken by its own handle and ended only where Windows still
 ; lists its id with the start the look read, so an id another process has taken since is never ended, and the end waits
-; for it to exit. What it cannot decide it leaves - a look that failed, a process it may not end - and its exit is never
-; read: the runtime's look after it finds whatever is left, as it found every process before.
+; for it to exit. What it cannot decide it leaves - a look that failed, a start Windows does not hand over, a process it
+; may not end - and its exit is never read: the runtime's look after it finds whatever is left, as it found every process
+; before.
 !define JASON_CARDS_END `$$ErrorActionPreference = 'Stop'; ${JASON_OWN_CARDS} | ForEach-Object { try { $$p = Get-Process -Id $$_.ProcessId; $$null = $$p.Handle; if ($$_.CreationDate -and (Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId=' + $$p.Id)).CreationDate -eq $$_.CreationDate) { $$p.Kill(); $$null = $$p.WaitForExit(5000) } } catch { } }`
 
 ; The application is looked for the same way, failing closed: only exit 1 says it is not running. A silent run that finds
