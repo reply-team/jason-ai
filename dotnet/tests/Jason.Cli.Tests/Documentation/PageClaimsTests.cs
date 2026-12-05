@@ -93,6 +93,22 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
+    /// The page says which processes at the carried path a carried update on Windows does not refuse for: this data
+    /// directory's runtime and a Demo runtime, which it stops, and a server of Jason's cards, which the installer ends and
+    /// the verb leaves running, told apart by the installer's own test of its command line; a command line that cannot be
+    /// read, or reads any other way, is refused as any other process is.
+    /// </summary>
+    [Fact]
+    public void The_page_says_a_carried_update_on_Windows_passes_a_server_of_the_cards_over()
+    {
+        var release = Flat(Page("docs", "release-and-update.md"));
+
+        Assert.Contains("where one is neither this data directory's runtime nor a Demo runtime, both of which it stops, nor a server of Jason's cards, which the installer ends: with neither runtime up it looks before the Desktop is asked,", release, StringComparison.Ordinal);
+        Assert.Contains("A server of the cards is the carried `jason.exe` by that exact path whose command line, as Windows hands it over, has `mcp-server` first after the executable, written whole in quotes or with no quote or blank in it, the installer's own test; the verb leaves it running, and a process whose command line cannot be read, or reads any other way, is refused as any other.", release, StringComparison.Ordinal);
+        Assert.DoesNotContain("both of which it stops: with neither up it looks", release, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The pages say what an executable another program holds open meets: the update's and the rollback's moves wait for
     /// it, and the wait they name is the uninstall's own rule's. The install page no longer says it of install.ps1, which
     /// moves no executable of its own any more: the application's installer places it.

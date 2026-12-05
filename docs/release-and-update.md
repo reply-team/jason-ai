@@ -1283,8 +1283,12 @@ installer's look finds one by that exact path (`desktop/installer/uninstall.nsh`
 on macOS the application is replaced under a running process. So the verb steps out of the folder before the application
 is told to go. On Windows, before the drain, the verb looks for every process that runs from the carried path and
 refuses, naming each by its id, where one is neither this data directory's runtime nor a Demo runtime, both of which it
-stops: with neither up it looks before the Desktop is asked, and otherwise once both are stopped, waiting up to fifteen
-seconds for a stopped runtime's plugin hosts to end before it refuses. A carried `jason update apply` run elevated is
+stops, nor a server of Jason's cards, which the installer ends: with neither runtime up it looks before the Desktop is
+asked, and otherwise once both are stopped, waiting up to fifteen seconds for a stopped runtime's plugin hosts to end
+before it refuses. A server of the cards is the carried `jason.exe` by that exact path whose command line, as Windows
+hands it over, has `mcp-server` first after the executable, written whole in quotes or with no quote or blank in it, the
+installer's own test; the verb leaves it running, and a process whose command line cannot be read, or reads any other
+way, is refused as any other. A carried `jason update apply` run elevated is
 refused before any of this with `update_elevated`. On Windows the carried process moves its own file, as its last act before the go, to
 `%LOCALAPPDATA%\jason-desktop-updater\jason-carried\<request>\jason.exe`, on the application's volume and outside its
 folder; a move that leaves the file where it was and copies it, as across two volumes
