@@ -16,8 +16,8 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
   provider's program and carries out a press, a plain core with no engine in it. `hooks/connect-launch.ts`: how the
   program is found and started, and how a link reaches the system's opener.
-- `hooks/agents.tsx`: the agents strip, its tool and its drawing. `hooks/agents-core.ts`: its two sentences and its
-  press rules, a plain core with no engine in it.
+- `hooks/agents.tsx`: the agents strip, its tool and its drawing. `hooks/agents-core.ts`: its two sentences, its
+  press rules and which transcript row is the message a press sent, a plain core with no engine in it.
 - `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
   box sends or takes a whisper out, and what the person's next prompt is told, a plain core with no engine in it.
   `hooks/sentences.ts`: the cards' closed sentences and the whispers, one table, which imports nothing, so the UI's
@@ -211,6 +211,19 @@ The rules of the other strips hold:
   working: press again once its turn has ended."; where the session has said nothing of its state, the prompt still
   only waits for idle, and is sent;
 - a send the engine dropped (a Stop stands, a host's limit) says "It was not sent: ask the agent in words.".
+
+The view follows a press, where the host lets it: an attempt, behind one switch, `REVEAL_SENT` in
+`hooks/agents-core.ts`. The host owns the transcript's scroll, and a plugin may move a transcript row only while it
+answers the person's own input, which the Button's handler is. So once a press has ended (its send, its second and its
+words as above), and only where its sentence entered, the same handler waits up to two seconds for the row of the
+message it sent and asks `$.ui.scroll({ to: { requestId }, block: 'start' })`. The row is learned by a `ui.render` hook
+on `UserMessage` that only notes the id of a row whose origin is this plugin, which says exactly one of the strip's two
+sentences and was not drawn before the press began, and passes every row on untouched; a later press takes the wait
+over. Nothing of it is waited on before the press has ended, and every way it can fail leaves the view where it is and
+writes one fixed line to the debug log, led `jason agents:`: a row not drawn within two seconds, an engine with no such
+call, the engine's refusal (`not person-initiated`, `the window moved meanwhile`, `no surface` or `another reason`,
+never the engine's own words), or a throw; a move made says so too. The test kit answers no move of a transcript row,
+so how one move ends is `followSent` in the core, with the move passed in.
 
 ## The composer bridge
 

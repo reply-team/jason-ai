@@ -83,6 +83,9 @@ before 0.52.2.
   with it, and your Enter on the box as it stands sends the sentence without it; a press after a draft of yours, or one
   you changed, is sent as it stands, stamp included.
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
+- **The view follows a press, where Claude Code lets it.** After New agent or Refresh on the strip under the Agents
+  card, the jason plugin asks Claude Code to bring your new message to the top of the conversation. A card drawn for a
+  fresh answer, such as the one Refresh, More, Review or Open on a row brings, scrolls itself into view once.
 
 ## Upgrading from 0.52.1
 
@@ -105,8 +108,9 @@ before 0.52.2.
 - Where the clock of the computer your session runs on and the desktop app's differ by more than a minute, as for a
   session on another computer, no press is sent for you: the sentence stays in the box, with its stamp, for your Enter.
   Where the jason plugin is not running, a stamp you send stays in your message.
-- After a press the desktop app does not scroll to the message the press sent, so the new message and its card may be
-  below the window until you scroll down.
+- The view following a press is an attempt: Claude Code owns the conversation's scroll and may not honour it, and
+  then the new message and its card may stay below the window until you scroll down. A press answered in text, New
+  agent in the Agents card's header and Go among them, does not move the view: scroll to the answer yourself.
 - A press of the agents strip counts as your own request only in a Claude Code whose plugin interface knows such a
   press, from about 2.1.336. Where the desktop app carries an older engine, the turn it starts is the plugin's message,
   sent in your words.

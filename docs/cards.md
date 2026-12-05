@@ -217,8 +217,6 @@ sends for you, but it is your message: the agent answers it as your words, and G
   sent, and then only in two cases the stamps kept for later sessions, being best effort, may not cover: into another
   session already armed and idle within the minute of the press, or by a session whose clock runs more than a minute
   behind the page's.
-- After a press the desktop app does not scroll to the message the press sent, so the new message and the card it
-  brings may be below the window until you scroll down.
 - The plugin's changes to the message box, emptying it, putting a sentence or a draft back and taking the view's words
   out, each replace what the box held when the plugin read it a moment before: a key you type in that moment is lost.
 - The view the Agents card moved to reaches your agent through the message box, and only while the card is fresh,
@@ -226,6 +224,14 @@ sends for you, but it is your message: the agent answers it as your words, and G
   not arm it (a Stop came while the card was drawn, or the session was cleared or resumed since), the view's words stay
   in the box for you to delete or send. While the plugin reads the box, anything that can put those words there sets
   the view your next message tells, in fixed words and an id, though not necessarily the view on screen.
+- Claude Code owns the conversation's scroll, so the view following a press is an attempt it may not honour. After a
+  press of the agents strip whose sentence was sent, the plugin asks Claude Code, from the press itself, to bring your
+  new message to the top of the view, waiting up to two seconds for the message to be drawn. A card drawn for a fresh
+  answer, one whose facts were read less than thirty seconds before, scrolls itself into view once: the card a Refresh,
+  More, Review or Open on a row brings. A card handed again later, as when a conversation is reopened, and a move
+  inside a card never move the view. A press answered in text, New agent in the Agents card's header and Go among
+  them, has no way to move it: scroll to the answer yourself. Where Claude Code declines, the view stays where it was,
+  and the new message and the card it brings may be below the window until you scroll down.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
