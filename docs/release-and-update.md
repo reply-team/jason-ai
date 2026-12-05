@@ -158,25 +158,25 @@ PowerShell is available, the Windows installer and uninstaller look for any proc
 by its exact path, whichever data directory started it. A server of Jason's cards, the carried `jason.exe` started in
 its mode `mcp-server`, which Claude Code runs for each session open with Jason's plugin, holds no work: they end it, and
 the session goes on without Jason's cards until Claude Code starts the server again; Claude Code in a terminal does so
-when the person chooses Reconnect for jason in `/mcp`, and a new session always starts its own. Any other process of it
-they never close: they stop it through the application's own `--stop-runtime` start, which runs `jason runtime stop` for
-the data directory the installer's environment names, or the default one, and look again. A person running them is asked
-first, about any process but a server of the cards, and nothing is ended or stopped before every question of the check
-has been answered OK; an update and a silent run are not asked. A process still running ends the run before a file is
-replaced, and a person is told to stop a runtime that did not stop with the carried `jason.exe` by its full path, with
-`JASON_DATA_DIR` set when it was started with another data directory, to let a `jason` command end or stop it, and that
-a server of the cards a card started again meanwhile is ended when they run it again. Where PowerShell is not available
-nothing is looked for: a person is asked to stop the runtime, and an update goes on without a look. Once the runtime has
-stopped and before the update installs, the application as it was is copied under `<data>/desktop/rollback/<version>/`,
-kept until the next update replaces it and named in the Jason menu; nothing puts it back by itself, so going back is
-quitting Jason and putting that folder back in the place of the installed application by hand, which leaves the data
-directory as the newer version left it. On Linux what an AppImage update keeps there is the AppImage file itself. The
-deb is updated by the system, which keeps no previous version: going back from it is installing the previous release's
-`jason-desktop-linux-x64.deb` again with `sudo apt install --allow-downgrades` and holding it there with
-`sudo apt-mark hold jason-desktop`, or the next update installs the newer one again (§7, "Going back"). A release before
-0.49.1 carries no key for Jason's apt source, which its install keeps, so going back to one starts with
-`jason uninstall`, or with `sudo rm /etc/apt/sources.list.d/jason-desktop.sources`; otherwise every `apt update` reports
-the source.
+when the person chooses Reconnect for Jason's server in `/mcp`, and a new session always starts its own. Any other
+process of it they never close: they stop it through the application's own `--stop-runtime` start, which runs
+`jason runtime stop` for the data directory the installer's environment names, or the default one, and look again. A
+person running them is asked first, about any process but a server of the cards, and nothing is ended or stopped before
+every question of the check has been answered OK; an update and a silent run are not asked. A process still running ends
+the run before a file is replaced, and a person is told to stop a runtime that did not stop with the carried `jason.exe`
+by its full path, with `JASON_DATA_DIR` set when it was started with another data directory, to let a `jason` command
+end or stop it, and that a server of the cards a card started again meanwhile is ended when they run it again. Where
+PowerShell is not available nothing is looked for: a person is asked to stop the runtime, and an update goes on without
+a look. Once the runtime has stopped and before the update installs, the application as it was is copied under
+`<data>/desktop/rollback/<version>/`, kept until the next update replaces it and named in the Jason menu; nothing puts
+it back by itself, so going back is quitting Jason and putting that folder back in the place of the installed
+application by hand, which leaves the data directory as the newer version left it. On Linux what an AppImage update
+keeps there is the AppImage file itself. The deb is updated by the system, which keeps no previous version: going back
+from it is installing the previous release's `jason-desktop-linux-x64.deb` again with
+`sudo apt install --allow-downgrades` and holding it there with `sudo apt-mark hold jason-desktop`, or the next update
+installs the newer one again (§7, "Going back"). A release before 0.49.1 carries no key for Jason's apt source, which
+its install keeps, so going back to one starts with `jason uninstall`, or with
+`sudo rm /etc/apt/sources.list.d/jason-desktop.sources`; otherwise every `apt update` reports the source.
 
 **Taking the desktop off.** On macOS, Windows and Linux, Jason is one installation: the Jason Desktop application, which
 carries `jason`, the command line your terminal and your agents use. It is removed once, by the one uninstall, the

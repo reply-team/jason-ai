@@ -500,8 +500,11 @@ public partial class PageClaimsTests
     {
         const string Cards = "A server of Jason's cards, the carried `jason.exe` started in its mode `mcp-server`, which Claude Code runs for each session open with Jason's plugin, holds no work: they end it";
         const string Goes = "the session goes on without Jason's cards until Claude Code starts the server again; Claude Code in a terminal does so when ";
-        const string Own = " Reconnect for jason in `/mcp`, and a new session always starts its own.";
-        string[] said = ["its next card starts the server again", "Where Claude Code restarts", "next card starts it again"];
+        // Claude Code may list a plugin's server under a longer name than the plugin's own.
+        const string Own = " Reconnect for Jason's server in `/mcp`, and a new session always starts its own.";
+        // A card is asked for again only once there is a server to draw it.
+        const string Again = "once the installer has ended and the server runs again (Reconnect, or a new session, as above), ask for the card again, and ";
+        string[] said = ["its next card starts the server again", "Where Claude Code restarts", "next card starts it again", "Reconnect for jason", "may stop: ask for the card again"];
         var release = Flat(Page("docs", "release-and-update.md"));
         Assert.Contains(Cards + ", and " + Goes + "the person chooses" + Own + " Any other process of it they never close: they stop it through the application's own `--stop-runtime` start,", release, StringComparison.Ordinal);
         Assert.Contains("A person running them is asked first, about any process but a server of the cards, and nothing is ended or stopped before every question of the check has been answered OK; an update and a silent run are not asked.", release, StringComparison.Ordinal);
@@ -515,10 +518,12 @@ public partial class PageClaimsTests
 
         var desktop = Flat(Page("docs", "desktop.md"));
         Assert.Contains("On Windows the installer also ends the server of Jason's cards that Claude Code runs for each session open with Jason's plugin. The server holds no work, and " + Goes + "you choose" + Own, desktop, StringComparison.Ordinal);
+        Assert.Contains("A card your agent asks for while the update installs may not be drawn, or may start the server again from the version being replaced, and then the update may stop: " + Again + "install the update again ([cards](cards.md) §5).", desktop, StringComparison.Ordinal);
 
         var cards = Flat(Section(Page("docs", "cards.md"), "## 5. "));
         Assert.Contains("On Windows, Jason Desktop's installer ends the cards' server of every Claude Code session open with Jason's plugin, at an update as at any install. The server holds no work, and " + Goes + "you choose" + Own + " The installer ends the server once each question it asks you about Jason's processes has been answered OK,", cards, StringComparison.Ordinal);
-        Assert.Contains("A card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being replaced, and then the install may stop: ask for the card again, and run the install again, once the installer has ended.", cards, StringComparison.Ordinal);
+        // Run again by a road that ends the server again: `jason update apply` refuses while one runs from the carried path.
+        Assert.Contains("A card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being replaced, and then the install may stop: " + Again + "run the install again by Jason Desktop's update item or its installer.", cards, StringComparison.Ordinal);
 
         var include = Page("desktop", "installer", "uninstall.nsh");
         Assert.DoesNotContain("by itself", include, StringComparison.Ordinal);
