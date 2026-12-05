@@ -784,9 +784,10 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `token: <user> [secret]`. A contact's names and company are found in any case, but for these: each word of a
   company's name of three letters or more is found alone too, unless it only says what kind of company it is, but only
   as the contact list spells it and capitalised; so is a name, or a company of one word, that is an everyday word
-  (Grant, Will, Frost), and a name or a company of two letters (To, An, HP). A company whose other words give only its
-  legal form (Google LLC, Stripe, Inc.) is found by its one word as a company of one word is; a word that says what
-  kind of company it is still counts, so `acme` stays beside a contact at Acme Labs. Beside a contact at Campaign
+  (Grant, Will, Frost), and a name or a company of two letters (To, An, HP). A company whose name beside its legal
+  form is one word, with a hyphen, an apostrophe or a dot in it or none (Google LLC, Stripe, Inc., Coca-Cola Ltd), is
+  found by that word as a company of one word is; a word that says what kind of company it is still counts, so `acme`
+  stays beside a contact at Acme Labs. Beside a contact at Campaign
   Monitor, or one named To, `jason campaign list` and `how to` stay, `Campaign Monitor` is masked in any case and
   `Campaign` as written, and a sentence that begins with `Campaign` loses the word. A contact's name and a company's
   whole name are found as the contact list spells them, without their accents (a name whose words are all under three

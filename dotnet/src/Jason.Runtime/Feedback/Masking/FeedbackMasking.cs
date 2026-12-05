@@ -63,9 +63,10 @@ public enum MaskKind
 /// and capitalised, so "grant access" and "how to" stay. Each word of a company's name of three letters or more is found
 /// on its own too, unless it only says what kind of company it is, and only so spelled: <c>jason campaign list</c> stays
 /// beside a contact at Campaign Monitor. A name of several words is found in any case, a company's whole name among them;
-/// a company of one word is a name alone, and so is a company's one word beside words that give only its legal form —
-/// Google of Google LLC, Stripe of Stripe, Inc. — while a word that says what kind of company it is still counts, so
-/// <c>acme</c> stays beside a contact at Acme Labs. The words Jason, Claude and Reply, however capitalised, are never found alone,
+/// a company of one word is a name alone, and so is a company's one part beside parts that give only its legal form —
+/// Google of Google LLC, Stripe of Stripe, Inc., Coca-Cola of Coca-Cola Ltd, a part being what stands between spaces and
+/// commas — while a word that says what kind of company it is still counts, so <c>acme</c> stays beside a contact at
+/// Acme Labs. The words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
 /// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
 /// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
@@ -197,22 +198,26 @@ public sealed partial class FeedbackMasking
                     AddTerm(spelling, term, AsSpelled(spelling));
                 }
 
-                var words = Word().Matches(company).Select(found => found.Value).ToList();
-                var named = words.Where(word => !LegalForms.Contains(word.ToLowerInvariant())).ToList();
-                foreach (var word in words)
+                // Beside a legal form a company's parts are what stands between spaces and commas, so Coca-Cola of
+                // Coca-Cola Ltd is one; the & of McKinsey & Company, with no letter or digit, is none.
+                var parts = company.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)
+                    .Select(part => part.TrimEnd('.'))
+                    .Where(part => part.Any(char.IsLetterOrDigit))
+                    .ToList();
+                var named = parts.Where(part => !LegalForms.Contains(part.ToLowerInvariant())).ToList();
+                var alone = parts.Count > 1 && named is [var only] && only.Length >= 2 ? only : null;
+                if (alone is not null)
                 {
-                    if (words.Count > 1 && named is [var only] && word == only && word.Length >= 2)
+                    // The company's one part beside its legal form, Google of Google LLC, is its whole name.
+                    foreach (var spelling in Spellings(alone))
                     {
-                        // The company's one word beside its legal form, Google of Google LLC, is its whole name.
-                        foreach (var spelling in Spellings(word))
-                        {
-                            AddTerm(spelling, term, AsSpelled(spelling));
-                        }
-
-                        continue;
+                        AddTerm(spelling, term, AsSpelled(spelling));
                     }
+                }
 
-                    if (word.Length < 3 || word.Length == company.Length)
+                foreach (var word in Word().Matches(company).Select(found => found.Value))
+                {
+                    if (word == alone || word.Length < 3 || word.Length == company.Length)
                     {
                         continue;
                     }
