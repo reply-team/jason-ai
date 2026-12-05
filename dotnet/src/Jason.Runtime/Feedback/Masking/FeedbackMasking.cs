@@ -40,7 +40,8 @@ public enum MaskKind
 /// <summary>
 /// The masking of a feedback item, in the runtime, over whatever text arrives: the machine's names, Jason's contacts,
 /// anybody else's ways to be reached, and secrets. Jason's own ids, error codes, commands and versions are kept, since the
-/// team needs them to reproduce a problem.
+/// team needs them to reproduce a problem, unless one holds a value the installation keeps secret or stands in a secret's
+/// place, where <see cref="SecretShapes"/> takes it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -57,17 +58,25 @@ public enum MaskKind
 /// <b>Contacts.</b> A contact's name — first, last and both — becomes <c>Contact-N</c>, their company <c>Company-N</c>, an
 /// address or a number of theirs <c>[Contact-N email]</c>, <c>[Contact-N phone]</c> or <c>[Contact-N linkedin]</c>,
 /// numbered within one item in the order met, so the same person reads the same throughout it. A name is found in any case
-/// and across a line break, as a whole word: digits and underscores separate words, a letter does not. A name that is also
-/// an everyday word — Grant, Will, Long — is found only as the contact list spells it and capitalised, so "grant access"
-/// stays. Each word of a company's name of three letters or more is found on its own too, unless it only says what kind of
-/// company it is. The words Jason, Claude and Reply, however capitalised, are never found alone, since an item is about
-/// them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all. A name is also found as
-/// JSON writes it, <c>Inés</c> for Inés; without its accents where any of its words has three letters or more,
-/// <c>Jose Garcia</c> for José García; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
-/// decomposed, as a file listing writes it, since a text is compared composed. A name in a script written without
-/// spaces — Chinese, Japanese, Korean — is also found joined, family name first or last, wherever it stands, since the
-/// words around it touch it. A name spelled otherwise — inflected, misspelled, glued into a file's name — is not found: no
-/// list holds every spelling.
+/// and across a line break, as a whole word: digits and underscores separate words, a letter does not. A name alone that is
+/// also an everyday word — Grant, Will, Long — or of two letters — To, An, HP — is found only as the contact list spells it
+/// and capitalised, so "grant access" and "how to" stay. Each word of a company's name of three letters or more is found
+/// on its own too, unless it only says what kind of company it is, and only so spelled: <c>jason campaign list</c> stays
+/// beside a contact at Campaign Monitor. A name of several words is found in any case, a company's whole name among them;
+/// a company of one word is a name alone, and so is a company's one part beside parts that give only its legal form —
+/// Google of Google LLC, Stripe of Stripe, Inc., Coca-Cola of Coca-Cola Ltd, a part being what stands between spaces and
+/// commas. A word that says what kind of company it is still counts as a part of the name, so <c>acme</c> stays beside a
+/// contact at Acme Labs, and is never that one part, so <c>the group said</c> stays beside a contact at Group Inc. The
+/// words Jason, Claude and Reply, however capitalised, are never found alone,
+/// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
+/// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
+/// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
+/// José García, <c>cafe rouge</c> for Café Rouge; with any of an apostrophe's spellings, <c>O’Brien</c> for O'Brien; and
+/// decomposed, as a file listing writes it, since a text is compared composed. A word of a company's name alone is found
+/// as JSON writes it and decomposed, but not without its accents.
+/// A name in a script written without spaces — Chinese, Japanese, Korean — is also found joined, family name first or
+/// last, wherever it stands, since the words around it touch it. A name spelled otherwise — inflected, misspelled, glued
+/// into a file's name — is not found: no list holds every spelling.
 /// </para>
 /// <para>
 /// <b>The check.</b> <see cref="StillFound"/> reads a masked text again with the same finders, leaving out only the marks
@@ -87,11 +96,24 @@ public sealed partial class FeedbackMasking
     /// <summary>The names a feedback item is about, Jason's, the agent's and the provider's: never a term alone.</summary>
     private static readonly HashSet<string> ProductNames = new("jason claude reply".Split(' '), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The legal forms that are kind words too, never found alone. The rarer ones are not, since one may be a company's
+    /// own word, found alone as any word of a company is: SAS of SAS Institute.
+    /// </summary>
+    private static readonly string[] KindLegalForms = "inc llc ltd corp corporation company gmbh plc limited".Split(' ');
+
+    /// <summary>The words of a company's name that give only its legal form, compared without their dots (L.L.C., S.A.).</summary>
+    private static readonly HashSet<string> LegalForms = new(
+        KindLegalForms.Concat("co llp lp ag sa pty bv nv srl sarl sas spa oy ab aps kk pte".Split(' ')),
+        StringComparer.Ordinal);
+
+    /// <summary>The words of a company's name that only say what kind of company it is, never found alone.</summary>
     private static readonly HashSet<string> CompanyKindWords = new(
-        ("the and for inc llc ltd corp corporation company group gmbh plc limited holdings partners solutions services labs "
-            + "global international digital media agency consulting technologies technology tech systems software studio "
-            + "studios capital ventures management marketing sales growth consultants associates enterprises")
-            .Split(' '),
+        ("the and for group holdings partners solutions services labs global international digital media agency consulting "
+            + "technologies technology tech systems software studio studios capital ventures management marketing sales "
+            + "growth consultants associates enterprises")
+            .Split(' ')
+            .Concat(KindLegalForms),
         StringComparer.Ordinal);
 
     /// <summary>An apostrophe as a keyboard, a word processor, a phone and a linguist type it.</summary>
@@ -164,7 +186,7 @@ public sealed partial class FeedbackMasking
                 {
                     foreach (var spelling in Spellings(name))
                     {
-                        AddTerm(spelling, person, everydayRule: true);
+                        AddTerm(spelling, person, AsSpelled(spelling));
                     }
                 }
             }
@@ -180,18 +202,42 @@ public sealed partial class FeedbackMasking
                 }
 
                 var term = new Mark(MaskKind.Company, number, null);
-                AddTerm(company, term, everydayRule: true);
-                foreach (var found in Word().EnumerateMatches(company))
+                foreach (var spelling in Spellings(company))
                 {
-                    if (found.Length < 3 || found.Length == company.Length)
+                    AddTerm(spelling, term, AsSpelled(spelling));
+                }
+
+                // Beside a legal form a company's parts are what stands between spaces and commas, so Coca-Cola of
+                // Coca-Cola Ltd is one; the & of McKinsey & Company, with no letter or digit, is none.
+                var parts = company.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)
+                    .Select(part => part.TrimEnd('.'))
+                    .Where(part => part.Any(char.IsLetterOrDigit))
+                    .ToList();
+                var named = parts.Where(part => !LegalForms.Contains(part.Replace(".", string.Empty).ToLowerInvariant())).ToList();
+                var alone = parts.Count > 1 && named is [var only] && only.Length >= 2 && !CompanyKindWords.Contains(only.ToLowerInvariant())
+                    ? only
+                    : null;
+                if (alone is not null)
+                {
+                    // The company's one part beside its legal form, Google of Google LLC, is its whole name.
+                    foreach (var spelling in Spellings(alone))
+                    {
+                        AddTerm(spelling, term, AsSpelled(spelling));
+                    }
+                }
+
+                foreach (var word in Word().Matches(company).Select(found => found.Value))
+                {
+                    if (word == alone || word.Length < 3 || word.Length == company.Length)
                     {
                         continue;
                     }
 
-                    var word = company.Substring(found.Index, found.Length);
+                    // A word alone is every such word a text holds, a command of Jason's among them (campaign for Campaign
+                    // Monitor), so it is found only as written here; the whole name above is found in any case.
                     if (!CompanyKindWords.Contains(word.ToLowerInvariant()))
                     {
-                        AddTerm(word, term, everydayRule: true);
+                        AddTerm(word, term, asSpelled: true);
                     }
                 }
             }
@@ -446,26 +492,37 @@ public sealed partial class FeedbackMasking
         else if (value.Length >= 4)
         {
             var name = string.IsNullOrWhiteSpace(channel) ? "channel" : channel.Trim();
-            AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), everydayRule: false);
+            AddTerm(Squash(value), new Mark(MaskKind.Contact, contact, name), asSpelled: false);
         }
     }
 
-    private void AddTerm(string text, Mark term, bool everydayRule)
+    /// <summary>
+    /// Whether a name alone is found only as the contact list spells it and capitalised: an everyday word, Grant or Will,
+    /// and a name of two letters, To or HP, which is every "to" and "hp" a text holds. A name of several words is found in
+    /// any case.
+    /// </summary>
+    private static bool AsSpelled(string name) =>
+        !name.Contains(' ', StringComparison.Ordinal) && (name.Length == 2 || EverydayWords.Contains(name.ToLowerInvariant()));
+
+    /// <param name="text">The term.</param>
+    /// <param name="term">What it is written as.</param>
+    /// <param name="asSpelled">
+    /// Whether it is found only as spelled here and capitalised, as a sentence's first word or a title writes it, in each
+    /// of its spellings; otherwise in any case.
+    /// </param>
+    private void AddTerm(string text, Mark term, bool asSpelled)
     {
         if (ProductNames.Contains(text))
         {
             return;
         }
 
-        var key = text.ToLowerInvariant();
-        if (everydayRule && !key.Contains(' ', StringComparison.Ordinal) && EverydayWords.Contains(key))
+        string[] spellings = asSpelled
+            ? [.. new[] { text, char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant() }.Distinct(StringComparer.Ordinal)]
+            : [text];
+        foreach (var spelling in spellings)
         {
-            _terms.AddAsSpelled(text, term);
-            _terms.AddAsSpelled(char.ToUpperInvariant(text[0]) + text[1..].ToLowerInvariant(), term);
-        }
-        else
-        {
-            _terms.AddAnyCase(text, term);
+            Add(spelling);
         }
 
         if (!NeedsEscape(text))
@@ -473,16 +530,31 @@ public sealed partial class FeedbackMasking
             return;
         }
 
-        // The same term as JSON writes it: Inés for Inés, \" for a quote. The text is folded to lower case where it
-        // is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits differ.
-        foreach (var variant in new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal))
+        // The same term as JSON writes it: Inés for Inés, \" for a quote. A term found in any case is folded to lower
+        // case where it is read, so the escape of the upper-case spelling is registered too, whose hexadecimal digits
+        // differ; one found only as spelled, by the escapes of its own spellings, the two encoders writing the digits in
+        // either case.
+        var variants = asSpelled ? spellings : new[] { text, text.ToLowerInvariant(), text.ToUpperInvariant() }.Distinct(StringComparer.Ordinal);
+        foreach (var variant in variants)
         {
             foreach (var escaped in new[] { JsonEscapes.Encode(variant), AsciiEscaped(variant) }.Distinct(StringComparer.Ordinal))
             {
                 if (escaped != variant)
                 {
-                    _terms.AddAnyCase(escaped, term);
+                    Add(escaped);
                 }
+            }
+        }
+
+        void Add(string spelling)
+        {
+            if (asSpelled)
+            {
+                _terms.AddAsSpelled(spelling, term);
+            }
+            else
+            {
+                _terms.AddAnyCase(spelling, term);
             }
         }
     }
