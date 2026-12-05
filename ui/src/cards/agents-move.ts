@@ -1,7 +1,7 @@
 // Pure: the move between the Agents card and one agent's report inside the card's own frame. The Agents card's result
 // carries, in its _meta, the report of each row it lists, and show_agent's carries the list and the same reports: the
-// model is handed neither, and the page moves between them with nothing put into the composer. Where the host runs the
-// server's own tools for the page, Open asks show_agent for a fresh report, falling back to the carried one. What the
+// model is handed neither, and the page moves between them with no message sent. Where the host runs the server's
+// own tools for the page, Open asks show_agent for a fresh report, falling back to the carried one. What the
 // model is told of the view on screen is closed words and an id of the runtime's shape, never a name. With the whisper
 // switched on, a move a press made says the same words into the message box too, for Claude Code's plugin to take out
 // again and hand the model with the person's next prompt. The host is handed in, so a Node test drives every move.
@@ -49,18 +49,29 @@ export interface MoveHost {
 export const WHISPER = true;
 
 /**
- * How long after the page drew a tool result a move within it may whisper: the plugin's own ten minutes, held equal by a
- * test. Past them the plugin is no longer armed by that card, so a whisper would stay in the person's box.
+ * How long after a tool result's facts were read a move within it may whisper: the plugin's own ten minutes, held equal
+ * by a test. The card's call that read them arms the plugin a moment later, so past them the plugin no longer takes a
+ * whisper of that card's out of the box, and one would stay in the person's box.
  */
 export const whisperWindowMs = 600_000;
 
 /**
  * Whether a move a press made whispers: the switch is on, the host's handshake named `message`, the tool result's
- * _meta reached the page, which only a host that hands the page the result whole does, and the page drew that result
- * less than ten minutes ago (`sinceResultMs`).
+ * _meta reached the page, which only a host that hands the page the result whole does, and that result's facts were
+ * read less than ten minutes ago (`sinceResultMs`, from `sinceRead`).
  */
 export const whispers = (on: boolean, reportsMessages: boolean, reached: boolean, sinceResultMs: number): boolean =>
     on && reportsMessages && reached && sinceResultMs >= 0 && sinceResultMs < whisperWindowMs;
+
+/**
+ * How long before `now` a tool result's facts were read, by its own `as_of`: never by when the page drew it, so a result
+ * the host hands the page again later, as when a conversation is reopened, is as old as it is. Endless where the result
+ * names no moment.
+ */
+export function sinceRead(asOf: string | null, now: number): number {
+    const at = asOf === null || asOf === '' ? Number.NaN : Date.parse(asOf);
+    return Number.isNaN(at) ? Number.POSITIVE_INFINITY : now - at;
+}
 
 /** Whether a tool result carried its _meta to the page: an object, as the cards' server writes it. */
 export const metaReached = (result: ToolResult): boolean => bag(result._meta) !== null;

@@ -12,6 +12,7 @@ import {
     openReport,
     opens,
     reportContext,
+    sinceRead,
     WHISPER,
     whisperWindowMs,
     whispers,
@@ -321,11 +322,23 @@ describe('the whisper: the view a press moved to, said into the message box as w
             expect(whispers(on, reported, meta, 0)).toBe(false);
     });
 
-    it("is on only within the ten minutes after the page drew the tool result it moves within, the bridge's own ten", () => {
+    it("is on only within the ten minutes after the tool result it moves within was read, the bridge's own ten", () => {
         expect(whisperWindowMs).toBe(armedForMs);
         expect(whispers(true, true, true, whisperWindowMs - 1)).toBe(true);
         for (const since of [whisperWindowMs, whisperWindowMs + 1, Number.POSITIVE_INFINITY, -1, Number.NaN])
             expect(whispers(true, true, true, since)).toBe(false);
+    });
+
+    it("counts the ten minutes from the result's own read moment, so a result handed again later whispers nothing", () => {
+        const read = Date.parse('2026-12-04T10:00:00Z');
+        expect(sinceRead('2026-12-04T10:00:00Z', read)).toBe(0);
+        expect(sinceRead('2026-12-04T10:00:00Z', read + whisperWindowMs - 1)).toBe(whisperWindowMs - 1);
+        expect(whispers(true, true, true, sinceRead('2026-12-04T10:00:00Z', read + 60_000))).toBe(true);
+        // The same result drawn again eleven minutes after its facts were read, as when a conversation is reopened.
+        expect(whispers(true, true, true, sinceRead('2026-12-04T10:00:00Z', read + 11 * 60_000))).toBe(false);
+        // A result that names no moment, or one that is not a moment, never whispers.
+        for (const asOf of [null, '', 'yesterday'])
+            expect(whispers(true, true, true, sinceRead(asOf, read))).toBe(false);
     });
 
     it("reads the result's _meta as reached only where it is an object", () => {
@@ -379,11 +392,15 @@ describe('where the page whispers', () => {
         );
         expect(main).toMatch(/listed: \(\) => void openList\(bridge, bundle, moves\.next\(\), whisper\(\)\)/);
         expect(main.match(/, whisper\(\)\)/g)).toHaveLength(2);
-        expect(main).toContain('whispers(WHISPER, bridge.reportsMessages(), reached, sinceResult())');
-        // The moment the result was drawn is taken where the result is drawn, and nowhere else.
-        expect(main.match(/drawnAt = /g)).toHaveLength(1);
+        expect(main).toContain(
+            'whispers(WHISPER, bridge.reportsMessages(), reached, sinceRead(resultRead, Date.now()))',
+        );
+        // The result's own read moment is taken where the result arrives, and nowhere else: never the moment it is drawn,
+        // and never a moved screen's.
+        expect(main).not.toContain('drawnAt');
+        expect(main.match(/resultRead = /g)).toHaveLength(1);
         const handler = main.slice(main.indexOf('toolResult:'), main.indexOf('toolCancelled:'));
-        expect(handler).toContain('drawnAt = Date.now();');
+        expect(handler).toContain('resultRead = answer?.asOf ?? null;');
     });
 
     it('never from a tool result', () => {

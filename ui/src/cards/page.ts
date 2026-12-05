@@ -436,7 +436,8 @@ function agentsRow(line: AgentsLine, view: View): Html {
         <td class="jcards-open">
             ${
                 // Open shows the agent's report inside the card, by its id: the one the result carried, or a fresh one
-                // where the host runs the server's tools. Nothing goes into the composer.
+                // where the host runs the server's tools. No message is sent; where the move whispers, the words the
+                // model is told go into the composer for Claude Code's plugin to take out again.
                 opens
                     ? html`<button class="btn sm card-open" type="button" ${act('cards.report', line.id)}>Open</button>`
                     : null
@@ -560,7 +561,8 @@ export function pageView(view: View): Html {
             : null;
     // The Start card takes the plan card's look for its proposal, its rows and its sending lines.
     const kind = answer?.card === 'start' ? ' chat-proposal' : '';
-    // The way back from one agent's report to the list, inside the card's own frame: nothing goes into the composer.
+    // The way back from one agent's report to the list, inside the card's own frame: no message is sent; where the move
+    // whispers, the words the model is told go into the composer for Claude Code's plugin to take out again.
     const back =
         answer?.card === 'agent' && view.canList === true
             ? html`<button class="jcards-back" type="button" ${act('cards.list')}>← All agents</button>`
