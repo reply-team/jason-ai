@@ -541,13 +541,18 @@ internal static class StartCard
     /// <summary>
     /// An account as the model is told it, plainly: the profile the route names, as the card draws it, since the agent is
     /// given the card's data. The profile is text anybody who can write a route writes, so it stands in quotes as a name, with
-    /// any quote of its own made a plain one and any line break or other control character a space, so that it cannot end
-    /// its quotes or start a line of the summary.
+    /// any quote of its own made a plain one and any line break, paragraph break or other control character a space (the
+    /// controls, and the Unicode line and paragraph separators, which are not controls), so that it cannot end its quotes
+    /// or start a line of the summary.
     /// </summary>
     private static string AccountWords(JsonObject account) =>
         CardFacts.Text(account["profile"]) is not { } profile
             ? "whichever of its accounts is current"
-            : $"account \"{new string([.. profile.Select(each => each == '"' ? '\'' : char.IsControl(each) ? ' ' : each)])}\"";
+            : $"account \"{new string([.. profile.Select(each => each == '"' ? '\'' : Breaks(each) ? ' ' : each)])}\"";
+
+    /// <summary>Whether a character may end a line where a page or a model reads it: a control, or a line or paragraph separator.</summary>
+    private static bool Breaks(char each) =>
+        char.IsControl(each) || char.GetUnicodeCategory(each) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     private static string AccountsSentence(JsonObject each)
     {
