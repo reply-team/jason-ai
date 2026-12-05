@@ -244,5 +244,5 @@ session's next card starts it again; Claude Code in a terminal marks the server 
 Reconnect for jason in `/mcp`. The installer ends the server once each question it asks you about Jason's processes has
 been answered OK, and ends no other process of the `jason` Jason Desktop carries: a runtime is stopped as before. A card
 your agent asks for while the installer runs may not be drawn, or may start the server again from the version being
-replaced, and then the install may stop: ask for the card again, and run the install again, once the installer has
-ended.
+replaced, and then the install may stop: once the installer has ended, ask for the card again, and install again by
+Jason Desktop's update item or its installer, which end the server again.

@@ -520,7 +520,8 @@ public partial class PageClaimsTests
 
         var cards = Flat(Section(Page("docs", "cards.md"), "## 5. "));
         Assert.Contains("On Windows, Jason Desktop's installer ends the cards' server of every Claude Code session open with Jason's plugin, at an update as at any install: the server holds no work. " + Restart + "you choose Reconnect for jason in `/mcp`. The installer ends the server once each question it asks you about Jason's processes has been answered OK,", cards, StringComparison.Ordinal);
-        Assert.Contains("A card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being replaced, and then the install may stop: ask for the card again, and run the install again, once the installer has ended.", cards, StringComparison.Ordinal);
+        // Run again by a road that ends the server again: `jason update apply` refuses while one runs from the carried path.
+        Assert.Contains("A card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being replaced, and then the install may stop: once the installer has ended, ask for the card again, and install again by Jason Desktop's update item or its installer, which end the server again.", cards, StringComparison.Ordinal);
         Assert.DoesNotContain(Again, cards, StringComparison.Ordinal);
 
         var include = Page("desktop", "installer", "uninstall.nsh");
