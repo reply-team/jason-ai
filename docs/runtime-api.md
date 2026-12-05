@@ -787,7 +787,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   (Grant, Will, Frost), and a name or a company of two letters (To, An, HP). A company whose name beside its legal
   form is one word, with a hyphen, an apostrophe or a dot in it or none (Google LLC, Stripe, Inc., Coca-Cola Ltd), is
   found by that word as a company of one word is; a word that says what kind of company it is still counts, so `acme`
-  stays beside a contact at Acme Labs. Beside a contact at Campaign
+  stays beside a contact at Acme Labs, and is no such word, so `the group said` stays beside a contact at Group Inc.
+  Beside a contact at Campaign
   Monitor, or one named To, `jason campaign list` and `how to` stay, `Campaign Monitor` is masked in any case and
   `Campaign` as written, and a sentence that begins with `Campaign` loses the word. A contact's name and a company's
   whole name are found as the contact list spells them, without their accents (a name whose words are all under three

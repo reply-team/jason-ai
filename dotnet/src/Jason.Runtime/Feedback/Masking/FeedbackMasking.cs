@@ -66,7 +66,7 @@ public enum MaskKind
 /// a company of one word is a name alone, and so is a company's one part beside parts that give only its legal form —
 /// Google of Google LLC, Stripe of Stripe, Inc., Coca-Cola of Coca-Cola Ltd, a part being what stands between spaces and
 /// commas — while a word that says what kind of company it is still counts, so <c>acme</c> stays beside a contact at
-/// Acme Labs. The words Jason, Claude and Reply, however capitalised, are never found alone,
+/// Acme Labs, and is no such part, so <c>the group said</c> stays beside a contact at Group Inc. The words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
 /// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
 /// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
@@ -205,7 +205,9 @@ public sealed partial class FeedbackMasking
                     .Where(part => part.Any(char.IsLetterOrDigit))
                     .ToList();
                 var named = parts.Where(part => !LegalForms.Contains(part.ToLowerInvariant())).ToList();
-                var alone = parts.Count > 1 && named is [var only] && only.Length >= 2 ? only : null;
+                var alone = parts.Count > 1 && named is [var only] && only.Length >= 2 && !CompanyKindWords.Contains(only.ToLowerInvariant())
+                    ? only
+                    : null;
                 if (alone is not null)
                 {
                     // The company's one part beside its legal form, Google of Google LLC, is its whole name.

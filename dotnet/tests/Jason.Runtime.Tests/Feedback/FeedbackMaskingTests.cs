@@ -380,6 +380,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("a company of one hyphenated word beside its legal form is that word, in any case", "the coca-cola order, COCA-COLA too", "the Company-1 order, Company-1 too")]
     [InlineData("a company of one word with an apostrophe beside its legal form is that word, any apostrophe and case", "o'neil said, O’NEIL too", "Company-1 said, Company-1 too")]
     [InlineData("a company of one word with a dot beside its legal form is that word, in any case", "brightpath.io and BRIGHTPATH.IO", "Company-1 and Company-1")]
+    [InlineData("a company of a word that says what kind it is and its legal form is found only whole", "the group said; Group Inc replied", "the group said; Company-1 replied")]
     public void A_company_is_found_whole_in_any_case_and_a_word_of_it_alone_only_as_spelled_and_capitalised(string row, string text, string masked)
     {
         var masking = Masking(
@@ -394,7 +395,8 @@ public sealed class FeedbackMaskingTests
             Person("Cleo", "Marsh", "O'Reilly Media"),
             Person("Pia", "Holm", "Coca-Cola Ltd"),
             Person("Rafe", "Dunn", "O'Neil LLC"),
-            Person("Sol", "Arden", "Brightpath.io Inc"));
+            Person("Sol", "Arden", "Brightpath.io Inc"),
+            Person("Vik", "Sorel", "Group Inc"));
 
         var written = MaskedAndClean(masking, text);
         Assert.True(written == masked, $"{row}: '{text}' is masked as '{written}', not '{masked}'.");
