@@ -579,6 +579,18 @@ test('a stamped sentence is sent bare; the box is accounted for as it was read, 
   expect(stampWindowMs).toBe(60_000)
 })
 
+test('a press one read found, gone from the box and then back with no event, is seen: never sent', () => {
+  // Found once, then the box is read back at the text last accounted for (the press deleted or cut while it waited).
+  const found = read(fresh(), T0 + 300, P)
+  expect(found.bridge.fresh).toBe(stampAt())
+  const gone = read(found.bridge, T0 + 600, '')
+  expect(gone.bridge.fresh).toBeNull()
+  expect(gone.bridge.pending).toBeNull()
+  // The same press back, by an undo, a paste or a draft the host puts back: its stamp was seen.
+  expect(read(gone.bridge, T0 + 900, P)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
+  expect(twice(gone.bridge, T0 + 900, P).act).toBe('none')
+})
+
 test('a bare sentence is never sent, however it came to the box: it is noted, and left for the person\'s Enter', () => {
   for (const box of [TODAY, MORE, GO]) {
     const first = read(fresh(), T0 + 300, box)

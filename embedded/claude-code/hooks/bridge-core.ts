@@ -356,7 +356,9 @@ export function tickAt(
   idle: boolean = true,
 ): Tick {
   if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
-  if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null } }
+  // A box back at the text last accounted for no longer holds what a read found: nothing found is kept, the fresh stamp
+  // included, so the same press put back later (an undo, a paste, a draft the host restores) is a stamp seen before.
+  if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null, fresh: null } }
   const whisper = whispering ? whisperIn(box, last) : null
   if (whisper !== null) {
     // A whisper that landed over a sentence, one waiting for the session to be idle say: the sentence is put back as it
