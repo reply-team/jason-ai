@@ -1532,3 +1532,22 @@ test('an emptying fill no app answered, with a press in the person\'s draft: the
   expect(fills).toEqual(['', `half a thought${TODAY}`])
   expect(box.text).toBe(`half a thought${TODAY}`)
 })
+
+whispering('a whisper put inside the person\'s draft is taken out, the draft put back as it was, and its view told next', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${LIST}see below`
+  await clock.advance(pollMs)
+  expect(fills).toEqual(['Dear team, see below'])
+  expect(box.text).toBe('Dear team, see below')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: took a whisper out from inside a draft and put the draft back (inserted).',
+  ])
+  await sent($, 'and now?')
+  expect(submitted).toEqual([{ text: 'and now?', asUser: false, context: [TOLD_LIST] }])
+})

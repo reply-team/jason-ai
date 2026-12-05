@@ -392,7 +392,7 @@ test('a whisper that replaced a draft last read puts that draft back', () => {
   })
 })
 
-test('a whisper with words after it, inside a draft, or not after the draft last read, is left alone', () => {
+test('a whisper with words after it, or with any text around it but the draft last read, is left alone', () => {
   for (const [box, last] of [
     [`${LIST} and more`, ''],
     [`before ${LIST} after`, 'before'],
@@ -463,10 +463,11 @@ test('a fresh Agents card or Agent report forgets the view: show_agent and show_
 })
 
 test('what the bridge logs of a whisper is a fixed line per case, no text of the box in it', () => {
-  expect(Object.keys(WHISPER_LINES).sort()).toEqual(['alone', 'appended', 'refused', 'replaced'])
+  expect(Object.keys(WHISPER_LINES).sort()).toEqual(['alone', 'appended', 'inserted', 'refused', 'replaced'])
   expect(WHISPER_LINES).toEqual({
     alone: 'jason bridge: took a whisper out of the box (alone).',
     appended: 'jason bridge: took a whisper off the end of a draft and put the draft back (appended).',
+    inserted: 'jason bridge: took a whisper out from inside a draft and put the draft back (inserted).',
     replaced: 'jason bridge: took out a whisper that replaced a draft and put the draft back (replaced).',
     refused: 'jason bridge: the box kept a whisper it was asked to give up (refused).',
   })
@@ -1011,4 +1012,51 @@ test('the draft a press was put into, put back after the send, is logged in a li
   expect(logLine.draft('back', false)).toBe(logLine.draft('back'))
   expect(logLine.givenBack(TODAY, true)).toBe('jason bridge: put refresh-today back into the empty box, in the draft it was put into.')
   expect(logLine.givenBack(TODAY, false)).toBe(logLine.givenBack(TODAY))
+})
+
+// A whisper with a draft in the box: put into the draft at the caret as a press is, it is taken out and the draft put back.
+
+test('a whisper put inside the draft last read, the draft around it exactly as it stood, puts the draft back: never sent', () => {
+  for (const [whisper, view] of [[REPORT, { kind: 'agent', id: CMP }], [LIST, { kind: 'list' }]] as const)
+    for (let at = 0; at < 'my draft'.length; at++) {
+      const box = putInto('my draft', whisper, at)
+      const tick = tickAt(fresh(), T0 + 300, box, 0, 'my draft', true)
+      expect(tick, box).toEqual({ act: 'whisper', how: 'inserted', restore: 'my draft', view, bridge: { ...fresh(), seen: box } })
+    }
+  // Inside a draft nothing may stand between the whisper and the draft, and the draft around it must be the draft exactly.
+  for (const box of [
+    putInto('my draft', ` ${LIST}`, 2), putInto('my draft', `${LIST} `, 3), putInto('my drafts', LIST, 3), putInto('My draft', LIST, 3),
+    putInto(putInto('my draft', LIST, 3), REPORT, 2), putInto('my draft', `${LIST}${LIST}`, 3), putInto('my draft', `${LIST} more`, 3),
+  ]) {
+    const tick = tickAt(fresh(), T0 + 300, box, 0, 'my draft', true)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+  }
+  // With the whisper switched off, a whisper inside a draft is the person's text like any other.
+  expect(tickAt(fresh(), T0 + 300, putInto('my draft', LIST, 3), 0, 'my draft', false).act).toBe('none')
+})
+
+test('a whisper put inside a draft that holds its words is taken out: the draft put back is the draft exactly', () => {
+  const draft = `a ${LIST} b`
+  for (let at = 0; at < draft.length; at++) {
+    const box = putInto(draft, LIST, at)
+    expect(tickAt(fresh(), T0 + 300, box, 0, draft, true), box).toMatchObject({ act: 'whisper', restore: draft, view: { kind: 'list' } })
+  }
+})
+
+test('a whisper put inside a draft that holds a waiting press puts both back: the press is the person\'s, its stamp spent', () => {
+  const box = putInto(DRAFT, P)
+  const waiting = whileBusy(whileBusy(withDraft(), T0 + 300, box).bridge, T0 + 600, box).bridge
+  expect(waiting.pending).toMatchObject({ text: box, waiting: true })
+  const whispered = putInto(box, LIST, 4)
+  const tick = tickAt(waiting, T0 + 900, whispered, waiting.changes, box, true, false)
+  expect(tick).toMatchObject({
+    act: 'whisper', how: 'inserted', restore: box, view: { kind: 'list' }, note: { kind: 'whispered', sentence: TODAY },
+  })
+  expect(tick.bridge.stamps).toEqual([stampAt()])
+  expect(tick.bridge.fresh).toBeNull()
+  expect(tick.bridge.pending).toBeNull()
+  // Filled back, the press is never sent from there.
+  const back = { ...tick.bridge, seen: box }
+  expect(twice(back, T0 + 1_200, box).act).toBe('none')
 })

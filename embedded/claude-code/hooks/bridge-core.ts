@@ -250,10 +250,10 @@ export const spliced = (edit: { readonly text: string; readonly start: number; r
   edit.text.slice(0, edit.start) + edit.inputText + edit.text.slice(edit.end)
 
 /**
- * How a whisper stood in the box: alone in it; appended to the draft the bridge last read; or alone where the bridge
- * last read a draft, which the page's fill replaced.
+ * How a whisper stood in the box: alone in it; appended to the draft the bridge last read; alone where the bridge last
+ * read a draft, which the page's fill replaced; or put inside that draft, the draft around it exactly as it stood.
  */
-export type WhisperHow = 'alone' | 'appended' | 'replaced'
+export type WhisperHow = 'alone' | 'appended' | 'replaced' | 'inserted'
 
 /**
  * Why a fresh text the bridge found was not sent, where the log is told: a sentence appended to a text it may not be put
@@ -323,14 +323,31 @@ export type Tick =
     readonly note?: Note
   }
 
-/** A whisper in `box`, and what the box held before it, given the text the bridge last read; null where there is none. */
+/**
+ * A whisper in `box`, and what the box held before it, given the text the bridge last read; null where there is none.
+ * What goes back is always that text exactly, never the box with something cut out of it.
+ */
 function whisperIn(box: string, last: string | null): { view: View; restore: string; how: WhisperHow } | null {
   const draft = last ?? ''
   const alone = whisperView(box)
   if (alone !== null) return draft === '' ? { view: alone, restore: '', how: 'alone' } : { view: alone, restore: draft, how: 'replaced' }
-  if (draft === '' || !box.startsWith(draft)) return null
-  const appended = whisperView(box.slice(draft.length).trimStart())
-  return appended === null ? null : { view: appended, restore: draft, how: 'appended' }
+  if (draft === '') return null
+  const appended = box.startsWith(draft) ? whisperView(box.slice(draft.length).trimStart()) : null
+  if (appended !== null) return { view: appended, restore: draft, how: 'appended' }
+  const inside = whisperInside(box, draft)
+  return inside === null ? null : { view: inside, restore: draft, how: 'inserted' }
+}
+
+/**
+ * The view of the whisper put inside `draft`, where `box` is the draft with one whisper put into it and the draft around
+ * it exactly as it stood, nothing between them; where the draft holds the whisper's words the box may read so at more
+ * than one place, and every place must read the same whisper. Null for anything else.
+ */
+function whisperInside(box: string, draft: string): View | null {
+  const size = box.length - draft.length
+  const read = new Set(placesInside(box, draft).map(at => box.slice(at, at + size)).filter(text => whisperView(text) !== null))
+  const [only] = read
+  return read.size === 1 && only !== undefined ? whisperView(only) : null
 }
 
 /** Whether the bridge may send `text`: one of the cards' sentences, and where it is a Go, the one a Start card allowed. */
@@ -742,5 +759,6 @@ export const WHISPER_LINES: Readonly<Record<WhisperHow | 'refused', string>> = {
   alone: `${LOG_PREFIX} took a whisper out of the box (alone).`,
   appended: `${LOG_PREFIX} took a whisper off the end of a draft and put the draft back (appended).`,
   replaced: `${LOG_PREFIX} took out a whisper that replaced a draft and put the draft back (replaced).`,
+  inserted: `${LOG_PREFIX} took a whisper out from inside a draft and put the draft back (inserted).`,
   refused: `${LOG_PREFIX} the box kept a whisper it was asked to give up (refused).`,
 }
