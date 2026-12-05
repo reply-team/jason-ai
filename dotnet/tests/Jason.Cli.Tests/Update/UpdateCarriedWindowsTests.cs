@@ -1114,11 +1114,55 @@ public sealed class UpdateCarriedWindowsTests
     }
 
     /// <summary>
+    /// The verb passes over only what the installer ends, told apart by one test, the installer's: the pattern of
+    /// <c>JASON_CARDS_MODE</c> in <c>desktop/installer/uninstall.nsh</c> is <see cref="CardsServerProcess.CommandLinePattern"/>,
+    /// matched by PowerShell's <c>-cmatch</c> against the command line Windows hands over, case kept, as
+    /// <see cref="CardsServerProcess.CommandLineOptions"/> matches it; the file's half, <c>JASON_CARRIED</c>, is the exact
+    /// path, case aside; the servers the installer ends (<c>JASON_OWN_CARDS</c>) and the processes it asks about
+    /// (<c>JASON_OWN_OTHER</c>) are both told apart by that test; and the check the installer and the uninstaller make
+    /// before a file is replaced (<c>customCheckAppRunning</c>) still ends the servers (<c>JASON_CARDS_END</c>). Were the
+    /// installer to tell a server apart in other words, or to stop ending one, the verb would pass over a process the
+    /// installer stops on.
+    /// </summary>
+    [Fact]
+    public void The_verb_passes_over_only_what_the_installer_ends_by_the_installers_own_test()
+    {
+        var script = File.ReadAllText(Path.Combine(RepositoryRoot(), "desktop", "installer", "uninstall.nsh"));
+
+        // NSIS writes PowerShell's $ as $$, and PowerShell writes a quote inside a quoted string as two.
+        var mode = System.Text.RegularExpressions.Regex.Match(
+            InstallerDefine(script, "JASON_CARDS_MODE").Replace("$$", "$", StringComparison.Ordinal),
+            @"^\$_\.CommandLine -cmatch '((?:[^']|'')*)'$");
+        Assert.True(mode.Success, "JASON_CARDS_MODE is no longer the command line matched by -cmatch, case kept, against one quoted pattern.");
+        Assert.Equal(CardsServerProcess.CommandLinePattern, mode.Groups[1].Value.Replace("''", "'", StringComparison.Ordinal));
+        Assert.Equal(System.Text.RegularExpressions.RegexOptions.CultureInvariant, CardsServerProcess.CommandLineOptions);
+
+        Assert.Contains("[string]::Equals($$_.ExecutablePath, $$env:JASON_DESKTOP_RUNTIME, [StringComparison]::OrdinalIgnoreCase)", InstallerDefine(script, "JASON_CARRIED"), StringComparison.Ordinal);
+        Assert.Equal("Get-CimInstance -ClassName Win32_Process | Where-Object { ${JASON_CARRIED} -and ${JASON_CARDS_MODE} }", InstallerDefine(script, "JASON_OWN_CARDS"));
+        Assert.Equal("Get-CimInstance -ClassName Win32_Process | Where-Object { ${JASON_CARRIED} -and -not (${JASON_CARDS_MODE}) }", InstallerDefine(script, "JASON_OWN_OTHER"));
+
+        var end = InstallerDefine(script, "JASON_CARDS_END");
+        Assert.Contains("${JASON_OWN_CARDS} | ForEach-Object {", end, StringComparison.Ordinal);
+        Assert.Contains("$$p.Kill()", end, StringComparison.Ordinal);
+        var check = System.Text.RegularExpressions.Regex.Match(
+            script,
+            @"^!macro customCheckAppRunning\r?$(.*?)^!macroend",
+            System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.True(check.Success, "desktop/installer/uninstall.nsh has no customCheckAppRunning.");
+        Assert.Contains(
+            "nsExec::Exec `\"$PowerShellPath\" -NoProfile -NonInteractive -Command \"${JASON_CARDS_END}\"`",
+            check.Groups[1].Value.Split('\n').Select(line => line.Trim()));
+    }
+
+    /// <summary>
     /// The look on this machine, against children of the test's own: one file started three ways - as a server of the cards,
     /// <c>mcp-server</c> first after the executable; as a runtime; and with the word in capitals. Windows hands over each
     /// command line as it was started, read through the process's own handle only where it runs that file, so the server is
     /// passed over and the other two are named, in order; the same process asked about another file is read as nothing, and
-    /// so is one that has ended.
+    /// so are the system's own processes, which this one may not open or read, and one that has ended. The installer's own
+    /// looks, run by PowerShell as it runs them, read the same children's command lines through WMI and split them the same
+    /// way: the servers it ends are the ones the verb passes over, and the processes it asks about and stops on are the ones
+    /// the verb names.
     /// </summary>
     /// <remarks>
     /// The file is a copy of the system's command interpreter under a name of the test's own, so no other process on the
@@ -1133,6 +1177,17 @@ public sealed class UpdateCarriedWindowsTests
         var image = Path.Combine(dir.Paths.Root, $"jason-cards-{Guid.NewGuid():N}.exe");
         File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), image);
         var elsewhere = Path.Combine(dir.Paths.Root, "elsewhere", Path.GetFileName(image));
+
+        // The installer's two looks as it ships them, each filter in place of its name: the servers it ends, and the
+        // processes it asks about and stops on.
+        var script = File.ReadAllText(Path.Combine(RepositoryRoot(), "desktop", "installer", "uninstall.nsh"));
+        string Filter(string name) => InstallerDefine(script, name)
+            .Replace("${JASON_CARRIED}", InstallerDefine(script, "JASON_CARRIED"), StringComparison.Ordinal)
+            .Replace("${JASON_CARDS_MODE}", InstallerDefine(script, "JASON_CARDS_MODE"), StringComparison.Ordinal)
+            .Replace("$$", "$", StringComparison.Ordinal);
+        var looks = $"$ErrorActionPreference = 'Stop'; @({Filter("JASON_OWN_CARDS")}) | ForEach-Object {{ 'ends ' + $_.ProcessId }}; "
+            + $"@({Filter("JASON_OWN_OTHER")}) | ForEach-Object {{ 'waits ' + $_.ProcessId }}";
+
         var started = new List<System.Diagnostics.Process>();
         try
         {
@@ -1141,14 +1196,23 @@ public sealed class UpdateCarriedWindowsTests
             var capitals = Start("MCP-SERVER");
             var remover = Jason.Cli.Uninstall.InstallationRemovers.ForThisMachine();
 
+            // Each child waits on its input until it is ended, so every read below is of a process that runs.
+            started.ForEach(Running);
             Assert.Equal($"\"{image}\" mcp-server --data-dir C:\\data", remover.CommandLineOf(cards.Id, image));
             Assert.Equal($"\"{image}\" runtime run --detached", remover.CommandLineOf(runtime.Id, image));
             Assert.Equal($"\"{image}\" MCP-SERVER", remover.CommandLineOf(capitals.Id, image));
             Assert.Null(remover.CommandLineOf(cards.Id, elsewhere));
+            Assert.Null(remover.CommandLineOf(0, image));
+            Assert.Null(remover.CommandLineOf(4, image));
             Assert.Equal(new[] { cards.Id, runtime.Id, capitals.Id }.Order(), remover.RunningFrom(image).Order());
 
             Assert.Equal(new[] { runtime.Id, capitals.Id }.Order(), CarriedUpdate.OthersAt(remover, image, Environment.ProcessId));
             Assert.Equal([capitals.Id], CarriedUpdate.OthersAt(remover, image, runtime.Id));
+
+            var (ends, waits) = InstallersLooks();
+            Assert.Equal([cards.Id], ends);
+            Assert.Equal(CarriedUpdate.OthersAt(remover, image, Environment.ProcessId), waits);
+            started.ForEach(Running);
 
             var ended = cards.Id;
             cards.Kill();
@@ -1186,6 +1250,45 @@ public sealed class UpdateCarriedWindowsTests
             var process = System.Diagnostics.Process.Start(start)!;
             started.Add(process);
             return process;
+        }
+
+        static void Running(System.Diagnostics.Process child) =>
+            Assert.False(child.HasExited, child.HasExited ? $"a child the reads are of ended with {child.ExitCode}: {child.StandardError.ReadToEnd()}" : string.Empty);
+
+        // WMI's list of processes can lag behind a start on a machine under load, and a query it failed to answer fails the
+        // look, so the looks are run again until they find every child, for thirty seconds at most.
+        (List<int> Ends, List<int> Waits) InstallersLooks()
+        {
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (true)
+            {
+                var look = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+                {
+                    ArgumentList = { "-NoProfile", "-NonInteractive", "-Command", looks },
+                    WorkingDirectory = dir.Paths.Root,
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                look.Environment["JASON_DESKTOP_RUNTIME"] = image;
+
+                // As the installer runs it: with a module path Windows PowerShell builds for itself.
+                look.Environment.Remove("PSModulePath");
+                using var run = System.Diagnostics.Process.Start(look)!;
+                var said = run.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var error = run.StandardError.ReadToEnd();
+                run.WaitForExit();
+                List<int> Of(string kind) => [.. said.Where(line => line.StartsWith(kind + " ", StringComparison.Ordinal)).Select(line => int.Parse(line[(kind.Length + 1)..], CultureInfo.InvariantCulture)).Order()];
+                var (ends, waits) = (Of("ends"), Of("waits"));
+                if (run.ExitCode == 0 && ends.Count + waits.Count == started.Count)
+                {
+                    return (ends, waits);
+                }
+
+                Assert.True(DateTime.UtcNow < deadline, $"the installer's looks ended with {run.ExitCode} and found {ends.Count + waits.Count} of {started.Count} children: {error}");
+                Thread.Sleep(250);
+            }
         }
     }
 
@@ -1248,6 +1351,14 @@ public sealed class UpdateCarriedWindowsTests
         }
 
         return folder?.FullName ?? throw new InvalidOperationException("The repository's root was not found above the test's own folder.");
+    }
+
+    /// <summary>A define of the installer's include as it is written there, where NSIS's <c>$$</c> is PowerShell's <c>$</c>.</summary>
+    private static string InstallerDefine(string script, string name)
+    {
+        var define = System.Text.RegularExpressions.Regex.Match(script, $"^!define {name} `([^`]+)`\\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
+        Assert.True(define.Success, $"desktop/installer/uninstall.nsh defines no {name}.");
+        return define.Groups[1].Value;
     }
 
     private static void AssertPutBack(FakeInstallation installation, CarriedUpdate carried, string original)

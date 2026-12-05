@@ -22,11 +22,18 @@ public static partial class CardsServerProcess
     public const string CommandLinePattern = @"^(?:\x22[^\x22]*\x22|[^\x22 \t]+)[ \t]+mcp-server(?:[ \t]|\z)";
 
     /// <summary>
+    /// What <see cref="CommandLinePattern"/> is matched with: nothing that changes a match, as the installer's
+    /// <c>-cmatch</c> matches it, case kept. Culture is named only so that no culture is read; with case kept it changes
+    /// nothing.
+    /// </summary>
+    public const RegexOptions CommandLineOptions = RegexOptions.CultureInvariant;
+
+    /// <summary>
     /// Whether <paramref name="commandLine"/> is a server of the cards' command line; null, a command line that could not
     /// be read, is not.
     /// </summary>
     public static bool IsCommandLine(string? commandLine) => commandLine is not null && CommandLine().IsMatch(commandLine);
 
-    [GeneratedRegex(CommandLinePattern, RegexOptions.CultureInvariant)]
+    [GeneratedRegex(CommandLinePattern, CommandLineOptions)]
     private static partial Regex CommandLine();
 }
