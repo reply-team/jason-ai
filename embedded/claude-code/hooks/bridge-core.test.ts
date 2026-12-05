@@ -987,6 +987,22 @@ test('wherever a press lands in a draft that holds its words, the draft put back
       expect(twice(withDraft(draft), T0 + 300, putInto(draft, P, at)), `${draft} @${at}`).toMatchObject({ act: 'send', sentence: TODAY, restore: draft })
 })
 
+test('every line of the sentence table begins with a capital and holds no tilde, which one reading of a press in a draft rests on', () => {
+  // Two readings of a box as the draft with one press put into it would need a press read from the middle of another, or
+  // a sentence that runs on into a stamp: neither can be while every line begins with a capital and can hold no tilde.
+  for (const { name, pattern } of sentenceTable) {
+    const source = pattern.source
+    expect(pattern.flags, name).toBe('')
+    expect(source, name).toMatch(/^\^[A-Z]/)
+    // No tilde is written, nothing could stand for one (a wildcard, a negated class, an escape of a class or a code), and
+    // no range of a class reaches it.
+    expect(source, name).not.toMatch(/~|\[\^/)
+    expect(source.replace(/\\[.*+?^${}()|[\]\\/-]/g, ''), name).not.toMatch(/\\|\./)
+    for (const [, body] of source.matchAll(/\[([^\]]*)\]/g))
+      for (const [, from, to] of (body ?? '').matchAll(/(.)-(.)/gu)) expect(from !== undefined && to !== undefined && from <= '~' && '~' <= to, `${name} [${body}]`).toBe(false)
+  }
+})
+
 test('a press one read found, in a box changed around it since with no event, is the person\'s: never sent, the log told', () => {
   const box = putInto(DRAFT, P)
   const found = read(withDraft(), T0 + 300, box)
