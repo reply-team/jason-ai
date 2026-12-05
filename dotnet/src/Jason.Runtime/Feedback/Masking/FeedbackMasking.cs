@@ -65,8 +65,9 @@ public enum MaskKind
 /// beside a contact at Campaign Monitor. A name of several words is found in any case, a company's whole name among them;
 /// a company of one word is a name alone, and so is a company's one part beside parts that give only its legal form —
 /// Google of Google LLC, Stripe of Stripe, Inc., Coca-Cola of Coca-Cola Ltd, a part being what stands between spaces and
-/// commas — while a word that says what kind of company it is still counts, so <c>acme</c> stays beside a contact at
-/// Acme Labs, and is no such part, so <c>the group said</c> stays beside a contact at Group Inc. The words Jason, Claude and Reply, however capitalised, are never found alone,
+/// commas. A word that says what kind of company it is still counts as a part of the name, so <c>acme</c> stays beside a
+/// contact at Acme Labs, and is never that one part, so <c>the group said</c> stays beside a contact at Group Inc. The
+/// words Jason, Claude and Reply, however capitalised, are never found alone,
 /// since an item is about them: a contact Jason Pike is found as Jason Pike or Pike, and a company called Reply not at all.
 /// A name, a company's whole name among them, is also found, in the cases it is found in, as JSON writes it,
 /// <c>Inés</c> for Inés; without its accents where any of its words has three letters or more, <c>Jose Garcia</c> for
