@@ -92,6 +92,10 @@ before 0.52.2.
 - **Updating from 0.52.1.** On macOS and Windows, Jason Desktop's update item takes this version, and so does
   `jason update apply` in a terminal. On Linux, a deb takes it with the system's own updates, and an AppImage by its own
   update item or `jason update apply`. The first start of this version then sets Jason up again, as after any update.
+- **An open Claude Code session no longer stops Jason Desktop's installer on Windows.** The installer ends the cards'
+  server of each Claude Code session open with Jason's plugin, once any question it asks you has been answered: the
+  server holds no work, the session goes on, and its next card starts the server again. It ends no other process of the
+  `jason` Jason Desktop carries, and stops a runtime as before.
 - **This version does not migrate the database.**
 
 ## Known issues
@@ -142,3 +146,6 @@ before 0.52.2.
   environment does not mark, is beyond what it can know.
 - An item the Needs you card cannot draw whole, an operation that is not a letter or a format it has no drawing for, is
   shown as what it is and decided in Jason Desktop or in words.
+- On Windows, a card your agent asks for while Jason Desktop's installer runs may not be drawn, or may start the cards'
+  server again from the version being replaced, and then the install may stop: ask for the card again, and run the
+  install again, once the installer has ended.

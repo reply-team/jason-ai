@@ -155,13 +155,17 @@ runtime is its own when `jason runtime status` answers for the instance the run 
 update uninstalled, and so does a run file whose runtime did not answer while the process it names still runs, or names
 none, and a run file that is there and cannot be read; one started from another executable is never stopped. Where
 PowerShell is available, the Windows installer and uninstaller look for any process running from the carried `jason.exe`
-by its exact path, whichever data directory started it, and never close one: they stop it through the application's own
-`--stop-runtime` start, which runs `jason runtime stop` for the data directory the installer's environment names, or the
-default one, and look again. A person running them is asked first; an update and a silent run are not. A process still
-running ends the run before a file is replaced, and a person is told to stop a runtime that did not stop with the
-carried `jason.exe` by its full path, with `JASON_DATA_DIR` set when it was started with another data directory. Where
-PowerShell is not available nothing is looked for: a person is asked to stop the runtime, and an update goes on without
-a look. Once the runtime has stopped and before the update installs, the application as it was is copied under
+by its exact path, whichever data directory started it. A server of Jason's cards, the carried `jason.exe` started in its
+mode `mcp-server`, which Claude Code runs for each session open with Jason's plugin, holds no work: they end it, the
+session goes on, and its next card starts the server again. Any other process of it they never close: they stop it
+through the application's own `--stop-runtime` start, which runs `jason runtime stop` for the data directory the
+installer's environment names, or the default one, and look again. A person running them is asked first, about any
+process but a server of the cards, and nothing is ended or stopped before every question has been answered OK; an
+update and a silent run are not asked. A process still running ends the run before a file is replaced, and a person is
+told to stop a runtime that did not stop with the carried `jason.exe` by its full path, with `JASON_DATA_DIR` set when it
+was started with another data directory, to let a `jason` command end or stop it, and that a server of the cards a card
+started again meanwhile is ended when they run it again. Where PowerShell is not available nothing is looked for: a
+person is asked to stop the runtime, and an update goes on without a look. Once the runtime has stopped and before the update installs, the application as it was is copied under
 `<data>/desktop/rollback/<version>/`, kept until the next update replaces it and named in the Jason menu; nothing puts
 it back by itself, so going back is quitting Jason and putting that folder back in the place of the installed
 application by hand, which leaves the data directory as the newer version left it. On Linux what an AppImage update
@@ -1112,7 +1116,8 @@ the exits. Both halves are described as they behave.
 meets the same Desktop. Nothing goes to it on standard input and nothing comes back on standard output; the request file
 is the answer. The verb starts the application first, before it drains or stops anything, and the application waits,
 once the update is downloaded, for the verb's go: only then is the runtime drained and stopped and, on Windows, the
-carried `jason.exe` moved out of the folder, because the Windows installer refuses while any process runs from it.
+carried `jason.exe` moved out of the folder, because the Windows installer refuses while any process runs from it but
+a server of Jason's cards, which it ends.
 
 **On Linux, an AppImage.** The `jason` a terminal runs there is the copy the application made of what it carries, under
 `<data>/desktop/bundle/<version>/`, and the file started is the AppImage itself: the one each start of the application
@@ -1279,7 +1284,8 @@ macOS the caller waits on the process it started, `jason update apply`, and gets
 | `plugins` to `complete` | the new carried `jason`, as any update's; then the skills this installation recorded redeployed at the new tag, the role skills among them; `jason install`'s machine setup with no `--roles`, under `install:` lines — the terminal command and the harness skills, which never fail the update and end `run: jason install` where they did not get there; the UI; and the application started with `--update-settle`, under a `settle:` line |
 
 **Out of the application's folder.** The Windows installer refuses while a process runs from the carried path — the
-installer's look finds one by that exact path (`desktop/installer/uninstall.nsh`) — or holds a file in the folder, and
+installer's look finds one by that exact path, and ends a server of Jason's cards instead
+(`desktop/installer/uninstall.nsh`) — or holds a file in the folder, and
 on macOS the application is replaced under a running process. So the verb steps out of the folder before the application
 is told to go. On Windows, before the drain, the verb looks for every process that runs from the carried path and
 refuses, naming each by its id, where one is neither this data directory's runtime nor a Demo runtime, both of which it
