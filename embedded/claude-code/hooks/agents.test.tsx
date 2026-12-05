@@ -168,10 +168,11 @@ test('the two sentences are fixed words: no id, no name, nothing the model or th
     expect(sentence).toMatch(/^[A-Za-z ,.:]+$/)
     expect(sentence).not.toMatch(/(cmp|prj|apr|dec|wi)_/)
   }
-  // The words of the press itself, which make the turn it starts the person's, name the button and the card alone.
+  // The words of the press itself, which make the turn it starts the person's, name the button and the strip alone: the
+  // strip knows only that its own button was pressed, never that a card was drawn above it.
   expect(actConsent).toEqual({
-    new: 'The person pressed "New agent" under Jason’s Agents card.',
-    refresh: 'The person pressed "Refresh" under Jason’s Agents card.',
+    new: 'The person pressed the "New agent" button on Jason’s agents strip.',
+    refresh: 'The person pressed the "Refresh" button on Jason’s agents strip.',
   })
 })
 
