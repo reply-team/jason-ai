@@ -254,6 +254,8 @@ export type Note =
   | { readonly kind: 'stopped'; readonly sentence: string }
   /** A sentence left in the box while the session is not idle, once: the first idle read sends it. */
   | { readonly kind: 'waiting'; readonly sentence: string }
+  /** A whisper that landed over a sentence: the sentence is put back as it stood, and never sent. */
+  | { readonly kind: 'whispered'; readonly sentence: string }
 
 /** What one read of the box comes to. */
 export type Tick =
@@ -266,13 +268,17 @@ export type Tick =
    * fill replaced, put back after the send.
    */
   | { readonly act: 'send'; readonly bridge: Bridge; readonly sentence: string; readonly restore?: string }
-  /** A whisper: the box is filled with `restore` (empty, or the draft as it was), nothing is sent, the view is kept. */
+  /**
+   * A whisper: the box is filled with `restore` (empty, or the draft as it was), nothing is sent, the view is kept.
+   * `note`, where there is one, says the draft was a sentence, put back and not sent.
+   */
   | {
     readonly act: 'whisper'
     readonly bridge: Bridge
     readonly view: View
     readonly restore: string
     readonly how: WhisperHow
+    readonly note?: Note
   }
 
 /** A whisper in `box`, and what the box held before it, given the text the bridge last read; null where there is none. */
@@ -352,7 +358,13 @@ export function tickAt(
   if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
   if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null } }
   const whisper = whispering ? whisperIn(box, last) : null
-  if (whisper !== null) return { act: 'whisper', bridge: { ...bridge, seen: box, pending: null }, ...whisper }
+  if (whisper !== null) {
+    // A whisper that landed over a sentence, one waiting for the session to be idle say: the sentence is put back as it
+    // stood, and is the person's to send; its stamp is spent, and the log says so.
+    const waited = pressOf(whisper.restore)?.sentence ?? (isCardSentence(whisper.restore) ? whisper.restore : null)
+    const after: Bridge = { ...spentBy(bridge, whisper.restore), seen: box, pending: null, fresh: null }
+    return { act: 'whisper', bridge: after, ...whisper, ...(waited === null ? {} : { note: { kind: 'whispered', sentence: waited } }) }
+  }
   const press = pressOf(box)
   if (press === null) {
     // No press: left in the box, accounted for. A bare sentence is noted, and so is a sentence appended to a draft.
@@ -518,6 +530,8 @@ export const logLine = {
   stampsUnread: `${LOG_PREFIX} the press stamps kept for later sessions could not be read; nothing is armed.`,
   stampsUnkept: `${LOG_PREFIX} the press stamps seen could not be kept for later sessions.`,
   waiting: (sentence: string): string => `${LOG_PREFIX} left ${named(sentence)} in the box until the session is idle.`,
+  whispered: (sentence: string): string =>
+    `${LOG_PREFIX} a whisper came while ${named(sentence)} waited; it is back in the box, unsent, for the person's Enter.`,
   stopped: `${LOG_PREFIX} sends ended (stop); whispers are still taken out until the ten minutes are over.`,
   disarmed: (why: DisarmedBy): string => `${LOG_PREFIX} disarmed (${why}).`,
 } as const
@@ -533,6 +547,7 @@ export function noteLine(note: Note): string {
     case 'spent': return logLine.spent(note.sentence)
     case 'stopped': return logLine.afterStop(note.sentence)
     case 'waiting': return logLine.waiting(note.sentence)
+    case 'whispered': return logLine.whispered(note.sentence)
   }
 }
 

@@ -193,6 +193,7 @@ async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof ti
   }
   held.memory = readBox(held.memory, filled.text)
   log($, WHISPER_LINES[step.how])
+  if (step.note !== undefined) log($, noteLine(step.note))
 }
 
 /**

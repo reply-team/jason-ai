@@ -1138,3 +1138,24 @@ test('a read that took its moment before a card\'s call armed the bridge, and ca
   await clock.advance(2 * pollMs)
   expect(submitted).toEqual([{ text: TODAY, asUser: true }])
 })
+
+whispering('a whisper that lands while a sentence waits for idle puts the sentence back, unsent, and the log says so', async ($, on) => {
+  const { clock, box, fills, submitted, session, logged, press } = setUp(on, { status: 'busy' })
+  await card($, AGENTS_TOOL)
+  const filled = press(TODAY)
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  box.text = LIST
+  await clock.advance(pollMs)
+  expect(fills).toEqual([filled])
+  expect(box.text).toBe(filled)
+  session.status = 'idle'
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: left refresh-today in the box until the session is idle.',
+    'jason bridge: took out a whisper that replaced a draft and put the draft back (replaced).',
+    'jason bridge: a whisper came while refresh-today waited; it is back in the box, unsent, for the person\'s Enter.',
+  ])
+})

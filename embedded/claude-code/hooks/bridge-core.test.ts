@@ -704,3 +704,23 @@ test('a Start card\'s call accounts the box anew: a Go that waited from before i
   const kept = armed(waiting, T0 + 900, box, 'toolu_2')
   expect(kept.pending).toEqual(waiting.pending)
 })
+
+test('a whisper that lands while a sentence waits puts the sentence back unsent, spends its stamp and says so', () => {
+  const busy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
+  const waiting = busy(busy(fresh(), T0 + 300, P).bridge, T0 + 600, P).bridge
+  expect(waiting.fresh).toBe(stampAt())
+  for (const box of [LIST, `${P}\n${LIST}`]) {
+    const tick = tickAt(waiting, T0 + 900, box, waiting.changes, P, true, false)
+    expect(tick, box).toMatchObject({ act: 'whisper', restore: P, note: { kind: 'whispered', sentence: TODAY } })
+    expect(tick.bridge.fresh).toBeNull()
+    expect(tick.bridge.pending).toBeNull()
+    // Put back, it is accounted for: the first idle read sends nothing.
+    const back = emptied(tick.bridge, { isFilled: true, text: P })
+    expect(twice(back, T0 + 1_200, P).act).toBe('none')
+  }
+  // A whisper over a draft that is no sentence notes nothing.
+  expect('note' in tickAt(fresh(), T0 + 300, LIST, 0, 'half a thought', true)).toBe(false)
+  expect(noteLine({ kind: 'whispered', sentence: TODAY })).toBe(
+    'jason bridge: a whisper came while refresh-today waited; it is back in the box, unsent, for the person\'s Enter.',
+  )
+})
