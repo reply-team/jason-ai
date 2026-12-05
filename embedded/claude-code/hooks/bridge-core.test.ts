@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
-  isArmedAt, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, tickAt, tickLimitMs, told, viewed,
+  isArmedAt, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, tickAt, tickLimitMs, told, viewed,
   wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
@@ -21,6 +21,9 @@ const fresh = (): Bridge => armed(disarmed, T0, '')
 
 /** One read at `now` of `box`, with no event during it. */
 const read = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes)
+
+/** Two reads of `box`, at `now` and one poll later, with no event during or between them. */
+const twice = (bridge: Bridge, now: number, box: string) => read(read(bridge, now, box).bridge, now + pollMs, box)
 
 test('the cards\' tools are the five of the cards\' server, by their full names', () => {
   expect(CARD_TOOLS).toEqual([
@@ -46,8 +49,10 @@ test('the agents strip\'s two sentences are in the table, and nothing with anyth
 })
 
 test('a fill of exactly one sentence, while armed, is sent once: the box is accounted for and the bridge armed anew', () => {
-  const tick = read(fresh(), T0 + 300, TODAY)
-  expect(tick).toEqual({ act: 'send', sentence: TODAY, bridge: { armedAt: T0 + 300, seen: TODAY, sentAt: T0 + 300, changes: 0 } })
+  const tick = twice(fresh(), T0 + 300, TODAY)
+  expect(tick).toEqual({
+    act: 'send', sentence: TODAY, bridge: { armedAt: T0 + 600, seen: TODAY, sentAt: T0 + 600, changes: 0, pending: null },
+  })
   // The same text read again, the fill not taken back yet, sends nothing.
   expect(read(tick.bridge, T0 + 2_000, TODAY).act).toBe('none')
 })
@@ -63,7 +68,7 @@ test('anything else in the box is left alone: a draft, a sentence inside a draft
 test('a sentence standing in the box when the bridge was armed is never sent; one filled after it is', () => {
   const bridge = armed(disarmed, T0, TODAY)
   expect(read(bridge, T0 + 300, TODAY).act).toBe('none')
-  expect(read(bridge, T0 + 300, GO)).toMatchObject({ act: 'send', sentence: GO })
+  expect(twice(bridge, T0 + 300, GO)).toMatchObject({ act: 'send', sentence: GO })
 })
 
 test('armed again while armed, the box is not read anew, and the ten minutes run from the last call', () => {
@@ -76,29 +81,29 @@ test('armed again while armed, the box is not read anew, and the ten minutes run
 })
 
 test('ten minutes after the last call, or the last bridged send, a read disarms and sends nothing', () => {
-  expect(read(fresh(), T0 + armedForMs - 1, TODAY).act).toBe('send')
+  expect(twice(fresh(), T0 + armedForMs - 1 - pollMs, TODAY).act).toBe('send')
   expect(read(fresh(), T0 + armedForMs, TODAY)).toEqual({ act: 'disarm', bridge: { ...fresh(), armedAt: null } })
-  const sent = read(fresh(), T0 + 300_000, TODAY).bridge
-  expect(read(sent, T0 + 300_000 + armedForMs - 1, GO).act).toBe('send')
-  expect(read(sent, T0 + 300_000 + armedForMs, GO).act).toBe('disarm')
+  const sent = twice(fresh(), T0 + 300_000, TODAY).bridge
+  expect(twice(sent, T0 + 300_000 + armedForMs - 1, GO).act).toBe('send')
+  expect(read(sent, T0 + 300_000 + pollMs + armedForMs, GO).act).toBe('disarm')
   // A clock read as earlier than the arming disarms too.
   expect(read(fresh(), T0 - 1, TODAY).act).toBe('disarm')
   expect(read(disarmed, T0, TODAY).act).toBe('disarm')
 })
 
 test('at most one bridged send a second: a fill inside it waits, unaccounted, and is sent by a later read', () => {
-  const sent = emptied(read(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
-  const early = read(sent, T0 + 300 + sendGapMs - 1, GO)
+  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  const early = read(sent, T0 + 600 + sendGapMs - 1, GO)
   expect(early.act).toBe('none')
   expect(early.bridge.seen).toBe('')
-  expect(read(early.bridge, T0 + 300 + sendGapMs, GO)).toMatchObject({ act: 'send', sentence: GO })
+  expect(twice(early.bridge, T0 + 600 + sendGapMs, GO)).toMatchObject({ act: 'send', sentence: GO })
   // By a clock read as earlier than the last send, nothing is sent.
   expect(read(sent, T0 + 299, GO).act).not.toBe('send')
   expect(read({ ...sent, armedAt: T0 }, T0 + 299, GO).act).toBe('none')
 })
 
 test('a fill the box refused keeps the sentence accounted for: it is not sent from there', () => {
-  const tick = read(fresh(), T0 + 300, TODAY)
+  const tick = twice(fresh(), T0 + 300, TODAY)
   for (const refused of [{ isFilled: false, text: TODAY }, null]) {
     const after = emptied(tick.bridge, refused)
     expect(after.seen).toBe(TODAY)
@@ -108,13 +113,13 @@ test('a fill the box refused keeps the sentence accounted for: it is not sent fr
 })
 
 test('a send that failed, filled back, is not sent again from there; a fresh fill after it is', () => {
-  const tick = read(fresh(), T0 + 300, TODAY)
+  const tick = twice(fresh(), T0 + 300, TODAY)
   const back = putBack(emptied(tick.bridge, { isFilled: true, text: '' }), TODAY)
   expect(read(back, T0 + 5_000, TODAY).act).toBe('none')
   expect(wasSent(null)).toBe(false)
   expect(wasSent({ drop: 'a Stop stands' })).toBe(false)
   expect(wasSent({})).toBe(true)
-  expect(read(back, T0 + 5_000, GO).act).toBe('send')
+  expect(twice(back, T0 + 5_000, GO).act).toBe('send')
 })
 
 test('a sentence recalled from history is not sent, nor after it is stepped through again', () => {
@@ -148,15 +153,38 @@ test('a read during which an event came acts on nothing; the next read decides',
   const bridge = fresh()
   const during = changedBy(bridge, 'clear', '')
   expect(tickAt(during, T0 + 300, TODAY, bridge.changes).act).toBe('none')
-  expect(tickAt(during, T0 + 600, TODAY, during.changes).act).toBe('send')
+  const first = tickAt(during, T0 + 600, TODAY, during.changes)
+  expect(first.act).toBe('none')
+  expect(tickAt(first.bridge, T0 + 900, TODAY, during.changes).act).toBe('send')
+})
+
+test('a fresh sentence is sent only by the second of two reads that find it, with no event between them', () => {
+  const first = read(fresh(), T0 + 300, TODAY)
+  expect(first).toEqual({ act: 'none', bridge: { ...fresh(), pending: { text: TODAY, changes: 0 } } })
+  expect(read(first.bridge, T0 + 600, TODAY)).toMatchObject({ act: 'send', sentence: TODAY })
+  // An event between the two reads, even one that left the box as it was found, starts over.
+  const between = { ...first.bridge, changes: 1 }
+  const again = tickAt(between, T0 + 600, TODAY, 1)
+  expect(again.act).toBe('none')
+  expect(tickAt(again.bridge, T0 + 900, TODAY, 1).act).toBe('send')
+  // Another text at the second read starts over with that text.
+  const other = read(first.bridge, T0 + 600, GO)
+  expect(other).toEqual({ act: 'none', bridge: { ...fresh(), pending: { text: GO, changes: 0 } } })
+  // An event the engine reports clears what one read found.
+  expect(changedBy(first.bridge, 'history', TODAY).pending).toBeNull()
+})
+
+test('a key or a paste is known before the edit settles: the text the engine splices', () => {
+  expect(spliced({ text: 'Show the Today card again', start: 25, end: 25, inputText: '.' })).toBe(TODAY)
+  expect(spliced({ text: 'abcd', start: 1, end: 3, inputText: 'XY' })).toBe('aXYd')
 })
 
 test('nothing is sent twice for one fill: once sent, the same text needs a fill the bridge can see', () => {
-  const sent = emptied(read(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
   // The page fills the same sentence again: the box changed from empty, so it is a fresh fill, and sent.
-  expect(read(sent, T0 + 5_000, TODAY).act).toBe('send')
+  expect(twice(sent, T0 + 5_000, TODAY).act).toBe('send')
   // A send whose emptying the bridge never saw: the box still reads the sentence, which is not sent again.
-  expect(read(read(fresh(), T0 + 300, TODAY).bridge, T0 + 5_000, TODAY).act).toBe('none')
+  expect(read(twice(fresh(), T0 + 300, TODAY).bridge, T0 + 5_000, TODAY).act).toBe('none')
 })
 
 test('a read under way holds the next one, for a minute at most', () => {
@@ -219,8 +247,8 @@ test('while disarmed a whisper is nothing: the read disarms; one already account
   const during = changedBy(fresh(), 'clear', '')
   expect(tickAt(during, T0 + 300, LIST, 0, '').act).toBe('none')
   // The rate of sends holds no whisper back.
-  const sent = emptied(read(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
-  expect(tickAt(sent, T0 + 400, LIST, 0, '').act).toBe('whisper')
+  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  expect(tickAt(sent, T0 + 700, LIST, 0, '').act).toBe('whisper')
 })
 
 test('the view is kept until it changes: a new view is untold, the same one keeps whether it was told', () => {

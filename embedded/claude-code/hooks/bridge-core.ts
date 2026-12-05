@@ -44,9 +44,14 @@ export type Bridge = {
   readonly sentAt: number
   /** How many changes to the box an event reported: a read during which one came acts on nothing. */
   readonly changes: number
+  /**
+   * A fresh sentence one read found, and the count of events when that read began: the next read sends it only where it
+   * reads the same text and no event came between the two. Null where the last read found none.
+   */
+  readonly pending: { readonly text: string; readonly changes: number } | null
 }
 
-export const disarmed: Bridge = { armedAt: null, seen: null, sentAt: 0, changes: 0 }
+export const disarmed: Bridge = { armedAt: null, seen: null, sentAt: 0, changes: 0, pending: null }
 
 /** Whether the bridge is armed at `now`: armed, not ten minutes ago or longer, and not by a later clock. */
 export const isArmedAt = (bridge: Bridge, now: number): boolean =>
@@ -73,7 +78,11 @@ export type ChangeKind = 'edit' | 'history' | 'clear' | 'undo' | 'plugin' | 'app
  * surface's composer changed by the app's hand, which is where a card's fill would be reported should it ever be.
  */
 export const changedBy = (bridge: Bridge, kind: ChangeKind, text: string): Bridge =>
-  kind === 'app' ? bridge : { ...bridge, seen: text, changes: bridge.changes + 1 }
+  kind === 'app' ? bridge : { ...bridge, seen: text, changes: bridge.changes + 1, pending: null }
+
+/** The text a key or a paste leaves in the box, as the engine splices it: known before the edit settles. */
+export const spliced = (edit: { readonly text: string; readonly start: number; readonly end: number; readonly inputText: string }): string =>
+  edit.text.slice(0, edit.start) + edit.inputText + edit.text.slice(edit.end)
 
 /**
  * How a whisper stood in the box: alone in it; appended to the draft the bridge last read; or alone where the bridge
@@ -112,18 +121,21 @@ function whisperIn(box: string, last: string | null): { view: View; restore: str
  * One read of the box at `now`: it read `box`, and `changes` events had been counted when the read began; `last` is the
  * box's text as the bridge read it before. A sentence is sent only where all of these hold: the bridge is armed; no
  * event came during the read; the box differs from the text last accounted for, so it is a fill nothing explained; it
- * reads exactly one closed sentence, nothing before or after it; and no bridged send was made in the last second
- * (inside it the fill waits for a later read, unaccounted). Under the same first three, a whisper alone in the box, or
- * appended to the draft last read, is never sent: the box is filled back with what it held before it.
+ * reads exactly one closed sentence, nothing before or after it; no bridged send was made in the last second (inside
+ * it the fill waits for a later read, unaccounted); and the read before this one found the same text, with no event
+ * between the two, since the engine reports a change only after the box holds it. Under the same first three, a whisper
+ * alone in the box, or appended to the draft last read, is never sent: the box is filled back with what it held before it.
  */
 export function tickAt(bridge: Bridge, now: number, box: string, changes: number, last: string | null = null): Tick {
-  if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: { ...bridge, armedAt: null } }
-  if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge }
+  if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: { ...bridge, armedAt: null, pending: null } }
+  if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null } }
   const whisper = whisperIn(box, last)
-  if (whisper !== null) return { act: 'whisper', bridge: { ...bridge, seen: box }, ...whisper }
-  if (!isCardSentence(box)) return { act: 'none', bridge: { ...bridge, seen: box } }
-  if (bridge.sentAt > 0 && (now < bridge.sentAt || now - bridge.sentAt < sendGapMs)) return { act: 'none', bridge }
-  return { act: 'send', bridge: { ...bridge, seen: box, sentAt: now, armedAt: now }, sentence: box }
+  if (whisper !== null) return { act: 'whisper', bridge: { ...bridge, seen: box, pending: null }, ...whisper }
+  if (!isCardSentence(box)) return { act: 'none', bridge: { ...bridge, seen: box, pending: null } }
+  if (bridge.sentAt > 0 && (now < bridge.sentAt || now - bridge.sentAt < sendGapMs)) return { act: 'none', bridge: { ...bridge, pending: null } }
+  const held = bridge.pending
+  if (held === null || held.text !== box || held.changes !== changes) return { act: 'none', bridge: { ...bridge, pending: { text: box, changes } } }
+  return { act: 'send', bridge: { ...bridge, seen: box, sentAt: now, armedAt: now, pending: null }, sentence: box }
 }
 
 /**
