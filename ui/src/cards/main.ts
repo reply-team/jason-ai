@@ -9,7 +9,7 @@ import { define, listen } from '../console/actions';
 import { paint } from '../console/html';
 import { startLocale } from '../platform/i18n';
 import { readAnswer, type Answer, type Refusal } from './answer';
-import { bundleOf, lists, openList, openReport, type Bundle, type Screen } from './agents-move';
+import { bundleOf, lists, moveCounter, openList, openReport, type Bundle, type Screen } from './agents-move';
 import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
 import { frameFollower } from './frame';
@@ -32,6 +32,8 @@ let filter: string | null = null;
 let bundle: Bundle = { list: null, reports: new Map() };
 /** The report on screen is the one the list carried: the list's read moment. */
 let asOfList: string | null = null;
+/** Every tool result and every press is the next move; a move inside the frame that resolves after a newer one is dropped. */
+const moves = moveCounter();
 
 /** The text blocks of a result, joined: what a host that reads text would show. */
 function textOf(result: ToolResult): string {
@@ -50,6 +52,7 @@ const port = portOf(window, (message) => window.parent.postMessage(message, '*')
 
 const bridge = new Bridge(port, {
     toolResult: (result) => {
+        moves.next();
         answer = readAnswer(result.structuredContent);
         failure = answer === null ? { code: null, message: textOf(result) || 'The tool answered with no card.' } : null;
         refused = false;
@@ -59,6 +62,7 @@ const bridge = new Bridge(port, {
         draw();
     },
     toolCancelled: (reason) => {
+        moves.next();
         failure = { code: null, message: reason ?? 'The call was cancelled.' };
         draw();
     },
@@ -137,11 +141,12 @@ const presses = pressesOf(bridge, {
         draw();
     },
     filtered: (chosen) => {
+        moves.next();
         filter = chosen;
         draw();
     },
-    opened: (campaignId) => void openReport(bridge, bundle, campaignId).then(show),
-    listed: () => void openList(bridge, bundle).then(show),
+    opened: (campaignId) => void openReport(bridge, bundle, campaignId, moves.next()).then(show),
+    listed: () => void openList(bridge, bundle, moves.next()).then(show),
 });
 
 /** A move inside the frame: what it shows, or nothing changed where there was nothing to show. */

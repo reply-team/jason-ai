@@ -8,7 +8,7 @@ namespace Jason.Cli.Cards;
 
 /// <summary>
 /// <c>jason mcp-server</c>: a Model Context Protocol server over standard input and output, one JSON-RPC 2.0 message a
-/// line, written by hand so that no package stands between the protocol and what is written. It offers four read-only
+/// line, written by hand so that no package stands between the protocol and what is written. It offers five read-only
 /// tools whose answers an agent host draws as Jason's cards (<see cref="CardTools"/>) and the one page that draws them
 /// (<see cref="CardsPage"/>). A mode of the executable, never a verb: an agent host starts it, nobody types it.
 /// </summary>

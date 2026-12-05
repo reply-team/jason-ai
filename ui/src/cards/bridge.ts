@@ -98,9 +98,12 @@ export class Bridge {
         return this.capabilities !== null && this.capabilities['serverTools'] !== undefined;
     }
 
-    /** Whether the host takes what the page tells the model of its view (`ui/update-model-context`). */
+    /**
+     * Whether the host takes what the page tells the model of its view (`ui/update-model-context`). Its capabilities name
+     * that as `updateModelContext`; like the server's tools, it is never assumed while the handshake is under way.
+     */
     takesModelContext(): boolean {
-        return this.capabilities === null || this.capabilities['updateModelContext'] !== undefined;
+        return this.capabilities !== null && this.capabilities['updateModelContext'] !== undefined;
     }
 
     /**

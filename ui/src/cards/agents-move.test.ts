@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ToolResult } from './bridge';
-import { bundleOf, listContext, lists, openList, openReport, opens, reportContext, type MoveHost } from './agents-move';
+import {
+    bundleOf,
+    listContext,
+    lists,
+    moveCounter,
+    openList,
+    openReport,
+    opens,
+    reportContext,
+    type MoveHost,
+} from './agents-move';
 import { readAnswer } from './answer';
 
 // The move between the Agents card and one agent's report, inside the card's own frame: the reports the result carries
@@ -215,5 +225,46 @@ describe('every word the model is told of the view on screen', () => {
             ).toBe(true);
         }
         for (const form of closed) expect(told.some((text) => form.test(text))).toBe(true);
+    });
+});
+
+describe('a move that resolves after a newer one', () => {
+    /** A host whose server tool answers only when the test says, so a newer move can come first. */
+    function lateHost() {
+        let answer: (result: ToolResult) => void = () => {};
+        const held = hostOf(true, () => new Promise<ToolResult>((resolve) => (answer = resolve)));
+        return { ...held, answer: (result: ToolResult) => answer(result) };
+    }
+    const carried = () => bundleOf({ _meta: { 'jason/reports': { [id(1)]: report(1) } } }, readAnswer(list));
+
+    it('is dropped, and tells the model nothing, where a tool result or a press came while it waited', async () => {
+        const { host, told, answer } = lateHost();
+        const moves = moveCounter();
+        const opening = openReport(host, carried(), id(1), moves.next());
+        moves.next();
+        answer({ structuredContent: report(1, '2026-12-04T23:20:00.000Z') });
+        expect(await opening).toBeNull();
+        expect(told).toEqual([]);
+    });
+
+    it('drops a late All agents too', async () => {
+        const { host, told, answer } = lateHost();
+        const moves = moveCounter();
+        const listing = openList(host, { list: null, reports: new Map() }, moves.next());
+        moves.next();
+        answer({ structuredContent: list });
+        expect(await listing).toBeNull();
+        expect(told).toEqual([]);
+    });
+
+    it('is shown, and told, where it is still the latest', async () => {
+        const { host, told, answer } = lateHost();
+        const moves = moveCounter();
+        const older = moves.next();
+        const opening = openReport(host, carried(), id(1), moves.next());
+        answer({ structuredContent: report(1, '2026-12-04T23:20:00.000Z') });
+        expect((await opening)?.answer.asOf).toBe('2026-12-04T23:20:00.000Z');
+        expect(told).toEqual([reportContext(id(1))]);
+        expect(older()).toBe(false);
     });
 });
