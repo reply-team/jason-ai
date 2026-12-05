@@ -181,7 +181,7 @@ public sealed class AgentsCardTests
 
         await CallAsync(runtime);
 
-        // The card's own four; every other read is a carried report's (A10.2), held by its own test.
+        // The card's own four; every other read is a carried report's, held by its own test.
         string[] reports = ["approval.list", "campaign.activity_by_period", "campaign.get", "decision.list", "reply.count"];
         Assert.Equal(
             ["campaign.activity", "campaign.list", "campaign.summary", "project.list"],
@@ -320,7 +320,7 @@ public sealed class AgentsCardTests
 
     private const int AgentsCardRows = 50;
 
-    /// <summary>The summary's next step, as the Start card's names its strip (A11.2).</summary>
+    /// <summary>The summary's next step, as the Start card's names its strip.</summary>
     private const string Strip = " Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
 
     /// <summary>Ruling 16: the list is read up to 1000 agents; beyond it the counts are over those and the card says "1000+".</summary>
@@ -452,7 +452,7 @@ public sealed class AgentsCardTests
     }
 
     /// <summary>
-    /// A10.1 and A10.6: the Agent report of each row carried rides in the result's <c>_meta</c>, which the model is not
+    /// The Agent report of each row carried rides in the result's <c>_meta</c>, which the model is not
     /// handed, keyed by the row's id; never in <c>structuredContent</c>, and never for an agent that is not a row.
     /// </summary>
     [Fact]
@@ -486,7 +486,7 @@ public sealed class AgentsCardTests
         });
     }
 
-    /// <summary>A10.2: a carried report holds what the Agent report holds, from the shared reads cut to its agent.</summary>
+    /// <summary>A carried report holds what the Agent report holds, from the shared reads cut to its agent.</summary>
     [Fact]
     public async Task A_carried_report_is_the_agent_report_of_that_row()
     {
@@ -535,7 +535,7 @@ public sealed class AgentsCardTests
     }
 
     /// <summary>
-    /// N2 of A10.1: answered from the same data, a carried report is show_agent's own report of that agent, value for value.
+    /// Answered from the same data, a carried report is show_agent's own report of that agent, value for value.
     /// The card cuts its shared reads to each row; show_agent reads them narrowed to its agent; one builder makes both, so
     /// a member the builder reads and the cut does not rebuild turns this red.
     /// </summary>
@@ -572,7 +572,7 @@ public sealed class AgentsCardTests
     }
 
     /// <summary>
-    /// N1: the waiting lists are read once for every agent, one page of a thousand, and cut to each row. Where that page
+    /// The waiting lists are read once for every agent, one page of a thousand, and cut to each row. Where that page
     /// has a further one, a row's count is of the page only: its report says "more", and never that nothing waits, even
     /// for an agent none of whose items the page held.
     /// </summary>
@@ -603,7 +603,7 @@ public sealed class AgentsCardTests
     }
 
     /// <summary>
-    /// F1: the rows' reads, each row's <c>campaign.get</c> and its two series, are in flight four at a time and never more.
+    /// The rows' reads, each row's <c>campaign.get</c> and its two series, are in flight four at a time and never more.
     /// The list's four reads and the three shared ones go before them side by side, so the card has at most seven in flight.
     /// </summary>
     [Fact]
@@ -620,7 +620,7 @@ public sealed class AgentsCardTests
         Assert.InRange(runtime.PeakInFlight(), 4, 7);
     }
 
-    /// <summary>F1: show_agent's own seven reads run beside the list's seven, so it has at most fourteen in flight.</summary>
+    /// <summary>show_agent's own seven reads run beside the list's seven, so it has at most fourteen in flight.</summary>
     [Fact]
     public async Task The_agent_report_has_at_most_fourteen_reads_in_flight()
     {
@@ -648,7 +648,7 @@ public sealed class AgentsCardTests
         Assert.Equal(3, card["rows"]!.AsArray().Count);
     }
 
-    /// <summary>A10.5: show_agent carries the list's rows in its _meta, so All agents moves in its own frame.</summary>
+    /// <summary>show_agent carries the list's rows in its _meta, so All agents moves in its own frame.</summary>
     [Fact]
     public async Task The_agent_report_carries_the_list_in_meta()
     {
