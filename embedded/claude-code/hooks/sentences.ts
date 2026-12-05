@@ -3,6 +3,10 @@
 // same shape the page itself holds an id to. The composer bridge sends a box that reads exactly one of them; the page's
 // own sentences are held to this table by a test of the UI that drives every press.
 //
+// Beside them, a kind of its own: the whispers, the view the Agents card moved to inside its frame on a press, which the
+// page may say into the message box. The bridge never sends one: it takes it out of the box and keeps the view. They
+// are made by the page's move, not by its sentences, and the same test of the UI reaches them by driving both moves.
+//
 // This file imports nothing, so the UI's tests can import it as it stands.
 
 /** A ULID as the runtime writes one: 26 characters of Crockford's base 32, in capitals. */
@@ -42,8 +46,39 @@ const forms: readonly string[] = [
   words('I want a new agent: a new campaign set up with me. Tell me where to begin.'),
 ]
 
-/** The table: each form whole, from the first character to the last, so nothing may stand before or after it. */
-export const cardSentences: readonly RegExp[] = forms.map(form => new RegExp(`^${form}$`))
+/** The whispers, by their form: the Agents card shows one agent's report, its id captured, or the list. */
+const whisperForms: readonly string[] = [
+  `The card shows the Agent report of the agent (${campaign})\\.`,
+  words('The card shows the list of agents.'),
+]
+
+/** What a line of the table is: a sentence the bridge sends, or a whisper it takes out of the box unsent. */
+export type SentenceKind = 'send' | 'whisper'
+
+/** The whole table: each form whole, from the first character to the last, so nothing may stand before or after it. */
+export const sentenceTable: readonly { readonly kind: SentenceKind; readonly pattern: RegExp }[] = [
+  ...forms.map(form => ({ kind: 'send' as const, pattern: new RegExp(`^${form}$`) })),
+  ...whisperForms.map(form => ({ kind: 'whisper' as const, pattern: new RegExp(`^${form}$`) })),
+]
+
+/** The sentences the bridge sends. */
+export const cardSentences: readonly RegExp[] = sentenceTable.filter(line => line.kind === 'send').map(line => line.pattern)
+
+/** The whispers. */
+export const whisperSentences: readonly RegExp[] = sentenceTable
+  .filter(line => line.kind === 'whisper')
+  .map(line => line.pattern)
 
 /** Whether a text is exactly one of the cards' closed sentences: nothing before it, nothing after it. */
 export const isCardSentence = (text: string): boolean => cardSentences.some(pattern => pattern.test(text))
+
+/** The view of the Agents card a whisper names: one agent's report by its id, or the list. */
+export type View = { readonly kind: 'agent'; readonly id: string } | { readonly kind: 'list' }
+
+/** The view a text names where it is exactly one whisper, nothing before or after it; null for any other text. */
+export function whisperView(text: string): View | null {
+  const [report, list] = whisperSentences
+  const agent = report?.exec(text)
+  if (agent !== null && agent !== undefined && agent[1] !== undefined) return { kind: 'agent', id: agent[1] }
+  return list?.test(text) === true ? { kind: 'list' } : null
+}
