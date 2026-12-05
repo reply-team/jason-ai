@@ -1159,3 +1159,21 @@ whispering('a whisper that lands while a sentence waits for idle puts the senten
     'jason bridge: a whisper came while refresh-today waited; it is back in the box, unsent, for the person\'s Enter.',
   ])
 })
+
+whispering('the view is told only within ten minutes of the moment the card\'s call began, as the page counts them, not its end', async ($, on) => {
+  let slow = true
+  const { clock, box, submitted } = setUp(on, {
+    duringCard: async () => {
+      if (!slow) return
+      slow = false
+      await clock.advance(5_000)
+    },
+  })
+  await card($, AGENTS_TOOL)
+  box.text = LIST
+  await clock.advance(pollMs)
+  // Past ten minutes from the call's start, within ten from its end: the page whispers no more, and no view is told.
+  await clock.set(1_000_000 + armedForMs + 1)
+  await sent($, 'what now?')
+  expect(submitted).toEqual([{ text: 'what now?', asUser: false }])
+})

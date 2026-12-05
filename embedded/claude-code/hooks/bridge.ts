@@ -201,9 +201,18 @@ async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof ti
  * app alone and never in one of Jason's own runs, and only where no Stop and no end came since the call began (`stops`,
  * the count then). Where it was not armed, what the box holds now is accounted for, so only a fill made from now on is
  * sent. A Start card's call names `go`, the Go it allows. An Agents card's or Agent report's call starts its view's ten
- * minutes.
+ * minutes at `began`, the moment the call began, which is before the page's own reading of its answer: the view is told
+ * no longer than the page whispers it.
  */
-async function arm($: Engine, held: Held, tool: string, call: string, go: string | null | undefined, stops: number): Promise<void> {
+async function arm(
+  $: Engine,
+  held: Held,
+  tool: string,
+  call: string,
+  go: string | null | undefined,
+  stops: number,
+  began: number | null,
+): Promise<void> {
   if (await inert($)) return
   const surfaces = await $.session.surfaces()
   if (!surfaces.some(isDecidingSurface)) return
@@ -221,7 +230,7 @@ async function arm($: Engine, held: Held, tool: string, call: string, go: string
   held.bridge = armed(recalled(held.bridge, stored.value), now, box.text, call, go)
   void keep($, held)
   held.memory = readBox(held.memory, box.text)
-  if (FRESH_CARD_TOOLS.includes(tool)) held.memory = carded(held.memory, now)
+  if (FRESH_CARD_TOOLS.includes(tool)) held.memory = carded(held.memory, began ?? now)
   if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
   log($, logLine.armed(tool))
 }
@@ -248,10 +257,11 @@ export const registerBridge = (on: On): void => {
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
       const stops = held.stops
+      const began = momentOf(await $.clock.now().catch(() => null))
       const result = await next(e)
       if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
       const go = tool === START_TOOL ? goOf((e as { readonly campaign_id?: unknown }).campaign_id) : undefined
-      if (answered(result)) await arm($, held, tool, e.tool_use_id, go, stops).catch(() => undefined)
+      if (answered(result)) await arm($, held, tool, e.tool_use_id, go, stops, began).catch(() => undefined)
       return result
     })
   }
