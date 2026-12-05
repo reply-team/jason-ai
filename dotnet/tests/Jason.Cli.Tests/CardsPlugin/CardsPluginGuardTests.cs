@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Jason.Cli;
 using Jason.Cli.CardsPlugin;
 
@@ -81,24 +80,6 @@ public class CardsPluginGuardTests
         Assert.Equal(["CliEnvironment.cs"], production);
         Assert.Empty(tests);
         Assert.Null(new CliEnvironment(TextWriter.Null, TextWriter.Null, new Contracts.Discovery.JasonPaths(Path.GetTempPath(), 1)).ClaudeCode);
-    }
-
-    /// <summary>
-    /// The agents strip's one send: its fixed sentence, as the person's own words, backed by the words of the press. The
-    /// plugin's test kit shows the words and <c>asUser</c> but never <c>consent</c>, which the engine takes before any hook
-    /// hears the prompt, and its <c>$.prompt</c> is read-only, so no stand-in of <c>$.prompt.submit</c> can see the call;
-    /// the call site is held here as written, and the consent words by the kit's own test of <c>actConsent</c>.
-    /// </summary>
-    [Fact]
-    public void The_agents_strip_submits_its_sentence_as_the_persons_own_with_the_press_as_consent()
-    {
-        var strip = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "agents.tsx"));
-
-        Assert.Equal(1, Regex.Count(strip, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
-        var call = Assert.Single(Regex.Matches(strip, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
-        Assert.Equal(
-            "{ text: actSentence[act], asUser: true, consent: actConsent[act] }",
-            Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
 
     private static IEnumerable<string> Sources(string under) =>

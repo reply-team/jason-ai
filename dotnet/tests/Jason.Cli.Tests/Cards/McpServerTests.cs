@@ -99,13 +99,13 @@ public sealed class McpServerTests
     }
 
     [Fact]
-    public async Task Tools_list_names_five_read_only_tools_each_drawn_by_the_page()
+    public async Task Tools_list_names_four_read_only_tools_each_drawn_by_the_page()
     {
         using var runtime = new CardsRuntime();
 
         var tools = (await runtime.TranscriptAsync(Initialize, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"))[1]["result"]!["tools"]!.AsArray();
 
-        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start", "show_agents"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
+        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
         foreach (var tool in tools)
         {
             Assert.Equal("ui://jason/cards.html", tool!["_meta"]!["ui"]!["resourceUri"]!.GetValue<string>());
@@ -123,13 +123,6 @@ public sealed class McpServerTests
         Assert.Contains("the account it sends as", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.DoesNotContain("Reply", tools[3]!["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(["campaign_id"], tools[1]!["inputSchema"]!["required"]!.AsArray().Select(each => each!.GetValue<string>()));
-
-        // The Agents card: an optional status of three closed words, and the sentence after it the other cards ask for.
-        var agents = tools[4]!;
-        Assert.Null(agents["inputSchema"]!["required"]);
-        Assert.Equal(["status"], agents["inputSchema"]!["properties"]!.AsObject().Select(pair => pair.Key));
-        Assert.Equal(["draft", "active", "paused"], agents["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(each => each!.GetValue<string>()));
-        Assert.Contains("Read-only. After that call, say one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -168,13 +161,11 @@ public sealed class McpServerTests
         var answers = await runtime.TranscriptAsync(
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
             Call(2, "show_today"),
-            Call(3, "show_needs"),
-            Call(4, "show_agents"));
+            Call(3, "show_needs"));
 
         Assert.Empty(answers[0]["result"]!["tools"]!.AsArray());
         Assert.True(answers[1]["result"]!["isError"]!.GetValue<bool>());
         Assert.True(answers[2]["result"]!["isError"]!.GetValue<bool>());
-        Assert.True(answers[3]["result"]!["isError"]!.GetValue<bool>());
         Assert.Empty(runtime.Requests);
     }
 
@@ -229,11 +220,10 @@ public sealed class McpServerTests
             Call(5, "show_needs"),
             Call(6, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}"),
             Call(7, "show_start", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\",\"who\":\"Heads of sales\"}"),
-            Call(8, "show_agents", "{\"status\":\"active\"}"),
             "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":4}}");
 
         var lines = runtime.Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(9, lines.Length);
+        Assert.Equal(8, lines.Length);
         for (var index = 0; index < lines.Length; index++)
         {
             var answer = JsonNode.Parse(lines[index])!;
@@ -610,67 +600,6 @@ public sealed class McpServerTests
         Assert.Empty(runtime.Requests);
     }
 
-    /// <summary>
-    /// A client that did not declare the MCP Apps extension at <c>initialize</c> draws no page: <c>show_agents</c> and
-    /// <c>show_agent</c> carry no reports, and no list bundle, in <c>_meta</c>, and make none of the reads they are made of.
-    /// </summary>
-    [Theory]
-    [InlineData("{}")]
-    [InlineData("{\"extensions\":{}}")]
-    [InlineData("{\"extensions\":{\"io.modelcontextprotocol/ui\":null}}")]
-    [InlineData("{\"extensions\":{\"io.modelcontextprotocol/ui\":true}}")]
-    [InlineData("{\"extensions\":{\"io.modelcontextprotocol/ui\":[\"text/html;profile=mcp-app\"]}}")]
-    [InlineData("{\"extensions\":[\"io.modelcontextprotocol/ui\"]}")]
-    [InlineData(null)]
-    public async Task A_client_that_draws_no_page_is_given_no_reports_and_none_are_read(string? capabilities)
-    {
-        string[] before = capabilities is null ? [] : [InitializeWith(capabilities)];
-
-        using var list = new CardsRuntime();
-        var agents = (await list.TranscriptAsync([.. before, Call(2, "show_agents")]))[^1]["result"]!;
-
-        Assert.Equal("agents", agents["structuredContent"]!["card"]!.GetValue<string>());
-        Assert.NotEmpty(agents["structuredContent"]!["rows"]!.AsArray());
-        Assert.Null(agents["_meta"]);
-        Assert.Equal(
-            ["campaign.activity", "campaign.list", "campaign.summary", "project.list"],
-            list.Requests.Select(request => request.Operation).Distinct().Order(StringComparer.Ordinal));
-
-        using var one = new CardsRuntime();
-        var agent = (await one.TranscriptAsync([.. before, Call(2, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")]))[^1]["result"]!;
-
-        Assert.Equal("agent", agent["structuredContent"]!["card"]!.GetValue<string>());
-        Assert.Null(agent["_meta"]);
-        Assert.Empty(one.Bodies("campaign.list"));
-        Assert.Empty(one.Bodies("project.list"));
-        Assert.Single(one.Bodies("campaign.get"));
-        Assert.Equal(2, one.Bodies("campaign.activity_by_period").Count);
-        Assert.Single(one.Bodies("reply.count"));
-    }
-
-    /// <summary>A client that declared the extension draws the page: the reports, and the list bundle, ride as before.</summary>
-    [Fact]
-    public async Task A_client_that_draws_the_page_is_given_the_reports()
-    {
-        using var list = new CardsRuntime();
-        var agents = (await list.PageTranscriptAsync(Call(2, "show_agents")))[0]["result"]!;
-
-        var rows = agents["structuredContent"]!["rows"]!.AsArray().Select(row => row!["id"]!.GetValue<string>()).ToList();
-        Assert.NotEmpty(rows);
-        Assert.Equal(rows.Order(StringComparer.Ordinal), agents["_meta"]!["jason/reports"]!.AsObject().Select(pair => pair.Key).Order(StringComparer.Ordinal));
-        Assert.Equal(rows.Count, list.Bodies("campaign.get").Count);
-
-        using var one = new CardsRuntime();
-        var agent = (await one.PageTranscriptAsync(Call(2, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")))[0]["result"]!;
-
-        Assert.Equal("agents", agent["_meta"]!["jason/agents"]!["card"]!.GetValue<string>());
-        Assert.NotEmpty(agent["_meta"]!["jason/reports"]!.AsObject());
-        Assert.Single(one.Bodies("campaign.list"));
-    }
-
-    private static string InitializeWith(string capabilities) =>
-        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":" + capabilities + ",\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}";
-
     private static async Task<string> MarkOf(string letter)
     {
         using var runtime = new CardsRuntime();
@@ -703,8 +632,6 @@ internal sealed class CardsRuntime : IDisposable
         ["reply.count"] = CopyPromptTests.Fixture("reply.count", "every-campaign"),
         ["campaign.get"] = CopyPromptTests.Fixture("campaign.get", "card-status"),
         ["campaign.summary"] = CopyPromptTests.Fixture("campaign.summary", "card-status"),
-        ["campaign.list"] = CopyPromptTests.Fixture("campaign.list", "screen"),
-        ["project.list"] = CopyPromptTests.Fixture("project.list", "all"),
         ["sender.list"] = CopyPromptTests.Fixture("sender.list", "card-accounts-reply"),
         ["journal.list"] = CopyPromptTests.Fixture("journal.list", "by-campaign"),
     };
@@ -713,12 +640,7 @@ internal sealed class CardsRuntime : IDisposable
 
     private readonly HashSet<string> _timedOut = new(StringComparer.Ordinal);
 
-    private readonly Dictionary<string, Func<JsonObject, string>> _shaped = new(StringComparer.Ordinal);
-
-    /// <summary>Each read as it began (+1) and ended (-1), in order, where the stand-in holds its reads.</summary>
-    private readonly List<(string Operation, int Step)> _flights = [];
-
-    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false, TimeSpan? hold = null)
+    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false)
     {
         if (descriptor)
         {
@@ -726,41 +648,38 @@ internal sealed class CardsRuntime : IDisposable
         }
 
         var clock = new FixedClock(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture)) { Zone = zone ?? TimeZoneInfo.Utc };
-
-        HttpResponseMessage Respond(HttpRequestMessage request)
-        {
-            if (unreachable)
-            {
-                throw new HttpRequestException("Connection refused.");
-            }
-
-            if (failing)
-            {
-                throw new InvalidOperationException("SENTINEL");
-            }
-
-            var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
-            var body = JsonNode.Parse(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult())!.AsObject();
-            lock (Requests)
-            {
-                Requests.Add((operation, body));
-            }
-
-            if (_timedOut.Contains(operation))
-            {
-                throw new RuntimeTimeoutException(operation, TimeSpan.FromSeconds(30));
-            }
-
-            return _refused.TryGetValue(operation, out var refusal)
-                ? new HttpResponseMessage(refusal.Status) { Content = new StringContent("{\"error\":{\"code\":\"" + refusal.Code + "\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
-        }
-
         Environment = new CliEnvironment(
             TextWriter.Null,
             Error,
             _paths.Paths,
-            hold is { } held ? new HeldHandler(this, held, Respond) : new FakeHandler(Respond),
+            new FakeHandler(request =>
+            {
+                if (unreachable)
+                {
+                    throw new HttpRequestException("Connection refused.");
+                }
+
+                if (failing)
+                {
+                    throw new InvalidOperationException("SENTINEL");
+                }
+
+                var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
+                var body = JsonNode.Parse(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult())!.AsObject();
+                lock (Requests)
+                {
+                    Requests.Add((operation, body));
+                }
+
+                if (_timedOut.Contains(operation))
+                {
+                    throw new RuntimeTimeoutException(operation, TimeSpan.FromSeconds(30));
+                }
+
+                return _refused.TryGetValue(operation, out var refusal)
+                    ? new HttpResponseMessage(refusal.Status) { Content = new StringContent("{\"error\":{\"code\":\"" + refusal.Code + "\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
+            }),
             Variables: variables ?? new Dictionary<string, string>(),
             Clock: clock);
     }
@@ -774,34 +693,6 @@ internal sealed class CardsRuntime : IDisposable
     public List<(string Operation, JsonObject Body)> Requests { get; } = [];
 
     public void Answer(string operation, string response) => _answers[operation] = response;
-
-    /// <summary>Answers the operation by what was asked, as a runtime answers a read narrowed to some campaigns.</summary>
-    public void Answer(string operation, Func<JsonObject, string> response) => _shaped[operation] = response;
-
-    /// <summary>A read the stand-in holds began, or ended.</summary>
-    internal void Flew(string operation, int step)
-    {
-        lock (_flights)
-        {
-            _flights.Add((operation, step));
-        }
-    }
-
-    /// <summary>The most reads that were in flight at once, of these operations, or of every one where none is named.</summary>
-    public int PeakInFlight(params string[] operations)
-    {
-        lock (_flights)
-        {
-            var (now, peak) = (0, 0);
-            foreach (var (operation, step) in _flights.Where(flight => operations.Length == 0 || operations.Contains(flight.Operation, StringComparer.Ordinal)))
-            {
-                now += step;
-                peak = Math.Max(peak, now);
-            }
-
-            return peak;
-        }
-    }
 
     public void Refuse(string operation, HttpStatusCode status = HttpStatusCode.InternalServerError, string code = "internal_error") => _refused[operation] = (status, code);
 
@@ -872,14 +763,6 @@ internal sealed class CardsRuntime : IDisposable
         return Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => JsonNode.Parse(line)!).ToList();
     }
 
-    /// <summary>The <c>initialize</c> of a host that draws the cards' page: the MCP Apps extension declared, as Claude Code's desktop app declares it.</summary>
-    public const string InitializeWithPage =
-        "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"extensions\":{\"io.modelcontextprotocol/ui\":{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}}},\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}";
-
-    /// <summary>As <see cref="TranscriptAsync"/>, after an <see cref="InitializeWithPage"/> whose own answer is left out.</summary>
-    public async Task<List<JsonNode>> PageTranscriptAsync(params string[] lines) =>
-        [.. (await TranscriptAsync([InitializeWithPage, .. lines])).Skip(1)];
-
     public void Dispose() => _paths.Dispose();
 
     /// <summary>
@@ -888,11 +771,6 @@ internal sealed class CardsRuntime : IDisposable
     /// </summary>
     private string AnswerFor(string operation, JsonObject body)
     {
-        if (_shaped.TryGetValue(operation, out var shaped))
-        {
-            return shaped(body);
-        }
-
         if (operation == "campaign.activity_by_period" && !_answers.ContainsKey(operation))
         {
             return CopyPromptTests.Fixture(operation, body["count"]?.GetValue<string>() == "replied" ? "replied-7-days" : "contacted-7-days");
@@ -908,28 +786,6 @@ internal sealed class CardsRuntime : IDisposable
         return _answers.TryGetValue(operation, out var answer)
             ? answer
             : throw new InvalidOperationException($"The stand-in runtime holds no answer for {operation}.");
-    }
-}
-
-/// <summary>
-/// The stand-in's handler where it holds its reads: each read is in flight for the time given before it is answered, and
-/// its start and end are told to the stand-in, which counts how many were in flight at once.
-/// </summary>
-internal sealed class HeldHandler(CardsRuntime runtime, TimeSpan hold, Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-{
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
-        runtime.Flew(operation, 1);
-        try
-        {
-            await Task.Delay(hold, cancellationToken);
-            return respond(request);
-        }
-        finally
-        {
-            runtime.Flew(operation, -1);
-        }
     }
 }
 
@@ -1234,7 +1090,7 @@ public sealed class NeedsCardTests
         Assert.Equal(mark, card["decide"]!["items"]![0]!["mark"]!.GetValue<string>());
     }
 
-    /// <summary>Ruling 13: each of the five tools says, in the protocol's own annotation, that it changes nothing.</summary>
+    /// <summary>Ruling 13: each of the four tools says, in the protocol's own annotation, that it changes nothing.</summary>
     [Fact]
     public async Task Every_card_tool_says_it_only_reads()
     {
@@ -1242,7 +1098,7 @@ public sealed class NeedsCardTests
 
         var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
 
-        Assert.Equal(5, tools.Count);
+        Assert.Equal(4, tools.Count);
         Assert.All(tools, tool => Assert.True(tool!["annotations"]!["readOnlyHint"]!.GetValue<bool>()));
     }
 }

@@ -3,37 +3,22 @@ using Jason.Contracts.Execution;
 
 namespace Jason.Cli.Cards;
 
-/// <summary>
-/// What a card's builder gives: the card, or a sentence that says why there is none; and what rides in the result's
-/// <c>_meta</c>, the channel the page reads and the model is not handed.
-/// </summary>
+/// <summary>What a card's builder gives: the card, or a sentence that says why there is none.</summary>
 internal sealed record CardAnswer(JsonObject? Card, string? Refusal)
 {
-    public JsonObject? Meta { get; init; }
-
     public static CardAnswer Of(JsonObject card) => new(card, null);
 
     public static CardAnswer Refused(string sentence) => new(null, sentence);
 }
 
 /// <summary>
-/// The five tools <c>jason mcp-server</c> offers, every one a read: each answer is ONE object, <c>structuredContent</c>,
+/// The four tools <c>jason mcp-server</c> offers, every one a read: each answer is ONE object, <c>structuredContent</c>,
 /// that the model and the page read alike — the card's name, a summary sentence for the model, the moment it was read
 /// and the card's facts — with the summary repeated as the text content for a host that reads only text. Each tool names
-/// the page that draws it, <see cref="CardsPage.Uri"/>. Whether the client draws pages changes one thing alone: the
-/// reports a page moves between, which <c>show_agents</c> and <c>show_agent</c> read and carry in <c>_meta</c> only for a
-/// client that does (<see cref="DrawsPage"/>).
+/// the page that draws it, <see cref="CardsPage.Uri"/>; nothing here asks whether the client draws pages.
 /// </summary>
 internal sealed class CardTools(CliEnvironment env)
 {
-    /// <summary>
-    /// Whether this server's client declared the MCP Apps extension at <c>initialize</c>, the last one it sent; false until
-    /// one is sent. Where it is false, <c>show_agents</c> and <c>show_agent</c> neither read nor carry the rows' reports
-    /// nor, for the latter, the Agents card it carries for the page: a client that draws no page would only put them into
-    /// its transcript.
-    /// </summary>
-    public bool DrawsPage { get; set; }
-
     public const string Today = "show_today";
 
     public const string Agent = "show_agent";
@@ -42,9 +27,7 @@ internal sealed class CardTools(CliEnvironment env)
 
     public const string Start = "show_start";
 
-    public const string Agents = "show_agents";
-
-    private static readonly string[] Names = [Today, Agent, Needs, Start, Agents];
+    private static readonly string[] Names = [Today, Agent, Needs, Start];
 
     /// <summary>What a tool says with no runtime to read: what <c>jason status</c> says of a runtime that is not running, and its fix.</summary>
     public const string NotRunning =
@@ -111,19 +94,6 @@ internal sealed class CardTools(CliEnvironment env)
                     ["written_as"] = Property("Who the messages are written as."),
                     ["channels"] = Property("The channels it writes on, such as Email and LinkedIn."),
                 }),
-            Tool(
-                Agents,
-                "Agents",
-                "Show the Agents card: every Jason agent (campaign) not archived, counted by status, with the people waiting on the person, and up to 50 rows, most people waiting first, each with its project, status, people, waiting, and Contacted and Replied in the last 30 days. Call it when the person asks which agents or campaigns there are, or for the list of them; with status, the rows are that status's. Right after it, call mcp__jason__agents so the person can start a new agent or refresh the list under the card. Read-only. After that call, say one sentence; the card shows the rest.",
-                new JsonObject
-                {
-                    ["status"] = new JsonObject
-                    {
-                        ["type"] = "string",
-                        ["enum"] = new JsonArray(AgentsCard.Statuses.Select(each => (JsonNode)each).ToArray()),
-                        ["description"] = "Only the agents of this status as rows: draft, active or paused; every agent when absent.",
-                    },
-                }),
         ];
     }
 
@@ -168,9 +138,8 @@ internal sealed class CardTools(CliEnvironment env)
             answer = name switch
             {
                 Today => await TodayCard.BuildAsync(reads, now, zone, cancellationToken).ConfigureAwait(false),
-                Agent => await AgentCard.BuildAsync(reads, given["campaign_id"]!, now, zone, DrawsPage, cancellationToken).ConfigureAwait(false),
+                Agent => await AgentCard.BuildAsync(reads, given["campaign_id"]!, now, zone, cancellationToken).ConfigureAwait(false),
                 Needs => await NeedsCard.BuildAsync(reads, given.GetValueOrDefault("campaign_id"), given.GetValueOrDefault("item_id"), now, cancellationToken).ConfigureAwait(false),
-                Agents => await AgentsCard.ReadAsync(reads, given.GetValueOrDefault("status"), now, zone, reports: DrawsPage, cancellationToken).ConfigureAwait(false),
                 _ => await StartCard.BuildAsync(reads, given, now, cancellationToken).ConfigureAwait(false),
             };
         }
@@ -196,18 +165,12 @@ internal sealed class CardTools(CliEnvironment env)
         }
 
         var card = answer.Card!;
-        var result = new JsonObject
+        return new JsonObject
         {
             ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = card["summary"]!.DeepClone() }),
             ["structuredContent"] = card,
             ["isError"] = false,
         };
-        if (answer.Meta is { } meta)
-        {
-            result["_meta"] = meta;
-        }
-
-        return result;
     }
 
     /// <summary>Whether every argument given is one the tool's schema lists.</summary>
@@ -223,7 +186,6 @@ internal sealed class CardTools(CliEnvironment env)
         Agent => ["campaign_id"],
         Needs => ["campaign_id", "item_id"],
         Start => ["campaign_id", "who", "offer", "written_as", "channels"],
-        Agents => ["status"],
         _ => [],
     };
 
@@ -263,12 +225,6 @@ internal sealed class CardTools(CliEnvironment env)
         if (values.GetValueOrDefault("item_id") is { } item && !IsId(item, "apr_") && !IsId(item, "dec_"))
         {
             return (values, "item_id names an approval (apr_ and 26 letters and digits) or a question (dec_ and 26 letters and digits).");
-        }
-
-        // A status is one of three closed words, as the runtime writes them; archived agents are not on the card.
-        if (values.GetValueOrDefault("status") is { } status && !AgentsCard.Statuses.Contains(status, StringComparer.Ordinal))
-        {
-            return (values, "status is one of draft, active or paused; without it the card lists every agent.");
         }
 
         return (values, null);

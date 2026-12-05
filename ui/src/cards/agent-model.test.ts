@@ -139,15 +139,6 @@ describe('the Agent report', () => {
         expect(agentReport(facts({ needs: null }), now).needs).toBeNull();
     });
 
-    it('never says nothing waits where a list has a further page, as a report the Agents card cut from one page', () => {
-        const cut = agentReport(
-            facts({ needs: { approvals: 0, questions: 0, approvalsMore: true, questionsMore: false } }),
-            now,
-        );
-        expect(cut.needs).toBe('0 or more approvals and 0 questions waiting for your decision.');
-        expect(cut.review).toBe(true);
-    });
-
     it('lists what waits, questions first, for the pane', () => {
         const report = agentReport(
             facts({

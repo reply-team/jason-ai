@@ -8,7 +8,7 @@ namespace Jason.Cli.Cards;
 
 /// <summary>
 /// <c>jason mcp-server</c>: a Model Context Protocol server over standard input and output, one JSON-RPC 2.0 message a
-/// line, written by hand so that no package stands between the protocol and what is written. It offers five read-only
+/// line, written by hand so that no package stands between the protocol and what is written. It offers four read-only
 /// tools whose answers an agent host draws as Jason's cards (<see cref="CardTools"/>) and the one page that draws them
 /// (<see cref="CardsPage"/>). A mode of the executable, never a verb: an agent host starts it, nobody types it.
 /// </summary>
@@ -178,7 +178,6 @@ public static class McpServer
         switch (method)
         {
             case "initialize":
-                tools.DrawsPage = DeclaresApps(parameters);
                 return Result(id, Initialize(parameters));
             case "ping":
                 return Result(id, []);
@@ -221,8 +220,7 @@ public static class McpServer
     /// <summary>
     /// The client's version where it is one this server speaks, else the newest it does; the tools and the resources; and
     /// the MCP Apps extension said, though nothing here waits on the client's saying it: a client that draws no page gets
-    /// the same tools, whose answers read as text, and only the reports a page reads are left out for it
-    /// (<see cref="DeclaresApps"/>).
+    /// the same tools, whose answers read as text.
     /// </summary>
     private static JsonObject Initialize(JsonObject parameters)
     {
@@ -247,16 +245,6 @@ public static class McpServer
             },
         };
     }
-
-    /// <summary>
-    /// Whether the client's <c>initialize</c> declared the MCP Apps extension, an object under its key in
-    /// <c>capabilities.extensions</c>: a host that draws the cards' page says so there, and one that draws none, a terminal
-    /// session among them, does not. Absent, null or of another shape, it is not declared.
-    /// </summary>
-    internal static bool DeclaresApps(JsonObject parameters) =>
-        parameters["capabilities"] is JsonObject capabilities
-        && capabilities["extensions"] is JsonObject extensions
-        && extensions[AppsExtension] is JsonObject;
 
     /// <summary>A node's text when it is a JSON string, else null.</summary>
     internal static string? Text(JsonNode? node) =>
