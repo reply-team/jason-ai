@@ -273,10 +273,11 @@ const REPORT = `The card shows the Agent report of the agent ${CMP}.`
 const LIST = 'The card shows the list of agents.'
 const OTHER = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAW'
 
-test('with the switch off, as on this branch, a whisper is no sentence and nothing else: left in the box, accounted for', () => {
-  expect(WHISPER).toBe(false)
+test('the switch is on in this release; off, a whisper is no sentence and nothing else: left in the box, accounted for', () => {
+  expect(WHISPER).toBe(true)
+  expect(tickAt(fresh(), T0 + 300, REPORT, 0, '').act).toBe('whisper')
   for (const box of [REPORT, LIST]) {
-    const tick = tickAt(fresh(), T0 + 300, box, 0, '')
+    const tick = tickAt(fresh(), T0 + 300, box, 0, '', false)
     expect(tick).toEqual({ act: 'none', bridge: { ...fresh(), seen: box } })
     expect(tickAt(fresh(), T0 + 300, `my draft ${box}`, 0, 'my draft', false).act).toBe('none')
   }

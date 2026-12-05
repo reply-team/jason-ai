@@ -46,7 +46,7 @@ export interface MoveHost {
  * box on a move. The plugin's half is `WHISPER` in `embedded/claude-code/hooks/bridge-core.ts`, held equal to this one
  * by a test: off, the plugin does nothing with a whisper either.
  */
-export const WHISPER = false;
+export const WHISPER = true;
 
 /**
  * How long after the page drew a tool result a move within it may whisper: the plugin's own ten minutes, held equal by a

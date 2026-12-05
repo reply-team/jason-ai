@@ -670,9 +670,12 @@ test('a send that did not enter is logged, and the sentence put back', async ($,
   ])
 })
 
-// The whisper, with its switch off as on this branch: the bridge does nothing with one.
+// The whisper, with its switch off: the bridge does nothing with one. The kit loads the plugin as it is built, so with
+// the switch on, as in this release, this stands registered under no test; the pure core and a test of the UI hold both
+// halves inert when it is off.
+const whisperOff: typeof test = WHISPER ? ((() => undefined) as unknown as typeof test) : test
 
-test('with the whisper switched off, a whisper in the box is left as it is, never sent, and the next prompt is told nothing', async ($, on) => {
+whisperOff('with the whisper switched off, a whisper in the box is left as it is, never sent, and the next prompt is told nothing', async ($, on) => {
   const { clock, box, fills, submitted, logged } = setUp(on)
   await card($, 'mcp__plugin_jason_jason__show_agents')
   for (const text of [`The card shows the Agent report of the agent ${CMP}.`, 'The card shows the list of agents.']) {
@@ -688,8 +691,8 @@ test('with the whisper switched off, a whisper in the box is left as it is, neve
 })
 
 // The whisper: the view the Agents card moved to on a press, said into the box by the page. Taken out and never sent;
-// kept, and handed to the model with the person's next prompt. These run with the switch on: the kit loads the plugin as
-// it is built, so while the switch is off they stand registered under no test, and the pure core holds the rules.
+// kept, and handed to the model with the person's next prompt. These run with the switch on, as in this release: the kit
+// loads the plugin as it is built, so were the switch off they would stand registered under no test.
 const whispering: typeof test = WHISPER ? test : ((() => undefined) as unknown as typeof test)
 
 const AGENTS_TOOL = 'mcp__plugin_jason_jason__show_agents'
@@ -712,7 +715,7 @@ whispering('a whisper alone in the box is emptied and never sent', async ($, on)
   expect(box.text).toBe('')
   await clock.advance(10 * pollMs)
   expect(submitted).toEqual([])
-  expect(logged).toEqual([{ text: "Jason's composer bridge: a whisper was taken out of the message box.", to: 'debug' }])
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_agents.', 'jason bridge: took a whisper out of the box (alone).'])
 })
 
 whispering('a whisper appended to a draft is taken off it, the draft put back as it was', async ($, on) => {
@@ -726,8 +729,9 @@ whispering('a whisper appended to a draft is taken off it, the draft put back as
   expect(box.text).toBe('Dear team, about')
   await clock.advance(10 * pollMs)
   expect(submitted).toEqual([])
-  expect(logged.map(each => each.text)).toEqual([
-    "Jason's composer bridge: a whisper was taken off the end of a draft, and the draft put back.",
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: took a whisper off the end of a draft and put the draft back (appended).',
   ])
 })
 
@@ -741,8 +745,9 @@ whispering('a whisper that replaced a draft puts the draft back', async ($, on) 
   expect(fills).toEqual(['half a thought'])
   expect(box.text).toBe('half a thought')
   expect(submitted).toEqual([])
-  expect(logged.map(each => each.text)).toEqual([
-    "Jason's composer bridge: a whisper had replaced a draft, and the draft was put back.",
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: took out a whisper that replaced a draft and put the draft back (replaced).',
   ])
 })
 
@@ -753,7 +758,10 @@ whispering('where the box refuses to be emptied, the whisper stays and is still 
   await clock.advance(10 * pollMs)
   expect(box.text).toBe(LIST)
   expect(submitted).toEqual([])
-  expect(logged.map(each => each.text)).toEqual(["Jason's composer bridge: the message box kept a whisper it was asked to give up."])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: the box kept a whisper it was asked to give up (refused).',
+  ])
 })
 
 whispering('while not armed a whisper is left in the box, and the next prompt is told nothing', async ($, on) => {
@@ -768,7 +776,7 @@ whispering('while not armed a whisper is left in the box, and the next prompt is
 })
 
 whispering('the view a whisper named is handed to the next prompt the person sends, once, and to no bridged send', async ($, on) => {
-  const { clock, box, submitted } = setUp(on)
+  const { clock, box, submitted, logged } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = REPORT
   await clock.advance(pollMs)
@@ -792,6 +800,10 @@ whispering('the view a whisper named is handed to the next prompt the person sen
   expect(submitted.slice(3)).toEqual([
     { text: 'one', asUser: false },
     { text: 'two', asUser: false, context: [TOLD_LIST] },
+  ])
+  expect(lines(logged).filter(line => line.includes('context'))).toEqual([
+    `jason bridge: added the card's view to the prompt's context: agent ${CMP}.`,
+    "jason bridge: added the card's view to the prompt's context: list.",
   ])
 })
 

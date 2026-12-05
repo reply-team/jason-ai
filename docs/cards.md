@@ -60,17 +60,24 @@ move inside the card, as the next part says.
 ### The move between the list and one agent
 
 Open on a row of the Agents card shows that agent's report, and All agents above the Agent report shows the list again.
-Both happen inside the card's own frame: they put nothing into your message box, send nothing, and are not an act.
+Both happen inside the card's own frame: they send nothing and are not an act.
 
 So that the model's context stays small, the answer of `show_agents` carries each listed agent's report beside the list
 in a part the model is not given; the model is given the counts, and it can still ask for any one agent's report with
 `show_agent`. The page draws a report from that part. A report opened from the list says that it is as of the list's
 read, with the moment. Where the host lets the card ask Jason's server for its tools, Open asks for a fresh report
 instead, and that report says nothing of being as of the list. The page tells the host which view is on screen, by the
-agent's id and never by a name, and tells it when you go back to the list. Claude Code's desktop app does not hand that to
-the model today, so when you ask about one agent, name the agent you mean. Where a host does not hand that part to the
+agent's id and never by a name, and tells it when you go back to the list. Where a host does not hand that part to the
 card, a row has no Open, and an Agent report has All agents only where the list came with it or the host lets the card
 ask for the server's tools.
+
+Claude Code's desktop app does not hand the model what the page tells it, so in that app Jason's plugin carries the
+view instead: after Open or All agents, your next message tells your agent which view the card shows, by the agent's id
+or as the list, with no message and no turn of its own. To get there, the page puts the view's words, such as "The card
+shows the list of agents.", into your message box, and the plugin takes them out again at once, unsent; where those
+words replaced a draft of yours, or were added after it, the draft is put back as it was. The plugin does so for ten
+minutes after the agent last drew a card, and the page says the view only within ten minutes of drawing the card it
+moves in. Where Jason's plugin is not running, the view's words stay in the box for you to delete or send.
 
 ### The sentence sent for you
 
@@ -86,8 +93,10 @@ only after a Start card, and only the Go of the Start card the agent drew last: 
 shows, or the creation of the agent it proposes. Your Stop ends it at once: nothing more is sent until the agent draws
 a card again, and a sentence that was on its way when you pressed Stop goes back into the box.
 
-Anything else in the box is left alone: a draft of yours, a draft with a card's sentence inside it, and a sentence you
-typed, pasted or changed by hand. A sentence you recall from your earlier messages is not sent either; you press
+Where a press's sentence took the place of a draft of yours, the sentence is sent and the draft put back, but only into
+a box that is still empty. Where the sentence was added after your draft, nothing is sent: the box stays as it is, for
+you. Anything else in the box is left alone: a draft of yours, a draft with a card's sentence inside it, and a sentence
+you typed, pasted or changed by hand. A sentence you recall from your earlier messages is not sent either; you press
 Enter to send it. Where the box cannot be emptied, as while a dialog is open, the sentence stays there for your Enter;
 where the send fails, it is put back, but only into a box that is still empty. Where the agent is still working, the
 sentence waits and is sent as a turn of its own once the agent's turn ends. More than ten minutes after the last card,
@@ -175,6 +184,10 @@ sends for you, but it is your message: the agent answers it as your words, and G
   each card the agent drew, and a Go only as the Start card drawn last shows it. The
   plugin tells your own typing, a recall from history and an undo by what Claude Code reports of them; a press that
   puts the very sentence the box already holds is not seen, and that sentence waits for your Enter.
+- The view the Agents card moved to reaches your agent through the message box. Where Jason's plugin is not running in
+  Claude Code, the view's words stay in the box for you to delete or send. While the plugin reads the box, anything
+  that can put those words there sets the view your next message tells, in fixed words and an id, though not
+  necessarily the view on screen.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a

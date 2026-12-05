@@ -18,7 +18,13 @@ import {
     type MoveHost,
 } from './agents-move';
 import { readAnswer } from './answer';
-import { armedForMs, WHISPER as BRIDGE_WHISPER } from '../../../embedded/claude-code/hooks/bridge-core';
+import {
+    armed,
+    armedForMs,
+    disarmed,
+    tickAt,
+    WHISPER as BRIDGE_WHISPER,
+} from '../../../embedded/claude-code/hooks/bridge-core';
 
 // The move between the Agents card and one agent's report, inside the card's own frame: the reports the result carries
 // in _meta (road a), a fresh report from the server's own tool where the host runs it for the page (road c), and what
@@ -283,11 +289,24 @@ describe('the whisper: the view a press moved to, said into the message box as w
     const fromReport = () =>
         bundleOf({ _meta: { 'jason/agents': list, 'jason/reports': { [id(1)]: report(1) } } }, readAnswer(report(1)));
 
-    it("is off on this branch, by the one switch, which is the bridge's switch too", () => {
-        expect(WHISPER).toBe(false);
-        expect(whispers(WHISPER, true, true, 0)).toBe(false);
+    it("is on in this release, by the one switch, which is the bridge's switch too", () => {
+        expect(WHISPER).toBe(true);
+        expect(whispers(WHISPER, true, true, 0)).toBe(true);
         // The plugin's half reads its own constant: the two are one switch, held equal here.
         expect(BRIDGE_WHISPER).toBe(WHISPER);
+    });
+
+    it('off, both halves are inert: the page says nothing into the box, and the bridge leaves a whisper there unsent', () => {
+        for (const reported of [true, false])
+            for (const meta of [true, false])
+                for (const since of [0, whisperWindowMs - 1]) expect(whispers(false, reported, meta, since)).toBe(false);
+        const bridge = armed(disarmed, 1_000_000, '', 'toolu_1');
+        for (const whisper of [reportContext(id(1)), listContext])
+            for (const last of ['', 'a draft', null]) {
+                const tick = tickAt(bridge, 1_000_300, whisper, 0, last, false);
+                expect(tick.act).toBe('none');
+                expect(tick.bridge.seen).toBe(whisper);
+            }
     });
 
     it('is on only with the switch, the message capability the host reported, and the _meta the result carried', () => {

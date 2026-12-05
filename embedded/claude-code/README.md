@@ -253,6 +253,13 @@ plugin hears for that fill. The bridge sends it.
   the engine put back (a bridged sentence may come back that way after a Stop), another plugin's fill and the bridge's
   own, `app` and a kind not known yet. A text once accounted for needs a fresh fill before it is sent, so nothing is
   sent twice for one fill, and a read during which any such event came acts on nothing.
+- **A draft the fill replaced is put back.** Where the box's text the bridge last accounted for, by a read or an event,
+  was a draft (not empty, no sentence, no whisper) and the box then reads exactly a sentence with no event between, the
+  host's fill replaced that draft: the bridge sends the sentence as above and, once the send has entered, fills the
+  draft back, but only into a box still empty, accounted for before that fill, so it is never sent.
+- **A sentence appended to a draft is not sent.** Where the box reads that draft, then a separator of at most four
+  characters with no letter or digit in it, then exactly one sentence, the host appended the sentence: the bridge
+  leaves the box alone and logs the separator by its character codes alone, so a sitting learns the host's separator.
 - **Left alone**: everything else in the box, a draft with a sentence inside it included; the person presses Enter, as
   before the bridge. A box that refuses to be emptied (a dialog holds the keys, a hook keeps the text out) keeps its
   sentence for the person's Enter.
@@ -265,19 +272,30 @@ plugin hears for that fill. The bridge sends it.
   on, the host's handshake named `message`, the tool result's `_meta` reached the page and the page drew that result
   less than ten minutes ago; never on a card's first drawing. The switch has a second half in the plugin, `WHISPER` in
   `hooks/bridge-core.ts`, which a test of the UI holds equal to the page's, and the page's ten minutes to the
-  bridge's. The switch is off in this build, and off the bridge does nothing with a whisper: it is no sentence, so it
-  is left in the box like any other text, and no view is kept or told. On, while armed, a fresh fill that is exactly
-  one whisper is emptied, never
-  submitted; and since a fill may replace or append to a draft, the bridge keeps the box's last text it read, or that
-  an event reported: a box that holds that text with a whisper after it (with or without a separator) is filled back
-  with the text alone, and a whisper alone where the last text was a draft is filled back with the draft. Each case
-  writes one fixed line to the debug log, never a word of the box.
+  bridge's. The switch is on in this release. Off, the bridge does nothing with a whisper: it is no sentence, so it is
+  left in the box like any other text, and no view is kept or told; a test of the UI holds both halves inert then. On,
+  while armed, a fresh fill that is exactly one whisper is emptied, never submitted; and since a fill may replace or
+  append to a draft, the bridge keeps the box's last text it read, or that an event reported: a box that holds that
+  text with a whisper after it (with or without a separator) is filled back with the text alone, and a whisper alone
+  where the last text was a draft is filled back with the draft. What it means for the person: Open or All agents tells
+  their agent the view on their next message, with no message and no turn of its own, and a draft the whisper replaced
+  or was appended to is put back. Where Jason's plugin is not running, the whisper stays in the box for the person to
+  delete or send.
 - **The view goes with the next prompt.** The bridge keeps the view the last whisper named, an agent's id or the list,
   and a `prompt.submit` hook adds it to the person's next prompt as `context`, once after each change, in closed
   words: `The Agents card in this conversation shows the Agent report of the agent <id>.` or `... shows the list of
   agents.` Only a prompt the person sent (origin `composer`, `bridge` or `sdk`, never one marked `isMeta`) carries it,
   never the bridge's own sends or another plugin's. The view is forgotten when `show_agent` or `show_agents` runs again,
   a fresh card showing its own first view, and when the session ends.
+
+- **The log.** Every outcome writes one fixed line with `$.ui.log(line, { to: 'debug' })`: the engine's debug log
+  (`claude --debug` or `--debug-file`, each line led by the plugin's name), nothing on screen. Each line begins
+  `jason bridge:` and holds closed words alone, a sentence named by its form in `hooks/sentences.ts` with the id it
+  carries, never a word of the box: armed (by which card's tool), a send, a send that did not enter, a refused emptying,
+  a sentence or a draft put back or not, an appended sentence with its separator's codes, a Go no Start card allowed, a
+  sentence of a card's call already spent, a sentence an event put in the box (`edit`, `history`, `clear`, `undo`,
+  `engine`, `app`, `other plugin`, `unknown`), a whisper taken out, the view added to a prompt, and disarmed (`ten
+  minutes`, `stop`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole list.
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
 the Go a Start card drawn last allowed; and anything that can put text into the message box can make the plugin send
@@ -440,6 +458,7 @@ Named here, not mended:
   event reports by the box changing between two reads: a page's fill that leaves the box as it already stood is not
   seen, and waits for the person's Enter. A recall from history is not sent. The bridged sentence passes every
   `prompt.submit` hook, which can rewrite or drop it.
-- Likewise, with the whisper switched on, anything that can put a whisper into the message box while the bridge is
-  armed sets the view the person's next prompt tells the model: closed words and an id of the runtime's shape, never
-  other text, but not necessarily the view on screen.
+- Likewise, with the whisper switched on, as in this release, anything that can put a whisper into the message box
+  while the bridge is armed sets the view the person's next prompt tells the model: closed words and an id of the
+  runtime's shape, never other text, but not necessarily the view on screen. Where the plugin is not running, the
+  page's whisper stays in the box for the person to delete or send.

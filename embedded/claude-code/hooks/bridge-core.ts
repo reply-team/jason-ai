@@ -52,7 +52,7 @@ export const FRESH_CARD_TOOLS: readonly string[] = ['show_agent', 'show_agents']
  * test of the UI holds the two equal: one switch. Off, the bridge does nothing with a whisper: it is no sentence, so it
  * is left in the box like any other text, and no view is kept or told.
  */
-export const WHISPER = false
+export const WHISPER = true
 
 /** How long the bridge stays armed after the last card's call, by the engine's clock; a send does not extend it. */
 export const armedForMs = 600_000
