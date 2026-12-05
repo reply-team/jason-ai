@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  answered, armed, asOfIn, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
+  answered, armed, asOfIn, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, disarmsAt, emptied, ended, eventKind,
+  FRESH_CARD_TOOLS,
   forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, owedAfter, owedLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs,
   putBack, readBox,
   seenIn, sendGapMs, sends, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
@@ -109,6 +110,16 @@ test('ten minutes after the last card\'s call a read disarms and sends nothing; 
   // A clock read as earlier than the arming acts on nothing: the read took its moment before an arming that landed.
   expect(read(fresh(), T0 - 1, TODAY)).toEqual({ act: 'none', bridge: fresh() })
   expect(read(disarmed, T0, TODAY).act).toBe('disarm')
+})
+
+test('a read disarms the bridge by the clock alone, with no box: past the ten minutes or disarmed, never by an earlier clock', () => {
+  expect(disarmsAt(fresh(), T0 + armedForMs - 1)).toBe(false)
+  expect(disarmsAt(fresh(), T0 + armedForMs)).toBe(true)
+  expect(disarmsAt(disarmed, T0)).toBe(true)
+  expect(disarmsAt(fresh(), T0 - 1)).toBe(false)
+  for (const now of [T0 - 1, T0, T0 + armedForMs - 1, T0 + armedForMs]) {
+    expect(disarmsAt(fresh(), now)).toBe(read(fresh(), now, '').act === 'disarm')
+  }
 })
 
 test('at most one bridged send a second: a fill inside it waits, unaccounted, and is sent by a later read', () => {

@@ -1686,6 +1686,31 @@ test('a read that rejects while the box stands empty keeps the draft owed: the n
   expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.', 'jason bridge: put back the draft a card sentence was put into.'])
 })
 
+test('a read that rejects, with nothing owed, acts on nothing and fails nothing: the next read that answers sends', async ($, on) => {
+  const { clock, box, submitted, logged, faults, press } = setUp(on)
+  await card($)
+  box.text = press(TODAY)
+  faults.rejectReads = true
+  await clock.advance(5 * pollMs)
+  expect(submitted).toEqual([])
+  faults.rejectReads = false
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.'])
+})
+
+test('reads that reject past the ten minutes still end them: the bridge is disarmed, and its timer reads no more', async ($, on) => {
+  const { clock, logged, faults, reads } = setUp(on)
+  await card($)
+  await clock.advance(armedForMs - 2 * pollMs)
+  faults.rejectReads = true
+  await clock.advance(4 * pollMs)
+  const after = reads()
+  await clock.advance(10 * pollMs)
+  expect(reads()).toBe(after)
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_today.', 'jason bridge: disarmed (ten minutes).'])
+})
+
 test('a key typed while the box stands empty costs the draft a press was put into: dropped, said once, never filled over the key or after it', async ($, on) => {
   const { hold, release } = holding()
   const { clock, box, fills, submitted, logged, press } = setUp(on, { hold })

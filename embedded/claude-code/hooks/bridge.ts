@@ -2,8 +2,8 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 
 import { maySendIn } from './agents-core'
 import {
-  answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
-  goOf, isArmedAt, isPersonsPrompt, logLine, mayTickAt, noteLine, owedAfter, owedLine, START_TOOL,
+  answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, disarmsAt, emptied, ended, eventKind, forgotten,
+  FRESH_CARD_TOOLS, goOf, isArmedAt, isPersonsPrompt, logLine, mayTickAt, noteLine, owedAfter, owedLine, START_TOOL,
   pollMs, pressIn, putBack, readBox, recalled, seenIn, sends, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent, WHISPER,
   WHISPER_LINES,
 } from './bridge-core'
@@ -156,9 +156,9 @@ async function repay($: Engine, held: Held): Promise<void> {
 
 /**
  * The box is owed what the bridge emptied it of, and it is put back now where the box stands empty; else at a later
- * read, while the bridge is armed. It is owed one thing at a time, the latest: what an earlier send left owed, and still
- * is, is dropped with its line. With no timer running the bridge was disarmed while the send was on its way: what it
- * leaves owed is dropped at once, never filled into the box; a disarm during the put-back drops it there.
+ * read, while the bridge is armed. It is owed one thing at a time, the latest: what an earlier send left owed, and
+ * still is, is dropped with its line. With no timer running the bridge was disarmed while the send was on its way:
+ * what it leaves owed is dropped at once, never filled into the box; a disarm during the put-back drops it there.
  */
 async function owe($: Engine, held: Held, owed: Owed): Promise<void> {
   drop($, held, 'another')
@@ -197,6 +197,20 @@ async function idleNow($: Engine): Promise<boolean> {
   return info !== null && maySendIn(info.state?.status)
 }
 
+/**
+ * A read found the ten minutes over, or the session ended while it read: the bridge is disarmed, its timer cancelled,
+ * the view forgotten and what the box is owed dropped. Only a bridge still armed when the read came back ran out its
+ * ten minutes: one the session's end disarmed during the read was logged there.
+ */
+function disarm($: Engine, held: Held): void {
+  const timedOut = held.bridge.armedAt !== null
+  held.bridge = ended(held.bridge)
+  stop(held)
+  held.memory = forgotten(held.memory)
+  if (timedOut) log($, logLine.disarmed('ten minutes'))
+  drop($, held, 'disarmed')
+}
+
 /** One read of the box, while armed. */
 async function tick($: Engine, held: Held): Promise<void> {
   const now = momentOf(await $.clock.now().catch(() => null))
@@ -214,21 +228,20 @@ async function tick($: Engine, held: Held): Promise<void> {
     // Whether the session is idle matters only to a read that may send, which is one after a read that found a sentence;
     // it is read before the box, so an event during either read leaves this one acting on nothing.
     const idle = held.bridge.pending === null || (await idleNow($))
-    const box = await $.prompt.read()
+    const box = await $.prompt.read().catch(() => null)
+    // A read that rejects found nothing to act on: it keeps nothing of the box and acts on nothing, but past the ten
+    // minutes, which needs no box, it disarms the bridge as any read does.
+    if (box === null) {
+      if (held.bridge.armedAt === armedAt && disarmsAt(held.bridge, now)) disarm($, held)
+      return
+    }
     await learn($, held, box.text)
     // A card's call that armed the bridge during the read came after this read's moment: the read acts on nothing, so it
     // never disarms a bridge just armed. The next read decides.
     if (held.bridge.armedAt !== armedAt) return
     const step = tickAt(held.bridge, now, box.text, changes, held.memory.read, WHISPER, idle)
     if (step.act === 'disarm') {
-      // Only a bridge still armed when the read came back ran out its ten minutes: one the session's end disarmed during
-      // the read was logged there.
-      const timedOut = held.bridge.armedAt !== null
-      held.bridge = step.bridge
-      stop(held)
-      held.memory = forgotten(held.memory)
-      if (timedOut) log($, logLine.disarmed('ten minutes'))
-      drop($, held, 'disarmed')
+      disarm($, held)
       return
     }
     held.bridge = step.bridge

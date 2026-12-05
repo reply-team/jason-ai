@@ -206,6 +206,13 @@ function sighted(bridge: Bridge, press: Press, now: number): { readonly bridge: 
 export const isArmedAt = (bridge: Bridge, now: number): boolean =>
   bridge.armedAt !== null && now >= bridge.armedAt && now - bridge.armedAt < armedForMs
 
+/**
+ * Whether a read at `now` disarms the bridge, which needs no box: it is not armed, or was armed ten minutes ago or
+ * longer; never a read whose moment stands before an arming that landed while it read.
+ */
+export const disarmsAt = (bridge: Bridge, now: number): boolean =>
+  !(bridge.armedAt !== null && now < bridge.armedAt) && !isArmedAt(bridge, now)
+
 /** Whether the bridge may send: armed by a card's call, and no Stop since. */
 export const sends = (bridge: Bridge): boolean => bridge.armedAt !== null && bridge.call !== null
 
@@ -516,7 +523,7 @@ export function tickAt(
   // A read whose moment stands before the arming that landed while it read acts on nothing, and never disarms the bridge
   // just armed: the next read decides.
   if (bridge.armedAt !== null && now < bridge.armedAt) return { act: 'none', bridge }
-  if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
+  if (disarmsAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
   // A box back at the text last accounted for no longer holds what a read found: nothing found is kept, the fresh stamp
   // included, so the same press put back later (an undo, a paste, a draft the host restores) is a stamp seen before.
   if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null, fresh: null } }
