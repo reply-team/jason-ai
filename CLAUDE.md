@@ -21,7 +21,7 @@ repository is for changing Jason.
   the update feeds and the block maps; `desktop/README.md` says how it is built and tested, and `docs/desktop.md` is its
   page for a person.
 - `embedded/claude-code/` — Claude Code's plugin that Jason places itself: the registration of the cards' server and the
-  hooks module of the two strips, embedded into the executable; its `README.md` says how it is tested.
+  hooks module of the three strips, embedded into the executable; its `README.md` says how it is tested.
 - `get/` — the Cloudflare Worker that answers the short paths of `get.jasonharness.ai` (`/install`, `/desktop/*`,
   `/stats`); `get/README.md` says how it is tested and deployed.
 - `LICENSE` — MIT, for everything in the repository, the runtime included; every archive carries it as `LICENSE`, beside

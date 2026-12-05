@@ -539,11 +539,15 @@ internal static class StartCard
     }
 
     /// <summary>
-    /// An account as the model is told it: never by its profile, text anybody with the run token writes into a route, which
-    /// the page draws.
+    /// An account as the model is told it, plainly: the profile the route names, as the card draws it, since the agent is
+    /// given the card's data. The profile is text anybody who can write a route writes, so it stands in quotes as a name, with
+    /// any quote of its own made a plain one and any line break or other control character a space, so that it cannot end
+    /// its quotes or start a line of the summary.
     /// </summary>
     private static string AccountWords(JsonObject account) =>
-        CardFacts.Text(account["profile"]) is null ? "whichever of its accounts is current" : "the account the card names";
+        CardFacts.Text(account["profile"]) is not { } profile
+            ? "whichever of its accounts is current"
+            : $"account \"{new string([.. profile.Select(each => each == '"' ? '\'' : char.IsControl(each) ? ' ' : each)])}\"";
 
     private static string AccountsSentence(JsonObject each)
     {
