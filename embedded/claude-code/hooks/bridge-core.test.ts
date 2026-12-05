@@ -146,14 +146,13 @@ test('a box the person changed by typing is not sent, even when it comes to read
   expect(read(typed, T0 + 600, TODAY).act).toBe('none')
 })
 
-test('every kind of change the engine reports is accounted for but an app\'s composer', () => {
-  for (const kind of ['edit', 'history', 'clear', 'undo', 'plugin', 'engine', 'a kind not known yet']) {
+test('every kind of change the engine reports is accounted for, an app\'s composer and a kind not known yet included', () => {
+  for (const kind of ['edit', 'history', 'clear', 'undo', 'plugin', 'app', 'engine', 'a kind not known yet']) {
     const after = changedBy(fresh(), kind, TODAY)
     expect(after.seen).toBe(TODAY)
     expect(after.changes).toBe(1)
-    expect(read(after, T0 + 300, TODAY).act).toBe('none')
+    expect(twice(after, T0 + 300, TODAY).act).toBe('none')
   }
-  expect(changedBy(fresh(), 'app', TODAY)).toEqual(fresh())
 })
 
 test('a read during which an event came acts on nothing; the next read decides', () => {

@@ -421,11 +421,12 @@ test('a box the person typed into is not sent, even where it comes to read exact
   expect(submitted).toEqual([])
 })
 
-test('an undo, a draft the engine put back and another plugin\'s fill are not sent', async ($, on) => {
+test('an undo, a draft the engine put back, another plugin\'s fill, an app\'s composer and a kind not known yet are not sent', async ($, on) => {
   const { clock, box, submitted } = setUp(on)
   await card($)
-  for (const kind of ['undo', 'engine', 'plugin']) {
-    box.text = kind === 'undo' ? TODAY : kind === 'engine' ? MORE : NEW
+  const texts: Record<string, string> = { undo: TODAY, engine: MORE, plugin: NEW, app: 'Show the Agents card again.', later: 'Show the Start card again.' }
+  for (const kind of ['undo', 'engine', 'plugin', 'app', 'later']) {
+    box.text = texts[kind]!
     await changed($, box.text, kind)
     await clock.advance(5 * pollMs)
   }
