@@ -4,10 +4,11 @@ import { maySendIn } from './agents-core'
 import {
   answered, armed, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
   goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
-  pollMs, putBack, readBox, recalled, sends, spentBy, spliced, STAMP_STORE_KEY, stopped, tailOf, tickAt, told, viewed, wasSent, WHISPER,
-  WHISPER_LINES,
+  pollMs, putBack, readBox, recalled, sends, spentBy, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory } from './bridge-core'
+import { keepStamps, readStamps, storeState } from './bridge-store'
+import type { StoreState } from './bridge-store'
 import { inert } from './connect'
 import { isCardSentence, pressOf } from './sentences'
 import { isDecidingSurface, momentOf } from './decide-core'
@@ -26,34 +27,48 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // disarmed. A whisper the card's page said into the box, the view the Agents card moved to, is taken out and never
 // sent, after a Stop too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to
 // the model while the Agents card is fresh. A prompt that enters with a press stamp, the person's own Enter on a press,
-// spends the stamp and enters without it. The stamps seen are kept for the session, and the newest of them in the
-// plugin's own store for later sessions: stamps alone, never a text. Each outcome is one fixed line of the debug log,
-// led by `jason bridge:` (logLine in the core).
+// spends the stamp and enters without it. The stamps seen are kept for the session, and, best effort, the newest of them
+// in the plugin's own store for later sessions: stamps alone, never a text; a store that fails or never answers holds
+// nothing up, and the session's memory and the minute still bound every send. Each outcome is one fixed line of the
+// debug log, led by `jason bridge:` (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
 
 /**
  * One bridge per load of the module: what it accounts the box for, its timer, when the read under way began, what it
- * keeps of the box's last read and the card's view, and how many Stops and ends came, so a card's call that a Stop came
- * during arms nothing.
+ * keeps of the box's last read and the card's view, how many Stops and ends came, so a card's call that a Stop came
+ * during arms nothing, and how the plugin's own store has answered.
  */
-type Held = { bridge: Bridge; timer: Timer | null; reading: number; memory: Memory; stops: number; kept: string | null }
+type Held = { bridge: Bridge; timer: Timer | null; reading: number; memory: Memory; stops: number; store: StoreState }
+
+/** The stamps other sessions kept, joined to the session's own where the store gave them. */
+function join(held: Held, stored: unknown): void {
+  held.bridge = recalled(held.bridge, stored)
+}
 
 /**
- * The stamps seen are kept for later sessions, where one was added since the last time: what the store holds and these,
- * the newest `STAMPS_KEPT`. A store that refuses keeps nothing; this session still holds them.
+ * The stamps seen are kept for later sessions, where one was added since the last write was tried; never awaited, so a
+ * store that never answers holds nothing up.
  */
-async function keep($: Engine, held: Held): Promise<void> {
-  const newest = held.bridge.stamps.at(-1)
-  if (newest === undefined || newest === held.kept) return
-  held.kept = newest
-  try {
-    const stored: unknown = await $.store.get(STAMP_STORE_KEY)
-    await $.store.set(STAMP_STORE_KEY, tailOf(stored, held.bridge.stamps))
-  } catch {
-    held.kept = null
-    log($, logLine.stampsUnkept)
-  }
+function keep($: Engine, held: Held): void {
+  void keepStamps($, held.store, line => log($, line), () => held.bridge.stamps, stored => join(held, stored))
+}
+
+/** What the store holds is read, never awaited by a hook, and joined to the session's stamps when it answers. */
+async function recall($: Engine, held: Held): Promise<void> {
+  const read = await readStamps($, held.store, line => log($, line))
+  if (read !== null) join(held, read.value)
+}
+
+/**
+ * Where the box holds a press of a stamp this session never saw, the store is read first, for at most `storeWaitMs`, so a
+ * stamp another session saw since this one was armed is not made fresh; a store that failed or did not answer in time is
+ * not waited on again until it answers.
+ */
+async function learn($: Engine, held: Held, text: string): Promise<void> {
+  const press = pressOf(text)
+  if (press === null || held.store.down || held.bridge.fresh === press.stamp || held.bridge.stamps.includes(press.stamp)) return
+  await recall($, held)
 }
 
 function stop(held: Held): void {
@@ -134,6 +149,7 @@ async function tick($: Engine, held: Held): Promise<void> {
     // it is read before the box, so an event during either read leaves this one acting on nothing.
     const idle = held.bridge.pending === null || (await idleNow($))
     const box = await $.prompt.read()
+    await learn($, held, box.text)
     // A card's call that armed the bridge during the read came after this read's moment: the read acts on nothing, so it
     // never disarms a bridge just armed. The next read decides.
     if (held.bridge.armedAt !== armedAt) return
@@ -149,7 +165,7 @@ async function tick($: Engine, held: Held): Promise<void> {
       return
     }
     held.bridge = step.bridge
-    void keep($, held)
+    keep($, held)
     // A read no event came during is the box's last text, which a whisper's fill is measured against.
     if (held.bridge.changes === changes) held.memory = readBox(held.memory, box.text)
     if (step.act === 'whisper') {
@@ -218,17 +234,12 @@ async function arm(
   if (!surfaces.some(isDecidingSurface)) return
   const now = momentOf(await $.clock.now().catch(() => null))
   if (now === null) return
-  // The stamps later sessions are kept: a bridge that cannot read them arms nothing, so no stamp an earlier session saw is
-  // ever sent.
-  const stored = await $.store.get(STAMP_STORE_KEY).then(value => ({ value }), () => null)
-  if (stored === null) {
-    log($, logLine.stampsUnread)
-    return
-  }
   const box = await $.prompt.read()
   if (held.stops !== stops) return
-  held.bridge = armed(recalled(held.bridge, stored.value), now, box.text, call, go)
-  void keep($, held)
+  // Armed on the session's memory at once; the stamps the store keeps for later sessions are joined when it answers.
+  held.bridge = armed(held.bridge, now, box.text, call, go)
+  void recall($, held)
+  keep($, held)
   held.memory = readBox(held.memory, box.text)
   if (FRESH_CARD_TOOLS.includes(tool)) held.memory = carded(held.memory, began ?? now)
   if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
@@ -247,7 +258,7 @@ function noteEvent($: Engine, held: Held, origin: { readonly kind: string; reado
 }
 
 export const registerBridge = (on: On): void => {
-  const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank, stops: 0, kept: null }
+  const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank, stops: 0, store: storeState() }
 
   // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
   // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A Start card's
@@ -275,14 +286,14 @@ export const registerBridge = (on: On): void => {
     held.bridge = changedBy(held.bridge, 'edit', after.text)
     held.memory = readBox(held.memory, after.text)
     noteEvent($, held, { kind: 'edit' }, after.text)
-    void keep($, held)
+    keep($, held)
     return after
   })
   on('prompt.change', async ($, e, next) => {
     held.bridge = changedBy(held.bridge, e.origin.kind, e.text)
     held.memory = readBox(held.memory, e.text)
     noteEvent($, held, e.origin, e.text)
-    void keep($, held)
+    keep($, held)
     return next(e)
   })
 
@@ -295,7 +306,7 @@ export const registerBridge = (on: On): void => {
     if (press !== null) {
       held.bridge = spentBy(held.bridge, e.text)
       log($, logLine.unstamped(press.sentence))
-      void keep($, held)
+      keep($, held)
     }
     const input = press === null ? e : { ...e, text: press.sentence }
     const now = held.memory.view === null ? null : momentOf(await $.clock.now().catch(() => null))

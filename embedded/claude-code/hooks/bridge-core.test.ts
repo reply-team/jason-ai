@@ -693,8 +693,7 @@ test('every line of a stamp the bridge logs has the one prefix, a sentence by it
   expect(logLine.seen(TODAY)).toBe('jason bridge: did not send refresh-today: its press stamp was seen before.')
   expect(logLine.late(TODAY)).toBe('jason bridge: did not send refresh-today: its press stamp is more than a minute from this clock.')
   expect(logLine.unstamped(GO)).toBe(`jason bridge: took the press stamp off go-start ${CMP} as it entered.`)
-  expect(logLine.stampsUnread).toBe('jason bridge: the press stamps kept for later sessions could not be read; nothing is armed.')
-  expect(logLine.stampsUnkept).toBe('jason bridge: the press stamps seen could not be kept for later sessions.')
+  expect(logLine.storeDown).toBe('jason bridge: the plugin\'s own store did not answer; the press stamps seen are kept by this session alone.')
   for (const kind of ['bare', 'seen', 'late'] as const) expect(noteLine({ kind, sentence: TODAY })).toBe(logLine[kind](TODAY))
 })
 

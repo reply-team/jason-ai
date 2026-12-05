@@ -82,6 +82,15 @@ export const STAMPS_KEPT = 200
 /** The key of the plugin's own store under which the tail of stamps seen is kept for later sessions: stamps, no text. */
 export const STAMP_STORE_KEY = 'bridge.stamps'
 
+/**
+ * How long a read of the box waits for the plugin's own store, at most, where it first finds a stamp never seen; and how
+ * long the store has to answer a card's call's read before it counts as not answering. The store never gates a send.
+ */
+export const storeWaitMs = 1_000
+
+/** How many times a write of the stamps is made, where another session wrote between its read and its write. */
+export const STORE_TRIES = 3
+
 /** A stamp as the store keeps it: its eight characters. */
 const stampShape = /^[0-9a-z]{8}$/
 
@@ -529,8 +538,7 @@ export const logLine = {
   late: (sentence: string): string =>
     `${LOG_PREFIX} did not send ${named(sentence)}: its press stamp is more than a minute from this clock.`,
   unstamped: (sentence: string): string => `${LOG_PREFIX} took the press stamp off ${named(sentence)} as it entered.`,
-  stampsUnread: `${LOG_PREFIX} the press stamps kept for later sessions could not be read; nothing is armed.`,
-  stampsUnkept: `${LOG_PREFIX} the press stamps seen could not be kept for later sessions.`,
+  storeDown: `${LOG_PREFIX} the plugin's own store did not answer; the press stamps seen are kept by this session alone.`,
   waiting: (sentence: string): string => `${LOG_PREFIX} left ${named(sentence)} in the box until the session is idle.`,
   whispered: (sentence: string): string =>
     `${LOG_PREFIX} a whisper came while ${named(sentence)} waited; it is back in the box, unsent, for the person's Enter.`,

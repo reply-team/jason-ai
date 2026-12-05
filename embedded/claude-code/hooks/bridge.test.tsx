@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { armedForMs, pollMs, sendGapMs, WHISPER } from './bridge-core'
+import { armedForMs, pollMs, sendGapMs, storeWaitMs, WHISPER } from './bridge-core'
 
 // The composer bridge in the engine, with a stand-in clock and a stand-in message box. A card's page puts its sentence
 // into the box with no event a plugin hears, so here the page's fill is the box changing under a read, and the person's
@@ -48,8 +48,15 @@ type Setting = {
   duringRead?: () => Promise<void>
   /** What the plugin's own store holds at the start: the stamps an earlier session kept. */
   stored?: Readonly<Record<string, unknown>>
-  /** The plugin's own store refuses every read. */
-  storeFails?: true
+  /**
+   * The plugin's own store fails: every call throws, every call is refused, or no call ever answers while the test runs
+   * (each is let go, answering nothing, when the test calls `release`).
+   */
+  storeFails?: 'throws' | 'refuses' | 'silent'
+  /** Only the store's writes fail, by throwing. */
+  storeWritesFail?: true
+  /** Runs inside a versioned read of the store, once it has its answer and before it gives it: another session's write. */
+  duringStoreRead?: () => void
 }
 
 // The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
@@ -60,15 +67,45 @@ function setUp(on: On, setting: Setting = {}) {
   const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
   on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
   const clock = mock.clock(on, { now: 1_000_000 })
-  // The plugin's own store, in memory: what a test reads back is what the plugin set.
+  // The plugin's own store, in memory, each key with a version as the engine keeps one: what a test reads back is what
+  // the plugin set. A write under a version the key no longer stands at is not made.
   const store: Record<string, unknown> = { ...setting.stored }
-  on('store.get', (_, e) => {
-    if (setting.storeFails === true) throw new Error('the store is locked')
-    return { value: store[e.key] } as never
+  const versions: Record<string, number> = Object.fromEntries(Object.keys(store).map(key => [key, 1]))
+  const storeCalls = { gets: 0, sets: 0 }
+  let release = (): void => {}
+  const silence = new Promise<void>(resolve => { release = resolve })
+  /** Another session's write: the key holds `value` at a new version. */
+  const write = (key: string, value: unknown): void => {
+    store[key] = value
+    versions[key] = (versions[key] ?? 0) + 1
+  }
+  const failing = async (): Promise<{ deny: string } | null> => {
+    if (setting.storeFails === 'throws') throw new Error('the store is locked')
+    if (setting.storeFails === 'refuses') return { deny: 'the store is locked' }
+    if (setting.storeFails === 'silent') {
+      await silence
+      return { deny: 'let go' }
+    }
+    return null
+  }
+  on('store.get', async (_, e) => {
+    storeCalls.gets++
+    const failed = await failing()
+    if (failed !== null) return failed as never
+    const value = store[e.key]
+    const version = versions[e.key] ?? 0
+    if (e.isVersioned === true) setting.duringStoreRead?.()
+    return (e.isVersioned === true ? { value, version } : { value }) as never
   })
-  on('store.set', (_, e) => {
-    store[e.key] = JSON.parse(JSON.stringify(e.value)) as unknown
-    return { value: undefined } as never
+  on('store.set', async (_, e) => {
+    storeCalls.sets++
+    const failed = await failing()
+    if (failed !== null) return failed as never
+    if (setting.storeWritesFail === true) throw new Error('the store is locked')
+    const version = versions[e.key] ?? 0
+    if (e.ifVersion !== undefined && e.ifVersion !== version) return { value: { isSet: false, version } } as never
+    write(e.key, JSON.parse(JSON.stringify(e.value)) as unknown)
+    return { value: e.ifVersion === undefined ? undefined : { isSet: true, version: versions[e.key] } } as never
   })
   on('session.surfaces', async () => {
     if (setting.duringSurfaces !== undefined) await setting.duringSurfaces()
@@ -132,7 +169,7 @@ function setUp(on: On, setting: Setting = {}) {
   on('session.stop', (_, e) => ({ isTurnRunning: e.isTurnRunning }))
   /** A sentence as the card's page puts it into the box on a press now: with the stamp of the clock's moment after it. */
   const press = (sentence: string): string => `${sentence} ~${clock.now().toString(36).padStart(8, '0')}`
-  return { clock, box, fills, submitted, ran, logged, session, press, store, reads: () => reads }
+  return { clock, box, fills, submitted, ran, logged, session, press, store, write, storeCalls, release, reads: () => reads }
 }
 
 const card = (
@@ -1084,14 +1121,70 @@ test('a stamp an earlier session kept is never sent; the stamps seen here are ke
   expect(store).toEqual({ 'bridge.stamps': [stampOf(1_000_000).slice(2), stampOf(1_001_500).slice(2)] })
 })
 
-test('where the plugin\'s own store cannot be read, nothing is armed: the box is never read', async ($, on) => {
-  const { clock, box, submitted, logged, reads, press } = setUp(on, { storeFails: true })
+// The plugin's own store is best effort: where it fails or never answers, the bridge arms on the session's memory and
+// the minute, and one line of the debug log says so, once.
+
+const STORE_LINE = 'jason bridge: the plugin\'s own store did not answer; the press stamps seen are kept by this session alone.'
+
+for (const how of ['throws', 'refuses', 'silent'] as const) {
+  test(`where the plugin's own store ${how === 'silent' ? 'never answers' : how}, a card's call answers at once and arms as usual, and one line says so, once`, async ($, on) => {
+    const { clock, box, submitted, logged, press, release } = setUp(on, { storeFails: how })
+    const started = Date.now()
+    await card($)
+    expect(Date.now() - started).toBeLessThan(5_000)
+    box.text = press(TODAY)
+    await clock.advance(storeWaitMs + 10 * pollMs)
+    await card($, TODAY_TOOL, 'toolu_2')
+    box.text = press(MORE)
+    await clock.advance(storeWaitMs + 10 * pollMs)
+    expect(submitted.map(each => each.text)).toEqual([TODAY, MORE])
+    expect(lines(logged).filter(line => line.includes('store'))).toEqual([STORE_LINE])
+    release()
+  })
+}
+
+test('a store whose writes fail is written again only for a stamp not seen before, and says so once', async ($, on) => {
+  const { clock, box, submitted, logged, press, storeCalls } = setUp(on, { storeWritesFail: true })
   await card($)
   box.text = press(TODAY)
+  await clock.advance(20 * pollMs)
+  expect(storeCalls.sets).toBe(1)
+  await card($, TODAY_TOOL, 'toolu_2')
+  box.text = press(MORE)
+  await clock.advance(20 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, MORE])
+  expect(storeCalls.sets).toBe(2)
+  expect(lines(logged).filter(line => line.includes('store'))).toEqual([STORE_LINE])
+})
+
+test('a stamp another session kept after this one was armed is never sent: a read that first finds a stamp reads the store', async ($, on) => {
+  const { clock, box, submitted, logged, press, write } = setUp(on)
+  await card($)
+  await clock.advance(pollMs)
+  const filled = press(TODAY)
+  write('bridge.stamps', [filled.slice(-8)])
+  box.text = filled
   await clock.advance(10 * pollMs)
-  expect(reads()).toBe(0)
   expect(submitted).toEqual([])
-  expect(lines(logged)).toEqual(['jason bridge: the press stamps kept for later sessions could not be read; nothing is armed.'])
+  expect(box.text).toBe(filled)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-today: its press stamp was seen before.')
+})
+
+test('a write another session made between this one\'s read and its write is kept: the write is made again on the new version', async ($, on) => {
+  let other = true
+  const { clock, box, submitted, press, store, write } = setUp(on, {
+    duringStoreRead: () => {
+      if (!other) return
+      other = false
+      write('bridge.stamps', ['0000abcd'])
+    },
+  })
+  await card($)
+  const filled = press(TODAY)
+  box.text = filled
+  await clock.advance(2 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(store).toEqual({ 'bridge.stamps': ['0000abcd', filled.slice(-8)] })
 })
 
 test('a Go that waited for idle before a later Start card is never sent by that card\'s call: it stays in the box', async ($, on) => {
