@@ -75,7 +75,9 @@ public sealed class AgentCardTests
         Assert.Equal(1, card["waiting"]!["questions"]!.GetValue<int>());
 
         // What it asked: one agent's reads, the series in the machine's zone from its midnight 29 days back.
-        var series = runtime.Bodies("campaign.activity_by_period");
+        // Its own reads, those that name it: for a client that draws the page, the list it carries in _meta reads every
+        // agent beside them.
+        var series = Own(runtime, "campaign.activity_by_period");
         Assert.Equal(["contacted", "replied"], series.Select(body => body["count"]!.GetValue<string>()).Order());
         Assert.All(series, body =>
         {
@@ -86,14 +88,15 @@ public sealed class AgentCardTests
             Assert.Equal("2026-10-16T09:00:00.000Z", body["until"]!.GetValue<string>());
             Assert.True(body["exclude_archived_contacts"]!.GetValue<bool>());
         });
-        Assert.Equal("2026-09-17T00:00:00.000Z", runtime.Bodies("campaign.activity")[0]["since"]!.GetValue<string>());
-        Assert.All(runtime.Bodies("approval.list"), body => Assert.Equal("cmp_01ARZ3NDEKTSV4RRFFQ69G5F01", body["campaign_id"]!.GetValue<string>()));
+        Assert.Equal("2026-09-17T00:00:00.000Z", Assert.Single(Own(runtime, "campaign.activity"))["since"]!.GetValue<string>());
+        Assert.Single(Own(runtime, "approval.list"));
+        Assert.Single(Own(runtime, "decision.list"));
 
         // As the status card and the Results tab ask: people of archived campaigns left out of the counts of people, and
         // the replies judged over the same window with no such flag.
-        Assert.True(runtime.Bodies("campaign.summary")[0]["exclude_archived_contacts"]!.GetValue<bool>());
-        Assert.True(runtime.Bodies("campaign.activity")[0]["exclude_archived_contacts"]!.GetValue<bool>());
-        var judged = Assert.Single(runtime.Bodies("reply.count"));
+        Assert.True(Assert.Single(Own(runtime, "campaign.summary"))["exclude_archived_contacts"]!.GetValue<bool>());
+        Assert.True(Assert.Single(Own(runtime, "campaign.activity"))["exclude_archived_contacts"]!.GetValue<bool>());
+        var judged = Assert.Single(Own(runtime, "reply.count"));
         Assert.Equal("2026-09-17T00:00:00.000Z", judged["since"]!.GetValue<string>());
         Assert.Equal("2026-10-16T09:00:00.000Z", judged["until"]!.GetValue<string>());
         Assert.Null(judged["exclude_archived_contacts"]);
@@ -155,4 +158,10 @@ public sealed class AgentCardTests
         Assert.True(result["isError"]!.GetValue<bool>());
         Assert.Contains("not in this installation", result["content"]![0]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
     }
+
+    /// <summary>The bodies of one operation that name this test's agent, by <c>campaign_id</c> or as the one of <c>campaign_ids</c>.</summary>
+    private static List<JsonObject> Own(CardsRuntime runtime, string operation) =>
+        [.. runtime.Bodies(operation).Where(body =>
+            body["campaign_id"]?.GetValue<string>() == "cmp_01ARZ3NDEKTSV4RRFFQ69G5F01"
+            || (body["campaign_ids"] is JsonArray ids && ids.Count == 1 && ids[0]!.GetValue<string>() == "cmp_01ARZ3NDEKTSV4RRFFQ69G5F01"))];
 }

@@ -1,11 +1,12 @@
 # Jason's cards
 
 In Claude Code's desktop app, the agent can answer some questions about Jason with a card in the conversation instead
-of a list in text: what waits for you, how one agent is doing, the day at a glance, and the start of a first campaign.
+of a list in text: what waits for you, how one agent is doing, which agents there are, the day at a glance, and the start
+of a first campaign.
 Under a card that has something for you to do, a small strip of buttons follows. This page says what each card is,
 where it is drawn, what the buttons do and what they never do, and the limits that are known.
 
-## 1. The four cards
+## 1. The five cards
 
 Each card is the answer of a read-only tool of Jason's that the agent calls. The numbers and words on it come from the
 same reads a CLI verb makes; a card keeps nothing and changes nothing.
@@ -14,7 +15,18 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced. Up to ten
   waiting items stand as rows, each with Open.
 - **Agent report** (`show_agent`, for one campaign): the agent's status, where its people stand now, the last 30 days
-  of activity, how its messages are decided, and what waits in it, with Review.
+  of activity, how its messages are decided, and what waits in it, with Review; above it, All agents goes back to the
+  Agents card, inside the card's own frame (see the move below).
+- **Agents** (`show_agents`): every agent that is not archived. Its title line says how many agents there are and how
+  many people wait on you in all; an archived agent is left out of every count. A filter stands for All and for each
+  status some agent has (Active, Paused, Draft), each with its count; a status no agent has gets no filter. Switching
+  a filter happens inside the card and makes no call. Up to 50 agents stand as rows, ordered by the people waiting on
+  you first, then by the most contacted in the last 30 days, then by the latest change. Each row has the agent's name
+  with its project under it, its status, People, Waiting (the people waiting on you), and Contacted and Replied over
+  the last 30 days, a window the card names under the table, and Open. The counts are over every agent, not only the
+  rows; where a filter counts more agents than the card lists, it says how many it shows of how many ("50 of 120"),
+  and for a status More asks for the Agents card of that status. Up to 1000 agents are read; beyond them the card says
+  "1000+". The card has no Refresh of its own: the agents strip under it has one (section 3).
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open
@@ -32,12 +44,32 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   is said as that, never as no provider connected: "Reply cannot be used now" where something on this machine holds the
   plugin back, such as a program it needs that is missing or too old, and "The route to Reply cannot send now" where the
   route is the cause, such as a plugin that does not send messages or a binding it refuses. The agent is told all of
-  this too, with where to look for the fix, but never a profile's name: anyone who can write a route can write that
-  name, so the card draws it and the agent's summary only says that the card names it.
+  this too, with where to look for the fix, and it is given the card's data, the profile's name included: for each
+  channel the plugin's id is followed by the account, as in (account "work"). A profile's name is text anyone who can
+  write a route can write, so it stands in the summary as a quoted name, with a quote of its own made a plain one and
+  a line or paragraph break of any kind a space.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
-The buttons that steer the conversation, Open, Review, More, Go and Refresh, never act. Each puts a sentence of fixed
-words and ids into your message box, never a name or any text of a letter, for you to send or not.
+The buttons of a card never act. They steer in one of two ways. Review, More, Go, Open on a row of the Today or Needs
+you card, and Refresh on every card that draws one, put a sentence of fixed words and ids into your message box, never
+a name or any text of a letter, for you to send or not. The Agents card draws no Refresh: the Refresh under it is the
+agents strip's, which sends its own sentence and puts nothing into your message box (section 3). Open on a row of the
+Agents card and All agents on an Agent report move inside the card, as the next part says.
+
+### The move between the list and one agent
+
+Open on a row of the Agents card shows that agent's report, and All agents above the Agent report shows the list again.
+Both happen inside the card's own frame: they put nothing into your message box, send nothing, and are not an act.
+
+So that the model's context stays small, the answer of `show_agents` carries each listed agent's report beside the list
+in a part the model is not given; the model is given the counts, and it can still ask for any one agent's report with
+`show_agent`. The page draws a report from that part. A report opened from the list says that it is as of the list's
+read, with the moment. Where the host lets the card ask Jason's server for its tools, Open asks for a fresh report
+instead, and that report says nothing of being as of the list. The page tells the host which view is on screen, by the
+agent's id and never by a name, and tells it when you go back to the list. Claude Code's desktop app does not hand that to
+the model today, so when you ask about one agent, name the agent you mean. Where a host does not hand that part to the
+card, a row has no Open, and an Agent report has All agents only where the list came with it or the host lets the card
+ask for the server's tools.
 
 ## 2. Where they are drawn
 
@@ -45,13 +77,15 @@ The cards are drawn in Claude Code's desktop app, the Code tab of the Claude des
 jason, which Jason places and registers when it deploys its skills
 ([operating-the-installation](../skills/runtime/operating-the-installation/SKILL.md) says how it is placed, kept and
 taken off). Claude Code in a terminal draws no card: the same tools answer there in a sentence, and the agent goes on in
-text. Another agent host has no cards, and Jason's skills teach the same work in text there.
+text. The reports a card moves between, the Agents card's rows and the list an Agent report goes back to, are carried
+only to a host that draws the page, one that says so when it starts the server. Another agent host has no cards, and
+Jason's skills teach the same work in text there.
 
 They are not offered in Jason Desktop's own chat, which has cards of its own, nor inside a run Jason launched: the
 server lists no tool where `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or `JASON_CONFINED` is in its environment. With no
 runtime running, a tool says so and names `jason runtime start`; it starts nothing.
 
-## 3. The two strips
+## 3. The three strips
 
 - **decide**, right under the Needs you card: for the item the card opened whole, a letter, a reply or a question, one
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records
@@ -72,13 +106,24 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   since a press opens that computer's browser: never where the session is hosted or reached over SSH. Elsewhere a line
   says to sign in to Reply and connect a mailbox or a LinkedIn account on Jason Desktop's Accounts page. A link a press
   makes is handed to the system's own opener and never shown or kept.
+- **agents**, right under the Agents card: one line and two buttons, New agent and Refresh. A press sends one fixed
+  sentence as your own message, as if you had typed it, and starts a turn of the agent; it writes nothing in Jason and
+  runs no program. New agent asks for a new agent to be set up with you ("I want a new agent: a new campaign set up with
+  me. Tell me where to begin."); Refresh asks for the Agents card again ("Show the Agents card again."). Neither
+  sentence carries an id or a name. A press of this strip speaks as you: in a Claude Code that knows such a press (its plugin interface declares it from about
+  2.1.336) the turn it starts counts as your own request, which a press of the other two strips never does. The desktop app
+  carried an older engine (2.1.330) when this was written, where the turn is the plugin's message sent in your words. For a second after any press of the strip no button of it acts, and while the agent
+  is working, or is waiting on you, a press sends nothing and the strip says "The agent is still working: press again once
+  its turn has ended." The buttons are drawn in the desktop app only: elsewhere a line
+  says to ask the agent in words for a new agent or for the Agents card again.
 
 ## 4. A card is not an act
 
 Nothing on a card approves, rejects, answers, starts or connects anything, and the agent is taught never to say that
 one did. You decide with the strip's buttons, or in your own words to the agent, which records your word as
 [approvals-and-questions](../skills/runtime/approvals-and-questions/SKILL.md) says. The agent never presses for you, and
-a decision a press recorded is not recorded a second time.
+a decision a press recorded is not recorded a second time. A press of the agents strip is not an act either: it starts a
+turn as if you had typed its sentence, writes nothing in Jason and runs no program.
 
 ## 5. Known limits
 
@@ -87,6 +132,9 @@ a decision a press recorded is not recorded a second time.
   press starts.
 - The name a decision is recorded under is the session's account name, as the environment gives it.
 - The strip cannot know that the host really drew the card, only that Jason's server served it.
+- An Agent report opened from the Agents card counts what waits in that agent from one read of up to 1000 waiting
+  items over every agent. Past them it says "or more" for every agent, and never that nothing waits; the agent's own
+  report, asked for by name, reads that agent's items alone.
 - An agent with a shell can still decide by the CLI, as it always could; the skills tell it not to.
 - Claude Code holds one registration of the plugin for an account, so with two installations on one account the last
   deployment owns the cards.
@@ -95,7 +143,7 @@ a decision a press recorded is not recorded a second time.
   does not mark, is beyond what it can know. A link then opens in the browser of the computer the session runs on.
 - A session watched from another device through Remote Control shows the tools' rows and the agent's words, and neither
   the cards nor the buttons: both are drawn only by the desktop app on the computer the session itself runs on.
-- In Claude Code's auto mode the plugin answers the classifier's question for its own two strip calls, since they only
+- In Claude Code's auto mode the plugin answers the classifier's question for its own three strip calls, since they only
   read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
