@@ -58,8 +58,9 @@ A press runs in the button's handler, as the person, with no model in between:
   does; Cancel stands where the first Reject stood; only the Reject at its end confirms,
   and it stands further from Cancel than the row's gap, by a margin of three gaps, so a Cancel drawn a little narrower
   than the first Reject never brings the confirmation under that Reject's place. In one block a place never changes its
-  meaning to a different decision. A row too wide for the pane wraps rather than be cut, as every row of the three
-  strips does, which keeps those places: Cancel still stands where the first Reject stood;
+  meaning to a different decision. Neither of an approval's two rows wraps: a wrapped row would change its block's
+  height at a press, and move every row beneath it. A question's options, and the connect and agents strips' rows, wrap
+  rather than be cut;
 - for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
   second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
   after an act ended), no button of it acts, the first Reject, Cancel and Approve at the question included: a press
