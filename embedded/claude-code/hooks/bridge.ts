@@ -2,7 +2,7 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 
 import {
   armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, isArmedAt, mayTickAt,
-  pollMs, putBack, readBox, tickAt, told, viewed, wasSent, WHISPER_LINES,
+  pollMs, putBack, readBox, spliced, tickAt, told, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory } from './bridge-core'
 import { inert } from './connect'
@@ -117,8 +117,11 @@ export const registerBridge = (on: On): void => {
     })
   }
 
-  // The person's own acts on the box, and every other change the engine reports: what they left is never sent.
+  // The person's own acts on the box, and every other change the engine reports: what they left is never sent. A key
+  // is accounted before the edit settles, as the text the engine splices, so no read made meanwhile finds it fresh;
+  // then as the box it settled into.
   on('prompt.edit', async ($, e, next) => {
+    held.bridge = changedBy(held.bridge, 'edit', spliced(e))
     const after = await next(e)
     held.bridge = changedBy(held.bridge, 'edit', after.text)
     held.memory = readBox(held.memory, after.text)
