@@ -9,7 +9,19 @@ import { define, listen } from '../console/actions';
 import { paint } from '../console/html';
 import { startLocale } from '../platform/i18n';
 import { readAnswer, type Answer, type Refusal } from './answer';
-import { bundleOf, lists, moveCounter, openList, openReport, type Bundle, type Screen } from './agents-move';
+import {
+    bundleOf,
+    lists,
+    metaReached,
+    moveCounter,
+    openList,
+    openReport,
+    sinceRead,
+    WHISPER,
+    whispers,
+    type Bundle,
+    type Screen,
+} from './agents-move';
 import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
 import { frameFollower } from './frame';
@@ -34,6 +46,10 @@ let bundle: Bundle = { list: null, reports: new Map() };
 let asOfList: string | null = null;
 /** Every tool result and every press is the next move; a move inside the frame that resolves after a newer one is dropped. */
 const moves = moveCounter();
+/** The last tool result carried its _meta to the page. */
+let reached = false;
+/** The moment the last tool result's facts were read, as its own `as_of` says; null before the first, or where none. */
+let resultRead: string | null = null;
 
 /** The text blocks of a result, joined: what a host that reads text would show. */
 function textOf(result: ToolResult): string {
@@ -58,6 +74,8 @@ const bridge = new Bridge(port, {
         refused = false;
         filter = null;
         bundle = bundleOf(result, answer);
+        reached = metaReached(result);
+        resultRead = answer?.asOf ?? null;
         asOfList = null;
         draw();
     },
@@ -145,9 +163,14 @@ const presses = pressesOf(bridge, {
         filter = chosen;
         draw();
     },
-    opened: (campaignId) => void openReport(bridge, bundle, campaignId, moves.next()).then(show),
-    listed: () => void openList(bridge, bundle, moves.next()).then(show),
+    opened: (campaignId) => void openReport(bridge, bundle, campaignId, moves.next(), whisper()).then(show),
+    listed: () => void openList(bridge, bundle, moves.next(), whisper()).then(show),
 });
+
+/** Whether a move a press makes now whispers the view it shows into the message box. */
+function whisper(): boolean {
+    return whispers(WHISPER, bridge.reportsMessages(), reached, sinceRead(resultRead, Date.now()));
+}
 
 /** A move inside the frame: what it shows, or nothing changed where there was nothing to show. */
 function show(screen: Screen | null): void {

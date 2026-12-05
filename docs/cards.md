@@ -26,7 +26,8 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   the last 30 days, a window the card names under the table, and Open. The counts are over every agent, not only the
   rows; where a filter counts more agents than the card lists, it says how many it shows of how many ("50 of 120"),
   and for a status More asks for the Agents card of that status. Up to 1000 agents are read; beyond them the card says
-  "1000+". The card has no Refresh of its own: the agents strip under it has one (section 3).
+  "1000+". Its header has New agent and Refresh, which put the agents strip's two sentences into your message box
+  (section 3).
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open
@@ -51,25 +52,62 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons of a card never act. They steer in one of two ways. Review, More, Go, Open on a row of the Today or Needs
-you card, and Refresh on every card that draws one, put a sentence of fixed words and ids into your message box, never
-a name or any text of a letter, for you to send or not. The Agents card draws no Refresh: the Refresh under it is the
-agents strip's, which sends its own sentence and puts nothing into your message box (section 3). Open on a row of the
-Agents card and All agents on an Agent report move inside the card, as the next part says.
+you card, Refresh on every card and New agent on the Agents card put a sentence of fixed words and ids into your
+message box, never a name or any text of a letter; shortly after a card was drawn, Claude Code's plugin sends it as
+your message ("The sentence sent for you", below). Open on a row of the Agents card and All agents on an Agent report
+move inside the card, as the next part says.
 
 ### The move between the list and one agent
 
 Open on a row of the Agents card shows that agent's report, and All agents above the Agent report shows the list again.
-Both happen inside the card's own frame: they put nothing into your message box, send nothing, and are not an act.
+Both happen inside the card's own frame: they send nothing and are not an act.
 
 So that the model's context stays small, the answer of `show_agents` carries each listed agent's report beside the list
 in a part the model is not given; the model is given the counts, and it can still ask for any one agent's report with
 `show_agent`. The page draws a report from that part. A report opened from the list says that it is as of the list's
 read, with the moment. Where the host lets the card ask Jason's server for its tools, Open asks for a fresh report
 instead, and that report says nothing of being as of the list. The page tells the host which view is on screen, by the
-agent's id and never by a name, and tells it when you go back to the list. Claude Code's desktop app does not hand that to
-the model today, so when you ask about one agent, name the agent you mean. Where a host does not hand that part to the
+agent's id and never by a name, and tells it when you go back to the list. Where a host does not hand that part to the
 card, a row has no Open, and an Agent report has All agents only where the list came with it or the host lets the card
 ask for the server's tools.
+
+Claude Code's desktop app does not hand the model what the page tells it, so in that app Jason's plugin carries the
+view instead: after Open or All agents, your next message tells your agent which view the card shows, by the agent's id
+or as the list, with no message and no turn of its own, while the card is fresh: within ten minutes of the agent's last
+call of the Agents card or an Agent report. Past them your next message tells nothing of the view, and you name the
+agent you mean. To get there, the page puts the view's words, such as "The card shows the list of agents.", into your
+message box, and the plugin takes them out again at once, unsent; where those words replaced a draft of yours, or were
+added after it, the draft is put back as it was. The plugin does so for ten minutes after the agent last drew a card,
+after your Stop too, and the page says the view only within ten minutes of the moment the card it moves in was read, so
+a card shown again later, in a conversation you come back to, says nothing into the box. Where Jason's plugin is not
+running, or the card's call did not arm it, the view's words stay in the box for you to delete or send.
+
+### The sentence sent for you
+
+A card's page cannot send a message: its buttons can only put a sentence into your message box. Claude Code's plugin
+jason sends it for you. For ten minutes after the agent last drew a card in the session, it reads the message box three
+times a second. Where two reads in a row find exactly one of the cards' sentences, with nothing before or after it,
+and you did not put it there, the plugin empties the box and sends that sentence as your own message, as if you had
+pressed Enter.
+
+It sends one sentence for each card the agent draws. A second press before the agent draws a card again leaves its
+sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
+only after a Start card, and only the Go of the Start card the agent drew last: the start of the agent that card
+shows, or the creation of the agent it proposes. Your Stop ends it at once: nothing more is sent until the agent draws
+a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
+sent goes back into it.
+
+Where a press's sentence took the place of a draft of yours, the sentence is sent and the draft put back, but only into
+a box that is still empty. Where the sentence was added after your draft, nothing is sent: the box stays as it is, for
+you. Anything else in the box is left alone: a draft of yours, a draft with a card's sentence inside it, and a sentence
+you typed, pasted or changed by hand. A sentence you recall from your earlier messages is not sent either; you press
+Enter to send it. Where the box cannot be emptied, as while a dialog is open, the sentence stays there for your Enter;
+where the send fails, it is put back, but only into a box that is still empty. While the agent is working, or waiting
+on you, the sentence waits in the box, unsent, and the plugin sends it once the agent is idle; until then it is yours to
+delete or change, and your Stop leaves it there. More than ten minutes after the last card, a press puts its sentence
+into the box and leaves it there for you to send or not.
+
+So Go sent this way creates or starts the agent with no Enter of yours: its sentence is your go.
 
 ## 2. Where they are drawn
 
@@ -123,7 +161,8 @@ Nothing on a card approves, rejects, answers, starts or connects anything, and t
 one did. You decide with the strip's buttons, or in your own words to the agent, which records your word as
 [approvals-and-questions](../skills/runtime/approvals-and-questions/SKILL.md) says. The agent never presses for you, and
 a decision a press recorded is not recorded a second time. A press of the agents strip is not an act either: it starts a
-turn as if you had typed its sentence, writes nothing in Jason and runs no program.
+turn as if you had typed its sentence, writes nothing in Jason and runs no program. Nor is a card's sentence the plugin
+sends for you, but it is your message: the agent answers it as your words, and Go's sentence is your go.
 
 ## 5. Known limits
 
@@ -145,6 +184,18 @@ turn as if you had typed its sentence, writes nothing in Jason and runs no progr
   the cards nor the buttons: both are drawn only by the desktop app on the computer the session itself runs on.
 - In Claude Code's auto mode the plugin answers the classifier's question for its own three strip calls, since they only
   read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
+- While the plugin reads the message box, anything that can put text into it, another plugin or a page among them, can
+  make the plugin send one of Jason's own sentences as your message: only those sentences, never other text, one for
+  each card the agent drew, and a Go only as the Start card drawn last shows it. The
+  plugin tells your own typing, a recall from history and an undo by what Claude Code reports of them; a press that
+  puts the very sentence the box already holds is not seen, and that sentence waits for your Enter.
+- The plugin's changes to the message box, emptying it, putting a sentence or a draft back and taking the view's words
+  out, each replace what the box held when the plugin read it a moment before: a key you type in that moment is lost.
+- The view the Agents card moved to reaches your agent through the message box, and only while the card is fresh,
+  within ten minutes of the agent's call. Where Jason's plugin is not running in Claude Code, or the card's call did
+  not arm it (a Stop came while the card was drawn, or the session was cleared or resumed since), the view's words stay
+  in the box for you to delete or send. While the plugin reads the box, anything that can put those words there sets
+  the view your next message tells, in fixed words and an id, though not necessarily the view on screen.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a

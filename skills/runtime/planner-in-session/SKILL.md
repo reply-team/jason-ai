@@ -296,7 +296,8 @@ the plan's four words, `who`, `offer`, `written_as` and `channels`, in the perso
 tool `connect`, `mcp__jason__connect` in Claude Code. Beside them write one sentence: why this direction, the pilot,
 and what would change your course. The card shows your proposal beside what Jason holds now; it records nothing and
 agrees nothing for anybody. A press on the strip is the person signing in or adding an account themselves, and the
-card's Go only fills their composer: the direction is agreed when they send their own words. Should your host refuse
+direction is agreed by their go: in Claude Code's desktop app a press of the card's Go sends its sentence for them,
+which counts as their go; elsewhere Go fills their message box for them to send. Should your host refuse
 the `connect` call, as Claude Code's auto mode can, tell the person in one sentence why no buttons were drawn, that
 nothing was signed in or connected, and that they sign in and connect mailboxes and LinkedIn accounts on Jason
 Desktop's Accounts page; do not call it again unasked or work around it. Without that tool, propose it in text, as the section above says.

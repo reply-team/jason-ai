@@ -1,0 +1,272 @@
+import type { EngineInterface, On, Timer } from 'claude-code'
+
+import { maySendIn } from './agents-core'
+import {
+  answered, armed, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
+  goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
+  pollMs, putBack, readBox, sends, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER, WHISPER_LINES,
+} from './bridge-core'
+import type { Bridge, Memory } from './bridge-core'
+import { inert } from './connect'
+import { isCardSentence } from './sentences'
+import { isDecidingSurface, momentOf } from './decide-core'
+
+// The composer bridge. A card's page cannot send a message: each of its buttons that steers the conversation puts one
+// of Jason's closed sentences into the message box, for the person to send. In Claude Code's desktop app, for ten
+// minutes after one of the cards' tools ran in the session, the bridge reads the box three times a second; where a fill
+// nothing the person did explains left the box reading exactly one of those sentences, it empties the box and sends
+// that sentence as the person's own message, one sentence for each card's call; a Go only after a Start card, the one
+// its call allows. While the agent is working the sentence waits in the box, unsent, and the first read that finds the
+// session idle sends it, so the bridge's sentence waits behind a turn only where one begins in that moment. A draft the
+// fill replaced is put back after the send; a sentence the fill appended to a draft is not sent. Everything else in the
+// box is left alone. The person's Stop ends sends at once; the session's end disarms it; no timer runs while it is
+// disarmed. A whisper the card's page said into the box, the view the Agents card moved to, is taken out and never
+// sent, after a Stop too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to
+// the model while the Agents card is fresh. Each outcome is one fixed line of the debug log, led by `jason bridge:`
+// (logLine in the core).
+
+type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui'>
+
+/**
+ * One bridge per load of the module: what it accounts the box for, its timer, when the read under way began, what it
+ * keeps of the box's last read and the card's view, and how many Stops and ends came, so a card's call that a Stop came
+ * during arms nothing.
+ */
+type Held = { bridge: Bridge; timer: Timer | null; reading: number; memory: Memory; stops: number }
+
+function stop(held: Held): void {
+  held.timer?.cancel()
+  held.timer = null
+}
+
+/**
+ * A sentence taken out of the box and not sent is put back, but only into a box still empty: never over what the person
+ * typed since. It is accounted for before the fill, so no read made while the fill lands finds it fresh.
+ */
+async function giveBack($: Engine, held: Held, sentence: string): Promise<void> {
+  const box = await $.prompt.read().catch(() => null)
+  if (box === null || box.text !== '') {
+    log($, logLine.notGivenBack(sentence))
+    return
+  }
+  held.bridge = putBack(held.bridge, sentence)
+  await $.prompt.fill({ text: sentence }).catch(() => null)
+  log($, logLine.givenBack(sentence))
+}
+
+/**
+ * The draft a sent sentence's fill had replaced is put back after the send, on the same terms as a sentence: only into
+ * a box still empty, never over what the person typed since, and accounted for before its fill, so it is never sent.
+ */
+async function restoreDraft($: Engine, held: Held, draft: string): Promise<void> {
+  const box = await $.prompt.read().catch(() => null)
+  if (box === null || box.text !== '') {
+    log($, logLine.draft('not empty'))
+    return
+  }
+  held.bridge = putBack(held.bridge, draft)
+  const filled = await $.prompt.fill({ text: draft }).catch(() => null)
+  if (filled === null || !filled.isFilled) {
+    log($, logLine.draft('refused'))
+    return
+  }
+  held.memory = readBox(held.memory, draft)
+  log($, logLine.draft('back'))
+}
+
+/** A send that failed puts the sentence back; one that entered puts back the draft its fill replaced, where it did. */
+async function send($: Engine, held: Held, sentence: string, restore: string | undefined): Promise<void> {
+  const sent = await $.prompt.submit({ text: sentence, asUser: true }).catch(() => null)
+  if (wasSent(sent)) {
+    log($, logLine.sent(sentence))
+    if (restore !== undefined) await restoreDraft($, held, restore)
+    return
+  }
+  log($, logLine.notEntered(sentence))
+  await giveBack($, held, sentence)
+}
+
+/** One line of the debug log, nothing on screen. */
+function log($: Engine, line: string): void {
+  $.ui.log(line, { to: 'debug' })
+}
+
+/**
+ * Whether the session is idle, as the agents strip reads it: a state the engine did not say counts as idle; one it
+ * could not read does not, so nothing is sent and the sentence stays for the person's Enter.
+ */
+async function idleNow($: Engine): Promise<boolean> {
+  const info = await $.session.info().catch(() => null)
+  return info !== null && maySendIn(info.state?.status)
+}
+
+/** One read of the box, while armed. */
+async function tick($: Engine, held: Held): Promise<void> {
+  const now = momentOf(await $.clock.now().catch(() => null))
+  if (now === null || !mayTickAt(held.reading, now)) return
+  held.reading = now
+  try {
+    const changes = held.bridge.changes
+    // Whether the session is idle matters only to a read that may send, which is one after a read that found a sentence;
+    // it is read before the box, so an event during either read leaves this one acting on nothing.
+    const idle = held.bridge.pending === null || (await idleNow($))
+    const box = await $.prompt.read()
+    const step = tickAt(held.bridge, now, box.text, changes, held.memory.read, WHISPER, idle)
+    if (step.act === 'disarm') {
+      // Only a bridge still armed when the read came back ran out its ten minutes: one the session's end disarmed during
+      // the read was logged there.
+      const timedOut = held.bridge.armedAt !== null
+      held.bridge = step.bridge
+      stop(held)
+      held.memory = forgotten(held.memory)
+      if (timedOut) log($, logLine.disarmed('ten minutes'))
+      return
+    }
+    held.bridge = step.bridge
+    // A read no event came during is the box's last text, which a whisper's fill is measured against.
+    if (held.bridge.changes === changes) held.memory = readBox(held.memory, box.text)
+    if (step.act === 'whisper') {
+      await whisper($, held, step)
+      return
+    }
+    if (step.act === 'none') {
+      if (step.note !== undefined) log($, noteLine(step.note))
+      return
+    }
+    // The box is emptied first, so a sentence is never both sent and left there for the person's Enter; only a box that
+    // took the empty text is sent.
+    const filled = await $.prompt.fill({ text: '' }).catch(() => null)
+    held.bridge = emptied(held.bridge, filled)
+    // A Stop or the session's end that came while the box was emptied ended sends: nothing is sent.
+    if (filled === null || !filled.isFilled || !sends(held.bridge)) {
+      // A refused fill may still have landed where no app answered (`unanswered`), and a hook's refusal carries no
+      // cause at all, so whatever the cause the box is read again: one it emptied gets the sentence back, for the
+      // person's Enter; one it did not still holds it. So does one emptied before a Stop.
+      if (filled === null || !filled.isFilled) log($, logLine.fillRefused(step.sentence))
+      await giveBack($, held, step.sentence)
+      return
+    }
+    void send($, held, step.sentence, step.restore)
+  } finally {
+    held.reading = 0
+  }
+}
+
+/**
+ * A whisper in the box: the view is kept, and the box is filled with what it held before the whisper, empty or the
+ * draft as it was, and never sent. Which case it was goes to the debug log as a fixed line.
+ */
+async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof tickAt>, { act: 'whisper' }>): Promise<void> {
+  held.memory = viewed(held.memory, step.view)
+  const filled = await $.prompt.fill({ text: step.restore }).catch(() => null)
+  held.bridge = emptied(held.bridge, filled)
+  if (filled === null || !filled.isFilled) {
+    log($, WHISPER_LINES.refused)
+    return
+  }
+  held.memory = readBox(held.memory, filled.text)
+  log($, WHISPER_LINES[step.how])
+}
+
+/**
+ * A card's tool ran, by the call `call`: armed for ten minutes from now with one sentence to send for it, on the desktop
+ * app alone and never in one of Jason's own runs, and only where no Stop and no end came since the call began (`stops`,
+ * the count then). Where it was not armed, what the box holds now is accounted for, so only a fill made from now on is
+ * sent. A Start card's call names `go`, the Go it allows. An Agents card's or Agent report's call starts its view's ten
+ * minutes.
+ */
+async function arm($: Engine, held: Held, tool: string, call: string, go: string | null | undefined, stops: number): Promise<void> {
+  if (await inert($)) return
+  const surfaces = await $.session.surfaces()
+  if (!surfaces.some(isDecidingSurface)) return
+  const now = momentOf(await $.clock.now().catch(() => null))
+  if (now === null) return
+  const box = await $.prompt.read()
+  if (held.stops !== stops) return
+  held.bridge = armed(held.bridge, now, box.text, call, go)
+  held.memory = readBox(held.memory, box.text)
+  if (FRESH_CARD_TOOLS.includes(tool)) held.memory = carded(held.memory, now)
+  if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
+  log($, logLine.armed(tool))
+}
+
+/** A change an event reported left exactly a sentence in the box, while armed: it is not sent, and the log says by what. */
+function noteEvent($: Engine, held: Held, origin: { readonly kind: string; readonly name?: string }, text: string): void {
+  if (!sends(held.bridge) || !isCardSentence(text)) return
+  const kind = eventKind(origin)
+  if (kind !== null) log($, logLine.event(kind, text))
+}
+
+export const registerBridge = (on: On): void => {
+  const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank, stops: 0 }
+
+  // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
+  // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A Start card's
+  // call allows the Go its arguments name: the start of the agent its campaign_id names, or the proposal's create where
+  // it names none. A fresh Agents card or Agent report shows its own first view: the view a whisper named before is
+  // forgotten. A Stop that came while the call ran, or while it was armed, arms nothing.
+  for (const tool of CARD_TOOLS) {
+    on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
+      const stops = held.stops
+      const result = await next(e)
+      if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
+      const go = tool === START_TOOL ? goOf((e as { readonly campaign_id?: unknown }).campaign_id) : undefined
+      if (answered(result)) await arm($, held, tool, e.tool_use_id, go, stops).catch(() => undefined)
+      return result
+    })
+  }
+
+  // The person's own acts on the box, and every other change the engine reports: what they left is never sent. A key
+  // is accounted before the edit settles, as the text the engine splices, so no read made meanwhile finds it fresh;
+  // then as the box it settled into.
+  on('prompt.edit', async ($, e, next) => {
+    held.bridge = changedBy(held.bridge, 'edit', spliced(e))
+    const after = await next(e)
+    held.bridge = changedBy(held.bridge, 'edit', after.text)
+    held.memory = readBox(held.memory, after.text)
+    noteEvent($, held, { kind: 'edit' }, after.text)
+    return after
+  })
+  on('prompt.change', async ($, e, next) => {
+    held.bridge = changedBy(held.bridge, e.origin.kind, e.text)
+    held.memory = readBox(held.memory, e.text)
+    noteEvent($, held, e.origin, e.text)
+    return next(e)
+  })
+
+  // The person's next prompt carries the view the last whisper named, once after it changed, while the Agents card is
+  // fresh; the bridge's own sends, a plugin's, never do.
+  on('prompt.submit', async ($, e, next) => {
+    const now = held.memory.view === null ? null : momentOf(await $.clock.now().catch(() => null))
+    const view = contextFor(held.memory, e.origin.kind, e.isMeta === true, now)
+    if (view === null) return next(e)
+    const entered = await next({ ...e, context: [...(e.context ?? []), view] })
+    if (!('drop' in entered) && held.memory.view !== null) {
+      log($, logLine.told(held.memory.view))
+      held.memory = told(held.memory)
+    }
+    return entered
+  })
+
+  // The person's Stop ends sends at once, before anything is awaited: a card's call arms them anew. The timer runs on
+  // for the rest of the ten minutes only to take a whisper out of the box, which a press on the card may still put there.
+  on('session.stop', ($, e, next) => {
+    held.stops++
+    const was = sends(held.bridge)
+    held.bridge = stopped(held.bridge)
+    if (was) log($, logLine.stopped)
+    return next(e)
+  })
+
+  // The session's end disarms the bridge at once and cancels its timer, after a /clear or a resume as well, where the
+  // process goes on; and a view never outlives the session.
+  on('session.end', async ($, e, next) => {
+    held.stops++
+    const was = held.bridge.armedAt !== null
+    held.bridge = ended(held.bridge)
+    stop(held)
+    if (was) log($, logLine.disarmed('end'))
+    held.memory = forgotten(held.memory)
+    return next(e)
+  })
+}

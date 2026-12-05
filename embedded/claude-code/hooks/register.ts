@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { agentsTool, registerAgents } from './agents'
+import { registerBridge } from './bridge'
 import { connectTool, inert, registerConnect } from './connect'
 import { decideTool, registerDecide } from './decide'
 
@@ -26,4 +27,6 @@ export const register: Register = on => {
   registerDecide(on)
   registerConnect(on)
   registerAgents(on)
+  // The composer bridge: a card's closed sentence, put into the message box by the card's page, sent as the person's.
+  registerBridge(on)
 }

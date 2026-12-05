@@ -24,7 +24,8 @@ replaces the title and the body together.
 Jason 0.52.2 is a small release about your agents in Claude Code's desktop app. Ask which agents you have and the
 answer is the Agents card: the list of your agents, with their counts, a filter for each status and a row for each
 agent. Open on a row shows that agent's report in the same card, and All agents brings the list back. A strip under the
-card holds New agent and Refresh. This is the first candidate, 0.52.2-rc.1: it is published as a pre-release for a look
+card holds New agent and Refresh. And the cards' buttons now act on one press: the sentence a press puts in your
+message box is sent for you. This is the first candidate, 0.52.2-rc.1: it is published as a pre-release for a look
 before 0.52.2.
 
 ## What is new since 0.52.1
@@ -39,18 +40,40 @@ before 0.52.2.
   switches inside the card and asks for nothing; where a status has more agents than the rows, the card says "50 of 120"
   and More asks for that status.
 - **Open an agent, and come back, without leaving the card.** Open on a row shows that agent's report in the same card,
-  and All agents above the report shows the list again. Neither puts a sentence in your message box, and neither does
-  anything in Jason. The card carries the reports of the agents it lists, so that your agent's context stays small; a
-  report opened from the list says that it is as of the list, with the moment, and where Claude Code lets the card ask
-  Jason for it, Open asks for a fresh one. Where the card is handed no reports, a row has no Open.
+  and All agents above the report shows the list again. Neither sends anything, and neither does anything in Jason. The
+  card carries the reports of the agents it lists, so that your agent's context stays small; a report opened from the
+  list says that it is as of the list, with the moment, and where Claude Code lets the card ask Jason for it, Open asks
+  for a fresh one. Where the card is handed no reports, a row has no Open.
 - **New agent and Refresh, under the card.** A strip of two buttons follows the Agents card. New agent starts a turn
   as if you had typed "I want a new agent: a new campaign set up with me. Tell me where to begin.", and Refresh draws the
   card again. A press writes nothing in Jason and runs no program; where Claude Code's desktop app does not draw buttons,
   a line says to ask your agent in words.
   [The cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md) and
   [the strips](https://github.com/reply-team/jason-ai/blob/v{{version}}/embedded/claude-code/README.md).
+- **New agent and Refresh in the Agents card's header too.** The card's own header has the strip's two buttons, with
+  the same words, sent for you as below.
+- **The card tells your agent what you are looking at.** After Open or All agents, your next message tells your agent
+  which agent's report or the list the card shows, by the agent's id, with no message and no turn of its own, while the
+  card is fresh: within ten minutes of your agent drawing it. To get there the card puts the view's words into your
+  message box, and the jason plugin takes them out at once, unsent; a draft of yours they replaced or were added to is
+  put back.
 - **The Start card's summary names the account plainly.** What your agent is given with the Start card names the
   account each channel sends through, as `(account "work")`, where it said "the account the card names".
+
+**The cards' buttons act on one press**
+
+- **The sentence a press puts in your message box is sent for you.** In Claude Code's desktop app, Review, More,
+  Refresh, Go, and Open on a row of Today or Needs you used to put a sentence of fixed words into your message box and
+  wait for your Enter. Now the jason plugin sends that sentence for you, as your own message, so one press does it;
+  while your agent is working, the sentence waits in your message box and is sent once the agent is idle.
+- **Within bounds.** It sends one sentence for each card your agent draws: a second press before the next card leaves
+  its sentence in the box for your Enter. Go is sent only after a Start card, and only the Go of the Start card drawn
+  last, so a Go sent this way creates or starts that agent with no Enter of yours. Your Stop ends it at once: a
+  sentence waiting in the box stays there for you. A sentence you recall from your earlier messages, paste or type is
+  not sent, and nor is anything else in the box. Where a press's sentence took the place of your draft, the draft is
+  put back after the send; where it was added after your draft, nothing is sent. More than ten minutes after the last
+  card, a press leaves its sentence in the box for you.
+  [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
 
 ## Upgrading from 0.52.1
 
@@ -61,8 +84,14 @@ before 0.52.2.
 
 ## Known issues
 
-- When you ask your agent about one agent after moving inside the Agents card, name the agent you mean: the card tells
-  Claude Code which view is on screen, and the desktop app does not hand that to your agent yet.
+- The Agents card tells your agent which view is on screen through your message box: where the jason plugin is not
+  running in Claude Code, the view's words, such as "The card shows the list of agents.", stay in the box for you to
+  delete or send. More than ten minutes after your agent drew the card, your messages say nothing of the view: name the
+  agent you mean. With two Agents cards in the conversation, a view you moved to on the older one may still be told
+  until ten minutes after the newer card was drawn.
+- While the jason plugin reads your message box, anything that can put text into it, another plugin or a page among
+  them, can make the plugin send one of Jason's own sentences as your message: only those sentences, one for each card
+  your agent drew, and a Go only as the Start card drawn last shows it.
 - A press of the agents strip counts as your own request only in a Claude Code whose plugin interface knows such a
   press, from about 2.1.336. Where the desktop app carries an older engine, the turn it starts is the plugin's message,
   sent in your words.

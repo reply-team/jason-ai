@@ -186,8 +186,8 @@ export const registerDecide = (on: On): void => {
           // and look, so the places beside it do not move), which here only takes the question away, as Cancel does;
           // Cancel stands where the first Reject stood; and the confirming Reject stands third, where no button of the
           // first row stood, a wider gap away (`CONFIRM_GAP`), so a Cancel drawn a little narrower than the first Reject
-          // in some face never brings it under that Reject's right edge. Neither row wraps. R1, by time, holds every
-          // faster second click.
+          // in some face never brings it under that Reject's right edge. Neither row wraps: a wrapped row would move
+          // a block's height at a press, and with it every row beneath. R1, by time, holds every faster second click.
           return (
             <Box flexDirection="column">
               <Text>{REJECT_QUESTION}</Text>
@@ -208,8 +208,9 @@ export const registerDecide = (on: On): void => {
           </Box>
         )
       }
+      // A question's options wrap rather than be cut: a press of one decides, with no second step drawn in its row.
       return (
-        <Box flexDirection="row" gap={ROW_GAP}>
+        <Box flexDirection="row" flexWrap="wrap" gap={ROW_GAP} rowGap={ROW_GAP}>
           {block.options.map((label, index) => label === null ? null : (
             <Button key={`${block.id}:option:${index}`} label={label} onPress={handler(block, { index })} />
           ))}

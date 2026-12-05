@@ -4,7 +4,7 @@
 // The window and the bridge are handed in, so a Node test drives every press and the port.
 import type { Port } from './bridge';
 import { reviewSentence } from './agent-model';
-import { agentsSentence, isAskable } from './agents-model';
+import { agentsSentence, isAskable, newAgentSentence } from './agents-model';
 import { moreSentence, openSentence } from './today-model';
 
 /** A ULID as the runtime writes one: 26 characters of Crockford's base 32, in capitals. */
@@ -31,6 +31,8 @@ const refreshed: Readonly<Record<string, { alone: string | null; agent: ((id: st
         agent: (id) => `Show the Needs you card for the agent ${id} again.`,
     },
     start: { alone: 'Show the Start card again.', agent: (id) => `Show the Start card for the agent ${id} again.` },
+    // The Agents card is asked for whole again, whatever status it shows: the agents strip's own words.
+    agents: { alone: 'Show the Agents card again.', agent: null },
 };
 
 /** A filter of the Agents card as the page keys it: `all`, or a status as the runtime writes one. */
@@ -56,6 +58,9 @@ export function sentenceOf(action: string, args: readonly unknown[]): string | n
         // inside the card's own frame and make no sentence.
         case 'cards.agents':
             return args.length === 1 && isAskable(first) ? agentsSentence(first) : null;
+        // New agent in the Agents card's header: a new campaign set up with the person, a sentence of closed words.
+        case 'cards.new':
+            return args.length === 0 ? newAgentSentence : null;
         case 'cards.refresh': {
             const card = typeof first === 'string' && Object.hasOwn(refreshed, first) ? refreshed[first]! : null;
             if (card === null) return null;
@@ -96,6 +101,7 @@ const sentenceActions = [
     'cards.go',
     'cards.refresh',
     'cards.agents',
+    'cards.new',
 ] as const;
 
 /** The page's presses by their action's name: a sentence where one can be made, the pane on Expand. */

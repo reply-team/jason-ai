@@ -1,17 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ToolResult } from './bridge';
 import {
     bundleOf,
     listContext,
     lists,
+    metaReached,
     moveCounter,
     openList,
     openReport,
     opens,
     reportContext,
+    sinceRead,
+    WHISPER,
+    whisperWindowMs,
+    whispers,
     type MoveHost,
 } from './agents-move';
 import { readAnswer } from './answer';
+import {
+    armed,
+    armedForMs,
+    disarmed,
+    tickAt,
+    WHISPER as BRIDGE_WHISPER,
+} from '../../../embedded/claude-code/hooks/bridge-core';
 
 // The move between the Agents card and one agent's report, inside the card's own frame: the reports the result carries
 // in _meta (road a), a fresh report from the server's own tool where the host runs it for the page (road c), and what
@@ -45,6 +59,7 @@ const list = {
 function hostOf(serverTools: boolean, answer?: (name: string, args: Record<string, unknown>) => Promise<ToolResult>) {
     const called: [string, Record<string, unknown>][] = [];
     const told: string[] = [];
+    const whispered: string[] = [];
     const host: MoveHost = {
         offersServerTools: () => serverTools,
         callServerTool: (name, args) => {
@@ -52,8 +67,9 @@ function hostOf(serverTools: boolean, answer?: (name: string, args: Record<strin
             return answer === undefined ? Promise.reject(new Error('no')) : answer(name, args);
         },
         updateModelContext: (text) => (told.push(text), Promise.resolve({})),
+        sendMessage: (text) => (whispered.push(text), Promise.resolve({})),
     };
-    return { host, called, told };
+    return { host, called, told, whispered };
 }
 
 describe('the bundle a result carries in _meta', () => {
@@ -266,5 +282,129 @@ describe('a move that resolves after a newer one', () => {
         expect((await opening)?.answer.asOf).toBe('2026-12-04T23:20:00.000Z');
         expect(told).toEqual([reportContext(id(1))]);
         expect(older()).toBe(false);
+    });
+});
+
+describe('the whisper: the view a press moved to, said into the message box as well', () => {
+    const carried = () => bundleOf({ _meta: { 'jason/reports': { [id(1)]: report(1) } } }, readAnswer(list));
+    const fromReport = () =>
+        bundleOf({ _meta: { 'jason/agents': list, 'jason/reports': { [id(1)]: report(1) } } }, readAnswer(report(1)));
+
+    it("is on in this release, by the one switch, which is the bridge's switch too", () => {
+        expect(WHISPER).toBe(true);
+        expect(whispers(WHISPER, true, true, 0)).toBe(true);
+        // The plugin's half reads its own constant: the two are one switch, held equal here.
+        expect(BRIDGE_WHISPER).toBe(WHISPER);
+    });
+
+    it('off, both halves are inert: the page says nothing into the box, and the bridge leaves a whisper there unsent', () => {
+        for (const reported of [true, false])
+            for (const meta of [true, false])
+                for (const since of [0, whisperWindowMs - 1])
+                    expect(whispers(false, reported, meta, since)).toBe(false);
+        const bridge = armed(disarmed, 1_000_000, '', 'toolu_1');
+        for (const whisper of [reportContext(id(1)), listContext])
+            for (const last of ['', 'a draft', null]) {
+                const tick = tickAt(bridge, 1_000_300, whisper, 0, last, false);
+                expect(tick.act).toBe('none');
+                expect(tick.bridge.seen).toBe(whisper);
+            }
+    });
+
+    it('is on only with the switch, the message capability the host reported, and the _meta the result carried', () => {
+        expect(whispers(true, true, true, 0)).toBe(true);
+        for (const [on, reported, meta] of [
+            [false, true, true],
+            [true, false, true],
+            [true, true, false],
+            [false, false, false],
+        ] as const)
+            expect(whispers(on, reported, meta, 0)).toBe(false);
+    });
+
+    it("is on only within the ten minutes after the tool result it moves within was read, the bridge's own ten", () => {
+        expect(whisperWindowMs).toBe(armedForMs);
+        expect(whispers(true, true, true, whisperWindowMs - 1)).toBe(true);
+        for (const since of [whisperWindowMs, whisperWindowMs + 1, Number.POSITIVE_INFINITY, -1, Number.NaN])
+            expect(whispers(true, true, true, since)).toBe(false);
+    });
+
+    it("counts the ten minutes from the result's own read moment, so a result handed again later whispers nothing", () => {
+        const read = Date.parse('2026-12-04T10:00:00Z');
+        expect(sinceRead('2026-12-04T10:00:00Z', read)).toBe(0);
+        expect(sinceRead('2026-12-04T10:00:00Z', read + whisperWindowMs - 1)).toBe(whisperWindowMs - 1);
+        expect(whispers(true, true, true, sinceRead('2026-12-04T10:00:00Z', read + 60_000))).toBe(true);
+        // The same result drawn again eleven minutes after its facts were read, as when a conversation is reopened.
+        expect(whispers(true, true, true, sinceRead('2026-12-04T10:00:00Z', read + 11 * 60_000))).toBe(false);
+        // A result that names no moment, or one that is not a moment, never whispers.
+        for (const asOf of [null, '', 'yesterday'])
+            expect(whispers(true, true, true, sinceRead(asOf, read))).toBe(false);
+    });
+
+    it("reads the result's _meta as reached only where it is an object", () => {
+        expect(metaReached({ _meta: { 'jason/reports': {} } })).toBe(true);
+        expect(metaReached({ _meta: {} })).toBe(true);
+        for (const meta of [undefined, null, [], 'jason/reports', 7])
+            expect(metaReached({ structuredContent: list, _meta: meta })).toBe(false);
+    });
+
+    it('says the report on Open and the list on All agents, the same words the model is told', async () => {
+        const { host, told, whispered } = hostOf(false);
+        await openReport(host, carried(), id(1), () => true, true);
+        await openList(host, fromReport(), () => true, true);
+        expect(whispered).toEqual([reportContext(id(1)), listContext]);
+        expect(told).toEqual(whispered);
+    });
+
+    it('says nothing where the move does not whisper, and the model is still told', async () => {
+        const { host, told, whispered } = hostOf(false);
+        await openReport(host, carried(), id(1), () => true, false);
+        await openList(host, fromReport());
+        expect(whispered).toEqual([]);
+        expect(told).toEqual([reportContext(id(1)), listContext]);
+    });
+
+    it('says nothing for a move that showed nothing, or was overtaken by a newer one', async () => {
+        const { host, whispered } = hostOf(false);
+        await openReport(host, carried(), id(2), () => true, true);
+        await openReport(host, carried(), id(1), () => false, true);
+        await openList(host, { list: null, reports: new Map() }, () => true, true);
+        expect(whispered).toEqual([]);
+    });
+
+    it('changes nothing on the page where the host refuses the message', async () => {
+        const { host } = hostOf(false);
+        const refusing: MoveHost = { ...host, sendMessage: () => Promise.reject(new Error('no')) };
+        expect((await openReport(refusing, carried(), id(1), () => true, true))?.answer.card).toBe('agent');
+    });
+});
+
+describe('where the page whispers', () => {
+    // The page's own wiring: a whisper is asked for by a press's move alone, Open on a row and All agents, and never by a
+    // tool result's first render.
+    const main = readFileSync(join(import.meta.dirname, 'main.ts'), 'utf8');
+
+    it('is the two moves made by a press, each asking whether to whisper by the one switch', () => {
+        const calls = main.split('\n').filter((line) => line.includes('whispers('));
+        expect(calls).toHaveLength(1);
+        expect(main).toMatch(
+            /opened: \(campaignId\) =>\s+void openReport\(bridge, bundle, campaignId, moves\.next\(\), whisper\(\)\)/,
+        );
+        expect(main).toMatch(/listed: \(\) => void openList\(bridge, bundle, moves\.next\(\), whisper\(\)\)/);
+        expect(main.match(/, whisper\(\)\)/g)).toHaveLength(2);
+        expect(main).toContain(
+            'whispers(WHISPER, bridge.reportsMessages(), reached, sinceRead(resultRead, Date.now()))',
+        );
+        // The result's own read moment is taken where the result arrives, and nowhere else: never the moment it is drawn,
+        // and never a moved screen's.
+        expect(main).not.toContain('drawnAt');
+        expect(main.match(/resultRead = /g)).toHaveLength(1);
+        const handler = main.slice(main.indexOf('toolResult:'), main.indexOf('toolCancelled:'));
+        expect(handler).toContain('resultRead = answer?.asOf ?? null;');
+    });
+
+    it('never from a tool result', () => {
+        const handler = main.slice(main.indexOf('toolResult:'), main.indexOf('toolCancelled:'));
+        expect(handler).not.toMatch(/openReport|openList|sendMessage|whisper\(/);
     });
 });

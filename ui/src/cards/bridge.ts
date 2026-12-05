@@ -91,6 +91,14 @@ export class Bridge {
     }
 
     /**
+     * Whether the host's handshake named `message`: what a steering button assumes while the handshake is under way, a
+     * whisper never does.
+     */
+    reportsMessages(): boolean {
+        return this.capabilities !== null && this.capabilities['message'] !== undefined;
+    }
+
+    /**
      * Whether the host runs the server's own tools for the page (`tools/call`). Its capabilities name that as
      * `serverTools`; unlike a message, it is never assumed while the handshake is under way.
      */
