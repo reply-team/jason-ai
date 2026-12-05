@@ -248,11 +248,11 @@ plugin hears for that fill. The bridge sends it.
   where the session is idle (`$.session.info()`, read before the box by a read that may send; a state not said counts as
   idle, as the agents strip reads it, and one that cannot be read does not): while the agent works or waits on the
   person the sentence stays in the box, unsent and its card's call unspent, and the first idle read, still the second of
-  two with no event between, sends it, so the engine never holds a bridged sentence queued behind a turn. Where the send
-  fails it is filled back, but only into a box still empty, and accounted for before that fill. Where the emptying is
-  refused the box is read again, since a fill no app answered (`unanswered`) may have landed and a hook's refusal
-  carries no cause: a box it emptied gets the sentence back, for the person's Enter. At most one bridged send a second;
-  a fill inside that second waits for a later read.
+  two with no event between, sends it, so the engine holds a bridged sentence behind a turn only where a turn begins in
+  the moment between that read and the send. Where the send fails it is filled back, but only into a box still empty,
+  and accounted for before that fill. Where the emptying is refused the box is read again, since a fill no app answered
+  (`unanswered`) may have landed and a hook's refusal carries no cause: a box it emptied gets the sentence back, for the
+  person's Enter. At most one bridged send a second; a fill inside that second waits for a later read.
 - **Accounted for, never sent**: whatever the box holds when the bridge is armed; a key the person types or a paste
   (`prompt.edit`), accounted before the edit settles, as the text the engine splices, and again as the box it settled
   into; and every change `prompt.change` reports, whatever its kind: a recall from history, a clear, an undo, a draft
@@ -294,9 +294,10 @@ plugin hears for that fill. The bridge sends it.
   words: `The Agents card in this conversation shows the Agent report of the agent <id>.` or `... shows the list of
   agents.` Only a prompt the person sent (origin `composer`, `bridge` or `sdk`, never one marked `isMeta`) carries it,
   never the bridge's own sends or another plugin's, and only within ten minutes of the last `show_agent` or
-  `show_agents` call that armed the bridge, by the engine's clock, so an older view is never told later as the one on
-  screen. The view is forgotten when `show_agent` or `show_agents` runs again, a fresh card showing its own first view,
-  and at every disarm: ten minutes on, and the session's end.
+  `show_agents` call that armed the bridge, by the engine's clock. With two Agents cards in the conversation, a view
+  moved on the older one may still be told until the newer card's ten minutes end. The view is forgotten when
+  `show_agent` or `show_agents` runs again, a fresh card showing its own first view, and at every disarm: ten minutes
+  on, and the session's end.
 
 - **The log.** Every outcome writes one fixed line with `$.ui.log(line, { to: 'debug' })`: the engine's debug log
   (`claude --debug` or `--debug-file`, each line led by the plugin's name), nothing on screen. Each line begins

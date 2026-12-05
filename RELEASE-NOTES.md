@@ -87,7 +87,8 @@ before 0.52.2.
 - The Agents card tells your agent which view is on screen through your message box: where the jason plugin is not
   running in Claude Code, the view's words, such as "The card shows the list of agents.", stay in the box for you to
   delete or send. More than ten minutes after your agent drew the card, your messages say nothing of the view: name the
-  agent you mean.
+  agent you mean. With two Agents cards in the conversation, a view you moved to on the older one may still be told
+  until ten minutes after the newer card was drawn.
 - While the jason plugin reads your message box, anything that can put text into it, another plugin or a page among
   them, can make the plugin send one of Jason's own sentences as your message: only those sentences, one for each card
   your agent drew, and a Go only as the Start card drawn last shows it.

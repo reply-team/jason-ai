@@ -17,12 +17,13 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // nothing the person did explains left the box reading exactly one of those sentences, it empties the box and sends
 // that sentence as the person's own message, one sentence for each card's call; a Go only after a Start card, the one
 // its call allows. While the agent is working the sentence waits in the box, unsent, and the first read that finds the
-// session idle sends it, so nothing of the bridge's is ever queued behind a turn. A draft the fill replaced is put back
-// after the send; a sentence the fill appended to a draft is not sent. Everything else in the box is left alone. The
-// person's Stop ends sends at once; the session's end disarms it; no timer runs while it is disarmed. A whisper the
-// card's page said into the box, the view the Agents card moved to, is taken out and never sent, after a Stop too, until
-// the ten minutes are over; the view is kept, and the person's next prompt carries it to the model while the Agents card
-// is fresh. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
+// session idle sends it, so the bridge's sentence waits behind a turn only where one begins in that moment. A draft the
+// fill replaced is put back after the send; a sentence the fill appended to a draft is not sent. Everything else in the
+// box is left alone. The person's Stop ends sends at once; the session's end disarms it; no timer runs while it is
+// disarmed. A whisper the card's page said into the box, the view the Agents card moved to, is taken out and never
+// sent, after a Stop too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to
+// the model while the Agents card is fresh. Each outcome is one fixed line of the debug log, led by `jason bridge:`
+// (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui'>
 

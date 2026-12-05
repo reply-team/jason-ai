@@ -255,9 +255,10 @@ function noteOf(bridge: Bridge, box: string): Note | null {
  * second (inside it the fill waits for a later read, unaccounted); the read before this one found the same text, with no
  * event between the two, since the engine reports a change only after the box holds it; and the session is idle: while
  * the agent works, the sentence waits in the box, unaccounted and its card's call unspent, and the first idle read sends
- * it, so the engine never holds a sentence of the bridge's behind a turn. Under the same first three, and only with the
- * whisper switched on (`whispering`), a whisper alone in the box, or appended to the draft last read, is never sent: the
- * box is filled back with what it held before it, after a Stop too, and whether the session is idle or not.
+ * it, so the engine holds a sentence of the bridge's behind a turn only where one begins between that read and the
+ * send. Under the same first three, and only with the whisper switched on (`whispering`), a whisper alone in the box,
+ * or appended to the draft last read, is never sent: the box is filled back with what it held before it, after a Stop
+ * too, and whether the session is idle or not.
  */
 export function tickAt(
   bridge: Bridge,
@@ -364,8 +365,9 @@ export const PERSON_ORIGINS: readonly string[] = ['composer', 'bridge', 'sdk']
 
 /**
  * What the model reads beside a prompt of this origin sent at `now`: the view, once after it changed, in closed words,
- * and only within ten minutes of the last Agents card's or Agent report's call, so an older view is never told as the
- * one on screen; else null, and null where the clock could not be read.
+ * and only within ten minutes of the last Agents card's or Agent report's call (with two such cards drawn, a view moved
+ * on the older one is told until the newer call's ten minutes end); else null, and null where the clock could not be
+ * read.
  */
 export function contextFor(memory: Memory, origin: string, isMeta: boolean, now: number | null): string | null {
   if (memory.view === null || memory.told || isMeta || !PERSON_ORIGINS.includes(origin)) return null
