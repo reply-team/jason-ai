@@ -590,9 +590,10 @@ A person who asks which agents there are, or for the list of them, is shown the 
 `active` or `paused`, to list only those. Right after it call `mcp__jason__agents`, which takes nothing and draws New
 agent and Refresh under the card for the person to press. Then say one sentence, and write none of the card's numbers
 again. Open on a row shows that agent inside the card and All agents on its report brings the list back, and neither
-sends a message; in Claude Code's desktop app the view on screen comes with the person's next message, by the agent's
-id alone, so "this one" is that agent; to read one agent yourself, ask `show_agent` for it. Where `show_agents` is not there, or it
-answers in text only, `jason campaign list` and `jason campaign summary` are the answer.
+sends a message; in Claude Code's desktop app the view on screen comes with the person's next message while the card is
+fresh, within ten minutes of its call, by the agent's id alone, so "this one" is that agent; past them, or with no view
+said, ask which agent is meant; to read one agent yourself, ask `show_agent` for it. Where `show_agents` is not there,
+or it answers in text only, `jason campaign list` and `jason campaign summary` are the answer.
 
 ### Which host runs AI work, and what that means for work you create
 
