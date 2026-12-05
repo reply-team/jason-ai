@@ -47,6 +47,8 @@ let asOfList: string | null = null;
 const moves = moveCounter();
 /** The last tool result carried its _meta to the page. */
 let reached = false;
+/** When the page drew the last tool result, by the page's clock; null before the first. */
+let drawnAt: number | null = null;
 
 /** The text blocks of a result, joined: what a host that reads text would show. */
 function textOf(result: ToolResult): string {
@@ -72,6 +74,7 @@ const bridge = new Bridge(port, {
         filter = null;
         bundle = bundleOf(result, answer);
         reached = metaReached(result);
+        drawnAt = Date.now();
         asOfList = null;
         draw();
     },
@@ -163,9 +166,14 @@ const presses = pressesOf(bridge, {
     listed: () => void openList(bridge, bundle, moves.next(), whisper()).then(show),
 });
 
+/** How long ago the page drew the last tool result; endless before the first. */
+function sinceResult(): number {
+    return drawnAt === null ? Number.POSITIVE_INFINITY : Date.now() - drawnAt;
+}
+
 /** Whether a move a press makes now whispers the view it shows into the message box. */
 function whisper(): boolean {
-    return whispers(WHISPER, bridge.reportsMessages(), reached);
+    return whispers(WHISPER, bridge.reportsMessages(), reached, sinceResult());
 }
 
 /** A move inside the frame: what it shows, or nothing changed where there was nothing to show. */

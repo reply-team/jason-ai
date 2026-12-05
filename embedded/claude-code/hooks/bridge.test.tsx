@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { armedForMs, pollMs, sendGapMs } from './bridge-core'
+import { armedForMs, pollMs, sendGapMs, WHISPER } from './bridge-core'
 
 // The composer bridge in the engine, with a stand-in clock and a stand-in message box. A card's page puts its sentence
 // into the box with no event a plugin hears, so here the page's fill is the box changing under a read, and the person's
@@ -501,8 +501,27 @@ test('the session\'s end disarms too: after a /clear nothing is read or sent', a
   expect(box.text).toBe(TODAY)
 })
 
+// The whisper, with its switch off as on this branch: the bridge does nothing with one.
+
+test('with the whisper switched off, a whisper in the box is left as it is, never sent, and the next prompt is told nothing', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($, 'mcp__plugin_jason_jason__show_agents')
+  for (const text of [`The card shows the Agent report of the agent ${CMP}.`, 'The card shows the list of agents.']) {
+    box.text = text
+    await clock.advance(10 * pollMs)
+    expect(box.text).toBe(text)
+  }
+  expect(fills).toEqual([])
+  expect(logged).toEqual([])
+  box.text = ''
+  await $.prompt.submit({ text: 'what now?', origin: { kind: 'composer' }, wait: false } as never)
+  expect(submitted).toEqual([{ text: 'what now?', asUser: false }])
+})
+
 // The whisper: the view the Agents card moved to on a press, said into the box by the page. Taken out and never sent;
-// kept, and handed to the model with the person's next prompt.
+// kept, and handed to the model with the person's next prompt. These run with the switch on: the kit loads the plugin as
+// it is built, so while the switch is off they stand registered under no test, and the pure core holds the rules.
+const whispering: typeof test = WHISPER ? test : ((() => undefined) as unknown as typeof test)
 
 const AGENTS_TOOL = 'mcp__plugin_jason_jason__show_agents'
 const AGENT_TOOL = 'mcp__plugin_jason_jason__show_agent'
@@ -515,7 +534,7 @@ const TOLD_LIST = 'The Agents card in this conversation shows the list of agents
 const sent = ($: { prompt: { submit: (input: never) => Promise<unknown> } }, text: string) =>
   $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
 
-test('a whisper alone in the box is emptied and never sent', async ($, on) => {
+whispering('a whisper alone in the box is emptied and never sent', async ($, on) => {
   const { clock, box, fills, submitted, logged } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = REPORT
@@ -527,7 +546,7 @@ test('a whisper alone in the box is emptied and never sent', async ($, on) => {
   expect(logged).toEqual([{ text: "Jason's composer bridge: a whisper was taken out of the message box.", to: 'debug' }])
 })
 
-test('a whisper appended to a draft is taken off it, the draft put back as it was', async ($, on) => {
+whispering('a whisper appended to a draft is taken off it, the draft put back as it was', async ($, on) => {
   const { clock, box, fills, submitted, logged } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = 'Dear team, about'
@@ -543,7 +562,7 @@ test('a whisper appended to a draft is taken off it, the draft put back as it wa
   ])
 })
 
-test('a whisper that replaced a draft puts the draft back', async ($, on) => {
+whispering('a whisper that replaced a draft puts the draft back', async ($, on) => {
   const { clock, box, fills, submitted, logged } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = 'half a thought'
@@ -558,7 +577,7 @@ test('a whisper that replaced a draft puts the draft back', async ($, on) => {
   ])
 })
 
-test('where the box refuses to be emptied, the whisper stays and is still not sent', async ($, on) => {
+whispering('where the box refuses to be emptied, the whisper stays and is still not sent', async ($, on) => {
   const { clock, box, submitted, logged } = setUp(on, { refuseFill: true })
   await card($, AGENTS_TOOL)
   box.text = LIST
@@ -568,7 +587,7 @@ test('where the box refuses to be emptied, the whisper stays and is still not se
   expect(logged.map(each => each.text)).toEqual(["Jason's composer bridge: the message box kept a whisper it was asked to give up."])
 })
 
-test('while not armed a whisper is left in the box, and the next prompt is told nothing', async ($, on) => {
+whispering('while not armed a whisper is left in the box, and the next prompt is told nothing', async ($, on) => {
   const { clock, box, fills, submitted, reads } = setUp(on)
   box.text = LIST
   await clock.advance(10 * pollMs)
@@ -579,7 +598,7 @@ test('while not armed a whisper is left in the box, and the next prompt is told 
   expect(submitted).toEqual([{ text: 'what now?', asUser: false }])
 })
 
-test('the view a whisper named is handed to the next prompt the person sends, once, and to no bridged send', async ($, on) => {
+whispering('the view a whisper named is handed to the next prompt the person sends, once, and to no bridged send', async ($, on) => {
   const { clock, box, submitted } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = REPORT
@@ -608,7 +627,7 @@ test('the view a whisper named is handed to the next prompt the person sends, on
 })
 
 for (const tool of [AGENTS_TOOL, AGENT_TOOL]) {
-  test(`a fresh card from ${tool.slice(tool.lastIndexOf('__') + 2)} forgets the view`, async ($, on) => {
+  whispering(`a fresh card from ${tool.slice(tool.lastIndexOf('__') + 2)} forgets the view`, async ($, on) => {
     const { clock, box, submitted } = setUp(on)
     await card($, AGENTS_TOOL)
     box.text = REPORT
@@ -619,7 +638,7 @@ for (const tool of [AGENTS_TOOL, AGENT_TOOL]) {
   })
 }
 
-test('another card\'s tool keeps the view; the session\'s end forgets it', async ($, on) => {
+whispering('another card\'s tool keeps the view; the session\'s end forgets it', async ($, on) => {
   const { clock, box, submitted } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = LIST
@@ -630,7 +649,7 @@ test('another card\'s tool keeps the view; the session\'s end forgets it', async
   expect(submitted).toEqual([{ text: 'hello', asUser: false }])
 })
 
-test('another card\'s tool keeps the view for the next prompt', async ($, on) => {
+whispering('another card\'s tool keeps the view for the next prompt', async ($, on) => {
   const { clock, box, submitted } = setUp(on)
   await card($, AGENTS_TOOL)
   box.text = LIST

@@ -40,18 +40,27 @@ export interface MoveHost {
 }
 
 /**
- * The whisper's one switch. On, a move a press made in the frame (Open on a row of the Agents card, All agents on a
- * report) also puts the words the model is told into the message box, where Claude Code's plugin empties the box of
- * them unsent and keeps the view for the person's next prompt. Off, the page says nothing into the box on a move.
+ * The whisper's one switch, the page's half of it. On, a move a press made in the frame (Open on a row of the Agents
+ * card, All agents on a report) also puts the words the model is told into the message box, where Claude Code's plugin
+ * empties the box of them unsent and keeps the view for the person's next prompt. Off, the page says nothing into the
+ * box on a move. The plugin's half is `WHISPER` in `embedded/claude-code/hooks/bridge-core.ts`, held equal to this one
+ * by a test: off, the plugin does nothing with a whisper either.
  */
 export const WHISPER = false;
 
 /**
- * Whether a move a press made whispers: the switch is on, the host's handshake named `message`, and the tool result's
- * _meta reached the page, which only a host that hands the page the result whole does.
+ * How long after the page drew a tool result a move within it may whisper: the plugin's own ten minutes, held equal by a
+ * test. Past them the plugin is no longer armed by that card, so a whisper would stay in the person's box.
  */
-export const whispers = (on: boolean, reportsMessages: boolean, reached: boolean): boolean =>
-    on && reportsMessages && reached;
+export const whisperWindowMs = 600_000;
+
+/**
+ * Whether a move a press made whispers: the switch is on, the host's handshake named `message`, the tool result's
+ * _meta reached the page, which only a host that hands the page the result whole does, and the page drew that result
+ * less than ten minutes ago (`sinceResultMs`).
+ */
+export const whispers = (on: boolean, reportsMessages: boolean, reached: boolean, sinceResultMs: number): boolean =>
+    on && reportsMessages && reached && sinceResultMs >= 0 && sinceResultMs < whisperWindowMs;
 
 /** Whether a tool result carried its _meta to the page: an object, as the cards' server writes it. */
 export const metaReached = (result: ToolResult): boolean => bag(result._meta) !== null;

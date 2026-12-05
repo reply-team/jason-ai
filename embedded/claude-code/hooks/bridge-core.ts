@@ -45,6 +45,13 @@ export function goOf(campaignId: unknown): string | null {
 /** The tools whose fresh card shows its own first view: a view a whisper named before is forgotten when one runs. */
 export const FRESH_CARD_TOOLS: readonly string[] = ['show_agent', 'show_agents'].map(name => `${CARDS_SERVER_PREFIX}${name}`)
 
+/**
+ * The whisper's switch, the bridge's half of it. The page's half is `WHISPER` in `ui/src/cards/agents-move.ts`, and a
+ * test of the UI holds the two equal: one switch. Off, the bridge does nothing with a whisper: it is no sentence, so it
+ * is left in the box like any other text, and no view is kept or told.
+ */
+export const WHISPER = false
+
 /** How long the bridge stays armed after the last card's call, by the engine's clock; a send does not extend it. */
 export const armedForMs = 600_000
 
@@ -171,13 +178,21 @@ const sendable = (bridge: Bridge, text: string): boolean => isCardSentence(text)
  * that Go; the card's call that armed the bridge has not had its
  * sentence (else the fill is accounted for, and left for the person's Enter); no bridged send was made in the last
  * second (inside it the fill waits for a later read, unaccounted); and the read before this one found the same text,
- * with no event between the two, since the engine reports a change only after the box holds it. Under the same first three, a whisper
- * alone in the box, or appended to the draft last read, is never sent: the box is filled back with what it held before it.
+ * with no event between the two, since the engine reports a change only after the box holds it. Under the same first
+ * three, and only with the whisper switched on (`whispering`), a whisper alone in the box, or appended to the draft last
+ * read, is never sent: the box is filled back with what it held before it.
  */
-export function tickAt(bridge: Bridge, now: number, box: string, changes: number, last: string | null = null): Tick {
+export function tickAt(
+  bridge: Bridge,
+  now: number,
+  box: string,
+  changes: number,
+  last: string | null = null,
+  whispering: boolean = WHISPER,
+): Tick {
   if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: stopped(bridge) }
   if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null } }
-  const whisper = whisperIn(box, last)
+  const whisper = whispering ? whisperIn(box, last) : null
   if (whisper !== null) return { act: 'whisper', bridge: { ...bridge, seen: box, pending: null }, ...whisper }
   if (!sendable(bridge, box) || bridge.call === null || bridge.spent === bridge.call)
     return { act: 'none', bridge: { ...bridge, seen: box, pending: null } }

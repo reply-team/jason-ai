@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   answered, armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
-  goOf, isArmedAt, START_TOOL, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, stopped, tickAt, tickLimitMs, told,
+  goOf, isArmedAt, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, stopped, tickAt, tickLimitMs, told,
   viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
@@ -273,25 +273,34 @@ const REPORT = `The card shows the Agent report of the agent ${CMP}.`
 const LIST = 'The card shows the list of agents.'
 const OTHER = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAW'
 
+test('with the switch off, as on this branch, a whisper is no sentence and nothing else: left in the box, accounted for', () => {
+  expect(WHISPER).toBe(false)
+  for (const box of [REPORT, LIST]) {
+    const tick = tickAt(fresh(), T0 + 300, box, 0, '')
+    expect(tick).toEqual({ act: 'none', bridge: { ...fresh(), seen: box } })
+    expect(tickAt(fresh(), T0 + 300, `my draft ${box}`, 0, 'my draft', false).act).toBe('none')
+  }
+})
+
 test('a whisper alone in the box, the last read empty, is emptied and never sent; its view is named', () => {
   for (const [box, view] of [[REPORT, { kind: 'agent', id: CMP }], [LIST, { kind: 'list' }]] as const) {
-    const tick = tickAt(fresh(), T0 + 300, box, 0, '')
+    const tick = tickAt(fresh(), T0 + 300, box, 0, '', true)
     expect(tick).toEqual({ act: 'whisper', how: 'alone', restore: '', view, bridge: { ...fresh(), seen: box } })
   }
   // A whisper is no sentence of the bridge's: with no last read at all it is still only emptied.
-  expect(tickAt(fresh(), T0 + 300, LIST, 0)).toMatchObject({ act: 'whisper', how: 'alone', restore: '' })
+  expect(tickAt(fresh(), T0 + 300, LIST, 0, null, true)).toMatchObject({ act: 'whisper', how: 'alone', restore: '' })
 })
 
 test('a whisper appended to the draft last read, with or without a separator, puts the draft back without it', () => {
   for (const separator of ['', ' ', '\n', '\n\n']) {
-    const tick = tickAt(fresh(), T0 + 300, `my draft${separator}${REPORT}`, 0, 'my draft')
+    const tick = tickAt(fresh(), T0 + 300, `my draft${separator}${REPORT}`, 0, 'my draft', true)
     expect(tick).toMatchObject({ act: 'whisper', how: 'appended', restore: 'my draft', view: { kind: 'agent', id: CMP } })
     expect(tick.bridge.seen).toBe(`my draft${separator}${REPORT}`)
   }
 })
 
 test('a whisper that replaced a draft last read puts that draft back', () => {
-  expect(tickAt(fresh(), T0 + 300, LIST, 0, 'half a thought')).toMatchObject({
+  expect(tickAt(fresh(), T0 + 300, LIST, 0, 'half a thought', true)).toMatchObject({
     act: 'whisper', how: 'replaced', restore: 'half a thought', view: { kind: 'list' },
   })
 })
@@ -305,21 +314,21 @@ test('a whisper with words after it, inside a draft, or not after the draft last
     [` ${LIST}`, ''],
     [`${LIST} `, ''],
   ] as const) {
-    const tick = tickAt(fresh(), T0 + 300, box, 0, last)
+    const tick = tickAt(fresh(), T0 + 300, box, 0, last, true)
     expect(tick.act, box).toBe('none')
   }
 })
 
 test('while disarmed a whisper is nothing: the read disarms; one already accounted or read during an event is nothing', () => {
-  expect(tickAt(disarmed, T0, LIST, 0, '').act).toBe('disarm')
-  expect(tickAt(fresh(), T0 + armedForMs, LIST, 0, '').act).toBe('disarm')
-  const taken = tickAt(fresh(), T0 + 300, LIST, 0, '').bridge
-  expect(tickAt(taken, T0 + 600, LIST, 0, LIST).act).toBe('none')
+  expect(tickAt(disarmed, T0, LIST, 0, '', true).act).toBe('disarm')
+  expect(tickAt(fresh(), T0 + armedForMs, LIST, 0, '', true).act).toBe('disarm')
+  const taken = tickAt(fresh(), T0 + 300, LIST, 0, '', true).bridge
+  expect(tickAt(taken, T0 + 600, LIST, 0, LIST, true).act).toBe('none')
   const during = changedBy(fresh(), 'clear', '')
-  expect(tickAt(during, T0 + 300, LIST, 0, '').act).toBe('none')
+  expect(tickAt(during, T0 + 300, LIST, 0, '', true).act).toBe('none')
   // The rate of sends holds no whisper back.
   const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
-  expect(tickAt(sent, T0 + 700, LIST, 0, '').act).toBe('whisper')
+  expect(tickAt(sent, T0 + 700, LIST, 0, '', true).act).toBe('whisper')
 })
 
 test('the view is kept until it changes: a new view is untold, the same one keeps whether it was told', () => {
