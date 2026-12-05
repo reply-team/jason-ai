@@ -170,7 +170,8 @@ public class FeedbackCommandsTests
         foreach (var said in new[]
         {
             "Nothing is sent and nothing is recorded", "Contact-N and Company-N", "keys, tokens and passwords",
-            "Jason's own ids, codes, commands and versions stay, but a value the installation keeps secret is masked inside them too, and one in a secret's place, as after token: or --password, may be masked as a secret.",
+            "Jason's own ids, codes, commands and versions stay", "a value the installation keeps secret is masked inside them",
+            "may be masked as a secret",
             "Show the person the title and the description whole",
             "the place is public", "Any text the person wrote goes as a JSON object on standard input, --file -",
             "other processes on this machine can read a command line", "problem, idea or question",

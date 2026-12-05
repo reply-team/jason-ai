@@ -93,6 +93,7 @@ public partial class RuntimeApiDocTests
         Assert.All(Enum.GetValues<FeedbackHandOverReason>(), reason => Assert.Contains($"`{SnakeCaseEnumConverter<FeedbackHandOverReason>.Format(reason)}`", feedback, StringComparison.Ordinal));
         Assert.Contains($"`{FeedbackHandOver.ProblemFormPlace}` for a problem", feedback, StringComparison.Ordinal);
         Assert.Contains($"`{FeedbackHandOver.DiscussionsPlace}` for an idea or a question", feedback, StringComparison.Ordinal);
+        Assert.Contains("`public`, always `true`", feedback, StringComparison.Ordinal);
     }
 
     /// <summary>
