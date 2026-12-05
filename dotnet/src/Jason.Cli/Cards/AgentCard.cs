@@ -45,7 +45,7 @@ internal static class AgentCard
         var waiting = CardFacts.WaitingAsync(reads, campaignId, cancellationToken);
 
         // The Agents card, with its rows' reports, in the page-only channel, so "All agents" and a row's Open move inside
-        // this card's own frame (A10.5); for a client that draws no page, not read at all.
+        // this card's own frame; for a client that draws no page, not read at all.
         var list = page ? AgentsCard.ReadAsync(reads, null, now, zone, reports: true, cancellationToken) : null;
         Task[] reading = list is null
             ? [summary, activity, contactedSeries, repliedSeries, replies, waiting]
