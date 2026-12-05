@@ -1077,25 +1077,31 @@ names still runs, or when the run file is there and cannot be read (`src/own-run
 directory it was started with.
 
 On Windows, where PowerShell is available, the installer and the uninstaller also look for any process running from the
-carried `jason.exe`, whichever data directory started it, and never close one (`installer/uninstall.nsh`): they stop it
-through the application's own `--stop-runtime` start, which runs `jason runtime stop` for the data directory their
-environment names, or the default one, and exits, and look again. A person running them is asked first; an update and a
-silent run are not. A process still running, a runtime that did not stop or one started with another data directory say,
-ends the install or the uninstall before a file is replaced, and a person is told to stop it with
-`resources\bundle\jason.exe runtime stop` in the application's folder, with `JASON_DATA_DIR` set when it was started
-with another data directory. Where PowerShell is not available nothing is looked for: a person is asked to stop the
-runtime, and an update goes on without a look. Once the files are in place, at every install and every update, silent
-or not, the installer sets the machine up through the carried `jason install` with no flags, run with no window and
-waited for (`customInstall`): `jason` on this account's Path, the skills for Claude Code and Codex where each is found, Claude
-Code's plugin for Jason's cards where the data directory holds an installation, and an older command-line install
-retired, with nothing written under the data directory where it holds none, and no runtime started; what it did not get
-done never fails the install. On macOS, Windows and Linux, Jason is one installation: the Jason Desktop application, which
-carries `jason`, the command line your terminal and your agents use. It is removed once, by the one uninstall, the
-carried `jason uninstall` (`docs/release-and-update.md` §9), which takes off what Jason and Jason Desktop placed and
-leaves the data directory unless told otherwise and the harness root always. A person's uninstall from Installed apps
-starts the application with `--uninstall` (`src/uninstall-start.ts`), which runs that uninstall as
-`jason uninstall --keep-application`, shows what was taken off and what is left unless the uninstall is silent, and
-exits; the uninstaller then removes the application's folder, unless the exit says to go no further.
+carried `jason.exe`, whichever data directory started it (`installer/uninstall.nsh`). A server of Jason's cards, the
+carried `jason.exe` started in its mode `mcp-server`, which Claude Code runs for each session open with Jason's plugin,
+holds no work: they end it once every question of the check has been answered OK, and the session goes on without
+Jason's cards until Claude Code starts the server again; Claude Code in a terminal does so when the person chooses
+Reconnect for Jason's server in `/mcp`, and a new session always starts its own. Any other process of it they never
+close: they stop it through the application's own `--stop-runtime` start, which runs `jason runtime stop` for the data
+directory their environment names, or the default one, and exits, and look again. A person running them is asked first,
+about any process but a server of the cards; an update and a silent run are not. A process still running, a runtime that
+did not stop or one started with another data directory say, a `jason` command, or a server of the cards a card started
+again meanwhile, ends the install or the uninstall before a file is replaced, and a person is told to stop a runtime
+with `resources\bundle\jason.exe runtime stop` in the application's folder, with `JASON_DATA_DIR` set when it was
+started with another data directory, to let a command end or stop it, and that the next run ends such a server. Where
+PowerShell is not available nothing is looked for: a person is asked to stop the runtime, and an update goes on without
+a look. Once the files are in place, at every install and every update, silent or not, the installer sets the machine up
+through the carried `jason install` with no flags, run with no window and waited for (`customInstall`): `jason` on this
+account's Path, the skills for Claude Code and Codex where each is found, Claude Code's plugin for Jason's cards where
+the data directory holds an installation, and an older command-line install retired, with nothing written under the data
+directory where it holds none, and no runtime started; what it did not get done never fails the install. On macOS,
+Windows and Linux, Jason is one installation: the Jason Desktop application, which carries `jason`, the command line
+your terminal and your agents use. It is removed once, by the one uninstall, the carried `jason uninstall`
+(`docs/release-and-update.md` §9), which takes off what Jason and Jason Desktop placed and leaves the data directory
+unless told otherwise and the harness root always. A person's uninstall from Installed apps starts the application with
+`--uninstall` (`src/uninstall-start.ts`), which runs that uninstall as `jason uninstall --keep-application`, shows what
+was taken off and what is left unless the uninstall is silent, and exits; the uninstaller then removes the application's
+folder, unless the exit says to go no further.
 
 On macOS there is no installer, so the desktop's own look before an update is the whole guard. The Jason menu's
 Uninstall Jason… (and the tray's; `src/uninstall-door.ts`) asks first,

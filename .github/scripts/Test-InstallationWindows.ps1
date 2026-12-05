@@ -1965,8 +1965,9 @@ switch ($Step) {
         #  4. --updated /S, the old application quitting 20 s late: 0.
         #  5. --updated /S, the application not running, while another process holds a file of its folder, so the old
         #     version's uninstaller refuses: 2, the old version still in place and opening.
-        # Then this build is put back over it by --updated /S, the application not running: 0, so the uninstall that
-        # closes the leg is this build's.
+        # Then this build is put back over it by --updated /S, the application not running and a server of Jason's cards
+        # running from the previous release's carried executable: 0, the server ended, so the uninstall that closes the leg
+        # is this build's.
         if (-not $Previous -or -not $Feed -or -not $Version) { Fail '-Previous, -Feed and -Version are needed.' }
         $old = Join-Path $Previous 'jason-desktop-windows-x64-setup.exe'
         $new = Join-Path $Feed 'jason-desktop-windows-x64-setup.exe'
@@ -2101,13 +2102,28 @@ switch ($Step) {
 
         # This build put back over the previous release leg 5 leaves, the application not running, as leg 4 puts it: the
         # uninstall that closes the leg is then this build's, so the leg's compare holds this build's removal, as every other
-        # leg's does, and excuses nothing the previous release's own uninstall keeps.
+        # leg's does, and excuses nothing the previous release's own uninstall keeps. Meanwhile a server of Jason's cards
+        # runs from the previous release's carried executable, as Claude Code starts one for a session open with Jason's
+        # plugin: jason mcp-server, its input held open, which it reads until it ends. This build's setup ends it before the
+        # previous release's uninstaller looks for the folder's processes, and goes on (desktop/installer/uninstall.nsh).
+        $cards = $null
         try {
             End-Application
+            $serving = [System.Diagnostics.ProcessStartInfo]::new($carried, "mcp-server --data-dir `"$(Join-Path $Out 'cards-server-data')`"")
+            $serving.UseShellExecute = $false
+            $serving.RedirectStandardInput = $true
+            $serving.CreateNoWindow = $true
+            $cards = [System.Diagnostics.Process]::Start($serving)
+            Register-Scratch 'a server of Jason''s cards, from the previous release''s carried executable' $cards
+            Start-Sleep -Seconds 2
+            if ($cards.HasExited) { $failures.Add("the previous release's server of Jason's cards ended as it started, with $($cards.ExitCode)") }
             $null = Test-Leg 'this build put back, --updated /S over the previous release not running' @('--updated', '/S') @(0)
             if ((Read-Version $carried) -ne $Version) { $failures.Add("after this build was put back the application is $(Read-Version $carried), not $Version") }
+            if (-not $cards.WaitForExit(15000)) { $failures.Add('this build''s setup left the server of Jason''s cards running') }
         } catch {
             $failures.Add("putting this build back did not finish: $($_.Exception.Message)")
+        } finally {
+            if ($cards -and -not $cards.HasExited) { $cards.Kill(); $null = $cards.WaitForExit(15000) }
         }
 
         if ($failures.Count -gt 0) { Fail ($failures -join '; ') }
