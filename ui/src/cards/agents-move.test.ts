@@ -299,7 +299,8 @@ describe('the whisper: the view a press moved to, said into the message box as w
     it('off, both halves are inert: the page says nothing into the box, and the bridge leaves a whisper there unsent', () => {
         for (const reported of [true, false])
             for (const meta of [true, false])
-                for (const since of [0, whisperWindowMs - 1]) expect(whispers(false, reported, meta, since)).toBe(false);
+                for (const since of [0, whisperWindowMs - 1])
+                    expect(whispers(false, reported, meta, since)).toBe(false);
         const bridge = armed(disarmed, 1_000_000, '', 'toolu_1');
         for (const whisper of [reportContext(id(1)), listContext])
             for (const last of ['', 'a draft', null]) {
