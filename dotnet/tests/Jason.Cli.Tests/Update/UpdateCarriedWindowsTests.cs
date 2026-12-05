@@ -1113,6 +1113,82 @@ public sealed class UpdateCarriedWindowsTests
         }
     }
 
+    /// <summary>
+    /// The look on this machine, against children of the test's own: one file started three ways - as a server of the cards,
+    /// <c>mcp-server</c> first after the executable; as a runtime; and with the word in capitals. Windows hands over each
+    /// command line as it was started, read through the process's own handle only where it runs that file, so the server is
+    /// passed over and the other two are named, in order; the same process asked about another file is read as nothing, and
+    /// so is one that has ended.
+    /// </summary>
+    /// <remarks>
+    /// The file is a copy of the system's command interpreter under a name of the test's own, so no other process on the
+    /// machine answers to it. Given no <c>/c</c> or <c>/k</c> it waits on its input, which the test holds open until it ends
+    /// each one; it shows no window. .NET writes the file whole in quotes, a form the installer's test takes.
+    /// </remarks>
+    [Fact]
+    public void On_Windows_the_look_reads_each_command_line_and_passes_the_cards_server_over()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows hands over another process's command line; elsewhere nothing is read.");
+        using var dir = new TempPaths();
+        var image = Path.Combine(dir.Paths.Root, $"jason-cards-{Guid.NewGuid():N}.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), image);
+        var elsewhere = Path.Combine(dir.Paths.Root, "elsewhere", Path.GetFileName(image));
+        var started = new List<System.Diagnostics.Process>();
+        try
+        {
+            var cards = Start("mcp-server", "--data-dir", @"C:\data");
+            var runtime = Start("runtime", "run", "--detached");
+            var capitals = Start("MCP-SERVER");
+            var remover = Jason.Cli.Uninstall.InstallationRemovers.ForThisMachine();
+
+            Assert.Equal($"\"{image}\" mcp-server --data-dir C:\\data", remover.CommandLineOf(cards.Id, image));
+            Assert.Equal($"\"{image}\" runtime run --detached", remover.CommandLineOf(runtime.Id, image));
+            Assert.Equal($"\"{image}\" MCP-SERVER", remover.CommandLineOf(capitals.Id, image));
+            Assert.Null(remover.CommandLineOf(cards.Id, elsewhere));
+            Assert.Equal(new[] { cards.Id, runtime.Id, capitals.Id }.Order(), remover.RunningFrom(image).Order());
+
+            Assert.Equal(new[] { runtime.Id, capitals.Id }.Order(), CarriedUpdate.OthersAt(remover, image, Environment.ProcessId));
+            Assert.Equal([capitals.Id], CarriedUpdate.OthersAt(remover, image, runtime.Id));
+
+            var ended = cards.Id;
+            cards.Kill();
+            cards.WaitForExit();
+            started.Remove(cards);
+            cards.Dispose();
+            Assert.Null(remover.CommandLineOf(ended, image));
+        }
+        finally
+        {
+            foreach (var process in started)
+            {
+                process.Kill();
+                process.WaitForExit();
+                process.Dispose();
+            }
+        }
+
+        System.Diagnostics.Process Start(params string[] arguments)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(image)
+            {
+                WorkingDirectory = dir.Paths.Root,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            };
+            foreach (var argument in arguments)
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            var process = System.Diagnostics.Process.Start(start)!;
+            started.Add(process);
+            return process;
+        }
+    }
+
     /// <summary>The move's default place: the updater's store under the local application data, a folder per request.</summary>
     [Fact]
     public void The_image_moves_to_the_updaters_store_a_folder_per_request()

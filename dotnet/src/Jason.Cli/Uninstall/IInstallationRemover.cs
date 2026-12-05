@@ -771,6 +771,9 @@ public static class InstallationRemovers
 
         public IReadOnlyList<int> RunningFromInAnySession(string executable) => Running(executable, everySession: true);
 
+        public string? CommandLineOf(int pid, string executable) =>
+            OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(executable) ? WindowsProcessTree.CommandLineOf(pid, executable) : null;
+
         public int? ParentOf(int pid) => OperatingSystem.IsWindows() ? WindowsProcessTree.ParentOf(pid) : null;
 
         private static IReadOnlyList<int> Running(string executable, bool everySession)
