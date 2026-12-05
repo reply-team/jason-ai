@@ -1,11 +1,12 @@
 # Jason's cards
 
 In Claude Code's desktop app, the agent can answer some questions about Jason with a card in the conversation instead
-of a list in text: what waits for you, how one agent is doing, the day at a glance, and the start of a first campaign.
+of a list in text: what waits for you, how one agent is doing, which agents there are, the day at a glance, and the start
+of a first campaign.
 Under a card that has something for you to do, a small strip of buttons follows. This page says what each card is,
 where it is drawn, what the buttons do and what they never do, and the limits that are known.
 
-## 1. The four cards
+## 1. The five cards
 
 Each card is the answer of a read-only tool of Jason's that the agent calls. The numbers and words on it come from the
 same reads a CLI verb makes; a card keeps nothing and changes nothing.
@@ -14,7 +15,16 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   across every agent, by day: contacted, replied and the reply rate, interested, meetings booked and bounced. Up to ten
   waiting items stand as rows, each with Open.
 - **Agent report** (`show_agent`, for one campaign): the agent's status, where its people stand now, the last 30 days
-  of activity, how its messages are decided, and what waits in it, with Review.
+  of activity, how its messages are decided, and what waits in it, with Review; above it, All agents asks for the
+  Agents card.
+- **Agents** (`show_agents`): every agent that is not archived, how many there are and how many people wait on you in
+  all, with a filter for All and for each status an agent has (Active, Paused, Draft), each with its count, switched
+  inside the card. Up to 50 agents stand as rows, the most people waiting on you first, then the most contacted in the
+  last 30 days, then the latest changed: each with its project, status, people, people waiting on you, and Contacted
+  and Replied over the last 30 days, with Open, which asks for its Agent report. The counts are over every agent, not
+  only the rows; where a filter counts more agents than the card lists, it says how many it shows of how many, and
+  for a status More asks for the Agents card of that status. Up to 1000 agents are read; beyond them the card says
+  "1000+".
 - **Needs you** (`show_needs`): the approvals and questions waiting for you, in every agent or in one. One item is
   opened whole: a letter with its sender, recipient, channel, the thread it follows, its subject, its body and the
   reviewers' doubts, or a question with its options. Every other item is a row; Open on a row asks the agent to open
@@ -36,7 +46,7 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   name, so the card draws it and the agent's summary only says that the card names it.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
-The buttons that steer the conversation, Open, Review, More, Go and Refresh, never act. Each puts a sentence of fixed
+The buttons that steer the conversation, Open, Review, More, Go, All agents and Refresh, never act. Each puts a sentence of fixed
 words and ids into your message box, never a name or any text of a letter, for you to send or not.
 
 ## 2. Where they are drawn

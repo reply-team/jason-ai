@@ -83,9 +83,25 @@ public partial class InteractiveSkillTests
         // in other words, before the person reads anything.
         Assert.Contains("A nickname or a misspelling of a contact's name is not recognised: you find it when you read the preview.", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again. Then show the person, from the preview where none is left:",
+            "The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.** Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that holds it, and preview again.",
             skill,
             StringComparison.Ordinal);
+
+        // A refusal of the masking check names kinds and counts only, and at this build the check finds them beside a
+        // contact's or a company's name: once the name is out, the words on either side read as another contact's name, or
+        // as a key's name and its value. The names stay, as everywhere else the skill writes contacts as they are, and the
+        // words beside them change; `words` loses a sentence rather than a word. A second refusal goes to the person: real
+        // sessions refused twice previewed a third time on their own while that rule was a clause at the paragraph's end,
+        // and asked the person once it stood as a paragraph of its own.
+        Assert.Contains(
+            "Keep the names, which masking replaces, and change the words beside them: in `title` and `text`, write each contact's and company's name between ordinary words, apart from other names and from the name of a key, a token or a password; leave out of `words` each sentence that holds such a name. Then preview again.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "**A second `feedback_unmasked` for the item is the person's to settle**: what is left out changes what the team reads, so the choice is theirs. Tell them in one sentence that Jason's masking could not clear the item, ask them what to leave out, and stop. Preview again with what they answer.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("leaving out or generalising what the answer names", skill, StringComparison.Ordinal);
 
         // Where no account sends, the hand-over is what the person posts in public: handing over a preview the masking missed
         // a name in puts that name on a public page, so what is handed over, by a preview or by a send, is the text of the
@@ -182,12 +198,26 @@ public partial class InteractiveSkillTests
             skill,
             StringComparison.Ordinal);
 
-        // Where no account here sends feedback, no answer comes by email: the item is handed to the person, masked, to post
-        // in public. Pages that promised only an answer by email promised what that person never gets.
+        // What was masked is counted by places: each mark written is one, and a contact's own address or number is the
+        // contact's. An example that counted people, "two contacts and one email address were replaced", taught a session
+        // to tell the person of two contacts where one contact was named twice.
         Assert.Contains(
-            "4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no account here sends feedback, to the person, masked, to post in public themselves;",
+            "2. what was masked, from `masked`, in words: each number counts places in the item, and a contact's own address, number or LinkedIn address counts as a contact (\"contacts were replaced in three places, and an email address in one\");",
             skill,
             StringComparison.Ordinal);
+        Assert.DoesNotContain("two contacts and one email address were replaced", skill, StringComparison.Ordinal);
+
+        // Where no account here sends feedback, no answer comes by email: the item is handed to the person, masked, to post
+        // in public. Pages that promised only an answer by email promised what that person never gets. The preview has
+        // handed it over already, and a send of its mark only hands it over again, so the hand-over is the one thing done
+        // with it: a skill that also listed where it goes among what is shown before the question to send left a session
+        // two ways on, and the scenario took either.
+        Assert.Contains(
+            "Where the preview's `hand_over` is set, no account here sends feedback, and a send of its mark only hands it over again: give the item to the person at once, as \"When Jason cannot send it\" says; there is no send to ask about and none to run. Where it is null, show the person, from the preview where none is left:",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains("4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("to the person, masked, to post in public themselves", skill, StringComparison.Ordinal);
         var readme = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "README.md")), " ");
         Assert.Contains("you read the item before it goes, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
         Assert.Contains("sends it on your word under your own account, and the answer comes by email; where no account here sends feedback, it gives you the masked item to post in public yourself.", readme, StringComparison.Ordinal);
@@ -206,6 +236,23 @@ public partial class InteractiveSkillTests
             "run `jason feedback send` only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command.",
             skill,
             StringComparison.Ordinal);
+        // In the chat the item reaches the preview as rule 8 of the chat's instructions hands a request's content, which the
+        // chat runs with no question to the person and at any length; piped from printf, the form for everywhere else, it was
+        // put to the person in the modes that ask, and refused past the length a question shows. The skill names none of
+        // rule 8's forms: shown one, real sessions outside the chat ran it, and Claude Code refused it there.
+        var chat = Whitespace().Replace(MarkedBlock.Extract(SkillPack.Find("feedback-on-jason").File, "<!-- desktop-chat:begin -->", "<!-- desktop-chat:end -->") ?? string.Empty, " ");
+        Assert.Contains(
+            "In any other mode the preview runs as it does anywhere, and the item reaches it as rule 8 of the chat's instructions hands a request's content, which the chat runs at any length, each `--attach` before the item's redirection.",
+            chat,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "The level is set on their word as below, its value handed by `--value-file -` as rule 8 hands content, with `--actor human:<account>` as Jason's first paragraph names them, before its redirection.",
+            chat,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("<<'EOF'", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("here-document", skill, StringComparison.Ordinal);
+        var rules = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "desktop", "chat-instructions.md")), " ");
+        Assert.Contains("8. A jason command takes a request's content on standard input.", rules, StringComparison.Ordinal);
         Assert.Contains("jason feedback send fbk_01K9ZZZZZZZZZZZZZZZZZZZZZZ --reason 'the person said to send the item shown' ```", skill, StringComparison.Ordinal);
         Assert.Contains("The reason is these words on every send, as they stand. ", skill, StringComparison.Ordinal);
 
@@ -233,9 +280,10 @@ public partial class InteractiveSkillTests
         // fails, as it may in Codex's read-only sandbox while the runtime runs, is not "no value": a session that offers on
         // it offers to a person who set off. Told that the answer decided the message's last line, sessions that read off
         // ended on the level, or said it as soon as they read it, "Level is off, so no feedback offer"; so the off row is
-        // the answer's own last sentence, about what they asked.
+        // the answer's own last sentence, about what they asked. The list names every key, one never set with its value
+        // null: a row for a level missing from the list matched no answer the command gives.
         Assert.Contains("2. **Before you write the message that settles it, read the level**; what the command answers decides how that message ends:", skill, StringComparison.Ordinal);
-        Assert.Contains("| `feedback.level` at `suggest`, or no `feedback.level` in the list | one closing line,", skill, StringComparison.Ordinal);
+        Assert.Contains("| `feedback.level` at `suggest`, or its `value` null, never set | one closing line,", skill, StringComparison.Ordinal);
         Assert.Contains("| `feedback.level` at `off`, or an error | the last sentence of your answer to what they asked |", skill, StringComparison.Ordinal);
 
         // In the quick start, a session the installation's lead sent here over a confusing status line ended the quick

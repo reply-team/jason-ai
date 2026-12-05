@@ -324,7 +324,9 @@ public sealed class FeedbackServiceTests
     }
 
     /// <summary>
-    /// Catches a send of a text nobody previewed, of a preview past its day, or one made by anybody but a named person.
+    /// Catches a send of a text nobody previewed, of a preview past its day, or one made by anybody but a named person; and
+    /// a refusal of a mark the runtime no longer knows that sends the session to preview again an item whose earlier send
+    /// may have made a request, since that mark is forgotten too at a restart or at the end of its day.
     /// </summary>
     [Fact]
     [Critical(Family.S2, "a feedback item goes on no person's word, or one nobody was shown")]
@@ -342,6 +344,7 @@ public sealed class FeedbackServiceTests
         Assert.Equal("feedback_preview_unknown", unknown.Code);
         Assert.Equal("feedback_not_human", role.Code);
         Assert.Equal("feedback_preview_unknown", expired.Code);
+        Assert.Contains("unless a send of this mark may have made a request: that item is not sent again, by this mark or by a new preview.", expired.Message, StringComparison.Ordinal);
         Assert.Equal(0, await SentLinesAsync(api));
     }
 
