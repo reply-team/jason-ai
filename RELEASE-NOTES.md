@@ -76,10 +76,12 @@ before 0.52.2.
 - **A press carries a stamp.** The card puts its sentence into your message box with a short mark after it, a space, a
   tilde and eight letters and digits, as in "Show the Today card again. ~mxa8rb40": the moment of your press. You may
   see it for a moment before the sentence is sent. The plugin sends only a sentence whose stamp it has never seen
-  before, made within a minute of the computer's clock, and sends it without the stamp, so your messages and their
-  history never hold one. A sentence without a stamp is never sent, so one you recall from your earlier messages with
-  the up arrow stays in the box for you, and so does a press recalled with its stamp. Where the plugin leaves a press in
-  the box, its stamp stays there with it, and your Enter sends the sentence without it.
+  before, made within a minute of the computer's clock, and sends it without the stamp, so the messages it sends never
+  hold one. It keeps the stamps it has seen for the session and, where Claude Code's store for the plugin answers, for
+  later sessions too. A sentence without a stamp is never sent, so one it sent and you recall from your earlier
+  messages with the up arrow stays in the box for you. Where the plugin leaves a press in the box, its stamp stays there
+  with it, and your Enter on the box as it stands sends the sentence without it; a press after a draft of yours, or one
+  you changed, is sent as it stands, stamp included.
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
 
 ## Upgrading from 0.52.1

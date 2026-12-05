@@ -237,12 +237,19 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   fill does, and the stamp is what tells them apart. A stamp is seen, and never sent again, in a read of the box, in a
   text an event reported, in the box when a card's call arms the bridge, and in a prompt that entered: the
   `prompt.submit` hook takes the stamp off a prompt that is exactly a stamped sentence (the person's own Enter on one the
-  bridge left in the box), so the model and the conversation read the sentence alone. A stamped sentence the bridge will
-  not send (its card's call spent, a Go not allowed, after a Stop, a stamp outside the minute) spends its stamp and
-  stays in the box. The stamps seen are kept for the session, and the newest two hundred in the plugin's own store
-  (`$.store`, key `bridge.stamps`) for later sessions: stamps alone, never a text. A card's call that cannot read that
-  store arms nothing. Where the page's clock and the engine's differ by more than a minute, as for a session that runs
-  on another computer, nothing is sent.
+  bridge left in the box; never a command's line or a prompt marked `isMeta`), so the model and the conversation read
+  the sentence alone; a press after a draft, or one the person changed, enters as typed, stamp included. A stamped
+  sentence the bridge will not send (its card's call spent, a Go not allowed, after a Stop, a stamp outside the minute,
+  a press appended to a draft) spends its stamp and stays in the box, and so does a press a read found and the box then
+  lost, should it come back. The newest two hundred stamps seen are kept for the session, and, best effort, in the
+  plugin's own store (`$.store`, key `bridge.stamps`) for later sessions: stamps alone, never a text. The store never
+  gates a send: a card's call arms at once on the session's memory and reads the store without waiting on it, joining
+  what it holds when it answers; a read of the box that first finds a stamp never seen reads the store first, for at
+  most a second, while the store answers; a write is versioned (`ifVersion`), read and made again on the new version
+  where another session wrote between, at most three times, and is tried again only for a newer stamp. A store that
+  is not there, throws, refuses or does not answer within that second is said once in the log, and the session's
+  memory and the minute bound every send as before. Where the page's clock and the engine's differ by more than a
+  minute, as for a session that runs on another computer, nothing is sent.
 - **One sentence for each card's call.** The bridge keeps the id of the call that armed it last (`tool_use_id`) and
   sends one sentence for it. A further fill is accounted for and left for the person's Enter until a further card's
   call, and what stands in the box then stays the person's: a sentence put back, or a box that did not really empty,
@@ -250,9 +257,10 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
 - **A Go only after a Start card.** A `show_start` call allows one Go, read from its arguments as the server reads them:
   with no `campaign_id`, `Go: create this agent as proposed.`; with an id of the runtime's shape, `Go: start the agent
   <that id>.`; with anything else, none. Any other Go is accounted for and left for the person's Enter. Another card's
-  call keeps the Go allowed, a further `show_start` call replaces it and accounts the box anew, so a Go still waiting
-  there from before it is left for the person's Enter, and disarming forgets it. Every other sentence is sendable after
-  any card.
+  call keeps the Go allowed, a further `show_start` call replaces it and accounts the box anew, so any sentence still
+  waiting there from before it, a Go included, is left for the person's Enter, and disarming forgets it. A Go pressed
+  on an earlier Start card after the later one is sent only where its words are the Go the later call allows: the
+  create Go reads the same on every Start card. Every other sentence is sendable after any card.
 - **Stop ends sends.** The person's Stop (`session.stop`) ends sends at once, before anything is awaited: nothing the
   reads find after it is sent, and the Go allowed is forgotten, until a card's call arms the bridge anew. A Stop that
   comes while the box is being emptied sends nothing, and the sentence goes back into the box. The timer runs on for
@@ -286,8 +294,8 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   draft back, but only into a box still empty, accounted for before that fill, so it is never sent.
 - **A sentence appended to a draft is not sent.** Where the box reads that draft, then a separator of at most four
   characters with no letter or digit in it, then exactly one sentence, the host appended the sentence: the bridge
-  leaves the box alone and logs the separator by its character codes alone, so the log tells which separator the
-  host uses.
+  leaves the box alone, spends the stamp of a press there, so the press left after the draft is deleted is never sent,
+  and logs the separator by its character codes alone, so the log tells which separator the host uses.
 - **Left alone**: everything else in the box, a draft with a sentence inside it included; the person presses Enter, as
   before the bridge. A box that refuses to be emptied (a dialog holds the keys, a hook keeps the text out) keeps its
   sentence for the person's Enter.
@@ -316,8 +324,9 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   words: `The Agents card in this conversation shows the Agent report of the agent <id>.` or `... shows the list of
   agents.` Only a prompt the person sent (origin `composer`, `bridge` or `sdk`, never one marked `isMeta`) carries it,
   never the bridge's own sends or another plugin's, and only within ten minutes of the last `show_agent` or
-  `show_agents` call that armed the bridge, by the engine's clock, counted from the moment that call began, as the page
-  counts its own ten minutes from its answer's read. With two Agents cards in the conversation, a view
+  `show_agents` call that armed the bridge, by the engine's clock, counted as the page counts its own ten minutes: from
+  the result's own `as_of` (`structuredContent.as_of`), or, where the result names none the bridge can read, from the
+  moment the call began, read beside the call so the call never waits on the clock. With two Agents cards in the conversation, a view
   moved on the older one may still be told until the newer card's ten minutes end. The view is forgotten when
   `show_agent` or `show_agents` runs again, a fresh card showing its own first view, and at every disarm: ten minutes
   on, and the session's end.
@@ -329,8 +338,9 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   a sentence or a draft put back or not, an appended sentence with its separator's codes, a Go no Start card allowed, a
   sentence of a card's call already spent, a sentence an event put in the box (`edit`, `history`, `clear`, `undo`,
   `engine`, `app`, `other plugin`, `unknown`), a sentence left in the box until the session is idle, a sentence not
-  sent after a Stop, a sentence with no stamp, a stamp seen before or outside the minute, a whisper taken out, one that
-  landed over a waiting sentence, a stamp taken off a prompt, the stamps' store unread or unwritten, the view added to a
+  sent after a Stop, a sentence with no stamp, a stamp seen before or outside the minute, a sentence with a mark after
+  it that is no stamp, a whisper taken out, one that landed over a waiting sentence, a stamp taken off a prompt, the
+  plugin's own store not answering (once for the load of the module), the view added to a
   prompt, sends ended by a Stop, and disarmed (`ten minutes`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole list.
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
@@ -494,13 +504,18 @@ Named here, not mended:
   cards' closed sentences can make the plugin send that sentence as the person's message, one for each card's call and
   a Go only as the last Start card's call allowed; nothing else is ever sent. The bridge tells a press from everything
   else by its stamp, and the person's own acts by the events the engine raises for them: a page's fill that leaves the
-  box as it already stood is not seen, and waits for the person's Enter. A recall from history is never sent: it carries
-  no stamp, or one seen before. The bridged sentence passes every `prompt.submit` hook, which can rewrite or drop it.
+  box as it already stood is not seen, and waits for the person's Enter. A recall of what the bridge sent carries no
+  stamp and is never sent. The bridged sentence passes every `prompt.submit` hook, which can rewrite or drop it.
 - The stamp is visible: the person may see it in the box for a moment before the bridge sends the sentence, and it
-  stays there where the bridge does not take the sentence; their own Enter then sends the sentence without it, through
-  the plugin's `prompt.submit` hook. Where the plugin is not running, the stamp goes with the message as typed. Where
-  the page's clock and the engine's differ by more than a minute, as for a session that runs on another computer,
-  nothing is sent, and the stamped sentence waits for the person's Enter.
+  stays there where the bridge does not take the sentence; their own Enter on the box as it stands then sends the
+  sentence without it, through the plugin's `prompt.submit` hook, while a press after a draft, or one they changed, is
+  sent with it. Where the plugin is not running, the stamp goes with the message as typed. Where the page's clock and
+  the engine's differ by more than a minute, as for a session that runs on another computer, nothing is sent, and the
+  stamped sentence waits for the person's Enter.
+- Only where the host's history keeps a message the person sent with its stamp as typed can a recall of it be sent, and
+  then only in two cases the stamps kept across sessions, being best effort, may not cover: into another session
+  already armed and idle within the minute of the press, or by a session whose engine clock runs more than a minute
+  behind the page's.
 - A Stop that comes while a card's call arms the bridge arms nothing, so that card's whispers stay in the box for its
   ten minutes.
 - Each of the bridge's fills (the emptying, a sentence or a draft put back, a whisper taken out) replaces the box's

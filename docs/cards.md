@@ -95,15 +95,21 @@ empties the box and sends the sentence, without the stamp, as your own message, 
 
 A sentence without a stamp is never sent, however it came into the box: typed, pasted, or recalled from your earlier
 messages with the up arrow, which hold the sentences sent for you without their stamps. Nor is a stamp sent twice: the
-plugin keeps the stamps it has seen, for the session and, the last two hundred of them, for later sessions, stamps
-alone and never any text, so a press recalled from history is never sent again. Where the plugin does not take a
-stamped sentence, the sentence stays in the box with its stamp; press Enter and the plugin takes the stamp off, so your
-message and your agent read the sentence alone.
+plugin keeps the newest two hundred stamps it has seen for the session, and, where Claude Code's store for the plugin
+answers, for later sessions too, stamps alone and never any text, so a press recalled from history is never sent again.
+That store is best effort: where it fails or does not answer, the plugin goes on with the stamps the session saw and
+the minute, and one line of Claude Code's debug log says so. Where the plugin does not take a stamped sentence, the
+sentence stays in the box with its stamp; press Enter on the box as it stands and the plugin takes the stamp off, so
+your message and your agent read the sentence alone. A press standing after a draft of yours, or one you changed, is
+sent as it stands when you press Enter, stamp included.
 
 It sends one sentence for each card the agent draws. A second press before the agent draws a card again leaves its
 sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
 only after a Start card, and only the Go of the Start card the agent drew last: the start of the agent that card
-shows, or the creation of the agent it proposes; a Go you pressed on an earlier Start card stays in the box for you.
+shows, or the creation of the agent it proposes. When the agent draws a Start card, any sentence still waiting in the
+box from before it, a Go included, stays there for you. After it, a Go you press on an earlier Start card is sent only
+where its words are the later card's own: a Go that starts another agent stays in the box, while the Go that creates
+the agent proposed reads the same on every Start card, so it is sent as the later card's own Go would be.
 Your Stop ends it at once: nothing more is sent until the agent draws
 a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
 sent goes back into it.
@@ -202,10 +208,15 @@ sends for you, but it is your message: the agent answers it as your words, and G
   not. A press that puts the very text the box already holds is not seen, and that sentence waits for your Enter.
 - The stamp is plain text: you may see it in the box for a moment before the sentence is sent, and it stays there with
   the sentence where the plugin does not take it, until you send or delete it. Where Jason's plugin is not running in
-  Claude Code, a stamp you send goes with your message as you see it; it means nothing to your agent.
+  Claude Code, or the press stands after a draft of yours or was changed, a stamp you send goes with your message as
+  you see it; it means nothing to your agent.
 - Where the clock of the computer the session runs on and the clock of the desktop app's page differ by more than a
   minute, as for a session on another computer, no press is sent for you: the sentence stays in the box with its stamp
   for your Enter.
+- Only where the desktop app's history keeps a message you sent with its stamp as you typed it can a recall of it be
+  sent, and then only in two cases the stamps kept for later sessions, being best effort, may not cover: into another
+  session already armed and idle within the minute of the press, or by a session whose clock runs more than a minute
+  behind the page's.
 - After a press the desktop app does not scroll to the message the press sent, so the new message and the card it
   brings may be below the window until you scroll down.
 - The plugin's changes to the message box, emptying it, putting a sentence or a draft back and taking the view's words
