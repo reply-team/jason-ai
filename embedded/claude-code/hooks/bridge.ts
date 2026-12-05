@@ -120,17 +120,20 @@ async function repay($: Engine, held: Held): Promise<void> {
     const changes = held.bridge.changes
     const box = await $.prompt.read().catch(() => null)
     if (box === null || held.owed !== owed || held.bridge.changes !== changes) return
-    held.memory = readBox(held.memory, box.text)
     if (box.text === owed.text) {
+      held.memory = readBox(held.memory, box.text)
       held.owed = null
       held.bridge = putBack(held.bridge, owed.text)
       log($, owedLine(owed, 'back'))
       return
     }
+    // Anything else in the box is left to the next read, which judges it as it judges any box: never kept as the box's
+    // last text here, so a whisper the page said into the empty box is measured against the empty box, and taken out.
     if (box.text !== '') {
       drop($, held, 'not empty')
       return
     }
+    held.memory = readBox(held.memory, box.text)
     const before = held.bridge.seen
     held.bridge = putBack(held.bridge, owed.text)
     const filled = await $.prompt.fill({ text: owed.text, ...(owed.cursor === undefined ? {} : { cursor: owed.cursor }) }).catch(() => null)

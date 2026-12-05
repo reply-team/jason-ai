@@ -1733,6 +1733,32 @@ test('a second press while the box stands empty costs the draft too: dropped, sa
   ])
 })
 
+whispering('a whisper said into the box while it stands empty costs the draft, and is taken out, never filled back', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, fills, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($, AGENTS_TOOL)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(AGENTS)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([AGENTS])
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  // The card's page says the view into the box while the draft is still owed; then the box takes fills again.
+  box.text = REPORT
+  faults.refuseText = false
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('')
+  expect(fills.filter(text => text === REPORT)).toEqual([])
+  expect(submitted).toHaveLength(1)
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-agents.',
+    'jason bridge: did not put back the draft a card sentence was put into: the box was not empty.',
+    'jason bridge: took a whisper out of the box (alone).',
+  ])
+})
+
 test('a prompt of the person\'s that enters while the draft is owed drops it: the draft never comes back after it', async ($, on) => {
   const { hold, release } = holding()
   const { clock, box, submitted, logged, faults, press } = setUp(on, { hold })
