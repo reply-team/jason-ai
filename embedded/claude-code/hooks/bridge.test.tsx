@@ -25,6 +25,8 @@ type Setting = {
   drop?: string
   /** A submit waits until this settles. */
   hold?: Promise<void>
+  /** Runs inside the engine's handling of a submit, once it is taken and before it answers. */
+  duringSubmit?: (text: string) => Promise<void>
   /** Runs inside the engine's handling of a key, before the edit settles: the box already shows it. */
   duringEdit?: (after: string) => Promise<void>
   /** Runs inside a fill, once the box holds its text and before the fill answers. */
@@ -61,6 +63,8 @@ type Setting = {
   beforeNow?: () => Promise<void>
   /** What a card's tool answers with where it answers: a plain text by default. */
   cardResult?: unknown
+  /** The box holds a fill's text otherwise than it was given, as an engine drops what it does not draw. */
+  landsAs?: (text: string) => string
 }
 
 // The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
@@ -128,24 +132,40 @@ function setUp(on: On, setting: Setting = {}) {
     return { value: { platform: 'linux', ...(session.status === undefined ? {} : { state: { status: session.status } }) } as never }
   })
   const box = { text: '' }
+  /**
+   * Faults a test turns on and off as it runs: the box refuses a fill of any text but the empty one; it takes one, but
+   * no app answers; a read rejects.
+   */
+  const faults = { refuseText: false, landsUnanswered: false, rejectReads: false }
   let reads = 0
   on('prompt.read', async () => {
     reads++
+    if (faults.rejectReads) throw new Error('the box cannot be read')
     const text = box.text
     if (setting.duringRead !== undefined) await setting.duringRead()
     return { value: { text, cursor: text.length } } as never
   })
+  // A fill answers as the engine does: whether the box took the text, and the box afterwards, its text and caret; a
+  // refused one answers the draft unchanged, even where no app answered and the text landed all the same.
   const fills: string[] = []
+  const carets: (number | undefined)[] = []
   on('prompt.fill', async (_, e) => {
     fills.push(e.text)
-    if (setting.refuseFill === true) return { isFilled: false, refusal: 'dialog' } as never
+    carets.push(e.cursor)
+    const unchanged = { text: box.text, cursor: box.text.length }
+    if (setting.refuseFill === true || (faults.refuseText && e.text !== '')) return { isFilled: false, refusal: 'dialog', ...unchanged } as never
     if (setting.unanswered !== undefined && e.text === '') {
       if (setting.unanswered === 'landed') box.text = ''
-      return { isFilled: false, refusal: 'unanswered' } as never
+      return { isFilled: false, refusal: 'unanswered', ...unchanged } as never
     }
-    box.text = e.mode === 'append' ? box.text + e.text : e.text
+    if (faults.landsUnanswered && e.text !== '') {
+      box.text = e.text
+      return { isFilled: false, refusal: 'unanswered', ...unchanged } as never
+    }
+    const text = e.text === '' || setting.landsAs === undefined ? e.text : setting.landsAs(e.text)
+    box.text = e.mode === 'append' ? box.text + text : text
     if (setting.duringFill !== undefined) await setting.duringFill(e.text)
-    return { isFilled: true } as never
+    return { isFilled: true, text: box.text, cursor: Math.min(e.cursor ?? box.text.length, box.text.length) } as never
   })
   const submitted: Submitted[] = []
   on('prompt.submit', async (_, e) => {
@@ -156,6 +176,7 @@ function setUp(on: On, setting: Setting = {}) {
       ...(e.context === undefined ? {} : { context: e.context }),
     })
     if (setting.hold !== undefined) await setting.hold
+    if (setting.duringSubmit !== undefined) await setting.duringSubmit(e.text)
     return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
   })
   const answer = setting.cardAnswer === 'error'
@@ -180,7 +201,9 @@ function setUp(on: On, setting: Setting = {}) {
   on('session.stop', (_, e) => ({ isTurnRunning: e.isTurnRunning }))
   /** A sentence as the card's page puts it into the box on a press now: with the stamp of the clock's moment after it. */
   const press = (sentence: string): string => `${sentence} ~${clock.now().toString(36).padStart(8, '0')}`
-  return { clock, box, fills, submitted, ran, logged, session, press, store, write, storeCalls, release, reads: () => reads }
+  return {
+    clock, box, fills, carets, faults, submitted, ran, logged, session, press, store, write, storeCalls, release, reads: () => reads,
+  }
 }
 
 const card = (
@@ -345,7 +368,7 @@ test('a sentence standing in the box when a card is called is not sent', async (
   expect(box.text).toBe(filled)
 })
 
-test('anything but exactly one sentence is left alone, a draft with a sentence inside it included', async ($, on) => {
+test('a sentence with no stamp is left alone with anything around it, a draft with one inside it included', async ($, on) => {
   const { clock, box, fills, submitted, press } = setUp(on)
   await card($)
   for (const text of ['hello', `Please. ${TODAY}`, `${TODAY} `, ` ${GO}`, `${TODAY}\n`]) {
@@ -660,7 +683,7 @@ test('the draft is not put back over what the person typed while the send entere
   ])
 })
 
-test('a sentence appended to the person\'s draft is not sent: the box is left alone, the separator logged by its codes', async ($, on) => {
+test('a bare sentence appended to the person\'s draft is not sent: the box is left alone, the separator logged by its codes', async ($, on) => {
   const { clock, box, fills, submitted, logged, press } = setUp(on)
   await card($)
   box.text = 'Dear team'
@@ -1132,6 +1155,19 @@ test('a stamp an earlier session kept is never sent; the stamps seen here are ke
   expect(store).toEqual({ 'bridge.stamps': [stampOf(1_000_000).slice(2), stampOf(1_001_500).slice(2)] })
 })
 
+test('the plugin\'s own store keeps the stamps of presses alone: a tilde and eight letters in the person\'s draft are never kept', async ($, on) => {
+  const { clock, box, submitted, store, press } = setUp(on)
+  await card($)
+  box.text = 'cd ~username then'
+  await clock.advance(pollMs)
+  expect(store).toEqual({})
+  const filled = press(TODAY)
+  box.text = `cd ~username then${filled}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(store).toEqual({ 'bridge.stamps': [filled.slice(-8)] })
+})
+
 // The plugin's own store is best effort: where it fails or never answers, the bridge arms on the session's memory and
 // the minute, and one line of the debug log says so, once.
 
@@ -1323,12 +1359,688 @@ whispering('the view is told only within ten minutes of the moment the card\'s f
   expect(submitted).toEqual([{ text: 'and now?', asUser: false, context: [TOLD_LIST] }, { text: 'what now?', asUser: false }])
 })
 
-test('a prompt the host itself adds (isMeta) is never read as a press: it enters as it is, its stamp unspent', async ($, on) => {
-  const { box, submitted, logged, press } = setUp(on)
+test('a prompt the host itself adds (isMeta) is never read as a press: it enters as it is, and its stamp is spent all the same', async ($, on) => {
+  const { clock, box, submitted, logged, press } = setUp(on)
   await card($)
   const filled = press(TODAY)
   await $.prompt.submit({ text: filled, origin: { kind: 'composer' }, isMeta: true, wait: false } as never)
   expect(submitted).toEqual([{ text: filled, asUser: false }])
   expect(lines(logged)).toEqual(['jason bridge: armed by show_today.'])
   expect(box.text).toBe('')
+  // The same press in the box afterwards carries a stamp seen before: never sent.
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-today: its press stamp was seen before.')
+})
+
+test('a command\'s line is never read as a press: it enters as typed, and the stamp in it is spent', async ($, on) => {
+  const { clock, box, submitted, press } = setUp(on)
+  await card($)
+  const filled = press(TODAY)
+  await $.prompt.submit({ text: filled, command: { name: 'note', args: filled }, origin: { kind: 'composer' }, wait: false } as never)
+  expect(submitted).toEqual([{ text: filled, asUser: false }])
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  expect(submitted).toHaveLength(1)
+})
+
+// A press with a draft in the box: the desktop app puts the page's fill into the box at the caret, with nothing between,
+// at the end of the person's draft or inside it. The bridge sends the press as it sends one alone in the box, without
+// its stamp, and puts the draft back as it was.
+
+const DRAFT = 'мой черновик'
+const AGENTS = 'Show the Agents card again.'
+
+test('a press at the end of the person\'s draft, nothing between them, is sent without its stamp, and the draft put back', async ($, on) => {
+  const { clock, box, fills, submitted, logged, press } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = DRAFT
+  await clock.advance(pollMs)
+  // The box as the desktop app left it after a Refresh in the Agents card's header, letter for letter.
+  box.text = `${DRAFT}${press(AGENTS)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted).toEqual([{ text: AGENTS, asUser: true }])
+  expect(fills).toEqual(['', DRAFT])
+  expect(box.text).toBe(DRAFT)
+  // The draft put back is the person's again: never sent, never taken again.
+  await clock.advance(sendGapMs + 10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(fills).toHaveLength(2)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: sent refresh-agents.',
+    'jason bridge: put back the draft a card sentence was put into.',
+  ])
+})
+
+test('a press inside the person\'s draft, the draft around it as it stood, is sent, and the draft put back', async ($, on) => {
+  const { clock, box, fills, submitted, press } = setUp(on)
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  expect(fills).toEqual(['', 'Dear team, see below'])
+  expect(box.text).toBe('Dear team, see below')
+})
+
+test('while the agent works a press in the person\'s draft waits in the box as it stands, and once idle it is sent and the draft put back', async ($, on) => {
+  const { clock, box, fills, submitted, session, logged, press } = setUp(on, { status: 'busy' })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  const filled = `half a thought${press(TODAY)}`
+  box.text = filled
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(filled)
+  session.status = 'idle'
+  await clock.advance(pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(box.text).toBe('half a thought')
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: left refresh-today in the box until the session is idle.',
+    'jason bridge: sent refresh-today.',
+    'jason bridge: put back the draft a card sentence was put into.',
+  ])
+})
+
+test('a key the person types while a press in their draft waits abandons it: nothing is sent, the box is as they left it', async ($, on) => {
+  const { clock, box, fills, submitted, session, logged, press } = setUp(on, { status: 'busy' })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  const filled = `half a thought${press(TODAY)}`
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  // The person types on; the engine reports the key.
+  box.text = `${filled}!`
+  await typed($, filled, '!')
+  session.status = 'idle'
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(`${filled}!`)
+  // Taken back to the draft, and the same press put in it again with no event: its stamp was seen.
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(filled)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-today: its press stamp was seen before.')
+})
+
+test('the person\'s draft deleted around a waiting press, with no event, makes the press theirs: never sent, left in the box', async ($, on) => {
+  const { clock, box, fills, submitted, session, logged, press } = setUp(on, { status: 'busy' })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  const alone = press(TODAY)
+  box.text = `half a thought${alone}`
+  await clock.advance(5 * pollMs)
+  // The desktop app reports no event for the person's keys.
+  box.text = alone
+  await clock.advance(pollMs)
+  session.status = 'idle'
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(alone)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-today: the box changed around it before it was sent.')
+})
+
+test('a press in the person\'s draft the bridge will not send stays in the box as it stands, and the log says why', async ($, on) => {
+  const { clock, box, fills, submitted, logged, press } = setUp(on)
+  await card($)
+  /** The draft read alone, then `text` put at its end; read until the bridge has acted. */
+  const pressIntoDraft = async (text: string): Promise<string> => {
+    box.text = 'my draft'
+    await clock.advance(pollMs)
+    box.text = `my draft${text}`
+    await clock.advance(5 * pollMs)
+    return box.text
+  }
+  // A Go no Start card allowed, and a stamp more than a minute from the engine's clock.
+  const go = await pressIntoDraft(press(GO))
+  expect(box.text).toBe(go)
+  await pressIntoDraft(`${TODAY}${stampOf(clock.now() - 61_000)}`)
+  // One is sent for the card's call; the next waits for a further call.
+  await pressIntoDraft(press(MORE))
+  expect(box.text).toBe('my draft')
+  await clock.advance(sendGapMs)
+  const spent = await pressIntoDraft(press(TODAY))
+  expect(box.text).toBe(spent)
+  // A stamp seen before: the Go's own, put into the draft again.
+  await pressIntoDraft(go.slice('my draft'.length))
+  // After a Stop.
+  await stopPressed($)
+  const stopped = await pressIntoDraft(press(NEW))
+  expect(box.text).toBe(stopped)
+  expect(submitted).toEqual([{ text: MORE, asUser: true }])
+  expect(fills).toEqual(['', 'my draft'])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    `jason bridge: did not send go-start ${CMP}: no Start card's call allowed it.`,
+    'jason bridge: did not send refresh-today: its press stamp is more than a minute from this clock.',
+    'jason bridge: sent more.',
+    'jason bridge: put back the draft a card sentence was put into.',
+    'jason bridge: did not send refresh-today: its card\'s call already had its sentence.',
+    `jason bridge: did not send go-start ${CMP}: its press stamp was seen before.`,
+    'jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.',
+    'jason bridge: did not send new-agent: a Stop came after its card\'s call.',
+  ])
+})
+
+test('a stamp another session kept after this one was armed is never sent from a draft either: the read reads the store first', async ($, on) => {
+  const { clock, box, submitted, logged, press, write } = setUp(on)
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  const filled = press(TODAY)
+  write('bridge.stamps', [filled.slice(-8)])
+  box.text = `half a thought${filled}`
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(`half a thought${filled}`)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-today: its press stamp was seen before.')
+})
+
+test('a press in the person\'s draft whose send does not enter puts the draft back, the sentence where it stood, unstamped', async ($, on) => {
+  const { clock, box, fills, submitted, logged, press } = setUp(on, { drop: 'a Stop stands' })
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  const back = `Dear team, ${TODAY}see below`
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  expect(fills).toEqual(['', back])
+  expect(box.text).toBe(back)
+  // Accounted for before its fill: never sent from there.
+  await clock.advance(sendGapMs + 10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(box.text).toBe(back)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: the send of refresh-today did not enter.',
+    'jason bridge: put refresh-today back into the empty box, in the draft it was put into.',
+  ])
+})
+
+test('an emptying fill no app answered, with a press in the person\'s draft: the box it emptied gets the draft back, the sentence in it, unsent', async ($, on) => {
+  const { clock, box, fills, submitted, press } = setUp(on, { unanswered: 'landed' })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(20 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual(['', `half a thought${TODAY}`])
+  expect(box.text).toBe(`half a thought${TODAY}`)
+})
+
+whispering('a whisper put inside the person\'s draft is taken out, the draft put back as it was, and its view told next', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${LIST}see below`
+  await clock.advance(pollMs)
+  expect(fills).toEqual(['Dear team, see below'])
+  expect(box.text).toBe('Dear team, see below')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_agents.',
+    'jason bridge: took a whisper out from inside a draft and put the draft back (inserted).',
+  ])
+  await sent($, 'and now?')
+  expect(submitted).toEqual([{ text: 'and now?', asUser: false, context: [TOLD_LIST] }])
+})
+
+test('the person\'s own Enter on a draft with a press in it enters as typed and spends the stamp: a recall of it is never sent', async ($, on) => {
+  const { clock, box, submitted, logged, press } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = DRAFT
+  await clock.advance(pollMs)
+  // The press put into the draft, and the person's own Enter on it before any read found it.
+  const filled = `${DRAFT}${press(AGENTS)}`
+  await $.prompt.submit({ text: filled, origin: { kind: 'composer' }, wait: false } as never)
+  expect(submitted).toEqual([{ text: filled, asUser: false }])
+  // The box empties, the same draft is typed again, and the message is recalled into the box within the minute, no event.
+  box.text = ''
+  await clock.advance(pollMs)
+  box.text = DRAFT
+  await clock.advance(pollMs)
+  box.text = filled
+  await clock.advance(10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(box.text).toBe(filled)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-agents: its press stamp was seen before.')
+})
+
+// What the bridge emptied the box of, once the send came back: the draft a press replaced or was put into, or what a
+// send that did not go gives back. It goes back only into an empty box, at once or at a later read while the box
+// stands empty, and never late: the box holding anything else, a prompt of the person's that enters and the disarm
+// drop it.
+
+/** A submit the engine holds until the test lets it go. */
+const holding = (): { hold: Promise<void>; release: () => void } => {
+  let release = (): void => {}
+  const hold = new Promise<void>(resolve => { release = resolve })
+  return { hold, release }
+}
+
+test('a draft the box refuses to take back stays owed: a later read puts it back once the box takes it, and says so once', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, fills, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(box.text).toBe('')
+  // A dialog holds the keys as the send enters: the box refuses the draft, read after read, and nothing is said yet.
+  faults.refuseText = true
+  release()
+  await clock.advance(5 * pollMs)
+  expect(box.text).toBe('')
+  expect(fills.filter(text => text === 'half a thought').length).toBeGreaterThan(1)
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.'])
+  // The dialog closes: the next read puts the draft back, and says so once.
+  faults.refuseText = false
+  await clock.advance(pollMs)
+  expect(box.text).toBe('half a thought')
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.', 'jason bridge: put back the draft a card sentence was put into.'])
+  // Back in the box, it is owed no more: emptied by the person with no event, the box is never filled again.
+  const after = fills.length
+  box.text = ''
+  await clock.advance(10 * pollMs)
+  expect(fills).toHaveLength(after)
+  expect(box.text).toBe('')
+})
+
+test('a read that rejects while the box stands empty keeps the draft owed: the next read that answers puts it back', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  faults.rejectReads = true
+  release()
+  await clock.advance(5 * pollMs)
+  expect(box.text).toBe('')
+  faults.rejectReads = false
+  await clock.advance(pollMs)
+  expect(box.text).toBe('Dear team, see below')
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.', 'jason bridge: put back the draft a card sentence was put into.'])
+})
+
+test('a read that rejects, with nothing owed, acts on nothing and fails nothing: the next read that answers sends', async ($, on) => {
+  const { clock, box, submitted, logged, faults, press } = setUp(on)
+  await card($)
+  box.text = press(TODAY)
+  faults.rejectReads = true
+  await clock.advance(5 * pollMs)
+  expect(submitted).toEqual([])
+  faults.rejectReads = false
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.'])
+})
+
+test('reads that reject past the ten minutes still end them: the bridge is disarmed, and its timer reads no more', async ($, on) => {
+  const { clock, logged, faults, reads } = setUp(on)
+  await card($)
+  await clock.advance(armedForMs - 2 * pollMs)
+  faults.rejectReads = true
+  await clock.advance(4 * pollMs)
+  const after = reads()
+  await clock.advance(10 * pollMs)
+  expect(reads()).toBe(after)
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_today.', 'jason bridge: disarmed (ten minutes).'])
+})
+
+test('a key typed while the box stands empty costs the draft a press was put into: dropped, said once, never filled over the key or after it', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, fills, submitted, logged, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  box.text = 'n'
+  await typed($, '', 'n')
+  release()
+  await clock.advance(5 * pollMs)
+  expect(box.text).toBe('n')
+  // The key deleted again: the box stands empty, and the draft does not come back after it.
+  box.text = ''
+  await edited($, 'n', 0, 1, '')
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('')
+  expect(fills).toEqual([''])
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not put back the draft a card sentence was put into: the box was not empty.',
+  ])
+})
+
+test('a second press while the box stands empty costs the draft too: dropped, said once, and the press left for the person', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, fills, submitted, logged, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  const second = press(MORE)
+  box.text = second
+  await clock.advance(2 * pollMs)
+  release()
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe(second)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(fills).toEqual([''])
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: did not send more: its card\'s call already had its sentence.',
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not put back the draft a card sentence was put into: the box was not empty.',
+  ])
+})
+
+whispering('a whisper said into the box while it stands empty costs the draft, and is taken out, never filled back', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, fills, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($, AGENTS_TOOL)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(AGENTS)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([AGENTS])
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  // The card's page says the view into the box while the draft is still owed; then the box takes fills again.
+  box.text = REPORT
+  faults.refuseText = false
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('')
+  expect(fills.filter(text => text === REPORT)).toEqual([])
+  expect(submitted).toHaveLength(1)
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-agents.',
+    'jason bridge: did not put back the draft a card sentence was put into: the box was not empty.',
+    'jason bridge: took a whisper out of the box (alone).',
+  ])
+})
+
+test('a prompt of the person\'s that enters while the draft is owed drops it: the draft never comes back after it', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  // A message the person sends from their phone while the box stands empty; then the dialog closes.
+  await $.prompt.submit({ text: 'from my phone', origin: { kind: 'bridge' }, wait: false } as never)
+  faults.refuseText = false
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('')
+  expect(submitted.map(each => each.text)).toEqual([TODAY, 'from my phone'])
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not put back the draft a card sentence was put into: a prompt of the person\'s entered first.',
+  ])
+})
+
+test('a read while the person\'s own prompt is entering never puts the draft back after it: the prompt that entered drops it', async ($, on) => {
+  const { hold, release } = holding()
+  let entering = async (): Promise<void> => {}
+  const { clock, box, fills, submitted, logged, faults, press } = setUp(on, {
+    hold,
+    duringSubmit: async text => {
+      if (text === 'from my phone') await entering()
+    },
+  })
+  let from = 0
+  entering = async () => {
+    // The box takes fills again, and a read comes while the person's prompt is on its way in.
+    from = fills.length
+    faults.refuseText = false
+    await clock.advance(pollMs)
+  }
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  await $.prompt.submit({ text: 'from my phone', origin: { kind: 'bridge' }, wait: false } as never)
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('')
+  expect(fills.slice(from)).toEqual([])
+  expect(submitted.map(each => each.text)).toEqual([TODAY, 'from my phone'])
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not put back the draft a card sentence was put into: a prompt of the person\'s entered first.',
+  ])
+})
+
+test('a send that comes back while an earlier draft is still owed drops that draft, said once, and the later one is owed', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'first draft'
+  await clock.advance(pollMs)
+  box.text = `first draft${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  // While that send is on its way, the agent draws a card again, and the person presses on it with a second draft.
+  await clock.advance(sendGapMs)
+  await card($, TODAY_TOOL, 'toolu_2')
+  box.text = 'second draft'
+  await clock.advance(pollMs)
+  box.text = `second draft${press(MORE)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, MORE])
+  // Both sends enter while a dialog holds the keys; then it closes.
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  faults.refuseText = false
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('second draft')
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: sent refresh-today.',
+    'jason bridge: sent more.',
+    'jason bridge: did not put back the draft a card sentence was put into: the box was owed another after it.',
+    'jason bridge: put back the draft a card sentence was put into.',
+  ])
+})
+
+for (const how of ['ten minutes', 'end'] as const)
+  test(`the draft owed is dropped when the bridge is disarmed (${how}), and said once`, async ($, on) => {
+    const { hold, release } = holding()
+    const { clock, box, logged, faults, press } = setUp(on, { hold })
+    await card($)
+    box.text = 'half a thought'
+    await clock.advance(pollMs)
+    box.text = `half a thought${press(TODAY)}`
+    await clock.advance(2 * pollMs)
+    faults.refuseText = true
+    release()
+    await clock.advance(3 * pollMs)
+    if (how === 'end') await $.session.end({ reason: 'clear' } as never)
+    else await clock.set(1_000_000 + armedForMs)
+    await clock.advance(pollMs)
+    faults.refuseText = false
+    await clock.advance(10 * pollMs)
+    expect(box.text).toBe('')
+    expect(lines(logged).slice(1)).toEqual([
+      'jason bridge: sent refresh-today.',
+      `jason bridge: disarmed (${how}).`,
+      'jason bridge: did not put back the draft a card sentence was put into: the bridge was disarmed.',
+    ])
+  })
+
+for (const how of ['ten minutes', 'end'] as const)
+  test(`a send that comes back once the bridge was disarmed (${how}) never fills the box: the draft is dropped at once, and said once`, async ($, on) => {
+    const { hold, release } = holding()
+    const { clock, box, fills, submitted, logged, press } = setUp(on, { hold })
+    await card($)
+    // The press comes in the last seconds of the ten minutes.
+    await clock.set(1_000_000 + armedForMs - 2_000)
+    box.text = 'half a thought'
+    await clock.advance(pollMs)
+    box.text = `half a thought${press(TODAY)}`
+    await clock.advance(2 * pollMs)
+    expect(submitted.map(each => each.text)).toEqual([TODAY])
+    // The bridge is disarmed while the send is still on its way; then the send enters.
+    if (how === 'end') await $.session.end({ reason: 'clear' } as never)
+    else await clock.advance(2_000)
+    await clock.advance(pollMs)
+    release()
+    await clock.advance(10 * pollMs)
+    expect(box.text).toBe('')
+    expect(fills).toEqual([''])
+    expect(lines(logged).slice(1)).toEqual([
+      `jason bridge: disarmed (${how}).`,
+      'jason bridge: sent refresh-today.',
+      'jason bridge: did not put back the draft a card sentence was put into: the bridge was disarmed.',
+    ])
+  })
+
+test('a Stop while the draft is owed keeps it owed: the draft comes back once the box takes it', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  await stopPressed($)
+  faults.refuseText = false
+  await clock.advance(pollMs)
+  expect(box.text).toBe('half a thought')
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.',
+    'jason bridge: put back the draft a card sentence was put into.',
+  ])
+})
+
+test('a draft the box holds otherwise than it was given is said so in one line, and is owed no more', async ($, on) => {
+  const { clock, box, fills, submitted, logged, press } = setUp(on, { landsAs: text => text.replace(/​/g, '') })
+  await card($)
+  const draft = 'half​ a thought'
+  box.text = draft
+  await clock.advance(pollMs)
+  box.text = `${draft}${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(box.text).toBe('half a thought')
+  await clock.advance(10 * pollMs)
+  expect(fills).toEqual(['', draft])
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: put back the draft a card sentence was put into.',
+    'jason bridge: the box holds what was put back otherwise than it was given.',
+  ])
+})
+
+test('what a send that did not enter gives back is owed the same way: the draft with the sentence in it, once the box takes it', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, submitted, logged, faults, press } = setUp(on, { hold, drop: 'a Stop stands' })
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  expect(box.text).toBe('')
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: the send of refresh-today did not enter.'])
+  faults.refuseText = false
+  await clock.advance(pollMs)
+  expect(box.text).toBe(`Dear team, ${TODAY}see below`)
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: the send of refresh-today did not enter.',
+    'jason bridge: put refresh-today back into the empty box, in the draft it was put into.',
+  ])
+  expect(submitted).toHaveLength(1)
+})
+
+test('a put-back no app answered that landed all the same is found by the next read: owed no more, and said put back', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, fills, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  faults.landsUnanswered = true
+  release()
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('half a thought')
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.', 'jason bridge: put back the draft a card sentence was put into.'])
+})
+
+// The caret goes back where the press stood: the page's press stood at the caret, and the box put back is the person's.
+
+test('the draft put back after a press inside it has the caret at the press\'s place', async ($, on) => {
+  const { clock, box, fills, carets, press } = setUp(on)
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(fills).toEqual(['', 'Dear team, see below'])
+  expect(carets).toEqual([undefined, 'Dear team, '.length])
+})
+
+test('what a send that did not enter gives back has the caret after the sentence, where the press left it', async ($, on) => {
+  const { clock, box, fills, carets, press } = setUp(on, { drop: 'a Stop stands' })
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(fills).toEqual(['', `Dear team, ${TODAY}see below`])
+  expect(carets).toEqual([undefined, `Dear team, ${TODAY}`.length])
+  expect(box.text).toBe(`Dear team, ${TODAY}see below`)
+})
+
+test('a draft a press took the place of is put back with the box\'s own caret, at its end', async ($, on) => {
+  const { clock, box, fills, carets, press } = setUp(on)
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(carets).toEqual([undefined, undefined])
 })

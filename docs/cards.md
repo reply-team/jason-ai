@@ -71,13 +71,13 @@ agent's id and never by a name, and tells it when you go back to the list. Where
 card, a row has no Open, and an Agent report has All agents only where the list came with it or the host lets the card
 ask for the server's tools.
 
-Claude Code's desktop app does not hand the model what the page tells it, so in that app Jason's plugin carries the
-view instead: after Open or All agents, your next message tells your agent which view the card shows, by the agent's id
-or as the list, with no message and no turn of its own, while the card is fresh: within ten minutes of the agent's last
-call of the Agents card or an Agent report. Past them your next message tells nothing of the view, and you name the
-agent you mean. To get there, the page puts the view's words, such as "The card shows the list of agents.", into your
-message box, and the plugin takes them out again at once, unsent; where those words replaced a draft of yours, or were
-added after it, the draft is put back as it was. The plugin does so for ten minutes after the agent last drew a card,
+Claude Code's desktop app does not hand the model what the page tells it, so in that app Jason's plugin carries the view
+instead: after Open or All agents, your next message tells your agent which view the card shows, by the agent's id or as
+the list, with no message and no turn of its own, while the card is fresh: within ten minutes of the agent's last call
+of the Agents card or an Agent report. Past them your next message tells nothing of the view, and you name the agent you
+mean. To get there, the page puts the view's words, such as "The card shows the list of agents.", into your message box,
+and the plugin takes them out again at once, unsent; where those words replaced a draft of yours, or were put after it
+or inside it, the draft is put back as it was. The plugin does so for ten minutes after the agent last drew a card,
 after your Stop too, and the page says the view only within ten minutes of the moment the card it moves in was read, so
 a card shown again later, in a conversation you come back to, says nothing into the box. Where Jason's plugin is not
 running, or the card's call did not arm it, the view's words stay in the box for you to delete or send.
@@ -91,17 +91,20 @@ tilde and eight small letters and digits that say the moment of your press, as i
 the plugin reads the message box three times a second. Where two reads in a row find exactly one of the cards'
 sentences and its stamp, with nothing before or after them, the stamp is one the plugin never saw before and its moment
 stood within a minute of the computer's clock when the plugin first read it, and you did not put it there, the plugin
-empties the box and sends the sentence, without the stamp, as your own message, as if you had pressed Enter.
+empties the box and sends the sentence, without the stamp, as your own message, as if you had pressed Enter. With a
+draft of yours in the box a press is sent the same way, and your draft given back: below.
 
 A sentence without a stamp is never sent, however it came into the box: typed, pasted, or recalled from your earlier
 messages with the up arrow, which hold the sentences sent for you without their stamps. Nor is a stamp sent twice: the
-plugin keeps the newest two hundred stamps it has seen for the session, and, where Claude Code's store for the plugin
-answers, for later sessions too, stamps alone and never any text, so a press recalled from history is never sent again.
-That store is best effort: where it fails or does not answer, the plugin goes on with the stamps the session saw and
-the minute, and one line of Claude Code's debug log says so. Where the plugin does not take a stamped sentence, the
-sentence stays in the box with its stamp; press Enter on the box as it stands and the plugin takes the stamp off, so
-your message and your agent read the sentence alone. A press standing after a draft of yours, or one you changed, is
-sent as it stands when you press Enter, stamp included.
+plugin keeps the newest two hundred stamps of presses it has seen for the session, and, where Claude Code's store for
+the plugin answers, for later sessions too: only a stamp that stood right after one of the cards' sentences, never any
+text, nor a mark of that shape standing anywhere else in what you wrote, so a press recalled from history is not sent
+again, but for the two cases the known limits name. That store is best effort: where it fails or does not answer, the
+plugin goes on with the stamps the session saw and the minute, and one line of Claude Code's debug log says so. Where
+the plugin does not take a stamped sentence, the sentence stays in the box with its stamp; press Enter on the box as it
+stands and the plugin takes the stamp off, so your message and your agent read the sentence alone. A press standing in a
+draft of yours, or one you changed, is sent as it stands when you press Enter, stamp included, and the plugin does not
+send it again from a recall, but for the same two cases.
 
 It sends one sentence for each card the agent draws. A second press before the agent draws a card again leaves its
 sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
@@ -114,15 +117,27 @@ Your Stop ends it at once: nothing more is sent until the agent draws
 a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
 sent goes back into it.
 
-Where a press's sentence took the place of a draft of yours, the sentence is sent and the draft put back, but only into
-a box that is still empty. Where the sentence was added after your draft, nothing is sent: the box stays as it is, for
-you. Anything else in the box is left alone: a draft of yours, a draft with a card's sentence inside it, and a sentence
-you typed, pasted or changed by hand. A sentence you recall from your earlier messages is not sent either, as above; you
-press Enter to send it. Where the box cannot be emptied, as while a dialog is open, the sentence stays there for your Enter;
-where the send fails, it is put back, but only into a box that is still empty. While the agent is working, or waiting
-on you, the sentence waits in the box, unsent, and the plugin sends it once the agent is idle; until then it is yours to
-delete or change, and your Stop leaves it there. More than ten minutes after the last card, a press puts its sentence
-into the box and leaves it there for you to send or not.
+A press with a draft of yours in the box sends its sentence and gives your draft back, wherever Claude Code's desktop
+app puts the press's sentence: after your draft, inside it, or in its place. Where two reads in a row find your draft
+exactly as the plugin read it last with one stamped sentence put into it, and nothing else changed, the press is held to
+everything above that holds a press alone in the box; then the plugin sends the sentence, without its stamp, and puts
+your draft back into the box after the send, letter for letter as it read it last, with your cursor where the press
+stood. Your draft goes back only into an empty box, so a key you type in the moment between the send and its return
+costs the draft; where the box cannot take it at once, as while a dialog is open, the plugin puts it back at a later
+read while the box stays empty and no message of yours has entered since. Between the end of your draft and the
+sentence, a space, a line break or a short mark of up to four characters with no letter or digit may stand, as Claude
+Code may put there; it is not put back. Inside your draft nothing may stand between them. Where the sentence took the
+place of your draft, the same: the sentence is sent and the draft put back. A sentence without a stamp is not sent,
+after a draft or inside one, and neither is a draft with two stamped sentences in it, nor one you changed by so much as
+a letter after the plugin read it: those stay in the box as they stand, for you. Anything else in the box is left alone:
+a draft of yours, and a sentence you typed, pasted or changed by hand. A sentence you recall from your earlier messages
+is not sent either, as above; you press Enter to send it. Where the box cannot be emptied, as while a dialog is open,
+the sentence stays there for your Enter; where the send fails, the box is given back as the press left it, without the
+stamp, on the same terms as your draft: your draft with the sentence where it stood, or the sentence alone where it took
+your draft's place. While the agent is working, or waiting on you, the sentence waits in the box, unsent, with your
+draft around it, and the plugin sends it once the agent is idle; until then it is yours to delete or change, and a
+change you make to it or to your draft around it, or your Stop, leaves it there. More than ten minutes after the last
+card, a press puts its sentence into the box and leaves it there for you to send or not.
 
 So Go sent this way creates or starts the agent with no Enter of yours: its sentence is your go.
 
@@ -202,14 +217,18 @@ sends for you, but it is your message: the agent answers it as your words, and G
 - In Claude Code's auto mode the plugin answers the classifier's question for its own three strip calls, since they only
   read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 - While the plugin reads the message box, anything that can put text into it, another plugin or a page among them, and
-  write a fresh stamp after one of Jason's own sentences can make the plugin send that sentence as your message: only
-  those sentences, never other text, one for each card the agent drew, and a Go only as the Start card drawn last shows
-  it. A sentence without a stamp, or with a stamp the plugin saw before, is never sent: so a recall from history is
-  not. A press that puts the very text the box already holds is not seen, and that sentence waits for your Enter.
+  write a fresh stamp after one of Jason's own sentences, alone in the box or into your draft, can make the plugin send
+  that sentence as your message: only those sentences, never other text, one for each card the agent drew, and a Go
+  only as the Start card drawn last shows it. A sentence without a stamp, or with a stamp the plugin saw before, is
+  never sent: so a recall from history is not. A press that puts the very text the box already holds is not seen, and
+  that sentence waits for your Enter.
 - The stamp is plain text: you may see it in the box for a moment before the sentence is sent, and it stays there with
   the sentence where the plugin does not take it, until you send or delete it. Where Jason's plugin is not running in
-  Claude Code, or the press stands after a draft of yours or was changed, a stamp you send goes with your message as
-  you see it; it means nothing to your agent.
+  Claude Code, or you press Enter yourself on a draft with a press in it or on a press you changed, a stamp you send
+  goes with your message as you see it; it means nothing to your agent.
+- A space, a line break or a short mark of up to four characters with no letter or digit, between the end of your
+  draft and a press's sentence, is taken as Claude Code's and is not in the draft put back: such characters you type
+  after your draft in the moment of the press, before the plugin reads the box again, are lost from it.
 - Where the clock of the computer the session runs on and the clock of the desktop app's page differ by more than a
   minute, as for a session on another computer, no press is sent for you: the sentence stays in the box with its stamp
   for your Enter.
