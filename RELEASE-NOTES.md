@@ -53,9 +53,10 @@ before 0.52.2.
 - **New agent and Refresh in the Agents card's header too.** The card's own header has the strip's two buttons, with
   the same words, sent for you as below.
 - **The card tells your agent what you are looking at.** After Open or All agents, your next message tells your agent
-  which agent's report or the list the card shows, by the agent's id, with no message and no turn of its own. To get
-  there the card puts the view's words into your message box, and the jason plugin takes them out at once, unsent; a
-  draft of yours they replaced or were added to is put back.
+  which agent's report or the list the card shows, by the agent's id, with no message and no turn of its own, while the
+  card is fresh: within ten minutes of your agent drawing it. To get there the card puts the view's words into your
+  message box, and the jason plugin takes them out at once, unsent; a draft of yours they replaced or were added to is
+  put back.
 - **The Start card's summary names the account plainly.** What your agent is given with the Start card names the
   account each channel sends through, as `(account "work")`, where it said "the account the card names".
 
@@ -64,14 +65,14 @@ before 0.52.2.
 - **The sentence a press puts in your message box is sent for you.** In Claude Code's desktop app, Review, More,
   Refresh, Go, and Open on a row of Today or Needs you used to put a sentence of fixed words into your message box and
   wait for your Enter. Now the jason plugin sends that sentence for you, as your own message, so one press does it;
-  where your agent is still working, the sentence is sent as a turn of its own once the agent's turn ends.
+  while your agent is working, the sentence waits in your message box and is sent once the agent is idle.
 - **Within bounds.** It sends one sentence for each card your agent draws: a second press before the next card leaves
   its sentence in the box for your Enter. Go is sent only after a Start card, and only the Go of the Start card drawn
-  last, so a Go sent this way creates or starts that agent with no Enter of yours. Your Stop ends it at once, and a
-  sentence on its way goes back into the box. A sentence you recall from your earlier messages, paste or type is not
-  sent, and nor is anything else in the box. Where a press's sentence took the place of your draft, the draft is put
-  back after the send; where it was added after your draft, nothing is sent. More than ten minutes after the last card,
-  a press leaves its sentence in the box for you.
+  last, so a Go sent this way creates or starts that agent with no Enter of yours. Your Stop ends it at once: a
+  sentence waiting in the box stays there for you. A sentence you recall from your earlier messages, paste or type is
+  not sent, and nor is anything else in the box. Where a press's sentence took the place of your draft, the draft is
+  put back after the send; where it was added after your draft, nothing is sent. More than ten minutes after the last
+  card, a press leaves its sentence in the box for you.
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
 
 ## Upgrading from 0.52.1
@@ -85,7 +86,8 @@ before 0.52.2.
 
 - The Agents card tells your agent which view is on screen through your message box: where the jason plugin is not
   running in Claude Code, the view's words, such as "The card shows the list of agents.", stay in the box for you to
-  delete or send.
+  delete or send. More than ten minutes after your agent drew the card, your messages say nothing of the view: name the
+  agent you mean.
 - While the jason plugin reads your message box, anything that can put text into it, another plugin or a page among
   them, can make the plugin send one of Jason's own sentences as your message: only those sentences, one for each card
   your agent drew, and a Go only as the Start card drawn last shows it.

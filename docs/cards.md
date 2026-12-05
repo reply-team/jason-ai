@@ -73,11 +73,14 @@ ask for the server's tools.
 
 Claude Code's desktop app does not hand the model what the page tells it, so in that app Jason's plugin carries the
 view instead: after Open or All agents, your next message tells your agent which view the card shows, by the agent's id
-or as the list, with no message and no turn of its own. To get there, the page puts the view's words, such as "The card
-shows the list of agents.", into your message box, and the plugin takes them out again at once, unsent; where those
-words replaced a draft of yours, or were added after it, the draft is put back as it was. The plugin does so for ten
-minutes after the agent last drew a card, and the page says the view only within ten minutes of drawing the card it
-moves in. Where Jason's plugin is not running, the view's words stay in the box for you to delete or send.
+or as the list, with no message and no turn of its own, while the card is fresh: within ten minutes of the agent's last
+call of the Agents card or an Agent report. Past them your next message tells nothing of the view, and you name the
+agent you mean. To get there, the page puts the view's words, such as "The card shows the list of agents.", into your
+message box, and the plugin takes them out again at once, unsent; where those words replaced a draft of yours, or were
+added after it, the draft is put back as it was. The plugin does so for ten minutes after the agent last drew a card,
+after your Stop too, and the page says the view only within ten minutes of the moment the card it moves in was read, so
+a card shown again later, in a conversation you come back to, says nothing into the box. Where Jason's plugin is not
+running, or the card's call did not arm it, the view's words stay in the box for you to delete or send.
 
 ### The sentence sent for you
 
@@ -91,16 +94,18 @@ It sends one sentence for each card the agent draws. A second press before the a
 sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
 only after a Start card, and only the Go of the Start card the agent drew last: the start of the agent that card
 shows, or the creation of the agent it proposes. Your Stop ends it at once: nothing more is sent until the agent draws
-a card again, and a sentence that was on its way when you pressed Stop goes back into the box.
+a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
+sent goes back into it.
 
 Where a press's sentence took the place of a draft of yours, the sentence is sent and the draft put back, but only into
 a box that is still empty. Where the sentence was added after your draft, nothing is sent: the box stays as it is, for
 you. Anything else in the box is left alone: a draft of yours, a draft with a card's sentence inside it, and a sentence
 you typed, pasted or changed by hand. A sentence you recall from your earlier messages is not sent either; you press
 Enter to send it. Where the box cannot be emptied, as while a dialog is open, the sentence stays there for your Enter;
-where the send fails, it is put back, but only into a box that is still empty. Where the agent is still working, the
-sentence waits and is sent as a turn of its own once the agent's turn ends. More than ten minutes after the last card,
-a press puts its sentence into the box and leaves it there for you to send or not.
+where the send fails, it is put back, but only into a box that is still empty. While the agent is working, or waiting
+on you, the sentence waits in the box, unsent, and the plugin sends it once the agent is idle; until then it is yours to
+delete or change, and your Stop leaves it there. More than ten minutes after the last card, a press puts its sentence
+into the box and leaves it there for you to send or not.
 
 So Go sent this way creates or starts the agent with no Enter of yours: its sentence is your go.
 
@@ -184,10 +189,13 @@ sends for you, but it is your message: the agent answers it as your words, and G
   each card the agent drew, and a Go only as the Start card drawn last shows it. The
   plugin tells your own typing, a recall from history and an undo by what Claude Code reports of them; a press that
   puts the very sentence the box already holds is not seen, and that sentence waits for your Enter.
-- The view the Agents card moved to reaches your agent through the message box. Where Jason's plugin is not running in
-  Claude Code, the view's words stay in the box for you to delete or send. While the plugin reads the box, anything
-  that can put those words there sets the view your next message tells, in fixed words and an id, though not
-  necessarily the view on screen.
+- The plugin's changes to the message box, emptying it, putting a sentence or a draft back and taking the view's words
+  out, each replace what the box held when the plugin read it a moment before: a key you type in that moment is lost.
+- The view the Agents card moved to reaches your agent through the message box, and only while the card is fresh,
+  within ten minutes of the agent's call. Where Jason's plugin is not running in Claude Code, or the card's call did
+  not arm it (a Stop came while the card was drawn, or the session was cleared or resumed since), the view's words stay
+  in the box for you to delete or send. While the plugin reads the box, anything that can put those words there sets
+  the view your next message tells, in fixed words and an id, though not necessarily the view on screen.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
