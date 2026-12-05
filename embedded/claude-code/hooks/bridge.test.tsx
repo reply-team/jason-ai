@@ -1336,14 +1336,30 @@ whispering('the view is told only within ten minutes of the moment the card\'s f
   expect(submitted).toEqual([{ text: 'and now?', asUser: false, context: [TOLD_LIST] }, { text: 'what now?', asUser: false }])
 })
 
-test('a prompt the host itself adds (isMeta) is never read as a press: it enters as it is, its stamp unspent', async ($, on) => {
-  const { box, submitted, logged, press } = setUp(on)
+test('a prompt the host itself adds (isMeta) is never read as a press: it enters as it is, and its stamp is spent all the same', async ($, on) => {
+  const { clock, box, submitted, logged, press } = setUp(on)
   await card($)
   const filled = press(TODAY)
   await $.prompt.submit({ text: filled, origin: { kind: 'composer' }, isMeta: true, wait: false } as never)
   expect(submitted).toEqual([{ text: filled, asUser: false }])
   expect(lines(logged)).toEqual(['jason bridge: armed by show_today.'])
   expect(box.text).toBe('')
+  // The same press in the box afterwards carries a stamp seen before: never sent.
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-today: its press stamp was seen before.')
+})
+
+test('a command\'s line is never read as a press: it enters as typed, and the stamp in it is spent', async ($, on) => {
+  const { clock, box, submitted, press } = setUp(on)
+  await card($)
+  const filled = press(TODAY)
+  await $.prompt.submit({ text: filled, command: { name: 'note', args: filled }, origin: { kind: 'composer' }, wait: false } as never)
+  expect(submitted).toEqual([{ text: filled, asUser: false }])
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  expect(submitted).toHaveLength(1)
 })
 
 // A press with a draft in the box: the desktop app puts the page's fill into the box at the caret, with nothing between,
@@ -1563,4 +1579,25 @@ whispering('a whisper put inside the person\'s draft is taken out, the draft put
   ])
   await sent($, 'and now?')
   expect(submitted).toEqual([{ text: 'and now?', asUser: false, context: [TOLD_LIST] }])
+})
+
+test('the person\'s own Enter on a draft with a press in it enters as typed and spends the stamp: a recall of it is never sent', async ($, on) => {
+  const { clock, box, submitted, logged, press } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = DRAFT
+  await clock.advance(pollMs)
+  // The press put into the draft, and the person's own Enter on it before any read found it.
+  const filled = `${DRAFT}${press(AGENTS)}`
+  await $.prompt.submit({ text: filled, origin: { kind: 'composer' }, wait: false } as never)
+  expect(submitted).toEqual([{ text: filled, asUser: false }])
+  // The box empties, the same draft is typed again, and the message is recalled into the box within the minute, no event.
+  box.text = ''
+  await clock.advance(pollMs)
+  box.text = DRAFT
+  await clock.advance(pollMs)
+  box.text = filled
+  await clock.advance(10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(box.text).toBe(filled)
+  expect(lines(logged)).toContain('jason bridge: did not send refresh-agents: its press stamp was seen before.')
 })

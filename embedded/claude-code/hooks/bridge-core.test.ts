@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   answered, armed, asOfIn, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
   forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox,
-  sendGapMs, sends, spentBy, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
+  seenIn, sendGapMs, sends, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
   recalled, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Note } from './bridge-core'
@@ -708,14 +708,16 @@ test('arming accounts a stamped sentence standing in the box and spends its stam
   expect(read(changedBy(bridge, 'clear', ''), T0 + 300, pressed(TODAY))).toMatchObject({ act: 'none', note: { kind: 'seen' } })
 })
 
-test('a prompt that entered with a stamp spends it, and the stamp a read found fresh with it', () => {
+test('a prompt that entered spends every stamp in it, the one a read found fresh with it, alone or inside a longer text', () => {
   const found = read(fresh(), T0 + 300, pressed(TODAY)).bridge
-  const entered = spentBy(found, pressed(TODAY))
-  expect(entered.fresh).toBeNull()
-  expect(entered.stamps).toEqual([stampAt()])
-  expect(read(entered, T0 + 600, pressed(TODAY)).act).toBe('none')
-  // A prompt with no stamp, or with words around a stamped sentence, spends nothing.
-  for (const text of [TODAY, `${pressed(TODAY)} please`, 'hello']) expect(spentBy(found, text)).toBe(found)
+  for (const text of [pressed(TODAY), `my draft${pressed(TODAY)}`, `${pressed(TODAY)} please`]) {
+    const entered = seenIn(found, text)
+    expect(entered.fresh, text).toBeNull()
+    expect(entered.stamps, text).toEqual([stampAt()])
+    expect(read(entered, T0 + 600, pressed(TODAY)).act, text).toBe('none')
+  }
+  // A prompt with no stamp spends nothing.
+  for (const text of [TODAY, 'hello']) expect(seenIn(found, text)).toBe(found)
 })
 
 test('the stamps other sessions kept are read by their shape and joined, and a tail of at most two hundred is kept', () => {

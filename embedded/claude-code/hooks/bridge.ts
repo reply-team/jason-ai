@@ -4,7 +4,7 @@ import { maySendIn } from './agents-core'
 import {
   answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
   goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
-  pollMs, pressIn, putBack, readBox, recalled, sends, spentBy, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent, WHISPER,
+  pollMs, pressIn, putBack, readBox, recalled, seenIn, sends, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent, WHISPER,
   WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory, Tick } from './bridge-core'
@@ -29,9 +29,9 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // Everything else in the box is left alone. The person's Stop ends sends at once; the session's end disarms it; no
 // timer runs while it is disarmed. A whisper the card's page said into the box, alone or into the draft, the view the
 // Agents card moved to, is taken out and never sent, after a Stop too, until the ten minutes are over; the view is
-// kept, and the person's next prompt carries it to the model while the Agents card is fresh. A prompt that is exactly a
-// stamped sentence, the person's own Enter on a press left alone in the box, spends the stamp and enters without it;
-// one with a stamped sentence inside a longer text enters as the person wrote it. The stamps seen are kept for the
+// kept, and the person's next prompt carries it to the model while the Agents card is fresh. Every prompt spends every
+// stamp it holds; one that is exactly a stamped sentence, the person's own Enter on a press left alone in the box,
+// enters without the stamp, and any other enters as it was written. The stamps seen are kept for the
 // session, and, best effort, the newest stamps of presses in the plugin's own store for later sessions: only a stamp
 // that stood right after one of the cards' closed sentences, never a text, nor a token of that shape the person wrote;
 // a store that fails or never answers holds nothing up, and the session's memory and the minute still bound every
@@ -328,17 +328,18 @@ export const registerBridge = (on: On): void => {
     return next(e)
   })
 
-  // A prompt that is exactly a stamped sentence, the person's own Enter on a press the bridge left in the box, spends its
-  // stamp and enters without it, so neither the model nor the conversation reads a stamp, and a recall of it is never
-  // sent. A command's line and a prompt the host itself adds (`isMeta`) are never read as a press. The person's next prompt carries the view the last whisper named, once after it changed, while the Agents card
-  // is fresh; the bridge's own sends, a plugin's, never do.
+  // Every stamp in every prompt that comes this way is spent, wherever it stands in it, so a recall of it is never sent:
+  // the person's own Enter on a draft with a press in it, a command's line, a prompt the host itself adds (`isMeta`).
+  // A prompt that is exactly a stamped sentence, the person's own Enter on a press the bridge left in the box, enters
+  // without its stamp, so neither the model nor the conversation reads one; any other prompt enters as it was written,
+  // and a command's line and a prompt the host adds are never read as a press. The person's next prompt carries the view
+  // the last whisper named, once after it changed, while the Agents card is fresh; the bridge's own sends, a plugin's,
+  // never do.
   on('prompt.submit', async ($, e, next) => {
+    held.bridge = seenIn(held.bridge, e.text)
+    keep($, held)
     const press = e.command === undefined && e.isMeta !== true ? pressOf(e.text) : null
-    if (press !== null) {
-      held.bridge = spentBy(held.bridge, e.text)
-      log($, logLine.unstamped(press.sentence))
-      keep($, held)
-    }
+    if (press !== null) log($, logLine.unstamped(press.sentence))
     const input = press === null ? e : { ...e, text: press.sentence }
     const now = held.memory.view === null ? null : momentOf(await $.clock.now().catch(() => null))
     const view = contextFor(held.memory, input.origin.kind, input.isMeta === true, now)

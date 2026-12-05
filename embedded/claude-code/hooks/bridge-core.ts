@@ -171,20 +171,11 @@ export const recalled = (bridge: Bridge, stored: unknown): Bridge =>
 export const tailOf = (stored: unknown, stamps: readonly string[]): string[] => [...joined(storedStamps(stored), stamps)]
 
 /**
- * A prompt entered with `text`. Where it is exactly a stamped sentence its stamp is spent, the fresh one with it; any
- * other text leaves the bridge as it was. The box's own texts are accounted for by `seenIn`.
- */
-export function spentBy(bridge: Bridge, text: string): Bridge {
-  const press = pressOf(text)
-  if (press === null) return bridge
-  return { ...bridge, stamps: joined(bridge.stamps, [press.stamp]), fresh: bridge.fresh === press.stamp ? null : bridge.fresh }
-}
-
-/**
- * The box held `text` somewhere a sentence must not be sent from: an event left it there, the box held it when the
- * bridge was armed, or a read accounted for it unsent. Every stamp it holds, wherever it stands in it, is spent, the
- * fresh one with it, so a press the bridge had in front of it is never sent later, however the text around it changes;
- * those right after a closed sentence are a press's, and kept apart. A text with no stamp leaves the bridge as it was.
+ * `text` stood somewhere a sentence must not be sent from: an event left it in the box, the box held it when the bridge
+ * was armed, a read accounted for it unsent, or a prompt entered with it. Every stamp it holds, wherever it stands in it,
+ * is spent, the fresh one with it, so a press the bridge had in front of it is never sent later, however the text around
+ * it changes; those right after a closed sentence are a press's, and kept apart. A text with no stamp leaves the bridge as
+ * it was.
  */
 export function seenIn(bridge: Bridge, text: string): Bridge {
   const found = stampsIn(text)
