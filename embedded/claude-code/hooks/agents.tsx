@@ -114,7 +114,7 @@ export const registerAgents = (on: On): void => {
         <Box flexDirection="column" paddingX={1}>
           <Text dimColor>{LINE}</Text>
           {call.line === null ? null : <Text>{call.line}</Text>}
-          <Box flexDirection="row" gap={1}>
+          <Box flexDirection="row" flexWrap="wrap" gap={1} rowGap={1}>
             <Button key="agents:new" variant="primary" onPress={handler('new')}>{actWords.new}</Button>
             <Button key="agents:refresh" onPress={handler('refresh')}>{actWords.refresh}</Button>
           </Box>
