@@ -110,7 +110,7 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
-            "Masked:      a name or folder of this machine in 1 place, contacts in 2, a company in 1, LinkedIn addresses in 2, a secret in 1",
+            "Masked:      contact x2, company x1, LinkedIn address x2, secret x1, name or folder of this machine x1",
             "             A nickname or a misspelling of a name is not recognised.",
             "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",

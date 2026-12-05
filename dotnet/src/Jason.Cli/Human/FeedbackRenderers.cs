@@ -157,25 +157,25 @@ public static class FeedbackRenderers
     }
 
     /// <summary>
-    /// Each kind by the places it was replaced in, which is what the runtime counts: one contact named twice is two places,
-    /// and so is a contact's name with their address.
+    /// Each kind, singular, by the times it was replaced, which is what the runtime counts: one contact named twice is
+    /// "contact x2", and so is a contact's name with their address. An ASCII x, since a console on code page 437 has no
+    /// byte for the multiplication sign.
     /// </summary>
     private static string Masked(FeedbackMaskedDto masked)
     {
-        var counts = new (int Count, string One, string Many)[]
+        var counts = new (int Count, string Kind)[]
         {
-            (masked.Machine, "a name or folder of this machine", "names or folders of this machine"),
-            (masked.Contacts, "a contact", "contacts"),
-            (masked.Companies, "a company", "companies"),
-            (masked.Emails, "an email address", "email addresses"),
-            (masked.Phones, "a phone number", "phone numbers"),
-            (masked.LinkedinAddresses, "a LinkedIn address", "LinkedIn addresses"),
-            (masked.Secrets, "a secret", "secrets"),
+            (masked.Contacts, "contact"),
+            (masked.Companies, "company"),
+            (masked.Emails, "email address"),
+            (masked.Phones, "phone number"),
+            (masked.LinkedinAddresses, "LinkedIn address"),
+            (masked.Secrets, "secret"),
+            (masked.Machine, "name or folder of this machine"),
         };
         var said = counts
             .Where(entry => entry.Count > 0)
-            .Select((entry, index) => (entry.Count == 1 ? entry.One : entry.Many) + " in " + entry.Count.ToString(CultureInfo.InvariantCulture)
-                + (index > 0 ? string.Empty : entry.Count == 1 ? " place" : " places"))
+            .Select(entry => entry.Kind + " x" + entry.Count.ToString(CultureInfo.InvariantCulture))
             .ToList();
         return said.Count == 0 ? "nothing" : string.Join(", ", said);
     }
