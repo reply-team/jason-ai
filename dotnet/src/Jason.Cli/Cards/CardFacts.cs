@@ -27,6 +27,9 @@ internal static class CardFacts
         var body = RequestBody.Empty().Set("status", "pending").Set("campaign_id", campaignId).Set("limit", ListLimit);
         var approvals = reads.ReadAsync(Operations.ApprovalList, body, cancellationToken);
         var questions = reads.ReadAsync(Operations.DecisionList, (JsonObject)body.DeepClone(), cancellationToken);
+
+        // Both awaited together, so one that ends the card leaves the other observed.
+        await Task.WhenAll(approvals, questions).ConfigureAwait(false);
         return (await approvals.ConfigureAwait(false), await questions.ConfigureAwait(false));
     }
 
@@ -166,23 +169,26 @@ internal static class CardFacts
 
         var a = Items(approvals).Count;
         var q = Items(questions).Count;
-        if (a == 0 && q == 0)
+        var (aMore, qMore) = (More(approvals), More(questions));
+        if (a == 0 && q == 0 && !aMore && !qMore)
         {
             return $"Nothing waits for your decision{where}.";
         }
 
+        // A page with a further one is counted with "+", even where it held none: the Agents card cuts one page of every
+        // agent's to each, so an agent's "0+" is not "nothing".
         var parts = new List<string>();
-        if (a > 0)
+        if (a > 0 || aMore)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{a}{(More(approvals) ? "+" : string.Empty)} {(a == 1 && !More(approvals) ? "approval" : "approvals")}"));
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{a}{(aMore ? "+" : string.Empty)} {(a == 1 && !aMore ? "approval" : "approvals")}"));
         }
 
-        if (q > 0)
+        if (q > 0 || qMore)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{q}{(More(questions) ? "+" : string.Empty)} {(q == 1 && !More(questions) ? "question" : "questions")}"));
+            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{q}{(qMore ? "+" : string.Empty)} {(q == 1 && !qMore ? "question" : "questions")}"));
         }
 
-        var verb = a + q == 1 && !More(approvals) && !More(questions) ? "waits" : "wait";
+        var verb = a + q == 1 && !aMore && !qMore ? "waits" : "wait";
         return $"{string.Join(" and ", parts)} {verb} for your decision{where}.";
     }
 }
