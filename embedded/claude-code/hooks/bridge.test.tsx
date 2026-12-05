@@ -1093,3 +1093,22 @@ test('where the plugin\'s own store cannot be read, nothing is armed: the box is
   expect(submitted).toEqual([])
   expect(lines(logged)).toEqual(['jason bridge: the press stamps kept for later sessions could not be read; nothing is armed.'])
 })
+
+test('a Go that waited for idle before a later Start card is never sent by that card\'s call: it stays in the box', async ($, on) => {
+  const CREATE = 'Go: create this agent as proposed.'
+  const { clock, box, submitted, session, press } = setUp(on, { status: 'busy' })
+  await startCard($, 'toolu_1')
+  const filled = press(CREATE)
+  box.text = filled
+  await clock.advance(5 * pollMs)
+  expect(submitted).toEqual([])
+  await startCard($, 'toolu_2')
+  session.status = 'idle'
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(filled)
+  // A press on the later card is sent.
+  box.text = press(CREATE)
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([CREATE])
+})

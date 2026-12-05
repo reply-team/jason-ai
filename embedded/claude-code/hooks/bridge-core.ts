@@ -181,14 +181,17 @@ export const sends = (bridge: Bridge): boolean => bridge.armedAt !== null && bri
 
 /**
  * A card's tool was called at `now` by the call `call`, with the box reading `box`. Armed for ten minutes from now, with
- * one sentence to send for this call; where the bridge was not armed, what the box holds now is accounted for, so a
- * sentence already standing there is never sent: only a fill made while the bridge is armed is. A Start card's call
- * names `go`, the Go it allows or null for none; another card's call leaves it undefined, keeping the one allowed.
+ * one sentence to send for this call; where the bridge was not armed, or the call is a Start card's, what the box holds
+ * now is accounted for, so a sentence already standing there is never sent: only a fill made after the call is. A Start
+ * card's call names `go`, the Go it allows or null for none; another card's call leaves it undefined, keeping the one
+ * allowed.
  */
 export function armed(bridge: Bridge, now: number, box: string, call: string, go?: string | null): Bridge {
   // A bridge a Stop ended sends from is armed anew as a disarmed one is: what the box holds now is the person's, and the
   // stamp of a press standing there is spent.
-  const from = isArmedAt(bridge, now) && bridge.call !== null
+  // A Start card's call accounts the box anew too, so a Go pressed before it and still waiting there is never sent by the
+  // Go this call allows: only a press made after it is.
+  const from = isArmedAt(bridge, now) && bridge.call !== null && go === undefined
     ? bridge
     : spentBy({ ...bridge, spent: null, go: null, seen: box, pending: null, fresh: null }, box)
   return { ...from, armedAt: now, call, go: go === undefined ? from.go : go }

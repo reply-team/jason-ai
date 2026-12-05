@@ -685,3 +685,22 @@ test('every line of a stamp the bridge logs has the one prefix, a sentence by it
   expect(logLine.stampsUnkept).toBe('jason bridge: the press stamps seen could not be kept for later sessions.')
   for (const kind of ['bare', 'seen', 'late'] as const) expect(noteLine({ kind, sentence: TODAY })).toBe(logLine[kind](TODAY))
 })
+
+test('a Start card\'s call accounts the box anew: a Go that waited from before it is never sent by the Go it allows', () => {
+  const busy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
+  const proposed = armed(disarmed, T0, '', 'toolu_1', CREATE)
+  const box = pressed(CREATE, T0 + 100)
+  const waiting = busy(busy(proposed, T0 + 300, box).bridge, T0 + 600, box).bridge
+  expect(waiting.pending).toMatchObject({ text: box, waiting: true })
+  // A later Start card allows the same words; what waits in the box was pressed before it.
+  const again = armed(waiting, T0 + 900, box, 'toolu_2', CREATE)
+  expect(again.pending).toBeNull()
+  expect(again.seen).toBe(box)
+  expect(again.fresh).toBeNull()
+  expect(twice(again, T0 + 1_200, box).act).toBe('none')
+  // A fresh press after it is sent.
+  expect(twice(again, T0 + 1_200, pressed(CREATE, T0 + 1_000))).toMatchObject({ act: 'send', sentence: CREATE })
+  // Another card's call keeps what waits, as before: its sentence is still its own call's.
+  const kept = armed(waiting, T0 + 900, box, 'toolu_2')
+  expect(kept.pending).toEqual(waiting.pending)
+})
