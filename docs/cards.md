@@ -237,3 +237,12 @@ The cards' server has three limits of its own. It reads each request line whole,
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
 ping or a cancel sent during a call waits for that call, and a runtime that does not answer can hold it for as long as
 its reads are allowed to take.
+
+On Windows, Jason Desktop's installer ends the cards' server of every Claude Code session open with Jason's plugin, at
+an update as at any install. The server holds no work, and the session goes on without Jason's cards until Claude Code
+starts the server again; Claude Code in a terminal does so when you choose Reconnect for Jason's server in `/mcp`, and a
+new session always starts its own. The installer ends the server once each question it asks you about Jason's processes
+has been answered OK, and ends no other process of the `jason` Jason Desktop carries: a runtime is stopped as before. A
+card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being
+replaced, and then the install may stop: once the installer has ended and the server runs again (Reconnect, or a new
+session, as above), ask for the card again, and run the install again by Jason Desktop's update item or its installer.

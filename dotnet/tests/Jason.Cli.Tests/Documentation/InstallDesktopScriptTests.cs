@@ -599,7 +599,9 @@ public sealed partial class InstallDesktopScriptTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1, "a Jason process runs from")]
+    [InlineData(1, "a Jason process still runs from")]
+    [InlineData(1, "with JASON_DATA_DIR set as it was started; if it is a jason command, let it end or stop it.")]
+    [InlineData(1, "Then run this again: a server of Jason's cards, which Claude Code may have started again for a card meanwhile, is ended then.")]
     [InlineData(2, "another install of Jason ran at the same time")]
     [InlineData(3, DesktopRunning)]
     [InlineData(5, "The installer exited with 5")]
