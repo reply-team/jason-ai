@@ -47,13 +47,14 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   this too, with where to look for the fix, and it is given the card's data, the profile's name included: for each
   channel the plugin's id is followed by the account, as in (account "work"). A profile's name is text anyone who can
   write a route can write, so it stands in the summary as a quoted name, with a quote of its own made a plain one and
-  a line break a space.
+  a line or paragraph break of any kind a space.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
-The buttons of a card never act. They steer in one of two ways. Review, More, Go, Refresh and Open on a row of the Today
-or Needs you card put a sentence of fixed words and ids into your message box, never a name or any text of a letter,
-for you to send or not. Open on a row of the Agents card and All agents on an Agent report move inside the card, as
-the next part says.
+The buttons of a card never act. They steer in one of two ways. Review, More, Go, Open on a row of the Today or Needs
+you card, and Refresh on every card that draws one, put a sentence of fixed words and ids into your message box, never
+a name or any text of a letter, for you to send or not. The Agents card draws no Refresh: the Refresh under it is the
+agents strip's, which sends its own sentence and puts nothing into your message box (section 3). Open on a row of the
+Agents card and All agents on an Agent report move inside the card, as the next part says.
 
 ### The move between the list and one agent
 
@@ -106,7 +107,8 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   sentence as your own message, as if you had typed it, and starts a turn of the agent; it writes nothing in Jason and
   runs no program. New agent asks for a new agent to be set up with you ("I want a new agent: a new campaign set up with
   me. Tell me where to begin."); Refresh asks for the Agents card again ("Show the Agents card again."). Neither
-  sentence carries an id or a name. For a second after any press of the strip no button of it acts, and while the agent
+  sentence carries an id or a name. A press of this strip speaks as you: Claude Code counts the turn it starts as your
+  own request, which a press of the other two strips never does. For a second after any press of the strip no button of it acts, and while the agent
   is still working a press sends nothing and says so. The buttons are drawn in the desktop app only: elsewhere a line
   says to ask the agent in words for a new agent or for the Agents card again.
 
@@ -125,6 +127,9 @@ turn as if you had typed its sentence, writes nothing in Jason and runs no progr
   press starts.
 - The name a decision is recorded under is the session's account name, as the environment gives it.
 - The strip cannot know that the host really drew the card, only that Jason's server served it.
+- An Agent report opened from the Agents card counts what waits in that agent from one read of up to 1000 waiting
+  items over every agent. Past them it says "or more" for every agent, and never that nothing waits; the agent's own
+  report, asked for by name, reads that agent's items alone.
 - An agent with a shell can still decide by the CLI, as it always could; the skills tell it not to.
 - Claude Code holds one registration of the plugin for an account, so with two installations on one account the last
   deployment owns the cards.
