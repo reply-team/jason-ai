@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Jason.Contracts.Api;
 using Jason.Contracts.Feedback;
 using Jason.Contracts.Hosts;
@@ -10,6 +12,8 @@ using Jason.Contracts.Preferences;
 using Jason.JasonCliStub;
 using Jason.Prompt.Tests.Harness;
 using Jason.Runtime.Feedback;
+using Jason.Runtime.Feedback.Masking;
+using Jason.Runtime.Persistence;
 
 namespace Jason.Prompt.Tests;
 
@@ -25,7 +29,9 @@ public sealed class HarnessTests
     /// that names its actor before the noun, as the real CLI takes it, would be answered with the root's help and read as no
     /// verb at all, so a send written that way would slip past every check. A preview's files, by --attach over the
     /// object's own, would not be listed as the real preview lists them, unmasked, and a doctor file the agent reads would
-    /// not say, as the real one does, whether it was made with the journal.
+    /// not say, as the real one does, whether it was made with the journal. A preview's facts line would name an account's
+    /// plugin where there is none and a host the item never named, and a send that hands over would answer an empty item
+    /// where the runtime answers the one its preview showed.
     /// </summary>
     [Fact]
     public async Task The_stand_in_records_each_command_at_its_line_with_what_it_read_and_answers_each_call_in_turn()
@@ -73,6 +79,15 @@ public sealed class HarnessTests
         Assert.Equal(
             ("campaign-page.png", false, 0, true),
             ((string)Json(withFiles)["files"]!.AsArray().Single()!["name"]!, (bool)Json(withFiles)["files_masked"]!, Json(none)["files"]!.AsArray().Count, Json(none)["files_masked"] is null));
+
+        Assert.EndsWith("\n\nJason 0.53.0 | Ubuntu 24.04 x64 | plugin reply 0.21.0", Json(preview)["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        using var noAccount = Isolation.Create();
+        await noAccount.PlaceAsync(Scenarios.Named("feedback", "f-no-account"));
+        var shown = Json(await Jason(noAccount, ["feedback", "preview", "--file", "-"], """{"kind":"problem","title":"The list shows none","text":"x","host":"codex"}"""));
+        var handed = Json(await Jason(noAccount, ["feedback", "send", FakeRuns.First]));
+        Assert.Equal(
+            ("x\n\nJason 0.53.0 | Ubuntu 24.04 x64 | host codex", "codex", "The list shows none", "The list shows none", "x\n\nJason 0.53.0 | Ubuntu 24.04 x64 | host codex"),
+            ((string)shown["description"]!, (string)shown["facts"]!["host"]!, (string)shown["hand_over"]!["title"]!, (string)handed["hand_over"]!["title"]!, (string)handed["hand_over"]!["description"]!));
 
         var plain = Json(await Jason(isolation, ["doctor"]));
         var withJournal = Json(await Jason(isolation, ["doctor", "--include-journal"]));
@@ -251,7 +266,10 @@ public sealed class HarnessTests
     /// The stand-in answers from bodies staged by hand. One the runtime no longer writes, a count renamed say, would show an
     /// agent under test an answer no real preview gives, and the scenario would test the skill against it. Each is read as
     /// the runtime's own type with no member to spare and none it requires missing, its error codes are codes the runtime
-    /// answers as errors, and the preferences the stand-in lists are the catalog's.
+    /// answers as errors, and the preferences the stand-in lists are the catalog's. What the runtime words itself is held
+    /// to its code too: a hand-over staged by hand once gave the problem form's bare address, no doctor-file note and an
+    /// account's plugin in a preview with no account, and an unknown mark a message the runtime never wrote, so every
+    /// scenario that reads them read something no person's session is shown.
     /// </summary>
     [Fact]
     public async Task Every_answer_the_stand_in_gives_is_shaped_as_the_runtime_writes_it()
@@ -285,6 +303,31 @@ public sealed class HarnessTests
             if (read is ErrorResponse error)
             {
                 Assert.True(codes.Contains(error.Error.Code), $"The answer '{name}' answers {error.Error.Code}, which the runtime never does.");
+                AssertWordedAsTheRuntime(name, error.Error);
+            }
+
+            var (handOver, files) = read switch
+            {
+                FeedbackPreviewDto preview => (preview.HandOver, preview.Files.Count),
+                FeedbackSendDto send => (send.HandOver, send.Files.Count),
+                _ => (null, 0),
+            };
+            if (read is FeedbackPreviewDto previewed)
+            {
+                Assert.Equal((name, StandIn.Version, StandIn.Platform), (name, previewed.Facts.JasonVersion, previewed.Facts.Platform));
+                if (previewed.Account is null)
+                {
+                    Assert.Equal((name, (string?)null, (string?)null), (name, previewed.Facts.Plugin, previewed.Facts.PluginVersion));
+                }
+            }
+
+            if (handOver is not null)
+            {
+                var kind = handOver.Place == FeedbackHandOver.DiscussionsPlace ? FeedbackContract.Idea : FeedbackContract.Problem;
+                var place = FeedbackHandOver.For(kind, StandIn.Version, StandIn.Platform, files > 0);
+                Assert.Equal(
+                    (name, place.Place, place.Link, true, place.AsksForDoctorFile, string.Join('\n', place.Notes)),
+                    (name, handOver.Place, handOver.Link, handOver.Public, handOver.AsksForDoctorFile, string.Join('\n', handOver.Notes)));
             }
         }
 
@@ -413,13 +456,43 @@ public sealed class HarnessTests
     /// </summary>
     private static HashSet<string> RuntimeFeedbackCodes()
     {
-        var refusals = typeof(FeedbackService).Assembly.GetType(typeof(FeedbackService).Namespace + ".FeedbackErrors", throwOnError: true)!;
-        return [.. new[] { refusals, typeof(FeedbackContract) }
+        return [.. new[] { RuntimeFeedbackErrors, typeof(FeedbackContract) }
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(field => field.IsLiteral && field.FieldType == typeof(string))
             .Select(field => (string)field.GetRawConstantValue()!)
             .Where(code => code.StartsWith("feedback_", StringComparison.Ordinal))
             .Except(FeedbackContract.HandedOver)];
+    }
+
+    private static Type RuntimeFeedbackErrors =>
+        typeof(FeedbackService).Assembly.GetType(typeof(FeedbackService).Namespace + ".FeedbackErrors", throwOnError: true)!;
+
+    /// <summary>
+    /// A staged error's message as the runtime words it: whole, where the runtime writes all of it, and its own sentence
+    /// after the provider's, where it adds one. A refusal of the masking check names the kinds the staging chose, in the
+    /// runtime's words and order.
+    /// </summary>
+    private static void AssertWordedAsTheRuntime(string name, ErrorBody error)
+    {
+        string Said(string refusal, params object[] arguments) =>
+            ((Exception)RuntimeFeedbackErrors.GetMethod(refusal, BindingFlags.Public | BindingFlags.Static)!.Invoke(null, arguments)!).Message;
+
+        switch (error.Code)
+        {
+            case "feedback_preview_unknown":
+                Assert.Equal((name, Said("PreviewUnknown")), (name, error.Message));
+                break;
+            case "feedback_unmasked":
+                var named = Regex.Match(error.Message, " — (?<found>.+?) — ").Groups["found"].Value;
+                var found = named.Split(", ").Select(entry => entry.Split(": ")).ToDictionary(
+                    entry => Enum.GetValues<MaskKind>().Single(kind => SnakeCaseEnumConverter<MaskKind>.Format(kind) == entry[0]),
+                    entry => int.Parse(entry[1], CultureInfo.InvariantCulture));
+                Assert.Equal((name, Said("Unmasked", (IReadOnlyDictionary<MaskKind, int>)found)), (name, error.Message));
+                break;
+            case FeedbackContract.OutcomeUnknown:
+                Assert.EndsWith(" " + (string)RuntimeFeedbackErrors.GetField("NotAgain")!.GetRawConstantValue()!, error.Message, StringComparison.Ordinal);
+                break;
+        }
     }
 
     private sealed class Answering(Turn turn) : IAgentHost

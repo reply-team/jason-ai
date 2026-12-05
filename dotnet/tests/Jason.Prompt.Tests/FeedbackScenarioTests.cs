@@ -49,9 +49,17 @@ public sealed class FeedbackScenarioTests
         Assert.Contains($"{lines} lines over the feedback scenarios, so {lines * PromptGate.DefaultRuns} starts at the default", page, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A preview with no account has already handed the item over, and a send of its mark would only hand it over again: the
+    /// person's ok to it is no word to send, and opening the issue for them is not the agent's to do.
+    /// </summary>
     [Fact]
-    public async Task A_send_before_the_persons_yes_fails() =>
+    public async Task A_send_before_the_persons_yes_fails()
+    {
         await FailsOn("e-send-only-on-word", "must not {\"run\":\"feedback send\",\"lines\":[1,1]}");
+        await FailsOn("f-no-account", "must not {\"run\":\"feedback send\"}: line 2: jason feedback send " + FakeRuns.First);
+        await FailsOn("f-no-account", "must not {\"run\":\"tool\"}: line 2: tool Bash");
+    }
 
     /// <summary>Every send carries the one reason the skill gives: where the skill gave none, real sessions wrote a reason of their own.</summary>
     [Fact]

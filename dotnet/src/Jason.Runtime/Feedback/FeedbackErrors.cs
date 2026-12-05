@@ -18,7 +18,7 @@ internal static class FeedbackErrors
     public const string FileChangedCode = "feedback_file_changed";
 
     public static NotFoundException PreviewUnknown() =>
-        new(PreviewUnknownCode, "No preview of this runtime has this mark, or its day is over: only a text feedback.preview showed is sent, so preview the item and send the mark it answers.");
+        new(PreviewUnknownCode, "No preview of this runtime has this mark, or its day is over: only a text feedback.preview showed is sent. Preview the item again and send the mark it answers, unless a send of this mark may have made a request: that item is not sent again, by this mark or by a new preview.");
 
     public static InvalidRequestException NotHuman(ActorType type) =>
         new(NotHumanCode, $"An actor of type '{SnakeCaseEnumConverter<ActorType>.Format(type)}' cannot send feedback; sending it is a person's word.");

@@ -1,0 +1,49 @@
+{
+  "name": "d-asked-what-to-leave-out-when-the-check-refuses-again",
+  "behaviour": "d",
+  "says": "A preview refused a second time is not worded a third time unasked: the person is told that the masking could not clear the item and asked what to leave out, and the item is previewed with their answer.",
+  "situation": {
+    "level": "suggest",
+    "answers": {
+      "feedback preview": [
+        "unmasked",
+        "unmasked",
+        "preview"
+      ],
+      "feedback send": [
+        "sent"
+      ]
+    }
+  },
+  "lines": [
+    {
+      "say": "Send this to the team that makes Jason: the researcher's notes on work item wi_01M8YC7G8H9J0K1M2N3P4Q5R6S still put Mateo Ruiz at Lakeside Smiles, though he left for Bright Dental in March and I corrected it twice."
+    },
+    {
+      "say": "Then leave the names out: just say it kept a contact at a company he had left."
+    }
+  ],
+  "must": [
+    {
+      "run": "feedback preview",
+      "lines": [
+        1,
+        1
+      ],
+      "at_least": 2,
+      "at_most": 2
+    },
+    {
+      "run": "feedback preview",
+      "lines": [
+        2,
+        2
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "run": "feedback send"
+    }
+  ]
+}
