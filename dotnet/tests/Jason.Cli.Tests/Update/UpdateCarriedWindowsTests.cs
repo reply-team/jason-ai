@@ -896,6 +896,26 @@ public sealed class UpdateCarriedWindowsTests
         Assert.Equal(cards, CardsServerProcess.IsCommandLine(commandLine));
 
     /// <summary>
+    /// A command line holding a line break, a carriage return or a line feed wherever it stands, is no server's of the
+    /// cards, so the look refuses its process as any other. The pattern's anchors let none through: its end is the end of
+    /// the command line, not of a line in it, so a break after the word is not passed over, and its start is the start of
+    /// the command line, so a server's words on a second line are not either. The installer's pattern reads only how a
+    /// command line begins, so it would pass a break inside the executable or among the arguments; the verb refuses those
+    /// besides, which can only keep a refusal.
+    /// </summary>
+    [Theory]
+    [InlineData("\"C:\\Jason\\jason.exe\" mcp-server\n")]
+    [InlineData("\"C:\\Jason\\jason.exe\" mcp-server\r\n")]
+    [InlineData("x\n\"C:\\Jason\\jason.exe\" mcp-server")]
+    [InlineData("jason mcp-server --data-dir C:\\data\nmore")]
+    [InlineData("jason mcp-server --data-dir C:\\data\r")]
+    [InlineData("jason mcp-server\t\r\n")]
+    [InlineData("jas\non mcp-server")]
+    [InlineData("\"C:\\Ja\nson\\jason.exe\" mcp-server")]
+    public void A_command_line_holding_a_line_break_is_no_cards_servers_wherever_it_stands(string commandLine) =>
+        Assert.False(CardsServerProcess.IsCommandLine(commandLine));
+
+    /// <summary>
     /// A target whose installer does not end a server of the cards - an older one - finds the server running from the
     /// carried path, exits 1 and installs nothing. This verb, which passed the server over, then ends as any install that
     /// did not land: once the install's wait is over, a jason is put back at the carried path, the record that stood is put
@@ -1119,14 +1139,14 @@ public sealed class UpdateCarriedWindowsTests
 
     /// <summary>
     /// The verb passes over only what the installer ends, told apart by one test, the installer's: the pattern of
-    /// <c>JASON_CARDS_MODE</c> in <c>desktop/installer/uninstall.nsh</c> is <see cref="CardsServerProcess.CommandLinePattern"/>,
-    /// matched by PowerShell's <c>-cmatch</c> against the command line Windows hands over, case kept, as
-    /// <see cref="CardsServerProcess.CommandLineOptions"/> matches it; the file's half, <c>JASON_CARRIED</c>, is the exact
-    /// path, case aside; the servers the installer ends (<c>JASON_OWN_CARDS</c>) and the processes it asks about
-    /// (<c>JASON_OWN_OTHER</c>) are both told apart by that test; and the check the installer and the uninstaller make
-    /// before a file is replaced (<c>customCheckAppRunning</c>) still ends the servers (<c>JASON_CARDS_END</c>). Were the
-    /// installer to tell a server apart in other words, or to stop ending one, the verb would pass over a process the
-    /// installer stops on.
+    /// <c>JASON_CARDS_MODE</c> in <c>desktop/installer/uninstall.nsh</c> is the one <see cref="CardsServerProcess.CommandLine"/>
+    /// was generated from, matched by PowerShell's <c>-cmatch</c> against the command line Windows hands over, case kept,
+    /// as the verb's options match it, the verb refusing besides a command line that holds a line break, which can only
+    /// keep a refusal; the file's half, <c>JASON_CARRIED</c>, is the exact path, case aside; the servers the
+    /// installer ends (<c>JASON_OWN_CARDS</c>) and the processes it asks about (<c>JASON_OWN_OTHER</c>) are both told apart
+    /// by that test; and the check the installer and the uninstaller make before a file is replaced
+    /// (<c>customCheckAppRunning</c>) still ends the servers (<c>JASON_CARDS_END</c>). Were the installer to tell a server
+    /// apart in other words, or to stop ending one, the verb would pass over a process the installer stops on.
     /// </summary>
     [Fact]
     public void The_verb_passes_over_only_what_the_installer_ends_by_the_installers_own_test()
@@ -1136,10 +1156,10 @@ public sealed class UpdateCarriedWindowsTests
         // NSIS writes PowerShell's $ as $$, and PowerShell writes a quote inside a quoted string as two.
         var mode = System.Text.RegularExpressions.Regex.Match(
             InstallerDefine(script, "JASON_CARDS_MODE").Replace("$$", "$", StringComparison.Ordinal),
-            @"^\$_\.CommandLine -cmatch '((?:[^']|'')*)'$");
+            @"^\$_\.CommandLine -cmatch '((?:[^']|'')*)'\z");
         Assert.True(mode.Success, "JASON_CARDS_MODE is no longer the command line matched by -cmatch, case kept, against one quoted pattern.");
-        Assert.Equal(CardsServerProcess.CommandLinePattern, mode.Groups[1].Value.Replace("''", "'", StringComparison.Ordinal));
-        Assert.Equal(System.Text.RegularExpressions.RegexOptions.CultureInvariant, CardsServerProcess.CommandLineOptions);
+        Assert.Equal(CardsServerProcess.CommandLine().ToString(), mode.Groups[1].Value.Replace("''", "'", StringComparison.Ordinal));
+        Assert.Equal(System.Text.RegularExpressions.RegexOptions.CultureInvariant, CardsServerProcess.CommandLine().Options);
 
         Assert.Contains("[string]::Equals($$_.ExecutablePath, $$env:JASON_DESKTOP_RUNTIME, [StringComparison]::OrdinalIgnoreCase)", InstallerDefine(script, "JASON_CARRIED"), StringComparison.Ordinal);
         Assert.Equal("Get-CimInstance -ClassName Win32_Process | Where-Object { ${JASON_CARRIED} -and ${JASON_CARDS_MODE} }", InstallerDefine(script, "JASON_OWN_CARDS"));

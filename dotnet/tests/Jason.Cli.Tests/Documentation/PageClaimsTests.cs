@@ -96,7 +96,7 @@ public partial class PageClaimsTests
     /// The page says which processes at the carried path a carried update on Windows does not refuse for: this data
     /// directory's runtime and a Demo runtime, which it stops, and a server of Jason's cards, which the installer ends and
     /// the verb leaves running, told apart by the installer's own test of its command line; a command line that cannot be
-    /// read, or reads any other way, is refused as any other process is. Where an install then installed nothing, the
+    /// read, holds a line break, or reads any other way, is refused as any other process is. Where an install then installed nothing, the
     /// verb's message on Windows names such a server as a second likely cause, and so does the page's row for it.
     /// </summary>
     [Fact]
@@ -105,7 +105,7 @@ public partial class PageClaimsTests
         var release = Flat(Page("docs", "release-and-update.md"));
 
         Assert.Contains("where one is neither this data directory's runtime nor a Demo runtime, both of which it stops, nor a server of Jason's cards, which the installer ends: with neither runtime up it looks before the Desktop is asked,", release, StringComparison.Ordinal);
-        Assert.Contains("A server of the cards is the carried `jason.exe` by that exact path whose command line, as Windows hands it over, has `mcp-server` first after the executable, written whole in quotes or with no quote or blank in it, the installer's own test; the verb leaves it running, and a process whose command line cannot be read, or reads any other way, is refused as any other.", release, StringComparison.Ordinal);
+        Assert.Contains("A server of the cards is the carried `jason.exe` by that exact path whose command line, as Windows hands it over, has `mcp-server` first after the executable, written whole in quotes or with no quote or blank in it, the installer's own test; the verb leaves it running, and a process whose command line cannot be read, holds a line break, or reads any other way, is refused as any other.", release, StringComparison.Ordinal);
         Assert.DoesNotContain("both of which it stops: with neither up it looks", release, StringComparison.Ordinal);
 
         var row = Page("docs", "release-and-update.md").Split('\n').Single(line => line.StartsWith("| `update_desktop_not_installed` |", StringComparison.Ordinal));
