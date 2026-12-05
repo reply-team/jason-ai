@@ -113,13 +113,15 @@ export const stopped = (bridge: Bridge): Bridge => ({ ...bridge, armedAt: null, 
 export type ChangeKind = 'edit' | 'history' | 'clear' | 'undo' | 'plugin' | 'app' | 'engine' | (string & {})
 
 /**
- * The box changed by an act the engine reported. The text it left is accounted for and never sent: a key the person
- * typed, an entry recalled from history, an undo, a clear, a draft the engine put back (a sentence the bridge sent may
- * come back that way after a Stop), another plugin's fill and the bridge's own. One kind is left out: `app`, a remote
- * surface's composer changed by the app's hand, which is where a card's fill would be reported should it ever be.
+ * The box changed by an act the engine reported. The text it left is accounted for and never sent, whatever the kind: a
+ * key the person typed, an entry recalled from history, an undo, a clear, a draft the engine put back (a sentence the
+ * bridge sent may come back that way after a Stop), another plugin's fill and the bridge's own, a remote surface's
+ * composer changed by the app's hand (`app`), and a kind the engine adds later, which is read as `engine`. A card's
+ * fill is sent only while no event reports it, so a fill the engine came to report would fall back to the person's
+ * Enter.
  */
-export const changedBy = (bridge: Bridge, kind: ChangeKind, text: string): Bridge =>
-  kind === 'app' ? bridge : { ...bridge, seen: text, changes: bridge.changes + 1, pending: null }
+export const changedBy = (bridge: Bridge, _kind: ChangeKind, text: string): Bridge =>
+  ({ ...bridge, seen: text, changes: bridge.changes + 1, pending: null })
 
 /** The text a key or a paste leaves in the box, as the engine splices it: known before the edit settles. */
 export const spliced = (edit: { readonly text: string; readonly start: number; readonly end: number; readonly inputText: string }): string =>
