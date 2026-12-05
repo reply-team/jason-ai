@@ -109,7 +109,7 @@ public class CardsPluginGuardTests
     [Fact]
     public void The_bridge_arms_on_the_cards_tools_by_the_names_the_registration_gives_them()
     {
-        var files = CardsPluginFolder.Compose(@"C:\jason\jason.exe", @"C:\data", "0.53.0");
+        var files = CardsPluginFolder.Compose(@"C:\jason\jason.exe", @"C:\data", "0.52.0");
         var server = Assert.Single(JsonNode.Parse(files[$"{CardsPluginFolder.PluginName}/.mcp.json"])!["mcpServers"]!.AsObject()).Key;
         var prefix = $"mcp__plugin_{CardsPluginFolder.PluginName}_{server}__";
         var core = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "bridge-core.ts"));
