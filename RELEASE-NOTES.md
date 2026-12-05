@@ -98,6 +98,26 @@ Known issues). This is the first candidate, 0.53.0-rc.1: it is published as a pr
   previewed and sent on your word on Claude Code in Ask first, Auto-edit or Full access, and on Codex in Full access.
   You choose the mode in the menu beside the message box.
 
+**Your agents, in a card**
+
+- **Ask which agents you have, and the answer is a card.** In Claude Code's desktop app, "which agents do I have?" draws
+  the Agents card instead of a list in text: how many agents there are, archived ones left out, and how many people wait
+  on you; a filter for All and for each status an agent has, Active, Paused or Draft, each with its count; and a table
+  of up to 50 agents, the ones with the most people waiting on you first. Each row shows the agent's project and status,
+  its people, the people waiting on you, and how many were contacted and replied over the last 30 days. A filter
+  switches inside the card and asks for nothing; where a status has more agents than the rows, the card says "50 of 120"
+  and More asks for that status.
+  [The cards page](https://github.com/reply-team/jason-ai/blob/v0.53.0-rc.1/docs/cards.md).
+- **Open an agent, and come back, without leaving the card.** Open on a row shows that agent's report in the same card,
+  and All agents above the report shows the list again. Neither puts a sentence in your message box, and neither does
+  anything in Jason. The card carries the reports of the agents it lists, so that your agent's context stays small; a
+  report opened from the list says that it is as of the list, with the moment, and where Claude Code lets the card ask
+  Jason for it, Open asks for a fresh one. Where the card is handed no reports, a row has no Open.
+- **New agent and Refresh, under the card.** A strip of two buttons follows the Agents card. New agent starts a turn
+  as if you had typed "I want a new agent: a new campaign set up with me. Tell me where to begin.", and Refresh draws the
+  card again. A press writes nothing in Jason and runs no program; where Claude Code's desktop app does not draw buttons,
+  a line says to ask your agent in words.
+
 **For scripts and plugins**
 
 - **`jason feedback preview` and `jason feedback send`.** `preview` takes the item as a JSON object on standard
