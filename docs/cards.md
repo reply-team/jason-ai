@@ -196,6 +196,13 @@ sends for you, but it is your message: the agent answers it as your words, and G
   not arm it (a Stop came while the card was drawn, or the session was cleared or resumed since), the view's words stay
   in the box for you to delete or send. While the plugin reads the box, anything that can put those words there sets
   the view your next message tells, in fixed words and an id, though not necessarily the view on screen.
+- Claude Code owns the conversation's scroll, so the view following a press is an attempt it may not honour. After a
+  press of the agents strip whose sentence was sent, the plugin asks Claude Code, from the press itself, to bring your
+  new message to the top of the view, waiting up to two seconds for the message to be drawn. A card drawn for a fresh
+  answer, one whose facts were read less than thirty seconds before, scrolls itself into view once: the card a Refresh,
+  More, Review or Open on a row brings. A card handed again later, as when a conversation is reopened, and a move
+  inside a card never move the view. A press answered in text, New agent in the Agents card's header and Go among
+  them, has no way to move it: scroll to the answer yourself. Where Claude Code declines, the view stays where it was.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a

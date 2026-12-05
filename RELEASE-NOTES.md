@@ -74,6 +74,9 @@ before 0.52.2.
   put back after the send; where it was added after your draft, nothing is sent. More than ten minutes after the last
   card, a press leaves its sentence in the box for you.
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
+- **The view follows a press, where Claude Code lets it.** After New agent or Refresh on the strip under the Agents
+  card, the jason plugin asks Claude Code to bring your new message to the top of the conversation. A card drawn for a
+  fresh answer, such as the one Refresh, More, Review or Open on a row brings, scrolls itself into view once.
 
 ## Upgrading from 0.52.1
 
@@ -92,6 +95,9 @@ before 0.52.2.
 - While the jason plugin reads your message box, anything that can put text into it, another plugin or a page among
   them, can make the plugin send one of Jason's own sentences as your message: only those sentences, one for each card
   your agent drew, and a Go only as the Start card drawn last shows it.
+- The view following a press is an attempt: Claude Code owns the conversation's scroll and may not honour it, and
+  then the view stays where it was. A press answered in text, New agent in the Agents card's header and Go among them,
+  does not move the view: scroll to the answer yourself.
 - A press of the agents strip counts as your own request only in a Claude Code whose plugin interface knows such a
   press, from about 2.1.336. Where the desktop app carries an older engine, the turn it starts is the plugin's message,
   sent in your words.
