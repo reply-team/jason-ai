@@ -127,6 +127,13 @@ describe('whether the host takes a message', () => {
         expect((await answeredWith(without)).takesMessages()).toBe(false);
         expect(new Bridge(host().port, {}).takesMessages()).toBe(true);
     });
+
+    it('is reported only once the handshake named message: never assumed while it is under way', async () => {
+        expect((await answeredWith(codeTab)).reportsMessages()).toBe(true);
+        const without = Object.fromEntries(Object.entries(codeTab).filter(([name]) => name !== 'message'));
+        expect((await answeredWith(without)).reportsMessages()).toBe(false);
+        expect(new Bridge(host().port, {}).reportsMessages()).toBe(false);
+    });
 });
 
 describe("whether the host runs the server's tools for the page", () => {
