@@ -7,6 +7,10 @@
 // page may say into the message box. The bridge never sends one: it takes it out of the box and keeps the view. They
 // are made by the page's move, not by its sentences, and the same test of the UI reaches them by driving both moves.
 //
+// And the press stamp: the page puts every sentence it fills for a send into the box with a short mark after it, the
+// press's own moment, and the bridge sends only a sentence whose stamp it never saw before, made within a minute of its
+// own clock. The stamp's one form is here; the page makes it, and the same test of the UI reads every stamped press back.
+//
 // This file imports nothing, so the UI's tests can import it as it stands.
 
 /** A ULID as the runtime writes one: 26 characters of Crockford's base 32, in capitals. */
@@ -91,4 +95,26 @@ export function whisperView(text: string): View | null {
   const agent = report?.exec(text)
   if (agent !== null && agent !== undefined && agent[1] !== undefined) return { kind: 'agent', id: agent[1] }
   return list?.test(text) === true ? { kind: 'list' } : null
+}
+
+/**
+ * The press stamp: a space, a tilde, and the press's moment as the page's clock read it, in milliseconds since the epoch
+ * (UTC), written in base 36 with small letters, eight characters, zeros in front. Plain characters a person can see, on
+ * purpose: a host may strip a character nobody can see.
+ */
+const stampedForm = /^(.+) ~([0-9a-z]{8})$/
+
+/** A stamped sentence read back: the closed sentence, its stamp's eight characters, and the moment they carry. */
+export type Press = { readonly sentence: string; readonly stamp: string; readonly at: number }
+
+/**
+ * The press a text is exactly: one of the cards' closed sentences, then the stamp, nothing before, after or between; null
+ * for any other text, a bare sentence and a stamped whisper included.
+ */
+export function pressOf(text: string): Press | null {
+  const parts = stampedForm.exec(text)
+  const sentence = parts?.[1]
+  const stamp = parts?.[2]
+  if (sentence === undefined || stamp === undefined || !isCardSentence(sentence)) return null
+  return { sentence, stamp, at: Number.parseInt(stamp, 36) }
 }
