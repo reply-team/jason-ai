@@ -118,13 +118,14 @@ public sealed record DesktopAnswer(string State, string? Reason, string? Message
 /// (<see cref="DesktopGoWait"/>), installs nothing.
 /// </para>
 /// <para>
-/// <b>Stepping out of the folder.</b> On Windows the installer refuses while a process runs from the carried path or holds a
-/// file in the application's folder, so the carried process moves its own image out, to a folder of the updater's store on
-/// the same volume, and goes on running from there (<see cref="MovesItself"/>); Windows still reports the old path for it,
-/// so it records its id and start beside the carried file, which the installer's look passes over, and nothing else. Every
-/// way it ends where the installer put no new jason at the carried path puts one back first, a copy of its own image. On
-/// macOS the application is replaced under a running process without a refusal, and the update goes on from a copy of this
-/// jason under the data directory, which the carried process waits for.
+/// <b>Stepping out of the folder.</b> On Windows the installer refuses while a process runs from the carried path, but a
+/// server of Jason's cards, which it ends, or holds a file in the application's folder, so the carried process moves its
+/// own image out, to a folder of the updater's store on the same volume, and goes on running from there
+/// (<see cref="MovesItself"/>); Windows still reports the old path for it, so it records its id and start beside the
+/// carried file, which the installer's look passes over, and nothing else. Every way it ends where the installer put no
+/// new jason at the carried path puts one back first, a copy of its own image. On macOS the application is replaced under
+/// a running process without a refusal, and the update goes on from a copy of this jason under the data directory, which
+/// the carried process waits for.
 /// </para>
 /// <para>
 /// <b>The ledger is the command line's ledger</b>, written before each step as every update's is, with the steps' own
@@ -441,7 +442,8 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
 
     /// <summary>
     /// This jason copied under <c>&lt;data&gt;/update/applier/</c>, which continues the update once this one has ended: the
-    /// Windows installer refuses while any process runs from the carried file, and on macOS the file is replaced under it.
+    /// Windows installer refuses while any process runs from the carried file but a server of Jason's cards, which it ends,
+    /// and on macOS the file is replaced under it.
     /// </summary>
     public void CopyAside(string? runningAs)
     {
@@ -711,6 +713,7 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
                     : SemanticVersion.TryParse(named, out var still) && still == ledger.FromVersion
                         ? " Nothing was installed. The likely cause is a Jason Desktop that is running, one of another data directory included, "
                           + "whose application its installer does not replace while it runs: quit it, then run `jason update apply` again."
+                          + (platform is SetupSystem.Windows ? CardsServerCause : string.Empty)
                         : " Run `jason update apply` again."),
                 null,
                 retryable: true);
@@ -1156,8 +1159,9 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
     }
 
     /// <summary>
-    /// Windows: every process running the carried jason but this one, which the installer would find at that path and wait
-    /// for: refused, naming them, before anything is moved.
+    /// Windows: every process running the carried jason that the installer would find at that path and wait for, all but
+    /// this one and a server of Jason's cards (<see cref="OthersAt"/>): refused, naming them, before anything is moved. A
+    /// server of the cards the installer ends itself, so it is no reason to refuse, and this verb leaves it running.
     /// </summary>
     private void NoOtherAtTheCarriedPath()
     {
@@ -1167,7 +1171,7 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
         }
 
         var (self, _) = Self();
-        var others = removes.RunningFrom(carried.Executable).Where(pid => pid != self).Order().ToList();
+        var others = OthersAt(removes, carried.Executable, self);
         if (others.Count > 0)
         {
             throw new UpdateException(
@@ -1178,6 +1182,29 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
                 retryable: true);
         }
     }
+
+    /// <summary>
+    /// The processes running the jason at <paramref name="executable"/> that the installer would wait for, in order: every
+    /// one <see cref="Uninstall.IInstallationRemover.RunningFrom"/> finds there but <paramref name="self"/> and a server of
+    /// Jason's cards, which the installer ends. A server is told by its command line, read only where the process runs that
+    /// file by its exact path (<see cref="CardsServerProcess"/>): a process whose file or command line cannot be read, or
+    /// whose command line has any other form, is one the installer would wait for. Nothing is ended here.
+    /// </summary>
+    internal static List<int> OthersAt(Uninstall.IInstallationRemover removes, string executable, int self)
+    {
+        ArgumentNullException.ThrowIfNull(removes);
+        return [.. removes.RunningFrom(executable).Where(pid => pid != self && !CardsServerProcess.IsCommandLine(removes.CommandLineOf(pid, executable))).Order()];
+    }
+
+    /// <summary>
+    /// Windows: the other likely cause of an install that installed nothing, once this verb has passed a server of the cards
+    /// over - an installer that does not end one, as an older version's does not, or one a card started again while the
+    /// installer ran, after the installer had ended the servers it found.
+    /// </summary>
+    private const string CardsServerCause =
+        " It may also be a server of Jason's cards, which Claude Code runs from the carried jason for each session open with "
+        + "Jason's plugin, where the installer does not end one or a card started one again while it ran: close those "
+        + "sessions, then run `jason update apply` again.";
 
     /// <summary>
     /// Windows, after this data directory's runtime and a Demo runtime were stopped: the look for other processes at the

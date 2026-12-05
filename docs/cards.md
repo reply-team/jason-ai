@@ -264,4 +264,6 @@ new session always starts its own. The installer ends the server once each quest
 has been answered OK, and ends no other process of the `jason` Jason Desktop carries: a runtime is stopped as before. A
 card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being
 replaced, and then the install may stop: once the installer has ended and the server runs again (Reconnect, or a new
-session, as above), ask for the card again, and run the install again by Jason Desktop's update item or its installer.
+session, as above), ask for the card again, and run the install again by Jason Desktop's update item or its installer,
+or by the `jason update apply` of 0.52.2 or later, which leaves the server to the installer; the one of 0.52.1 and
+earlier refuses while the server runs.

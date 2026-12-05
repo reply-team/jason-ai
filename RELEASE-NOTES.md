@@ -104,7 +104,8 @@ published as a pre-release for a look before 0.52.2.
   has been answered OK. The server holds no work, and the session goes on without Jason's cards until Claude Code
   starts the server again; Claude Code in a terminal does so when you choose Reconnect for Jason's server in `/mcp`,
   and a new session always starts its own. The installer ends no other process of the `jason` Jason Desktop carries,
-  and stops a runtime as before.
+  and stops a runtime as before. The `jason update apply` of this version no longer refuses for such a server either,
+  and leaves it to the installer; the one of 0.52.1 and earlier still does (Known issues, below).
 - **This version does not migrate the database.**
 
 ## Known issues
@@ -158,14 +159,13 @@ published as a pre-release for a look before 0.52.2.
   environment does not mark, is beyond what it can know.
 - An item the Needs you card cannot draw whole, an operation that is not a letter or a format it has no drawing for, is
   shown as what it is and decided in Jason Desktop or in words.
-- On Windows, `jason update apply` refuses to begin while a Claude Code session open with Jason's plugin runs the cards'
-  server from the `jason` Jason Desktop carries: it says that other processes run that `jason`, and stops before any
-  installer runs. The `jason update apply` of 0.52.1 does the same, so it does not take this version while such a
-  session is open either, and an agent asked to update Jason from such a session is refused. Update with Jason
-  Desktop's own update item, whose installer ends the cards' server, or close those sessions first and run
-  `jason update apply` again.
+- On Windows, the `jason update apply` of 0.52.1 and earlier refuses to begin while a Claude Code session open with
+  Jason's plugin runs the cards' server from the `jason` Jason Desktop carries: it says that other processes run that
+  `jason`, and stops before any installer runs. So it does not take this version while such a session is open, and an
+  agent asked to update Jason from such a session is refused. Update with Jason Desktop's own update item, whose
+  installer ends the cards' server, or close those sessions first and run `jason update apply` again.
 - On Windows, a card your agent asks for while Jason Desktop's installer runs may not be drawn, or may start the cards'
   server again from the version being replaced, and then the install may stop: once the installer has ended and the
   server runs again (Reconnect, or a new session, as under Upgrading from 0.52.1), ask for the card again, and install
-  again by Jason Desktop's update item or its installer, which end the server again, rather than by
-  `jason update apply` (above).
+  again by Jason Desktop's update item or its installer, which end the server again, rather than by the
+  `jason update apply` of 0.52.1 and earlier (above).
