@@ -193,6 +193,11 @@ run. Where it is null, show the person, from the preview where none is left:
 4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
+**Show the description whole, however long it is.** The person's yes sends exactly that text, and only their own
+reading of it shows them what the masking changed in their words and what it left there; your own reading of the
+preview does not stand in for theirs. Write it out as the answer gives it, every line from the first to Jason's facts
+at the end, even the lines that repeat what they told you: a long item makes a long message.
+
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read; the command
 writes the person of this login as the one who sent it:
 
