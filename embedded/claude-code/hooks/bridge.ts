@@ -27,18 +27,19 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // it, at its end or inside it, the draft around it exactly as the bridge last read it: the draft is put back after the
 // send, letter for letter, with the caret where the press stood, and a send that does not go gives the box back as it
 // stood, the stamp alone cut out. Either goes back only into a box that stands empty, at once or at a later read while
-// the bridge is armed; a box that holds anything else, a prompt of the person's that enters and the disarm drop it, so
-// a key typed in the moment between the send and its return costs the draft. Everything else in the box is left alone.
-// The person's Stop ends sends at once; the session's end disarms it; no timer runs while it is disarmed. A whisper the
-// card's page said into the box, alone or into the draft, the view the Agents card moved to, is taken out and never
-// sent, after a Stop too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to
-// the model while the Agents card is fresh. Every prompt spends every stamp it holds; one that is exactly a stamped
-// sentence, the person's own Enter on a press left alone in the box, enters without the stamp, and any other enters as
-// it was written. The stamps seen are kept for the session, and, best effort, the newest stamps of presses in the
-// plugin's own store for later sessions: only a stamp that stood right after one of the cards' closed sentences, never
-// a text, nor a token of that shape the person wrote; a store that fails or never answers holds nothing up, and the
-// session's memory and the minute still bound every send. Each outcome is one fixed line of the debug log, led by
-// `jason bridge:` (logLine in the core).
+// the bridge is armed, never while a prompt of the person's is on its way in, and the box is owed the latest alone; a
+// box that holds anything else, a prompt of the person's once it entered and the disarm drop it, so a key typed in the
+// moment between the send and its return costs the draft. Everything else in the box is left alone. The person's Stop
+// ends sends at once; the session's end disarms it; no timer runs while it is disarmed. A whisper the card's page said
+// into the box, alone or into the draft, the view the Agents card moved to, is taken out and never sent, after a Stop
+// too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to the model while the
+// Agents card is fresh. Every prompt spends every stamp it holds; one that is exactly a stamped sentence, the person's
+// own Enter on a press left alone in the box, enters without the stamp, and any other enters as it was written. The
+// stamps seen are kept for the session, and, best effort, the newest stamps of presses in the plugin's own store for
+// later sessions: only a stamp that stood right after one of the cards' closed sentences, never a text, nor a token of
+// that shape standing anywhere else; a store that fails or never answers holds nothing up, and the session's memory and
+// the minute still bound every send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine
+// in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
 
@@ -404,13 +405,14 @@ export const registerBridge = (on: On): void => {
     return next(e)
   })
 
-  // Every stamp in every prompt that comes this way is spent, wherever it stands in it, so a recall of it is never sent:
-  // the person's own Enter on a draft with a press in it, a command's line, a prompt the host itself adds (`isMeta`).
-  // A prompt that is exactly a stamped sentence, the person's own Enter on a press the bridge left in the box, enters
-  // without its stamp, so neither the model nor the conversation reads one; any other prompt enters as it was written,
-  // and a command's line and a prompt the host adds are never read as a press. The person's next prompt carries the view
-  // the last whisper named, once after it changed, while the Agents card is fresh; the bridge's own sends, a plugin's,
-  // never do. While a prompt of the person's is on its way in, nothing the box is owed is filled back into it.
+  // Every stamp in every prompt that comes this way is spent, wherever it stands in it, so this session never sends a
+  // recall of it: the person's own Enter on a draft with a press in it, a command's line, a prompt the host itself adds
+  // (`isMeta`). A prompt that is exactly a stamped sentence, the person's own Enter on a press the bridge left in the
+  // box, enters without its stamp, so neither the model nor the conversation reads one; any other prompt enters as it
+  // was written, and a command's line and a prompt the host adds are never read as a press. The person's next prompt
+  // carries the view the last whisper named, once after it changed, while the Agents card is fresh; the bridge's own
+  // sends, a plugin's, never do. While a prompt of the person's is on its way in, nothing the box is owed is filled
+  // back into it.
   on('prompt.submit', async ($, e, next) => {
     const persons = isPersonsPrompt(e.origin.kind, e.isMeta === true)
     if (persons) held.entering++
