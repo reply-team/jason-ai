@@ -76,7 +76,9 @@ The cards are drawn in Claude Code's desktop app, the Code tab of the Claude des
 jason, which Jason places and registers when it deploys its skills
 ([operating-the-installation](../skills/runtime/operating-the-installation/SKILL.md) says how it is placed, kept and
 taken off). Claude Code in a terminal draws no card: the same tools answer there in a sentence, and the agent goes on in
-text. Another agent host has no cards, and Jason's skills teach the same work in text there.
+text. The reports a card moves between, the Agents card's rows and the list an Agent report goes back to, are carried
+only to a host that draws the page, one that says so when it starts the server. Another agent host has no cards, and
+Jason's skills teach the same work in text there.
 
 They are not offered in Jason Desktop's own chat, which has cards of its own, nor inside a run Jason launched: the
 server lists no tool where `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or `JASON_CONFINED` is in its environment. With no
