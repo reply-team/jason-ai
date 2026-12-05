@@ -25,6 +25,8 @@ type Setting = {
   drop?: string
   /** A submit waits until this settles. */
   hold?: Promise<void>
+  /** Runs inside the engine's handling of a submit, once it is taken and before it answers. */
+  duringSubmit?: (text: string) => Promise<void>
   /** Runs inside the engine's handling of a key, before the edit settles: the box already shows it. */
   duringEdit?: (after: string) => Promise<void>
   /** Runs inside a fill, once the box holds its text and before the fill answers. */
@@ -174,6 +176,7 @@ function setUp(on: On, setting: Setting = {}) {
       ...(e.context === undefined ? {} : { context: e.context }),
     })
     if (setting.hold !== undefined) await setting.hold
+    if (setting.duringSubmit !== undefined) await setting.duringSubmit(e.text)
     return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
   })
   const answer = setting.cardAnswer === 'error'
@@ -1775,6 +1778,41 @@ test('a prompt of the person\'s that enters while the draft is owed drops it: th
   faults.refuseText = false
   await clock.advance(10 * pollMs)
   expect(box.text).toBe('')
+  expect(submitted.map(each => each.text)).toEqual([TODAY, 'from my phone'])
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not put back the draft a card sentence was put into: a prompt of the person\'s entered first.',
+  ])
+})
+
+test('a read while the person\'s own prompt is entering never puts the draft back after it: the prompt that entered drops it', async ($, on) => {
+  const { hold, release } = holding()
+  let entering = async (): Promise<void> => {}
+  const { clock, box, fills, submitted, logged, faults, press } = setUp(on, {
+    hold,
+    duringSubmit: async text => {
+      if (text === 'from my phone') await entering()
+    },
+  })
+  let from = 0
+  entering = async () => {
+    // The box takes fills again, and a read comes while the person's prompt is on its way in.
+    from = fills.length
+    faults.refuseText = false
+    await clock.advance(pollMs)
+  }
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = `half a thought${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  await $.prompt.submit({ text: 'from my phone', origin: { kind: 'bridge' }, wait: false } as never)
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('')
+  expect(fills.slice(from)).toEqual([])
   expect(submitted.map(each => each.text)).toEqual([TODAY, 'from my phone'])
   expect(lines(logged).slice(1)).toEqual([
     'jason bridge: sent refresh-today.',

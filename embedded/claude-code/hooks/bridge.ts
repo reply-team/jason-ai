@@ -45,7 +45,8 @@ type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui
 /**
  * One bridge per load of the module: what it accounts the box for, its timer, when the read under way began, what it
  * keeps of the box's last read and the card's view, how many Stops and ends came, so a card's call that a Stop came
- * during arms nothing, how the plugin's own store has answered, what the box is owed and whether it is being put back.
+ * during arms nothing, how the plugin's own store has answered, what the box is owed, whether it is being put back, and
+ * how many of the person's prompts are on their way in.
  */
 type Held = {
   bridge: Bridge
@@ -56,6 +57,7 @@ type Held = {
   store: StoreState
   owed: Owed | null
   repaying: boolean
+  entering: number
 }
 
 /** A read that sends: the sentence, and what goes back into the box after the send or in its place. */
@@ -107,19 +109,20 @@ function drop($: Engine, held: Held, why: Unpaid): void {
 /**
  * What the box is owed is put back, the caret where the press stood, but only into a box that stands empty: never over
  * what the person typed since. A read that finds the box holding anything else drops it; one that rejects, or a fill
- * the box refused, keeps it for the next read, and so does an event that came during the read. Only a fill's answer
- * that the box took it, or a read that finds the box holding it, pays it: the log says it was put back then alone, and
- * where the box's answer reads otherwise than what was given, one line more says so. It is accounted for before each
- * fill, so no read made while the fill lands finds it fresh.
+ * the box refused, keeps it for the next read, and so does an event that came during the read. Nothing is filled while
+ * a prompt of the person's is on its way in, which drops it once it entered. Only a fill's answer that the box took it,
+ * or a read that finds the box holding it, pays it: the log says it was put back then alone, and where the box's answer
+ * reads otherwise than what was given, one line more says so. It is accounted for before each fill, so no read made
+ * while the fill lands finds it fresh.
  */
 async function repay($: Engine, held: Held): Promise<void> {
   const owed = held.owed
-  if (owed === null || held.repaying) return
+  if (owed === null || held.repaying || held.entering > 0) return
   held.repaying = true
   try {
     const changes = held.bridge.changes
     const box = await $.prompt.read().catch(() => null)
-    if (box === null || held.owed !== owed || held.bridge.changes !== changes) return
+    if (box === null || held.owed !== owed || held.bridge.changes !== changes || held.entering > 0) return
     if (box.text === owed.text) {
       held.memory = readBox(held.memory, box.text)
       held.owed = null
@@ -345,6 +348,7 @@ export const registerBridge = (on: On): void => {
     store: storeState(),
     owed: null,
     repaying: false,
+    entering: 0,
   }
 
   // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
@@ -391,25 +395,31 @@ export const registerBridge = (on: On): void => {
   // without its stamp, so neither the model nor the conversation reads one; any other prompt enters as it was written,
   // and a command's line and a prompt the host adds are never read as a press. The person's next prompt carries the view
   // the last whisper named, once after it changed, while the Agents card is fresh; the bridge's own sends, a plugin's,
-  // never do.
+  // never do. While a prompt of the person's is on its way in, nothing the box is owed is filled back into it.
   on('prompt.submit', async ($, e, next) => {
-    held.bridge = seenIn(held.bridge, e.text)
-    keep($, held)
-    const press = e.command === undefined && e.isMeta !== true ? pressOf(e.text) : null
-    if (press !== null) log($, logLine.unstamped(press.sentence))
-    const input = press === null ? e : { ...e, text: press.sentence }
-    const now = held.memory.view === null ? null : momentOf(await $.clock.now().catch(() => null))
-    const view = contextFor(held.memory, input.origin.kind, input.isMeta === true, now)
-    const entered = await next(view === null ? input : { ...input, context: [...(input.context ?? []), view] })
-    if ('drop' in entered) return entered
-    if (view !== null && held.memory.view !== null) {
-      log($, logLine.told(held.memory.view))
-      held.memory = told(held.memory)
+    const persons = isPersonsPrompt(e.origin.kind, e.isMeta === true)
+    if (persons) held.entering++
+    try {
+      held.bridge = seenIn(held.bridge, e.text)
+      keep($, held)
+      const press = e.command === undefined && e.isMeta !== true ? pressOf(e.text) : null
+      if (press !== null) log($, logLine.unstamped(press.sentence))
+      const input = press === null ? e : { ...e, text: press.sentence }
+      const now = held.memory.view === null ? null : momentOf(await $.clock.now().catch(() => null))
+      const view = contextFor(held.memory, input.origin.kind, input.isMeta === true, now)
+      const entered = await next(view === null ? input : { ...input, context: [...(input.context ?? []), view] })
+      if ('drop' in entered) return entered
+      if (view !== null && held.memory.view !== null) {
+        log($, logLine.told(held.memory.view))
+        held.memory = told(held.memory)
+      }
+      // A prompt of the person's entered while the box was owed what the bridge emptied it of: the person moved on, and
+      // nothing comes back after it.
+      if (persons) drop($, held, 'prompt')
+      return entered
+    } finally {
+      if (persons) held.entering--
     }
-    // A prompt of the person's entered while the box was owed what the bridge emptied it of: the person moved on, and
-    // nothing comes back after it.
-    if (isPersonsPrompt(input.origin.kind, input.isMeta === true)) drop($, held, 'prompt')
-    return entered
   })
 
   // The person's Stop ends sends at once, before anything is awaited: a card's call arms them anew. The timer runs on
