@@ -1600,7 +1600,23 @@ public partial class InteractiveSkillTests
         Assert.Contains("With `show_agent` (in Claude Code, `mcp__plugin_jason_jason__show_agent`), give the campaign's id", skill, StringComparison.Ordinal);
         Assert.Contains("With `show_today` (`mcp__plugin_jason_jason__show_today`), which takes nothing,", skill, StringComparison.Ordinal);
         Assert.Contains("Then say one sentence, and write none of the card's numbers again.", skill, StringComparison.Ordinal);
-        Assert.Contains("Neither card has an act on it, so no strip follows them;", skill, StringComparison.Ordinal);
+        Assert.Contains("Neither of those two cards has an act on it, so no strip follows them;", skill, StringComparison.Ordinal);
         Assert.Contains("Where neither tool is there, or it answers in text only, the reads above are the answer.", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A person who asks which agents there are, or for the list of them, is shown the Agents card, and the strip under it
+    /// (New agent, Refresh) is the model's to call right after it. Without the sentence the managed path lists the agents in
+    /// text beside a card that could show them, or draws the card and leaves the person no strip. The tools are named
+    /// directly, since a host loads the skill by what the person says and the model calls a tool by its name.
+    /// </summary>
+    [Fact]
+    public void The_managed_path_shows_the_list_of_agents_on_the_agents_card_and_calls_its_strip_right_after()
+    {
+        var skill = Flattened("managed-campaign-work");
+        Assert.Contains("A person who asks which agents there are, or for the list of them, is shown the Agents card the same way, with `show_agents` (in Claude Code, `mcp__plugin_jason_jason__show_agents`), which takes nothing,", skill, StringComparison.Ordinal);
+        Assert.Contains("Right after it call `mcp__jason__agents`, which takes nothing and draws New agent and Refresh under the card for the person to press.", skill, StringComparison.Ordinal);
+        Assert.Contains("Open on a row shows that agent inside the card and All agents on its report brings the list back, with nothing put into the composer;", skill, StringComparison.Ordinal);
+        Assert.Contains("Where `show_agents` is not there, or it answers in text only, `jason campaign list` and `jason campaign summary` are the answer.", skill, StringComparison.Ordinal);
     }
 }
