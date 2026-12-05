@@ -274,6 +274,21 @@ public sealed class RecordingRemover(StepLog? log = null) : IInstallationRemover
         return Looks?.Invoke(executable, Reads.Count - 1) ?? RunningInAnySession.GetValueOrDefault(executable) ?? Running.GetValueOrDefault(executable) ?? [];
     }
 
+    /// <summary>
+    /// The file each process runs and the command line it was started with, as the system would hand them over, where a test
+    /// says; any other process's cannot be read.
+    /// </summary>
+    public Dictionary<int, (string Image, string CommandLine)> CommandLines { get; } = [];
+
+    /// <summary>Every process whose command line was asked for, in order; apart from <see cref="Reads"/>, which counts the looks.</summary>
+    public List<int> CommandLinesAsked { get; } = [];
+
+    public string? CommandLineOf(int pid, string executable)
+    {
+        CommandLinesAsked.Add(pid);
+        return CommandLines.TryGetValue(pid, out var read) && string.Equals(read.Image, executable, StringComparison.OrdinalIgnoreCase) ? read.CommandLine : null;
+    }
+
     /// <summary>The process that started each, where a test says; any other has none that can be told.</summary>
     public Dictionary<int, int> Parents { get; } = [];
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Jason.Cli.Commands;
 using Jason.Cli.Installation;
+using Jason.Cli.Process;
 using Jason.Cli.Tests.Commands;
 using Jason.Cli.Update;
 using Jason.Contracts.Api;
@@ -731,6 +732,223 @@ public sealed class UpdateCarriedWindowsTests
         }
     }
 
+    /// <summary>
+    /// A server of Jason's cards at the carried path, which Claude Code runs for each session open with Jason's plugin and
+    /// which holds no work, is no reason to refuse: the installer ends it. Both looks pass it over - the one before the
+    /// Desktop is asked, with no runtime up, and the one once the runtime was stopped - with its command line in either plain
+    /// form, the executable whole in quotes or with no quote and no blank in it, and this verb ends nothing: the update goes
+    /// on to the go with the server still running. This process is left out as before.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task A_cards_server_at_the_carried_path_is_no_reason_to_refuse(bool runtime, bool quoted)
+    {
+        var (installation, desktop) = FakeDesktop.Carried(withRuntime: runtime, system: SetupSystem.Windows);
+        using var _ = installation;
+        using var __ = desktop;
+        const int Cards = 6262;
+        var remover = new Uninstall.RecordingRemover();
+        remover.Running[installation.InstallPath] = [Environment.ProcessId, Cards];
+        remover.CommandLines[Cards] = (installation.InstallPath, CardsServer(installation, quoted));
+        installation.Machine = installation.Machine! with { Removes = remover };
+        var carried = Handing(installation, id => Path.Combine(installation.Root, "store", id, ReleaseAssets.ExecutableName));
+
+        var ledger = await carried.PlanAsync(Request(installation), Ct);
+        var swapped = await carried.InstallAsync(ledger, Request(installation), Ct);
+
+        Assert.Equal(UpdateStep.Swapped, swapped.Step);
+        Assert.False(Assert.Single(desktop.Seen).CarriedThere, "the image was not out of the folder at the go");
+
+        // With no runtime up the look ran before the Desktop was asked and again after the stop; with one, after the stop
+        // alone. Each look read the server's command line and passed it over.
+        Assert.Equal(runtime ? 1 : 2, remover.Reads.Count);
+        Assert.Equal(remover.Reads.Count, remover.CommandLinesAsked.Count(pid => pid == Cards));
+        Assert.Empty(remover.Calls);
+    }
+
+    /// <summary>
+    /// A server of the cards beside a process the installer would wait for, a runtime of another data directory, is refused
+    /// as before, in the same sentence, naming that runtime alone: neither the server, which the installer ends, nor this
+    /// process. By both looks; with this installation's runtime up, it is started again.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_cards_server_beside_a_runtime_of_another_data_directory_refuses_naming_the_runtime_alone(bool runtime)
+    {
+        var (installation, desktop) = FakeDesktop.Carried(withRuntime: runtime, system: SetupSystem.Windows);
+        using var _ = installation;
+        using var __ = desktop;
+        const int Cards = 6262;
+        const int Other = 4321;
+        var remover = new Uninstall.RecordingRemover();
+        remover.Running[installation.InstallPath] = [Cards, Environment.ProcessId, Other];
+        remover.CommandLines[Cards] = (installation.InstallPath, CardsServer(installation, quoted: true));
+        remover.CommandLines[Other] = (installation.InstallPath, $"\"{installation.InstallPath}\" runtime run --detached");
+        installation.Machine = installation.Machine! with { Removes = remover };
+        var carried = Handing(installation, id => Path.Combine(installation.Root, "store", id, ReleaseAssets.ExecutableName));
+
+        var ledger = await carried.PlanAsync(Request(installation), Ct);
+        var refused = await Assert.ThrowsAsync<UpdateException>(() => carried.InstallAsync(ledger, Request(installation), Ct));
+
+        Assert.Equal(UpdateCodes.FileRefused, refused.Code);
+        Assert.Contains(
+            string.Create(CultureInfo.InvariantCulture, $"Other processes run the jason at {installation.InstallPath}: {Other}. The installer cannot replace that file while they run, so the update was not begun there."),
+            refused.Message,
+            StringComparison.Ordinal);
+        Assert.Empty(desktop.Seen);
+        Assert.True(File.Exists(installation.InstallPath));
+        Assert.Null(carried.Moved);
+        Assert.Null(installation.Ledger());
+        Assert.Empty(remover.Calls);
+        if (runtime)
+        {
+            Assert.True(installation.Running, "the runtime stopped for the move was not started again");
+        }
+        else
+        {
+            Assert.Empty(desktop.Starts);
+        }
+    }
+
+    /// <summary>
+    /// Every process at the carried path that is not a server of the cards in the installer's own words is refused as
+    /// before, by its id: another mode of the jason - a runtime, a plugin host, a hook, another update - the word in another
+    /// case or as part of another, the word not first or not plain, a command line that cannot be read, and one read of a
+    /// process that runs another file. The look fails closed: the change only takes a refusal away.
+    /// </summary>
+    [Theory]
+    [InlineData("\"{0}\" runtime run --detached", false)]
+    [InlineData("\"{0}\" plugin-host", false)]
+    [InlineData("\"{0}\" host-hook session-start", false)]
+    [InlineData("\"{0}\" update apply --feed http://127.0.0.1:5000/manifest.json", false)]
+    [InlineData("\"{0}\" MCP-SERVER", false)]
+    [InlineData("\"{0}\" Mcp-Server --data-dir C:\\data", false)]
+    [InlineData("\"{0}\" mcp-servers", false)]
+    [InlineData("\"{0}\"mcp-server", false)]
+    [InlineData("\"{0}\" \"mcp-server\"", false)]
+    [InlineData("\"{0}\" --data-dir C:\\data mcp-server", false)]
+    [InlineData(" \"{0}\" mcp-server", false)]
+    [InlineData("\"{0} mcp-server", false)]
+    [InlineData(null, false)]
+    [InlineData("\"{0}\" mcp-server", true)]
+    public async Task A_process_in_any_other_form_at_the_carried_path_is_refused_as_before(string? commandLine, bool runsAnotherFile)
+    {
+        var (installation, desktop) = FakeDesktop.Carried(withRuntime: false, system: SetupSystem.Windows);
+        using var _ = installation;
+        using var __ = desktop;
+        const int Other = 4321;
+        var remover = new Uninstall.RecordingRemover();
+        remover.Running[installation.InstallPath] = [Environment.ProcessId, Other];
+        if (commandLine is not null)
+        {
+            var image = runsAnotherFile ? Path.Combine(installation.Root, "elsewhere", ReleaseAssets.ExecutableName) : installation.InstallPath;
+            remover.CommandLines[Other] = (image, string.Format(CultureInfo.InvariantCulture, commandLine, installation.InstallPath));
+        }
+
+        installation.Machine = installation.Machine! with { Removes = remover };
+        var carried = Handing(installation, id => Path.Combine(installation.Root, "store", id, ReleaseAssets.ExecutableName));
+
+        var ledger = await carried.PlanAsync(Request(installation), Ct);
+        var refused = await Assert.ThrowsAsync<UpdateException>(() => carried.InstallAsync(ledger, Request(installation), Ct));
+
+        Assert.Equal(UpdateCodes.FileRefused, refused.Code);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"Other processes run the jason at {installation.InstallPath}: {Other}. "), refused.Message, StringComparison.Ordinal);
+        Assert.Empty(desktop.Starts);
+        Assert.True(File.Exists(installation.InstallPath));
+        Assert.Null(installation.Ledger());
+    }
+
+    /// <summary>
+    /// The installer's own test of a server of the cards' command line, case kept: <c>mcp-server</c> the first word after
+    /// the executable, which is written whole in quotes or with no quote and no blank in it, then a space, a tab or the
+    /// end. Any other form, the word in another case or in quotes, and a command line that could not be read, is not one.
+    /// </summary>
+    [Theory]
+    [InlineData("\"C:\\Program Files\\Jason\\resources\\bundle\\jason.exe\" mcp-server --data-dir \"C:\\Users\\a b\\.jason\"", true)]
+    [InlineData("\"C:\\Program Files\\Jason\\resources\\bundle\\jason.exe\" mcp-server", true)]
+    [InlineData("C:\\Jason\\resources\\bundle\\jason.exe mcp-server --data-dir C:\\data", true)]
+    [InlineData("jason mcp-server", true)]
+    [InlineData("\"C:\\Jason\\jason.exe\"\tmcp-server\t--data-dir C:\\data", true)]
+    [InlineData("\"C:\\Jason\\jason.exe\"  mcp-server", true)]
+    [InlineData("\"C:\\Jason\\jason.exe\" mcp-server-x", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" mcp-servers", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" MCP-SERVER", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" Mcp-Server", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\"mcp-server", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" \"mcp-server\"", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" --data-dir C:\\data mcp-server", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" runtime run --detached", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" plugin-host", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" host-hook session-start", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" update apply", false)]
+    [InlineData(" \"C:\\Jason\\jason.exe\" mcp-server", false)]
+    [InlineData("\"C:\\Jason\\jason.exe mcp-server", false)]
+    [InlineData("C:\\Program Files\\Jason\\resources\\bundle\\jason.exe mcp-server", false)]
+    [InlineData("\"C:\\Jason\\jason.exe\" mcp-server\n", false)]
+    [InlineData("mcp-server", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void The_installers_form_of_a_cards_servers_command_line_is_the_one_the_look_passes_over(string? commandLine, bool cards) =>
+        Assert.Equal(cards, CardsServerProcess.IsCommandLine(commandLine));
+
+    /// <summary>
+    /// A target whose installer does not end a server of the cards - an older one - finds the server running from the
+    /// carried path, exits 1 and installs nothing. This verb, which passed the server over, then ends as any install that
+    /// did not land: once the install's wait is over, a jason is put back at the carried path, the record that stood is put
+    /// back, and the runtime is as it was found, started again where it was running and left down where it was not.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_cards_server_the_target_installer_does_not_end_leaves_the_road_of_an_install_that_installed_nothing(bool runtime)
+    {
+        var (installation, desktop) = FakeDesktop.Carried(withRuntime: runtime, system: SetupSystem.Windows);
+        using var _ = installation;
+        using var __ = desktop;
+        const int Cards = 6262;
+        var remover = new Uninstall.RecordingRemover();
+        remover.Running[installation.InstallPath] = [Environment.ProcessId, Cards];
+        remover.CommandLines[Cards] = (installation.InstallPath, CardsServer(installation, quoted: true));
+        installation.Machine = installation.Machine! with { Removes = remover };
+        var carried = Handing(installation, id => Path.Combine(installation.Root, "store", id, ReleaseAssets.ExecutableName));
+        var original = File.ReadAllText(installation.InstallPath);
+        desktop.Answer = (id, to) =>
+        {
+            // The Desktop hands the update to its installer and quits; the installer finds the server, ends with 1 before it
+            // replaces a file, and the application stays the version it was.
+            desktop.Keep();
+            desktop.Write(id, to, "installing", kept: desktop.Kept);
+            return 0;
+        };
+
+        var ledger = await carried.PlanAsync(Request(installation), Ct);
+        var refused = await Assert.ThrowsAsync<UpdateException>(() => carried.InstallAsync(ledger, Request(installation), Ct));
+
+        Assert.Equal(UpdateCodes.DesktopNotInstalled, refused.Code);
+        Assert.Contains("Nothing was installed", refused.Message, StringComparison.Ordinal);
+        Assert.False(Assert.Single(desktop.Seen).CarriedThere, "the image was not out of the folder at the go");
+        Assert.Equal(original, File.ReadAllText(installation.InstallPath));
+        Assert.Contains(carried.Steps, step => step.StartsWith("put back: a jason at ", StringComparison.Ordinal));
+        Assert.False(File.Exists(carried.PidFile), "the record for the installer's look was left behind");
+        Assert.Equal(installation.From.ToString(), installation.Installed());
+        Assert.Null(installation.Ledger());
+        Assert.Equal(runtime, installation.Running);
+        if (runtime)
+        {
+            Assert.Contains($"was started again from {installation.InstallPath}", refused.Message, StringComparison.Ordinal);
+            Assert.Equal(installation.InstallPath, installation.Processes.Executables.Last()[0]);
+        }
+        else
+        {
+            Assert.Contains("no runtime was running before, so none was started.", refused.Message, StringComparison.Ordinal);
+            Assert.Empty(installation.Processes.Launches);
+        }
+    }
+
     /// <summary>A store an earlier request left an image in is swept before this request moves its own there.</summary>
     [Fact]
     public async Task An_earlier_requests_image_is_swept_from_the_store()
@@ -964,6 +1182,16 @@ public sealed class UpdateCarriedWindowsTests
         Assert.True(installation.Running, "the runtime this verb stopped was not started again");
         Assert.Equal(installation.InstallPath, installation.Processes.Executables.Last()[0]);
     }
+
+    /// <summary>
+    /// A server of the cards' command line as Claude Code starts one from the plugin's registration: the executable, then
+    /// <c>mcp-server</c> and the data directory. Quoted, the executable whole in quotes; plain, a name with no quote and no
+    /// blank, as a registration naming <c>jason</c> leaves it.
+    /// </summary>
+    private static string CardsServer(FakeInstallation installation, bool quoted) =>
+        quoted
+            ? $"\"{installation.InstallPath}\" mcp-server --data-dir \"{installation.Paths.Root}\""
+            : $"jason mcp-server --data-dir \"{installation.Paths.Root}\"";
 
     private static int Refuse(FakeDesktop desktop, string id, string to, string reason)
     {

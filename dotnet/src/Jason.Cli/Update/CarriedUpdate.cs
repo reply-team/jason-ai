@@ -1156,8 +1156,9 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
     }
 
     /// <summary>
-    /// Windows: every process running the carried jason but this one, which the installer would find at that path and wait
-    /// for: refused, naming them, before anything is moved.
+    /// Windows: every process running the carried jason that the installer would find at that path and wait for, all but
+    /// this one and a server of Jason's cards (<see cref="OthersAt"/>): refused, naming them, before anything is moved. A
+    /// server of the cards the installer ends itself, so it is no reason to refuse, and this verb leaves it running.
     /// </summary>
     private void NoOtherAtTheCarriedPath()
     {
@@ -1167,7 +1168,7 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
         }
 
         var (self, _) = Self();
-        var others = removes.RunningFrom(carried.Executable).Where(pid => pid != self).Order().ToList();
+        var others = OthersAt(removes, carried.Executable, self);
         if (others.Count > 0)
         {
             throw new UpdateException(
@@ -1177,6 +1178,19 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
                 null,
                 retryable: true);
         }
+    }
+
+    /// <summary>
+    /// The processes running the jason at <paramref name="executable"/> that the installer would wait for, in order: every
+    /// one <see cref="Uninstall.IInstallationRemover.RunningFrom"/> finds there but <paramref name="self"/> and a server of
+    /// Jason's cards, which the installer ends. A server is told by its command line, read only where the process runs that
+    /// file by its exact path (<see cref="CardsServerProcess"/>): a process whose file or command line cannot be read, or
+    /// whose command line has any other form, is one the installer would wait for. Nothing is ended here.
+    /// </summary>
+    internal static List<int> OthersAt(Uninstall.IInstallationRemover removes, string executable, int self)
+    {
+        ArgumentNullException.ThrowIfNull(removes);
+        return [.. removes.RunningFrom(executable).Where(pid => pid != self && !CardsServerProcess.IsCommandLine(removes.CommandLineOf(pid, executable))).Order()];
     }
 
     /// <summary>
