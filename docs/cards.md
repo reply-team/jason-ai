@@ -239,9 +239,10 @@ ping or a cancel sent during a call waits for that call, and a runtime that does
 its reads are allowed to take.
 
 On Windows, Jason Desktop's installer ends the cards' server of every Claude Code session open with Jason's plugin, at
-an update as at any install: the server holds no work, the session goes on, and its next card starts the server again.
-The installer ends it once every question it asks you has been answered, and ends no other process of the `jason`
-Jason Desktop carries: a runtime is stopped as before. A card your
-agent asks for while the installer runs may not be drawn, or may start the server again from the version being
+an update as at any install: the server holds no work. Where Claude Code restarts a server that has ended, the
+session's next card starts it again; Claude Code in a terminal marks the server failed instead, until you choose
+Reconnect for jason in `/mcp`. The installer ends the server once each question it asks you about Jason's processes has
+been answered OK, and ends no other process of the `jason` Jason Desktop carries: a runtime is stopped as before. A card
+your agent asks for while the installer runs may not be drawn, or may start the server again from the version being
 replaced, and then the install may stop: ask for the card again, and run the install again, once the installer has
 ended.

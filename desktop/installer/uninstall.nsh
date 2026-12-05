@@ -53,12 +53,13 @@
 !define JASON_RUNTIME_FOUND `$$ErrorActionPreference = 'Stop'; for ($$look = 1; ; $$look++) { try { if (@(${JASON_OWN_RUNTIME}).Count -gt 0) { exit 0 } else { exit 1 } } catch { if ($$look -ge 5) { exit 2 }; Start-Sleep -Milliseconds 500 } }`
 
 ; A server of Jason's cards holds no work: it is the read-only server Claude Code starts from the carried executable in
-; the mode mcp-server, one for each session open with Jason's plugin, and starts again at the session's next card. It is
-; the carried executable by the same exact path, started in that mode: the first word after the executable on its command
-; line, as the C runtime splits one and the executable routes it - the executable written whole in quotes, or with no
-; quote or blank in it, then a space or a tab, mcp-server, then a space, a tab or the end. A command line written any
-; other way, or one Windows does not hand over, is no cards server's here: it is left to the looks, which find it as they
-; find any other process. The two filters split the executable's processes in two.
+; the mode mcp-server, one for each session open with Jason's plugin. Where Claude Code restarts a server that has ended,
+; the session's next card starts it again; Claude Code in a terminal marks it failed instead, until the person chooses
+; Reconnect for jason in /mcp. It is the carried executable by the same exact path, started in that mode: the first word
+; after the executable on its command line, as the C runtime splits one and the executable routes it - the executable
+; written whole in quotes, or with no quote or blank in it, then a space or a tab, mcp-server, then a space, a tab or the
+; end. A command line written any other way, or one Windows does not hand over, is no cards server's here: it is left to
+; the looks, which find it as they find any other process. The two filters split the executable's processes in two.
 !define JASON_CARRIED `$$_.ExecutablePath -and [string]::Equals($$_.ExecutablePath, $$env:JASON_DESKTOP_RUNTIME, [StringComparison]::OrdinalIgnoreCase)`
 !define JASON_CARDS_MODE `$$_.CommandLine -cmatch '^(?:\x22[^\x22]*\x22|[^\x22 \t]+)[ \t]+mcp-server(?:[ \t]|\z)'`
 !define JASON_OWN_CARDS `Get-CimInstance -ClassName Win32_Process | Where-Object { ${JASON_CARRIED} -and ${JASON_CARDS_MODE} }`
