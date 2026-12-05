@@ -75,11 +75,16 @@ ask for the server's tools.
 ### The sentence sent for you
 
 A card's page cannot send a message: its buttons can only put a sentence into your message box. Claude Code's plugin
-jason sends it for you. For ten minutes after the agent last drew a card in the session, or after the last sentence
-the plugin sent, it reads the message box three times a second. Where the box reads exactly one of the cards'
-sentences, with nothing before or after it, and you did not put it there, the plugin empties the box and sends that
-sentence as your own message, as if you had pressed Enter. It sends at most one a second, and never the same one twice
-for one press.
+jason sends it for you. For ten minutes after the agent last drew a card in the session, it reads the message box three
+times a second. Where two reads in a row find exactly one of the cards' sentences, with nothing before or after it,
+and you did not put it there, the plugin empties the box and sends that sentence as your own message, as if you had
+pressed Enter.
+
+It sends one sentence for each card the agent draws. A second press before the agent draws a card again leaves its
+sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
+only after a Start card, and only the Go of the Start card the agent drew last: the start of the agent that card
+shows, or the creation of the agent it proposes. Your Stop ends it at once: nothing more is sent until the agent draws
+a card again, and a sentence that was on its way when you pressed Stop goes back into the box.
 
 Anything else in the box is left alone: a draft of yours, a draft with a card's sentence inside it, and a sentence you
 typed, pasted or changed by hand. A sentence you recall from your earlier messages is not sent either; you press
@@ -166,7 +171,8 @@ sends for you, but it is your message: the agent answers it as your words, and G
 - In Claude Code's auto mode the plugin answers the classifier's question for its own three strip calls, since they only
   read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 - While the plugin reads the message box, anything that can put text into it, another plugin or a page among them, can
-  make the plugin send one of Jason's own sentences as your message; only those sentences, never other text. The
+  make the plugin send one of Jason's own sentences as your message: only those sentences, never other text, one for
+  each card the agent drew, and a Go only as the Start card drawn last shows it. The
   plugin tells your own typing, a recall from history and an undo by what Claude Code reports of them; a press that
   puts the very sentence the box already holds is not seen, and that sentence waits for your Enter.
 

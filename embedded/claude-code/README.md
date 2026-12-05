@@ -222,32 +222,52 @@ plugin hears for that fill. The bridge sends it.
   when one of the cards' tools runs in the session, heard by its full name: `mcp__plugin_jason_jason__show_today`,
   `show_agent`, `show_agents`, `show_needs` and `show_start` under the same prefix (the plugin's name, then the server's
   key in the `.mcp.json` a deployment writes; a guard of the C# tests holds both to the registration). The call itself
-  passes untouched. Disarmed ten minutes after the last such call or the last bridged send.
+  passes untouched; one that ended in an error or a hook's refusal arms nothing. Disarmed ten minutes after the last
+  such call; a send does not extend them.
+- **One sentence for each card's call.** The bridge keeps the id of the call that armed it last (`tool_use_id`) and
+  sends one sentence for it. A further fill is accounted for and left for the person's Enter until a further card's
+  call, and what stands in the box then stays the person's: a sentence put back, or a box that did not really empty,
+  is never sent twice.
+- **A Go only after a Start card.** A `show_start` call allows one Go, read from its arguments as the server reads them:
+  with no `campaign_id`, `Go: create this agent as proposed.`; with an id of the runtime's shape, `Go: start the agent
+  <that id>.`; with anything else, none. Any other Go is accounted for and left for the person's Enter. Another card's
+  call keeps the Go allowed, a further `show_start` call replaces it, and disarming forgets it. Every other sentence
+  is sendable after any card.
+- **Stop ends it.** The person's Stop (`session.stop`) disarms the bridge at once, before anything is awaited, and
+  cancels its timer, and so does `session.end` (after a `/clear` or a resume the process goes on). A Stop that comes
+  while the box is being emptied sends nothing, and the sentence goes back into the box. A card's call arms it anew.
 - **While armed**, a timer (`$.clock.every(300)`) reads the box (`$.prompt.read()`). A box that reads exactly one
   sentence of `hooks/sentences.ts`, nothing before or after it, and differs from the text the bridge last accounted
-  for, is a fresh fill: the bridge empties it (`fill({ text: '' })`) and, only where the box took that, sends the
+  for, is a fresh fill. Since the engine reports a change only after the box holds it, the fill is sent only where the
+  next read finds the same text with no event during or between the two reads: the bridge then empties the box
+  (`fill({ text: '' })`) and, only where the box took that, sends the
   sentence with `$.prompt.submit({ text, asUser: true })`, no `consent` (no press of the person's is under way when a
   timer reads the box) and the default `wait`, so a turn under way is never entered: the sentence waits and runs as a
-  turn of its own. Where the send fails it is filled back, but only into a box still empty. At most one bridged send a
-  second; a fill inside that second waits for a later read.
+  turn of its own. Where the send fails it is filled back, but only into a box still empty, and accounted for before
+  that fill. Where the emptying is refused the box is read again, since a fill no app answered (`unanswered`) may have
+  landed and a hook's refusal carries no cause: a box it emptied gets the sentence back, for the person's Enter. At most
+  one bridged send a second; a fill inside that second waits for a later read.
 - **Accounted for, never sent**: whatever the box holds when the bridge is armed; a key the person types or a paste
-  (`prompt.edit`); and every change `prompt.change` reports, which is a recall from history, a clear, an undo, a draft
+  (`prompt.edit`), accounted before the edit settles, as the text the engine splices, and again as the box it settled
+  into; and every change `prompt.change` reports, whatever its kind: a recall from history, a clear, an undo, a draft
   the engine put back (a bridged sentence may come back that way after a Stop), another plugin's fill and the bridge's
-  own. One kind is left out, `app`, a remote surface's composer changed by the app's hand, which no engine raises as
-  shipped and where a page's fill would be reported should it ever be. A text once accounted for needs a fresh fill
-  before it is sent, so nothing is sent twice for one fill, and a read during which any such event came acts on
-  nothing.
+  own, `app` and a kind not known yet. A text once accounted for needs a fresh fill before it is sent, so nothing is
+  sent twice for one fill, and a read during which any such event came acts on nothing.
 - **Left alone**: everything else in the box, a draft with a sentence inside it included; the person presses Enter, as
   before the bridge. A box that refuses to be emptied (a dialog holds the keys, a hook keeps the text out) keeps its
   sentence for the person's Enter.
 - **No timer while disarmed**: the timer starts at the first card's call and is cancelled at the first read past the
-  ten minutes.
+  ten minutes, at a Stop and at the session's end.
 - **A whisper is never sent.** A whisper is the view the Agents card moved to inside its frame on a press (Open on a
   row, All agents on a report), in the words the page also gives `ui/update-model-context`: `The card shows the Agent
   report of the agent <id>.` or `The card shows the list of agents.`, the second kind of `hooks/sentences.ts`. The
   page says it into the box (`ui/message`) only where its one switch, `WHISPER` in `ui/src/cards/agents-move.ts`, is
-  on, the host's handshake named `message` and the tool result's `_meta` reached the page; never on a card's first
-  drawing. The switch is off in this build. While armed, a fresh fill that is exactly one whisper is emptied, never
+  on, the host's handshake named `message`, the tool result's `_meta` reached the page and the page drew that result
+  less than ten minutes ago; never on a card's first drawing. The switch has a second half in the plugin, `WHISPER` in
+  `hooks/bridge-core.ts`, which a test of the UI holds equal to the page's, and the page's ten minutes to the
+  bridge's. The switch is off in this build, and off the bridge does nothing with a whisper: it is no sentence, so it
+  is left in the box like any other text, and no view is kept or told. On, while armed, a fresh fill that is exactly
+  one whisper is emptied, never
   submitted; and since a fill may replace or append to a draft, the bridge keeps the box's last text it read, or that
   an event reported: a box that holds that text with a whisper after it (with or without a separator) is filled back
   with the text alone, and a whisper alone where the last text was a draft is filled back with the draft. Each case
@@ -259,9 +279,9 @@ plugin hears for that fill. The bridge sends it.
   never the bridge's own sends or another plugin's. The view is forgotten when `show_agent` or `show_agents` runs again,
   a fresh card showing its own first view, and when the session ends.
 
-What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go; and
-anything that can put text into the message box can make the plugin send one of Jason's own sentences, though never
-any other text (Limits, below).
+What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
+the Go a Start card drawn last allowed; and anything that can put text into the message box can make the plugin send
+one of Jason's own sentences, one for each card the agent drew, though never any other text (Limits, below).
 
 ## Auto mode
 
@@ -415,11 +435,11 @@ Named here, not mended:
 - A model with a shell can decide by the CLI, as it can without the plugin; what it may run is the host's
   permissions' and the skills' to govern.
 - While the composer bridge is armed, anything that can put text into the message box (another plugin, a page, an app
-  over Remote Control) can make the plugin send one of the cards' closed sentences as the person's message; nothing
-  else is ever sent. The bridge tells the person's own acts by the events the engine raises for them, and a fill no
+  over Remote Control) can make the plugin send one of the cards' closed sentences as the person's message, one for
+  each card's call and a Go only as the last Start card's call allowed; nothing else is ever sent. The bridge tells the person's own acts by the events the engine raises for them, and a fill no
   event reports by the box changing between two reads: a page's fill that leaves the box as it already stood is not
   seen, and waits for the person's Enter. A recall from history is not sent. The bridged sentence passes every
   `prompt.submit` hook, which can rewrite or drop it.
-- Likewise, anything that can put a whisper into the message box while the bridge is armed sets the view the person's
-  next prompt tells the model: closed words and an id of the runtime's shape, never other text, but not necessarily
-  the view on screen.
+- Likewise, with the whisper switched on, anything that can put a whisper into the message box while the bridge is
+  armed sets the view the person's next prompt tells the model: closed words and an id of the runtime's shape, never
+  other text, but not necessarily the view on screen.
