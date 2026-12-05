@@ -1,5 +1,5 @@
 // The plugin's values in $.state. The contract must be one self-contained file, so each strip owns its own region
-// below: each strip edits only its own region.
+// below: the decide strip edits only its region, the connect strip only its own.
 
 // --- Decide strip (hooks/decide.tsx, hooks/decide-core.ts) ---
 /** A JSON value as the CLI prints it. */
@@ -134,21 +134,6 @@ export type JasonConnectCall = {
 export type JasonConnectActs = { readonly began: number; readonly ended: number }
 // --- end of Connect strip ---
 
-// --- Agents strip (hooks/agents.tsx, hooks/agents-core.ts) ---
-/** One call of the strip, fixed when the model made it. */
-export type JasonAgentsCall = {
-  /** What the last press came to, where it sent nothing: the session was busy, or the engine dropped it. */
-  readonly line: string | null
-}
-
-/**
- * The strip's presses, whichever row they came from, in the engine clock's milliseconds, 0 for none: when the one under
- * way began (one at a time), and the strip's moment, the later of the last press and the end of the last one sent (every
- * button waits a second after it).
- */
-export type JasonAgentsPresses = { readonly began: number; readonly last: number }
-// --- end of Agents strip ---
-
 declare module 'claude-code' {
   interface PluginState {
     jason: {
@@ -161,10 +146,6 @@ declare module 'claude-code' {
       connectBusy: Shaped<JasonConnectActs>
       /** The last sentence a press told the model, so a Check again that finds the same says nothing. */
       connectTold: Shaped<string | null>
-      /** One member per call of the agents strip, by the call's tool_use_id. */
-      agentsCalls: StateFamily<Shaped<JasonAgentsCall | null>>
-      /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
-      agentsPresses: Shaped<JasonAgentsPresses>
     }
   }
 }

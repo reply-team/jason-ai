@@ -4,7 +4,6 @@
 // The window and the bridge are handed in, so a Node test drives every press and the port.
 import type { Port } from './bridge';
 import { reviewSentence } from './agent-model';
-import { agentsSentence, isAskable } from './agents-model';
 import { moreSentence, openSentence } from './today-model';
 
 /** A ULID as the runtime writes one: 26 characters of Crockford's base 32, in capitals. */
@@ -33,9 +32,6 @@ const refreshed: Readonly<Record<string, { alone: string | null; agent: ((id: st
     start: { alone: 'Show the Start card again.', agent: (id) => `Show the Start card for the agent ${id} again.` },
 };
 
-/** A filter of the Agents card as the page keys it: `all`, or a status as the runtime writes one. */
-const filterKey = /^[a-z][a-z_]{0,31}$/;
-
 /** The sentence a press of `action` with these arguments puts into the composer; null where there is none to make. */
 export function sentenceOf(action: string, args: readonly unknown[]): string | null {
     const [first, second] = args;
@@ -52,10 +48,6 @@ export function sentenceOf(action: string, args: readonly unknown[]): string | n
         case 'cards.go':
             if (first === 'create' && args.length === 1) return 'Go: create this agent as proposed.';
             return first === 'start' && isId('campaign', second) ? `Go: start the agent ${second}.` : null;
-        // More on the Agents card: the rows of a status beyond those carried. Open on a row and "All agents" move
-        // inside the card's own frame and make no sentence.
-        case 'cards.agents':
-            return args.length === 1 && isAskable(first) ? agentsSentence(first) : null;
         case 'cards.refresh': {
             const card = typeof first === 'string' && Object.hasOwn(refreshed, first) ? refreshed[first]! : null;
             if (card === null) return null;
@@ -81,22 +73,9 @@ export interface Outcomes {
     expanded(mode: string): void;
     /** The host refused the pane: Expand is taken away. */
     expandRefused(): void;
-    /** A filter of the Agents card was chosen: the page draws its rows, and nothing is sent. */
-    filtered(filter: string): void;
-    /** Open on a row of the Agents card: the page shows that agent's report in its own frame, and nothing is sent. */
-    opened(campaignId: string): void;
-    /** "All agents" on a report: the page shows the Agents card in its own frame, and nothing is sent. */
-    listed(): void;
 }
 
-const sentenceActions = [
-    'cards.open',
-    'cards.review',
-    'cards.more',
-    'cards.go',
-    'cards.refresh',
-    'cards.agents',
-] as const;
+const sentenceActions = ['cards.open', 'cards.review', 'cards.more', 'cards.go', 'cards.refresh'] as const;
 
 /** The page's presses by their action's name: a sentence where one can be made, the pane on Expand. */
 export function pressesOf(host: Host, said: Outcomes): Readonly<Record<string, (args: readonly unknown[]) => void>> {
@@ -113,17 +92,6 @@ export function pressesOf(host: Host, said: Outcomes): Readonly<Record<string, (
     };
     return {
         ...Object.fromEntries(sentenceActions.map((action) => [action, send(action)])),
-        'cards.filter': (args) => {
-            const [filter] = args;
-            if (args.length === 1 && typeof filter === 'string' && filterKey.test(filter)) said.filtered(filter);
-        },
-        'cards.report': (args) => {
-            const [campaignId] = args;
-            if (args.length === 1 && isId('campaign', campaignId)) said.opened(campaignId);
-        },
-        'cards.list': (args) => {
-            if (args.length === 0) said.listed();
-        },
         'cards.expand': () => {
             void host.requestDisplayMode('fullscreen').then(
                 (mode) => (mode === 'fullscreen' ? said.expanded(mode) : said.expandRefused()),

@@ -74,8 +74,8 @@ public sealed class StartCardTests
         Assert.Contains("Sends on LinkedIn go through other-tool (whichever of its accounts is current), which", other["summary"]!.GetValue<string>(), StringComparison.Ordinal);
 
         // Each channel names the profile of the route that names its plugin: the default's for email, LinkedIn's own route's
-        // for LinkedIn, and the model is told each by its plain name. Breaks if every channel takes the default's binding, if
-        // the card reads no binding at all, or if the summary goes back to saying only that the card names the account.
+        // for LinkedIn, and the model is told neither name. Breaks if every channel takes the default's binding, or if the
+        // card reads no binding at all.
         var named = JsonNode.Parse(CopyPromptTests.Fixture("route.list", "card-plan-global-channels"))!;
         named["global"]!["default"]!["binding"] = new JsonObject { ["profile"] = "work" };
         named["global"]!["default"]!["binding_identity"] = "sha256:recorded-work";
@@ -86,9 +86,10 @@ public sealed class StartCardTests
         var accounts = (await runtime.CallAsync("{}"))["structuredContent"]!;
         Assert.Equal(["work", "li"], accounts["sending"]!.AsArray().Select(each => each!["account"]?["profile"]?.GetValue<string>()));
         var told = accounts["summary"]!.GetValue<string>();
-        Assert.Contains("Sends on email go through reply (account \"work\"), which can send now.", told, StringComparison.Ordinal);
-        Assert.Contains("Sends on LinkedIn go through other-tool (account \"li\"), which can send now.", told, StringComparison.Ordinal);
-        Assert.DoesNotContain("the card names", told, StringComparison.Ordinal);
+        Assert.Contains("Sends on email go through reply (the account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.Contains("Sends on LinkedIn go through other-tool (the account the card names), which can send now.", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("work", told, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\bli\b", told);
     }
 
     /// <summary>
