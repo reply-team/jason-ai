@@ -68,60 +68,65 @@ export function windowFit(window: FrameWindow, cardHeight: () => number, limit: 
 /**
  * The page's one bring-into-view: the first result it draws, and only where that result's facts were read less than
  * thirty seconds ago (`sinceResultMs`, from `sinceRead`), so a result handed again later moves nothing. The move is made
- * once the frame holds the card, or at the bound; `resultDrawn` says whether one is due. Never twice in the page's life,
- * and never for a later result. Anything that throws is let go: the card stays where the host drew it.
+ * once the frame holds the card, or at the bound; `resultDrawn` says whether one is due. A move inside the card while
+ * it waits (`cancel`) drops the wait, and no move is made. Never twice in the page's life, and never for a later result.
+ * Anything that throws is let go: the card stays where the host drew it, and a bound that cannot be set moves at once.
  */
 export function freshView(
     on: boolean,
     move: () => void,
     fit: Fit,
-): { resultDrawn: (sinceResultMs: number) => boolean } {
+): { resultDrawn: (sinceResultMs: number) => boolean; cancel: () => void } {
     let drawn = false;
+    /** The wait is over: the move was made, or a move inside the card dropped it. */
+    let settled = false;
+    const stops: (() => void)[] = [];
+    const stop = (each: () => void) => {
+        try {
+            each();
+        } catch {
+            // A listener or timer that cannot be stopped finds the wait already over.
+        }
+    };
+    const settle = () => {
+        settled = true;
+        stops.splice(0).forEach(stop);
+    };
+    const bring = () => {
+        if (settled) return;
+        settle();
+        try {
+            move();
+        } catch {
+            // The host would not move: the card stays where it was drawn.
+        }
+    };
+    const holds = () => {
+        try {
+            return fit.fits();
+        } catch {
+            return false;
+        }
+    };
+    const wait = (start: () => () => void): boolean => {
+        try {
+            const each = start();
+            if (settled) stop(each);
+            else stops.push(each);
+            return true;
+        } catch {
+            return false;
+        }
+    };
     return {
         resultDrawn(sinceResultMs) {
             if (drawn) return false;
             drawn = true;
             if (!on || !(sinceResultMs >= 0 && sinceResultMs < freshWindowMs)) return false;
-            let moved = false;
-            const stops: (() => void)[] = [];
-            const stop = (each: () => void) => {
-                try {
-                    each();
-                } catch {
-                    // A listener or timer that cannot be stopped finds the move already made.
-                }
-            };
-            const bring = () => {
-                if (moved) return;
-                moved = true;
-                stops.splice(0).forEach(stop);
-                try {
-                    move();
-                } catch {
-                    // The host would not move: the card stays where it was drawn.
-                }
-            };
-            const holds = () => {
-                try {
-                    return fit.fits();
-                } catch {
-                    return false;
-                }
-            };
             if (holds()) {
                 bring();
                 return true;
             }
-            const wait = (start: () => () => void): boolean => {
-                try {
-                    const each = start();
-                    if (moved) stop(each);
-                    else stops.push(each);
-                    return true;
-                } catch {
-                    return false;
-                }
-            };
             wait(() =>
                 fit.resized(() => {
                     if (holds()) bring();
@@ -130,6 +135,10 @@ export function freshView(
             // With no bound to end the wait, the move is made now, as a page with no wait would.
             if (!wait(() => fit.after(fitBoundMs, bring))) bring();
             return true;
+        },
+        cancel() {
+            // Before the first result there is no wait to drop, and that result's own wait is still to come.
+            if (drawn) settle();
         },
     };
 }

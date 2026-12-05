@@ -129,6 +129,29 @@ describe('a card drawn for a fresh result', () => {
         expect(late.moved()).toBe(0);
     });
 
+    it('never after a move inside the card while it waits: the wait is dropped, and nothing is left waiting', () => {
+        const { view, frame, moved } = counted();
+        expect(view.resultDrawn(0)).toBe(true);
+        view.cancel();
+        expect(frame.waiting()).toBe(0);
+        frame.resize(true);
+        frame.bound();
+        expect(moved()).toBe(0);
+        expect(view.resultDrawn(0)).toBe(false);
+        expect(moved()).toBe(0);
+    });
+
+    it('a move inside the card before the first result, or after the card was brought into view, changes nothing', () => {
+        const { view, frame, moved } = counted();
+        view.cancel();
+        expect(view.resultDrawn(0)).toBe(true);
+        frame.resize(true);
+        expect(moved()).toBe(1);
+        view.cancel();
+        expect(moved()).toBe(1);
+        expect(frame.waiting()).toBe(0);
+    });
+
     it('never with the switch off', () => {
         const { view, frame, moved } = counted(false, true);
         expect(view.resultDrawn(0)).toBe(false);
@@ -259,5 +282,18 @@ describe('where the page brings a card into view', () => {
         expect(rest).not.toContain('resultDrawn(');
         const show = main.slice(main.indexOf('function show('));
         expect(show).not.toContain('resultDrawn(');
+    });
+
+    it('drops a wait still pending on every move inside the card: each press, a cancelled call, a later result, a view shown', () => {
+        expect(main).toContain(
+            'define(name, (args) => {\n        fresh.cancel();\n        return press(args);\n    });',
+        );
+        const cancelled = main.slice(main.indexOf('toolCancelled:'), main.indexOf('context:'));
+        expect(cancelled).toContain('fresh.cancel();');
+        const handler = main.slice(main.indexOf('toolResult:'), main.indexOf('toolCancelled:'));
+        expect(handler.indexOf('fresh.cancel();')).toBeGreaterThan(-1);
+        expect(handler.indexOf('fresh.cancel();')).toBeLessThan(handler.indexOf('fresh.resultDrawn('));
+        const show = main.slice(main.indexOf('function show('), main.indexOf('for (const [name, press]'));
+        expect(show).toContain('fresh.cancel();');
     });
 });

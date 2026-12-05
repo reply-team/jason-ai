@@ -69,7 +69,8 @@ const port = portOf(window, (message) => window.parent.postMessage(message, '*')
 
 /**
  * The first result drawn brings the card into view where it is fresh, once the host has fitted the frame to the card
- * (the window as tall as the card's box, or as the height the host names), or at the bound; nothing else ever does.
+ * (the window as tall as the card's box, or as the height the host names), or at the bound; nothing else ever does, and a
+ * move inside the card while it waits drops the wait.
  */
 const fresh = freshView(
     REVEAL_FRESH,
@@ -83,6 +84,7 @@ const fresh = freshView(
 
 const bridge = new Bridge(port, {
     toolResult: (result) => {
+        fresh.cancel();
         moves.next();
         answer = readAnswer(result.structuredContent);
         failure = answer === null ? { code: null, message: textOf(result) || 'The tool answered with no card.' } : null;
@@ -96,6 +98,7 @@ const bridge = new Bridge(port, {
         fresh.resultDrawn(sinceRead(resultRead, Date.now()));
     },
     toolCancelled: (reason) => {
+        fresh.cancel();
         moves.next();
         failure = { code: null, message: reason ?? 'The call was cancelled.' };
         draw();
@@ -190,6 +193,7 @@ function whisper(): boolean {
 
 /** A move inside the frame: what it shows, or nothing changed where there was nothing to show. */
 function show(screen: Screen | null): void {
+    fresh.cancel();
     if (screen === null) return;
     answer = screen.answer;
     asOfList = screen.asOfList;
@@ -198,7 +202,12 @@ function show(screen: Screen | null): void {
     refused = false;
     draw();
 }
-for (const [name, press] of Object.entries(presses)) define(name, (args) => press(args));
+// A press is a move inside the card: a card still waiting for its frame is not brought into view after it.
+for (const [name, press] of Object.entries(presses))
+    define(name, (args) => {
+        fresh.cancel();
+        return press(args);
+    });
 
 startLocale();
 theme({});
