@@ -36,6 +36,16 @@ type Setting = {
   unanswered?: 'landed' | 'not landed'
   /** What the cards' tools answer: an error, or a hook's refusal; answered by default. */
   cardAnswer?: 'error' | 'deny'
+  /** The session's state as the engine reports it; none said by default, which counts as idle. */
+  status?: 'busy' | 'waiting' | 'idle'
+  /** The session's state cannot be read. */
+  infoFails?: true
+  /** Runs inside a card's tool, before it answers. */
+  duringCard?: () => Promise<void>
+  /** Runs inside the engine's answer of the session's surfaces. */
+  duringSurfaces?: () => Promise<void>
+  /** Runs inside a read of the box, before it answers. */
+  duringRead?: () => Promise<void>
 }
 
 // The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
@@ -46,13 +56,22 @@ function setUp(on: On, setting: Setting = {}) {
   const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
   on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
   const clock = mock.clock(on, { now: 1_000_000 })
-  on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
-  on('session.info', () => ({ value: { platform: 'linux' } as never }))
+  on('session.surfaces', async () => {
+    if (setting.duringSurfaces !== undefined) await setting.duringSurfaces()
+    return { value: setting.surfaces ?? ['desktop'] }
+  })
+  const session: { status: Setting['status'] } = { status: setting.status }
+  on('session.info', () => {
+    if (setting.infoFails === true) throw new Error('no state')
+    return { value: { platform: 'linux', ...(session.status === undefined ? {} : { state: { status: session.status } }) } as never }
+  })
   const box = { text: '' }
   let reads = 0
-  on('prompt.read', () => {
+  on('prompt.read', async () => {
     reads++
-    return { value: { text: box.text, cursor: box.text.length } } as never
+    const text = box.text
+    if (setting.duringRead !== undefined) await setting.duringRead()
+    return { value: { text, cursor: text.length } } as never
   })
   const fills: string[] = []
   on('prompt.fill', async (_, e) => {
@@ -81,7 +100,10 @@ function setUp(on: On, setting: Setting = {}) {
     ? { isError: true, result: 'Jason\'s runtime is not running.', text: 'Jason\'s runtime is not running.' }
     : setting.cardAnswer === 'deny' ? { deny: 'a hook refused the card' } : { result: 'the card' }
   for (const tool of [...CARD_TOOLS, 'mcp__jason__show_today', 'mcp__other__show_today', 'mcp__plugin_jason_jason__show_todays'])
-    on('tool.call', { tool } as never, () => answer as never)
+    on('tool.call', { tool } as never, async () => {
+      if (setting.duringCard !== undefined) await setting.duringCard()
+      return answer as never
+    })
   on('prompt.change', (_, e) => ({ text: e.text }))
   on('prompt.edit', async (_, e) => {
     const text = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end)
@@ -94,7 +116,7 @@ function setUp(on: On, setting: Setting = {}) {
   on('ui.log', (_, e) => { logged.push({ text: e.text, to: e.to }); return { value: undefined } as never })
   on('session.end', () => ({ sessionId: 'the session' }) as never)
   on('session.stop', (_, e) => ({ isTurnRunning: e.isTurnRunning }))
-  return { clock, box, fills, submitted, ran, logged, reads: () => reads }
+  return { clock, box, fills, submitted, ran, logged, session, reads: () => reads }
 }
 
 const card = (
@@ -455,16 +477,16 @@ test('one sentence for each card\'s call: the same sentence filled again is left
   expect(submitted.map(each => each.text)).toEqual([TODAY, NEW])
 })
 
-test('a Stop disarms at once: the timer is cancelled, a fill after it is left in the box, and a card\'s call arms it anew', async ($, on) => {
-  const { clock, box, submitted, reads } = setUp(on)
+test('a Stop ends sends at once: a fill after it is left in the box, and a card\'s call arms them anew', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on)
   await card($)
   await clock.advance(pollMs)
   await stopPressed($)
-  const after = reads()
   box.text = TODAY
   await clock.advance(20 * pollMs)
-  expect(reads()).toBe(after)
   expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(TODAY)
   await card($, TODAY_TOOL, 'toolu_2')
   await clock.advance(10 * pollMs)
   expect(submitted).toEqual([])
@@ -626,12 +648,14 @@ test('while disarmed an event logs nothing', async ($, on) => {
   expect(logged).toEqual([])
 })
 
-test('disarming is logged with why: ten minutes, a Stop, the session\'s end; a Stop while disarmed logs nothing', async ($, on) => {
+test('disarming is logged with why, ten minutes or the session\'s end, and a Stop ending sends once; a Stop after it logs nothing', async ($, on) => {
   const { clock, logged } = setUp(on)
   await card($)
   await clock.advance(armedForMs + pollMs)
   await card($, TODAY_TOOL, 'toolu_2')
   await stopPressed($)
+  await stopPressed($)
+  await clock.advance(armedForMs + pollMs)
   await stopPressed($)
   await card($, TODAY_TOOL, 'toolu_3')
   await $.session.end({ reason: 'clear' } as never)
@@ -639,10 +663,88 @@ test('disarming is logged with why: ten minutes, a Stop, the session\'s end; a S
     'jason bridge: armed by show_today.',
     'jason bridge: disarmed (ten minutes).',
     'jason bridge: armed by show_today.',
-    'jason bridge: disarmed (stop).',
+    'jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.',
+    'jason bridge: disarmed (ten minutes).',
     'jason bridge: armed by show_today.',
     'jason bridge: disarmed (end).',
   ])
+})
+
+test('a read under way when the session ends logs the end alone, not ten minutes', async ($, on) => {
+  let ending = false
+  const { clock, logged } = setUp(on, {
+    duringRead: async () => {
+      if (!ending) return
+      ending = false
+      await $.session.end({ reason: 'clear' } as never)
+    },
+  })
+  await card($)
+  ending = true
+  await clock.advance(pollMs)
+  await clock.advance(10 * pollMs)
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_today.', 'jason bridge: disarmed (end).'])
+})
+
+for (const during of ['duringCard', 'duringSurfaces'] as const) {
+  test(`a Stop that comes while a card's call is being armed (${during}) arms nothing`, async ($, on) => {
+    const { clock, box, submitted, logged, reads } = setUp(on, { [during]: async () => void (await stopPressed($)) })
+    await card($)
+    // No timer runs: the box is read no more after the call.
+    const after = reads()
+    box.text = TODAY
+    await clock.advance(10 * pollMs)
+    expect(reads()).toBe(after)
+    expect(submitted).toEqual([])
+    expect(logged).toEqual([])
+  })
+}
+
+// A sentence the bridge would send waits in the box while the agent is working, and is sent when the session is idle;
+// a Stop meanwhile leaves it there, never sent, so the engine holds nothing of the bridge's.
+
+test('while the agent is working a sentence waits in the box, unsent, and the first idle read sends it', async ($, on) => {
+  const { clock, box, fills, submitted, session, logged } = setUp(on, { status: 'busy' })
+  await card($)
+  box.text = TODAY
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(TODAY)
+  session.status = 'waiting'
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  session.status = 'idle'
+  await clock.advance(pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  expect(fills).toEqual([''])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: left refresh-today in the box until the session is idle.',
+    'jason bridge: sent refresh-today.',
+  ])
+})
+
+test('a Stop while a sentence waits for idle leaves it in the box, never sent', async ($, on) => {
+  const { clock, box, fills, submitted, session } = setUp(on, { status: 'busy' })
+  await card($)
+  box.text = TODAY
+  await clock.advance(10 * pollMs)
+  await stopPressed($)
+  session.status = 'idle'
+  await clock.advance(20 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(TODAY)
+})
+
+test('a session whose state cannot be read sends nothing: the sentence stays for the person\'s Enter', async ($, on) => {
+  const { clock, box, submitted } = setUp(on, { infoFails: true })
+  await card($)
+  box.text = TODAY
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(TODAY)
 })
 
 test('a refused emptying, a send that did not enter and what was put back are logged', async ($, on) => {
@@ -828,6 +930,41 @@ whispering('another card\'s tool keeps the view; the session\'s end forgets it',
   await $.session.end({ reason: 'clear' } as never)
   await sent($, 'hello')
   expect(submitted).toEqual([{ text: 'hello', asUser: false }])
+})
+
+whispering('after a Stop a whisper is still taken out of the box, and a draft put back, until ten minutes after the last card\'s call', async ($, on) => {
+  const { clock, box, fills, submitted, reads } = setUp(on)
+  await card($, AGENTS_TOOL)
+  await stopPressed($)
+  box.text = LIST
+  await clock.advance(pollMs)
+  expect(box.text).toBe('')
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = REPORT
+  await clock.advance(pollMs)
+  expect(box.text).toBe('half a thought')
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(submitted).toEqual([])
+  // Ten minutes after the card's call the bridge disarms: its timer is cancelled, and a whisper stays where it is.
+  await clock.advance(armedForMs)
+  const after = reads()
+  box.text = LIST
+  await clock.advance(10 * pollMs)
+  expect(reads()).toBe(after)
+  expect(box.text).toBe(LIST)
+})
+
+whispering('the view is told only within ten minutes of the last Agents card\'s call, another card\'s call keeping the bridge armed', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = REPORT
+  await clock.advance(pollMs)
+  await clock.advance(armedForMs / 2)
+  await card($, TODAY_TOOL, 'toolu_2')
+  await clock.advance(armedForMs / 2)
+  await sent($, 'what now?')
+  expect(submitted).toEqual([{ text: 'what now?', asUser: false }])
 })
 
 whispering('another card\'s tool keeps the view for the next prompt', async ($, on) => {

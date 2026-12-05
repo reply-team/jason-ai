@@ -1,9 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  answered, armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, eventKind, FRESH_CARD_TOOLS, forgotten,
-  goOf, LOG_PREFIX, logLine, isArmedAt, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, stopped, tickAt, tickLimitMs, told,
-  viewed, wasSent, WHISPER_LINES,
+  answered, armed, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
+  forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox,
+  sendGapMs, sends, spliced, stopped, tickAt, tickLimitMs, told, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
 import { NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
@@ -240,15 +240,76 @@ test('a Go is sent only after a Start card\'s call, and only the one that call a
   expect(twice(armed(stopped(named), T0 + 100, '', 'toolu_2'), T0 + 300, GO).act).toBe('none')
 })
 
-test('a Stop or the session\'s end disarms at once: nothing is sent, and a card\'s call arms it anew from the box as it stands', () => {
+test('a Stop ends sends at once, with nothing found kept; a card\'s call arms them anew from the box as it stands', () => {
   const found = read(fresh(), T0 + 300, TODAY).bridge
   const stop = stopped(found)
-  expect(stop).toEqual({ ...found, armedAt: null, call: null, spent: null, go: null, pending: null })
-  expect(isArmedAt(stop, T0 + 600)).toBe(false)
-  expect(read(stop, T0 + 600, TODAY).act).toBe('disarm')
+  expect(stop).toEqual({ ...found, call: null, spent: null, go: null, pending: null })
+  expect(sends(found)).toBe(true)
+  expect(sends(stop)).toBe(false)
+  // Still armed for its ten minutes, but a sentence the reads find is accounted for, noted, and never sent.
+  expect(isArmedAt(stop, T0 + 600)).toBe(true)
+  expect(twice(stop, T0 + 600, TODAY).act).toBe('none')
+  expect(read(stop, T0 + 600, MORE)).toEqual({ act: 'none', bridge: { ...stop, seen: MORE }, note: { kind: 'stopped', sentence: MORE } })
+  expect('note' in read(stop, T0 + 600, 'hello')).toBe(false)
+  // A Go a Start card allowed before the Stop is allowed no more.
+  const named = armed(disarmed, T0, '', 'toolu_1', GO)
+  expect(twice(stopped(named), T0 + 300, GO).act).toBe('none')
+  // Its ten minutes over, a read disarms.
+  expect(read(stop, T0 + armedForMs, TODAY).act).toBe('disarm')
+  // A card's call arms anew, from the box as it stands: what stood there is the person's.
   const again = armed(stop, T0 + 900, TODAY, 'toolu_2')
+  expect(again.armedAt).toBe(T0 + 900)
   expect(twice(again, T0 + 1_200, TODAY).act).toBe('none')
   expect(twice(again, T0 + 1_200, MORE).act).toBe('send')
+})
+
+test('after a Stop a whisper is still taken out of the box, and a draft put back, until the ten minutes are over', () => {
+  const stop = stopped(fresh())
+  expect(tickAt(stop, T0 + 300, LIST, 0, '', true)).toMatchObject({ act: 'whisper', restore: '', how: 'alone' })
+  expect(tickAt(stop, T0 + 300, LIST, 0, 'half a thought', true)).toMatchObject({ act: 'whisper', restore: 'half a thought', how: 'replaced' })
+  expect(tickAt(stop, T0 + armedForMs, LIST, 0, '', true).act).toBe('disarm')
+})
+
+test('the session\'s end disarms at once: nothing is sent, and a card\'s call arms it anew from the box as it stands', () => {
+  const found = read(fresh(), T0 + 300, TODAY).bridge
+  const end = ended(found)
+  expect(end).toEqual({ ...found, armedAt: null, call: null, spent: null, go: null, pending: null })
+  expect(isArmedAt(end, T0 + 600)).toBe(false)
+  expect(sends(end)).toBe(false)
+  expect(read(end, T0 + 600, TODAY).act).toBe('disarm')
+  expect(tickAt(end, T0 + 600, LIST, 0, '', true).act).toBe('disarm')
+  const again = armed(end, T0 + 900, TODAY, 'toolu_2')
+  expect(twice(again, T0 + 1_200, TODAY).act).toBe('none')
+  expect(twice(again, T0 + 1_200, MORE).act).toBe('send')
+})
+
+test('while the session is not idle a sentence two reads found stays in the box, unspent, and the first idle read sends it', () => {
+  const busy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
+  const first = busy(fresh(), T0 + 300, TODAY)
+  expect(first.act).toBe('none')
+  const second = busy(first.bridge, T0 + 600, TODAY)
+  expect(second).toMatchObject({ act: 'none', note: { kind: 'waiting', sentence: TODAY } })
+  expect(second.bridge.spent).toBeNull()
+  expect(second.bridge.seen).toBe('')
+  // Noted once: the reads that find it still waiting say nothing more.
+  const third = busy(second.bridge, T0 + 900, TODAY)
+  expect(third.act).toBe('none')
+  expect('note' in third).toBe(false)
+  const later = busy(third.bridge, T0 + 60_000, TODAY)
+  expect(later.act).toBe('none')
+  // The first read that finds the session idle sends it, once for the card's call.
+  const idle = read(later.bridge, T0 + 60_300, TODAY)
+  expect(idle).toMatchObject({ act: 'send', sentence: TODAY })
+  expect(idle.bridge.spent).toBe('toolu_1')
+  // An event while it waits starts over: two reads with no event between are needed again.
+  const typed = changedBy(third.bridge, 'edit', TODAY)
+  expect(read(typed, T0 + 1_200, TODAY).act).toBe('none')
+  // A Stop while it waits keeps nothing: the sentence stays in the box for the person, never sent.
+  expect(twice(stopped(third.bridge), T0 + 1_200, TODAY).act).toBe('none')
+  // Ten minutes after the card's call a read disarms, the sentence still in the box.
+  expect(busy(third.bridge, T0 + armedForMs, TODAY).act).toBe('disarm')
+  // A whisper is taken out whether the session is idle or not.
+  expect(tickAt(fresh(), T0 + 300, LIST, 0, '', true, false).act).toBe('whisper')
 })
 
 test('a card\'s call arms only where the tool answered: an error or a refusal arms nothing', () => {
@@ -334,26 +395,41 @@ test('while disarmed a whisper is nothing: the read disarms; one already account
 
 test('the view is kept until it changes: a new view is untold, the same one keeps whether it was told', () => {
   const report = viewed(blank, { kind: 'agent', id: CMP })
-  expect(report).toEqual({ read: null, view: { kind: 'agent', id: CMP }, told: false })
+  expect(report).toEqual({ read: null, view: { kind: 'agent', id: CMP }, told: false, cardAt: null })
   const said = told(report)
   expect(viewed(said, { kind: 'agent', id: CMP })).toBe(said)
-  expect(viewed(said, { kind: 'agent', id: OTHER })).toEqual({ read: null, view: { kind: 'agent', id: OTHER }, told: false })
+  expect(viewed(said, { kind: 'agent', id: OTHER })).toEqual({ read: null, view: { kind: 'agent', id: OTHER }, told: false, cardAt: null })
   expect(viewed(said, { kind: 'list' }).told).toBe(false)
-  expect(forgotten(said)).toEqual({ read: null, view: null, told: false })
+  expect(forgotten(carded(said, T0))).toEqual({ read: null, view: null, told: false, cardAt: null })
   expect(readBox(said, 'draft')).toEqual({ ...said, read: 'draft' })
+  expect(carded(said, T0)).toEqual({ ...said, cardAt: T0 })
 })
 
 test('the next prompt the person sends is told the view once, in closed words with the id alone', () => {
   expect(PERSON_ORIGINS).toEqual(['composer', 'bridge', 'sdk'])
-  const report = viewed(blank, { kind: 'agent', id: CMP })
-  expect(contextFor(report, 'composer', false)).toBe(`The Agents card in this conversation shows the Agent report of the agent ${CMP}.`)
-  expect(contextFor(viewed(blank, { kind: 'list' }), 'sdk', false)).toBe('The Agents card in this conversation shows the list of agents.')
-  expect(contextFor(told(report), 'composer', false)).toBeNull()
-  expect(contextFor(blank, 'composer', false)).toBeNull()
+  const shown = carded(blank, T0)
+  const report = viewed(shown, { kind: 'agent', id: CMP })
+  const at = T0 + 60_000
+  expect(contextFor(report, 'composer', false, at)).toBe(`The Agents card in this conversation shows the Agent report of the agent ${CMP}.`)
+  expect(contextFor(viewed(shown, { kind: 'list' }), 'sdk', false, at)).toBe('The Agents card in this conversation shows the list of agents.')
+  expect(contextFor(told(report), 'composer', false, at)).toBeNull()
+  expect(contextFor(shown, 'composer', false, at)).toBeNull()
   // Not the bridge's own sends, nor a prompt the person does not see, nor anything else that starts a turn.
   for (const origin of ['plugin', 'task-notification', 'scheduled-trigger', 'peer', 'channel', 'auto-continuation', 'unclassified'])
-    expect(contextFor(report, origin, false), origin).toBeNull()
-  expect(contextFor(report, 'composer', true)).toBeNull()
+    expect(contextFor(report, origin, false, at), origin).toBeNull()
+  expect(contextFor(report, 'composer', true, at)).toBeNull()
+})
+
+test('the view is told only within ten minutes of the last Agents card or Agent report call, by the engine\'s clock', () => {
+  const report = viewed(carded(blank, T0), { kind: 'agent', id: CMP })
+  expect(contextFor(report, 'composer', false, T0)).not.toBeNull()
+  expect(contextFor(report, 'composer', false, T0 + armedForMs - 1)).not.toBeNull()
+  for (const at of [T0 + armedForMs, T0 + armedForMs + 1, T0 + 3_600_000, T0 - 1, null])
+    expect(contextFor(report, 'composer', false, at), String(at)).toBeNull()
+  // A view no such call was made for is never told: another card's call does not count.
+  expect(contextFor(viewed(blank, { kind: 'list' }), 'composer', false, T0)).toBeNull()
+  // A later call of one counts from itself.
+  expect(contextFor(carded(report, T0 + 3_600_000), 'composer', false, T0 + 3_600_000 + 1)).not.toBeNull()
 })
 
 test('a fresh Agents card or Agent report forgets the view: show_agent and show_agents, by their full names', () => {
@@ -438,7 +514,12 @@ test('every line the bridge logs has one prefix and fixed words: a sentence by i
   expect(logLine.event('history', TODAY)).toBe('jason bridge: did not send refresh-today: an event changed the box (history).')
   expect(logLine.told({ kind: 'agent', id: CMP })).toBe(`jason bridge: added the card's view to the prompt's context: agent ${CMP}.`)
   expect(logLine.told({ kind: 'list' })).toBe('jason bridge: added the card\'s view to the prompt\'s context: list.')
-  for (const why of ['ten minutes', 'stop', 'end'] as const) expect(logLine.disarmed(why)).toBe(`jason bridge: disarmed (${why}).`)
+  for (const why of ['ten minutes', 'end'] as const) expect(logLine.disarmed(why)).toBe(`jason bridge: disarmed (${why}).`)
+  expect(logLine.stopped).toBe('jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.')
+  expect(logLine.afterStop(TODAY)).toBe('jason bridge: did not send refresh-today: a Stop came after its card\'s call.')
+  expect(logLine.waiting(GO)).toBe(`jason bridge: left go-start ${CMP} in the box until the session is idle.`)
+  expect(noteLine({ kind: 'stopped', sentence: TODAY })).toBe(logLine.afterStop(TODAY))
+  expect(noteLine({ kind: 'waiting', sentence: TODAY })).toBe(logLine.waiting(TODAY))
   for (const line of Object.values(WHISPER_LINES)) expect(line).toMatch(/^jason bridge: [a-z ,:()]+\.$/)
 })
 
