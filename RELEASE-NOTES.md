@@ -107,7 +107,6 @@ Known issues). This is the first candidate, 0.53.0-rc.1: it is published as a pr
   its people, the people waiting on you, and how many were contacted and replied over the last 30 days. A filter
   switches inside the card and asks for nothing; where a status has more agents than the rows, the card says "50 of 120"
   and More asks for that status.
-  [The cards page](https://github.com/reply-team/jason-ai/blob/v0.53.0-rc.1/docs/cards.md).
 - **Open an agent, and come back, without leaving the card.** Open on a row shows that agent's report in the same card,
   and All agents above the report shows the list again. Neither puts a sentence in your message box, and neither does
   anything in Jason. The card carries the reports of the agents it lists, so that your agent's context stays small; a
