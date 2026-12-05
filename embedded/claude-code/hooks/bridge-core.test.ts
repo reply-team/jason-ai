@@ -1,13 +1,13 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  answered, armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
-  goOf, isArmedAt, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, stopped, tickAt, tickLimitMs, told,
+  answered, armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, eventKind, FRESH_CARD_TOOLS, forgotten,
+  goOf, LOG_PREFIX, logLine, isArmedAt, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, stopped, tickAt, tickLimitMs, told,
   viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
 import { NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
-import { cardSentences, isCardSentence } from './sentences'
+import { cardSentences, formOf, isCardSentence, sentenceTable } from './sentences'
 
 // The composer bridge's rules, with no engine: when a read of the box sends, and what it leaves accounted for.
 
@@ -361,7 +361,99 @@ test('a fresh Agents card or Agent report forgets the view: show_agent and show_
 
 test('what the bridge logs of a whisper is a fixed line per case, no text of the box in it', () => {
   expect(Object.keys(WHISPER_LINES).sort()).toEqual(['alone', 'appended', 'refused', 'replaced'])
-  for (const line of Object.values(WHISPER_LINES)) {
-    expect(line).toMatch(/^Jason's composer bridge: [a-z ,:]+\.$/)
+  expect(WHISPER_LINES).toEqual({
+    alone: 'jason bridge: took a whisper out of the box (alone).',
+    appended: 'jason bridge: took a whisper off the end of a draft and put the draft back (appended).',
+    replaced: 'jason bridge: took out a whisper that replaced a draft and put the draft back (replaced).',
+    refused: 'jason bridge: the box kept a whisper it was asked to give up (refused).',
+  })
+})
+
+// The person's draft on a sent press, and the log of every check.
+
+test('a fill that replaced a draft is sent, and names the draft to put back after the send', () => {
+  // The draft stood in the box when the card was called, or a read found it after.
+  for (const bridge of [armed(disarmed, T0, 'half a thought', 'toolu_1'), read(fresh(), T0 + 100, 'half a thought').bridge]) {
+    const tick = twice(bridge, T0 + 300, TODAY)
+    expect(tick).toMatchObject({ act: 'send', sentence: TODAY, restore: 'half a thought' })
   }
+  // A draft the person typed, reported by the engine, is put back too: no event came between it and the fill.
+  expect(twice(changedBy(fresh(), 'edit', 'half'), T0 + 300, TODAY)).toMatchObject({ act: 'send', restore: 'half' })
+  // An empty box, a sentence or a whisper standing before the fill is no draft: nothing is put back.
+  for (const before of ['', MORE, LIST]) {
+    const tick = twice(read(fresh(), T0 + 100, before).bridge, T0 + 300, TODAY)
+    expect(tick.act).toBe('send')
+    expect('restore' in tick, JSON.stringify(before)).toBe(false)
+  }
+})
+
+test('a sentence appended to a draft is not sent: the box is left alone, and the separator is noted once', () => {
+  for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
+    const drafted = read(fresh(), T0 + 100, 'Dear team')
+    const tick = read(drafted.bridge, T0 + 300, `Dear team${separator}${TODAY}`)
+    expect(tick, JSON.stringify(separator)).toMatchObject({ act: 'none', note: { kind: 'appended', separator } })
+    expect(tick.bridge.seen).toBe(`Dear team${separator}${TODAY}`)
+    const again = read(tick.bridge, T0 + 600, `Dear team${separator}${TODAY}`)
+    expect(again.act).toBe('none')
+    expect('note' in again).toBe(false)
+  }
+  // A separator with a letter or a digit in it, or one longer than four characters, is no separator; nor is a text that
+  // does not begin with the draft, nor a change an event came during.
+  const drafted = read(fresh(), T0 + 100, 'Dear team').bridge
+  for (const box of [`Dear team ok ${TODAY}`, `Dear team 1 ${TODAY}`, `Dear team      ${TODAY}`, `Dear all ${TODAY}`]) {
+    const tick = read(drafted, T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect('note' in tick, box).toBe(false)
+  }
+  expect('note' in tickAt(changedBy(drafted, 'edit', 'x'), T0 + 300, `Dear team ${TODAY}`, drafted.changes)).toBe(false)
+})
+
+test('a Go no Start card allowed, and a sentence of a card\'s call already spent, are noted once and not sent', () => {
+  const go = read(fresh(), T0 + 300, GO)
+  expect(go).toMatchObject({ act: 'none', note: { kind: 'go', sentence: GO } })
+  expect('note' in read(go.bridge, T0 + 600, GO)).toBe(false)
+  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  expect(read(sent, T0 + 5_000, MORE)).toMatchObject({ act: 'none', note: { kind: 'spent', sentence: MORE } })
+  // Text that is no sentence is noted nothing.
+  expect('note' in read(fresh(), T0 + 300, 'hello')).toBe(false)
+})
+
+test('every line the bridge logs has one prefix and fixed words: a sentence by its form\'s name and its id, never the box', () => {
+  expect(LOG_PREFIX).toBe('jason bridge:')
+  expect(logLine.armed('mcp__plugin_jason_jason__show_start')).toBe('jason bridge: armed by show_start.')
+  expect(logLine.sent(TODAY)).toBe('jason bridge: sent refresh-today.')
+  expect(logLine.sent(GO)).toBe(`jason bridge: sent go-start ${CMP}.`)
+  expect(logLine.notEntered(MORE)).toBe('jason bridge: the send of more did not enter.')
+  expect(logLine.fillRefused(TODAY)).toBe('jason bridge: the box refused to be emptied for refresh-today.')
+  expect(logLine.givenBack(TODAY)).toBe('jason bridge: put refresh-today back into the empty box.')
+  expect(logLine.notGivenBack(TODAY)).toBe('jason bridge: did not put refresh-today back: the box was not empty.')
+  expect(logLine.draft('back')).toBe('jason bridge: put back the draft a card sentence replaced.')
+  expect(logLine.draft('not empty')).toBe('jason bridge: did not put back the draft a card sentence replaced: the box was not empty.')
+  expect(logLine.draft('refused')).toBe('jason bridge: did not put back the draft a card sentence replaced: the box refused it.')
+  expect(logLine.appended('\r\n')).toBe('jason bridge: saw a card sentence appended to a draft and did not send it; separator codes: 13 10.')
+  expect(logLine.appended('')).toBe('jason bridge: saw a card sentence appended to a draft and did not send it; separator codes: none.')
+  expect(logLine.goRefused(GO)).toBe(`jason bridge: did not send go-start ${CMP}: no Start card's call allowed it.`)
+  expect(logLine.spent(MORE)).toBe('jason bridge: did not send more: its card\'s call already had its sentence.')
+  expect(logLine.event('history', TODAY)).toBe('jason bridge: did not send refresh-today: an event changed the box (history).')
+  expect(logLine.told({ kind: 'agent', id: CMP })).toBe(`jason bridge: added the card's view to the prompt's context: agent ${CMP}.`)
+  expect(logLine.told({ kind: 'list' })).toBe('jason bridge: added the card\'s view to the prompt\'s context: list.')
+  for (const why of ['ten minutes', 'stop', 'end'] as const) expect(logLine.disarmed(why)).toBe(`jason bridge: disarmed (${why}).`)
+  for (const line of Object.values(WHISPER_LINES)) expect(line).toMatch(/^jason bridge: [a-z ,:()]+\.$/)
+})
+
+test('every sentence of the table has a name of its own, and the id it carries is the only part of it a line repeats', () => {
+  const names = sentenceTable.map(line => line.name)
+  expect(new Set(names).size).toBe(names.length)
+  for (const name of names) expect(name).toMatch(/^[a-z]+(?:-[a-z]+)*$/)
+  expect(formOf(`Show the approval apr_${CMP.slice(4)} in the Needs you card.`)).toEqual({ name: 'open-approval', id: `apr_${CMP.slice(4)}` })
+  expect(formOf('Show the Agents card for the status paused.')).toEqual({ name: 'agents-by-status', id: null })
+  expect(formOf(`${TODAY} `)).toBeNull()
+})
+
+test('the event that changed the box, as a line names it: the person\'s, the engine\'s, an app\'s, another plugin\'s; the bridge\'s own none', () => {
+  expect(eventKind({ kind: 'edit' })).toBe('edit')
+  for (const kind of ['history', 'clear', 'undo', 'app', 'engine']) expect(eventKind({ kind })).toBe(kind)
+  expect(eventKind({ kind: 'plugin', name: 'other' })).toBe('other plugin')
+  expect(eventKind({ kind: 'plugin', name: 'jason' })).toBeNull()
+  expect(eventKind({ kind: 'a kind not known yet' })).toBe('unknown')
 })

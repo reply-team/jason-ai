@@ -1,4 +1,4 @@
-import { isCardSentence, whisperView } from './sentences'
+import { formOf, isCardSentence, whisperView } from './sentences'
 import type { View } from './sentences'
 
 // The composer bridge's rules, a plain core with no engine in it. A card's page has no way to send a message: its
@@ -6,8 +6,10 @@ import type { View } from './sentences'
 // session, the bridge reads the box on a timer, and where a change no act of the person's explains left it reading
 // exactly one of those sentences, empties it and sends that sentence as the person's own words: one sentence for each
 // card's call, and none after the person's Stop. A Go is sent only after a Start card's call, and only the one that
-// call allows. Everything else in the box is left alone. A whisper, the view the Agents card moved to on a press, is taken out of the box and never sent:
-// the bridge keeps the view, and hands it to the model with the person's next prompt.
+// call allows. Where the fill replaced the person's draft, the draft is put back after the send; where it appended the
+// sentence to a draft, nothing is sent. Everything else in the box is left alone. A whisper, the view the Agents card
+// moved to on a press, is taken out of the box and never sent: the bridge keeps the view, and hands it to the model with
+// the person's next prompt. Every outcome is one fixed line of the debug log, led by `jason bridge:`.
 
 /** The prefix of every tool of the cards' server, as Claude Code names a plugin's server: plugin jason, server jason. */
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
@@ -140,14 +142,26 @@ export const spliced = (edit: { readonly text: string; readonly start: number; r
  */
 export type WhisperHow = 'alone' | 'appended' | 'replaced'
 
+/**
+ * Why a fresh text the bridge found was not sent, where the log is told: a sentence appended to a draft (by the
+ * separator between them), a Go no Start card's call allowed, or a sentence of a card's call already spent.
+ */
+export type Note =
+  | { readonly kind: 'appended'; readonly separator: string }
+  | { readonly kind: 'go'; readonly sentence: string }
+  | { readonly kind: 'spent'; readonly sentence: string }
+
 /** What one read of the box comes to. */
 export type Tick =
   /** The bridge is no longer armed: its timer is cancelled. */
   | { readonly act: 'disarm'; readonly bridge: Bridge }
-  /** Nothing is sent. */
-  | { readonly act: 'none'; readonly bridge: Bridge }
-  /** The box is emptied, then the sentence sent: the card's call is spent. */
-  | { readonly act: 'send'; readonly bridge: Bridge; readonly sentence: string }
+  /** Nothing is sent; `note`, where there is one, says why a fresh text was not. */
+  | { readonly act: 'none'; readonly bridge: Bridge; readonly note?: Note }
+  /**
+   * The box is emptied, then the sentence sent: the card's call is spent. `restore`, where there is one, is the draft the
+   * fill replaced, put back after the send.
+   */
+  | { readonly act: 'send'; readonly bridge: Bridge; readonly sentence: string; readonly restore?: string }
   /** A whisper: the box is filled with `restore` (empty, or the draft as it was), nothing is sent, the view is kept. */
   | {
     readonly act: 'whisper'
@@ -169,6 +183,44 @@ function whisperIn(box: string, last: string | null): { view: View; restore: str
 
 /** Whether the bridge may send `text`: one of the cards' sentences, and where it is a Go, the one a Start card allowed. */
 const sendable = (bridge: Bridge, text: string): boolean => isCardSentence(text) && (!isGo(text) || text === bridge.go)
+
+/**
+ * The draft a fill replaced: the box's text as last accounted for, by a read or by an event, where it was neither empty,
+ * a sentence nor a whisper. Any event since would have accounted the box anew, so none came between it and the fill.
+ */
+const draftOf = (seen: string | null): string | null =>
+  seen === null || seen === '' || isCardSentence(seen) || whisperView(seen) !== null ? null : seen
+
+/** The longest separator between a draft and a sentence appended to it that is still read as one. */
+const separatorMax = 4
+
+/** A separator holds no letter and no digit: one that does is text, and the box is no draft with a sentence after it. */
+const wordy = /[\p{L}\p{N}]/u
+
+/**
+ * Where `box` is the draft last accounted for, then a separator, then exactly one sentence, the separator; else null.
+ * The host's fill appended the sentence to the person's draft: the box is left alone, and the separator is logged by
+ * its character codes alone, so the separator the host uses is learnt without any text of the draft.
+ */
+function appendedTo(box: string, seen: string | null): string | null {
+  if (seen === null || seen === '' || !box.startsWith(seen)) return null
+  const tail = box.slice(seen.length)
+  for (let cut = 0; cut <= Math.min(separatorMax, tail.length); cut++) {
+    const separator = tail.slice(0, cut)
+    if (wordy.test(separator)) return null
+    if (isCardSentence(tail.slice(cut))) return separator
+  }
+  return null
+}
+
+/** Why a fresh `box` that is not sent was not, for the log; null where it is no sentence and not appended to a draft. */
+function noteOf(bridge: Bridge, box: string): Note | null {
+  if (!isCardSentence(box)) {
+    const separator = appendedTo(box, bridge.seen)
+    return separator === null ? null : { kind: 'appended', separator }
+  }
+  return isGo(box) && box !== bridge.go ? { kind: 'go', sentence: box } : { kind: 'spent', sentence: box }
+}
 
 /**
  * One read of the box at `now`: it read `box`, and `changes` events had been counted when the read began; `last` is the
@@ -194,12 +246,20 @@ export function tickAt(
   if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null } }
   const whisper = whispering ? whisperIn(box, last) : null
   if (whisper !== null) return { act: 'whisper', bridge: { ...bridge, seen: box, pending: null }, ...whisper }
-  if (!sendable(bridge, box) || bridge.call === null || bridge.spent === bridge.call)
-    return { act: 'none', bridge: { ...bridge, seen: box, pending: null } }
+  if (!sendable(bridge, box) || bridge.call === null || bridge.spent === bridge.call) {
+    const note = noteOf(bridge, box)
+    return { act: 'none', bridge: { ...bridge, seen: box, pending: null }, ...(note === null ? {} : { note }) }
+  }
   if (bridge.sentAt > 0 && (now < bridge.sentAt || now - bridge.sentAt < sendGapMs)) return { act: 'none', bridge: { ...bridge, pending: null } }
   const held = bridge.pending
   if (held === null || held.text !== box || held.changes !== changes) return { act: 'none', bridge: { ...bridge, pending: { text: box, changes } } }
-  return { act: 'send', bridge: { ...bridge, seen: box, sentAt: now, spent: bridge.call, pending: null }, sentence: box }
+  const restore = draftOf(bridge.seen)
+  return {
+    act: 'send',
+    bridge: { ...bridge, seen: box, sentAt: now, spent: bridge.call, pending: null },
+    sentence: box,
+    ...(restore === null ? {} : { restore }),
+  }
 }
 
 /**
@@ -263,10 +323,78 @@ export function contextFor(memory: Memory, origin: string, isMeta: boolean): str
     : 'The Agents card in this conversation shows the list of agents.'
 }
 
+/**
+ * The prefix of every line the bridge writes to the debug log (`claude --debug` or `--debug-file`, where the engine leads
+ * each line with the plugin's name), so a sitting reads what the bridge did by this prefix alone.
+ */
+export const LOG_PREFIX = 'jason bridge:'
+
+/** A sentence as a log line names it: its form's name, and the id it carries where it carries one; never the box. */
+function named(sentence: string): string {
+  const form = formOf(sentence)
+  if (form === null) return 'a text of no form'
+  return form.id === null ? form.name : `${form.name} ${form.id}`
+}
+
+/** A separator by its character codes alone, in decimal: never the text around it. */
+const codesOf = (separator: string): string =>
+  separator === '' ? 'none' : [...separator].map(character => String(character.codePointAt(0))).join(' ')
+
+/** What happened to the draft a sent sentence had replaced. */
+export type DraftOutcome = 'back' | 'not empty' | 'refused'
+
+/** Why the bridge was disarmed. */
+export type DisarmedBy = 'ten minutes' | 'stop' | 'end'
+
+/** Every line the bridge logs, one fixed line per outcome: closed words, a sentence by its form's name and id. */
+export const logLine = {
+  armed: (tool: string): string => `${LOG_PREFIX} armed by ${tool.slice(CARDS_SERVER_PREFIX.length)}.`,
+  sent: (sentence: string): string => `${LOG_PREFIX} sent ${named(sentence)}.`,
+  notEntered: (sentence: string): string => `${LOG_PREFIX} the send of ${named(sentence)} did not enter.`,
+  fillRefused: (sentence: string): string => `${LOG_PREFIX} the box refused to be emptied for ${named(sentence)}.`,
+  givenBack: (sentence: string): string => `${LOG_PREFIX} put ${named(sentence)} back into the empty box.`,
+  notGivenBack: (sentence: string): string => `${LOG_PREFIX} did not put ${named(sentence)} back: the box was not empty.`,
+  draft: (outcome: DraftOutcome): string =>
+    outcome === 'back'
+      ? `${LOG_PREFIX} put back the draft a card sentence replaced.`
+      : `${LOG_PREFIX} did not put back the draft a card sentence replaced: ${outcome === 'refused' ? 'the box refused it' : 'the box was not empty'}.`,
+  appended: (separator: string): string =>
+    `${LOG_PREFIX} saw a card sentence appended to a draft and did not send it; separator codes: ${codesOf(separator)}.`,
+  goRefused: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: no Start card's call allowed it.`,
+  spent: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: its card's call already had its sentence.`,
+  event: (kind: string, sentence: string): string =>
+    `${LOG_PREFIX} did not send ${named(sentence)}: an event changed the box (${kind}).`,
+  told: (view: View): string =>
+    `${LOG_PREFIX} added the card's view to the prompt's context: ${view.kind === 'agent' ? `agent ${view.id}` : 'list'}.`,
+  disarmed: (why: DisarmedBy): string => `${LOG_PREFIX} disarmed (${why}).`,
+} as const
+
+/** The line a note of a read is logged as. */
+export const noteLine = (note: Note): string =>
+  note.kind === 'appended' ? logLine.appended(note.separator)
+    : note.kind === 'go' ? logLine.goRefused(note.sentence)
+      : logLine.spent(note.sentence)
+
+/** The plugin's own name, as the engine stamps a fill of its own: the bridge's own fills are no event to log. */
+export const PLUGIN_NAME = 'jason'
+
+/** The kinds of change the engine names today, as a line repeats them. */
+const KNOWN_KINDS: readonly string[] = ['history', 'clear', 'undo', 'app', 'engine']
+
+/**
+ * The event that changed the box, as a log line names it: `edit` for a key or a paste, a kind the engine names, `other
+ * plugin` for another plugin's fill, `unknown` for a kind not known yet; null for the bridge's own fill.
+ */
+export function eventKind(origin: { readonly kind: string; readonly name?: string }): string | null {
+  if (origin.kind === 'edit') return 'edit'
+  if (origin.kind === 'plugin') return origin.name === PLUGIN_NAME ? null : 'other plugin'
+  return KNOWN_KINDS.includes(origin.kind) ? origin.kind : 'unknown'
+}
+
 /** What the bridge writes to the debug log of a whisper, one fixed line each, no text of the box in any. */
 export const WHISPER_LINES: Readonly<Record<WhisperHow | 'refused', string>> = {
-  alone: "Jason's composer bridge: a whisper was taken out of the message box.",
-  appended: "Jason's composer bridge: a whisper was taken off the end of a draft, and the draft put back.",
-  replaced: "Jason's composer bridge: a whisper had replaced a draft, and the draft was put back.",
-  refused: "Jason's composer bridge: the message box kept a whisper it was asked to give up.",
+  alone: `${LOG_PREFIX} took a whisper out of the box (alone).`,
+  appended: `${LOG_PREFIX} took a whisper off the end of a draft and put the draft back (appended).`,
+  replaced: `${LOG_PREFIX} took out a whisper that replaced a draft and put the draft back (replaced).`,
+  refused: `${LOG_PREFIX} the box kept a whisper it was asked to give up (refused).`,
 }

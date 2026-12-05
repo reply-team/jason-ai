@@ -501,6 +501,175 @@ test('the session\'s end disarms too: after a /clear nothing is read or sent', a
   expect(box.text).toBe(TODAY)
 })
 
+// The person's draft on a sent press, and the log: one fixed line for each outcome, every line led by one prefix, with no
+// text of the box in any; a sentence is named by its form, with its id where it carries one.
+
+/** The lines the bridge logged, each with where it went. */
+const lines = (logged: readonly { text: string; to: string }[]): string[] => {
+  for (const each of logged) expect(each.to).toBe('debug')
+  return logged.map(each => each.text)
+}
+
+test('a fill that replaced the person\'s draft is sent, and the draft is put back after the send', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = TODAY
+  await clock.advance(2 * pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(box.text).toBe('half a thought')
+  // The draft put back is the person's again: never sent, never taken again.
+  await clock.advance(sendGapMs + 10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(fills).toHaveLength(2)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: sent refresh-today.',
+    'jason bridge: put back the draft a card sentence replaced.',
+  ])
+})
+
+test('a draft the person typed, then replaced by a fill, is put back too', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($)
+  await typed($, '', 'h')
+  box.text = TODAY
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(box.text).toBe('h')
+})
+
+test('the draft is not put back over what the person typed while the send entered', async ($, on) => {
+  let release = (): void => {}
+  const hold = new Promise<void>(resolve => { release = resolve })
+  const { clock, box, fills, submitted, logged } = setUp(on, { hold })
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = TODAY
+  await clock.advance(2 * pollMs)
+  expect(submitted).toHaveLength(1)
+  box.text = 'n'
+  await typed($, '', 'n')
+  release()
+  await clock.advance(pollMs)
+  expect(fills).toEqual([''])
+  expect(box.text).toBe('n')
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not put back the draft a card sentence replaced: the box was not empty.',
+  ])
+})
+
+test('a sentence appended to the person\'s draft is not sent: the box is left alone, the separator logged by its codes', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($)
+  box.text = 'Dear team'
+  await clock.advance(pollMs)
+  box.text = `Dear team\n\n${TODAY}`
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([])
+  expect(box.text).toBe(`Dear team\n\n${TODAY}`)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: saw a card sentence appended to a draft and did not send it; separator codes: 10 10.',
+  ])
+})
+
+test('a Go no Start card allowed and a sentence of a spent card\'s call are logged once each, and not sent', async ($, on) => {
+  const { clock, box, submitted, logged } = setUp(on)
+  await card($)
+  box.text = GO
+  await clock.advance(5 * pollMs)
+  box.text = TODAY
+  await clock.advance(2 * pollMs)
+  box.text = MORE
+  await clock.advance(sendGapMs + 5 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    `jason bridge: did not send go-start ${CMP}: no Start card's call allowed it.`,
+    'jason bridge: sent refresh-today.',
+    'jason bridge: did not send more: its card\'s call already had its sentence.',
+  ])
+})
+
+test('a sentence an event put in the box is logged with that event, and the bridge\'s own fills are not', async ($, on) => {
+  const { clock, box, logged } = setUp(on)
+  await card($)
+  for (const kind of ['history', 'engine', 'app', 'plugin', 'later']) {
+    box.text = TODAY
+    await changed($, TODAY, kind)
+    await clock.advance(pollMs)
+  }
+  await typed($, TODAY.slice(0, -1), '.')
+  await ($ as Raises).prompt.change({ text: MORE, cursor: MORE.length, origin: { kind: 'plugin', name: 'jason' } })
+  // Text that is no sentence is no line.
+  await changed($, 'hello', 'history')
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: did not send refresh-today: an event changed the box (history).',
+    'jason bridge: did not send refresh-today: an event changed the box (engine).',
+    'jason bridge: did not send refresh-today: an event changed the box (app).',
+    'jason bridge: did not send refresh-today: an event changed the box (other plugin).',
+    'jason bridge: did not send refresh-today: an event changed the box (unknown).',
+    'jason bridge: did not send refresh-today: an event changed the box (edit).',
+  ])
+})
+
+test('while disarmed an event logs nothing', async ($, on) => {
+  const { logged } = setUp(on)
+  await changed($, TODAY, 'history')
+  expect(logged).toEqual([])
+})
+
+test('disarming is logged with why: ten minutes, a Stop, the session\'s end; a Stop while disarmed logs nothing', async ($, on) => {
+  const { clock, logged } = setUp(on)
+  await card($)
+  await clock.advance(armedForMs + pollMs)
+  await card($, TODAY_TOOL, 'toolu_2')
+  await stopPressed($)
+  await stopPressed($)
+  await card($, TODAY_TOOL, 'toolu_3')
+  await $.session.end({ reason: 'clear' } as never)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: disarmed (ten minutes).',
+    'jason bridge: armed by show_today.',
+    'jason bridge: disarmed (stop).',
+    'jason bridge: armed by show_today.',
+    'jason bridge: disarmed (end).',
+  ])
+})
+
+test('a refused emptying, a send that did not enter and what was put back are logged', async ($, on) => {
+  const refused = setUp(on, { refuseFill: true })
+  await card($)
+  refused.box.text = TODAY
+  await refused.clock.advance(2 * pollMs)
+  expect(lines(refused.logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: the box refused to be emptied for refresh-today.',
+    'jason bridge: did not put refresh-today back: the box was not empty.',
+  ])
+})
+
+test('a send that did not enter is logged, and the sentence put back', async ($, on) => {
+  const { clock, box, logged } = setUp(on, { drop: 'a Stop stands' })
+  await startCard($, 'toolu_1', CMP)
+  box.text = GO
+  await clock.advance(2 * pollMs)
+  expect(box.text).toBe(GO)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_start.',
+    `jason bridge: the send of go-start ${CMP} did not enter.`,
+    `jason bridge: put go-start ${CMP} back into the empty box.`,
+  ])
+})
+
 // The whisper, with its switch off as on this branch: the bridge does nothing with one.
 
 test('with the whisper switched off, a whisper in the box is left as it is, never sent, and the next prompt is told nothing', async ($, on) => {
@@ -512,7 +681,7 @@ test('with the whisper switched off, a whisper in the box is left as it is, neve
     expect(box.text).toBe(text)
   }
   expect(fills).toEqual([])
-  expect(logged).toEqual([])
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_agents.'])
   box.text = ''
   await $.prompt.submit({ text: 'what now?', origin: { kind: 'composer' }, wait: false } as never)
   expect(submitted).toEqual([{ text: 'what now?', asUser: false }])

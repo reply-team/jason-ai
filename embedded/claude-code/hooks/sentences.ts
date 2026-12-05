@@ -17,49 +17,59 @@ const campaign = `cmp_${ulid}`
 const words = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
- * One form per sentence a press can make, no two of them matching the same text. The two last are the Agents card's
- * header buttons, the same words as the agents strip under the card.
+ * One form per sentence a press can make, no two of them matching the same text, each with a name of its own that a log
+ * line gives it. The two last are the Agents card's header buttons, the same words as the agents strip under the card.
  */
-const forms: readonly string[] = [
+const forms: readonly (readonly [string, string])[] = [
   // Open on a row of Today, an Agent report or Needs you.
-  `Show the approval apr_${ulid} in the Needs you card\\.`,
-  `Show the question dec_${ulid} in the Needs you card\\.`,
+  ['open-approval', `Show the approval apr_${ulid} in the Needs you card\\.`],
+  ['open-question', `Show the question dec_${ulid} in the Needs you card\\.`],
   // Review on an Agent report.
-  `Show what waits in the agent ${campaign} in the Needs you card\\.`,
+  ['review', `Show what waits in the agent ${campaign} in the Needs you card\\.`],
   // More in Needs you, in every agent or in one.
-  words('Show the Needs you card.'),
-  `Show the Needs you card for the agent ${campaign}\\.`,
+  ['more', words('Show the Needs you card.')],
+  ['more-agent', `Show the Needs you card for the agent ${campaign}\\.`],
   // Go on the Start card.
-  words('Go: create this agent as proposed.'),
-  `Go: start the agent ${campaign}\\.`,
+  ['go-create', words('Go: create this agent as proposed.')],
+  ['go-start', `Go: start the agent ${campaign}\\.`],
   // Refresh, each card by its own sentence.
-  words('Show the Today card again.'),
-  words('Show the Needs you card again.'),
-  words('Show the Start card again.'),
-  words('Show the Agents card again.'),
-  `Show the Agent report of the agent ${campaign} again\\.`,
-  `Show the Needs you card for the agent ${campaign} again\\.`,
-  `Show the Start card for the agent ${campaign} again\\.`,
+  ['refresh-today', words('Show the Today card again.')],
+  ['refresh-needs', words('Show the Needs you card again.')],
+  ['refresh-start', words('Show the Start card again.')],
+  ['refresh-agents', words('Show the Agents card again.')],
+  ['refresh-report', `Show the Agent report of the agent ${campaign} again\\.`],
+  ['refresh-needs-agent', `Show the Needs you card for the agent ${campaign} again\\.`],
+  ['refresh-start-agent', `Show the Start card for the agent ${campaign} again\\.`],
   // More on the Agents card, for a status it can be asked for by name.
-  'Show the Agents card for the status (?:draft|active|paused)\\.',
+  ['agents-by-status', 'Show the Agents card for the status (?:draft|active|paused)\\.'],
   // New agent on the Agents card.
-  words('I want a new agent: a new campaign set up with me. Tell me where to begin.'),
+  ['new-agent', words('I want a new agent: a new campaign set up with me. Tell me where to begin.')],
 ]
 
 /** The whispers, by their form: the Agents card shows one agent's report, its id captured, or the list. */
-const whisperForms: readonly string[] = [
-  `The card shows the Agent report of the agent (${campaign})\\.`,
-  words('The card shows the list of agents.'),
+const whisperForms: readonly (readonly [string, string])[] = [
+  ['whisper-report', `The card shows the Agent report of the agent (${campaign})\\.`],
+  ['whisper-list', words('The card shows the list of agents.')],
 ]
 
 /** What a line of the table is: a sentence the bridge sends, or a whisper it takes out of the box unsent. */
 export type SentenceKind = 'send' | 'whisper'
 
 /** The whole table: each form whole, from the first character to the last, so nothing may stand before or after it. */
-export const sentenceTable: readonly { readonly kind: SentenceKind; readonly pattern: RegExp }[] = [
-  ...forms.map(form => ({ kind: 'send' as const, pattern: new RegExp(`^${form}$`) })),
-  ...whisperForms.map(form => ({ kind: 'whisper' as const, pattern: new RegExp(`^${form}$`) })),
+export const sentenceTable: readonly { readonly kind: SentenceKind; readonly name: string; readonly pattern: RegExp }[] = [
+  ...forms.map(([name, form]) => ({ kind: 'send' as const, name, pattern: new RegExp(`^${form}$`) })),
+  ...whisperForms.map(([name, form]) => ({ kind: 'whisper' as const, name, pattern: new RegExp(`^${form}$`) })),
 ]
+
+/** An id of the runtime's shape inside a sentence: the one part of it a log line repeats. */
+const carried = new RegExp(`(?:cmp|apr|dec)_${ulid}`)
+
+/** The name of the form a text is exactly, and the id it carries, or null; null for a text that is no line of the table. */
+export function formOf(text: string): { readonly name: string; readonly id: string | null } | null {
+  const line = sentenceTable.find(each => each.pattern.test(text))
+  if (line === undefined) return null
+  return { name: line.name, id: carried.exec(text)?.[0] ?? null }
+}
 
 /** The sentences the bridge sends. */
 export const cardSentences: readonly RegExp[] = sentenceTable.filter(line => line.kind === 'send').map(line => line.pattern)
