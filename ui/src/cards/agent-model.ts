@@ -83,6 +83,8 @@ export function agentReport(facts: AgentFacts, now: number): AgentReport {
                 : null;
     const needs = facts.needs;
     const waiting = needs === null ? 0 : needs.approvals + needs.questions;
+    // A list with a further page is never "nothing": a report the Agents card carries counts one page of every agent's.
+    const further = needs !== null && (needs.approvalsMore || needs.questionsMore);
     const { shown, rest } = waitingRows(facts.waiting, facts.waitingMore, now, false);
     return {
         pill: facts.campaign.status === null ? null : statusPill(facts.campaign.status),
@@ -95,10 +97,10 @@ export function agentReport(facts: AgentFacts, now: number): AgentReport {
         needs:
             needs === null
                 ? null
-                : waiting === 0
+                : waiting === 0 && !further
                   ? t('dash.decide.none')
                   : `${needsLine({ count: needs.approvals, more: needs.approvalsMore }, { count: needs.questions, more: needs.questionsMore })}.`,
-        review: waiting > 0,
+        review: waiting > 0 || further,
         rows: shown,
         rest,
     };

@@ -5,12 +5,13 @@
 // path merely begins with the installation folder, the runtime this application carries among them. These rows hold the
 // check that replaces it to the one file it may close, the application's own executable by its exact path, and to the
 // one it looks for and never closes, the carried jason executable by its exact path, of whichever data directory, passing
-// over only the one process a carried `jason update apply` records while it waits for the installer; neither the installer
-// nor the uninstaller is run here.
+// over only the one process a carried `jason update apply` records while it waits for the installer, and ending only the
+// process of it that holds no work, a server of Jason's cards, once every question a person is asked has been answered;
+// neither the installer nor the uninstaller is run here.
 
 import assert from 'node:assert/strict';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -53,10 +54,10 @@ function nsisFiles(folder: string): string[] {
 }
 
 /**
- * What closes a program in nsis: electron-builder's macro, the command-line tools, PowerShell's and CIM's, the plugin's,
- * and a window message that asks a program to close or quit, by name or by number.
+ * What closes a program in nsis: electron-builder's macro, the command-line tools, PowerShell's and CIM's and .NET's, the
+ * plugin's, and a window message that asks a program to close or quit, by name or by number.
  */
-const closing = /KILL_PROCESS|taskkill|Stop-Process|KillProcess|CloseProcess|Terminate|Invoke-CimMethod|WM_CLOSE|WM_QUIT|WM_DESTROY|SC_CLOSE|0xF060|SendMessage\s+\S+\s+(?:0x0*1[02]|1[68])\b/i;
+const closing = /KILL_PROCESS|taskkill|Stop-Process|KillProcess|CloseProcess|Terminate|Invoke-CimMethod|\.Kill\s*\(|WM_CLOSE|WM_QUIT|WM_DESTROY|SC_CLOSE|0xF060|SendMessage\s+\S+\s+(?:0x0*1[02]|1[68])\b/i;
 
 /** A filter as the script writes it, before nsis turns each `$$` into `$`. */
 function filterText(name: 'JASON_OWN_APP' | 'JASON_OWN_RUNTIME'): string {
@@ -70,6 +71,21 @@ function define_(name: string): string {
     const found = new RegExp(`^!define ${name} (?:\`([^\`]+)\`|(\\d+))$`, 'm').exec(script);
     assert.ok(found !== null, `installer/uninstall.nsh defines no ${name}.`);
     return (found[1] ?? found[2])!;
+}
+
+/** A command the script defines between backticks, with each define it names put in its place, as the script writes it. */
+function whole(name: string): string {
+    return define_(name).replace(/\$\{(JASON_[A-Z_]+)\}/g, (_, inner: string) => whole(inner));
+}
+
+/** A line of the script with each define it names put in its place, as the script writes it. */
+function expand(line: string): string {
+    return line.replace(/\$\{(JASON_[A-Z_]+)\}/g, (_, inner: string) => whole(inner));
+}
+
+/** A command the script defines, whole, as PowerShell reads it once nsis has turned each `$$` into `$`. */
+function shipped(name: string): string {
+    return whole(name).replaceAll('$$', '$');
 }
 
 /** A sentence the script defines once and shows where it is named. */
@@ -117,8 +133,29 @@ function appGone(filterText: string = filter('JASON_OWN_APP'), seconds: string =
     const bound = (text: string) => text.replaceAll('${JASON_APP_WAIT_SECONDS}', seconds).replaceAll('$$', '$');
     return `${bound(before!)}${filterText}${bound(after!)}`;
 }
-/** The one stop of the whole include: the application's, by its filter. */
+/** The application's stop, by its filter: one of the include's two ends of a program. */
 const appStop = '"$PowerShellPath" -NoProfile -NonInteractive -Command "${JASON_OWN_APP} | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"';
+/**
+ * The look whether a process of the carried executable runs that is not a server of Jason's cards, failing closed as the
+ * runtime look does: what decides whether a person who watches is asked about a runtime.
+ */
+const otherLook = '"$PowerShellPath" -NoProfile -NonInteractive -Command "${JASON_OTHER_FOUND}"';
+
+/** The PowerShell the installer runs for that look, as PowerShell reads it, with `filter` where a row says. */
+function otherFound(filterText: string = shipped('JASON_OWN_OTHER')): string {
+    const [before, after, ...more] = define_('JASON_OTHER_FOUND').split('${JASON_OWN_OTHER}');
+    assert.equal(more.length, 0, 'the look names the filter more than once');
+    return `${before!.replaceAll('$$', '$')}${filterText}${after!.replaceAll('$$', '$')}`;
+}
+/** The include's other end of a program: the servers of Jason's cards that run from the carried executable. */
+const cardsEnd = '"$PowerShellPath" -NoProfile -NonInteractive -Command "${JASON_CARDS_END}"';
+
+/** The PowerShell the installer runs for that end, as PowerShell reads it, with `filter` for the cards' filter where a row says. */
+function cardsEnded(filterText: string = shipped('JASON_OWN_CARDS')): string {
+    const [before, after, ...more] = define_('JASON_CARDS_END').split('${JASON_OWN_CARDS}');
+    assert.equal(more.length, 0, 'the end names the filter more than once');
+    return `${before!.replaceAll('$$', '$')}${filterText}${after!.replaceAll('$$', '$')}`;
+}
 /** The application's own start that stops the runtime it carries, through jason runtime stop. */
 const stopRuntimeLine = `ExecWait '"$INSTDIR\\\${APP_EXECUTABLE_FILENAME}" --stop-runtime'`;
 
@@ -160,45 +197,59 @@ test('the custom check closes the application by its exact path and never a prog
     for (const name of [/IMAGENAME/i, /taskkill/i, /tasklist/i, /\/IM\b/, /StartsWith/i, /nsProcess/i, /-like\b/i, /-match\b/i]) {
         assert.doesNotMatch(script, name, `installer/uninstall.nsh goes by ${name}.`);
     }
-    // Every PowerShell command it runs reads the processes through one of the two filters; only one stops any, and
-    // that one reads the application's.
+    // The include's one pattern reads a mode from a command line, never a path: every path is compared whole.
+    assert.deepEqual(script.split(/\r?\n/).filter((line) => /-[ci]?(?:match|like)\b|\[regex\]|Select-String/i.test(line)).map((line) => line.trim()), [
+        `!define JASON_CARDS_MODE \`${define_('JASON_CARDS_MODE')}\``,
+    ]);
+    assert.ok(define_('JASON_CARDS_MODE').startsWith('$$_.CommandLine -cmatch '));
+    // Every PowerShell command it runs reads the processes through one of the four filters; two end any, the application's
+    // stop, which reads the application's, and the cards servers' end, which reads theirs.
     const commands = [...check.matchAll(/nsExec::Exec `([^`]*)`/g)].map((found) => found[1]!);
-    assert.equal(commands.length, 7);
-    // Each filter is read through a look that fails closed, which holds it once (JASON_RUNTIME_FOUND, JASON_APP_FOUND);
-    // the one stop reads the application's filter itself.
-    for (const command of commands) assert.ok(command.includes('${JASON_APP_FOUND}') || command.includes('${JASON_RUNTIME_FOUND}') || command === appWait || command === appStop, `A command reads processes another way: ${command}`);
+    assert.equal(commands.length, 9);
+    // Each filter but the cards' is read through a look that fails closed, which holds it once (JASON_RUNTIME_FOUND,
+    // JASON_OTHER_FOUND, JASON_APP_FOUND, JASON_APP_GONE); each end reads its filter itself.
+    for (const command of commands) assert.ok(command.includes('${JASON_APP_FOUND}') || command.includes('${JASON_RUNTIME_FOUND}') || command === otherLook || command === appWait || command === appStop || command === cardsEnd, `A command reads processes another way: ${command}`);
     assert.equal(define_('JASON_RUNTIME_FOUND').split('${JASON_OWN_RUNTIME}').length, 2);
+    assert.equal(define_('JASON_OTHER_FOUND').split('${JASON_OWN_OTHER}').length, 2);
     assert.equal(define_('JASON_APP_FOUND').split('${JASON_OWN_APP}').length, 2);
     assert.equal(define_('JASON_APP_GONE').split('${JASON_OWN_APP}').length, 2);
-    // The two looks are one wrap around two filters.
+    // The three looks are one wrap around three filters.
     assert.equal(define_('JASON_APP_FOUND').replace('${JASON_OWN_APP}', '${JASON_OWN_RUNTIME}'), define_('JASON_RUNTIME_FOUND'));
-    const stopping = commands.filter((command) => /Stop-Process/.test(command));
-    assert.deepEqual(stopping, [appStop]);
+    assert.equal(define_('JASON_APP_FOUND').replace('${JASON_OWN_APP}', '${JASON_OWN_OTHER}'), define_('JASON_OTHER_FOUND'));
+    const ending = commands.filter((command) => closing.test(expand(command)));
+    assert.deepEqual(ending, [appStop, cardsEnd]);
+    assert.ok(/Stop-Process/.test(appStop) && !/Stop-Process/.test(whole('JASON_CARDS_END')));
     assert.equal(filter('JASON_OWN_APP'), 'Get-CimInstance -ClassName Win32_Process | Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $env:JASON_DESKTOP_APP, [StringComparison]::OrdinalIgnoreCase) }');
 });
 
-test('the whole include runs only the commands these rows name, stops only the application, and names the two programs only where it looks for them', () => {
+test('the whole include runs only the commands these rows name, ends only the application and the cards servers, and names the two programs only where it looks for them', () => {
     const lines = script.split(/\r?\n/).map((line) => line.trim());
     const code = lines.filter((line) => line !== '' && !line.startsWith(';') && !line.startsWith('#'));
     // Every way nsis runs a program, a plugin's included.
     const running = /\b(?:Exec|ExecWait|ExecShell|ExecShellWait|ExecDos|ExecCmd|nsExec|ShellExecWait|UAC::Exec|UAC::ShellExec)\b|::Exec/i;
     assert.deepEqual(code.filter((line) => running.test(line)), [
-        `nsExec::Exec \`${runtimeLook}\``,
+        `nsExec::Exec \`${otherLook}\``,
         `nsExec::Exec \`${appWait}\``,
         `nsExec::Exec \`${appLook}\``,
         `nsExec::Exec \`${appStop}\``,
         `nsExec::Exec \`${appLook}\``,
         `nsExec::Exec \`${runtimeLook}\``,
+        `nsExec::Exec \`${otherLook}\``,
         stopRuntimeLine,
+        `nsExec::Exec \`${cardsEnd}\``,
         `nsExec::Exec \`${runtimeLook}\``,
         `nsExec::Exec '"$INSTDIR\\resources\\bundle\\jason.exe" install'`,
         `ExecWait '"$INSTDIR\\\${APP_EXECUTABLE_FILENAME}" --uninstall' $R2`,
         `ExecWait '"$INSTDIR\\\${APP_EXECUTABLE_FILENAME}" --uninstall --quiet' $R2`,
     ]);
-    // The one stop, of the application, is the only line of the whole include that ends a program, comments included.
+    // The application's stop and the cards servers' end are the only lines of the whole include that end a program,
+    // comments included, each once.
     assert.equal([...script.matchAll(/Stop-Process/g)].length, 1);
-    const rest = lines.filter((line) => line !== `nsExec::Exec \`${appStop}\``).join('\n');
-    assert.doesNotMatch(rest, closing);
+    assert.equal([...script.matchAll(/\.Kill\s*\(/g)].length, 1);
+    assert.deepEqual(lines.filter((line) => closing.test(line)), [
+        `!define JASON_CARDS_END \`${define_('JASON_CARDS_END')}\``,
+        `nsExec::Exec \`${appStop}\``,
+    ]);
     // The two programs are named in the environment once each, and read only by their filter and the commands above.
     const naming = (word: string) => lines.filter((line) => line.includes(word));
     assert.deepEqual(naming('JASON_DESKTOP_APP'), [
@@ -207,7 +258,34 @@ test('the whole include runs only the commands these rows name, stops only the a
     ]);
     assert.deepEqual(naming('JASON_DESKTOP_RUNTIME'), [
         `!define JASON_OWN_RUNTIME \`${filterText('JASON_OWN_RUNTIME')}\``,
+        `!define JASON_CARRIED \`${define_('JASON_CARRIED')}\``,
         `System::Call 'Kernel32::SetEnvironmentVariable(t "JASON_DESKTOP_RUNTIME", t "$INSTDIR\\resources\\bundle\\jason.exe")'`,
+    ]);
+    // The carried executable's exact path, and a cards server's mode, are each read by the two filters that split its
+    // processes in two, and by nothing else.
+    for (const word of ['JASON_CARRIED', 'JASON_CARDS_MODE']) {
+        assert.deepEqual(naming(word), [
+            `!define ${word} \`${define_(word)}\``,
+            `!define JASON_OWN_CARDS \`${define_('JASON_OWN_CARDS')}\``,
+            `!define JASON_OWN_OTHER \`${define_('JASON_OWN_OTHER')}\``,
+        ]);
+    }
+    assert.deepEqual(naming('JASON_OWN_CARDS'), [
+        `!define JASON_OWN_CARDS \`${define_('JASON_OWN_CARDS')}\``,
+        `!define JASON_CARDS_END \`${define_('JASON_CARDS_END')}\``,
+    ]);
+    assert.deepEqual(naming('JASON_CARDS_END'), [
+        `!define JASON_CARDS_END \`${define_('JASON_CARDS_END')}\``,
+        `nsExec::Exec \`${cardsEnd}\``,
+    ]);
+    assert.deepEqual(naming('JASON_OWN_OTHER'), [
+        `!define JASON_OWN_OTHER \`${define_('JASON_OWN_OTHER')}\``,
+        `!define JASON_OTHER_FOUND \`${define_('JASON_OTHER_FOUND')}\``,
+    ]);
+    assert.deepEqual(naming('JASON_OTHER_FOUND'), [
+        `!define JASON_OTHER_FOUND \`${define_('JASON_OTHER_FOUND')}\``,
+        `nsExec::Exec \`${otherLook}\``,
+        `nsExec::Exec \`${otherLook}\``,
     ]);
     // The record of the one process the runtime's filter passes over is named once, beside the carried executable, and
     // read by that filter alone.
@@ -222,7 +300,6 @@ test('the whole include runs only the commands these rows name, stops only the a
     ]);
     assert.deepEqual(naming('JASON_RUNTIME_FOUND'), [
         `!define JASON_RUNTIME_FOUND \`${define_('JASON_RUNTIME_FOUND')}\``,
-        `nsExec::Exec \`${runtimeLook}\``,
         `nsExec::Exec \`${runtimeLook}\``,
         `nsExec::Exec \`${runtimeLook}\``,
     ]);
@@ -247,7 +324,7 @@ test('the whole include runs only the commands these rows name, stops only the a
     assert.ok(unInstall.start > macroIn(script, 'customCheckAppRunning', 'installer/uninstall.nsh').end);
 });
 
-test('the carried jason executable is looked for by its exact path, in a filter that no stop reads, and otherwise only named to a person or run to set the machine up', () => {
+test('the carried jason executable is looked for by its exact path, in a filter that no end reads, and otherwise only named to a person or run to set the machine up', () => {
     const check = macro('customCheckAppRunning');
     // The folder's resources appear in four places: the words a person is shown when a process is still found, which
     // only a message box reads, the path handed to the runtime's filter through the environment, the record that filter
@@ -265,7 +342,9 @@ test('the carried jason executable is looked for by its exact path, in a filter 
     ]);
     assert.equal(filter('JASON_OWN_RUNTIME'), "& { $skip = -1; try { $named = @((Get-Content -LiteralPath $env:JASON_DESKTOP_UPDATING -TotalCount 1 -ErrorAction Stop) -split ' '); $found = Get-Process -Id ([int]$named[0]) -ErrorAction Stop; $asked = Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId=' + $found.Id); if ($found.StartTime.ToFileTimeUtc() -eq [long]$named[1] -and $asked.CommandLine.Contains(' update apply')) { $skip = $found.Id } } catch { }; Get-CimInstance -ClassName Win32_Process | Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $env:JASON_DESKTOP_RUNTIME, [StringComparison]::OrdinalIgnoreCase) -and $_.ProcessId -ne $skip } }");
     const looks = [...check.matchAll(/nsExec::Exec `([^`]*)`/g)].map((found) => found[1]!).filter((command) => command.includes('${JASON_RUNTIME_FOUND}'));
-    assert.deepEqual(looks, Array(3).fill(runtimeLook));
+    assert.deepEqual(looks, Array(2).fill(runtimeLook));
+    // The runtime's filter is read by its look alone: the cards servers' end reads a filter of its own.
+    assert.ok(!whole('JASON_CARDS_END').includes(filterText('JASON_OWN_RUNTIME')));
 });
 
 test('a person is asked about a runtime before the application is closed, so a Cancel leaves Jason as it was', () => {
@@ -276,7 +355,8 @@ test('a person is asked about a runtime before the application is closed, so a C
         'StrCpy $JasonRuntimeAsked ""',
         '${ifNot} ${isUpdated}',
         '${AndIfNot} ${Silent}',
-        `nsExec::Exec \`${runtimeLook}\``,
+        // Asked about what a server of Jason's cards is not: where only cards servers run, nobody is asked.
+        `nsExec::Exec \`${otherLook}\``,
         'Pop $R0',
         // Every exit but the one clean "nothing found" is a process found; a look that failed is said as such.
         '${if} $R0 != 1',
@@ -293,7 +373,7 @@ test('a person is asked about a runtime before the application is closed, so a C
         '${endIf}',
         '${if} ${isUpdated}',
     ]);
-    assert.ok(check.indexOf(runtimeLook) < check.indexOf('Stop-Process'));
+    assert.ok(check.indexOf(otherLook) < check.indexOf('Stop-Process'));
     assert.equal(define('JASON_RUNTIME_ASK'), "A Jason runtime is running from this application's folder. Choose OK to stop it and go on.");
 });
 
@@ -304,10 +384,14 @@ test('a runtime running from the carried executable is stopped through the appli
     assert.deepEqual(codeLines(runtime), [
         'Pop $R0',
         '${if} $R0 != 1',
-        // A person not asked before the application was closed is asked now; nobody else is asked.
+        // A person not asked before the application was closed is asked now, about what a server of Jason's cards is not;
+        // nobody else is asked.
         '${ifNot} ${isUpdated}',
         '${AndIfNot} ${Silent}',
         '${AndIf} $JasonRuntimeAsked == ""',
+        `nsExec::Exec \`${otherLook}\``,
+        'Pop $R0',
+        '${if} $R0 != 1',
         // Chosen by the exit, as the other three are: a look that failed is not said to have found a runtime.
         '${if} $R0 S== 0',
         'StrCpy $R1 "${JASON_RUNTIME_ASK}"',
@@ -318,8 +402,14 @@ test('a runtime running from the carried executable is stopped through the appli
         'SetErrorLevel 1',
         'Quit',
         '${endIf}',
-        // Every path, a person's after OK, a silent run's and an update's, stops it the way a person would.
+        '${endIf}',
+        // Every question answered, on every path, a person's after OK, a silent run's and an update's: a runtime stopped
+        // the way a person would.
         stopRuntimeLine,
+        // Then the cards servers ended, as late as can be before the look, so that a card's call has the least time to
+        // start one again; the end's exit never read.
+        `nsExec::Exec \`${cardsEnd}\``,
+        'Pop $R0',
         'Sleep 1000',
         // The look decides, never the start's exit code.
         `nsExec::Exec \`${runtimeLook}\``,
@@ -352,10 +442,13 @@ test('a runtime running from the carried executable is stopped through the appli
         '${endIf}',
         '${endIf}',
     ]);
+    // What is said is true of whatever the look can still find: a runtime that did not stop, or a server of Jason's cards a
+    // Claude Code session started again for a card while the run went on. Nothing it can find is said to end by itself.
     assert.equal(
         define('JASON_RUNTIME_STILL'),
-        "A Jason process from this application's folder is still running, so nothing was changed. If it is a runtime that did not stop, stop it with $INSTDIR\\resources\\bundle\\jason.exe runtime stop, with JASON_DATA_DIR set if it was started with another data directory; other Jason work from this folder ends by itself. Then run this again.",
+        "A Jason process from this application's folder is still running, so nothing was changed. If it is a runtime that did not stop, stop it with $INSTDIR\\resources\\bundle\\jason.exe runtime stop, with JASON_DATA_DIR set if it was started with another data directory; if it is a jason command, let it end or stop it. Then run this again: a server of Jason's cards, which Claude Code may have started again for a card meanwhile, is ended then.",
     );
+    assert.doesNotMatch(define('JASON_RUNTIME_STILL'), /by itself/);
     // The start is the one the application reads, and the update's application has quit before it is made.
     assert.ok(stopRuntimeLine.endsWith(` ${stopRuntimeFlag}'`));
     assert.ok(check.indexOf(stopRuntimeLine) > check.indexOf('Stop-Process'));
@@ -575,11 +668,25 @@ test('the runtime look fails closed: a query the system does not answer is asked
     }
     assert.equal(exit, 2, 'a look whose query failed did not exit 2');
     assert.ok(Date.now() - began >= 4 * 500, 'the failed query was not asked again');
-    // And the installer reads that exit, as every exit but 1, as a process found: each runtime look is followed by that test.
+    // The look that decides whether a person is asked is the same wrap, so it fails the same way.
+    let other = -1;
+    try {
+        execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', otherFound('Get-CimInstance -ClassName Jason_No_Such_Class')], { stdio: 'ignore', windowsHide: true });
+        other = 0;
+    } catch (error) {
+        other = (error as { status: number }).status;
+    }
+    assert.equal(other, 2, 'a look for other Jason work whose query failed did not exit 2');
+    // And the installer reads that exit, as every exit but 1, as a process found: each runtime look, and each look for
+    // other Jason work, is followed by that test.
     const check = macro('customCheckAppRunning');
-    const after = [...check.matchAll(/nsExec::Exec `([^`]*)`\s+Pop \$R0\s+\$\{if\} \$R0 (\S+) (\S+)/g)].filter((found) => found[1] === runtimeLook);
-    assert.equal(after.length, 3);
+    const tested = [...check.matchAll(/nsExec::Exec `([^`]*)`\s+Pop \$R0\s+\$\{if\} \$R0 (\S+) (\S+)/g)];
+    const after = tested.filter((found) => found[1] === runtimeLook);
+    assert.equal(after.length, 2);
     for (const found of after) assert.deepEqual([found[2], found[3]], ['!=', '1']);
+    const others = tested.filter((found) => found[1] === otherLook);
+    assert.equal(others.length, 2);
+    for (const found of others) assert.deepEqual([found[2], found[3]], ['!=', '1']);
 });
 
 test('the application look fails closed the same way: a query the system does not answer exits 2, which is read as found', { skip: process.platform !== 'win32' && 'the process query is Windows’ own' }, () => {
@@ -631,8 +738,19 @@ test('the record the runtime filter reads is named once, inside the installation
     assert.deepEqual([...check.matchAll(/JASON_DESKTOP_UPDATING", t "([^"]*)"/g)].map((found) => found[1]), ['$INSTDIR\\resources\\bundle\\jason-update.pid']);
     assert.ok(check.indexOf('JASON_DESKTOP_UPDATING') < check.indexOf('IS_POWERSHELL_AVAILABLE'), 'the record is named after a look may read it');
     assert.deepEqual([...script.matchAll(/\$\$?env:JASON_DESKTOP_UPDATING/g)].length, 1);
-    // NSIS holds a string to 1024 characters; the longest command it runs is the runtime look with its filter.
+    // NSIS holds a string to 1024 characters; the runtime look with its filter is among the longest commands it runs.
     assert.ok(`"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -Command "${define_('JASON_RUNTIME_FOUND').replace('${JASON_OWN_RUNTIME}', filterText('JASON_OWN_RUNTIME'))}"`.length < 1024);
+});
+
+test('every command the check runs fits the 1024 characters NSIS holds a string to, each define in its place', () => {
+    const check = macro('customCheckAppRunning');
+    const commands = [...check.matchAll(/nsExec::Exec `([^`]*)`/g)].map((found) => found[1]!);
+    assert.equal(commands.length, 9);
+    for (const command of commands) {
+        // As the script writes it, before nsis turns each `$$` into `$`: never shorter than what runs.
+        const written = expand(command).replace('$PowerShellPath', 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+        assert.ok(written.length < 1024, `${written.length} characters: ${command}`);
+    }
 });
 
 test('the update’s wait runs as it ships: it ends as soon as the application has quit, and at the bound says found, or a look that failed, never that it is gone', { skip: process.platform !== 'win32' && 'the process query is Windows’ own' }, async () => {
@@ -694,6 +812,228 @@ test('the update’s wait runs as it ships: it ends as soon as the application h
             await new Promise<void>((resolve) => (child.exitCode !== null || child.signalCode !== null ? resolve() : child.once('exit', () => resolve())));
         }
         rmSync(folder, { recursive: true, force: true });
+    }
+});
+
+test('a server of Jason’s cards is the carried executable by its exact path started in the mode mcp-server, read from its command line only where it is written the plainest way', () => {
+    // The exact path, the same test the runtime's filter makes.
+    assert.equal(define_('JASON_CARRIED'), '$$_.ExecutablePath -and [string]::Equals($$_.ExecutablePath, $$env:JASON_DESKTOP_RUNTIME, [StringComparison]::OrdinalIgnoreCase)');
+    assert.ok(filterText('JASON_OWN_RUNTIME').endsWith(`Where-Object { ${define_('JASON_CARRIED')} -and $$_.ProcessId -ne $$skip } }`));
+    // The mode is the first word after the executable, as the C runtime splits a command line and as the executable routes
+    // it (ModeRouter: the word itself, ordinal): the executable written whole in quotes, or with no quote or blank in it,
+    // a space or a tab, the word, then a space, a tab or the end. A command line written any other way, or one Windows does
+    // not hand over, is no cards server's: it is left to the looks, as every process was before.
+    assert.equal(define_('JASON_CARDS_MODE'), String.raw`$$_.CommandLine -cmatch '^(?:\x22[^\x22]*\x22|[^\x22 \t]+)[ \t]+mcp-server(?:[ \t]|\z)'`);
+    const router = readFileSync(join(desktop, '..', 'dotnet', 'src', 'Jason.App', 'ModeRouter.cs'), 'utf8');
+    assert.match(router, /\["mcp-server", \.\.\] => Mode\.McpServer,/);
+    // The two filters split the carried executable's processes in two: the cards servers, and every other.
+    assert.equal(define_('JASON_OWN_CARDS'), 'Get-CimInstance -ClassName Win32_Process | Where-Object { ${JASON_CARRIED} -and ${JASON_CARDS_MODE} }');
+    assert.equal(define_('JASON_OWN_OTHER'), 'Get-CimInstance -ClassName Win32_Process | Where-Object { ${JASON_CARRIED} -and -not (${JASON_CARDS_MODE}) }');
+    // The end takes each by its own handle, and ends it only where Windows still lists that id with the start the look
+    // read, so an id taken by another process meanwhile is never ended; whatever fails is left, to the look after it.
+    assert.equal(
+        define_('JASON_CARDS_END'),
+        "$$ErrorActionPreference = 'Stop'; ${JASON_OWN_CARDS} | ForEach-Object { try { $$p = Get-Process -Id $$_.ProcessId; $$null = $$p.Handle; if ($$_.CreationDate -and (Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId=' + $$p.Id)).CreationDate -eq $$_.CreationDate) { $$p.Kill(); $$null = $$p.WaitForExit(5000) } } catch { } }",
+    );
+    // No double quote in a command the installer hands PowerShell inside its own.
+    for (const name of ['JASON_OWN_CARDS', 'JASON_OWN_OTHER', 'JASON_OTHER_FOUND', 'JASON_CARDS_END']) assert.ok(!whole(name).includes('"'), name);
+});
+
+test('a server of Jason’s cards is ended only once every question a person is asked has been answered OK, and a Cancel at any of them quits before it', () => {
+    const check = macro('customCheckAppRunning');
+    const lines = codeLines(check);
+    const end = lines.indexOf(`nsExec::Exec \`${cardsEnd}\``);
+    assert.ok(end > 0 && lines.lastIndexOf(`nsExec::Exec \`${cardsEnd}\``) === end, 'the cards servers are ended at one place');
+    const questions = lines.flatMap((line, index) => (/^MessageBox MB_OKCANCEL\|MB_ICONEXCLAMATION "\$R1"/.test(line) ? [index] : []));
+    assert.equal(questions.length, 3);
+    for (const index of questions) {
+        assert.ok(index < end, `a question is asked after the cards servers are ended: ${lines[index]}`);
+        // OK jumps over the Cancel, which quits.
+        const jump = Number(/ IDOK \+(\d)$/.exec(lines[index]!)![1]);
+        assert.equal(lines[index + jump - 1], 'Quit', `a Cancel goes on: ${lines[index]}`);
+    }
+    // Right after the runtime is stopped, on the path that stops it, and right before the pause before the last look.
+    assert.equal(lines[end - 1], stopRuntimeLine);
+    assert.equal(lines[end + 1], 'Pop $R0');
+    assert.equal(lines[end + 2], 'Sleep 1000');
+});
+
+/**
+ * A folder of the test's own standing in for an installation: node itself, linked as the carried executable under
+ * `resources\bundle`, and a work folder it is started from, holding a script for each word a row starts it with that node
+ * reads as its script, which waits until it is ended.
+ */
+function installationOfItsOwn(prefix: string): { folder: string; image: string; work: string } {
+    const folder = mkdtempSync(join(tmpdir(), prefix));
+    const image = join(folder, 'resources', 'bundle', 'jason.exe');
+    mkdirSync(dirname(image), { recursive: true });
+    try {
+        linkSync(process.execPath, image);
+    } catch {
+        copyFileSync(process.execPath, image);
+    }
+    const work = join(folder, 'work');
+    mkdirSync(work);
+    for (const word of ['mcp-server', 'mcp-servers', 'mcp-server-x', 'runtime', 'update', 'x']) writeFileSync(join(work, word), 'setInterval(() => {}, 1 << 30);\n');
+    return { folder, image, work };
+}
+
+/** Starts an image with exactly this command line, as Windows records it, from a work folder, its input held open. */
+async function startExactly(image: string, work: string, line: string): Promise<ChildProcess> {
+    const child = spawn(image, [], { cwd: work, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, windowsVerbatimArguments: true, argv0: line });
+    await new Promise<void>((resolve, reject) => {
+        child.once('spawn', () => resolve());
+        child.once('error', reject);
+    });
+    return child;
+}
+
+const alive = (child: ChildProcess) => child.exitCode === null && child.signalCode === null;
+
+/** Whether a child has ended, or ends within the time given. */
+function endsWithin(child: ChildProcess, ms: number): Promise<boolean> {
+    if (!alive(child)) return Promise.resolve(true);
+    return new Promise((resolve) => {
+        const done = () => {
+            clearTimeout(bound);
+            resolve(true);
+        };
+        const bound = setTimeout(() => {
+            child.off('exit', done);
+            resolve(!alive(child));
+        }, ms);
+        child.once('exit', done);
+    });
+}
+
+/** The ids of the processes a filter of the script finds, run by Windows PowerShell, the carried executable named. */
+function idsOf(filterText: string, image: string): number[] {
+    const said = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; @(${filterText}) | ForEach-Object { $_.ProcessId }`], {
+        encoding: 'utf8',
+        env: { ...process.env, JASON_DESKTOP_RUNTIME: image },
+        windowsHide: true,
+    });
+    return said.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '').map(Number).sort((a, b) => a - b);
+}
+
+/** Runs a command of the script by Windows PowerShell, the carried executable named, and says its exit code. */
+function exitOf(command: string, image: string): number {
+    try {
+        execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { env: { ...process.env, JASON_DESKTOP_RUNTIME: image }, stdio: 'ignore', windowsHide: true });
+        return 0;
+    } catch (error) {
+        return (error as { status: number }).status;
+    }
+}
+
+const ids = (children: ChildProcess[]) => children.map((child) => child.pid!).sort((a, b) => a - b);
+
+/**
+ * The command lines rows start their stand-ins with: what the cards' plugin starts, as Claude Code's Node writes it, and
+ * the same mode written another plain way; then every other mode, and the mode written a way the filter does not read.
+ */
+function commandLines(image: string): { cards: string[]; other: string[] } {
+    const quoted = `"${image}"`;
+    return {
+        cards: [`${quoted} mcp-server --data-dir C:\\Users\\someone\\.jason`, `${quoted} mcp-server`, 'jason.EXE\tmcp-server --data-dir C:\\x'],
+        other: [
+            `${quoted} runtime run --data-dir C:\\x`,
+            `${quoted} update apply`,
+            `${quoted} x mcp-server`,
+            `${quoted} mcp-servers`,
+            `${quoted} mcp-server-x`,
+            `${quoted} MCP-SERVER`,
+            `${quoted} "mcp-server"`,
+            `${quoted}mcp-server`,
+        ],
+    };
+}
+
+test('the filters, run as they ship, find a server of Jason’s cards only where the carried executable runs in that mode, and every other process of it as before', { skip: process.platform !== 'win32' && 'the process query is Windows’ own' }, async () => {
+    const own = installationOfItsOwn('jason-cards-');
+    const another = installationOfItsOwn('jason-cards-another-');
+    const children: ChildProcess[] = [];
+    const started = (image: string, work: string, lines: string[]) =>
+        Promise.all(lines.map(async (line) => {
+            const child = await startExactly(image, work, line);
+            children.push(child);
+            return child;
+        }));
+    try {
+        const lines = commandLines(own.image);
+        const cards = await started(own.image, own.work, lines.cards);
+        const other = await started(own.image, own.work, lines.other);
+        // A server of another installation's cards, by another path.
+        await started(another.image, another.work, [`"${another.image}" mcp-server --data-dir C:\\x`]);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        for (const child of children) assert.ok(alive(child), `a stand-in ended before it was looked for: ${child.spawnargs.join(' ')}`);
+
+        assert.deepEqual(idsOf(shipped('JASON_OWN_CARDS'), own.image), ids(cards));
+        assert.deepEqual(idsOf(shipped('JASON_OWN_OTHER'), own.image), ids(other));
+        // Between them, what the runtime's filter finds where no record names a process: nothing in both, nothing lost.
+        assert.deepEqual(idsOf(filter('JASON_OWN_RUNTIME'), own.image), ids([...cards, ...other]));
+        // The look that decides the questions says found for other Jason work, and nothing for cards servers alone.
+        assert.equal(exitOf(otherFound(), own.image), 0);
+        assert.equal(exitOf(otherFound(), another.image), 1);
+    } finally {
+        for (const child of children) {
+            child.kill();
+            await endsWithin(child, 5000);
+        }
+        rmSync(own.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        rmSync(another.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+});
+
+test('the end, run as it ships, ends each server of Jason’s cards the carried executable runs and nothing else, and leaves what it cannot decide', { skip: process.platform !== 'win32' && 'the process query is Windows’ own' }, async () => {
+    const own = installationOfItsOwn('jason-cards-end-');
+    const another = installationOfItsOwn('jason-cards-end-another-');
+    const children: ChildProcess[] = [];
+    const started = (image: string, work: string, lines: string[]) =>
+        Promise.all(lines.map(async (line) => {
+            const child = await startExactly(image, work, line);
+            children.push(child);
+            return child;
+        }));
+    try {
+        const lines = commandLines(own.image);
+        const cards = await started(own.image, own.work, lines.cards);
+        const other = await started(own.image, own.work, lines.other);
+        const elsewhere = await started(another.image, another.work, [`"${another.image}" mcp-server --data-dir C:\\x`]);
+        const gone = (await started(own.image, own.work, [`"${own.image}" mcp-server`]))[0]!;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        gone.kill();
+        assert.ok(await endsWithin(gone, 5000));
+        const survivors = [...cards, ...other, ...elsewhere];
+        for (const child of survivors) assert.ok(alive(child), `a stand-in ended before the end ran: ${child.spawnargs.join(' ')}`);
+
+        // A look that failed ends nothing.
+        assert.notEqual(exitOf(cardsEnded('Get-CimInstance -ClassName Jason_No_Such_Class'), own.image), 0);
+        // A process the look read with another start - its id taken by another process since - is not ended; one that has
+        // ended since is passed, and the end goes on.
+        const stale = `[pscustomobject]@{ ProcessId = ${cards[0]!.pid}; CreationDate = [datetime]::new(2000, 1, 1) }`;
+        const ended = `[pscustomobject]@{ ProcessId = ${gone.pid}; CreationDate = [datetime]::new(2000, 1, 1) }`;
+        assert.equal(exitOf(cardsEnded(`@(${ended}, ${stale})`), own.image), 0);
+        for (const child of survivors) assert.equal(await endsWithin(child, 300), false, `ended by an end that could not decide: ${child.spawnargs.join(' ')}`);
+        // A process whose start Windows does not hand over, to the look or again to the end, cannot be told from one that
+        // took its id since: it is not ended. The end's own reading is stood in for by one that hands over no start.
+        const startless = `[pscustomobject]@{ ProcessId = ${cards[1]!.pid}; CreationDate = $null }`;
+        assert.equal(exitOf(`function Get-CimInstance { [pscustomobject]@{ CreationDate = $null } }; ${cardsEnded(`@(${startless})`)}`, own.image), 0);
+        for (const child of survivors) assert.equal(await endsWithin(child, 300), false, `ended though its start was not known: ${child.spawnargs.join(' ')}`);
+
+        // The end as it ships: every server of the cards of this executable is ended, before it exits.
+        assert.equal(exitOf(cardsEnded(), own.image), 0);
+        for (const child of cards) assert.ok(await endsWithin(child, 1000), `a server of the cards was not ended: ${child.spawnargs.join(' ')}`);
+        for (const child of [...other, ...elsewhere]) assert.equal(await endsWithin(child, 300), false, `ended though it is no server of this executable's cards: ${child.spawnargs.join(' ')}`);
+        // What is left is looked for as before.
+        assert.deepEqual(idsOf(filter('JASON_OWN_RUNTIME'), own.image), ids(other));
+    } finally {
+        for (const child of children) {
+            child.kill();
+            await endsWithin(child, 5000);
+        }
+        rmSync(own.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        rmSync(another.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
 });
 

@@ -250,7 +250,7 @@ export const registerConnect = (on: On): void => {
     const acts = drawsButtons && !isBusy ? actsOf(facts) : []
     // No hotkey, no autoFocus and no action on any button: only a click or the person's own Enter presses it.
     const buttons = acts.length === 0 ? null : (
-      <Box flexDirection="row" gap={1}>
+      <Box flexDirection="row" flexWrap="wrap" gap={1} rowGap={1}>
         {acts.map(act => act === 'sign-in'
           ? <Button key="connect:sign-in" variant="primary" onPress={handler(act)}>{actWords[act]}</Button>
           : <Button key={`connect:${act}`} onPress={handler(act)}>{actWords[act]}</Button>)}

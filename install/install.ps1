@@ -350,7 +350,7 @@ public static string Session(int what) {
             $installer = Start-Process -FilePath $setup -ArgumentList "/S /D=$app" -Wait -PassThru
             switch ($installer.ExitCode) {
                 0 { }
-                1 { throw "The installer stopped before replacing a file: a Jason process runs from $app that did not stop - a runtime started with another data directory, say. Stop it with ``$carried runtime stop``, with JASON_DATA_DIR set as it was started, and run this again." }
+                1 { throw "The installer stopped before replacing a file: a Jason process still runs from $app. If it is a runtime that did not stop - one started with another data directory, say - stop it with ``$carried runtime stop``, with JASON_DATA_DIR set as it was started; if it is a jason command, let it end or stop it. Then run this again: a server of Jason's cards, which Claude Code may have started again for a card meanwhile, is ended then." }
                 2 { throw "The installer stopped before it installed: another install of Jason ran at the same time, or the version already there could not be removed. Run this again." }
                 3 { throw $desktopRunning }
                 default { throw "The installer exited with $($installer.ExitCode), and Jason Desktop was not installed." }

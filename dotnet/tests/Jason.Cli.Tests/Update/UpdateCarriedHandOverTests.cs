@@ -351,6 +351,9 @@ public sealed class UpdateCarriedHandOverTests
         Assert.Contains("Nothing was installed. The likely cause is a Jason Desktop that is running, one of another data directory included", refused.Message, StringComparison.Ordinal);
         Assert.Contains("quit it, then run `jason update apply` again.", refused.Message, StringComparison.Ordinal);
         Assert.Contains($"was started again from {installation.InstallPath}", refused.Message, StringComparison.Ordinal);
+
+        // A server of Jason's cards stops no installer on macOS, so it is named as a cause on Windows alone.
+        Assert.DoesNotContain("server of Jason's cards", refused.Message, StringComparison.Ordinal);
         Assert.True(installation.Running);
         Assert.Null(installation.Ledger());
     }
