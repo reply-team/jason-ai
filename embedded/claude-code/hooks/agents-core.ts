@@ -86,6 +86,113 @@ export const pressEnded = (stored: unknown, ended: number): Presses => {
  */
 export const maySendIn = (status: string | undefined): boolean => status === undefined || status === 'idle'
 
+/**
+ * The switch of the view following a press: on, once a press's sentence has entered, the press's own handler brings the
+ * row of the message it sent into view, at the row's top. The host owns the transcript's scroll and may decline; off,
+ * the view stays where it is, as before. Every part of it fails soft, and none of it changes or delays the press itself.
+ */
+export const REVEAL_SENT = true
+
+/** How long a press waits, at most, after its sentence has entered, for the row of the message it sent to be drawn. */
+export const revealWaitMs = 2_000
+
+/** The plugin's own name, as the engine names the origin of a prompt it submitted. */
+export const PLUGIN = 'jason'
+
+/** How many rows of the strip's two sentences the watch keeps by id: enough for a long conversation, never unbounded. */
+export const rowsKept = 500
+
+/** Whether a transcript row's props are a message this plugin submitted, saying exactly one of the strip's sentences. */
+export function isSentRow(props: unknown): props is { readonly text: string } {
+  if (typeof props !== 'object' || props === null) return false
+  const { text, origin } = props as { readonly text?: unknown; readonly origin?: unknown }
+  if (text !== NEW_AGENT_SENTENCE && text !== REFRESH_SENTENCE) return false
+  if (typeof origin !== 'object' || origin === null) return false
+  const { kind, name } = origin as { readonly kind?: unknown; readonly name?: unknown }
+  return kind === 'plugin' && name === PLUGIN
+}
+
+/** One press's wait for the row of its message: the row's id once drawn, or null; `done` ends the wait either way. */
+export type Expected = { readonly found: Promise<string | null>; readonly done: () => void }
+
+/**
+ * The rows of the strip's sentences that the transcript has drawn, by id, and the one press waiting for its own. A row
+ * is the press's only where it says the press's sentence and was not drawn before the press began, so a row of the same
+ * words sent earlier, drawn again, is never taken for it. A later press takes the wait over; the earlier one ends empty.
+ */
+export function rowWatch(): { expect: (sentence: string) => Expected; drawn: (requestId: unknown, props: unknown) => void } {
+  const seen = new Set<string>()
+  let waiting: { readonly sentence: string; readonly known: ReadonlySet<string>; readonly settle: (id: string | null) => void } | null = null
+  return {
+    expect(sentence) {
+      waiting?.settle(null)
+      let settle: (id: string | null) => void = () => {}
+      const found = new Promise<string | null>(resolve => { settle = resolve })
+      const entry = { sentence, known: new Set(seen), settle }
+      waiting = entry
+      return {
+        found,
+        done: () => {
+          if (waiting === entry) waiting = null
+          settle(null)
+        },
+      }
+    },
+    drawn(requestId, props) {
+      if (typeof requestId !== 'string' || requestId === '' || !isSentRow(props)) return
+      seen.delete(requestId)
+      seen.add(requestId)
+      for (const oldest of seen) {
+        if (seen.size <= rowsKept) break
+        seen.delete(oldest)
+      }
+      const entry = waiting
+      if (entry === null || entry.known.has(requestId) || props.text !== entry.sentence) return
+      waiting = null
+      entry.settle(requestId)
+    },
+  }
+}
+
+/** Why the engine kept the view where it was, in closed words: never its own text. */
+export function refusalKind(deny: string): string {
+  if (deny.startsWith('no-surface')) return 'no surface'
+  if (deny.includes('not person-initiated')) return 'not person-initiated'
+  if (deny.includes('the window moved meanwhile')) return 'the window moved meanwhile'
+  return 'another reason'
+}
+
+/** The debug log's lines of the view following a press, in fixed words: nothing on screen, nothing told the model. */
+export const revealLine = {
+  followed: 'jason agents: the view followed the message a press sent.',
+  undrawn: 'jason agents: the message a press sent was not drawn within two seconds; the view stays where it is.',
+  refused: (deny: string): string => `jason agents: the view did not follow the message a press sent: ${refusalKind(deny)}.`,
+  unavailable: 'jason agents: this Claude Code has no way to move the view; it stays where it is.',
+  failed: 'jason agents: moving the view to the message a press sent failed; it stays where it is.',
+} as const
+
+/**
+ * The view following one press, with the engine's move passed in: the row's id once drawn or nothing once the time is
+ * up, whichever comes first, then one move to that row. Answers the debug line saying how it ended, and never rejects:
+ * a wait that fails is time up, a move the engine has no call for (a TypeError) is no way to move the view, and any other
+ * throw is a move that failed.
+ */
+export async function followSent(
+  found: Promise<string | null>,
+  timeUp: Promise<unknown>,
+  move: (requestId: string) => Promise<unknown>,
+): Promise<string> {
+  const requestId = await Promise.race([found.catch(() => null), timeUp.then(() => null, () => null)])
+  if (requestId === null) return revealLine.undrawn
+  try {
+    const moved = await move(requestId)
+    const deny = typeof moved === 'object' && moved !== null ? (moved as { readonly deny?: unknown }).deny : undefined
+    return typeof deny === 'string' ? revealLine.refused(deny) : revealLine.followed
+  } catch (error) {
+    return error instanceof TypeError ? revealLine.unavailable : revealLine.failed
+  }
+}
+
 /** What the model is told at its call. */
 export function answerSentence(desktop: boolean): string {
   return desktop

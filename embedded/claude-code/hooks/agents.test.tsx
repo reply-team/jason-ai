@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { agentsTool } from './agents'
-import { actConsent, agentsWaitMs, NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
+import { actConsent, agentsWaitMs, NEW_AGENT_SENTENCE, REFRESH_SENTENCE, REVEAL_SENT, revealWaitMs } from './agents-core'
 
 // The agents strip, under the Agents card. A press sends one fixed sentence as the person's own message and does
 // nothing else: no program is started and no file is read or written by it, so every test also holds that nothing ran.
@@ -26,11 +26,28 @@ type Setting = {
   hold?: Promise<void>
   /** The engine's clock read by hand, which a test may set back; the mocked clock, which never goes back, unless said. */
   hand?: { now: number }
+  /**
+   * Whether the engine draws the transcript row of a prompt that entered, as it does, while the submit is answered;
+   * `false` draws none, so a test draws rows itself.
+   */
+  drawn?: boolean
 }
 
 type Submitted = { text: string; asUser: boolean }
 
-function setUp(on: On, setting: Setting = {}) {
+/** The test kit's own `$`, as far as the stand-in engine uses it: to draw the row a prompt that entered makes. */
+type Kit = { ui: { mount: (input: never) => Promise<{ unmount: () => Promise<void> }> } }
+
+/** A user-role transcript row as the engine draws one: the message's id, what it shows and where it came from. */
+const message = (requestId: string, text: string, origin: unknown) => ({
+  plugin: 'jason',
+  component: 'UserMessage',
+  requestId,
+  surface: 'desktop',
+  props: { text, origin, isExpanded: true },
+} as const)
+
+function setUp($: Kit, on: On, setting: Setting = {}) {
   const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
   on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
   const hand = setting.hand
@@ -46,8 +63,16 @@ function setUp(on: On, setting: Setting = {}) {
     const origin = e.origin as { kind?: string; asUser?: boolean }
     submitted.push({ text: e.text, asUser: origin.kind === 'plugin' && origin.asUser === true })
     if (setting.hold !== undefined) await setting.hold
-    return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
+    if (setting.drop !== undefined) return { drop: setting.drop } as never
+    // The prompt entered: the engine draws its row, under an id of its own.
+    if (setting.drawn !== false) {
+      const drawn = await $.ui.mount(message(`msg_${submitted.length}`, e.text, e.origin) as never)
+      await drawn.unmount()
+    }
+    return { text: e.text } as never
   })
+  const logged: { text: string; to: string }[] = []
+  on('ui.log', (_, e) => { logged.push({ text: e.text, to: e.to }); return { value: undefined } as never })
   const ran: unknown[] = []
   on('process.run', (_, e) => { ran.push(e.argv); return { deny: 'nothing is started by this strip' } })
   on('fs.read', (_, e) => { ran.push(e.path); return { deny: 'nothing is read by this strip' } })
@@ -58,7 +83,7 @@ function setUp(on: On, setting: Setting = {}) {
     return { value: { tool: `mcp__jason__${e.name}` } as never }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
-  return { submitted, ran, registered, clock, state, variables }
+  return { submitted, ran, registered, clock, state, variables, logged }
 }
 
 type Flags = { isRunning?: boolean; isErrored?: boolean; isInterrupted?: boolean }
@@ -80,7 +105,7 @@ const texts = async (ui: { findAll: (q: { type: string }) => Promise<{ text: str
 const keys = async (ui: { findAll: (q: { type: string }) => Promise<{ key?: string }[]> }) => (await ui.findAll({ type: 'Button' })).map(each => each.key)
 
 test('the tool is registered at the session start, not deferred, and its description and schema are pinned', async ($, on) => {
-  const { registered } = setUp(on)
+  const { registered } = setUp($, on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
   const tool = registered.find(each => (each as { name?: string }).name === 'agents')
   expect(tool).toEqual(agentsTool)
@@ -96,7 +121,7 @@ test('the tool is registered at the session start, not deferred, and its descrip
 
 for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
   test(`under ${mark} the strip registers no tool, denies a call and draws nothing`, async ($, on) => {
-    const { registered, submitted } = setUp(on, { env: { USER: 'robin', [mark]: '1' } })
+    const { registered, submitted } = setUp($, on, { env: { USER: 'robin', [mark]: '1' } })
     await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
     expect(registered.filter(each => (each as { name?: string }).name === 'agents')).toEqual([])
     expect(await call($)).toMatchObject({ isError: true, text: 'The agents strip is not available in this session.' })
@@ -109,7 +134,7 @@ for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as 
 }
 
 test('on the desktop app: one line and two buttons, New agent and Refresh, keyed, with no hotkey, autoFocus or action', async ($, on) => {
-  const { ran } = setUp(on)
+  const { ran } = setUp($, on)
   const answer = await said($)
   expect(answer).toContain('New agent and Refresh are under this call in Claude Code\'s desktop app')
   const ui = await $.ui.mount(row('desktop'))
@@ -133,7 +158,7 @@ test('on the desktop app: one line and two buttons, New agent and Refresh, keyed
 
 for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to ask in words, and no button is drawn`, async ($, on) => {
-    setUp(on, { surfaces: [surface] })
+    setUp($, on, { surfaces: [surface] })
     const answer = await said($)
     expect(answer).toContain('not open in Claude Code\'s desktop app')
     expect(answer).toContain('the person asks in words')
@@ -145,7 +170,7 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
 }
 
 test('New agent sends its one fixed sentence as the person\'s own words, a press of theirs, and runs nothing', async ($, on) => {
-  const { submitted, ran } = setUp(on)
+  const { submitted, ran } = setUp($, on)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: NEW })
@@ -156,7 +181,7 @@ test('New agent sends its one fixed sentence as the person\'s own words, a press
 })
 
 test('Refresh sends the sentence that draws the list again, as the person\'s own words', async ($, on) => {
-  const { submitted, ran } = setUp(on)
+  const { submitted, ran } = setUp($, on)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: REFRESH })
@@ -180,7 +205,7 @@ test('the two sentences are fixed words: no id, no name, nothing the model or th
 })
 
 test('a press the chain says came from another surface than the desktop app sends nothing', async ($, on) => {
-  const { submitted } = setUp(on)
+  const { submitted } = setUp($, on)
   on('ui.press', { plugin: 'jason' }, (_, e, next) => next({ ...e, surface: 'terminal' }))
   await call($)
   const ui = await $.ui.mount(row('desktop'))
@@ -190,7 +215,7 @@ test('a press the chain says came from another surface than the desktop app send
 })
 
 test('a press reads inert again: a Desktop chat turn meanwhile sends nothing', async ($, on) => {
-  const { submitted, variables } = setUp(on)
+  const { submitted, variables } = setUp($, on)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   variables['JASON_CHAT_TURN'] = '1'
@@ -200,7 +225,7 @@ test('a press reads inert again: a Desktop chat turn meanwhile sends nothing', a
 })
 
 test('for a second after any press no button of the strip acts, whichever row it stands in; a second later one does', async ($, on) => {
-  const { submitted, clock } = setUp(on)
+  const { submitted, clock } = setUp($, on)
   if (clock === null) throw new Error('mocked clock')
   await call($, 'toolu_1')
   await call($, 'toolu_2')
@@ -222,7 +247,7 @@ test('for a second after any press no button of the strip acts, whichever row it
 
 test('a press by a clock set back sends nothing, and its moment becomes the strip\'s: a press a second later acts', async ($, on) => {
   const hand = { now: 1_000_000 }
-  const { submitted } = setUp(on, { hand })
+  const { submitted } = setUp($, on, { hand })
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: NEW })
@@ -240,7 +265,7 @@ test('a press by a clock set back sends nothing, and its moment becomes the stri
 
 for (const status of ['busy', 'waiting'] as const) {
   test(`while the session is ${status} a press sends nothing, says why, and a press once it is idle sends`, async ($, on) => {
-    const { submitted, clock, state } = setUp(on, { state: { status } })
+    const { submitted, clock, state } = setUp($, on, { state: { status } })
     if (clock === null) throw new Error('mocked clock')
     await call($)
     const ui = await $.ui.mount(row('desktop'))
@@ -259,7 +284,7 @@ for (const status of ['busy', 'waiting'] as const) {
 test('one press at a time: while a submit has not entered, a later press sends nothing', async ($, on) => {
   let release: () => void = () => {}
   const hold = new Promise<void>(resolve => { release = resolve })
-  const { submitted, clock } = setUp(on, { hold })
+  const { submitted, clock } = setUp($, on, { hold })
   if (clock === null) throw new Error('mocked clock')
   await call($)
   const ui = await $.ui.mount(row('desktop'))
@@ -273,7 +298,7 @@ test('one press at a time: while a submit has not entered, a later press sends n
 })
 
 test('a submit the engine dropped says that it was not sent', async ($, on) => {
-  const { submitted } = setUp(on, { drop: 'A Stop stands.' })
+  const { submitted } = setUp($, on, { drop: 'A Stop stands.' })
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: REFRESH })
@@ -283,7 +308,7 @@ test('a submit the engine dropped says that it was not sent', async ($, on) => {
 })
 
 test('a row with no recorded call draws no button and says so', async ($, on) => {
-  setUp(on)
+  setUp($, on)
   const ui = await $.ui.mount(row('desktop', 'toolu_unknown'))
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   expect(await texts(ui)).toContain('These buttons belonged to a call this session does not hold: ask for the Agents card again.')
@@ -291,7 +316,7 @@ test('a row with no recorded call draws no button and says so', async ($, on) =>
 })
 
 test('while the call still runs, and for another tool, the row is the engine\'s own', async ($, on) => {
-  setUp(on)
+  setUp($, on)
   await call($)
   const running = await $.ui.mount(row('desktop', 'toolu_1', TOOL, { isRunning: true }))
   expect(await running.findAll({ type: 'Button' })).toEqual([])
@@ -299,4 +324,118 @@ test('while the call still runs, and for another tool, the row is the engine\'s 
   const other = await $.ui.mount(row('desktop', 'toolu_1', 'mcp__jason__connect'))
   expect(await other.findAll({ type: 'Button' })).toEqual([])
   await other.unmount()
+})
+
+// The view follows a press. The host owns the transcript's scroll; a Button's own handler is the person's input, so
+// from there the row of the message a press sent may be brought into view. Every part of it fails soft: the send, the
+// one-second rule and the strip's words are as without it, and nothing of it is waited on before the press has ended.
+// The test kit answers no move of a transcript row: a move asked ends in its error, caught, and is logged as a move that
+// failed, so here that line says a move was asked and the undrawn line that none was. Which row and where it lands, and
+// how each answer of the engine is logged, are held in the core's own tests.
+
+const PLUGIN_ORIGIN = { kind: 'plugin', name: 'jason', asUser: true } as const
+const ASKED = 'jason agents: moving the view to the message a press sent failed; it stays where it is.'
+const UNDRAWN = 'jason agents: the message a press sent was not drawn within two seconds; the view stays where it is.'
+
+const lines = (logged: readonly { text: string; to: string }[]): string[] => {
+  for (const each of logged) expect(each.to).toBe('debug')
+  return logged.map(each => each.text)
+}
+
+test('the switch is on and the wait is two seconds at most', () => {
+  expect(REVEAL_SENT).toBe(true)
+  expect(revealWaitMs).toBe(2_000)
+})
+
+test('after a press whose sentence entered and whose row was drawn, a move to that row is asked, and the press is as without it', async ($, on) => {
+  const { submitted, logged } = setUp($, on)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: NEW })
+  expect(submitted).toEqual([{ text: NEW_AGENT_SENTENCE, asUser: true }])
+  expect(lines(logged)).toEqual([ASKED])
+  expect(await texts(ui)).toEqual([LINE])
+  expect(await keys(ui)).toEqual([NEW, REFRESH])
+  await ui.unmount()
+})
+
+test('a row drawn after the submit entered is followed while the two seconds run', async ($, on) => {
+  const { logged, clock } = setUp($, on, { drawn: false })
+  if (clock === null) throw new Error('mocked clock')
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const pressed = ui.press({ key: REFRESH })
+  await clock.advance(revealWaitMs - 1)
+  expect(logged).toEqual([])
+  const drawn = await $.ui.mount(message('msg_late', REFRESH_SENTENCE, PLUGIN_ORIGIN) as never)
+  await pressed
+  expect(lines(logged)).toEqual([ASKED])
+  await drawn.unmount()
+  await ui.unmount()
+})
+
+test('with no row drawn in two seconds nothing is moved, one debug line says so, and the press has ended before', async ($, on) => {
+  const { submitted, logged, clock } = setUp($, on, { drawn: false })
+  if (clock === null) throw new Error('mocked clock')
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  const first = ui.press({ key: NEW })
+  await clock.settle()
+  // The press has ended: a second after it, while its wait still runs, another press acts, and takes the wait over.
+  await clock.advance(agentsWaitMs)
+  const second = ui.press({ key: REFRESH })
+  await clock.settle()
+  expect(submitted.map(each => each.text)).toEqual([NEW_AGENT_SENTENCE, REFRESH_SENTENCE])
+  await clock.advance(revealWaitMs)
+  await first
+  await second
+  expect(lines(logged)).toEqual([UNDRAWN, UNDRAWN])
+  expect(await texts(ui)).toEqual([LINE])
+  await ui.unmount()
+})
+
+test('only the plugin\'s own row of the sentence just sent is followed, never one drawn before the press', async ($, on) => {
+  const { logged, clock } = setUp($, on, { drawn: false })
+  if (clock === null) throw new Error('mocked clock')
+  await call($)
+  // A row of the same words the plugin sent before this press.
+  const before = await $.ui.mount(message('msg_before', NEW_AGENT_SENTENCE, PLUGIN_ORIGIN) as never)
+  const ui = await $.ui.mount(row('desktop'))
+  const pressed = ui.press({ key: NEW })
+  await clock.settle()
+  // That row drawn again, the person's own typing of the same words, another plugin's, the strip's other sentence.
+  await before.redraw()
+  for (const each of [
+    message('msg_typed', NEW_AGENT_SENTENCE, { kind: 'composer' }),
+    message('msg_other', NEW_AGENT_SENTENCE, { kind: 'plugin', name: 'notes', asUser: true }),
+    message('msg_refresh', REFRESH_SENTENCE, PLUGIN_ORIGIN),
+  ]) {
+    await (await $.ui.mount(each as never)).unmount()
+  }
+  await clock.advance(revealWaitMs)
+  await pressed
+  expect(lines(logged)).toEqual([UNDRAWN])
+  await before.unmount()
+  await ui.unmount()
+})
+
+test('the row of a message is drawn as the engine draws it: the hook only notes its id', async ($, on) => {
+  setUp($, on, { drawn: false })
+  const drawn = await $.ui.mount(message('msg_1', NEW_AGENT_SENTENCE, PLUGIN_ORIGIN) as never)
+  expect(await drawn.keepsBeneath()).toBe(true)
+  await drawn.unmount()
+})
+
+test('a send that did not enter, and a press that sent nothing, move nothing and wait on nothing', async ($, on) => {
+  const dropped = setUp($, on, { drop: 'A Stop stands.' })
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: NEW })
+  expect(dropped.logged).toEqual([])
+  dropped.state.status = 'busy'
+  await dropped.clock?.advance(agentsWaitMs)
+  await ui.press({ key: NEW })
+  expect(dropped.submitted).toHaveLength(1)
+  expect(dropped.logged).toEqual([])
+  await ui.unmount()
 })

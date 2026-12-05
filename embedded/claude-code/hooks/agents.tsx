@@ -1,12 +1,12 @@
 import { atom, memberOf, read, update } from 'claude-code'
-import type { On, UiPressArgument } from 'claude-code'
+import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 
 import type { JasonAgentsCall } from '../types'
 import {
   actConsent, actSentence, actWords, answerSentence, LINE, maySendIn, NO_BUTTONS_HERE, NO_CALL, noPresses, NOT_SENT,
-  pressAt, pressEnded, STILL_WORKING,
+  followSent, pressAt, pressEnded, REVEAL_SENT, revealLine, revealWaitMs, rowWatch, STILL_WORKING,
 } from './agents-core'
-import type { Act } from './agents-core'
+import type { Act, Expected } from './agents-core'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 
@@ -38,7 +38,55 @@ export const agentsTool = { name: AGENTS, description: DESCRIPTION, inputSchema:
 export const AGENTS_JUDGED =
   'Jason\'s agents strip reads nothing and runs nothing: it draws the person\'s own two buttons under the Agents card, each of which only sends a fixed sentence as the person\'s message.'
 
+/** One line of the engine's debug log, nothing on screen; a log that fails is let go. */
+function log($: EngineInterface, line: string): void {
+  try {
+    $.ui.log(line, { to: 'debug' })
+  } catch {
+    // Nothing of the press depends on the line.
+  }
+}
+
+/**
+ * After a press's sentence has entered, from the press's own handler: waits a bounded time for the row of the message it
+ * sent, then asks the engine to bring that row's top into view. The host owns the transcript's scroll; an engine with no
+ * such call, a row not drawn in time, a refusal and a throw all leave the view where it is, each with one debug line.
+ */
+async function revealSent($: EngineInterface, expected: Expected): Promise<void> {
+  const ended = typeof AbortController === 'function' ? new AbortController() : null
+  try {
+    const timeUp = $.clock.sleep(revealWaitMs, ended === null ? undefined : { signal: ended.signal })
+    // The call is its own feature test: an engine that has none loads the module all the same and throws a TypeError
+    // at the call, which `followSent` reads as no way to move the view.
+    log($, await followSent(expected.found, timeUp, requestId => $.ui.scroll({ to: { requestId }, block: 'start' })))
+  } catch {
+    log($, revealLine.failed)
+  } finally {
+    expected.done()
+    ended?.abort()
+  }
+}
+
 export const registerAgents = (on: On): void => {
+  // The rows of the strip's sentences the transcript draws, and the press waiting for its own.
+  const rows = rowWatch()
+
+  // Every user-role row the transcript draws: the hook only notes the id of a message this plugin sent with one of the
+  // strip's sentences, and passes the row on untouched. An engine that refuses the hook leaves the strip standing: its
+  // presses then find no row, and the view stays where it is.
+  try {
+    on('ui.render', { component: 'UserMessage' }, (_$, e, next) => {
+      try {
+        rows.drawn(e.requestId, e.props)
+      } catch {
+        // A row the watch cannot read is drawn as it is.
+      }
+      return next(e)
+    })
+  } catch {
+    // No row is ever noted in this engine.
+  }
+
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
   // below never reads its input, starts no program and reads no file; it only records that the call was made. Never in
   // a person's place, never over an organization's ceiling or one that cannot be read, and never where the module
@@ -89,6 +137,9 @@ export const registerAgents = (on: On): void => {
         return decided.presses
       })
       if (!acts) return
+      // The wait for the row of the message this press sends, begun before the send, since the engine may draw the row
+      // before the submit answers; kept only where the sentence entered.
+      let sentRow: Expected | null = null
       try {
         const { state } = await $.session.info()
         if (!maySendIn(state?.status)) {
@@ -96,14 +147,21 @@ export const registerAgents = (on: On): void => {
           return
         }
         await update($, member, held => (held === null ? held : { ...held, line: null }))
+        const expected = REVEAL_SENT ? rows.expect(actSentence[act]) : null
         const sent = await $.prompt.submit({ text: actSentence[act], asUser: true, consent: actConsent[act] }).catch(() => null)
         if (sent === null || sent.drop !== undefined) {
+          expected?.done()
           await update($, member, held => (held === null ? held : { ...held, line: NOT_SENT }))
+        } else {
+          sentRow = expected
         }
       } finally {
         const ended = await $.clock.now().catch(() => now)
         await update($, presses, stored => pressEnded(stored, typeof ended === 'number' && Number.isFinite(ended) ? ended : now))
       }
+      // The press has ended: its send, its second and its words stand. Only now, and still in its own handler, the
+      // person's input, does the view follow to the row of the message it sent.
+      if (sentRow !== null) await revealSent($, sentRow)
     }
 
     // No hotkey, no autoFocus, no action and no role on either button: only a click or the person's own Enter presses
