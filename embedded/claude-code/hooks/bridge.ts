@@ -4,9 +4,9 @@ import { maySendIn } from './agents-core'
 import {
   answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
   goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
-  pollMs, putBack, readBox, recalled, sends, spentBy, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER, WHISPER_LINES,
+  pollMs, pressIn, putBack, readBox, recalled, sends, spentBy, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER, WHISPER_LINES,
 } from './bridge-core'
-import type { Bridge, Memory } from './bridge-core'
+import type { Bridge, Memory, Tick } from './bridge-core'
 import { keepStamps, readStamps, storeState } from './bridge-store'
 import type { StoreState } from './bridge-store'
 import { inert } from './connect'
@@ -41,6 +41,9 @@ type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui
  */
 type Held = { bridge: Bridge; timer: Timer | null; reading: number; memory: Memory; stops: number; store: StoreState }
 
+/** A read that sends: the sentence, and what goes back into the box after the send or in its place. */
+type Sending = Extract<Tick, { act: 'send' }>
+
 /** The stamps other sessions kept, joined to the session's own where the store gave them. */
 function join(held: Held, stored: unknown): void {
   held.bridge = recalled(held.bridge, stored)
@@ -61,12 +64,12 @@ async function recall($: Engine, held: Held): Promise<void> {
 }
 
 /**
- * Where the box holds a press of a stamp this session never saw, the store is read first, for at most `storeWaitMs`, so a
- * stamp another session saw since this one was armed is not made fresh; a store that failed or did not answer in time is
- * not waited on again until it answers.
+ * Where the box holds a press of a stamp this session never saw, alone or put into the person's draft, the store is read
+ * first, for at most `storeWaitMs`, so a stamp another session saw since this one was armed is not made fresh; a store
+ * that failed or did not answer in time is not waited on again until it answers.
  */
 async function learn($: Engine, held: Held, text: string): Promise<void> {
-  const press = pressOf(text)
+  const press = pressIn(text, held.bridge.seen)
   if (press === null || held.store.down || held.bridge.fresh === press.stamp || held.bridge.stamps.includes(press.stamp)) return
   await recall($, held)
 }
@@ -78,49 +81,57 @@ function stop(held: Held): void {
 
 /**
  * A sentence taken out of the box and not sent is put back, but only into a box still empty: never over what the person
- * typed since. It is accounted for before the fill, so no read made while the fill lands finds it fresh.
+ * typed since. A sentence that was put into the person's draft goes back in that draft, where it stood (`back`, the box
+ * as it was with the stamp cut out), so the bridge never takes a draft away. It is accounted for before the fill, so no
+ * read made while the fill lands finds it fresh. The log names the sentence alone, never the draft.
  */
-async function giveBack($: Engine, held: Held, sentence: string): Promise<void> {
+async function giveBack($: Engine, held: Held, sentence: string, back: string | undefined): Promise<void> {
   const box = await $.prompt.read().catch(() => null)
   if (box === null || box.text !== '') {
     log($, logLine.notGivenBack(sentence))
     return
   }
-  held.bridge = putBack(held.bridge, sentence)
-  await $.prompt.fill({ text: sentence }).catch(() => null)
-  log($, logLine.givenBack(sentence))
+  const text = back ?? sentence
+  held.bridge = putBack(held.bridge, text)
+  await $.prompt.fill({ text }).catch(() => null)
+  log($, logLine.givenBack(sentence, back !== undefined))
 }
 
 /**
- * The draft a sent sentence's fill had replaced is put back after the send, on the same terms as a sentence: only into
- * a box still empty, never over what the person typed since, and accounted for before its fill, so it is never sent.
+ * The draft a sent sentence's fill had replaced, or was put into (`into`), is put back after the send, exactly as the
+ * bridge last read it, on the same terms as a sentence: only into a box still empty, never over what the person typed
+ * since, and accounted for before its fill, so it is never sent.
  */
-async function restoreDraft($: Engine, held: Held, draft: string): Promise<void> {
+async function restoreDraft($: Engine, held: Held, draft: string, into: boolean): Promise<void> {
   const box = await $.prompt.read().catch(() => null)
   if (box === null || box.text !== '') {
-    log($, logLine.draft('not empty'))
+    log($, logLine.draft('not empty', into))
     return
   }
   held.bridge = putBack(held.bridge, draft)
   const filled = await $.prompt.fill({ text: draft }).catch(() => null)
   if (filled === null || !filled.isFilled) {
-    log($, logLine.draft('refused'))
+    log($, logLine.draft('refused', into))
     return
   }
   held.memory = readBox(held.memory, draft)
-  log($, logLine.draft('back'))
+  log($, logLine.draft('back', into))
 }
 
-/** A send that failed puts the sentence back; one that entered puts back the draft its fill replaced, where it did. */
-async function send($: Engine, held: Held, sentence: string, restore: string | undefined): Promise<void> {
+/**
+ * A send that failed puts the sentence back, in the draft it was put into where it was; one that entered puts back the
+ * draft its fill replaced or was put into, where it did.
+ */
+async function send($: Engine, held: Held, step: Sending): Promise<void> {
+  const { sentence, restore, back } = step
   const sent = await $.prompt.submit({ text: sentence, asUser: true }).catch(() => null)
   if (wasSent(sent)) {
     log($, logLine.sent(sentence))
-    if (restore !== undefined) await restoreDraft($, held, restore)
+    if (restore !== undefined) await restoreDraft($, held, restore, step.into === true)
     return
   }
   log($, logLine.notEntered(sentence))
-  await giveBack($, held, sentence)
+  await giveBack($, held, sentence, back)
 }
 
 /** One line of the debug log, nothing on screen. */
@@ -186,10 +197,10 @@ async function tick($: Engine, held: Held): Promise<void> {
       // cause at all, so whatever the cause the box is read again: one it emptied gets the sentence back, for the
       // person's Enter; one it did not still holds it. So does one emptied before a Stop.
       if (filled === null || !filled.isFilled) log($, logLine.fillRefused(step.sentence))
-      await giveBack($, held, step.sentence)
+      await giveBack($, held, step.sentence, step.back)
       return
     }
-    void send($, held, step.sentence, step.restore)
+    void send($, held, step)
   } finally {
     held.reading = 0
   }

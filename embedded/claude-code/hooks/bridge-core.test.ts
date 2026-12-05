@@ -6,7 +6,7 @@ import {
   sendGapMs, sends, spentBy, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
   recalled, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
-import type { Bridge } from './bridge-core'
+import type { Bridge, Note } from './bridge-core'
 import { NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
 import { cardSentences, formOf, isCardSentence, sentenceTable } from './sentences'
 
@@ -490,17 +490,16 @@ test('a fill that replaced a draft is sent, and names the draft to put back afte
   }
 })
 
-test('a sentence appended to a draft is not sent: the box is left alone, and the separator is noted once', () => {
-  for (const sentence of [TODAY, P])
-    for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
-      const drafted = read(fresh(), T0 + 100, 'Dear team')
-      const tick = read(drafted.bridge, T0 + 300, `Dear team${separator}${sentence}`)
-      expect(tick, JSON.stringify(separator)).toMatchObject({ act: 'none', note: { kind: 'appended', separator } })
-      expect(tick.bridge.seen).toBe(`Dear team${separator}${sentence}`)
-      const again = read(tick.bridge, T0 + 600, `Dear team${separator}${sentence}`)
-      expect(again.act).toBe('none')
-      expect('note' in again).toBe(false)
-    }
+test('a bare sentence appended to a draft is not sent: the box is left alone, and the separator is noted once', () => {
+  for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
+    const drafted = read(fresh(), T0 + 100, 'Dear team')
+    const tick = read(drafted.bridge, T0 + 300, `Dear team${separator}${TODAY}`)
+    expect(tick, JSON.stringify(separator)).toMatchObject({ act: 'none', note: { kind: 'appended', separator } })
+    expect(tick.bridge.seen).toBe(`Dear team${separator}${TODAY}`)
+    const again = read(tick.bridge, T0 + 600, `Dear team${separator}${TODAY}`)
+    expect(again.act).toBe('none')
+    expect('note' in again).toBe(false)
+  }
   // A separator with a letter or a digit in it, or one longer than four characters, is no separator; nor is a text that
   // does not begin with the draft, nor a change an event came during.
   const drafted = read(fresh(), T0 + 100, 'Dear team').bridge
@@ -599,14 +598,17 @@ test('a read whose moment stands before the arming that landed while it read act
   expect(twice(tick.bridge, T0 + 800, P)).toMatchObject({ act: 'send', sentence: TODAY })
 })
 
-test('a press appended to a draft spends its stamp: the draft deleted later, the press left is never sent', () => {
+test('a press found after a draft, the draft then deleted with no event, is the person\'s: never sent, its stamp spent', () => {
   const drafted = read(fresh(), T0 + 100, 'Dear team').bridge
   const tick = read(drafted, T0 + 300, `Dear team ${P}`)
-  expect(tick).toMatchObject({ act: 'none', note: { kind: 'appended', separator: ' ' } })
-  expect(tick.bridge.stamps).toEqual([stampAt()])
-  // The person deletes the draft before the press, with no event the plugin hears: the press left was seen.
-  expect(read(tick.bridge, T0 + 600, P)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
-  expect(twice(tick.bridge, T0 + 600, P).act).toBe('none')
+  expect(tick.act).toBe('none')
+  expect(tick.bridge.fresh).toBe(stampAt())
+  // The person deletes the draft before the press, with no event the plugin hears: the box changed around the press.
+  const deleted = read(tick.bridge, T0 + 600, P)
+  expect(deleted).toMatchObject({ act: 'none', note: { kind: 'moved', sentence: TODAY } })
+  expect(deleted.bridge.seen).toBe(P)
+  expect(deleted.bridge.stamps).toEqual([stampAt()])
+  expect(twice(deleted.bridge, T0 + 900, P).act).toBe('none')
 })
 
 test('a closed sentence with a mark after it that is no stamp is noted in one fixed line, and never sent', () => {
@@ -771,4 +773,242 @@ test('a whisper that lands while a sentence waits puts the sentence back unsent,
   expect(noteLine({ kind: 'whispered', sentence: TODAY })).toBe(
     'jason bridge: a whisper came while refresh-today waited; it is back in the box, unsent, for the person\'s Enter.',
   )
+})
+
+// A press with a draft in the box. The desktop app puts a press's sentence into the box at the caret, with nothing between:
+// at the end of the person's draft, or inside it. A stamped sentence put so into the draft last accounted for, the draft
+// around it exactly as it stood, is judged as a press alone in the box is, sent without its stamp, and the draft put back.
+
+const DRAFT = 'мой черновик'
+const AGENTS = 'Show the Agents card again.'
+
+/** Armed at T0 with an empty box, and `draft` read in the box since. */
+const withDraft = (draft: string = DRAFT): Bridge => read(fresh(), T0 + 100, draft).bridge
+
+/** `draft` with `text` put into it at `at`, as the desktop app puts a fill at the caret: at its end where no place is named. */
+const putInto = (draft: string, text: string, at: number = draft.length): string => draft.slice(0, at) + text + draft.slice(at)
+
+/** One read at `now` of `box`, with no event during it, while the session is not idle. */
+const whileBusy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
+
+test('a press at the end of a draft, nothing between them, is sent without its stamp, and the draft put back', () => {
+  // The box as the desktop app left it, letter for letter, after a Refresh in the Agents card's header.
+  const box = `${DRAFT}${pressed(AGENTS)}`
+  const first = read(withDraft(), T0 + 300, box)
+  expect(first).toEqual({ act: 'none', bridge: { ...withDraft(), pending: { text: box, changes: 0 }, stamps: [stampAt()], fresh: stampAt() } })
+  expect(read(first.bridge, T0 + 600, box)).toEqual({
+    act: 'send',
+    sentence: AGENTS,
+    restore: DRAFT,
+    into: true,
+    back: `${DRAFT}${AGENTS}`,
+    bridge: { ...first.bridge, seen: box, sentAt: T0 + 600, spent: 'toolu_1', pending: null, fresh: null },
+  })
+})
+
+test('should the send not go, what is given back is the box as it stood, the stamp alone cut out of it', () => {
+  for (const separator of ['', ' ', '\n\n', ' - ']) {
+    const box = `Dear team${separator}${P}`
+    expect(twice(withDraft('Dear team'), T0 + 300, box), box).toMatchObject({ act: 'send', into: true, back: `Dear team${separator}${TODAY}` })
+  }
+  for (let at = 0; at < DRAFT.length; at++)
+    expect(twice(withDraft(), T0 + 300, putInto(DRAFT, P, at)), `@${at}`).toMatchObject({ act: 'send', back: putInto(DRAFT, TODAY, at) })
+  // A press alone in the box, as before: the sentence is what is given back, and the tick names nothing more.
+  const alone = twice(fresh(), T0 + 300, P)
+  expect(alone.act).toBe('send')
+  expect('into' in alone).toBe(false)
+  expect('back' in alone).toBe(false)
+})
+
+test('a press after a draft and a separator a host may put between them is sent, and the draft put back without it', () => {
+  for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
+    const tick = twice(withDraft('Dear team'), T0 + 300, `Dear team${separator}${P}`)
+    expect(tick, JSON.stringify(separator)).toMatchObject({ act: 'send', sentence: TODAY, restore: 'Dear team', into: true })
+  }
+  // A separator with a letter or a digit in it, or one longer than four characters, makes no press put into the draft:
+  // the box is left as it stands, and the stamp it holds is spent.
+  for (const box of [`Dear team ok ${P}`, `Dear team 1 ${P}`, `Dear team      ${P}`]) {
+    const tick = twice(withDraft('Dear team'), T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+    expect(tick.bridge.stamps, box).toEqual([stampAt()])
+  }
+})
+
+test('a press put inside a draft, the draft around it exactly as it stood, is sent, and the draft put back', () => {
+  for (let at = 0; at < DRAFT.length; at++) {
+    const box = putInto(DRAFT, P, at)
+    expect(twice(withDraft(), T0 + 300, box), box).toMatchObject({ act: 'send', sentence: TODAY, restore: DRAFT, into: true })
+  }
+  // Inside a draft nothing may stand between the press and the draft: the draft around it must be the draft exactly.
+  for (const box of [putInto(DRAFT, ` ${P}`, 3), putInto(DRAFT, `${P} `, 4), putInto(DRAFT, `\n${P}`, 4), putInto(DRAFT, `${P}\n`, 0)]) {
+    const tick = twice(withDraft(), T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+    expect(tick.bridge.stamps, box).toEqual([stampAt()])
+  }
+})
+
+test('a press put into a draft that the bridge will not send is left in the box as it stands, its stamp spent, the log told', () => {
+  const cases: readonly (readonly [Bridge, string, Note['kind']])[] = [
+    [{ ...withDraft(), stamps: [stampAt()] }, P, 'seen'],
+    [withDraft(), pressed(TODAY, T0 + 300 - stampWindowMs - 1), 'late'],
+    [withDraft(), pressed(GO), 'go'],
+    [{ ...withDraft(), spent: 'toolu_1' }, P, 'spent'],
+    [stopped(withDraft()), P, 'stopped'],
+  ]
+  for (const [bridge, press, kind] of cases)
+    for (const box of [putInto(DRAFT, press), putInto(DRAFT, press, 4)]) {
+      const tick = read(bridge, T0 + 300, box)
+      expect(tick, `${kind} ${box}`).toMatchObject({ act: 'none', note: { kind } })
+      expect(tick.bridge.seen).toBe(box)
+      expect(tick.bridge.fresh).toBeNull()
+      expect(tick.bridge.stamps).toContain(press.slice(-8))
+      const again = read(tick.bridge, T0 + 600, box)
+      expect(again.act).toBe('none')
+      expect('note' in again).toBe(false)
+      // The person deletes the draft around it, with no event: the press left was seen, and is never sent.
+      expect(twice(tick.bridge, T0 + 900, press).act).toBe('none')
+    }
+})
+
+test('a bare sentence put into a draft is never sent: at its end it is noted with the separator, inside it left alone', () => {
+  expect(read(withDraft(), T0 + 300, `${DRAFT}${TODAY}`)).toMatchObject({ act: 'none', note: { kind: 'appended', separator: '' } })
+  for (let at = 0; at < DRAFT.length; at++) {
+    const box = putInto(DRAFT, TODAY, at)
+    const tick = twice(withDraft(), T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+  }
+})
+
+test('while the session is busy a press in a draft waits in the box as it stands; the first idle read sends it, the draft put back', () => {
+  for (const box of [putInto(DRAFT, P), putInto(DRAFT, P, 4)]) {
+    const first = whileBusy(withDraft(), T0 + 300, box)
+    const second = whileBusy(first.bridge, T0 + 600, box)
+    expect(second, box).toMatchObject({ act: 'none', note: { kind: 'waiting', sentence: TODAY } })
+    expect(second.bridge.seen).toBe(DRAFT)
+    expect(second.bridge.spent).toBeNull()
+    const later = whileBusy(second.bridge, T0 + 90_000, box)
+    expect(later.act).toBe('none')
+    expect('note' in later).toBe(false)
+    expect(read(later.bridge, T0 + 90_300, box)).toMatchObject({ act: 'send', sentence: TODAY, restore: DRAFT, into: true })
+  }
+})
+
+test('a key while a press in a draft waits abandons it: never sent from there, its stamp spent', () => {
+  const box = putInto(DRAFT, P)
+  const waiting = whileBusy(whileBusy(withDraft(), T0 + 300, box).bridge, T0 + 600, box).bridge
+  expect(waiting.pending).toMatchObject({ text: box, waiting: true })
+  const typed = changedBy(waiting, 'edit', `${box}!`)
+  expect(typed.pending).toBeNull()
+  expect(typed.fresh).toBeNull()
+  expect(typed.stamps).toEqual([stampAt()])
+  expect(read(typed, T0 + 900, `${box}!`).act).toBe('none')
+  // Taken back to the draft, and the same press read in it again: its stamp was seen.
+  const back = changedBy(typed, 'edit', DRAFT)
+  expect(read(back, T0 + 1_200, box)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
+})
+
+test('a box that is not the draft with one press put into it, by one character, is not sent: left as it stands', () => {
+  for (const other of ['мой чернови', 'мой черновиК', 'мой черновикк', 'Мой черновик', 'мой  черновик', 'мойчерновик'])
+    for (const at of [0, 4, other.length]) {
+      const box = putInto(other, P, at)
+      const tick = twice(withDraft(), T0 + 300, box)
+      expect(tick.act, box).toBe('none')
+      expect(tick.bridge.seen, box).toBe(box)
+      expect(tick.bridge.stamps, box).toEqual([stampAt()])
+    }
+})
+
+test('two stamped sentences in a draft are not sent: the box is left as it stands, and both stamps are spent', () => {
+  const other = pressed(MORE, T0 + 1)
+  const both = [stampAt(), stampAt(T0 + 1)]
+  for (const box of [`${DRAFT}${P}${other}`, `${DRAFT}${P} ${other}`, putInto(`${DRAFT}${other}`, P, 4), `${P}${DRAFT}${other}`, putInto(putInto(DRAFT, other, 8), P, 2)]) {
+    const tick = twice(withDraft(), T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+    expect([...tick.bridge.stamps].sort(), box).toEqual(both)
+  }
+  // A draft that already holds a stamped sentence takes no other: a press put into it is left, its stamp spent.
+  const holding = withDraft(`${DRAFT}${other}`)
+  expect(holding.stamps).toEqual([stampAt(T0 + 1)])
+  for (const box of [`${DRAFT}${other}${P}`, putInto(`${DRAFT}${other}`, P, 4)]) {
+    const tick = twice(holding, T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+    expect([...tick.bridge.stamps].sort(), box).toEqual(both)
+  }
+  expect(read(holding, T0 + 300, `${DRAFT}${other}${P}`)).toMatchObject({ act: 'none', note: { kind: 'appended', separator: '' } })
+})
+
+test('a press put inside the stamp of a press the draft holds is not sent, and the box is never changed', () => {
+  const holding = `${DRAFT} ${pressed(MORE, T0 + 1)}`
+  for (let at = holding.length - 9; at <= holding.length; at++) {
+    const box = putInto(holding, P, at)
+    const tick = twice(withDraft(holding), T0 + 300, box)
+    expect(tick.act, box).toBe('none')
+    expect(tick.bridge.seen, box).toBe(box)
+  }
+})
+
+test('wherever a press lands in a draft that holds its words, the draft put back is that draft exactly, or the box is left as it stands', () => {
+  const drafts = [
+    `${TODAY} ${TODAY}`, `${TODAY}${TODAY}`, `Please: ${TODAY}`, TODAY.slice(0, -1), `${TODAY} ~`, `${TODAY} ~${stampAt().slice(0, 4)}`,
+    'a ~ b', `${TODAY} and then`, `x${TODAY}`, `${DRAFT} ${pressed(MORE, T0 + 1)}`, `${TODAY} ~${stampAt()}x`,
+  ]
+  for (const draft of drafts)
+    for (let at = 0; at <= draft.length; at++) {
+      const box = putInto(draft, P, at)
+      const tick = twice(withDraft(draft), T0 + 300, box)
+      if (tick.act === 'send') {
+        expect(tick.sentence, box).toBe(TODAY)
+        expect(tick.restore, box).toBe(draft)
+        expect(tick.back, box).toBe(putInto(draft, TODAY, at))
+      } else {
+        expect(tick.act, box).toBe('none')
+        expect(tick.bridge.seen, box).toBe(box)
+      }
+    }
+  // A draft that holds the sentence's words, but no stamp, takes the press at any place in it.
+  for (const draft of [`${TODAY} ${TODAY}`, `${TODAY}${TODAY}`, `Please: ${TODAY}`, `${TODAY} and then`, `${TODAY} ~`])
+    for (let at = 0; at <= draft.length; at++)
+      expect(twice(withDraft(draft), T0 + 300, putInto(draft, P, at)), `${draft} @${at}`).toMatchObject({ act: 'send', sentence: TODAY, restore: draft })
+})
+
+test('a press one read found, in a box changed around it since with no event, is the person\'s: never sent, the log told', () => {
+  const box = putInto(DRAFT, P)
+  const found = read(withDraft(), T0 + 300, box)
+  // The draft deleted around the press, or the press moved inside it: edits the desktop app reports with no event.
+  for (const changed of [P, putInto(DRAFT, P, 4), putInto(DRAFT, P, 0)]) {
+    const tick = read(found.bridge, T0 + 600, changed)
+    expect(tick, changed).toMatchObject({ act: 'none', note: { kind: 'moved', sentence: TODAY } })
+    expect(tick.bridge.seen).toBe(changed)
+    expect(tick.bridge.fresh).toBeNull()
+    expect(twice(tick.bridge, T0 + 900, changed).act).toBe('none')
+  }
+  // A press found alone where a draft stood, and the draft then put back before it: the same.
+  const alone = read(withDraft(), T0 + 300, P)
+  expect(read(alone.bridge, T0 + 600, box)).toMatchObject({ act: 'none', note: { kind: 'moved', sentence: TODAY } })
+  expect(logLine.moved(TODAY)).toBe('jason bridge: did not send refresh-today: the box changed around it before it was sent.')
+  expect(noteLine({ kind: 'moved', sentence: TODAY })).toBe(logLine.moved(TODAY))
+})
+
+test('a stamp anywhere in a text the box was accounted for by is spent: at arming, by an event, by a read', () => {
+  const inside = putInto(DRAFT, P, 4)
+  expect(armed(disarmed, T0, inside, 'toolu_1').stamps).toEqual([stampAt()])
+  expect(changedBy(fresh(), 'edit', `${inside}!`).stamps).toEqual([stampAt()])
+  expect(read(fresh(), T0 + 300, `${inside}!`).bridge.stamps).toEqual([stampAt()])
+  // Put back later into the draft it stood in, with no event: its stamp was seen.
+  const cleared = changedBy(armed(disarmed, T0, inside, 'toolu_1'), 'clear', DRAFT)
+  expect(read(cleared, T0 + 300, inside)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
+})
+
+test('the draft a press was put into, put back after the send, is logged in a line of its own', () => {
+  expect(logLine.draft('back', true)).toBe('jason bridge: put back the draft a card sentence was put into.')
+  expect(logLine.draft('not empty', true)).toBe('jason bridge: did not put back the draft a card sentence was put into: the box was not empty.')
+  expect(logLine.draft('refused', true)).toBe('jason bridge: did not put back the draft a card sentence was put into: the box refused it.')
+  expect(logLine.draft('back', false)).toBe(logLine.draft('back'))
+  expect(logLine.givenBack(TODAY, true)).toBe('jason bridge: put refresh-today back into the empty box, in the draft it was put into.')
+  expect(logLine.givenBack(TODAY, false)).toBe(logLine.givenBack(TODAY))
 })

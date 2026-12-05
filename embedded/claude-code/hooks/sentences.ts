@@ -102,7 +102,18 @@ export function whisperView(text: string): View | null {
  * (UTC), written in base 36 with small letters, eight characters, zeros in front. Plain characters a person can see, on
  * purpose: a host may strip a character nobody can see.
  */
-const stampedForm = /^(.+) ~([0-9a-z]{8})$/
+const stamp = ' ~([0-9a-z]{8})'
+
+/** A text that is exactly a closed sentence and its stamp, the sentence captured, then the stamp's eight characters. */
+const stampedForm = new RegExp(`^(.+)${stamp}$`)
+
+/** A stamp wherever it stands in a text, whatever stands before or after it. */
+const stampAnywhere = new RegExp(stamp, 'g')
+
+/** Every press stamp a text holds anywhere in it, by its eight characters, in the order they stand. */
+export function stampsIn(text: string): readonly string[] {
+  return [...text.matchAll(stampAnywhere)].flatMap(found => (found[1] === undefined ? [] : [found[1]]))
+}
 
 /** A stamped sentence read back: the closed sentence, its stamp's eight characters, and the moment they carry. */
 export type Press = { readonly sentence: string; readonly stamp: string; readonly at: number }
