@@ -14,10 +14,13 @@ export type Act = 'new' | 'refresh'
 
 export const actWords: Readonly<Record<Act, string>> = { new: 'New agent', refresh: 'Refresh' }
 export const actSentence: Readonly<Record<Act, string>> = { new: NEW_AGENT_SENTENCE, refresh: REFRESH_SENTENCE }
-/** The words of the press itself, which make the turn it starts the person's (the engine's `consent`). */
+/**
+ * The words of the press itself, which make the turn it starts the person's (the engine's `consent`). They say only what
+ * the strip knows: that its own button was pressed, never that a card was drawn above it.
+ */
 export const actConsent: Readonly<Record<Act, string>> = {
-  new: 'The person pressed "New agent" under Jason’s Agents card.',
-  refresh: 'The person pressed "Refresh" under Jason’s Agents card.',
+  new: 'The person pressed the "New agent" button on Jason’s agents strip.',
+  refresh: 'The person pressed the "Refresh" button on Jason’s agents strip.',
 }
 
 /** The line over the buttons. */
