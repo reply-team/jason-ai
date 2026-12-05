@@ -115,6 +115,9 @@ test('on the desktop app: one line and two buttons, New agent and Refresh, keyed
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toContain(LINE)
   expect(await keys(ui)).toEqual([NEW, REFRESH])
+  // The row wraps rather than be cut where the pane is narrow.
+  const buttonRow = (await ui.findAll({ type: 'Box' })).find(box => box.children.some(child => (child as { props?: { key?: string } }).props?.key === REFRESH))
+  expect(buttonRow?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', rowGap: 1 })
   expect((await ui.find({ type: 'Button', key: NEW }))?.text).toBe('New agent')
   expect((await ui.find({ type: 'Button', key: REFRESH }))?.text).toBe('Refresh')
   for (const button of await ui.findAll({ type: 'Button' })) {
