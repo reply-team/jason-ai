@@ -25,6 +25,7 @@ import {
 import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
 import { frameFollower } from './frame';
+import { freshView, REVEAL_FRESH } from './fresh-view';
 import { portOf, pressesOf } from './press';
 
 const root = document.getElementById('card')!;
@@ -66,6 +67,9 @@ function textOf(result: ToolResult): string {
 
 const port = portOf(window, (message) => window.parent.postMessage(message, '*'));
 
+/** The first result drawn brings the card into view where it is fresh; nothing else ever does. */
+const fresh = freshView(REVEAL_FRESH, () => root.scrollIntoView({ block: 'nearest' }));
+
 const bridge = new Bridge(port, {
     toolResult: (result) => {
         moves.next();
@@ -78,6 +82,7 @@ const bridge = new Bridge(port, {
         resultRead = answer?.asOf ?? null;
         asOfList = null;
         draw();
+        fresh.resultDrawn(sinceRead(resultRead, Date.now()));
     },
     toolCancelled: (reason) => {
         moves.next();
