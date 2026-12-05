@@ -13,10 +13,12 @@ import {
     opens,
     reportContext,
     WHISPER,
+    whisperWindowMs,
     whispers,
     type MoveHost,
 } from './agents-move';
 import { readAnswer } from './answer';
+import { armedForMs, WHISPER as BRIDGE_WHISPER } from '../../../embedded/claude-code/hooks/bridge-core';
 
 // The move between the Agents card and one agent's report, inside the card's own frame: the reports the result carries
 // in _meta (road a), a fresh report from the server's own tool where the host runs it for the page (road c), and what
@@ -281,20 +283,29 @@ describe('the whisper: the view a press moved to, said into the message box as w
     const fromReport = () =>
         bundleOf({ _meta: { 'jason/agents': list, 'jason/reports': { [id(1)]: report(1) } } }, readAnswer(report(1)));
 
-    it('is off on this branch, by the one switch', () => {
+    it("is off on this branch, by the one switch, which is the bridge's switch too", () => {
         expect(WHISPER).toBe(false);
-        expect(whispers(WHISPER, true, true)).toBe(false);
+        expect(whispers(WHISPER, true, true, 0)).toBe(false);
+        // The plugin's half reads its own constant: the two are one switch, held equal here.
+        expect(BRIDGE_WHISPER).toBe(WHISPER);
     });
 
     it('is on only with the switch, the message capability the host reported, and the _meta the result carried', () => {
-        expect(whispers(true, true, true)).toBe(true);
+        expect(whispers(true, true, true, 0)).toBe(true);
         for (const [on, reported, meta] of [
             [false, true, true],
             [true, false, true],
             [true, true, false],
             [false, false, false],
         ] as const)
-            expect(whispers(on, reported, meta)).toBe(false);
+            expect(whispers(on, reported, meta, 0)).toBe(false);
+    });
+
+    it("is on only within the ten minutes after the page drew the tool result it moves within, the bridge's own ten", () => {
+        expect(whisperWindowMs).toBe(armedForMs);
+        expect(whispers(true, true, true, whisperWindowMs - 1)).toBe(true);
+        for (const since of [whisperWindowMs, whisperWindowMs + 1, Number.POSITIVE_INFINITY, -1, Number.NaN])
+            expect(whispers(true, true, true, since)).toBe(false);
     });
 
     it("reads the result's _meta as reached only where it is an object", () => {
@@ -348,11 +359,15 @@ describe('where the page whispers', () => {
         );
         expect(main).toMatch(/listed: \(\) => void openList\(bridge, bundle, moves\.next\(\), whisper\(\)\)/);
         expect(main.match(/, whisper\(\)\)/g)).toHaveLength(2);
-        expect(main).toContain('whispers(WHISPER, bridge.reportsMessages(), reached)');
+        expect(main).toContain('whispers(WHISPER, bridge.reportsMessages(), reached, sinceResult())');
+        // The moment the result was drawn is taken where the result is drawn, and nowhere else.
+        expect(main.match(/drawnAt = /g)).toHaveLength(1);
+        const handler = main.slice(main.indexOf('toolResult:'), main.indexOf('toolCancelled:'));
+        expect(handler).toContain('drawnAt = Date.now();');
     });
 
     it('never from a tool result', () => {
         const handler = main.slice(main.indexOf('toolResult:'), main.indexOf('toolCancelled:'));
-        expect(handler).not.toMatch(/openReport|openList|sendMessage|whisper/);
+        expect(handler).not.toMatch(/openReport|openList|sendMessage|whisper\(/);
     });
 });
