@@ -66,8 +66,9 @@ So that the model's context stays small, the answer of `show_agents` carries eac
 in a part the model is not given; the model is given the counts, and it can still ask for any one agent's report with
 `show_agent`. The page draws a report from that part. A report opened from the list says that it is as of the list's
 read, with the moment. Where the host lets the card ask Jason's server for its tools, Open asks for a fresh report
-instead, and that report says nothing of being as of the list. The model is told which view is on screen, by the
-agent's id and never by a name, and is told when you go back to the list. Where a host does not hand that part to the
+instead, and that report says nothing of being as of the list. The page tells the host which view is on screen, by the
+agent's id and never by a name, and tells it when you go back to the list. Claude Code's desktop app does not hand that to
+the model today, so when you ask about one agent, name the agent you mean. Where a host does not hand that part to the
 card, a row has no Open, and an Agent report has All agents only where the list came with it or the host lets the card
 ask for the server's tools.
 
@@ -128,9 +129,11 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
   sentence as your own message, as if you had typed it, and starts a turn of the agent; it writes nothing in Jason and
   runs no program. New agent asks for a new agent to be set up with you ("I want a new agent: a new campaign set up with
   me. Tell me where to begin."); Refresh asks for the Agents card again ("Show the Agents card again."). Neither
-  sentence carries an id or a name. A press of this strip speaks as you: Claude Code counts the turn it starts as your
-  own request, which a press of the other two strips never does. For a second after any press of the strip no button of it acts, and while the agent
-  is still working a press sends nothing and says so. The buttons are drawn in the desktop app only: elsewhere a line
+  sentence carries an id or a name. A press of this strip speaks as you: in a Claude Code that knows such a press (its plugin interface declares it from about
+  2.1.336) the turn it starts counts as your own request, which a press of the other two strips never does. The desktop app
+  carried an older engine (2.1.330) when this was written, where the turn is the plugin's message sent in your words. For a second after any press of the strip no button of it acts, and while the agent
+  is working, or is waiting on you, a press sends nothing and the strip says "The agent is still working: press again once
+  its turn has ended." The buttons are drawn in the desktop app only: elsewhere a line
   says to ask the agent in words for a new agent or for the Agents card again.
 
 ## 4. A card is not an act
