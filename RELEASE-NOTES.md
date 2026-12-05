@@ -72,12 +72,13 @@ published as a pre-release for a look before 0.52.2.
   sentence waiting in the box stays there for you. A sentence you recall from your earlier messages, paste or type is
   not sent, and nor is anything else in the box. More than ten minutes after the last card, a press leaves its sentence
   in the box for you.
-- **A press with a draft in the box sends the sentence and leaves your draft.** Claude Code's desktop app puts a
-  press's sentence where your cursor stands: after your draft, inside it, or in its place. In each case the sentence is
-  sent, on the same terms as above, and your draft is put back into the box after the send, as it was. A sentence
-  without a stamp is not sent, and neither is a draft with two stamped sentences in it, nor one you changed after the
-  press: those stay in the box for you. Where the send does not go, your draft comes back with the sentence where it
-  stood.
+- **A press with a draft in the box sends the sentence and gives your draft back.** Wherever Claude Code's desktop app
+  puts a press's sentence, after your draft, inside it or in its place, the jason plugin sends the sentence, on the same
+  terms as above, and gives your draft back into the box after the send, as it was. Your draft goes back only into an
+  empty box, so a key you type in the moment between the send and its return costs the draft. A sentence without a
+  stamp is not sent, and neither is a draft with two stamped sentences in it, nor one you changed after the press: those
+  stay in the box for you. Where the send does not go, the box is given back as the press left it, without the stamp:
+  your draft with the sentence where it stood, or the sentence alone where it took your draft's place.
 - **A press carries a stamp.** The card puts its sentence into your message box with a short mark after it, a space, a
   tilde and eight letters and digits, as in "Show the Today card again. ~mxa8rb40": the moment of your press. You may
   see it for a moment before the sentence is sent. The plugin sends only a sentence whose stamp it has never seen

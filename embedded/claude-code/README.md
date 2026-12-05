@@ -249,22 +249,26 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   stamp is never sent, however it came: typed, pasted or recalled. In the desktop app a message recalled with the up
   arrow reaches the box with no event a plugin hears, exactly as a card's fill does, and the stamp is what tells them
   apart. A stamp is seen, and never sent again, wherever it stands in a read of the box the bridge does not send from,
-  in a text an event reported and in the box when a card's call arms the bridge (`stampsIn` in `hooks/sentences.ts`
-  finds every one), and in a prompt that entered: the `prompt.submit` hook takes the stamp off a prompt that is exactly
-  a stamped sentence (the person's own Enter on one the bridge left in the box; never a command's line or a prompt
-  marked `isMeta`), so the model and the conversation read the sentence alone; a press in a draft, or one the person
-  changed, enters as typed, stamp included, and the hook spends no stamp of it. A stamped sentence the bridge will not
-  send (its card's call spent, a Go not allowed, after a Stop, a stamp outside the minute, a press in a box that is not
-  the draft last read with that press put into it) spends its stamp and stays in the box, and so does a press a read
-  found and the box then lost or changed around it, should it come back. The newest two hundred stamps seen are kept for
-  the session, and, best effort, in the plugin's own store (`$.store`, key `bridge.stamps`) for later sessions: stamps
-  alone, never a text. The store never gates a send: a card's call arms at once on the session's memory and reads the
-  store without waiting on it, joining what it holds when it answers; a read of the box that first finds a stamp never
-  seen reads the store first, for at most a second, while the store answers; a write is versioned (`ifVersion`), read
-  and made again on the new version where another session wrote between, at most three times, and is tried again only
-  for a newer stamp. A store that is not there, throws, refuses or does not answer within that second is said once in
-  the log, and the session's memory and the minute bound every send as before. Where the page's clock and the engine's
-  differ by more than a minute, as for a session that runs on another computer, nothing is sent.
+  in a text an event reported, in the box when a card's call arms the bridge and in every prompt that entered, a
+  command's line and a prompt marked `isMeta` included (`stampsIn` in `hooks/sentences.ts` finds every space, tilde and
+  eight small letters or digits; `pressStampsIn` those of them that stand right after a closed sentence, the stamps of
+  presses). The `prompt.submit` hook takes the stamp off a prompt that is exactly a stamped sentence (the person's own
+  Enter on one the bridge left in the box; never a command's line or a prompt marked `isMeta`), so the model and the
+  conversation read the sentence alone; a press in a draft, or one the person changed, enters as typed, stamp included,
+  its stamp spent all the same, so a recall of it is never sent. A stamped sentence the bridge will not send (its card's
+  call spent, a Go not allowed, after a Stop, a stamp outside the minute, a press in a box that is not the draft last
+  read with that press put into it) spends its stamp and stays in the box, and so does a press a read found and the box
+  then lost or changed around it, should it come back. The newest two hundred stamps seen are kept for the session, and
+  the newest two hundred stamps of presses apart from them, so no run of such tokens in a text pushes a press's stamp
+  out; those of presses alone are kept, best effort, in the plugin's own store (`$.store`, key `bridge.stamps`) for
+  later sessions: only a stamp that stood right after one of the cards' closed sentences, never a text, nor a token of
+  that shape the person wrote. The store never gates a send: a card's call arms at once on the session's memory and
+  reads the store without waiting on it, joining what it holds when it answers; a read of the box that first finds a
+  stamp never seen reads the store first, for at most a second, while the store answers; a write is versioned
+  (`ifVersion`), read and made again on the new version where another session wrote between, at most three times, and is
+  tried again only for a newer stamp. A store that is not there, throws, refuses or does not answer within that second
+  is said once in the log, and the session's memory and the minute bound every send as before. Where the page's clock
+  and the engine's differ by more than a minute, as for a session that runs on another computer, nothing is sent.
 - **One sentence for each card's call.** The bridge keeps the id of the call that armed it last (`tool_use_id`) and
   sends one sentence for it. A further fill is accounted for and left for the person's Enter until a further card's
   call, and what stands in the box then stays the person's: a sentence put back, or a box that did not really empty,
@@ -293,12 +297,23 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   idle, as the agents strip reads it, and one that cannot be read does not): while the agent works or waits on the
   person the sentence stays in the box, unsent and its card's call unspent, and the first idle read, still the second of
   two with no event between, sends it, so the engine holds a bridged sentence behind a turn only where a turn begins in
-  the moment between that read and the send. Where the send fails it is filled back, but only into a box still empty,
-  and accounted for before that fill. Where the emptying is refused the box is read again, since a fill no app answered
-  (`unanswered`) may have landed and a hook's refusal carries no cause: a box it emptied gets the sentence back, for the
-  person's Enter. A sentence that was put into a draft goes back, in either case, as the box stood with its stamp alone
-  cut out (`back` in the send's tick), so the bridge never takes a draft away. At most one bridged send a second; a fill
-  inside that second waits for a later read.
+  the moment between that read and the send. Where the send fails the box is owed the sentence back, for the person's
+  Enter (below). Where the emptying is refused the box is read again, since a fill no app answered (`unanswered`) may
+  have landed and a hook's refusal carries no cause: a box it emptied is owed the sentence back the same way. A sentence
+  that was put into a draft goes back, in either case, as the box stood with its stamp alone cut out (`back` in the
+  send's tick), the caret after the sentence. At most one bridged send a second; a fill inside that second waits for a
+  later read.
+- **What the box is owed goes back only into an empty box.** What the bridge emptied the box of, once the send came back
+  (the draft a fill replaced or a press was put into, or the sentence a send that did not go gives back; `owedAfter` in
+  `hooks/bridge-core.ts`), is owed to the box and filled back only into a box that stands empty, accounted for before
+  each fill so it is never sent: at once, and again at each later read while the bridge is armed, a Stop since or not.
+  It is paid by a fill's answer that the box took it, or by a read that finds the box holding it (a fill no app answered
+  may have landed); only then does the log say it was put back, and where the box's answer reads otherwise than what was
+  given (the engine drops the code points a terminal draws as nothing), one more line says so. A read that rejects, an
+  event during the read and a refused fill keep it for the next read. It is dropped, with one line, at the first read
+  that finds the box holding anything else, at a prompt of the person's that enters (origin `composer`, `bridge` or
+  `sdk`, never one marked `isMeta`), and when the bridge is disarmed. So a key the person types in the moment between
+  the send and its return costs the draft.
 - **Accounted for, never sent**: whatever the box holds when the bridge is armed; a key the person types or a paste
   (`prompt.edit`), accounted before the edit settles, as the text the engine splices, and again as the box it settled
   into; and every change `prompt.change` reports, whatever its kind: a recall from history, a clear, an undo, a draft
@@ -308,19 +323,20 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   card's call armed the bridge, whose moment came before that arming.
 - **A draft the fill replaced is put back.** Where the box's text the bridge last accounted for, by a read or an event,
   was a draft (not empty, no sentence, no whisper) and the box then reads exactly a sentence with no event between, the
-  host's fill replaced that draft: the bridge sends the sentence as above and, once the send has entered, fills the
-  draft back, but only into a box still empty, accounted for before that fill, so it is never sent.
-- **A press put into a draft is sent, and the draft put back.** The desktop app's engine puts a page's fill into the
-  box at the caret, with nothing between: after the person's draft, or inside it. Where the box's text the bridge last
-  accounted for was a draft (as above, and holding no press of its own) and the box now reads that draft with exactly
-  one stamped sentence put into it and nothing else changed, the press is held to every check a press alone in the box
-  is, and sent the same way, without its stamp; once the send has entered, the draft is filled back exactly as the
-  bridge last accounted for it, never the box with something cut out of it, but only into a box still empty and
-  accounted for before that fill. At the draft's end a separator of at most four characters with no letter or digit in
-  it may stand between the draft and the press, taken as the host's and not put back; inside the draft nothing may, and
-  the box with the press cut out must be the draft exactly. The box must read so at one place alone (`insertedIn` in
-  `hooks/bridge-core.ts`), which a draft with no press of its own always does; a tilde and eight small letters or
-  digits in a draft, with no closed sentence before them, are no press (`holdsPress` in `hooks/sentences.ts`).
+  host's fill replaced that draft: the bridge sends the sentence as above and, once the send has entered, the draft is
+  owed to the box, as above, the caret at its end.
+- **A press put into a draft is sent, and the draft put back.** Wherever the desktop app puts a page's fill, after the
+  person's draft, inside it or in its place, the bridge sends the sentence and gives the draft back. Where the box's
+  text the bridge last accounted for was a draft (as above, and holding no press of its own) and the box now reads that
+  draft with exactly one stamped sentence put into it and nothing else changed, the press is held to every check a press
+  alone in the box is, and sent the same way, without its stamp; once the send has entered, the draft is owed to the box
+  exactly as the bridge last accounted for it, never the box with something cut out of it, the caret where the press's
+  sentence began (`at` in the send's tick). At the draft's end a separator of at most four characters with no letter or
+  digit in it may stand between the draft and the press, taken as the host's and not put back; inside the draft nothing
+  may, and the box with the press cut out must be the draft exactly. The box must read so at one place alone
+  (`insertedIn` in `hooks/bridge-core.ts`), which a draft with no press of its own always does; a tilde and eight small
+  letters or digits in a draft, with no closed sentence before them, are no press (`holdsPress` in
+  `hooks/sentences.ts`).
 - **A sentence after a draft that is not sent.** A bare sentence after the draft, or a press after a text it may not be
   put into (a draft holding a press of its own, a sentence), with such a separator between: the bridge leaves the box
   alone, spends every stamp in it, and logs the separator by its character codes alone, so the log tells which
@@ -373,14 +389,15 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   `jason bridge:` and holds closed words alone, a sentence named by its form in `hooks/sentences.ts` with the id it
   carries, never a word of the box: armed (by which card's tool), a send, a send that did not enter, a refused emptying,
   a sentence put back or not (alone, or in the draft it was put into), the draft a sentence replaced or was put into
-  put back or not, an appended sentence with its separator's codes, a Go no Start card allowed, a sentence of a card's
-  call already spent, a sentence an event put in the box (`edit`, `history`, `clear`, `undo`, `engine`, `app`, `other
-  plugin`, `unknown`), a sentence left in the box until the session is idle, a sentence not sent after a Stop, a
-  sentence with no stamp, a stamp seen before or outside the minute, a sentence with a mark after it that is no stamp,
-  a press the box changed around before it was sent, a whisper taken out (alone, appended, replacing a draft or from
-  inside one), one that landed over a waiting sentence, a stamp taken off a prompt, the
-  plugin's own store not answering (once for the load of the module), the view added to a
-  prompt, sends ended by a Stop, and disarmed (`ten minutes`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole list.
+  put back or not, and why not (the box not empty, a prompt of the person's first, the bridge disarmed), a box that
+  holds what was put back otherwise than it was given, an appended sentence with its separator's codes, a Go no Start
+  card allowed, a sentence of a card's call already spent, a sentence an event put in the box (`edit`, `history`,
+  `clear`, `undo`, `engine`, `app`, `other plugin`, `unknown`), a sentence left in the box until the session is idle, a
+  sentence not sent after a Stop, a sentence with no stamp, a stamp seen before or outside the minute, a sentence with a
+  mark after it that is no stamp, a press the box changed around before it was sent, a whisper taken out (alone,
+  appended, replacing a draft or from inside one), one that landed over a waiting sentence, a stamp taken off a prompt,
+  the plugin's own store not answering (once for the load of the module), the view added to a prompt, sends ended by a
+  Stop, and disarmed (`ten minutes`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole list.
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
 the Go a Start card drawn last allowed; and anything that can put text into the message box, with a fresh stamp after
@@ -561,10 +578,7 @@ Named here, not mended:
 - Only where the host's history keeps a message the person sent with its stamp as typed can a recall of it be sent, and
   then only in two cases the stamps kept across sessions, being best effort, may not cover: into another session
   already armed and idle within the minute of the press, or by a session whose engine clock runs more than a minute
-  behind the page's. And in one case of the same session, since the submit hook spends no stamp inside a longer text:
-  a draft with a press in it that the person sent by their own Enter before any read found the press, recalled within
-  the minute into a box whose text last accounted for is that same draft, while the last card's call has had no
-  sentence.
+  behind the page's.
 - A Stop that comes while a card's call arms the bridge arms nothing, so that card's whispers stay in the box for its
   ten minutes.
 - Each of the bridge's fills (the emptying, a sentence or a draft put back, a whisper taken out) replaces the box's
