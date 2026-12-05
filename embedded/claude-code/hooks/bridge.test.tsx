@@ -345,7 +345,7 @@ test('a sentence standing in the box when a card is called is not sent', async (
   expect(box.text).toBe(filled)
 })
 
-test('anything but exactly one sentence is left alone, a draft with a sentence inside it included', async ($, on) => {
+test('a sentence with no stamp is left alone with anything around it, a draft with one inside it included', async ($, on) => {
   const { clock, box, fills, submitted, press } = setUp(on)
   await card($)
   for (const text of ['hello', `Please. ${TODAY}`, `${TODAY} `, ` ${GO}`, `${TODAY}\n`]) {
@@ -660,7 +660,7 @@ test('the draft is not put back over what the person typed while the send entere
   ])
 })
 
-test('a sentence appended to the person\'s draft is not sent: the box is left alone, the separator logged by its codes', async ($, on) => {
+test('a bare sentence appended to the person\'s draft is not sent: the box is left alone, the separator logged by its codes', async ($, on) => {
   const { clock, box, fills, submitted, logged, press } = setUp(on)
   await card($)
   box.text = 'Dear team'

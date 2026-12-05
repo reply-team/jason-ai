@@ -5,15 +5,18 @@ import type { Press, View } from './sentences'
 // buttons put one of Jason's closed sentences into the message box, unsent. While a card was drawn lately in this
 // session, the bridge reads the box on a timer, and where a change no act of the person's explains left it reading
 // exactly one of those sentences with the press stamp the page puts after it, a stamp never seen before and made within
-// a minute of the engine's clock when first read, empties it and sends that sentence, bare, as the person's own words: a
-// sentence without a stamp is never sent, typed, pasted or recalled, nor one whose stamp was seen before; one for each
-// card's call, only while the session is idle (while the agent works the sentence waits in the box, unsent), and none
-// after the person's Stop. A Go is sent only after a Start card's call, and only the one that call allows. Where the fill
-// replaced the person's draft, the draft is put back after the send; where it appended the sentence to a draft, nothing
-// is sent. Everything else in the box is left alone. A whisper, the view the Agents card moved to on a press, is taken
-// out of the box and never sent, after a Stop too, until the ten minutes are over: the bridge keeps the view, and hands
-// it to the model with the person's next prompt while the Agents card is fresh. Every outcome is one fixed line of the
-// debug log, led by `jason bridge:`.
+// a minute of the engine's clock when first read, empties it and sends that sentence, bare, as the person's own words:
+// a sentence without a stamp is never sent, typed, pasted or recalled, nor one whose stamp was seen before; one for
+// each card's call, only while the session is idle (while the agent works the sentence waits in the box, unsent), and
+// none after the person's Stop. A Go is sent only after a Start card's call, and only the one that call allows. A press
+// with the person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped
+// sentence into it, at its end or inside it, the draft around it exactly as the bridge last read it; the draft is put
+// back after the send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone
+// cut out. A sentence without a stamp, in a draft or alone, two stamped sentences, and a draft that changed by one
+// character are never sent. Everything else in the box is left alone. A whisper, the view the Agents card moved to on a press, is taken out of the box and never
+// sent, alone or put into the draft, after a Stop too, until the ten minutes are over: the bridge keeps the view, and
+// hands it to the model with the person's next prompt while the Agents card is fresh. Every outcome is one fixed line
+// of the debug log, led by `jason bridge:`.
 
 /** The prefix of every tool of the cards' server, as Claude Code names a plugin's server: plugin jason, server jason. */
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'

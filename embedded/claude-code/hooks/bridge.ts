@@ -19,18 +19,21 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // nothing the person did explains left the box reading exactly one of those sentences with the press stamp the page
 // puts after it, a stamp it never saw before and made within a minute of the engine's clock, it empties the box and
 // sends that sentence without the stamp as the person's own message, one sentence for each card's call; a sentence with
-// no stamp is never sent, nor one whose stamp was seen before; a Go only after a Start card, the one
-// its call allows. While the agent is working the sentence waits in the box, unsent, and the first read that finds the
-// session idle sends it, so the bridge's sentence waits behind a turn only where one begins in that moment. A draft the
-// fill replaced is put back after the send; a sentence the fill appended to a draft is not sent. Everything else in the
-// box is left alone. The person's Stop ends sends at once; the session's end disarms it; no timer runs while it is
-// disarmed. A whisper the card's page said into the box, the view the Agents card moved to, is taken out and never
-// sent, after a Stop too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to
-// the model while the Agents card is fresh. A prompt that enters with a press stamp, the person's own Enter on a press,
-// spends the stamp and enters without it. The stamps seen are kept for the session, and, best effort, the newest of them
-// in the plugin's own store for later sessions: stamps alone, never a text; a store that fails or never answers holds
-// nothing up, and the session's memory and the minute still bound every send. Each outcome is one fixed line of the
-// debug log, led by `jason bridge:` (logLine in the core).
+// no stamp is never sent, nor one whose stamp was seen before; a Go only after a Start card, the one its call allows.
+// While the agent is working the sentence waits in the box, unsent, and the first read that finds the session idle
+// sends it, so the bridge's sentence waits behind a turn only where one begins in that moment. A press with the
+// person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped sentence into
+// it, at its end or inside it, the draft around it exactly as the bridge last read it: the draft is put back after the
+// send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone cut out.
+// Everything else in the box is left alone. The person's Stop ends sends at once; the session's end disarms it; no
+// timer runs while it is disarmed. A whisper the card's page said into the box, alone or into the draft, the view the
+// Agents card moved to, is taken out and never sent, after a Stop too, until the ten minutes are over; the view is
+// kept, and the person's next prompt carries it to the model while the Agents card is fresh. A prompt that is exactly a
+// stamped sentence, the person's own Enter on a press left alone in the box, spends the stamp and enters without it;
+// one with a stamped sentence inside a longer text enters as the person wrote it. The stamps seen are kept for the
+// session, and, best effort, the newest of them in the plugin's own store for later sessions: stamps alone, never a
+// text; a store that fails or never answers holds nothing up, and the session's memory and the minute still bound every
+// send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
 
