@@ -1807,6 +1807,33 @@ for (const how of ['ten minutes', 'end'] as const)
     ])
   })
 
+for (const how of ['ten minutes', 'end'] as const)
+  test(`a send that comes back once the bridge was disarmed (${how}) never fills the box: the draft is dropped at once, and said once`, async ($, on) => {
+    const { hold, release } = holding()
+    const { clock, box, fills, submitted, logged, press } = setUp(on, { hold })
+    await card($)
+    // The press comes in the last seconds of the ten minutes.
+    await clock.set(1_000_000 + armedForMs - 2_000)
+    box.text = 'half a thought'
+    await clock.advance(pollMs)
+    box.text = `half a thought${press(TODAY)}`
+    await clock.advance(2 * pollMs)
+    expect(submitted.map(each => each.text)).toEqual([TODAY])
+    // The bridge is disarmed while the send is still on its way; then the send enters.
+    if (how === 'end') await $.session.end({ reason: 'clear' } as never)
+    else await clock.advance(2_000)
+    await clock.advance(pollMs)
+    release()
+    await clock.advance(10 * pollMs)
+    expect(box.text).toBe('')
+    expect(fills).toEqual([''])
+    expect(lines(logged).slice(1)).toEqual([
+      `jason bridge: disarmed (${how}).`,
+      'jason bridge: sent refresh-today.',
+      'jason bridge: did not put back the draft a card sentence was put into: the bridge was disarmed.',
+    ])
+  })
+
 test('a Stop while the draft is owed keeps it owed: the draft comes back once the box takes it', async ($, on) => {
   const { hold, release } = holding()
   const { clock, box, logged, faults, press } = setUp(on, { hold })
