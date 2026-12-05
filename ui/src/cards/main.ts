@@ -24,8 +24,8 @@ import {
 } from './agents-move';
 import { Bridge, type HostContext, type ToolResult } from './bridge';
 import { pageView } from './page';
-import { frameFollower } from './frame';
-import { freshView, REVEAL_FRESH } from './fresh-view';
+import { frameFollower, heightLimit } from './frame';
+import { freshView, REVEAL_FRESH, windowFit } from './fresh-view';
 import { portOf, pressesOf } from './press';
 
 const root = document.getElementById('card')!;
@@ -67,8 +67,19 @@ function textOf(result: ToolResult): string {
 
 const port = portOf(window, (message) => window.parent.postMessage(message, '*'));
 
-/** The first result drawn brings the card into view where it is fresh; nothing else ever does. */
-const fresh = freshView(REVEAL_FRESH, () => root.scrollIntoView({ block: 'nearest' }));
+/**
+ * The first result drawn brings the card into view where it is fresh, once the host has fitted the frame to the card
+ * (the window as tall as the card's box, or as the height the host names), or at the bound; nothing else ever does.
+ */
+const fresh = freshView(
+    REVEAL_FRESH,
+    () => root.scrollIntoView({ block: 'nearest' }),
+    windowFit(
+        window,
+        () => root.getBoundingClientRect().height,
+        () => heightLimit(bridge.hostContext),
+    ),
+);
 
 const bridge = new Bridge(port, {
     toolResult: (result) => {
