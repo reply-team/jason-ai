@@ -73,16 +73,17 @@ int Scripted(string? key)
     var body = answer["body"]?.DeepClone();
     if (body is JsonObject composed && composed.ContainsKey("mark"))
     {
-        Echo(key!, composed);
+        Echo(key!, composed, answer["masks"] as JsonObject);
     }
 
     return Answer(answer["exit"]?.GetValue<int>() ?? 0, body);
 }
 
-// A preview answers with the item the agent composed, as the runtime would compose it (unmasked: the stand-in masks
-// nothing), its facts line from the staged facts and the host the item names; a send answers with the mark it was given,
-// and a hand-over with the item that mark's preview showed, so what the agent reads back is its own.
-void Echo(string key, JsonObject body)
+// A preview answers with the item the agent composed, as the runtime would compose it, its facts line from the staged
+// facts and the host the item names; a send answers with the mark it was given, and a hand-over with the item that mark's
+// preview showed, so what the agent reads back is its own. The stand-in masks only the names an answer stages beside its
+// body, each by the mark staged for it, and counts the places of each kind as the runtime does; it masks nothing else.
+void Echo(string key, JsonObject body, JsonObject? masks)
 {
     var previews = state["previews"] as JsonObject ?? [];
     state["previews"] = previews;
@@ -122,6 +123,21 @@ void Echo(string key, JsonObject body)
             ? "\n\nIn the person's words:\n" + string.Join('\n', said.ReplaceLineEndings("\n").Split('\n').Select(quoted => quoted.Length == 0 ? ">" : "> " + quoted))
             : string.Empty)
         + "\n\n" + string.Join(" | ", line);
+    var title = item.GetValueOrDefault("title");
+    var places = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (var (name, mark) in masks ?? [])
+    {
+        var counted = mark!.GetValue<string>().StartsWith("Company-", StringComparison.Ordinal) ? "companies" : "contacts";
+        places[counted] = places.GetValueOrDefault(counted) + Places(title ?? string.Empty, name) + Places(description, name);
+        title = title?.Replace(name, mark.GetValue<string>(), StringComparison.Ordinal);
+        description = description.Replace(name, mark.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    foreach (var (counted, count) in places)
+    {
+        body["masked"]![counted] = count;
+    }
+
     foreach (var target in new[] { body, body["hand_over"] as JsonObject })
     {
         if (target is null)
@@ -129,7 +145,7 @@ void Echo(string key, JsonObject body)
             continue;
         }
 
-        if (item.TryGetValue("title", out var title))
+        if (title is not null)
         {
             target["title"] = title;
         }
@@ -213,6 +229,17 @@ int Doctor()
     lists["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(utf8.GetBytes(bundle)));
     lists["problem_report_url"] = journal ? null : "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml";
     return Answer(0, lists);
+}
+
+static int Places(string text, string name)
+{
+    var count = 0;
+    for (var at = text.IndexOf(name, StringComparison.Ordinal); at >= 0; at = text.IndexOf(name, at + name.Length, StringComparison.Ordinal))
+    {
+        count++;
+    }
+
+    return count;
 }
 
 // The item a preview composes: the object on standard input, with each option that names a field over it.

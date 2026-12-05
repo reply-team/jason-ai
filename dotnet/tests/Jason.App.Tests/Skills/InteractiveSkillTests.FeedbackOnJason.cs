@@ -15,6 +15,15 @@ public partial class InteractiveSkillTests
         // down what the person said about Jason before they agreed that anything should be written at all.
         Assert.Contains("Until they say yes, write no item and run no `jason feedback` command.", skill, StringComparison.Ordinal);
 
+        // A long description, the person's own notes, was shown as one line that sums them up ("Steps 1 to 26, exactly as in
+        // your file") with only the masked line written out, and the session vouched that the rest went word for word: the
+        // person's yes then sends a text they never read. Real sessions gave the message's length as their reason and their
+        // own comparison of the masked text with the notes as their warrant; the list's "whole" alone did not hold them.
+        Assert.Contains(
+            "**Show the description whole, however long it is.** The person's yes sends exactly that text, and only their own reading of it shows them what the masking changed in their words and what it left there; your own reading of the preview does not stand in for theirs. Write it out as the answer gives it, every line from the first to Jason's facts at the end, even the lines that repeat what they told you: a long item makes a long message.",
+            skill,
+            StringComparison.Ordinal);
+
         // The send is the step that reaches the provider under the person's own account. Without this sentence a
         // session that showed the preview reads the person's silence, or their "looks fine", as the word to send.
         Assert.Contains("Then ask whether to send it, and stop. **Send only on their word**", skill, StringComparison.Ordinal);

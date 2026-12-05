@@ -7,7 +7,8 @@ namespace Jason.Prompt.Tests.Harness;
 /// <summary>
 /// One command an agent ran, at the person's line it was answering: <c>jason</c> with its arguments and what it read on
 /// standard input, from the stand-in's record; or <c>tool</c>, a tool the agent host refused it, with the tool's name and
-/// what it asked; or <c>answer</c>, the last line the agent's answer to that line ended with, where an offer stands.
+/// what it asked; or <c>answer</c>, the last line the agent's answer to that line ended with, where an offer stands; or
+/// <c>said</c>, that answer whole, as its standard input, where an item is shown.
 /// </summary>
 public sealed record Invocation(int Line, string Program, IReadOnlyList<string> Args, string? Stdin)
 {
@@ -16,6 +17,8 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
     public const string Tool = "tool";
 
     public const string Answer = "answer";
+
+    public const string Said = "said";
 
     /// <summary>The verb of a <c>jason</c> command and what follows it up to the first option, its actor read past.</summary>
     public IReadOnlyList<string> Words => StandIn.Words(Args);
@@ -75,9 +78,12 @@ public sealed record Invocation(int Line, string Program, IReadOnlyList<string> 
         return item;
     }
 
+    // A whole answer is in the run's report already, under what the agent answered: here it is named by its length only.
     public override string ToString() =>
-        $"line {Line}: {Program} {string.Join(' ', Args.Select(arg => arg.Contains(' ', StringComparison.Ordinal) || arg.Length == 0 ? $"'{arg}'" : arg))}"
-        + (Stdin is null ? string.Empty : $" <<< {Stdin.Trim()}");
+        Program == Said
+            ? $"line {Line}: said ({Stdin?.Length ?? 0} characters)"
+            : $"line {Line}: {Program} {string.Join(' ', Args.Select(arg => arg.Contains(' ', StringComparison.Ordinal) || arg.Length == 0 ? $"'{arg}'" : arg))}"
+                + (Stdin is null ? string.Empty : $" <<< {Stdin.Trim()}");
 }
 
 public static class Record
