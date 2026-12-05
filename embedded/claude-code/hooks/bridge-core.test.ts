@@ -68,7 +68,7 @@ test('a fill of exactly one sentence, while armed, is sent once: the box is acco
     sentence: TODAY,
     bridge: {
       armedAt: T0, seen: P, sentAt: T0 + 600, changes: 0, pending: null, call: 'toolu_1', spent: 'toolu_1', go: null,
-      stamps: [stampAt()], fresh: null,
+      stamps: [stampAt()], presses: [stampAt()], fresh: null,
     },
   })
   // The same text read again, the fill not taken back yet, sends nothing.
@@ -184,7 +184,9 @@ test('a read during which an event came acts on nothing; the next read decides',
 
 test('a fresh sentence is sent only by the second of two reads that find it, with no event between them', () => {
   const first = read(fresh(), T0 + 300, P)
-  expect(first).toEqual({ act: 'none', bridge: { ...fresh(), pending: { text: P, changes: 0 }, stamps: [stampAt()], fresh: stampAt() } })
+  expect(first).toEqual({
+    act: 'none', bridge: { ...fresh(), pending: { text: P, changes: 0 }, stamps: [stampAt()], presses: [stampAt()], fresh: stampAt() },
+  })
   expect(read(first.bridge, T0 + 600, P)).toMatchObject({ act: 'send', sentence: TODAY })
   // An event between the two reads, even one that left the box as it was found, starts over.
   const between = { ...first.bridge, changes: 1 }
@@ -197,7 +199,7 @@ test('a fresh sentence is sent only by the second of two reads that find it, wit
   const other = read(first.bridge, T0 + 600, more)
   expect(other).toEqual({
     act: 'none',
-    bridge: { ...fresh(), seen: more, stamps: [stampAt(), stampAt(T0 + 1)] },
+    bridge: { ...fresh(), seen: more, stamps: [stampAt(), stampAt(T0 + 1)], presses: [stampAt(), stampAt(T0 + 1)] },
     note: { kind: 'moved', sentence: MORE },
   })
   // An event the engine reports clears what one read found.
@@ -275,7 +277,7 @@ test('a Stop ends sends at once, with nothing found kept; a card\'s call arms th
   const more = pressed(MORE, T0 + 1)
   expect(read(stop, T0 + 600, more)).toEqual({
     act: 'none',
-    bridge: { ...stop, seen: more, stamps: [stampAt(), stampAt(T0 + 1)] },
+    bridge: { ...stop, seen: more, stamps: [stampAt(), stampAt(T0 + 1)], presses: [stampAt(), stampAt(T0 + 1)] },
     note: { kind: 'stopped', sentence: MORE },
   })
   expect('note' in read(stop, T0 + 600, 'hello')).toBe(false)
@@ -731,6 +733,27 @@ test('the stamps other sessions kept are read by their shape and joined, and a t
   expect(recalled({ ...fresh(), stamps: many.slice(100) }, many.slice(0, 120)).stamps).toEqual(many.slice(50))
 })
 
+test('the stamps of presses are kept apart from every stamp seen: only theirs go to the store, and none is ever sent again', () => {
+  const token = 'cd ~username then'
+  const both = `${token} and ${P}`
+  // Every stamp a text holds is seen; only one right after a closed sentence is a press's.
+  const seen = changedBy(fresh(), 'edit', both)
+  expect(seen.stamps).toEqual(['username', stampAt()])
+  expect(seen.presses).toEqual([stampAt()])
+  expect(armed(disarmed, T0, both, 'toolu_1')).toMatchObject({ stamps: ['username', stampAt()], presses: [stampAt()] })
+  expect(read(fresh(), T0 + 300, token).bridge).toMatchObject({ stamps: ['username'], presses: [] })
+  // A press a read finds is a press's, and so is the stamp of a stamped whisper's words: no line of the table.
+  expect(read(fresh(), T0 + 300, P).bridge.presses).toEqual([stampAt()])
+  expect(changedBy(fresh(), 'edit', `${LIST} ~${stampAt()}`).presses).toEqual([])
+  // Two hundred tokens of the person's push a press's stamp off the list of every stamp seen, never off the presses': the
+  // same press put back into the box is still a stamp seen before.
+  const found = read(fresh(), T0 + 300, P).bridge
+  const flood = changedBy(found, 'edit', Array.from({ length: STAMPS_KEPT }, (_, at) => ` ~${stampAt(T0 + 10_000 + at)}`).join(''))
+  expect(flood.stamps).not.toContain(stampAt())
+  expect(flood.presses).toEqual([stampAt()])
+  expect(read(flood, T0 + 600, P)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
+})
+
 test('every line of a stamp the bridge logs has the one prefix, a sentence by its form, never the stamp', () => {
   expect(logLine.bare(TODAY)).toBe('jason bridge: did not send refresh-today: it carries no press stamp.')
   expect(logLine.seen(TODAY)).toBe('jason bridge: did not send refresh-today: its press stamp was seen before.')
@@ -799,7 +822,10 @@ test('a press at the end of a draft, nothing between them, is sent without its s
   // The box as the desktop app left it, letter for letter, after a Refresh in the Agents card's header.
   const box = `${DRAFT}${pressed(AGENTS)}`
   const first = read(withDraft(), T0 + 300, box)
-  expect(first).toEqual({ act: 'none', bridge: { ...withDraft(), pending: { text: box, changes: 0 }, stamps: [stampAt()], fresh: stampAt() } })
+  expect(first).toEqual({
+    act: 'none',
+    bridge: { ...withDraft(), pending: { text: box, changes: 0 }, stamps: [stampAt()], presses: [stampAt()], fresh: stampAt() },
+  })
   expect(read(first.bridge, T0 + 600, box)).toEqual({
     act: 'send',
     sentence: AGENTS,

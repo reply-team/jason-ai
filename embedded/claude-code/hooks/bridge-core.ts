@@ -1,4 +1,4 @@
-import { formOf, holdsPress, isCardSentence, pressOf, stampsIn, whisperView } from './sentences'
+import { formOf, holdsPress, isCardSentence, pressOf, pressStampsIn, stampsIn, whisperView } from './sentences'
 import type { Press, View } from './sentences'
 
 // The composer bridge's rules, a plain core with no engine in it. A card's page has no way to send a message: its
@@ -82,7 +82,10 @@ export const stampWindowMs = 60_000
 /** How many press stamps are kept, the newest: in the session, and in the tail kept for later sessions. */
 export const STAMPS_KEPT = 200
 
-/** The key of the plugin's own store under which the tail of stamps seen is kept for later sessions: stamps, no text. */
+/**
+ * The key of the plugin's own store under which the tail of the presses' stamps seen is kept for later sessions: the
+ * stamps that stood right after one of the cards' closed sentences, and no text.
+ */
 export const STAMP_STORE_KEY = 'bridge.stamps'
 
 /**
@@ -127,10 +130,16 @@ export type Bridge = {
    */
   readonly pending: { readonly text: string; readonly changes: number; readonly waiting?: true } | null
   /**
-   * Every press stamp seen, the newest last: in a read of the box, in a text an event left, in a prompt that entered, and
-   * in the tail later sessions are kept. A stamp seen is never sent again, but the one in `fresh`.
+   * Every stamp seen, the newest last: in a read of the box, in a text an event left, in a prompt that entered, and in
+   * the tail other sessions kept. A stamp is read wherever a space, a tilde and eight small letters or digits stand, so a
+   * token of that shape in the person's text is among them. A stamp seen is never sent again, but the one in `fresh`.
    */
   readonly stamps: readonly string[]
+  /**
+   * The stamps among them that stood right after one of the cards' closed sentences, a press's, the newest last: the only
+   * ones the plugin's own store keeps for later sessions, and never sent again however many other stamps come after them.
+   */
+  readonly presses: readonly string[]
   /**
    * The stamp a read first found within the window of the engine's clock, while the box still holds it and no event came
    * since: the one stamp whose sentence may be sent. Null for none.
@@ -139,7 +148,8 @@ export type Bridge = {
 }
 
 export const disarmed: Bridge = {
-  armedAt: null, call: null, spent: null, go: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], fresh: null,
+  armedAt: null, call: null, spent: null, go: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], presses: [],
+  fresh: null,
 }
 
 /** The stamps with `more` joined to them, each once, the newest last, at most `STAMPS_KEPT`. */
@@ -157,7 +167,7 @@ const storedStamps = (stored: unknown): readonly string[] =>
 export const recalled = (bridge: Bridge, stored: unknown): Bridge =>
   ({ ...bridge, stamps: joined(storedStamps(stored), bridge.stamps) })
 
-/** The tail to keep for later sessions: what the store held, and the stamps seen here, at most `STAMPS_KEPT`. */
+/** The tail to keep for later sessions: what the store held, and the presses' stamps seen here, at most `STAMPS_KEPT`. */
 export const tailOf = (stored: unknown, stamps: readonly string[]): string[] => [...joined(storedStamps(stored), stamps)]
 
 /**
@@ -174,14 +184,17 @@ export function spentBy(bridge: Bridge, text: string): Bridge {
  * The box held `text` somewhere a sentence must not be sent from: an event left it there, the box held it when the
  * bridge was armed, or a read accounted for it unsent. Every stamp it holds, wherever it stands in it, is spent, the
  * fresh one with it, so a press the bridge had in front of it is never sent later, however the text around it changes;
- * a text with no stamp leaves the bridge as it was.
+ * those right after a closed sentence are a press's, and kept apart. A text with no stamp leaves the bridge as it was.
  */
 export function seenIn(bridge: Bridge, text: string): Bridge {
   const found = stampsIn(text)
   if (found.length === 0) return bridge
   const fresh = bridge.fresh !== null && found.includes(bridge.fresh) ? null : bridge.fresh
-  return { ...bridge, stamps: joined(bridge.stamps, found), fresh }
+  return { ...bridge, stamps: joined(bridge.stamps, found), presses: joined(bridge.presses, pressStampsIn(text)), fresh }
 }
+
+/** Whether a stamp was seen before: among every stamp seen, or among the presses' alone. */
+export const stampSeen = (bridge: Bridge, stamp: string): boolean => bridge.stamps.includes(stamp) || bridge.presses.includes(stamp)
 
 /**
  * A read at `now` found a stamped sentence. Its stamp is the fresh one: it may still be sent. Seen before: never. Never
@@ -189,11 +202,11 @@ export function seenIn(bridge: Bridge, text: string): Bridge {
  */
 function sighted(bridge: Bridge, press: Press, now: number): { readonly bridge: Bridge; readonly verdict: 'fresh' | 'seen' | 'late' } {
   if (bridge.fresh === press.stamp) return { bridge, verdict: 'fresh' }
-  if (bridge.stamps.includes(press.stamp)) return { bridge, verdict: 'seen' }
-  const stamps = joined(bridge.stamps, [press.stamp])
+  if (stampSeen(bridge, press.stamp)) return { bridge, verdict: 'seen' }
+  const seen: Bridge = { ...bridge, stamps: joined(bridge.stamps, [press.stamp]), presses: joined(bridge.presses, [press.stamp]) }
   return Math.abs(press.at - now) <= stampWindowMs
-    ? { bridge: { ...bridge, stamps, fresh: press.stamp }, verdict: 'fresh' }
-    : { bridge: { ...bridge, stamps }, verdict: 'late' }
+    ? { bridge: { ...seen, fresh: press.stamp }, verdict: 'fresh' }
+    : { bridge: seen, verdict: 'late' }
 }
 
 /** Whether the bridge is armed at `now`: armed, not ten minutes ago or longer, and not by a later clock. */

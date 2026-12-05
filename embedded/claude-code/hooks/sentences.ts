@@ -124,6 +124,17 @@ const pressAnywhere = new RegExp(`(?:${forms.map(([, form]) => form).join('|')})
  */
 export const holdsPress = (text: string): boolean => pressAnywhere.test(text)
 
+/** Every such press in a text, its stamp captured. */
+const pressesAnywhere = new RegExp(pressAnywhere.source, 'g')
+
+/**
+ * The stamps of the presses a text holds, by their eight characters, in the order they stand: a stamp right after one of
+ * the cards' closed sentences, and never a tilde and eight small letters or digits with no such sentence before them.
+ */
+export function pressStampsIn(text: string): readonly string[] {
+  return [...text.matchAll(pressesAnywhere)].flatMap(found => (found[1] === undefined ? [] : [found[1]]))
+}
+
 /** A stamped sentence read back: the closed sentence, its stamp's eight characters, and the moment they carry. */
 export type Press = { readonly sentence: string; readonly stamp: string; readonly at: number }
 

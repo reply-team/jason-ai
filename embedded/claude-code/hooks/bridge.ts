@@ -4,7 +4,8 @@ import { maySendIn } from './agents-core'
 import {
   answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
   goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
-  pollMs, pressIn, putBack, readBox, recalled, sends, spentBy, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER, WHISPER_LINES,
+  pollMs, pressIn, putBack, readBox, recalled, sends, spentBy, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent, WHISPER,
+  WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory, Tick } from './bridge-core'
 import { keepStamps, readStamps, storeState } from './bridge-store'
@@ -31,8 +32,9 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // kept, and the person's next prompt carries it to the model while the Agents card is fresh. A prompt that is exactly a
 // stamped sentence, the person's own Enter on a press left alone in the box, spends the stamp and enters without it;
 // one with a stamped sentence inside a longer text enters as the person wrote it. The stamps seen are kept for the
-// session, and, best effort, the newest of them in the plugin's own store for later sessions: stamps alone, never a
-// text; a store that fails or never answers holds nothing up, and the session's memory and the minute still bound every
+// session, and, best effort, the newest stamps of presses in the plugin's own store for later sessions: only a stamp
+// that stood right after one of the cards' closed sentences, never a text, nor a token of that shape the person wrote;
+// a store that fails or never answers holds nothing up, and the session's memory and the minute still bound every
 // send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
@@ -53,11 +55,11 @@ function join(held: Held, stored: unknown): void {
 }
 
 /**
- * The stamps seen are kept for later sessions, where one was added since the last write was tried; never awaited, so a
- * store that never answers holds nothing up.
+ * The stamps of the presses seen are kept for later sessions, where one was added since the last write was tried, and no
+ * other stamp: never awaited, so a store that never answers holds nothing up.
  */
 function keep($: Engine, held: Held): void {
-  void keepStamps($, held.store, line => log($, line), () => held.bridge.stamps, stored => join(held, stored))
+  void keepStamps($, held.store, line => log($, line), () => held.bridge.presses, stored => join(held, stored))
 }
 
 /** What the store holds is read, never awaited by a hook, and joined to the session's stamps when it answers. */
@@ -73,7 +75,7 @@ async function recall($: Engine, held: Held): Promise<void> {
  */
 async function learn($: Engine, held: Held, text: string): Promise<void> {
   const press = pressIn(text, held.bridge.seen)
-  if (press === null || held.store.down || held.bridge.fresh === press.stamp || held.bridge.stamps.includes(press.stamp)) return
+  if (press === null || held.store.down || held.bridge.fresh === press.stamp || stampSeen(held.bridge, press.stamp)) return
   await recall($, held)
 }
 

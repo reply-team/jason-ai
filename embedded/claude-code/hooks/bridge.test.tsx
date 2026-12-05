@@ -1132,6 +1132,19 @@ test('a stamp an earlier session kept is never sent; the stamps seen here are ke
   expect(store).toEqual({ 'bridge.stamps': [stampOf(1_000_000).slice(2), stampOf(1_001_500).slice(2)] })
 })
 
+test('the plugin\'s own store keeps the stamps of presses alone: a tilde and eight letters in the person\'s draft are never kept', async ($, on) => {
+  const { clock, box, submitted, store, press } = setUp(on)
+  await card($)
+  box.text = 'cd ~username then'
+  await clock.advance(pollMs)
+  expect(store).toEqual({})
+  const filled = press(TODAY)
+  box.text = `cd ~username then${filled}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  expect(store).toEqual({ 'bridge.stamps': [filled.slice(-8)] })
+})
+
 // The plugin's own store is best effort: where it fails or never answers, the bridge arms on the session's memory and
 // the minute, and one line of the debug log says so, once.
 
