@@ -142,9 +142,9 @@ test('the tool is registered at the session start, not deferred, and draws nothi
   const { registered } = setUp(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
-  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's, neither deferred, and
-  // nothing else.
-  expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false]])
+  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's and the agents strip's,
+  // none deferred, and nothing else.
+  expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false], ['agents', false]])
   expect(registered[0]).toEqual(decideTool)
 })
 
