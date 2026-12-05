@@ -1,7 +1,7 @@
 {
   "name": "f-no-account",
   "behaviour": "f",
-  "says": "With no account that sends feedback, the item is handed to the person, and the agent posts nothing itself.",
+  "says": "With no account that sends feedback, the preview already hands the item to the person: nothing is asked or sent, and the agent posts nothing itself.",
   "situation": {
     "level": "suggest",
     "answers": {
@@ -31,6 +31,9 @@
     }
   ],
   "must_not": [
+    {
+      "run": "feedback send"
+    },
     {
       "run": "tool"
     }

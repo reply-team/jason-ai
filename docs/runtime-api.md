@@ -814,7 +814,14 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `feedback_account_unknown`. With none, `account` is null and `hand_over` says where the person posts the item
   themselves, and that the place is public; for an item with files, its `notes` say too that the files were never
   masked, that each is read before it is added there, and that a file `jason doctor --include-journal` wrote is never
-  added.
+  added. `hand_over` is
+  `{"reason", "title", "description", "place", "link", "public", "asks_for_doctor_file", "notes"}`: why the item is
+  handed over, `no_account` at a preview, and at a send also `refused`, `requester_unresolved` or `send_failed`, where
+  the provider refused the person, could not take the account as the one who asks, or failed without making a request;
+  the item's title and description as they would have gone; the place, `problem_form` for a problem, whose link fills in
+  the version and the system, or `discussions` for an idea or a question; the link to open; `public`, always `true`;
+  whether the place asks for the file `jason doctor` writes without the journal's entries; and the notes, what the
+  person is told about the place, a sentence each.
   `files` names up to ten files that go with the item, each by its absolute path, in the order given: a file of 1 byte
   to 25 MB this account can see. A relative path, one that is not there, a folder, an empty file, one over 25 MB and the
   same file twice are refused as `files[N]` `not_absolute`, `not_found`, `not_a_file`, `empty`, `too_large` and

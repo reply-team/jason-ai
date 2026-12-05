@@ -63,9 +63,13 @@ public static class ActorOption
             + "and setting a role's execution profile take no default. "
             + "Inside a run every request also names its attempt in the Jason-Attempt header, whatever actor is named, "
             + "and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, "
-            + "setting a campaign's send mode, starting a campaign and asking its manager for a review are refused there, "
-            + "and so are granting or taking back a plugin's grant and setting or unsetting a route for every campaign, "
+            + "setting a campaign's send mode, starting a campaign or asking its manager for a review, "
+            + "lifting the day's launch limits and sending an item of feedback are refused there, "
+            + "and so are granting or taking back a plugin's grant, naming or taking away the default profile, "
+            + "turning a notification channel on or off and setting or unsetting a route for every campaign, "
             + "since nothing inside a run changes Jason itself. "
+            + "Creating a send to a person, changing its input and reviewing one are refused there under any actor "
+            + "but the attempt itself, which is the default there. "
             + "Reopening an ended line is refused there too unless it names, with --decision, the question the person answered.",
         Recursive = true,
     };

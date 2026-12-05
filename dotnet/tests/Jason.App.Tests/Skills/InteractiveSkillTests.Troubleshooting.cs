@@ -274,7 +274,9 @@ public partial class InteractiveSkillTests
     /// A problem is reported as a public issue with the default file attached, and the command prints the form's address
     /// once it has written the file. A session offers that link and stops there: opening the issue is the person's act. A
     /// file made with the journal's entries carries what people typed, and an issue is public the moment it is
-    /// submitted, so it goes to the support address only — the skill says so in the words the command prints.
+    /// submitted, so it goes to the support address only — the skill says so in the words the command prints. A file the
+    /// feedback skill proposes for an item goes with the item, so the link is offered where the file goes with none:
+    /// in a session holding both skills, each would otherwise propose the one file, to the team and to a public issue.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
@@ -283,7 +285,7 @@ public partial class InteractiveSkillTests
         var skill = Flattened("troubleshooting-jason");
 
         Assert.Contains(
-            "After the file is written, `jason doctor` prints the address of the repository's problem form in its result and on stderr, as `problem_report_url` in the result, with the version and the platform filled in. **Offer the person that link: opening the issue, with the file attached, is their act, never yours.**",
+            "After the file is written, `jason doctor` prints the address of the repository's problem form in its result and on stderr, as `problem_report_url` in the result, with the version and the platform filled in. **Where the person does not send the file with an item of feedback, offer them that link: opening the issue, with the file attached, is their act, never yours.**",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(

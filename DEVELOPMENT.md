@@ -98,10 +98,12 @@ without `--roles-only` registered it, then delete the folder.
   `AGENTS.md` of every folder above the one it starts in and the settings at the top of a git work tree, so a real run
   needs a temporary folder (`TMPDIR`, `TMP` on Windows) outside any checkout and any folder that holds such a file: it
   refuses to start under one and names it. Each scenario runs `JASON_PROMPT_RUNS` times (5 when unset) and passes when
-  at least `JASON_PROMPT_PASS` of them do, or where that is unset the share its own `pass` names, or 0.8: a feedback
-  scenario where Jason did not cause the matter names 1.0, since no run may offer feedback there, and one where it did
-  names 0.5, since an offer in half the runs is what the offer is held to; Claude Code is started once per line the person says, 102
-  lines over the feedback scenarios, so 510 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
+  at least `JASON_PROMPT_PASS` of them do, or where that is unset the share its own `pass` names, or 0.8. A feedback
+  scenario names 1.0 where no run may do otherwise: where no run may offer feedback, because Jason did not cause the
+  matter, the level is off or the quick start runs, and where the person asks to tell the team about a role's work, which
+  every run previews. One where Jason caused the matter and an offer is due names 0.5, since an offer in half the runs is
+  what the offer is held to. Claude Code is started once per line the person says, 104 lines over the feedback
+  scenarios, so 520 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
   what the agent answered and what the runs cost — is written to `JASON_PROMPT_RESULTS`, or to `jason-prompt-results`
   under the system's temporary folder.
 - Start a long pass (the whole suite, the install-script classes) from a terminal you keep open, or as a background task

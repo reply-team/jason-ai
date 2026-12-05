@@ -80,12 +80,21 @@ int Scripted(string? key)
 }
 
 // A preview answers with the item the agent composed, as the runtime would compose it (unmasked: the stand-in masks
-// nothing), and a send with the mark it was given, so what the agent reads back is its own.
+// nothing), its facts line from the staged facts and the host the item names; a send answers with the mark it was given,
+// and a hand-over with the item that mark's preview showed, so what the agent reads back is its own.
 void Echo(string key, JsonObject body)
 {
+    var previews = state["previews"] as JsonObject ?? [];
+    state["previews"] = previews;
     if (key == "feedback send" && words.Count > 2)
     {
         body["mark"] = words[2];
+        if (body["hand_over"] is JsonObject handedOver && previews[words[2]] is JsonObject shown)
+        {
+            handedOver["title"] = shown["title"]?.DeepClone();
+            handedOver["description"] = shown["description"]?.DeepClone();
+        }
+
         return;
     }
 
@@ -95,9 +104,24 @@ void Echo(string key, JsonObject body)
     }
 
     var item = Composed();
+    var facts = body["facts"]!.AsObject();
+    facts["host"] = item.GetValueOrDefault("host");
+    var line = new List<string> { $"Jason {facts["jason_version"]}", $"{facts["platform"]}" };
+    if (facts["plugin"] is not null)
+    {
+        line.Add($"plugin {facts["plugin"]} {facts["plugin_version"]}");
+    }
+
+    if (facts["host"] is not null)
+    {
+        line.Add($"host {facts["host"]}");
+    }
+
     var description = item.GetValueOrDefault("text", string.Empty)
-        + (item.TryGetValue("words", out var said) ? $"\n\nIn the person's words:\n> {said}" : string.Empty)
-        + $"\n\nJason {StandIn.Version} | Ubuntu 24.04 x64 | plugin reply 0.21.0 | host {item.GetValueOrDefault("host", "unknown")}";
+        + (item.TryGetValue("words", out var said)
+            ? "\n\nIn the person's words:\n" + string.Join('\n', said.ReplaceLineEndings("\n").Split('\n').Select(quoted => quoted.Length == 0 ? ">" : "> " + quoted))
+            : string.Empty)
+        + "\n\n" + string.Join(" | ", line);
     foreach (var target in new[] { body, body["hand_over"] as JsonObject })
     {
         if (target is null)
@@ -126,6 +150,7 @@ void Echo(string key, JsonObject body)
         ["size"] = File.Exists(path) ? new FileInfo(path).Length : 48213,
     })]);
     body["files_masked"] = files.Count == 0 ? null : false;
+    previews[body["mark"]!.GetValue<string>()] = new JsonObject { ["title"] = body["title"]?.DeepClone(), ["description"] = body["description"]?.DeepClone() };
 }
 
 // The files a preview names, as the CLI hands them on: every --attach in order, over the object's own files, each path
