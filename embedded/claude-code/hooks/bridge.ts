@@ -1,7 +1,8 @@
 import type { EngineInterface, On, Timer } from 'claude-code'
 
 import {
-  answered, armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, isArmedAt, mayTickAt,
+  answered, armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, goOf, isArmedAt,
+  mayTickAt, START_TOOL,
   pollMs, putBack, readBox, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory } from './bridge-core'
@@ -12,8 +13,8 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // of Jason's closed sentences into the message box, for the person to send. In Claude Code's desktop app, for ten
 // minutes after one of the cards' tools ran in the session, the bridge reads the box three times a second; where a fill
 // nothing the person did explains left the box reading exactly one of those sentences, it empties the box and sends
-// that sentence as the person's own message, one sentence for each card's call. Everything else in the box is left
-// alone. The person's Stop and the session's end disarm it at once; no timer runs while it is disarmed. A whisper the card's page said into the box, the view the Agents card
+// that sentence as the person's own message, one sentence for each card's call; a Go only after a Start card, the one
+// its call allows. Everything else in the box is left alone. The person's Stop and the session's end disarm it at once; no timer runs while it is disarmed. A whisper the card's page said into the box, the view the Agents card
 // moved to, is taken out and never sent; the view is kept, and the person's next prompt carries it to the model.
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui'>
@@ -105,16 +106,16 @@ async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof ti
 /**
  * A card's tool ran, by the call `call`: armed for ten minutes from now with one sentence to send for it, on the desktop
  * app alone and never in one of Jason's own runs. Where it was not armed, what the box holds now is accounted for, so
- * only a fill made from now on is sent.
+ * only a fill made from now on is sent. A Start card's call names `go`, the Go it allows.
  */
-async function arm($: Engine, held: Held, call: string): Promise<void> {
+async function arm($: Engine, held: Held, call: string, go: string | null | undefined): Promise<void> {
   if (await inert($)) return
   const surfaces = await $.session.surfaces()
   if (!surfaces.some(isDecidingSurface)) return
   const now = momentOf(await $.clock.now().catch(() => null))
   if (now === null) return
   const box = await $.prompt.read()
-  held.bridge = armed(held.bridge, now, box.text, call)
+  held.bridge = armed(held.bridge, now, box.text, call, go)
   held.memory = readBox(held.memory, box.text)
   if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
 }
@@ -123,13 +124,16 @@ export const registerBridge = (on: On): void => {
   const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank }
 
   // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
-  // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A fresh Agents
-  // card or Agent report shows its own first view: the view a whisper named before is forgotten.
+  // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A Start card's
+  // call allows the Go its arguments name: the start of the agent its campaign_id names, or the proposal's create where
+  // it names none. A fresh Agents card or Agent report shows its own first view: the view a whisper named before is
+  // forgotten.
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
       const result = await next(e)
       if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
-      if (answered(result)) await arm($, held, e.tool_use_id).catch(() => undefined)
+      const go = tool === START_TOOL ? goOf((e as { readonly campaign_id?: unknown }).campaign_id) : undefined
+      if (answered(result)) await arm($, held, e.tool_use_id, go).catch(() => undefined)
       return result
     })
   }

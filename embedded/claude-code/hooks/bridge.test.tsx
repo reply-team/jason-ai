@@ -12,6 +12,7 @@ const CARD_TOOLS = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'sh
 const CMP = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAV'
 const TODAY = 'Show the Today card again.'
 const GO = `Go: start the agent ${CMP}.`
+const MORE = 'Show the Needs you card.'
 const NEW = 'I want a new agent: a new campaign set up with me. Tell me where to begin.'
 
 type Surface = 'terminal' | 'desktop' | 'vscode' | 'mobile'
@@ -102,6 +103,14 @@ const card = (
   id = 'toolu_1',
 ): Promise<unknown> => $.tool.call({ tool, tool_use_id: id, input: {} } as never)
 
+/** The Start card's call, with the agent it names, as the model passes its arguments, or none. */
+const startCard = (
+  $: { tool: { call: (input: never) => Promise<unknown> } },
+  id: string,
+  campaignId?: string,
+): Promise<unknown> =>
+  $.tool.call({ tool: 'mcp__plugin_jason_jason__show_start', tool_use_id: id, who: 'CFOs', ...(campaignId === undefined ? {} : { campaign_id: campaignId }) } as never)
+
 /** The person's Stop, as the engine raises it. */
 const stopPressed = ($: { session: unknown }, isTurnRunning = true): Promise<unknown> =>
   ($.session as { stop: (e: unknown) => Promise<unknown> }).stop({ isTurnRunning, source: 'user', via: 'client' })
@@ -191,9 +200,9 @@ test('ten minutes after the last card\'s call it disarms, a send not extending t
   await clock.advance(armedForMs - pollMs)
   await card($, TODAY_TOOL, 'toolu_2')
   await clock.advance(armedForMs - 4 * pollMs)
-  box.text = GO
+  box.text = MORE
   await clock.advance(2 * pollMs)
-  expect(submitted.map(each => each.text)).toEqual([GO])
+  expect(submitted.map(each => each.text)).toEqual([MORE])
   // Ten minutes from the last card's call, not from the send, it disarms.
   await clock.advance(2 * pollMs)
   const after = reads()
@@ -206,9 +215,36 @@ test('ten minutes after the last card\'s call it disarms, a send not extending t
   await card($, TODAY_TOOL, 'toolu_3')
   await clock.advance(10 * pollMs)
   expect(submitted).toHaveLength(1)
-  box.text = GO
+  box.text = MORE
   await clock.advance(2 * pollMs)
-  expect(submitted.map(each => each.text)).toEqual([GO, GO])
+  expect(submitted.map(each => each.text)).toEqual([MORE, MORE])
+})
+
+test('a Go is sent only after a Start card: the start of the agent its call named, or create where it named none', async ($, on) => {
+  const CREATE = 'Go: create this agent as proposed.'
+  const ELSE = 'Go: start the agent cmp_01ARZ3NDEKTSV4RRFFQ69G5FAW.'
+  const { clock, box, submitted } = setUp(on)
+  // After another card, no Go is sent: it stays for the person's Enter.
+  await card($)
+  for (const go of [GO, CREATE]) {
+    box.text = go
+    await clock.advance(5 * pollMs)
+  }
+  expect(submitted).toEqual([])
+  // After a Start card that named the agent, its start alone.
+  await startCard($, 'toolu_2', CMP)
+  for (const go of ['', ELSE, CREATE, GO]) {
+    box.text = go
+    await clock.advance(5 * pollMs)
+  }
+  expect(submitted.map(each => each.text)).toEqual([GO])
+  // After a Start card that named none, create alone.
+  await startCard($, 'toolu_3')
+  for (const go of [GO, CREATE]) {
+    box.text = go
+    await clock.advance(sendGapMs + 5 * pollMs)
+  }
+  expect(submitted.map(each => each.text)).toEqual([GO, CREATE])
 })
 
 test('a sentence standing in the box when a card is called is not sent', async ($, on) => {
@@ -237,12 +273,12 @@ test('at most one bridged send a second', async ($, on) => {
   box.text = TODAY
   await clock.advance(2 * pollMs)
   await card($, TODAY_TOOL, 'toolu_2')
-  box.text = GO
+  box.text = MORE
   await clock.advance(pollMs)
   await clock.advance(pollMs)
   expect(submitted.map(each => each.text)).toEqual([TODAY])
   await clock.advance(sendGapMs)
-  expect(submitted.map(each => each.text)).toEqual([TODAY, GO])
+  expect(submitted.map(each => each.text)).toEqual([TODAY, MORE])
 })
 
 test('where the box refuses to be emptied, nothing is sent and the sentence stays for the person\'s Enter', async ($, on) => {
@@ -377,10 +413,10 @@ test('a box the person typed into is not sent, even where it comes to read exact
   }
   expect(submitted).toEqual([])
   // A fill the page made, where the person typed before the bridge read it, is left alone too.
-  box.text = GO
-  await typed($, GO, 'x')
-  await edited($, `${GO}x`, GO.length, GO.length + 1, '')
-  box.text = GO
+  box.text = MORE
+  await typed($, MORE, 'x')
+  await edited($, `${MORE}x`, MORE.length, MORE.length + 1, '')
+  box.text = MORE
   await clock.advance(10 * pollMs)
   expect(submitted).toEqual([])
 })
@@ -389,7 +425,7 @@ test('an undo, a draft the engine put back and another plugin\'s fill are not se
   const { clock, box, submitted } = setUp(on)
   await card($)
   for (const kind of ['undo', 'engine', 'plugin']) {
-    box.text = kind === 'undo' ? TODAY : kind === 'engine' ? GO : NEW
+    box.text = kind === 'undo' ? TODAY : kind === 'engine' ? MORE : NEW
     await changed($, box.text, kind)
     await clock.advance(5 * pollMs)
   }
