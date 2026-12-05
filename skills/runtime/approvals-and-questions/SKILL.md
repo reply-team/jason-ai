@@ -71,8 +71,9 @@ exactly as it is, `{"items":[{"id","mark"}]}`, and only when it holds an item, a
 rows again in text. That member holds the one item the card opened, where the card drew it whole. It is empty when
 nothing is marked, and then no strip is called: an opened item the card does not draw whole is decided in Jason Desktop
 or in words. The rows carry no mark, so never pass a row to `decide` or make a mark up: a row is opened first, by its
-Open. A row's Open puts "Show the approval apr_… in the Needs you card." (or the question) into the person's composer;
-when they send it, call `show_needs` with that item's id, and `decide` after it again where its `decide` member holds
+Open. A row's Open sends "Show the approval apr_… in the Needs you card." (or the question) as the person's message in
+Claude Code's desktop app, and elsewhere puts it into their message box for them to send; when it arrives, call
+`show_needs` with that item's id, and `decide` after it again where its `decide` member holds
 the item. The card is not an act, and the strip does not decide either: its buttons
 are the person's, and a press records their decision under their name at once, with no model in between. So never say
 that the card or the strip approved, rejected or answered anything, never call `decide` as a way of deciding, and never
