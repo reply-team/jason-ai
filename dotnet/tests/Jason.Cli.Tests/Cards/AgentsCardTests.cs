@@ -91,15 +91,67 @@ public sealed class AgentsCardTests
             ["total"] = new JsonObject
             {
                 ["people"] = all.Sum(agent => agent.Contacted),
+                ["added"] = 0,
+                ["worked_on"] = 0,
                 ["contacted"] = all.Sum(agent => agent.Contacted),
                 ["replied"] = all.Sum(agent => agent.Replied),
+                ["bounced"] = 0,
+                ["opted_out"] = 0,
+                ["removed"] = 0,
             },
         }.ToJsonString();
     }
 
-    private static CardsRuntime Holding(IReadOnlyList<Agent> agents, bool more = false, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z")
+    /// <summary>The replies judged: each agent that had replies, all of them judged interested, and the total over the agents given.</summary>
+    private static string Replies(IEnumerable<Agent> agents)
     {
-        var runtime = new CardsRuntime(zone: zone, now: now);
+        var judged = agents.Where(agent => agent.Replied > 0).ToList();
+        JsonArray Interested(int threads) => threads == 0 ? [] : [new JsonObject { ["category"] = "interested", ["replies"] = threads, ["threads"] = threads }];
+        return new JsonObject
+        {
+            ["campaigns"] = new JsonArray(judged.Select(agent => (JsonNode)new JsonObject
+            {
+                ["campaign_id"] = Id(agent.N),
+                ["replies"] = agent.Replied,
+                ["threads"] = agent.Replied,
+                ["categories"] = Interested(agent.Replied),
+            }).ToArray()),
+            ["total"] = new JsonObject
+            {
+                ["replies"] = judged.Sum(agent => agent.Replied),
+                ["threads"] = judged.Sum(agent => agent.Replied),
+                ["categories"] = Interested(judged.Sum(agent => agent.Replied)),
+            },
+        }.ToJsonString();
+    }
+
+    /// <summary>One approval for each person waiting on the person in each agent given, as a page with no further one.</summary>
+    private static string Approvals(IEnumerable<Agent> agents) => new JsonObject
+    {
+        ["items"] = new JsonArray(agents.SelectMany(agent => Enumerable.Range(1, agent.Waiting).Select(k => (JsonNode)new JsonObject
+        {
+            ["id"] = "apr_01ARZ3NDEKTSV4RRFFQ69" + agent.N.ToString("D3", CultureInfo.InvariantCulture) + k.ToString("D2", CultureInfo.InvariantCulture),
+            ["campaign_id"] = Id(agent.N),
+            ["campaign_name"] = agent.Name ?? $"Agent {agent.N}",
+            ["operation"] = "message.send",
+            ["contact_name"] = $"Person {k}",
+            ["requested_at"] = "2026-10-15T10:00:00.000Z",
+        })).ToArray()),
+        ["next_cursor"] = null,
+    }.ToJsonString();
+
+    /// <summary>The agents a read names by <c>campaign_ids</c> or <c>campaign_id</c>, or every one where it names none.</summary>
+    private static List<Agent> Asked(IReadOnlyList<Agent> agents, JsonObject body)
+    {
+        var named = body["campaign_ids"] is JsonArray ids
+            ? ids.Select(id => id!.GetValue<string>()).ToHashSet(StringComparer.Ordinal)
+            : body["campaign_id"]?.GetValue<string>() is { } one ? [one] : null;
+        return named is null ? [.. agents] : [.. agents.Where(agent => named.Contains(Id(agent.N)))];
+    }
+
+    private static CardsRuntime Holding(IReadOnlyList<Agent> agents, bool more = false, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", TimeSpan? hold = null)
+    {
+        var runtime = new CardsRuntime(zone: zone, now: now, hold: hold);
         runtime.Answer("campaign.list", List(agents, more));
         runtime.Answer("project.list", Projects());
         runtime.Answer("campaign.summary", Summary(agents));
@@ -480,6 +532,104 @@ public sealed class AgentsCardTests
         using var alone = new CardsRuntime();
         var own = (await alone.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!["structuredContent"]!;
         Assert.Equal(own.AsObject().Select(pair => pair.Key), report.AsObject().Select(pair => pair.Key));
+    }
+
+    /// <summary>
+    /// N2 of A10.1: answered from the same data, a carried report is show_agent's own report of that agent, value for value.
+    /// The card cuts its shared reads to each row; show_agent reads them narrowed to its agent; one builder makes both, so
+    /// a member the builder reads and the cut does not rebuild turns this red.
+    /// </summary>
+    [Fact]
+    public async Task A_carried_report_equals_show_agent_s_own_report_of_that_agent_value_for_value()
+    {
+        var agents = new Agent[]
+        {
+            new(1, "active", People: 12, Waiting: 2, Contacted: 11, Replied: 3),
+            new(2, "paused", Project: "prj_2", People: 4, Waiting: 1, Contacted: 5, Replied: 0),
+            new(3, "draft", People: 2, Waiting: 0, Contacted: 0, Replied: 0),
+        };
+        using var runtime = Holding(agents);
+        runtime.Answer("campaign.summary", body => Summary(Asked(agents, body)));
+        runtime.Answer("campaign.activity", body => Activity(Asked(agents, body)));
+        runtime.Answer("reply.count", body => Replies(Asked(agents, body)));
+        runtime.Answer("approval.list", body => Approvals(Asked(agents, body)));
+        runtime.Answer("decision.list", _ => "{\"items\":[],\"next_cursor\":null}");
+        runtime.Answer("campaign.get", body =>
+        {
+            var campaign = JsonNode.Parse(Jason.Cli.Tests.Human.CopyPromptTests.Fixture("campaign.get", "card-status"))!;
+            campaign["id"] = body["campaign_id"]!.GetValue<string>();
+            return campaign.ToJsonString();
+        });
+
+        var (result, _) = await CallAsync(runtime);
+
+        foreach (var agent in agents)
+        {
+            var carried = result["_meta"]!["jason/reports"]![Id(agent.N)]!;
+            var own = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(agent.N) + "\"}}}"))[0]["result"]!["structuredContent"]!;
+            Assert.Equal(own.ToJsonString(), carried.ToJsonString());
+        }
+    }
+
+    /// <summary>
+    /// N1: the waiting lists are read once for every agent, one page of a thousand, and cut to each row. Where that page
+    /// has a further one, a row's count is of the page only: its report says "more", and never that nothing waits, even
+    /// for an agent none of whose items the page held.
+    /// </summary>
+    [Fact]
+    public async Task A_report_cut_from_a_waiting_page_with_a_further_one_never_says_nothing_waits()
+    {
+        using var runtime = Holding(Three);
+        runtime.Answer("approval.list", new JsonObject
+        {
+            ["items"] = new JsonArray(new JsonObject { ["id"] = "apr_01ARZ3NDEKTSV4RRFFQ69G5F01", ["campaign_id"] = Id(1), ["operation"] = "message.send" }),
+            ["next_cursor"] = "cur_next",
+        }.ToJsonString());
+        runtime.Answer("decision.list", "{\"items\":[],\"next_cursor\":null}");
+
+        var (result, _) = await CallAsync(runtime);
+
+        var reports = result["_meta"]!["jason/reports"]!;
+        var some = reports[Id(1)]!;
+        Assert.Equal(1, some["waiting"]!["approvals"]!.GetValue<int>());
+        Assert.True(some["waiting"]!["approvals_more"]!.GetValue<bool>());
+        Assert.Contains("1+ approvals wait for your decision.", some["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        var none = reports[Id(2)]!;
+        Assert.Equal(0, none["waiting"]!["approvals"]!.GetValue<int>());
+        Assert.True(none["waiting"]!["approvals_more"]!.GetValue<bool>());
+        Assert.DoesNotContain("Nothing waits", none["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("0+ approvals wait for your decision.", none["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// F1: the rows' reads, each row's <c>campaign.get</c> and its two series, are in flight four at a time and never more.
+    /// The list's four reads and the three shared ones go before them side by side, so the card has at most seven in flight.
+    /// </summary>
+    [Fact]
+    public async Task The_rows_reads_are_in_flight_four_at_a_time()
+    {
+        var agents = Enumerable.Range(1, 12).Select(n => new Agent(n, "active", Waiting: n % 3)).ToList();
+        using var runtime = Holding(agents, hold: TimeSpan.FromMilliseconds(20));
+
+        var (result, _) = await CallAsync(runtime);
+
+        Assert.Equal(12, result["_meta"]!["jason/reports"]!.AsObject().Count);
+        Assert.Equal(36, runtime.Bodies("campaign.get").Count + runtime.Bodies("campaign.activity_by_period").Count);
+        Assert.Equal(4, runtime.PeakInFlight("campaign.get", "campaign.activity_by_period"));
+        Assert.InRange(runtime.PeakInFlight(), 4, 7);
+    }
+
+    /// <summary>F1: show_agent's own seven reads run beside the list's seven, so it has at most fourteen in flight.</summary>
+    [Fact]
+    public async Task The_agent_report_has_at_most_fourteen_reads_in_flight()
+    {
+        var agents = Enumerable.Range(1, 12).Select(n => new Agent(n, "active", Waiting: n % 3)).ToList();
+        using var runtime = Holding(agents, hold: TimeSpan.FromMilliseconds(20));
+
+        await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}");
+
+        Assert.InRange(runtime.PeakInFlight(), 7, 14);
     }
 
     /// <summary>A failed shared read leaves its part of every report null, as a failed read leaves the Agent report's.</summary>

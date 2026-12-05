@@ -15,8 +15,13 @@ namespace Jason.Cli.Cards;
 /// With <c>reports</c>, the result's <c>_meta</c> carries under <see cref="ReportsKey"/> the Agent report of every row
 /// carried, keyed by its id, each the object <c>show_agent</c> gives, composed by <see cref="AgentCard.Compose"/>: the page
 /// opens a row in its own frame, and the model, which is handed <c>structuredContent</c> alone, never reads them. Per row
-/// its <c>campaign.get</c> and its two daily series; shared by every row, one <c>reply.count</c> and the two waiting
-/// lists, cut to each agent; never more than <see cref="InFlight"/> reads at once.
+/// its <c>campaign.get</c> and its two daily series, the rows' reads, <see cref="InFlight"/> at a time; shared by every
+/// row, one <c>reply.count</c> and the two waiting lists, cut to each agent.
+/// </para>
+/// <para>
+/// What is bounded is the rows' reads alone. The list's four reads and the three shared ones go first, side by side, so
+/// the card has up to seven reads in flight, then the rows' <see cref="InFlight"/>. <c>show_agent</c> reads this card
+/// beside its own seven, so it has up to fourteen.
 /// </para>
 /// </summary>
 /// <remarks>
@@ -24,7 +29,10 @@ namespace Jason.Cli.Cards;
 /// contacted in the window, most first; then by the latest <c>updated_at</c>; ties by id. The counts of the header and of
 /// every status are over every agent the list gave, not the rows carried; beyond the list's one page they are over its
 /// first <see cref="CardFacts.ListLimit"/> agents, and <c>agents_more</c> says so (the page says "1000+"). With a status,
-/// the rows are that status's first <see cref="Rows"/>, and the counts are still over every agent.
+/// the rows are that status's first <see cref="Rows"/>, and the counts are still over every agent. The two waiting lists
+/// the reports share are one page each of <see cref="CardFacts.ListLimit"/> items over every agent, cut to each row:
+/// where a page has a further one, a report's count of it is of that page only and says "more" (<c>approvals_more</c>,
+/// <c>questions_more</c>), even for an agent whose items the page held whole, and never that nothing waits.
 /// </remarks>
 internal static class AgentsCard
 {
@@ -50,7 +58,7 @@ internal static class AgentsCard
     /// <summary>The summary's next step: the strip under the card holds New agent and Refresh, as the Start card's holds the sign-in.</summary>
     private const string Strip = "Right after this card, call mcp__jason__agents so the person can start a new agent or refresh the list under the card.";
 
-    /// <summary>How many of the reports' reads are in flight at once.</summary>
+    /// <summary>How many of the rows' reads (<c>campaign.get</c> and the two series of each row) are in flight at once.</summary>
     public const int InFlight = 4;
 
     public static async Task<CardAnswer> ReadAsync(CardReads reads, string? status, DateTimeOffset now, TimeZoneInfo zone, bool reports, CancellationToken cancellationToken)
@@ -67,7 +75,10 @@ internal static class AgentsCard
             RequestBody.Empty().Set("since", CardReads.Moment(since)).Set("until", CardReads.Moment(now)).Set("exclude_archived_contacts", true),
             cancellationToken);
         var shared = reports ? SharedAsync(reads, span, cancellationToken) : null;
-        await Task.WhenAll(list, projects, summary, activity).ConfigureAwait(false);
+
+        // The shared reads are awaited with the list's, so a read that ends the card leaves none of them unobserved.
+        Task[] first = shared is null ? [list, projects, summary, activity] : [list, projects, summary, activity, shared];
+        await Task.WhenAll(first).ConfigureAwait(false);
 
         var listed = await list.ConfigureAwait(false);
         var people = await summary.ConfigureAwait(false);
@@ -135,7 +146,9 @@ internal static class AgentsCard
     private static async Task<(CardRead Replies, CardRead Approvals, CardRead Questions)> SharedAsync(CardReads reads, AgentCard.Window span, CancellationToken cancellationToken)
     {
         var replies = reads.ReadAsync(Operations.ReplyCount, span.Body(RequestBody.Empty()), cancellationToken);
-        var (approvals, questions) = await CardFacts.WaitingAsync(reads, null, cancellationToken).ConfigureAwait(false);
+        var waiting = CardFacts.WaitingAsync(reads, null, cancellationToken);
+        await Task.WhenAll(replies, waiting).ConfigureAwait(false);
+        var (approvals, questions) = await waiting.ConfigureAwait(false);
         return (await replies.ConfigureAwait(false), approvals, questions);
     }
 
@@ -210,7 +223,10 @@ internal static class AgentsCard
         return new CardRead(shape(byId.TryGetValue(id, out var row) ? (JsonObject)row.DeepClone() : null), null);
     }
 
-    /// <summary>A waiting list cut to one agent's items, its further page kept: beyond the page the count is "more".</summary>
+    /// <summary>
+    /// A waiting list cut to one agent's items, its further page kept: the page is every agent's first
+    /// <see cref="CardFacts.ListLimit"/>, so beyond it the count is "more", for every agent alike.
+    /// </summary>
     private static CardRead Of(CardRead page, string id)
     {
         if (page.Body is null)

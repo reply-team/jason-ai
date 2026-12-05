@@ -652,7 +652,12 @@ internal sealed class CardsRuntime : IDisposable
 
     private readonly HashSet<string> _timedOut = new(StringComparer.Ordinal);
 
-    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false)
+    private readonly Dictionary<string, Func<JsonObject, string>> _shaped = new(StringComparer.Ordinal);
+
+    /// <summary>Each read as it began (+1) and ended (-1), in order, where the stand-in holds its reads.</summary>
+    private readonly List<(string Operation, int Step)> _flights = [];
+
+    public CardsRuntime(bool descriptor = true, bool unreachable = false, IReadOnlyDictionary<string, string>? variables = null, TimeZoneInfo? zone = null, string now = "2026-10-16T09:00:00Z", bool failing = false, TimeSpan? hold = null)
     {
         if (descriptor)
         {
@@ -660,38 +665,41 @@ internal sealed class CardsRuntime : IDisposable
         }
 
         var clock = new FixedClock(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture)) { Zone = zone ?? TimeZoneInfo.Utc };
+
+        HttpResponseMessage Respond(HttpRequestMessage request)
+        {
+            if (unreachable)
+            {
+                throw new HttpRequestException("Connection refused.");
+            }
+
+            if (failing)
+            {
+                throw new InvalidOperationException("SENTINEL");
+            }
+
+            var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
+            var body = JsonNode.Parse(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult())!.AsObject();
+            lock (Requests)
+            {
+                Requests.Add((operation, body));
+            }
+
+            if (_timedOut.Contains(operation))
+            {
+                throw new RuntimeTimeoutException(operation, TimeSpan.FromSeconds(30));
+            }
+
+            return _refused.TryGetValue(operation, out var refusal)
+                ? new HttpResponseMessage(refusal.Status) { Content = new StringContent("{\"error\":{\"code\":\"" + refusal.Code + "\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
+        }
+
         Environment = new CliEnvironment(
             TextWriter.Null,
             Error,
             _paths.Paths,
-            new FakeHandler(request =>
-            {
-                if (unreachable)
-                {
-                    throw new HttpRequestException("Connection refused.");
-                }
-
-                if (failing)
-                {
-                    throw new InvalidOperationException("SENTINEL");
-                }
-
-                var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
-                var body = JsonNode.Parse(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult())!.AsObject();
-                lock (Requests)
-                {
-                    Requests.Add((operation, body));
-                }
-
-                if (_timedOut.Contains(operation))
-                {
-                    throw new RuntimeTimeoutException(operation, TimeSpan.FromSeconds(30));
-                }
-
-                return _refused.TryGetValue(operation, out var refusal)
-                    ? new HttpResponseMessage(refusal.Status) { Content = new StringContent("{\"error\":{\"code\":\"" + refusal.Code + "\",\"message\":\"Refused.\",\"retryable\":true}}", Encoding.UTF8, "application/json") }
-                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(AnswerFor(operation, body), Encoding.UTF8, "application/json") };
-            }),
+            hold is { } held ? new HeldHandler(this, held, Respond) : new FakeHandler(Respond),
             Variables: variables ?? new Dictionary<string, string>(),
             Clock: clock);
     }
@@ -705,6 +713,34 @@ internal sealed class CardsRuntime : IDisposable
     public List<(string Operation, JsonObject Body)> Requests { get; } = [];
 
     public void Answer(string operation, string response) => _answers[operation] = response;
+
+    /// <summary>Answers the operation by what was asked, as a runtime answers a read narrowed to some campaigns.</summary>
+    public void Answer(string operation, Func<JsonObject, string> response) => _shaped[operation] = response;
+
+    /// <summary>A read the stand-in holds began, or ended.</summary>
+    internal void Flew(string operation, int step)
+    {
+        lock (_flights)
+        {
+            _flights.Add((operation, step));
+        }
+    }
+
+    /// <summary>The most reads that were in flight at once, of these operations, or of every one where none is named.</summary>
+    public int PeakInFlight(params string[] operations)
+    {
+        lock (_flights)
+        {
+            var (now, peak) = (0, 0);
+            foreach (var (operation, step) in _flights.Where(flight => operations.Length == 0 || operations.Contains(flight.Operation, StringComparer.Ordinal)))
+            {
+                now += step;
+                peak = Math.Max(peak, now);
+            }
+
+            return peak;
+        }
+    }
 
     public void Refuse(string operation, HttpStatusCode status = HttpStatusCode.InternalServerError, string code = "internal_error") => _refused[operation] = (status, code);
 
@@ -783,6 +819,11 @@ internal sealed class CardsRuntime : IDisposable
     /// </summary>
     private string AnswerFor(string operation, JsonObject body)
     {
+        if (_shaped.TryGetValue(operation, out var shaped))
+        {
+            return shaped(body);
+        }
+
         if (operation == "campaign.activity_by_period" && !_answers.ContainsKey(operation))
         {
             return CopyPromptTests.Fixture(operation, body["count"]?.GetValue<string>() == "replied" ? "replied-7-days" : "contacted-7-days");
@@ -798,6 +839,28 @@ internal sealed class CardsRuntime : IDisposable
         return _answers.TryGetValue(operation, out var answer)
             ? answer
             : throw new InvalidOperationException($"The stand-in runtime holds no answer for {operation}.");
+    }
+}
+
+/// <summary>
+/// The stand-in's handler where it holds its reads: each read is in flight for the time given before it is answered, and
+/// its start and end are told to the stand-in, which counts how many were in flight at once.
+/// </summary>
+internal sealed class HeldHandler(CardsRuntime runtime, TimeSpan hold, Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var operation = request.RequestUri!.AbsolutePath.Split('/')[^1];
+        runtime.Flew(operation, 1);
+        try
+        {
+            await Task.Delay(hold, cancellationToken);
+            return respond(request);
+        }
+        finally
+        {
+            runtime.Flew(operation, -1);
+        }
     }
 }
 
