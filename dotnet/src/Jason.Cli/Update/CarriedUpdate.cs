@@ -118,13 +118,14 @@ public sealed record DesktopAnswer(string State, string? Reason, string? Message
 /// (<see cref="DesktopGoWait"/>), installs nothing.
 /// </para>
 /// <para>
-/// <b>Stepping out of the folder.</b> On Windows the installer refuses while a process runs from the carried path or holds a
-/// file in the application's folder, so the carried process moves its own image out, to a folder of the updater's store on
-/// the same volume, and goes on running from there (<see cref="MovesItself"/>); Windows still reports the old path for it,
-/// so it records its id and start beside the carried file, which the installer's look passes over, and nothing else. Every
-/// way it ends where the installer put no new jason at the carried path puts one back first, a copy of its own image. On
-/// macOS the application is replaced under a running process without a refusal, and the update goes on from a copy of this
-/// jason under the data directory, which the carried process waits for.
+/// <b>Stepping out of the folder.</b> On Windows the installer refuses while a process runs from the carried path, but a
+/// server of Jason's cards, which it ends, or holds a file in the application's folder, so the carried process moves its
+/// own image out, to a folder of the updater's store on the same volume, and goes on running from there
+/// (<see cref="MovesItself"/>); Windows still reports the old path for it, so it records its id and start beside the
+/// carried file, which the installer's look passes over, and nothing else. Every way it ends where the installer put no
+/// new jason at the carried path puts one back first, a copy of its own image. On macOS the application is replaced under
+/// a running process without a refusal, and the update goes on from a copy of this jason under the data directory, which
+/// the carried process waits for.
 /// </para>
 /// <para>
 /// <b>The ledger is the command line's ledger</b>, written before each step as every update's is, with the steps' own
@@ -441,7 +442,8 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
 
     /// <summary>
     /// This jason copied under <c>&lt;data&gt;/update/applier/</c>, which continues the update once this one has ended: the
-    /// Windows installer refuses while any process runs from the carried file, and on macOS the file is replaced under it.
+    /// Windows installer refuses while any process runs from the carried file but a server of Jason's cards, which it ends,
+    /// and on macOS the file is replaced under it.
     /// </summary>
     public void CopyAside(string? runningAs)
     {
