@@ -25,19 +25,20 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // sends it, so the bridge's sentence waits behind a turn only where one begins in that moment. A press with the
 // person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped sentence into
 // it, at its end or inside it, the draft around it exactly as the bridge last read it: the draft is put back after the
-// send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone cut out. Either
-// goes back only into a box that stands empty, at once or at a later read while the bridge is armed; a box that holds
-// anything else, a prompt of the person's that enters and the disarm drop it, so a key typed in the moment between the
-// send and its return costs the draft. Everything else in the box is left alone. The person's Stop ends sends at once;
-// the session's end disarms it; no timer runs while it is disarmed. A whisper the card's page said into the box, alone
-// or into the draft, the view the Agents card moved to, is taken out and never sent, after a Stop too, until the ten
-// minutes are over; the view is kept, and the person's next prompt carries it to the model while the Agents card is
-// fresh. Every prompt spends every stamp it holds; one that is exactly a stamped sentence, the person's own Enter on a
-// press left alone in the box, enters without the stamp, and any other enters as it was written. The stamps seen are
-// kept for the session, and, best effort, the newest stamps of presses in the plugin's own store for later sessions:
-// only a stamp that stood right after one of the cards' closed sentences, never a text, nor a token of that shape the
-// person wrote; a store that fails or never answers holds nothing up, and the session's memory and the minute still
-// bound every send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
+// send, letter for letter, with the caret where the press stood, and a send that does not go gives the box back as it
+// stood, the stamp alone cut out. Either goes back only into a box that stands empty, at once or at a later read while
+// the bridge is armed; a box that holds anything else, a prompt of the person's that enters and the disarm drop it, so
+// a key typed in the moment between the send and its return costs the draft. Everything else in the box is left alone.
+// The person's Stop ends sends at once; the session's end disarms it; no timer runs while it is disarmed. A whisper the
+// card's page said into the box, alone or into the draft, the view the Agents card moved to, is taken out and never
+// sent, after a Stop too, until the ten minutes are over; the view is kept, and the person's next prompt carries it to
+// the model while the Agents card is fresh. Every prompt spends every stamp it holds; one that is exactly a stamped
+// sentence, the person's own Enter on a press left alone in the box, enters without the stamp, and any other enters as
+// it was written. The stamps seen are kept for the session, and, best effort, the newest stamps of presses in the
+// plugin's own store for later sessions: only a stamp that stood right after one of the cards' closed sentences, never
+// a text, nor a token of that shape the person wrote; a store that fails or never answers holds nothing up, and the
+// session's memory and the minute still bound every send. Each outcome is one fixed line of the debug log, led by
+// `jason bridge:` (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
 
@@ -104,12 +105,12 @@ function drop($: Engine, held: Held, why: Unpaid): void {
 }
 
 /**
- * What the box is owed is put back, but only into a box that stands empty: never over what the person typed since. A
- * read that finds the box holding anything else drops it; one that rejects, or a fill the box refused, keeps it for
- * the next read, and so does an event that came during the read. Only a fill's answer that the box took it, or a read
- * that finds the box holding it, pays it: the log says it was put back then alone, and where the box's answer reads
- * otherwise than what was given, one line more says so. It is accounted for before each fill, so no read made while
- * the fill lands finds it fresh.
+ * What the box is owed is put back, the caret where the press stood, but only into a box that stands empty: never over
+ * what the person typed since. A read that finds the box holding anything else drops it; one that rejects, or a fill
+ * the box refused, keeps it for the next read, and so does an event that came during the read. Only a fill's answer
+ * that the box took it, or a read that finds the box holding it, pays it: the log says it was put back then alone, and
+ * where the box's answer reads otherwise than what was given, one line more says so. It is accounted for before each
+ * fill, so no read made while the fill lands finds it fresh.
  */
 async function repay($: Engine, held: Held): Promise<void> {
   const owed = held.owed
@@ -132,7 +133,7 @@ async function repay($: Engine, held: Held): Promise<void> {
     }
     const before = held.bridge.seen
     held.bridge = putBack(held.bridge, owed.text)
-    const filled = await $.prompt.fill({ text: owed.text }).catch(() => null)
+    const filled = await $.prompt.fill({ text: owed.text, ...(owed.cursor === undefined ? {} : { cursor: owed.cursor }) }).catch(() => null)
     if (filled === null || !filled.isFilled) {
       if (held.bridge.seen === owed.text) held.bridge = { ...held.bridge, seen: before }
       return

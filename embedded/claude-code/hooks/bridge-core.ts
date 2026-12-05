@@ -11,13 +11,14 @@ import type { Press, View } from './sentences'
 // none after the person's Stop. A Go is sent only after a Start card's call, and only the one that call allows. A press
 // with the person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped
 // sentence into it, at its end or inside it, the draft around it exactly as the bridge last read it; the draft is put
-// back after the send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone
-// cut out; either goes back only into a box that stands empty, at once or at a later read, so a key typed in that
-// moment costs the draft. A sentence without a stamp, in a draft or alone, two stamped sentences, and a draft that
-// changed by one character are never sent. Everything else in the box is left alone. A whisper, the view the Agents
-// card moved to on a press, is taken out of the box and never sent, alone or put into the draft, after a Stop too,
-// until the ten minutes are over: the bridge keeps the view, and hands it to the model with the person's next prompt
-// while the Agents card is fresh. Every outcome is one fixed line of the debug log, led by `jason bridge:`.
+// back after the send, letter for letter, with the caret where the press stood, and a send that does not go gives the
+// box back as it stood, the stamp alone cut out; either goes back only into a box that stands empty, at once or at a
+// later read, so a key typed in that moment costs the draft. A sentence without a stamp, in a draft or alone, two
+// stamped sentences, and a draft that changed by one character are never sent. Everything else in the box is left
+// alone. A whisper, the view the Agents card moved to on a press, is taken out of the box and never sent, alone or put
+// into the draft, after a Stop too, until the ten minutes are over: the bridge keeps the view, and hands it to the
+// model with the person's next prompt while the Agents card is fresh. Every outcome is one fixed line of the debug log,
+// led by `jason bridge:`.
 
 /** The prefix of every tool of the cards' server, as Claude Code names a plugin's server: plugin jason, server jason. */
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
@@ -307,9 +308,10 @@ export type Tick =
   | { readonly act: 'none'; readonly bridge: Bridge; readonly note?: Note }
   /**
    * The box is emptied, then the sentence sent: the card's call is spent. `restore`, where there is one, is the draft the
-   * fill replaced or was put into, put back after the send. `into` says the press was put into the draft, and `back`,
-   * there alone, is what the emptied box is given back should the sentence not be sent: the box as it stood, its stamp
-   * cut out. Elsewhere the sentence is given back.
+   * fill replaced or was put into, put back after the send. `into` says the press was put into the draft; there alone,
+   * `at` is the offset in the box at which its sentence began, where the caret goes back, and `back` is what the
+   * emptied box is given back should the sentence not be sent: the box as it stood, its stamp cut out. Elsewhere the
+   * sentence is given back.
    */
   | {
     readonly act: 'send'
@@ -317,6 +319,7 @@ export type Tick =
     readonly sentence: string
     readonly restore?: string
     readonly into?: true
+    readonly at?: number
     readonly back?: string
   }
   /**
@@ -571,7 +574,7 @@ export function tickAt(
     bridge: { ...judged, seen: box, sentAt: now, spent: judged.call, pending: null, fresh: null },
     sentence,
     ...(restore === null ? {} : { restore }),
-    ...(inserted === null ? {} : { into: true as const, back: unstamped(box, inserted) }),
+    ...(inserted === null ? {} : { into: true as const, at: inserted.at, back: unstamped(box, inserted) }),
   }
 }
 
@@ -590,17 +593,30 @@ export const putBack = (bridge: Bridge, sentence: string): Bridge => ({ ...bridg
  * What the bridge owes the box it emptied, once the send came back, put back only into a box that stands empty: the
  * draft a sent sentence's fill replaced or was put into (`into`); or, where the send did not go, the sentence, in the
  * draft it was put into, where it stood, and alone where it took the draft's place or there was none. `text` is what
- * the box is filled with; the log names the sentence alone, never the draft.
+ * the box is filled with, and `cursor`, where the press was put into the draft, where the caret goes: where the press
+ * stood, in the draft at its place and after the sentence given back; elsewhere the box's own, at the end. The log
+ * names the sentence alone, never the draft.
  */
 export type Owed =
-  | { readonly kind: 'draft'; readonly text: string; readonly into: boolean }
-  | { readonly kind: 'sentence'; readonly sentence: string; readonly text: string; readonly into: boolean }
+  | { readonly kind: 'draft'; readonly text: string; readonly into: boolean; readonly cursor?: number }
+  | {
+    readonly kind: 'sentence'
+    readonly sentence: string
+    readonly text: string
+    readonly into: boolean
+    readonly cursor?: number
+  }
 
 /** What a send leaves the box owed once it came back, `entered` or not: nothing where no draft was there. */
 export function owedAfter(step: Extract<Tick, { act: 'send' }>, entered: boolean): Owed | null {
   const into = step.into === true
-  if (entered) return step.restore === undefined ? null : { kind: 'draft', text: step.restore, into }
-  return { kind: 'sentence', sentence: step.sentence, text: step.back ?? step.sentence, into }
+  const at = step.at
+  if (entered) {
+    if (step.restore === undefined) return null
+    return { kind: 'draft', text: step.restore, into, ...(at === undefined ? {} : { cursor: Math.min(at, step.restore.length) }) }
+  }
+  const text = step.back ?? step.sentence
+  return { kind: 'sentence', sentence: step.sentence, text, into, ...(at === undefined ? {} : { cursor: at + step.sentence.length }) }
 }
 
 /** The line that says what became of what was owed: put back, or why it was not. */

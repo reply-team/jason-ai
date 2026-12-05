@@ -1860,3 +1860,39 @@ test('a put-back no app answered that landed all the same is found by the next r
   expect(fills).toEqual(['', 'half a thought'])
   expect(lines(logged).slice(1)).toEqual(['jason bridge: sent refresh-today.', 'jason bridge: put back the draft a card sentence was put into.'])
 })
+
+// The caret goes back where the press stood: the page's press stood at the caret, and the box put back is the person's.
+
+test('the draft put back after a press inside it has the caret at the press\'s place', async ($, on) => {
+  const { clock, box, fills, carets, press } = setUp(on)
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(fills).toEqual(['', 'Dear team, see below'])
+  expect(carets).toEqual([undefined, 'Dear team, '.length])
+})
+
+test('what a send that did not enter gives back has the caret after the sentence, where the press left it', async ($, on) => {
+  const { clock, box, fills, carets, press } = setUp(on, { drop: 'a Stop stands' })
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(fills).toEqual(['', `Dear team, ${TODAY}see below`])
+  expect(carets).toEqual([undefined, `Dear team, ${TODAY}`.length])
+  expect(box.text).toBe(`Dear team, ${TODAY}see below`)
+})
+
+test('a draft a press took the place of is put back with the box\'s own caret, at its end', async ($, on) => {
+  const { clock, box, fills, carets, press } = setUp(on)
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(carets).toEqual([undefined, undefined])
+})

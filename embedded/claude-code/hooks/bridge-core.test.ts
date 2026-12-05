@@ -838,6 +838,7 @@ test('a press at the end of a draft, nothing between them, is sent without its s
     sentence: AGENTS,
     restore: DRAFT,
     into: true,
+    at: DRAFT.length,
     back: `${DRAFT}${AGENTS}`,
     bridge: { ...first.bridge, seen: box, sentAt: T0 + 600, spent: 'toolu_1', pending: null, fresh: null },
   })
@@ -862,11 +863,11 @@ test('what the bridge owes the box once a send came back: the draft named to put
   const replaced = twice(withDraft('half a thought'), T0 + 300, P)
   const alone = twice(fresh(), T0 + 300, P)
   if (into.act !== 'send' || replaced.act !== 'send' || alone.act !== 'send') throw new Error('each of the three is sent')
-  expect(owedAfter(into, true)).toEqual({ kind: 'draft', text: 'Dear team', into: true })
+  expect(owedAfter(into, true)).toEqual({ kind: 'draft', text: 'Dear team', into: true, cursor: 9 })
   expect(owedAfter(replaced, true)).toEqual({ kind: 'draft', text: 'half a thought', into: false })
   expect(owedAfter(alone, true)).toBeNull()
   // A send that did not go: the sentence in the draft it was put into, where it stood; else the sentence alone.
-  expect(owedAfter(into, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: `Dear team${TODAY}`, into: true })
+  expect(owedAfter(into, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: `Dear team${TODAY}`, into: true, cursor: 9 + TODAY.length })
   expect(owedAfter(replaced, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: TODAY, into: false })
   expect(owedAfter(alone, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: TODAY, into: false })
   // Each is logged as the bridge's lines for a draft, or for a sentence, say it.
@@ -876,6 +877,30 @@ test('what the bridge owes the box once a send came back: the draft named to put
   expect(owedLine(draft, 'not empty')).toBe(logLine.draft('not empty', true))
   expect(owedLine(sentence, 'back')).toBe(logLine.givenBack(TODAY))
   expect(owedLine(sentence, 'disarmed')).toBe(logLine.notGivenBack(TODAY, 'disarmed'))
+})
+
+test('what is owed puts the caret back where the press stood: in the draft at its place, after the sentence given back', () => {
+  for (let at = 0; at <= DRAFT.length; at++) {
+    const tick = twice(withDraft(), T0 + 300, putInto(DRAFT, P, at))
+    if (tick.act !== 'send') throw new Error(`a press at ${at} is sent`)
+    expect(owedAfter(tick, true), `@${at}`).toEqual({ kind: 'draft', text: DRAFT, into: true, cursor: at })
+    expect(owedAfter(tick, false), `@${at}`).toEqual({
+      kind: 'sentence', sentence: TODAY, text: putInto(DRAFT, TODAY, at), into: true, cursor: at + TODAY.length,
+    })
+  }
+  // After a separator at the draft's end: the draft goes back without it, the caret at its end.
+  const after = twice(withDraft('Dear team'), T0 + 300, `Dear team\n\n${P}`)
+  if (after.act !== 'send') throw new Error('a press after a separator is sent')
+  expect(owedAfter(after, true)).toEqual({ kind: 'draft', text: 'Dear team', into: true, cursor: 9 })
+  expect(owedAfter(after, false)).toEqual({
+    kind: 'sentence', sentence: TODAY, text: `Dear team\n\n${TODAY}`, into: true, cursor: 11 + TODAY.length,
+  })
+  // A press that took the draft's place, or stood alone, names no caret: the box's own, at the end.
+  const replaced = twice(withDraft('half a thought'), T0 + 300, P)
+  if (replaced.act !== 'send') throw new Error('a press that replaced the draft is sent')
+  expect('at' in replaced).toBe(false)
+  expect('cursor' in (owedAfter(replaced, true) ?? {})).toBe(false)
+  expect('cursor' in (owedAfter(replaced, false) ?? {})).toBe(false)
 })
 
 test('a press after a draft and a separator a host may put between them is sent, and the draft put back without it', () => {
