@@ -312,16 +312,17 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   draft back, but only into a box still empty, accounted for before that fill, so it is never sent.
 - **A press put into a draft is sent, and the draft put back.** The desktop app's engine puts a page's fill into the
   box at the caret, with nothing between: after the person's draft, or inside it. Where the box's text the bridge last
-  accounted for was a draft (as above, and holding no stamp of its own) and the box now reads that draft with exactly
+  accounted for was a draft (as above, and holding no press of its own) and the box now reads that draft with exactly
   one stamped sentence put into it and nothing else changed, the press is held to every check a press alone in the box
   is, and sent the same way, without its stamp; once the send has entered, the draft is filled back exactly as the
   bridge last accounted for it, never the box with something cut out of it, but only into a box still empty and
   accounted for before that fill. At the draft's end a separator of at most four characters with no letter or digit in
   it may stand between the draft and the press, taken as the host's and not put back; inside the draft nothing may, and
   the box with the press cut out must be the draft exactly. The box must read so at one place alone (`insertedIn` in
-  `hooks/bridge-core.ts`), which a draft with no stamp of its own always does.
+  `hooks/bridge-core.ts`), which a draft with no press of its own always does; a tilde and eight small letters or
+  digits in a draft, with no closed sentence before them, are no press (`holdsPress` in `hooks/sentences.ts`).
 - **A sentence after a draft that is not sent.** A bare sentence after the draft, or a press after a text it may not be
-  put into (a draft holding a stamp of its own, a sentence), with such a separator between: the bridge leaves the box
+  put into (a draft holding a press of its own, a sentence), with such a separator between: the bridge leaves the box
   alone, spends every stamp in it, and logs the separator by its character codes alone, so the log tells which
   separator the host uses.
 - **A box changed around a found press is the person's.** A press a read found, in a box changed around it since with

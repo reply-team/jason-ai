@@ -115,6 +115,15 @@ export function stampsIn(text: string): readonly string[] {
   return [...text.matchAll(stampAnywhere)].flatMap(found => (found[1] === undefined ? [] : [found[1]]))
 }
 
+/** One of the cards' closed sentences with a stamp right after it, wherever it stands in a text. */
+const pressAnywhere = new RegExp(`(?:${forms.map(([, form]) => form).join('|')})${stamp}`)
+
+/**
+ * Whether a text holds a press anywhere in it: one of the cards' closed sentences, a stamp right after it, whatever
+ * stands before or after them. A tilde and eight small letters or digits with no such sentence before them is no press.
+ */
+export const holdsPress = (text: string): boolean => pressAnywhere.test(text)
+
 /** A stamped sentence read back: the closed sentence, its stamp's eight characters, and the moment they carry. */
 export type Press = { readonly sentence: string; readonly stamp: string; readonly at: number }
 

@@ -943,6 +943,16 @@ test('two stamped sentences in a draft are not sent: the box is left as it stand
   expect(read(holding, T0 + 300, `${DRAFT}${other}${P}`)).toMatchObject({ act: 'none', note: { kind: 'appended', separator: '' } })
 })
 
+test('a draft with a tilde and eight small letters or digits in it, no sentence before them, takes a press as any draft does', () => {
+  for (const draft of ['cd ~username then', 'about ~12345678 rows', `${DRAFT} ~abcdefgh`, `${TODAY.slice(0, -1)} ~abcdefgh`])
+    for (const at of [0, 4, draft.length]) {
+      const box = putInto(draft, P, at)
+      expect(twice(withDraft(draft), T0 + 300, box), box).toMatchObject({
+        act: 'send', sentence: TODAY, restore: draft, into: true, back: putInto(draft, TODAY, at),
+      })
+    }
+})
+
 test('a press put inside the stamp of a press the draft holds is not sent, and the box is never changed', () => {
   const holding = `${DRAFT} ${pressed(MORE, T0 + 1)}`
   for (let at = holding.length - 9; at <= holding.length; at++) {

@@ -1,4 +1,4 @@
-import { formOf, isCardSentence, pressOf, stampsIn, whisperView } from './sentences'
+import { formOf, holdsPress, isCardSentence, pressOf, stampsIn, whisperView } from './sentences'
 import type { Press, View } from './sentences'
 
 // The composer bridge's rules, a plain core with no engine in it. A card's page has no way to send a message: its
@@ -268,7 +268,7 @@ export type WhisperHow = 'alone' | 'appended' | 'replaced' | 'inserted'
 export type Note =
   /**
    * A sentence after a text, a separator between them: a bare sentence after a draft, or a press after a text it may not
-   * be put into (a draft that holds a stamp, a sentence, a text the box can be read as in two ways).
+   * be put into (a draft that holds a press of its own, a sentence, a text the box can be read as in two ways).
    */
   | { readonly kind: 'appended'; readonly separator: string }
   /** A closed sentence with no press stamp: typed, pasted, recalled, or put there by anything but a press. */
@@ -390,13 +390,15 @@ type Inserted = { readonly press: Press; readonly at: number }
 
 /**
  * The press put into the person's draft: where `box` is the draft last accounted for (`seen`, as `draftOf` reads it,
- * holding no stamp of its own) with exactly one stamped closed sentence put into it, and nothing else changed. At the
- * draft's end a separator `appendedTo` allows may stand between them; inside the draft nothing may, and the box with the
- * press cut out is the draft exactly. Null where the box reads so at no place, or at more than one.
+ * holding no press of its own, `holdsPress`) with exactly one stamped closed sentence put into it, and nothing else
+ * changed. At the draft's end a separator `appendedTo` allows may stand between them; inside the draft nothing may, and
+ * the box with the press cut out is the draft exactly. Null where the box reads so at no place, or at more than one; a
+ * draft with no press of its own never reads so at two, since each reading's press would end in a stamp the draft
+ * holds, with the sentence before it.
  */
 function insertedIn(box: string, seen: string | null): Inserted | null {
   const draft = draftOf(seen)
-  if (draft === null || stampsIn(draft).length > 0 || box.length <= draft.length) return null
+  if (draft === null || holdsPress(draft) || box.length <= draft.length) return null
   const found: Inserted[] = []
   if (box.startsWith(draft)) {
     const tail = box.slice(draft.length)
@@ -476,7 +478,7 @@ const refusedFor = (bridge: Bridge, sentence: string): Note =>
  * last accounted for, so it is a fill nothing explained; it reads exactly one closed sentence and its press stamp,
  * nothing before, after or between, or it is the person's draft last accounted for with exactly one such press put into
  * it (at the draft's end, a separator of at most four characters with no letter or digit allowed between them; inside
- * it, the draft around the press exactly as it stood; a draft that holds a stamp of its own takes none); a bare
+ * it, the draft around the press exactly as it stood; a draft that holds a press of its own takes none); a bare
  * sentence, alone or with a draft, and any other text are accounted for, every stamp in them spent, and left in the box;
  * the stamp is the one a read first found within the window of the engine's clock, and no event came since (a stamp seen
  * before, or one outside the window, is accounted for and left in the box); no Stop came since the card's call that
