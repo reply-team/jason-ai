@@ -1630,11 +1630,11 @@ Jason and Its Runtime to Install": the desktop stops that runtime with `jason ru
 the file, and the new version starts it again when it opens. Work that is running keeps its lease, as at any stop. A
 runtime that does not stop, or a run file that cannot be read, leaves the update uninstalled and says why; a runtime
 started from another `jason` is never stopped. On Windows the installer also ends the server of Jason's cards that
-Claude Code runs for each session open with Jason's plugin: the server holds no work. Where Claude Code restarts a server
-that has ended, the session's next card starts it again; Claude Code in a terminal marks the server failed instead,
-until you choose Reconnect for jason in `/mcp`. A card your agent asks for while the update installs may not be drawn,
-or may start the server again from the version being replaced, and then the update may stop: ask for the card again,
-and install the update again, once the installer has ended ([cards](cards.md) §5).
+Claude Code runs for each session open with Jason's plugin. The server holds no work, and the session goes on without
+Jason's cards until Claude Code starts the server again; Claude Code in a terminal does so when you choose Reconnect for
+jason in `/mcp`, and a new session always starts its own. A card your agent asks for while the update installs may not
+be drawn, or may start the server again from the version being replaced, and then the update may stop: ask for the card
+again, and install the update again, once the installer has ended ([cards](cards.md) §5).
 
 **Going back is by hand.** Before the installer runs, the application as it was is copied under
 `<data>/desktop/rollback/<version>/`, and while that copy is there the Jason menu and the tray's show an unclickable line,

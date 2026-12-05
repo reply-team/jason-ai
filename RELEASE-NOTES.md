@@ -95,10 +95,10 @@ before 0.52.2.
   `jason update apply`. The first start of this version then sets Jason up again, as after any update.
 - **An open Claude Code session no longer stops Jason Desktop's installer on Windows.** The installer ends the cards'
   server of each Claude Code session open with Jason's plugin, once each question it asks you about Jason's processes
-  has been answered OK: the server holds no work. Where Claude Code restarts a server that has ended, the session's
-  next card starts it again; Claude Code in a terminal marks the server failed instead, until you choose Reconnect for
-  jason in `/mcp`. The installer ends no other process of the `jason` Jason Desktop carries, and stops a runtime as
-  before.
+  has been answered OK. The server holds no work, and the session goes on without Jason's cards until Claude Code
+  starts the server again; Claude Code in a terminal does so when you choose Reconnect for jason in `/mcp`, and a new
+  session always starts its own. The installer ends no other process of the `jason` Jason Desktop carries, and stops a
+  runtime as before.
 - **This version does not migrate the database.**
 
 ## Known issues
