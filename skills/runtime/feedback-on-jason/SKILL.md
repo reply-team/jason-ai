@@ -23,10 +23,12 @@ sections below.
   first, Auto-edit or Full access, and on Codex Full access. When they tell you to stop offering, offer no more in this
   conversation, whatever the level says, and say that they set the level, which holds in every session, with the
   switch "Suggest feedback" in Settings, under "Feedback"; when they say you may offer again, say that too.
-- In any other mode the preview runs as it does anywhere, and the send is the person's word: run `jason feedback send`
-  only when they tell you to send the item you showed, as the send below, adding `--actor human:<account>` as Jason's
-  first paragraph names them at the end of the command. The level is set on their word as below, with
-  `--actor human:<account>` as Jason's first paragraph names them, at the end of the command.
+- In any other mode the preview runs as it does anywhere, and the item reaches it as rule 8 of the chat's instructions
+  hands a request's content, which the chat runs at any length, each `--attach` before the item's redirection. The send
+  is the person's word: run `jason feedback send` only when they tell you to send the item you showed, as the send
+  below, adding `--actor human:<account>` as Jason's first paragraph names them at the end of the command. The level is
+  set on their word as below, its value handed by `--value-file -` as rule 8 hands content, with
+  `--actor human:<account>` as Jason's first paragraph names them, before its redirection.
 <!-- desktop-chat:end -->
 
 ## Two ways in, and the level
@@ -80,7 +82,7 @@ their own business, their prospects or what a campaign brought back is not about
 
    | What `jason preference list` answers | The message that settles it ends with |
    |---|---|
-   | `feedback.level` at `suggest`, or no `feedback.level` in the list | one closing line, said as a fact they may take up or leave, never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first." While the quick start runs, none: each of its messages ends with its next step. |
+   | `feedback.level` at `suggest`, or its `value` null, never set | one closing line, said as a fact they may take up or leave, never as a question that waits for an answer. For example: "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first." While the quick start runs, none: each of its messages ends with its next step. |
    | `feedback.level` at `off`, or an error | the last sentence of your answer to what they asked |
 3. **Once per matter.** A matter they ignored the offer on is closed: do not offer for it again, in this message or a
    later one, however the conversation goes on. A new matter may get its own line.
@@ -163,21 +165,32 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 '@ | jason feedback preview --file -
 ```
 
-A preview that answers `feedback_unmasked` gives no mark: the masked item still holds something its check finds, named
-by kind in the answer (an email address, a secret), that masking could not write over. Word the item otherwise,
-leaving out or generalising what the answer names, and preview again. There is nothing to send until a preview
-answers with a mark.
+A preview that answers `feedback_unmasked` gives no mark. Its message names only kinds and counts, such as `contact: 1`.
+What the check found stands beside a contact's or a company's name: once masking took the name out, the words on either
+side of it read as another contact's name, or as the name of a key and its value. Keep the names, which masking
+replaces, and change the words beside them: in `title` and `text`, write each contact's and company's name between
+ordinary words, apart from other names and from the name of a key, a token or a password; leave out of `words` each
+sentence that holds such a name. Then preview again. There is nothing to send until a preview answers with a mark.
+
+**A second `feedback_unmasked` for the item is the person's to settle**: what is left out changes what the team reads,
+so the choice is theirs. Tell them in one sentence that Jason's masking could not clear the item, ask them what to leave
+out, and stop. Preview again with what they answer.
 
 The preview sends nothing and records nothing. **Read its masked `title` and `description` before you show them.**
 Where a person's name, a contact's company, a phone number, an address or a key you wrote is still there as you wrote
 it, the masking did not recognise it: word it otherwise in `title` and `text`, leave out of `words` the sentence that
-holds it, and preview again. Then show the person, from the preview where none is left:
+holds it, and preview again.
+
+Where the preview's `hand_over` is set, no account here sends feedback, and a send of its mark only hands it over again:
+give the item to the person at once, as "When Jason cannot send it" says; there is no send to ask about and none to
+run. Where it is null, show the person, from the preview where none is left:
 
 1. the `title` and the `description` **whole**, exactly as the answer gives them: they are what would be sent;
-2. what was masked, from `masked`, in words ("two contacts and one email address were replaced");
+2. what was masked, from `masked`, in words: each number counts places in the item, and a contact's own address,
+   number or LinkedIn address counts as a contact ("contacts were replaced in three places, and an email address in
+   one");
 3. each file, from `files`, by its name and size, and that **the files go as they are: nothing in them is masked**;
-4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email; where no
-   account here sends feedback, to the person, masked, to post in public themselves;
+4. where it goes: to the team that makes Jason, as a request the account's provider makes, answered by email;
 5. under which account, from `account`; where `accounts` lists more than one, name the others too.
 
 Then ask whether to send it, and stop. **Send only on their word**, by the `mark` of the preview they read; the command

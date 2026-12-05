@@ -50,7 +50,7 @@ public static class FeedbackRenderers
             }
 
             lines.Add("Mark:".PadRight(Label) + preview.Mark + ", until " + RenderText.Moment(preview.ExpiresAt));
-            lines.Add($"Nothing is sent yet. On the person's word: jason feedback send {preview.Mark}");
+            lines.Add($"Nothing is sent yet. On the person's word: jason feedback send {preview.Mark} --reason 'the person said to send the item shown'");
         }
         else if (preview.HandOver is { } handOver)
         {
@@ -156,21 +156,26 @@ public static class FeedbackRenderers
         return RenderText.Shown(name) + " (" + said + ")";
     }
 
+    /// <summary>
+    /// Each kind, singular, by the times it was replaced, which is what the runtime counts: one contact named twice is
+    /// "contact x2", and so is a contact's name with their address. An ASCII x, since a console on code page 437 has no
+    /// byte for the multiplication sign.
+    /// </summary>
     private static string Masked(FeedbackMaskedDto masked)
     {
-        var counts = new (int Count, string One, string Many)[]
+        var counts = new (int Count, string Kind)[]
         {
-            (masked.Machine, "name or folder of this machine", "names or folders of this machine"),
-            (masked.Contacts, "contact", "contacts"),
-            (masked.Companies, "company", "companies"),
-            (masked.Emails, "email address", "email addresses"),
-            (masked.Phones, "phone number", "phone numbers"),
-            (masked.LinkedinAddresses, "LinkedIn address", "LinkedIn addresses"),
-            (masked.Secrets, "secret", "secrets"),
+            (masked.Contacts, "contact"),
+            (masked.Companies, "company"),
+            (masked.Emails, "email address"),
+            (masked.Phones, "phone number"),
+            (masked.LinkedinAddresses, "LinkedIn address"),
+            (masked.Secrets, "secret"),
+            (masked.Machine, "name or folder of this machine"),
         };
         var said = counts
             .Where(entry => entry.Count > 0)
-            .Select(entry => entry.Count.ToString(CultureInfo.InvariantCulture) + " " + (entry.Count == 1 ? entry.One : entry.Many))
+            .Select(entry => entry.Kind + " x" + entry.Count.ToString(CultureInfo.InvariantCulture))
             .ToList();
         return said.Count == 0 ? "nothing" : string.Join(", ", said);
     }

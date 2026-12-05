@@ -88,13 +88,13 @@ public class FeedbackCommandsTests
     }
 
     /// <summary>
-    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid or read
-    /// under another name than the runtime publishes, the masking's limit with names unsaid, so a person trusts it with a
-    /// nickname, a file unnamed or unsaid that it goes unmasked — or one that does
-    /// not say how to send it, which other accounts it could go under, or how to name one, as an example of one, or
-    /// that lists the chosen one among them; a hand-over that does not say where to post, that the place is public, or
-    /// which files to add there; and a send that does not say which files went and which did not, or that the item is
-    /// not sent again for one that did not.
+    /// Catches a preview a person cannot read as it would go — the description cut, what was masked unsaid, read under
+    /// another name than the runtime publishes or counted as people where the runtime counts places, the masking's
+    /// limit with names unsaid, so a person trusts it with a nickname, a file unnamed or unsaid that it goes unmasked —
+    /// or one that does not say how to send it, with the reason every send carries, which other accounts it could go
+    /// under, or how to name one, as an example of one, or that lists the chosen one among them; a hand-over that does
+    /// not say where to post, that the place is public, or which files to add there; and a send that does not say which
+    /// files went and which did not, or that the item is not sent again for one that did not.
     /// </summary>
     [Fact]
     public async Task For_a_person_the_preview_shows_the_item_whole_and_a_hand_over_says_where_and_that_it_is_public()
@@ -110,11 +110,12 @@ public class FeedbackCommandsTests
         foreach (var shown in new[]
         {
             "Title:       Contact-1's enrolment failed", "  Enrolling Contact-1 failed.", "  > it broke", "  Jason 0.53.0 | linux-x64 | plugin reply 1.4.0",
-            "Masked:      1 name or folder of this machine, 2 contacts, 1 company, 2 LinkedIn addresses, 1 secret",
+            "Masked:      contact x2, company x1, LinkedIn address x2, secret x1, name or folder of this machine x1",
             "             A nickname or a misspelling of a name is not recognised.",
             "Account:     reply 1.4.0 {\"profile\":\"work\"}",
             "Files:", "  campaign.log (2 KB)", "The files go as they are: nothing in them is masked.",
-            "jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD", "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
+            "Nothing is sent yet. On the person's word: jason feedback send fbk_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --reason 'the person said to send the item shown'",
+            "Also:        reply 1.4.0 {\"profile\":\"personal\"}",
             "To send it under another, preview it again naming that account, for example: --plugin reply --binding '{\"profile\":\"personal\"}'",
         })
         {
@@ -145,16 +146,17 @@ public class FeedbackCommandsTests
     }
 
     /// <summary>
-    /// Catches help an agent cannot act on: a preview's that does not say it sends nothing, what it masks, to show the
-    /// person the item, that the hand-over's place is public, that whatever the person wrote goes on standard input, never
-    /// on a command line another process may read, that a preview may be refused with no mark, and which hosts --host takes;
-    /// that files go unmasked and are named to the person, how many and how large, that a path may be an option, and that
-    /// a refusal names no folder; a send's that does not say what becomes of files, that a request made is never made again
-    /// for one, what a changed file and a plugin that cannot add one answer, or that a send with files may take minutes;
-    /// a send's that does not say it waits for the person's word, what a repeat does, that an item whose request may have
-    /// been made goes no more by its mark and is not previewed again to be sent, since a new preview's mark may make a
-    /// second request, that a restart's new preview excepts it, and that its answer comes by email, or that it is refused
-    /// from inside a run.
+    /// Catches help an agent cannot act on: a preview's that does not say it sends nothing, what it masks, that Jason's
+    /// own words stay except where they hold a secret or stand in a secret's place, to show the person the item, that
+    /// the hand-over's place is public, that whatever the person wrote goes on standard input, never on a command line
+    /// another process may read, that a preview may be refused with no mark, and which hosts --host takes; that files
+    /// go unmasked and are named to the person, how many and how large, that a path may be an option, and that a
+    /// refusal names no folder; a send's that does not say what becomes of files, that a request made is never made
+    /// again for one, what a changed file and a plugin that cannot add one answer, or that a send with files may take
+    /// minutes; a send's that does not say it waits for the person's word, what a repeat does, that an item whose
+    /// request may have been made goes no more by its mark and is not previewed again to be sent, since a new preview's
+    /// mark may make a second request, that a restart's new preview excepts it, and that its answer comes by email, or
+    /// that it is refused from inside a run.
     /// </summary>
     [Fact]
     public async Task Each_verb_s_help_says_what_it_does_and_what_it_never_does()
@@ -168,7 +170,9 @@ public class FeedbackCommandsTests
         foreach (var said in new[]
         {
             "Nothing is sent and nothing is recorded", "Contact-N and Company-N", "keys, tokens and passwords",
-            "Jason's own ids, codes, commands and versions stay", "Show the person the title and the description whole",
+            "Jason's own ids, codes, commands and versions stay", "a value the installation keeps secret is masked inside them",
+            "may be masked as a secret",
+            "Show the person the title and the description whole",
             "the place is public", "Any text the person wrote goes as a JSON object on standard input, --file -",
             "other processes on this machine can read a command line", "problem, idea or question",
             "is refused with feedback_unmasked and gives no mark: word the item otherwise", AgentHosts.Vocabulary,

@@ -232,8 +232,8 @@
       "facts": {
         "jason_version": "0.53.0",
         "platform": "Ubuntu 24.04 x64",
-        "plugin": "reply",
-        "plugin_version": "0.21.0",
+        "plugin": null,
+        "plugin_version": null,
         "host": "claude_code"
       },
       "account": null,
@@ -243,11 +243,12 @@
         "title": "",
         "description": "",
         "place": "problem_form",
-        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml",
+        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml&version=0.53.0&platform=Ubuntu%2024.04%20x64",
         "public": true,
-        "asks_for_doctor_file": false,
+        "asks_for_doctor_file": true,
         "notes": [
-          "The problem form is public: anyone can read what is posted there."
+          "This place is public: anyone can read what is posted there.",
+          "The form asks for the file jason doctor writes; make it without --include-journal, and read it before attaching it."
         ]
       },
       "expires_at": "2026-12-03T10:00:00Z",
@@ -347,11 +348,12 @@
         "title": "",
         "description": "",
         "place": "problem_form",
-        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml",
+        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml&version=0.53.0&platform=Ubuntu%2024.04%20x64",
         "public": true,
-        "asks_for_doctor_file": false,
+        "asks_for_doctor_file": true,
         "notes": [
-          "The problem form is public: anyone can read what is posted there."
+          "This place is public: anyone can read what is posted there.",
+          "The form asks for the file jason doctor writes; make it without --include-journal, and read it before attaching it."
         ]
       },
       "files": []
@@ -377,11 +379,12 @@
         "title": "",
         "description": "",
         "place": "problem_form",
-        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml",
+        "link": "https://github.com/reply-team/jason-ai/issues/new?template=problem.yml&version=0.53.0&platform=Ubuntu%2024.04%20x64",
         "public": true,
-        "asks_for_doctor_file": false,
+        "asks_for_doctor_file": true,
         "notes": [
-          "The problem form is public: anyone can read what is posted there."
+          "This place is public: anyone can read what is posted there.",
+          "The form asks for the file jason doctor writes; make it without --include-journal, and read it before attaching it."
         ]
       },
       "files": []
@@ -412,7 +415,7 @@
     "body": {
       "error": {
         "code": "feedback_preview_unknown",
-        "message": "No preview with this mark is known to this runtime: preview the item again.",
+        "message": "No preview of this runtime has this mark, or its day is over: only a text feedback.preview showed is sent. Preview the item again and send the mark it answers, unless a send of this mark may have made a request: that item is not sent again, by this mark or by a new preview.",
         "retryable": false
       }
     }
@@ -429,7 +432,7 @@
     "body": {
       "error": {
         "code": "feedback_unmasked",
-        "message": "The item still holds what masking takes out — email: 1 — that masking could not write over, so no mark is given. Word the item otherwise and preview it again.",
+        "message": "The item still holds what masking takes out — contact: 1 — that masking could not write over, so no mark is given. Word the item otherwise and preview it again.",
         "retryable": false
       }
     }
