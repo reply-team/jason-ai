@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
+  answered, armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
   isArmedAt, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, tickAt, tickLimitMs, told, viewed,
   wasSent, WHISPER_LINES,
 } from './bridge-core'
@@ -185,6 +185,13 @@ test('nothing is sent twice for one fill: once sent, the same text needs a fill 
   expect(twice(sent, T0 + 5_000, TODAY).act).toBe('send')
   // A send whose emptying the bridge never saw: the box still reads the sentence, which is not sent again.
   expect(read(twice(fresh(), T0 + 300, TODAY).bridge, T0 + 5_000, TODAY).act).toBe('none')
+})
+
+test('a card\'s call arms only where the tool answered: an error or a refusal arms nothing', () => {
+  expect(answered({ result: 'the card' })).toBe(true)
+  expect(answered({ result: 'the card', text: 'the card', ref: 1 })).toBe(true)
+  expect(answered({ isError: true, result: 'Jason\'s runtime is not running.' })).toBe(false)
+  expect(answered({ deny: 'a hook refused the card' })).toBe(false)
 })
 
 test('a read under way holds the next one, for a minute at most', () => {

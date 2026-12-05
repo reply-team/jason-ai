@@ -26,6 +26,15 @@ type Setting = {
   hold?: Promise<void>
   /** Runs inside the engine's handling of a key, before the edit settles: the box already shows it. */
   duringEdit?: (after: string) => Promise<void>
+  /** Runs inside a fill, once the box holds its text and before the fill answers. */
+  duringFill?: (text: string) => Promise<void>
+  /**
+   * No app answers the fill that empties the box: the text landed in it, or it did not. The kit strips the cause a hook
+   * answers with, so the refusal reaches the plugin with none, as a hook's own refusal does.
+   */
+  unanswered?: 'landed' | 'not landed'
+  /** What the cards' tools answer: an error, or a hook's refusal; answered by default. */
+  cardAnswer?: 'error' | 'deny'
 }
 
 // The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
@@ -45,10 +54,15 @@ function setUp(on: On, setting: Setting = {}) {
     return { value: { text: box.text, cursor: box.text.length } } as never
   })
   const fills: string[] = []
-  on('prompt.fill', (_, e) => {
+  on('prompt.fill', async (_, e) => {
     fills.push(e.text)
     if (setting.refuseFill === true) return { isFilled: false, refusal: 'dialog' } as never
+    if (setting.unanswered !== undefined && e.text === '') {
+      if (setting.unanswered === 'landed') box.text = ''
+      return { isFilled: false, refusal: 'unanswered' } as never
+    }
     box.text = e.mode === 'append' ? box.text + e.text : e.text
+    if (setting.duringFill !== undefined) await setting.duringFill(e.text)
     return { isFilled: true } as never
   })
   const submitted: Submitted[] = []
@@ -62,8 +76,11 @@ function setUp(on: On, setting: Setting = {}) {
     if (setting.hold !== undefined) await setting.hold
     return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
   })
+  const answer = setting.cardAnswer === 'error'
+    ? { isError: true, result: 'Jason\'s runtime is not running.', text: 'Jason\'s runtime is not running.' }
+    : setting.cardAnswer === 'deny' ? { deny: 'a hook refused the card' } : { result: 'the card' }
   for (const tool of [...CARD_TOOLS, 'mcp__jason__show_today', 'mcp__other__show_today', 'mcp__plugin_jason_jason__show_todays'])
-    on('tool.call', { tool } as never, () => ({ result: 'the card' }) as never)
+    on('tool.call', { tool } as never, () => answer as never)
   on('prompt.change', (_, e) => ({ text: e.text }))
   on('prompt.edit', async (_, e) => {
     const text = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end)
@@ -257,6 +274,54 @@ test('a failed send puts nothing back over what the person typed meanwhile', asy
   expect(fills).toEqual([''])
   expect(box.text).toBe('h')
 })
+
+test('a put-back is accounted before its fill: reads made while it lands send nothing again', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on, {
+    drop: 'a Stop stands',
+    duringFill: async text => {
+      // Past the second that holds a send, read after read.
+      if (text === TODAY) for (let at = 0; at < 3 + sendGapMs / pollMs; at++) await clock.advance(pollMs)
+    },
+  })
+  await card($)
+  box.text = TODAY
+  await clock.advance(2 * pollMs)
+  await clock.advance(20 * pollMs)
+  expect(fills).toEqual(['', TODAY])
+  expect(submitted).toHaveLength(1)
+  expect(box.text).toBe(TODAY)
+})
+
+test('an emptying fill no app answered: a box it emptied gets the sentence back, unsent; one it did not keeps it', async ($, on) => {
+  const landed = setUp(on, { unanswered: 'landed' })
+  await card($)
+  landed.box.text = TODAY
+  await landed.clock.advance(20 * pollMs)
+  expect(landed.submitted).toEqual([])
+  expect(landed.fills).toEqual(['', TODAY])
+  expect(landed.box.text).toBe(TODAY)
+})
+
+test('an emptying fill no app answered and that did not land leaves the sentence where it is, unsent', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on, { unanswered: 'not landed' })
+  await card($)
+  box.text = TODAY
+  await clock.advance(20 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual([''])
+  expect(box.text).toBe(TODAY)
+})
+
+for (const cardAnswer of ['error', 'deny'] as const) {
+  test(`a card's call that ended in ${cardAnswer === 'error' ? 'an error' : 'a refusal'} arms nothing`, async ($, on) => {
+    const { clock, box, submitted, reads } = setUp(on, { cardAnswer })
+    await card($)
+    box.text = TODAY
+    await clock.advance(10 * pollMs)
+    expect(reads()).toBe(0)
+    expect(submitted).toEqual([])
+  })
+}
 
 test('a sentence recalled from history is not sent', async ($, on) => {
   const { clock, box, submitted } = setUp(on)
