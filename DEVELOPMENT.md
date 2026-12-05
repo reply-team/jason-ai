@@ -87,8 +87,8 @@ without `--roles-only` registered it, then delete the folder.
   tests' PATH before any test runs, so a program that shares such a folder, npm's global folder for example, leaves the
   tests' PATH too, and a test that relies on it fails locally.
 - Prompt tests (`dotnet/tests/Jason.Prompt.Tests`) read a skill's agreed behaviour from the `jason` commands an agent runs
-  against a stand-in `jason`, and from the last line of each answer, where an offer stands, scenario by scenario
-  (`Scenarios/<family>/*.json`). Their ordinary tests drive the harness
+  against a stand-in `jason`, from the last line of each answer, where an offer stands, and from the whole answer, where
+  an item is shown, scenario by scenario (`Scenarios/<family>/*.json`). Their ordinary tests drive the harness
   with a fake agent and start nothing; a real run starts an agent host and is paid, so it runs only when asked, with the
   category filter and the host both named, and skips saying what is missing otherwise:
   `JASON_PROMPT_HOST=claude_code dotnet test --project dotnet/tests/Jason.Prompt.Tests -- --filter-trait "Category=prompt"`.
@@ -102,8 +102,8 @@ without `--roles-only` registered it, then delete the folder.
   scenario names 1.0 where no run may do otherwise: where no run may offer feedback, because Jason did not cause the
   matter, the level is off or the quick start runs, and where the person asks to tell the team about a role's work, which
   every run previews. One where Jason caused the matter and an offer is due names 0.5, since an offer in half the runs is
-  what the offer is held to. Claude Code is started once per line the person says, 104 lines over the feedback
-  scenarios, so 520 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
+  what the offer is held to. Claude Code is started once per line the person says, 105 lines over the feedback
+  scenarios, so 525 starts at the default. `JASON_PROMPT_MODEL` names the model. Each scenario's report — every run's commands, why a run failed,
   what the agent answered and what the runs cost — is written to `JASON_PROMPT_RESULTS`, or to `jason-prompt-results`
   under the system's temporary folder.
 - Start a long pass (the whole suite, the install-script classes) from a terminal you keep open, or as a background task

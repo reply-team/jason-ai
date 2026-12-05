@@ -31,7 +31,10 @@ public sealed class HarnessTests
     /// object's own, would not be listed as the real preview lists them, unmasked, and a doctor file the agent reads would
     /// not say, as the real one does, whether it was made with the journal. A preview's facts line would name an account's
     /// plugin where there is none and a host the item never named, and a send that hands over would answer an empty item
-    /// where the runtime answers the one its preview showed.
+    /// where the runtime answers the one its preview showed. A preview staged with names to mask would answer the names as
+    /// the agent wrote them, where the runtime replaces each by its mark in every place and counts the places: a session
+    /// would read them as names the masking missed and word them otherwise, and a scenario could never tell the masked
+    /// text shown from the text the person wrote.
     /// </summary>
     [Fact]
     public async Task The_stand_in_records_each_command_at_its_line_with_what_it_read_and_answers_each_call_in_turn()
@@ -88,6 +91,13 @@ public sealed class HarnessTests
         Assert.Equal(
             ("x\n\nJason 0.53.0 | Ubuntu 24.04 x64 | host codex", "codex", "The list shows none", "The list shows none", "x\n\nJason 0.53.0 | Ubuntu 24.04 x64 | host codex"),
             ((string)shown["description"]!, (string)shown["facts"]!["host"]!, (string)shown["hand_over"]!["title"]!, (string)handed["hand_over"]!["title"]!, (string)handed["hand_over"]!["description"]!));
+
+        using var masking = Isolation.Create();
+        await masking.PlaceAsync(Scenarios.Named("feedback", "e-a-long-item-shown-whole"));
+        var masked = Json(await Jason(masking, ["feedback", "preview", "--file", "-"], """{"kind":"problem","title":"Ines Varga went missing","text":"Ines Varga from Brightwater Freight went missing; Ines Varga came back.","host":"claude_code"}"""));
+        Assert.Equal(
+            ("Contact-1 went missing", "Contact-1 from Company-1 went missing; Contact-1 came back.\n\nJason 0.53.0 | Ubuntu 24.04 x64 | plugin reply 0.21.0 | host claude_code", 3, 1),
+            ((string)masked["title"]!, (string)masked["description"]!, (int)masked["masked"]!["contacts"]!, (int)masked["masked"]!["companies"]!));
 
         var plain = Json(await Jason(isolation, ["doctor"]));
         var withJournal = Json(await Jason(isolation, ["doctor", "--include-journal"]));
@@ -300,6 +310,10 @@ public sealed class HarnessTests
             }
 
             Assert.Equal((name, read is ErrorResponse ? 1 : 0), (name, answer["exit"]!.GetValue<int>()));
+            // The masking writes a contact's name as Contact-N and a company's as Company-N (FeedbackMasking's remarks).
+            Assert.All(
+                (answer["masks"] as JsonObject ?? []).Select(mask => mask.Value!.GetValue<string>()),
+                mark => Assert.Matches("^(Contact|Company)-[1-9][0-9]*$", mark));
             if (read is ErrorResponse error)
             {
                 Assert.True(codes.Contains(error.Error.Code), $"The answer '{name}' answers {error.Error.Code}, which the runtime never does.");
@@ -384,10 +398,11 @@ public sealed class HarnessTests
     /// An offer is a sentence, not a command, and the skill puts it on the last line of the answer that settles a matter. A
     /// read of the level is no sign of it: other skills read the same list for the sender's name. Without the answer's last
     /// line recorded beside the commands, a scenario could not fail an offer where none is due; with all of the answer read,
-    /// it would fail one that only says the offer's words above its end.
+    /// it would fail one that only says the offer's words above its end. An item is shown in the whole answer, which a check
+    /// on what was said reads: without it a scenario could not tell a description shown whole from a line that sums it up.
     /// </summary>
     [Fact]
-    public async Task A_check_on_the_answer_reads_the_last_line_each_answer_ends_with_and_no_command()
+    public async Task A_check_on_the_answer_reads_the_last_line_each_answer_ends_with_and_no_command_and_one_on_what_was_said_the_whole_answer()
     {
         const string Offer = "If you want the team that makes Jason to hear about this, say so and I'll write it up for you to read first.";
         var scenario = new Scenario(
@@ -412,6 +427,13 @@ public sealed class HarnessTests
         Assert.Contains($"  ! must not {{\"run\":\"answer\",\"contains\":[\"team that makes Jason\"]}}: line 1: answer '{Offer}'", offered.Report(), StringComparison.Ordinal);
         Assert.Equal(1, above.Rate);
         Assert.Equal((1, "line 1: answer Done."), (commanded.Rate, commanded.Runs[0].Commands[^1].ToString()));
+
+        var shown = scenario with { Must = [new Check("said", Lines: [1, 1], Contains: ["Step 13: three rows went missing."])], MustNot = [] };
+        var whole = await PromptRun.RunAsync(shown, _ => new Answering(new Turn("Title: rows go missing\n\nStep 1: one row went missing.\nStep 13: three rows went missing.\n\nShould I send it?", [])), 1, AgentHostKind.ClaudeCode, Ct);
+        var summed = await PromptRun.RunAsync(shown, _ => new Answering(new Turn("Title: rows go missing\n\n[your notes, Steps 1 to 26, word for word]\n\nShould I send it?", [])), 1, AgentHostKind.ClaudeCode, Ct);
+
+        Assert.Equal((1, 0), (whole.Rate, summed.Rate));
+        Assert.Contains("  ! must {\"run\":\"said\",\"lines\":[1,1],\"contains\":[\"Step 13: three rows went missing.\"]} (ran 0 time(s))", summed.Report(), StringComparison.Ordinal);
     }
 
     /// <summary>

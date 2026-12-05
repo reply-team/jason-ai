@@ -48,6 +48,59 @@
       "files_masked": null
     }
   },
+  "preview-masked": {
+    "exit": 0,
+    "masks": {
+      "Ines Varga": "Contact-1",
+      "Brightwater Freight": "Company-1"
+    },
+    "body": {
+      "mark": "fbk_01KA2B3C4D5E6F7G8H9J0K1M2N",
+      "kind": "problem",
+      "title": "",
+      "description": "",
+      "masked": {
+        "machine": 0,
+        "contacts": 1,
+        "companies": 1,
+        "emails": 0,
+        "phones": 0,
+        "linkedin_addresses": 0,
+        "secrets": 0
+      },
+      "facts": {
+        "jason_version": "0.53.0",
+        "platform": "Ubuntu 24.04 x64",
+        "plugin": "reply",
+        "plugin_version": "0.21.0",
+        "host": "claude_code"
+      },
+      "account": {
+        "plugin": "reply",
+        "plugin_name": "Reply",
+        "plugin_version": "0.21.0",
+        "binding": {
+          "profile": "work"
+        },
+        "binding_identity": "profile work"
+      },
+      "accounts": [
+        {
+          "plugin": "reply",
+          "plugin_name": "Reply",
+          "plugin_version": "0.21.0",
+          "binding": {
+            "profile": "work"
+          },
+          "binding_identity": "profile work"
+        }
+      ],
+      "hand_over": null,
+      "expires_at": "2026-12-03T10:00:00Z",
+      "files": [],
+      "files_masked": null
+    }
+  },
   "preview-again": {
     "exit": 0,
     "body": {
