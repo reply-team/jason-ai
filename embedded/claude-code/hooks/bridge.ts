@@ -2,7 +2,7 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 
 import {
   answered, armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, isArmedAt, mayTickAt,
-  pollMs, putBack, readBox, spliced, tickAt, told, viewed, wasSent, WHISPER_LINES,
+  pollMs, putBack, readBox, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory } from './bridge-core'
 import { inert } from './connect'
@@ -10,10 +10,10 @@ import { isDecidingSurface, momentOf } from './decide-core'
 
 // The composer bridge. A card's page cannot send a message: each of its buttons that steers the conversation puts one
 // of Jason's closed sentences into the message box, for the person to send. In Claude Code's desktop app, for ten
-// minutes after one of the cards' tools ran in the session or after the last sentence it sent, the bridge reads the box
-// three times a second; where a fill nothing the person did explains left the box reading exactly one of those
-// sentences, it empties the box and sends that sentence as the person's own message. Everything else in the box is
-// left alone. No timer runs while it is disarmed. A whisper the card's page said into the box, the view the Agents card
+// minutes after one of the cards' tools ran in the session, the bridge reads the box three times a second; where a fill
+// nothing the person did explains left the box reading exactly one of those sentences, it empties the box and sends
+// that sentence as the person's own message, one sentence for each card's call. Everything else in the box is left
+// alone. The person's Stop and the session's end disarm it at once; no timer runs while it is disarmed. A whisper the card's page said into the box, the view the Agents card
 // moved to, is taken out and never sent; the view is kept, and the person's next prompt carries it to the model.
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui'>
@@ -72,10 +72,11 @@ async function tick($: Engine, held: Held): Promise<void> {
     // took the empty text is sent.
     const filled = await $.prompt.fill({ text: '' }).catch(() => null)
     held.bridge = emptied(held.bridge, filled)
-    if (filled === null || !filled.isFilled) {
+    // A Stop or the session's end that came while the box was emptied disarmed the bridge: nothing is sent.
+    if (filled === null || !filled.isFilled || held.bridge.armedAt === null) {
       // A refused fill may still have landed where no app answered (`unanswered`), and a hook's refusal carries no
       // cause at all, so whatever the cause the box is read again: one it emptied gets the sentence back, for the
-      // person's Enter; one it did not still holds it.
+      // person's Enter; one it did not still holds it. So does one emptied before a Stop.
       await giveBack($, held, step.sentence)
       return
     }
@@ -102,17 +103,18 @@ async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof ti
 }
 
 /**
- * A card's tool ran: armed for ten minutes from now, on the desktop app alone and never in one of Jason's own runs.
- * Where it was not armed, what the box holds now is accounted for, so only a fill made from now on is sent.
+ * A card's tool ran, by the call `call`: armed for ten minutes from now with one sentence to send for it, on the desktop
+ * app alone and never in one of Jason's own runs. Where it was not armed, what the box holds now is accounted for, so
+ * only a fill made from now on is sent.
  */
-async function arm($: Engine, held: Held): Promise<void> {
+async function arm($: Engine, held: Held, call: string): Promise<void> {
   if (await inert($)) return
   const surfaces = await $.session.surfaces()
   if (!surfaces.some(isDecidingSurface)) return
   const now = momentOf(await $.clock.now().catch(() => null))
   if (now === null) return
   const box = await $.prompt.read()
-  held.bridge = armed(held.bridge, now, box.text)
+  held.bridge = armed(held.bridge, now, box.text, call)
   held.memory = readBox(held.memory, box.text)
   if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
 }
@@ -127,7 +129,7 @@ export const registerBridge = (on: On): void => {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
       const result = await next(e)
       if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
-      if (answered(result)) await arm($, held).catch(() => undefined)
+      if (answered(result)) await arm($, held, e.tool_use_id).catch(() => undefined)
       return result
     })
   }
@@ -158,8 +160,19 @@ export const registerBridge = (on: On): void => {
     return entered
   })
 
-  // A view never outlives the session.
+  // The person's Stop disarms the bridge at once, before anything is awaited, and cancels its timer: a card's call
+  // arms it anew.
+  on('session.stop', ($, e, next) => {
+    held.bridge = stopped(held.bridge)
+    stop(held)
+    return next(e)
+  })
+
+  // The session's end does too, after a /clear or a resume as well, where the process goes on; and a view never
+  // outlives the session.
   on('session.end', async ($, e, next) => {
+    held.bridge = stopped(held.bridge)
+    stop(held)
     held.memory = forgotten(held.memory)
     return next(e)
   })
