@@ -288,8 +288,9 @@ export type Note =
   /** A sentence with a mark after it that is no press stamp: a stamp the host changed, say. */
   | { readonly kind: 'marked'; readonly sentence: string }
   /**
-   * A press a read found, in a box changed around it since with no event: the draft deleted around it, say. The page never
-   * moves what it put in the box, so the change is the person's, and the press is theirs to send.
+   * A press in a box that changed with no event since a read found a press in it: the draft deleted around it, its stamp
+   * changed by hand, or a second press over it, say. The page never moves what it put in the box, so the change is the
+   * person's, and the press is theirs to send.
    */
   | { readonly kind: 'moved'; readonly sentence: string }
 
@@ -486,8 +487,9 @@ const refusedFor = (bridge: Bridge, sentence: string): Note =>
  * sentence (a stamped sentence the bridge will not send spends its stamp, and is left for the person's Enter); no
  * bridged send was made in the last second (inside it the fill waits for a later read, unaccounted); the read before
  * this one found the same text, with no event between the two, since the engine reports a change only after the box
- * holds it (a box changed around the press since a read found it, with no event, is the person's edit: accounted for and
- * left); and the session is idle: while the agent works, the sentence waits in the box, unaccounted, its stamp fresh and
+ * holds it (a box that changed in any way since a read found a press in it, with no event, its stamp's own characters
+ * included, is the person's edit: accounted for and left; so is a second press over a waiting one where the host's fill
+ * replaces the box); and the session is idle: while the agent works, the sentence waits in the box, unaccounted, its stamp fresh and
  * its card's call unspent, and the first idle read sends it, so the engine holds a sentence of the bridge's behind a turn
  * only where one begins between that read and the send. What is sent is the sentence without its stamp, and a draft it
  * replaced or was put into is named to put back. Under the same first three, and only with the whisper switched on
@@ -535,10 +537,11 @@ export function tickAt(
         : marked === null ? null : { kind: 'marked', sentence: marked }
     return { act: 'none', bridge: after, ...(note === null ? {} : { note }) }
   }
-  // A press a read already found, in a box changed around it since with no event (the draft deleted around it, or put
-  // back before it): the page never moves what it put in the box, and the desktop app reports no event for a key, so the
-  // change is the person's, and the press is theirs to send. It is accounted for, its stamp spent, and the log says so.
-  if (bridge.fresh === press.stamp && bridge.pending !== null && bridge.pending.text !== box) {
+  // A press in a box that changed with no event since a read found a press in it (the draft deleted around it or put
+  // back before it, the stamp's own characters changed, a second press over it where the host's fill replaces the box):
+  // the page never moves what it put in the box, and the desktop app reports no event for a key, so the change is the
+  // person's, and the press is theirs to send. It is accounted for, every stamp in it spent, and the log says so.
+  if (bridge.pending !== null && bridge.pending.text !== box) {
     const after: Bridge = seenIn({ ...bridge, seen: box, pending: null, fresh: null }, box)
     return { act: 'none', bridge: after, note: { kind: 'moved', sentence: press.sentence } }
   }

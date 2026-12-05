@@ -191,12 +191,14 @@ test('a fresh sentence is sent only by the second of two reads that find it, wit
   const again = tickAt(between, T0 + 600, P, 1)
   expect(again.act).toBe('none')
   expect(tickAt(again.bridge, T0 + 900, P, 1).act).toBe('send')
-  // Another text at the second read starts over with that text.
+  // Another press at the second read, with no event between, is an edit of the person's: neither is sent, and both stamps
+  // are spent.
   const more = pressed(MORE, T0 + 1)
   const other = read(first.bridge, T0 + 600, more)
   expect(other).toEqual({
     act: 'none',
-    bridge: { ...fresh(), pending: { text: more, changes: 0 }, stamps: [stampAt(), stampAt(T0 + 1)], fresh: stampAt(T0 + 1) },
+    bridge: { ...fresh(), seen: more, stamps: [stampAt(), stampAt(T0 + 1)] },
+    note: { kind: 'moved', sentence: MORE },
   })
   // An event the engine reports clears what one read found.
   expect(changedBy(first.bridge, 'history', P).pending).toBeNull()
@@ -483,8 +485,9 @@ test('a fill that replaced a draft is sent, and names the draft to put back afte
   }
   // A draft the person typed, reported by the engine, is put back too: no event came between it and the fill.
   expect(twice(changedBy(fresh(), 'edit', 'half'), T0 + 300, P)).toMatchObject({ act: 'send', restore: 'half' })
-  // An empty box, a sentence, stamped or not, or a whisper standing before the fill is no draft: nothing is put back.
-  for (const before of ['', MORE, pressed(MORE, T0 + 1), LIST]) {
+  // An empty box, a sentence, stamped or not, or a whisper standing before the fill is no draft: nothing is put back. (A
+  // fresh press one read found, then another over it, is the person's edit: sent neither, above.)
+  for (const before of ['', MORE, pressed(MORE, T0 + 100 - stampWindowMs - 1), LIST]) {
     const tick = twice(read(fresh(), T0 + 100, before).bridge, T0 + 300, P)
     expect(tick.act).toBe('send')
     expect('restore' in tick, JSON.stringify(before)).toBe(false)
@@ -1019,6 +1022,26 @@ test('a press one read found, in a box changed around it since with no event, is
   expect(read(alone.bridge, T0 + 600, box)).toMatchObject({ act: 'none', note: { kind: 'moved', sentence: TODAY } })
   expect(logLine.moved(TODAY)).toBe('jason bridge: did not send refresh-today: the box changed around it before it was sent.')
   expect(noteLine({ kind: 'moved', sentence: TODAY })).toBe(logLine.moved(TODAY))
+})
+
+test('a press one read found, its stamp changed by hand or a second press put over it with no event, is never sent', () => {
+  // The stamp's own characters changed to another stamp of its shape within the minute: the box changed around nothing
+  // but the stamp, and that is an edit of the person's like any other.
+  const other = pressed(TODAY, T0 + 1)
+  const cases = [[fresh(), P, other], [withDraft(), putInto(DRAFT, P), putInto(DRAFT, other)], [withDraft(), putInto(DRAFT, P, 4), putInto(DRAFT, other, 4)]] as const
+  for (const [bridge, box, changed] of cases) {
+    const found = read(bridge, T0 + 300, box)
+    const tick = read(found.bridge, T0 + 600, changed)
+    expect(tick, changed).toMatchObject({ act: 'none', note: { kind: 'moved', sentence: TODAY } })
+    expect(tick.bridge.stamps).toEqual([stampAt(), stampAt(T0 + 1)])
+    expect(twice(tick.bridge, T0 + 900, changed).act).toBe('none')
+  }
+  // A second press over one that waits for the session, on a host whose fill replaces the box: neither is sent.
+  const waiting = whileBusy(whileBusy(fresh(), T0 + 300, P).bridge, T0 + 600, P).bridge
+  const second = pressed(MORE, T0 + 700)
+  const tick = whileBusy(waiting, T0 + 900, second)
+  expect(tick).toMatchObject({ act: 'none', note: { kind: 'moved', sentence: MORE } })
+  expect(twice(tick.bridge, T0 + 1_200, second).act).toBe('none')
 })
 
 test('a stamp anywhere in a text the box was accounted for by is spent: at arming, by an event, by a read', () => {
