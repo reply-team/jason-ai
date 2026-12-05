@@ -27,13 +27,13 @@
 ; and exits; the look after it decides, never the start's exit code. At worst that start waits out jason runtime status
 ; twice, 30 seconds each, and jason runtime stop once, 60 seconds. A person is asked first, before the application is
 ; closed, so a Cancel leaves Jason as it was; an update and a silent run are not asked. The one process of that
-; executable that holds no work, a server of Jason's cards (below), is ended rather than stopped, at the same point:
-; after every question, on every path that goes on. A process still found then - a runtime that did not stop, one
-; started with another data directory say, a jason command still running, or a server of the cards a card started
-; again meanwhile - ends the run before a file is replaced, with error level 1, and a person is told to stop a runtime
-; with the carried executable by its full path, since the PATH command may set a data directory of its own. Without
-; PowerShell nothing can be looked for: a person is asked to stop it, an update a person watches goes on without a look,
-; and a silent run ends with 3, as where a look failed.
+; executable that holds no work, a server of Jason's cards (below), is ended rather than stopped, right after that start
+; has returned: after every question of this check, on every path that goes on. A process still found then - a runtime
+; that did not stop, one started with another data directory say, a jason command still running, or a server of the
+; cards a card started again meanwhile - ends the run before a file is replaced, with error level 1, and a person is told
+; to stop a runtime with the carried executable by its full path, since the PATH command may set a data directory of its
+; own. Without PowerShell nothing can be looked for: a person is asked to stop it, an update a person watches goes on
+; without a look, and a silent run ends with 3, as where a look failed.
 ; One process is passed over, and only while it says so: the carried jason that asked for this update with
 ; jason update apply. It moved its own file out of this folder and goes on running, waiting for the installer, and
 ; Windows still reports the path it was started from. Right before it starts the application it writes its process id
@@ -68,12 +68,13 @@
 ; cards servers run from the folder, nobody is asked about a runtime.
 !define JASON_OTHER_FOUND `$$ErrorActionPreference = 'Stop'; for ($$look = 1; ; $$look++) { try { if (@(${JASON_OWN_OTHER}).Count -gt 0) { exit 0 } else { exit 1 } } catch { if ($$look -ge 5) { exit 2 }; Start-Sleep -Milliseconds 500 } }`
 
-; The servers of the cards are ended where a runtime is stopped: once every question a person is asked has been answered
-; OK, and without one in an update and a silent run. Each is taken by its own handle and ended only where Windows still
-; lists its id with the start the look read, so an id another process has taken since is never ended, and the end waits
-; for it to exit. What it cannot decide it leaves - a look that failed, a start Windows does not hand over, a process it
-; may not end - and its exit is never read: the runtime's look after it finds whatever is left, as it found every process
-; before.
+; The servers of the cards are ended right after a runtime is stopped, just before the last look, so that a card's call
+; has the least time to start one again before that look and the old version's uninstaller: once every question of this
+; check has been answered OK, and without one in an update and a silent run. Each is taken by its own handle and ended
+; only where Windows still lists its id with the start the look read, so an id another process has taken since is never
+; ended, and the end waits for it to exit. What it cannot decide it leaves - a look that failed, a start Windows does not
+; hand over, a process it may not end - and its exit is never read: the runtime's look after it finds whatever is left,
+; as it found every process before.
 !define JASON_CARDS_END `$$ErrorActionPreference = 'Stop'; ${JASON_OWN_CARDS} | ForEach-Object { try { $$p = Get-Process -Id $$_.ProcessId; $$null = $$p.Handle; if ($$_.CreationDate -and (Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId=' + $$p.Id)).CreationDate -eq $$_.CreationDate) { $$p.Kill(); $$null = $$p.WaitForExit(5000) } } catch { } }`
 
 ; The application is looked for the same way, failing closed: only exit 1 says it is not running. A silent run that finds
@@ -211,10 +212,11 @@
           Quit
         ${endIf}
       ${endIf}
-      ; Every question answered: the servers of the cards are ended; the look below decides, never this exit.
+      ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --stop-runtime'
+      ; Every question answered and the runtime stopped: the servers of the cards are ended, as late as can be before the
+      ; look below, which decides, never this exit.
       nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -Command "${JASON_CARDS_END}"`
       Pop $R0
-      ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --stop-runtime'
       ; So that the process has gone from the list before it is looked for again.
       Sleep 1000
       nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -Command "${JASON_RUNTIME_FOUND}"`

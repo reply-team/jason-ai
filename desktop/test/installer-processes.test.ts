@@ -235,8 +235,8 @@ test('the whole include runs only the commands these rows name, ends only the ap
         `nsExec::Exec \`${appLook}\``,
         `nsExec::Exec \`${runtimeLook}\``,
         `nsExec::Exec \`${otherLook}\``,
-        `nsExec::Exec \`${cardsEnd}\``,
         stopRuntimeLine,
+        `nsExec::Exec \`${cardsEnd}\``,
         `nsExec::Exec \`${runtimeLook}\``,
         `nsExec::Exec '"$INSTDIR\\resources\\bundle\\jason.exe" install'`,
         `ExecWait '"$INSTDIR\\\${APP_EXECUTABLE_FILENAME}" --uninstall' $R2`,
@@ -403,12 +403,13 @@ test('a runtime running from the carried executable is stopped through the appli
         'Quit',
         '${endIf}',
         '${endIf}',
-        // Every question answered, on every path, a person's after OK, a silent run's and an update's: the cards servers
-        // ended, the end's exit never read.
+        // Every question answered, on every path, a person's after OK, a silent run's and an update's: a runtime stopped
+        // the way a person would.
+        stopRuntimeLine,
+        // Then the cards servers ended, as late as can be before the look, so that a card's call has the least time to
+        // start one again; the end's exit never read.
         `nsExec::Exec \`${cardsEnd}\``,
         'Pop $R0',
-        // Every path stops a runtime the way a person would.
-        stopRuntimeLine,
         'Sleep 1000',
         // The look decides, never the start's exit code.
         `nsExec::Exec \`${runtimeLook}\``,
@@ -851,8 +852,10 @@ test('a server of Jason’s cards is ended only once every question a person is 
         const jump = Number(/ IDOK \+(\d)$/.exec(lines[index]!)![1]);
         assert.equal(lines[index + jump - 1], 'Quit', `a Cancel goes on: ${lines[index]}`);
     }
-    // Before the runtime is stopped, on the path that stops it.
-    assert.equal(lines[end + 2], stopRuntimeLine);
+    // Right after the runtime is stopped, on the path that stops it, and right before the pause before the last look.
+    assert.equal(lines[end - 1], stopRuntimeLine);
+    assert.equal(lines[end + 1], 'Pop $R0');
+    assert.equal(lines[end + 2], 'Sleep 1000');
 });
 
 /**
