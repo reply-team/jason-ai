@@ -929,7 +929,11 @@ public sealed class UpdateCarriedWindowsTests
         var refused = await Assert.ThrowsAsync<UpdateException>(() => carried.InstallAsync(ledger, Request(installation), Ct));
 
         Assert.Equal(UpdateCodes.DesktopNotInstalled, refused.Code);
-        Assert.Contains("Nothing was installed", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("Nothing was installed. The likely cause is a Jason Desktop that is running", refused.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "quit it, then run `jason update apply` again. It may also be a server of Jason's cards, which Claude Code runs from the carried jason for each session open with Jason's plugin, where the installer does not end one or a card started one again while it ran: close those sessions, then run `jason update apply` again.",
+            refused.Message,
+            StringComparison.Ordinal);
         Assert.False(Assert.Single(desktop.Seen).CarriedThere, "the image was not out of the folder at the go");
         Assert.Equal(original, File.ReadAllText(installation.InstallPath));
         Assert.Contains(carried.Steps, step => step.StartsWith("put back: a jason at ", StringComparison.Ordinal));

@@ -711,6 +711,7 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
                     : SemanticVersion.TryParse(named, out var still) && still == ledger.FromVersion
                         ? " Nothing was installed. The likely cause is a Jason Desktop that is running, one of another data directory included, "
                           + "whose application its installer does not replace while it runs: quit it, then run `jason update apply` again."
+                          + (platform is SetupSystem.Windows ? CardsServerCause : string.Empty)
                         : " Run `jason update apply` again."),
                 null,
                 retryable: true);
@@ -1192,6 +1193,16 @@ public sealed class CarriedUpdate(CliEnvironment env, UpdatePaths update, TimePr
         ArgumentNullException.ThrowIfNull(removes);
         return [.. removes.RunningFrom(executable).Where(pid => pid != self && !CardsServerProcess.IsCommandLine(removes.CommandLineOf(pid, executable))).Order()];
     }
+
+    /// <summary>
+    /// Windows: the other likely cause of an install that installed nothing, once this verb has passed a server of the cards
+    /// over - an installer that does not end one, as an older version's does not, or one a card started again while the
+    /// installer ran, after the installer had ended the servers it found.
+    /// </summary>
+    private const string CardsServerCause =
+        " It may also be a server of Jason's cards, which Claude Code runs from the carried jason for each session open with "
+        + "Jason's plugin, where the installer does not end one or a card started one again while it ran: close those "
+        + "sessions, then run `jason update apply` again.";
 
     /// <summary>
     /// Windows, after this data directory's runtime and a Demo runtime were stopped: the look for other processes at the
