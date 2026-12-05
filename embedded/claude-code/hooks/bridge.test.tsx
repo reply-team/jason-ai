@@ -1820,6 +1820,38 @@ test('a read while the person\'s own prompt is entering never puts the draft bac
   ])
 })
 
+test('a send that comes back while an earlier draft is still owed drops that draft, said once, and the later one is owed', async ($, on) => {
+  const { hold, release } = holding()
+  const { clock, box, submitted, logged, faults, press } = setUp(on, { hold })
+  await card($)
+  box.text = 'first draft'
+  await clock.advance(pollMs)
+  box.text = `first draft${press(TODAY)}`
+  await clock.advance(2 * pollMs)
+  // While that send is on its way, the agent draws a card again, and the person presses on it with a second draft.
+  await clock.advance(sendGapMs)
+  await card($, TODAY_TOOL, 'toolu_2')
+  box.text = 'second draft'
+  await clock.advance(pollMs)
+  box.text = `second draft${press(MORE)}`
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, MORE])
+  // Both sends enter while a dialog holds the keys; then it closes.
+  faults.refuseText = true
+  release()
+  await clock.advance(3 * pollMs)
+  faults.refuseText = false
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe('second draft')
+  expect(lines(logged).slice(1)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: sent refresh-today.',
+    'jason bridge: sent more.',
+    'jason bridge: did not put back the draft a card sentence was put into: the box was owed another after it.',
+    'jason bridge: put back the draft a card sentence was put into.',
+  ])
+})
+
 for (const how of ['ten minutes', 'end'] as const)
   test(`the draft owed is dropped when the bridge is disarmed (${how}), and said once`, async ($, on) => {
     const { hold, release } = holding()

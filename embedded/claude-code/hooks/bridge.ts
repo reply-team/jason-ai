@@ -156,10 +156,12 @@ async function repay($: Engine, held: Held): Promise<void> {
 
 /**
  * The box is owed what the bridge emptied it of, and it is put back now where the box stands empty; else at a later
- * read, while the bridge is armed. With no timer running the bridge was disarmed while the send was on its way: what it
+ * read, while the bridge is armed. It is owed one thing at a time, the latest: what an earlier send left owed, and still
+ * is, is dropped with its line. With no timer running the bridge was disarmed while the send was on its way: what it
  * leaves owed is dropped at once, never filled into the box; a disarm during the put-back drops it there.
  */
 async function owe($: Engine, held: Held, owed: Owed): Promise<void> {
+  drop($, held, 'another')
   held.owed = owed
   if (held.timer === null) {
     drop($, held, 'disarmed')

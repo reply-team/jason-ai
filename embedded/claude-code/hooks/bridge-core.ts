@@ -733,15 +733,16 @@ const codesOf = (separator: string): string =>
 
 /**
  * Why what the bridge owed the box was dropped unpaid: the box held something else, a prompt of the person's entered
- * first, or the bridge was disarmed.
+ * first, the bridge was disarmed, or the box was owed another after it, by a later send that came back first.
  */
-export type Unpaid = 'not empty' | 'prompt' | 'disarmed'
+export type Unpaid = 'not empty' | 'prompt' | 'disarmed' | 'another'
 
 /** Each reason a debt was dropped, as a log line says it. */
 const unpaidWords: Readonly<Record<Unpaid, string>> = {
   'not empty': 'the box was not empty',
   prompt: 'a prompt of the person\'s entered first',
   disarmed: 'the bridge was disarmed',
+  another: 'the box was owed another after it',
 }
 
 /** What happened to the draft a sent sentence had replaced, or was put into. */
