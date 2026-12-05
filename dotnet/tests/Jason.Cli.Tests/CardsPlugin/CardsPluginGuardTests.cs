@@ -101,6 +101,50 @@ public class CardsPluginGuardTests
             Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
 
+    /// <summary>
+    /// The composer bridge arms on the cards' tools by the full names Claude Code gives them: <c>mcp__plugin_</c>, the
+    /// plugin's name, <c>_</c>, the server's key in the <c>.mcp.json</c> a deployment writes, <c>__</c>, the tool's name. The
+    /// plugin spells them in <c>bridge-core.ts</c>; this holds them to the registration and to the server's five tools.
+    /// </summary>
+    [Fact]
+    public void The_bridge_arms_on_the_cards_tools_by_the_names_the_registration_gives_them()
+    {
+        var files = CardsPluginFolder.Compose(@"C:\jason\jason.exe", @"C:\data", "0.53.0");
+        var server = Assert.Single(JsonNode.Parse(files[$"{CardsPluginFolder.PluginName}/.mcp.json"])!["mcpServers"]!.AsObject()).Key;
+        var prefix = $"mcp__plugin_{CardsPluginFolder.PluginName}_{server}__";
+        var core = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "bridge-core.ts"));
+
+        var spelled = Regex.Match(core, @"export const CARDS_SERVER_PREFIX = '(?<prefix>[^']*)'", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Assert.True(spelled.Success, "bridge-core.ts no longer spells CARDS_SERVER_PREFIX.");
+        Assert.Equal(prefix, spelled.Groups["prefix"].Value);
+        Assert.Equal("mcp__plugin_jason_jason__", prefix);
+
+        var listed = Regex.Match(core, @"export const CARD_TOOLS: readonly string\[\] = \[(?<names>[^\]]*)\]", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Assert.True(listed.Success, "bridge-core.ts no longer lists CARD_TOOLS.");
+        var names = Regex.Matches(listed.Groups["names"].Value, "'(?<name>[^']*)'", RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Groups["name"].Value);
+        Assert.Equal(
+            new[] { Jason.Cli.Cards.CardTools.Today, Jason.Cli.Cards.CardTools.Agent, Jason.Cli.Cards.CardTools.Needs, Jason.Cli.Cards.CardTools.Start, Jason.Cli.Cards.CardTools.Agents }.Order(StringComparer.Ordinal),
+            names.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The composer bridge's one send: the sentence the box held, as the person's own words, with no <c>consent</c> (no press
+    /// of the person's is under way when a timer reads the box) and the default <c>wait</c>, so a turn under way is never
+    /// entered. The test kit stamps <c>wait</c> false on every plugin's submit and never shows <c>consent</c>, so the call
+    /// site is held here as written.
+    /// </summary>
+    [Fact]
+    public void The_bridge_submits_the_sentence_as_the_persons_own_with_no_consent_and_the_default_wait()
+    {
+        var bridge = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "bridge.ts"));
+
+        Assert.Equal(1, Regex.Count(bridge, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        var call = Assert.Single(Regex.Matches(bridge, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(
+            "{ text: sentence, asUser: true }",
+            Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+    }
+
     private static IEnumerable<string> Sources(string under) =>
         Directory.EnumerateFiles(under, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
