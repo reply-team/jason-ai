@@ -1,0 +1,300 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+import { armedForMs, pollMs, sendGapMs } from './bridge-core'
+
+// The composer bridge in the engine, with a stand-in clock and a stand-in message box. A card's page puts its sentence
+// into the box with no event a plugin hears, so here the page's fill is the box changing under a read, and the person's
+// own acts are the events the engine raises for them.
+
+const TODAY_TOOL = 'mcp__plugin_jason_jason__show_today'
+const CARD_TOOLS = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start'].map(name => `mcp__plugin_jason_jason__${name}`)
+const CMP = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAV'
+const TODAY = 'Show the Today card again.'
+const GO = `Go: start the agent ${CMP}.`
+const NEW = 'I want a new agent: a new campaign set up with me. Tell me where to begin.'
+
+type Surface = 'terminal' | 'desktop' | 'vscode' | 'mobile'
+type Setting = {
+  env?: Record<string, string>
+  surfaces?: readonly Surface[]
+  /** The box refuses every fill, as under a dialog. */
+  refuseFill?: boolean
+  /** What the engine answers a submit with: entered, or dropped with this reason. */
+  drop?: string
+  /** A submit waits until this settles. */
+  hold?: Promise<void>
+}
+
+// The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
+// by a guard of the C# tests that reads the call site: the text and `asUser` alone.
+type Submitted = { text: string; asUser: boolean }
+
+function setUp(on: On, setting: Setting = {}) {
+  const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
+  on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
+  const clock = mock.clock(on, { now: 1_000_000 })
+  on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
+  on('session.info', () => ({ value: { platform: 'linux' } as never }))
+  const box = { text: '' }
+  let reads = 0
+  on('prompt.read', () => {
+    reads++
+    return { value: { text: box.text, cursor: box.text.length } } as never
+  })
+  const fills: string[] = []
+  on('prompt.fill', (_, e) => {
+    fills.push(e.text)
+    if (setting.refuseFill === true) return { isFilled: false, refusal: 'dialog' } as never
+    box.text = e.mode === 'append' ? box.text + e.text : e.text
+    return { isFilled: true } as never
+  })
+  const submitted: Submitted[] = []
+  on('prompt.submit', async (_, e) => {
+    const origin = e.origin as { kind?: string; name?: string; asUser?: boolean }
+    submitted.push({
+      text: e.text,
+      asUser: origin.kind === 'plugin' && origin.name === 'jason' && origin.asUser === true,
+    })
+    if (setting.hold !== undefined) await setting.hold
+    return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
+  })
+  for (const tool of [...CARD_TOOLS, 'mcp__jason__show_today', 'mcp__other__show_today', 'mcp__plugin_jason_jason__show_todays'])
+    on('tool.call', { tool } as never, () => ({ result: 'the card' }) as never)
+  on('prompt.change', (_, e) => ({ text: e.text }))
+  on('prompt.edit', (_, e) => {
+    const text = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end)
+    return { text, cursor: e.start + e.inputText.length }
+  })
+  const ran: unknown[] = []
+  on('process.run', (_, e) => { ran.push(e.argv); return { deny: 'nothing is started by the bridge' } })
+  return { clock, box, fills, submitted, ran, reads: () => reads }
+}
+
+const card = (
+  $: { tool: { call: (input: never) => Promise<unknown> } },
+  tool = TODAY_TOOL,
+  id = 'toolu_1',
+): Promise<unknown> => $.tool.call({ tool, tool_use_id: id, input: {} } as never)
+
+// The engine raises the box's two events for the person's acts; the test's `$` raises them as the engine does, though
+// its declared shape lists neither.
+type Raises = { prompt: { edit: (e: unknown) => Promise<unknown>; change: (e: unknown) => Promise<unknown> } }
+
+/** The person's own edit of the box: `input` put in place of `before`'s characters from `start` to `end`. */
+const edited = ($: unknown, before: string, start: number, end: number, input: string) =>
+  ($ as Raises).prompt.edit({ origin: { kind: 'composer' }, text: before, cursor: end, start, end, inputText: input })
+
+/** The person's own key: one character typed at the end of the box. */
+const typed = ($: unknown, before: string, key: string) => edited($, before, before.length, before.length, key)
+
+/** A change of the box the engine reports, by the kind it stamps. */
+const changed = ($: unknown, text: string, kind: string) =>
+  ($ as Raises).prompt.change({ text, cursor: text.length, origin: kind === 'plugin' ? { kind, name: 'other' } : { kind } })
+
+test('after a card\'s call on the desktop app, a fill of exactly one sentence is emptied and sent as the person\'s own words', async ($, on) => {
+  const { clock, box, fills, submitted, ran } = setUp(on)
+  await card($)
+  box.text = TODAY
+  await clock.advance(pollMs)
+  expect(fills).toEqual([''])
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  expect(box.text).toBe('')
+  // Read again and again, nothing more is sent.
+  await clock.advance(10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(ran).toEqual([])
+})
+
+test('each of the five cards\' tools arms it, and the Agents card\'s two sentences are sent', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  for (const [place, tool] of CARD_TOOLS.entries()) {
+    await card($, tool, `toolu_${place}`)
+  }
+  box.text = NEW
+  await clock.advance(pollMs)
+  box.text = 'Show the Agents card again.'
+  await clock.advance(sendGapMs + pollMs)
+  expect(submitted.map(each => each.text)).toEqual([NEW, 'Show the Agents card again.'])
+})
+
+test('no other tool arms it, and while disarmed no timer runs and the box is never read', async ($, on) => {
+  const { clock, box, submitted, reads } = setUp(on)
+  for (const tool of ['mcp__jason__show_today', 'mcp__other__show_today', 'mcp__plugin_jason_jason__show_todays']) {
+    await card($, tool)
+  }
+  box.text = TODAY
+  await clock.advance(10 * pollMs)
+  expect(reads()).toBe(0)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(TODAY)
+})
+
+for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
+  test(`on ${surface} a card's call arms nothing`, async ($, on) => {
+    const { clock, box, submitted, reads } = setUp(on, { surfaces: [surface] })
+    await card($)
+    box.text = TODAY
+    await clock.advance(10 * pollMs)
+    expect(reads()).toBe(0)
+    expect(submitted).toEqual([])
+  })
+}
+
+for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
+  test(`under ${mark} a card's call arms nothing`, async ($, on) => {
+    const { clock, box, submitted, reads } = setUp(on, { env: { USER: 'robin', [mark]: '1' } })
+    await card($)
+    box.text = TODAY
+    await clock.advance(10 * pollMs)
+    expect(reads()).toBe(0)
+    expect(submitted).toEqual([])
+  })
+}
+
+test('ten minutes after the last call it disarms: the timer is cancelled, and a fill after it is left in the box', async ($, on) => {
+  const { clock, box, submitted, reads } = setUp(on)
+  await card($)
+  await clock.advance(armedForMs - pollMs)
+  await card($, TODAY_TOOL, 'toolu_2')
+  await clock.advance(armedForMs - 2 * pollMs)
+  box.text = GO
+  await clock.advance(pollMs)
+  expect(submitted.map(each => each.text)).toEqual([GO])
+  // The send armed it anew: ten minutes from it, it disarms.
+  await clock.advance(armedForMs + pollMs)
+  const after = reads()
+  box.text = TODAY
+  await clock.advance(20 * pollMs)
+  expect(reads()).toBe(after)
+  expect(submitted).toHaveLength(1)
+  expect(box.text).toBe(TODAY)
+  // A card's call arms it again, and the sentence already standing in the box is still not sent.
+  await card($, TODAY_TOOL, 'toolu_3')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  box.text = GO
+  await clock.advance(pollMs)
+  expect(submitted.map(each => each.text)).toEqual([GO, GO])
+})
+
+test('a sentence standing in the box when a card is called is not sent', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  box.text = TODAY
+  await card($)
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(TODAY)
+})
+
+test('anything but exactly one sentence is left alone, a draft with a sentence inside it included', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on)
+  await card($)
+  for (const text of ['hello', `Please. ${TODAY}`, `${TODAY} `, ` ${GO}`, `${TODAY}\n`]) {
+    box.text = text
+    await clock.advance(pollMs)
+  }
+  expect(fills).toEqual([])
+  expect(submitted).toEqual([])
+})
+
+test('at most one bridged send a second', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($)
+  box.text = TODAY
+  await clock.advance(pollMs)
+  box.text = GO
+  await clock.advance(pollMs)
+  await clock.advance(pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  await clock.advance(sendGapMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, GO])
+})
+
+test('where the box refuses to be emptied, nothing is sent and the sentence stays for the person\'s Enter', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on, { refuseFill: true })
+  await card($)
+  box.text = TODAY
+  await clock.advance(10 * pollMs)
+  expect(fills).toEqual([''])
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(TODAY)
+})
+
+test('a send the engine dropped puts the sentence back, and it is not sent again from there', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on, { drop: 'a Stop stands' })
+  await card($)
+  box.text = TODAY
+  await clock.advance(pollMs)
+  expect(fills).toEqual(['', TODAY])
+  expect(box.text).toBe(TODAY)
+  await clock.advance(20 * pollMs)
+  expect(submitted).toHaveLength(1)
+})
+
+test('a failed send puts nothing back over what the person typed meanwhile', async ($, on) => {
+  let release = (): void => {}
+  const hold = new Promise<void>(resolve => { release = resolve })
+  const { clock, box, fills, submitted } = setUp(on, { drop: 'a host\'s limit', hold })
+  await card($)
+  box.text = TODAY
+  await clock.advance(pollMs)
+  expect(submitted).toHaveLength(1)
+  box.text = 'h'
+  await typed($, '', 'h')
+  release()
+  await clock.advance(pollMs)
+  expect(fills).toEqual([''])
+  expect(box.text).toBe('h')
+})
+
+test('a sentence recalled from history is not sent', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($)
+  box.text = TODAY
+  await changed($, TODAY, 'history')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(TODAY)
+})
+
+test('a box the person typed into is not sent, even where it comes to read exactly a sentence', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($)
+  for (let at = 0; at < TODAY.length; at++) {
+    await typed($, TODAY.slice(0, at), TODAY[at]!)
+    box.text = TODAY.slice(0, at + 1)
+    await clock.advance(pollMs)
+  }
+  expect(submitted).toEqual([])
+  // A fill the page made, where the person typed before the bridge read it, is left alone too.
+  box.text = GO
+  await typed($, GO, 'x')
+  await edited($, `${GO}x`, GO.length, GO.length + 1, '')
+  box.text = GO
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+})
+
+test('an undo, a draft the engine put back and another plugin\'s fill are not sent', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($)
+  for (const kind of ['undo', 'engine', 'plugin']) {
+    box.text = kind === 'undo' ? TODAY : kind === 'engine' ? GO : NEW
+    await changed($, box.text, kind)
+    await clock.advance(5 * pollMs)
+  }
+  expect(submitted).toEqual([])
+})
+
+test('nothing is sent twice for one fill; the same sentence filled again after it is sent again', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($)
+  box.text = TODAY
+  await clock.advance(pollMs)
+  await clock.advance(10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  box.text = TODAY
+  await clock.advance(sendGapMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, TODAY])
+})
