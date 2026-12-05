@@ -610,6 +610,67 @@ public sealed class McpServerTests
         Assert.Empty(runtime.Requests);
     }
 
+    /// <summary>
+    /// A client that did not declare the MCP Apps extension at <c>initialize</c> draws no page: <c>show_agents</c> and
+    /// <c>show_agent</c> carry no reports, and no list bundle, in <c>_meta</c>, and make none of the reads they are made of.
+    /// </summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"extensions\":{}}")]
+    [InlineData("{\"extensions\":{\"io.modelcontextprotocol/ui\":null}}")]
+    [InlineData("{\"extensions\":{\"io.modelcontextprotocol/ui\":true}}")]
+    [InlineData("{\"extensions\":{\"io.modelcontextprotocol/ui\":[\"text/html;profile=mcp-app\"]}}")]
+    [InlineData("{\"extensions\":[\"io.modelcontextprotocol/ui\"]}")]
+    [InlineData(null)]
+    public async Task A_client_that_draws_no_page_is_given_no_reports_and_none_are_read(string? capabilities)
+    {
+        string[] before = capabilities is null ? [] : [InitializeWith(capabilities)];
+
+        using var list = new CardsRuntime();
+        var agents = (await list.TranscriptAsync([.. before, Call(2, "show_agents")]))[^1]["result"]!;
+
+        Assert.Equal("agents", agents["structuredContent"]!["card"]!.GetValue<string>());
+        Assert.NotEmpty(agents["structuredContent"]!["rows"]!.AsArray());
+        Assert.Null(agents["_meta"]);
+        Assert.Equal(
+            ["campaign.activity", "campaign.list", "campaign.summary", "project.list"],
+            list.Requests.Select(request => request.Operation).Distinct().Order(StringComparer.Ordinal));
+
+        using var one = new CardsRuntime();
+        var agent = (await one.TranscriptAsync([.. before, Call(2, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")]))[^1]["result"]!;
+
+        Assert.Equal("agent", agent["structuredContent"]!["card"]!.GetValue<string>());
+        Assert.Null(agent["_meta"]);
+        Assert.Empty(one.Bodies("campaign.list"));
+        Assert.Empty(one.Bodies("project.list"));
+        Assert.Single(one.Bodies("campaign.get"));
+        Assert.Equal(2, one.Bodies("campaign.activity_by_period").Count);
+        Assert.Single(one.Bodies("reply.count"));
+    }
+
+    /// <summary>A client that declared the extension draws the page: the reports, and the list bundle, ride as before.</summary>
+    [Fact]
+    public async Task A_client_that_draws_the_page_is_given_the_reports()
+    {
+        using var list = new CardsRuntime();
+        var agents = (await list.PageTranscriptAsync(Call(2, "show_agents")))[0]["result"]!;
+
+        var rows = agents["structuredContent"]!["rows"]!.AsArray().Select(row => row!["id"]!.GetValue<string>()).ToList();
+        Assert.NotEmpty(rows);
+        Assert.Equal(rows.Order(StringComparer.Ordinal), agents["_meta"]!["jason/reports"]!.AsObject().Select(pair => pair.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(rows.Count, list.Bodies("campaign.get").Count);
+
+        using var one = new CardsRuntime();
+        var agent = (await one.PageTranscriptAsync(Call(2, "show_agent", "{\"campaign_id\":\"cmp_01ARZ3NDEKTSV4RRFFQ69G5F01\"}")))[0]["result"]!;
+
+        Assert.Equal("agents", agent["_meta"]!["jason/agents"]!["card"]!.GetValue<string>());
+        Assert.NotEmpty(agent["_meta"]!["jason/reports"]!.AsObject());
+        Assert.Single(one.Bodies("campaign.list"));
+    }
+
+    private static string InitializeWith(string capabilities) =>
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":" + capabilities + ",\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}";
+
     private static async Task<string> MarkOf(string letter)
     {
         using var runtime = new CardsRuntime();
@@ -810,6 +871,14 @@ internal sealed class CardsRuntime : IDisposable
         Assert.Equal(0, exit);
         return Output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => JsonNode.Parse(line)!).ToList();
     }
+
+    /// <summary>The <c>initialize</c> of a host that draws the cards' page: the MCP Apps extension declared, as Claude Code's desktop app declares it.</summary>
+    public const string InitializeWithPage =
+        "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"extensions\":{\"io.modelcontextprotocol/ui\":{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}}},\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}";
+
+    /// <summary>As <see cref="TranscriptAsync"/>, after an <see cref="InitializeWithPage"/> whose own answer is left out.</summary>
+    public async Task<List<JsonNode>> PageTranscriptAsync(params string[] lines) =>
+        [.. (await TranscriptAsync([InitializeWithPage, .. lines])).Skip(1)];
 
     public void Dispose() => _paths.Dispose();
 
