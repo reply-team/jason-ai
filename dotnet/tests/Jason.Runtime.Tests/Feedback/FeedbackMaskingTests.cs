@@ -384,6 +384,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("a legal form of two letters is one too", "the halden order failed", "the Company-1 order failed")]
     [InlineData("so are two legal forms", "PINECREST replied", "Company-1 replied")]
     [InlineData("a legal form is one with its dots too", "vellum said so", "Company-1 said so")]
+    [InlineData("a word of the name that is a rarer legal form is still found alone as spelled", "the SAS export failed", "the Company-1 export failed")]
     public void A_company_is_found_whole_in_any_case_and_a_word_of_it_alone_only_as_spelled_and_capitalised(string row, string text, string masked)
     {
         var masking = Masking(
@@ -402,7 +403,8 @@ public sealed class FeedbackMaskingTests
             Person("Vik", "Sorel", "Group Inc"),
             Person("Noor", "Kell", "Halden AG"),
             Person("Juno", "Tarn", "Pinecrest Pty Ltd"),
-            Person("Wyn", "Ollis", "Vellum S.A."));
+            Person("Wyn", "Ollis", "Vellum S.A."),
+            Person("Lev", "Moss", "SAS Fieldwork"));
 
         var written = MaskedAndClean(masking, text);
         Assert.True(written == masked, $"{row}: '{text}' is masked as '{written}', not '{masked}'.");

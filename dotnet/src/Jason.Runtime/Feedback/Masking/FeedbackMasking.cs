@@ -95,9 +95,15 @@ public sealed partial class FeedbackMasking
     /// <summary>The names a feedback item is about, Jason's, the agent's and the provider's: never a term alone.</summary>
     private static readonly HashSet<string> ProductNames = new("jason claude reply".Split(' '), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The legal forms that are kind words too, never found alone. The rarer ones are not, since one may be a company's
+    /// own word, found alone as any word of a company is: SAS of SAS Institute.
+    /// </summary>
+    private static readonly string[] KindLegalForms = "inc llc ltd corp corporation company gmbh plc limited".Split(' ');
+
     /// <summary>The words of a company's name that give only its legal form, compared without their dots (L.L.C., S.A.).</summary>
     private static readonly HashSet<string> LegalForms = new(
-        "inc llc ltd corp corporation company gmbh plc limited co llp lp ag sa pty bv nv srl sarl sas spa oy ab aps kk pte".Split(' '),
+        KindLegalForms.Concat("co llp lp ag sa pty bv nv srl sarl sas spa oy ab aps kk pte".Split(' ')),
         StringComparer.Ordinal);
 
     /// <summary>The words of a company's name that only say what kind of company it is, never found alone.</summary>
@@ -106,7 +112,7 @@ public sealed partial class FeedbackMasking
             + "technologies technology tech systems software studio studios capital ventures management marketing sales "
             + "growth consultants associates enterprises")
             .Split(' ')
-            .Concat(LegalForms),
+            .Concat(KindLegalForms),
         StringComparer.Ordinal);
 
     /// <summary>An apostrophe as a keyboard, a word processor, a phone and a linguist type it.</summary>
