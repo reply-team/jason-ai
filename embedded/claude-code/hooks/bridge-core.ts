@@ -265,6 +265,8 @@ export type Note =
   | { readonly kind: 'waiting'; readonly sentence: string }
   /** A whisper that landed over a sentence: the sentence is put back as it stood, and never sent. */
   | { readonly kind: 'whispered'; readonly sentence: string }
+  /** A sentence with a mark after it that is no press stamp: a stamp the host changed, say. */
+  | { readonly kind: 'marked'; readonly sentence: string }
 
 /** What one read of the box comes to. */
 export type Tick =
@@ -317,18 +319,37 @@ const separatorMax = 4
 const wordy = /[\p{L}\p{N}]/u
 
 /**
- * Where `box` is the draft last accounted for, then a separator, then exactly one sentence, the separator; else null.
- * The host's fill appended the sentence to the person's draft: the box is left alone, and the separator is logged by
- * its character codes alone, so the separator the host uses is learnt without any text of the draft.
+ * Where `box` is the draft last accounted for, then a separator, then exactly one sentence, stamped or not: the
+ * separator, and the sentence as it stands after it; else null. The host's fill appended the sentence to the person's
+ * draft: the box is left alone, and the separator is logged by its character codes alone, so the separator the host uses
+ * is learnt without any text of the draft.
  */
-function appendedTo(box: string, seen: string | null): string | null {
+function appendedTo(box: string, seen: string | null): { readonly separator: string; readonly rest: string } | null {
   if (seen === null || seen === '' || !box.startsWith(seen)) return null
   const tail = box.slice(seen.length)
   for (let cut = 0; cut <= Math.min(separatorMax, tail.length); cut++) {
     const separator = tail.slice(0, cut)
     if (wordy.test(separator)) return null
     const rest = tail.slice(cut)
-    if (isCardSentence(rest) || pressOf(rest) !== null) return separator
+    if (isCardSentence(rest) || pressOf(rest) !== null) return { separator, rest }
+  }
+  return null
+}
+
+/** The longest mark after a sentence read as one: a stamp is ten characters with its space and tilde. */
+const markMax = 24
+
+/**
+ * Where `box` is one of the cards' closed sentences with one mark after it, white space around it allowed, that is no
+ * stamp (a tilde the host escaped, a stamp cut short or changed), the sentence; else null. A mark is one run of
+ * characters with no white space in it, holding a tilde or a digit: a word after a sentence is the person's text.
+ */
+function markedOf(box: string): string | null {
+  for (let cut = 1; cut < box.length; cut++) {
+    const sentence = box.slice(0, cut)
+    if (!isCardSentence(sentence)) continue
+    const mark = box.slice(cut).trim()
+    if (mark !== '' && mark.length <= markMax && /^\S+$/.test(mark) && /[~\d]/.test(mark)) return sentence
   }
   return null
 }
@@ -364,6 +385,9 @@ export function tickAt(
   whispering: boolean = WHISPER,
   idle: boolean = true,
 ): Tick {
+  // A read whose moment stands before the arming that landed while it read acts on nothing, and never disarms the bridge
+  // just armed: the next read decides.
+  if (bridge.armedAt !== null && now < bridge.armedAt) return { act: 'none', bridge }
   if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
   // A box back at the text last accounted for no longer holds what a read found: nothing found is kept, the fresh stamp
   // included, so the same press put back later (an undo, a paste, a draft the host restores) is a stamp seen before.
@@ -378,12 +402,17 @@ export function tickAt(
   }
   const press = pressOf(box)
   if (press === null) {
-    // No press: left in the box, accounted for. A bare sentence is noted, and so is a sentence appended to a draft.
-    const after: Bridge = { ...bridge, seen: box, pending: null, fresh: null }
-    const separator = isCardSentence(box) ? null : appendedTo(box, bridge.seen)
+    // No press: left in the box, accounted for. A bare sentence is noted, and so is a sentence appended to a draft, whose
+    // stamp, where it carries one, is spent: the draft deleted later, the press left is never sent. So is a sentence with
+    // a mark after it that is no stamp, a stamp the host changed, say.
+    const appended = isCardSentence(box) ? null : appendedTo(box, bridge.seen)
+    const after: Bridge = spentBy({ ...bridge, seen: box, pending: null, fresh: null }, appended?.rest ?? '')
+    const marked = isCardSentence(box) || appended !== null ? null : markedOf(box)
     const note: Note | null = isCardSentence(box)
       ? { kind: 'bare', sentence: box }
-      : separator === null || bridge.call === null ? null : { kind: 'appended', separator }
+      : appended !== null
+        ? bridge.call === null ? null : { kind: 'appended', separator: appended.separator }
+        : marked === null ? null : { kind: 'marked', sentence: marked }
     return { act: 'none', bridge: after, ...(note === null ? {} : { note }) }
   }
   const { bridge: judged, verdict } = sighted(bridge, press, now)
@@ -419,6 +448,21 @@ export const emptied = (bridge: Bridge, filled: { readonly isFilled: boolean; re
 
 /** The send failed and the sentence was filled back: it stays accounted for, so it is not sent again from there. */
 export const putBack = (bridge: Bridge, sentence: string): Bridge => ({ ...bridge, seen: sentence })
+
+/** A plain object, as JSON carries one; null for anything else. */
+const bagOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+/**
+ * The moment a card's facts were read, as its own `as_of` says in the result's `structuredContent`, which the card's page
+ * counts its ten minutes from; null where the result names none the bridge can read.
+ */
+export function asOfIn(result: unknown): number | null {
+  const asOf = bagOf(bagOf(result)?.['structuredContent'])?.['as_of']
+  if (typeof asOf !== 'string') return null
+  const at = Date.parse(asOf)
+  return Number.isNaN(at) ? null : at
+}
 
 /** Whether a card's tool answered: neither an error nor a hook's refusal. Only a card that answered arms the bridge. */
 export const answered = (result: { readonly deny?: unknown; readonly isError?: unknown }): boolean =>
@@ -537,6 +581,7 @@ export const logLine = {
   seen: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: its press stamp was seen before.`,
   late: (sentence: string): string =>
     `${LOG_PREFIX} did not send ${named(sentence)}: its press stamp is more than a minute from this clock.`,
+  marked: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: a mark after it is no press stamp.`,
   unstamped: (sentence: string): string => `${LOG_PREFIX} took the press stamp off ${named(sentence)} as it entered.`,
   storeDown: `${LOG_PREFIX} the plugin's own store did not answer; the press stamps seen are kept by this session alone.`,
   waiting: (sentence: string): string => `${LOG_PREFIX} left ${named(sentence)} in the box until the session is idle.`,
@@ -558,6 +603,7 @@ export function noteLine(note: Note): string {
     case 'stopped': return logLine.afterStop(note.sentence)
     case 'waiting': return logLine.waiting(note.sentence)
     case 'whispered': return logLine.whispered(note.sentence)
+    case 'marked': return logLine.marked(note.sentence)
   }
 }
 

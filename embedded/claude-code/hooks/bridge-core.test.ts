@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  answered, armed, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
+  answered, armed, asOfIn, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
   forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox,
   sendGapMs, sends, spentBy, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
   recalled, viewed, wasSent, WHISPER_LINES,
@@ -105,8 +105,8 @@ test('ten minutes after the last card\'s call a read disarms and sends nothing; 
   const sent = twice(fresh(), T0 + 300_000, pressed(TODAY, T0 + 300_000)).bridge
   expect(sent.armedAt).toBe(T0)
   expect(read(sent, T0 + armedForMs, '').act).toBe('disarm')
-  // A clock read as earlier than the arming disarms too.
-  expect(read(fresh(), T0 - 1, TODAY).act).toBe('disarm')
+  // A clock read as earlier than the arming acts on nothing: the read took its moment before an arming that landed.
+  expect(read(fresh(), T0 - 1, TODAY)).toEqual({ act: 'none', bridge: fresh() })
   expect(read(disarmed, T0, TODAY).act).toBe('disarm')
 })
 
@@ -589,6 +589,43 @@ test('a press one read found, gone from the box and then back with no event, is 
   // The same press back, by an undo, a paste or a draft the host puts back: its stamp was seen.
   expect(read(gone.bridge, T0 + 900, P)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
   expect(twice(gone.bridge, T0 + 900, P).act).toBe('none')
+})
+
+test('a read whose moment stands before the arming that landed while it read acts on nothing, and never disarms', () => {
+  const later = armed(fresh(), T0 + 500, '', 'toolu_2')
+  const tick = read(later, T0 + 300, P)
+  expect(tick).toEqual({ act: 'none', bridge: later })
+  expect(isArmedAt(tick.bridge, T0 + 800)).toBe(true)
+  expect(twice(tick.bridge, T0 + 800, P)).toMatchObject({ act: 'send', sentence: TODAY })
+})
+
+test('a press appended to a draft spends its stamp: the draft deleted later, the press left is never sent', () => {
+  const drafted = read(fresh(), T0 + 100, 'Dear team').bridge
+  const tick = read(drafted, T0 + 300, `Dear team ${P}`)
+  expect(tick).toMatchObject({ act: 'none', note: { kind: 'appended', separator: ' ' } })
+  expect(tick.bridge.stamps).toEqual([stampAt()])
+  // The person deletes the draft before the press, with no event the plugin hears: the press left was seen.
+  expect(read(tick.bridge, T0 + 600, P)).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
+  expect(twice(tick.bridge, T0 + 600, P).act).toBe('none')
+})
+
+test('a closed sentence with a mark after it that is no stamp is noted in one fixed line, and never sent', () => {
+  for (const box of [`${TODAY} \\~${stampAt()}`, `${TODAY} ~${stampAt().slice(1)}`, `${TODAY} ~${stampAt().toUpperCase()}`, `${TODAY}  ~${stampAt()}`, `${TODAY} ${stampAt()}`, `${TODAY}~${stampAt()}`, `${TODAY} ~${stampAt()} `]) {
+    const tick = read(fresh(), T0 + 300, box)
+    expect(tick, box).toMatchObject({ act: 'none', note: { kind: 'marked', sentence: TODAY } })
+    expect(read(tick.bridge, T0 + 600, box).act, box).toBe('none')
+  }
+  // Words after a sentence are the person's text, noted nothing.
+  for (const box of [`${TODAY} thanks`, `${TODAY} and then ~${stampAt()}`, `${TODAY}\n`])
+    expect('note' in read(fresh(), T0 + 300, box), box).toBe(false)
+  expect(logLine.marked(TODAY)).toBe('jason bridge: did not send refresh-today: a mark after it is no press stamp.')
+  expect(noteLine({ kind: 'marked', sentence: TODAY })).toBe(logLine.marked(TODAY))
+})
+
+test('a card\'s result names the moment its facts were read, by its own as_of; anything else names none', () => {
+  expect(asOfIn({ structuredContent: { card: 'agents', as_of: '1970-01-01T00:16:40.000Z' } })).toBe(T0)
+  for (const result of [undefined, null, 'the card', { structuredContent: null }, { structuredContent: { as_of: 'yesterday' } }, { structuredContent: { as_of: 7 } }, { as_of: '1970-01-01T00:16:40.000Z' }])
+    expect(asOfIn(result), JSON.stringify(result)).toBeNull()
 })
 
 test('a bare sentence is never sent, however it came to the box: it is noted, and left for the person\'s Enter', () => {

@@ -57,6 +57,10 @@ type Setting = {
   storeWritesFail?: true
   /** Runs inside a versioned read of the store, once it has its answer and before it gives it: another session's write. */
   duringStoreRead?: () => void
+  /** Runs before the clock answers a read of the time. */
+  beforeNow?: () => Promise<void>
+  /** What a card's tool answers with where it answers: a plain text by default. */
+  cardResult?: unknown
 }
 
 // The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
@@ -66,7 +70,14 @@ type Submitted = { text: string; asUser: boolean; context?: readonly string[] }
 function setUp(on: On, setting: Setting = {}) {
   const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
   on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
-  const clock = mock.clock(on, { now: 1_000_000 })
+  // A clock that is slow to answer stands alone, still at its first moment: it reads the time, and holds no wait.
+  const beforeNow = setting.beforeNow
+  const clock = beforeNow === undefined ? mock.clock(on, { now: 1_000_000 }) : ({ now: () => 1_000_000 } as ReturnType<typeof mock.clock>)
+  if (beforeNow !== undefined)
+    on('clock.now', async () => {
+      await beforeNow()
+      return { value: 1_000_000 } as never
+    })
   // The plugin's own store, in memory, each key with a version as the engine keeps one: what a test reads back is what
   // the plugin set. A write under a version the key no longer stands at is not made.
   const store: Record<string, unknown> = { ...setting.stored }
@@ -149,7 +160,7 @@ function setUp(on: On, setting: Setting = {}) {
   })
   const answer = setting.cardAnswer === 'error'
     ? { isError: true, result: 'Jason\'s runtime is not running.', text: 'Jason\'s runtime is not running.' }
-    : setting.cardAnswer === 'deny' ? { deny: 'a hook refused the card' } : { result: 'the card' }
+    : setting.cardAnswer === 'deny' ? { deny: 'a hook refused the card' } : { result: setting.cardResult ?? 'the card' }
   for (const tool of [...CARD_TOOLS, 'mcp__jason__show_today', 'mcp__other__show_today', 'mcp__plugin_jason_jason__show_todays'])
     on('tool.call', { tool } as never, async () => {
       if (setting.duringCard !== undefined) await setting.duringCard()
@@ -1187,6 +1198,31 @@ test('a write another session made between this one\'s read and its write is kep
   expect(store).toEqual({ 'bridge.stamps': ['0000abcd', filled.slice(-8)] })
 })
 
+test('the moment a card\'s call began is read beside the call, never before it: a clock slow to answer never holds the card back', async ($, on) => {
+  let holding = false
+  let release = (): void => {}
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let started = false
+  const { logged } = setUp(on, {
+    beforeNow: async () => {
+      if (holding) await gate
+    },
+    duringCard: async () => {
+      started = true
+    },
+  })
+  holding = true
+  const call = card($)
+  await new Promise(resolve => setTimeout(resolve, 100))
+  expect(started).toBe(true)
+  holding = false
+  release()
+  await call
+  expect(lines(logged)).toContain('jason bridge: armed by show_today.')
+  // The session's end cancels the bridge's timer, which this clock would run in real time.
+  await $.session.end({ reason: 'clear' } as never)
+})
+
 test('a Go that waited for idle before a later Start card is never sent by that card\'s call: it stays in the box', async ($, on) => {
   const CREATE = 'Go: create this agent as proposed.'
   const { clock, box, submitted, session, press } = setUp(on, { status: 'busy' })
@@ -1269,4 +1305,30 @@ whispering('the view is told only within ten minutes of the moment the card\'s c
   await clock.set(1_000_000 + armedForMs + 1)
   await sent($, 'what now?')
   expect(submitted).toEqual([{ text: 'what now?', asUser: false }])
+})
+
+whispering('the view is told only within ten minutes of the moment the card\'s facts were read, its own as_of, as the page counts them', async ($, on) => {
+  // The card's facts were read two minutes before the call came back to the bridge: a call held at a permission prompt.
+  const read = 1_000_000 - 120_000
+  const { clock, box, submitted } = setUp(on, { cardResult: { structuredContent: { card: 'agents', as_of: new Date(read).toISOString() } } })
+  await card($, AGENTS_TOOL)
+  box.text = LIST
+  await clock.advance(pollMs)
+  await clock.set(read + armedForMs - 1_000)
+  await sent($, 'and now?')
+  await clock.set(read + armedForMs + 1)
+  box.text = REPORT
+  await clock.advance(pollMs)
+  await sent($, 'what now?')
+  expect(submitted).toEqual([{ text: 'and now?', asUser: false, context: [TOLD_LIST] }, { text: 'what now?', asUser: false }])
+})
+
+test('a prompt the host itself adds (isMeta) is never read as a press: it enters as it is, its stamp unspent', async ($, on) => {
+  const { box, submitted, logged, press } = setUp(on)
+  await card($)
+  const filled = press(TODAY)
+  await $.prompt.submit({ text: filled, origin: { kind: 'composer' }, isMeta: true, wait: false } as never)
+  expect(submitted).toEqual([{ text: filled, asUser: false }])
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_today.'])
+  expect(box.text).toBe('')
 })

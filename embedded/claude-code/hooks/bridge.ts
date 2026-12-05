@@ -2,7 +2,7 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 
 import { maySendIn } from './agents-core'
 import {
-  answered, armed, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
+  answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
   goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
   pollMs, putBack, readBox, recalled, sends, spentBy, spliced, stopped, tickAt, told, viewed, wasSent, WHISPER, WHISPER_LINES,
 } from './bridge-core'
@@ -213,12 +213,24 @@ async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof ti
 }
 
 /**
+ * The engine's clock read now, never throwing and never rejecting: null where it cannot be read. Its answer is awaited
+ * later, so a clock slow to answer holds nothing back that need not wait on it.
+ */
+function momentSoon($: Engine): Promise<number | null> {
+  try {
+    return $.clock.now().then(momentOf, () => null)
+  } catch {
+    return Promise.resolve(null)
+  }
+}
+
+/**
  * A card's tool ran, by the call `call`: armed for ten minutes from now with one sentence to send for it, on the desktop
  * app alone and never in one of Jason's own runs, and only where no Stop and no end came since the call began (`stops`,
  * the count then). Where it was not armed, what the box holds now is accounted for, so only a fill made from now on is
  * sent. A Start card's call names `go`, the Go it allows. An Agents card's or Agent report's call starts its view's ten
- * minutes at `began`, the moment the call began, which is before the page's own reading of its answer: the view is told
- * no longer than the page whispers it.
+ * minutes where the page starts its own: at `asOf`, the moment its facts were read as the result says it; where the
+ * result says none, at `began`, the moment the call began; the view is told no longer than the page whispers it.
  */
 async function arm(
   $: Engine,
@@ -227,13 +239,15 @@ async function arm(
   call: string,
   go: string | null | undefined,
   stops: number,
-  began: number | null,
+  began: Promise<number | null>,
+  asOf: number | null,
 ): Promise<void> {
   if (await inert($)) return
   const surfaces = await $.session.surfaces()
   if (!surfaces.some(isDecidingSurface)) return
   const now = momentOf(await $.clock.now().catch(() => null))
   if (now === null) return
+  const from = asOf ?? (await began) ?? now
   const box = await $.prompt.read()
   if (held.stops !== stops) return
   // Armed on the session's memory at once; the stamps the store keeps for later sessions are joined when it answers.
@@ -241,7 +255,7 @@ async function arm(
   void recall($, held)
   keep($, held)
   held.memory = readBox(held.memory, box.text)
-  if (FRESH_CARD_TOOLS.includes(tool)) held.memory = carded(held.memory, began ?? now)
+  if (FRESH_CARD_TOOLS.includes(tool)) held.memory = carded(held.memory, from)
   if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
   log($, logLine.armed(tool))
 }
@@ -268,11 +282,12 @@ export const registerBridge = (on: On): void => {
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
       const stops = held.stops
-      const began = momentOf(await $.clock.now().catch(() => null))
+      // The moment the call began is read beside the call, never before it: the card's call never waits on the clock.
+      const began = momentSoon($)
       const result = await next(e)
       if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
       const go = tool === START_TOOL ? goOf((e as { readonly campaign_id?: unknown }).campaign_id) : undefined
-      if (answered(result)) await arm($, held, tool, e.tool_use_id, go, stops, began).catch(() => undefined)
+      if (answered(result)) await arm($, held, tool, e.tool_use_id, go, stops, began, asOfIn(result.result)).catch(() => undefined)
       return result
     })
   }
@@ -299,10 +314,10 @@ export const registerBridge = (on: On): void => {
 
   // A prompt that is exactly a stamped sentence, the person's own Enter on a press the bridge left in the box, spends its
   // stamp and enters without it, so neither the model nor the conversation reads a stamp, and a recall of it is never
-  // sent. The person's next prompt carries the view the last whisper named, once after it changed, while the Agents card
+  // sent. A command's line and a prompt the host itself adds (`isMeta`) are never read as a press. The person's next prompt carries the view the last whisper named, once after it changed, while the Agents card
   // is fresh; the bridge's own sends, a plugin's, never do.
   on('prompt.submit', async ($, e, next) => {
-    const press = e.command === undefined ? pressOf(e.text) : null
+    const press = e.command === undefined && e.isMeta !== true ? pressOf(e.text) : null
     if (press !== null) {
       held.bridge = spentBy(held.bridge, e.text)
       log($, logLine.unstamped(press.sentence))
