@@ -287,6 +287,18 @@ describe('the page window as the frame', () => {
         expect(listeners.size).toBe(0);
         expect(timers.size).toBe(0);
     });
+
+    it('holds a card taller than the height the host names once the window reached that height', () => {
+        const { window } = page(300);
+        const fit = windowFit(
+            window,
+            () => 1500,
+            () => 600,
+        );
+        expect(fit.fits()).toBe(false);
+        window.innerHeight = 600;
+        expect(fit.fits()).toBe(true);
+    });
 });
 
 describe('where the page brings a card into view', () => {
