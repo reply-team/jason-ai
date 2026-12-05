@@ -3,6 +3,7 @@ import { markupOf } from '../console/html';
 import { readAnswer } from './answer';
 import { pageView, type View } from './page';
 import { pressesOf } from './press';
+import { cardSentences } from '../../../embedded/claude-code/hooks/sentences';
 
 // The rule of every sentence a button puts into the composer, stated whole: the person sends it as their own words, so
 // no value of an answer but an id of the runtime's shape and a closed word may reach the bridge's message call. Every
@@ -138,18 +139,9 @@ const answers: Record<string, unknown>[] = [
     },
 ];
 
-const word = '[0-9A-HJKMNP-TV-Z]{26}';
-const closed = [
-    `Show the (approval apr|question dec)_${word} in the Needs you card\\.`,
-    `Show what waits in the agent cmp_${word} in the Needs you card\\.`,
-    'Show the Needs you card\\.',
-    `Show the Needs you card for the agent cmp_${word}\\.`,
-    'Go: create this agent as proposed\\.',
-    `Go: start the agent cmp_${word}\\.`,
-    'Show the (Today|Needs you|Start) card again\\.',
-    `Show the (Agent report|Needs you card|Start card) (of|for) the agent cmp_${word} again\\.`,
-    'Show the Agents card for the status (draft|active|paused)\\.',
-].map((form) => new RegExp(`^${form}$`));
+// The closed forms are the one table Claude Code's plugin holds, whose composer bridge sends a box that reads exactly
+// one of them (`sentences-table.test.ts` holds every press to it).
+const closed = cardSentences;
 
 /** Every press a drawing holds, by its action and its arguments as the page reads them back. */
 function pressesIn(markup: string): [string, unknown[]][] {
