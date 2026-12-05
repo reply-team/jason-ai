@@ -186,7 +186,8 @@ public class DefaultActorTests
 
     /// <summary>
     /// And the help of <c>--actor</c> says what the default is, and what it is where the name cannot be read; and what is
-    /// refused inside a run, every act the runtime refuses there, so an agent does not read one left out as allowed.
+    /// refused inside a run, every act the runtime refuses there, so an agent does not read one left out as allowed;
+    /// and which acts it takes there only from the attempt, so a role's skill does not claim its role's name on a send.
     /// </summary>
     [Fact]
     public void The_help_of_actor_says_the_default()
@@ -200,6 +201,7 @@ public class DefaultActorTests
         Assert.Contains("rewinding a subscription", description, StringComparison.Ordinal);
         Assert.Contains("lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, and setting a role's execution profile take no default.", description, StringComparison.Ordinal);
         Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign or asking its manager for a review, lifting the day's launch limits and sending an item of feedback are refused there, and so are granting or taking back a plugin's grant, naming or taking away the default profile, turning a notification channel on or off and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
+        Assert.Contains("Creating a send to a person, changing its input and reviewing one are refused there under any actor but the attempt itself, which is the default there.", description, StringComparison.Ordinal);
     }
 
     /// <summary>

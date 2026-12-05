@@ -68,6 +68,8 @@ public static class ActorOption
             + "and so are granting or taking back a plugin's grant, naming or taking away the default profile, "
             + "turning a notification channel on or off and setting or unsetting a route for every campaign, "
             + "since nothing inside a run changes Jason itself. "
+            + "Creating a send to a person, changing its input and reviewing one are refused there under any actor "
+            + "but the attempt itself, which is the default there. "
             + "Reopening an ended line is refused there too unless it names, with --decision, the question the person answered.",
         Recursive = true,
     };
