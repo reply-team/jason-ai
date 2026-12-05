@@ -149,6 +149,10 @@ export const emptied = (bridge: Bridge, filled: { readonly isFilled: boolean; re
 /** The send failed and the sentence was filled back: it stays accounted for, so it is not sent again from there. */
 export const putBack = (bridge: Bridge, sentence: string): Bridge => ({ ...bridge, seen: sentence })
 
+/** Whether a card's tool answered: neither an error nor a hook's refusal. Only a card that answered arms the bridge. */
+export const answered = (result: { readonly deny?: unknown; readonly isError?: unknown }): boolean =>
+  result.deny === undefined && result.isError !== true
+
 /** Whether a read may begin at `now`: none under way, or the one under way began past the limit or by a later clock. */
 export const mayTickAt = (began: number, now: number): boolean => began === 0 || now < began || now - began >= tickLimitMs
 

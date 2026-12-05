@@ -1,7 +1,7 @@
 import type { EngineInterface, On, Timer } from 'claude-code'
 
 import {
-  armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, isArmedAt, mayTickAt,
+  answered, armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, isArmedAt, mayTickAt,
   pollMs, putBack, readBox, spliced, tickAt, told, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory } from './bridge-core'
@@ -29,14 +29,22 @@ function stop(held: Held): void {
   held.timer = null
 }
 
-/** A send that failed puts the sentence back, but only into a box still empty: never over what the person typed since. */
+/**
+ * A sentence taken out of the box and not sent is put back, but only into a box still empty: never over what the person
+ * typed since. It is accounted for before the fill, so no read made while the fill lands finds it fresh.
+ */
+async function giveBack($: Engine, held: Held, sentence: string): Promise<void> {
+  const box = await $.prompt.read().catch(() => null)
+  if (box === null || box.text !== '') return
+  held.bridge = putBack(held.bridge, sentence)
+  await $.prompt.fill({ text: sentence }).catch(() => null)
+}
+
+/** A send that failed puts the sentence back. */
 async function send($: Engine, held: Held, sentence: string): Promise<void> {
   const sent = await $.prompt.submit({ text: sentence, asUser: true }).catch(() => null)
   if (wasSent(sent)) return
-  const box = await $.prompt.read()
-  if (box.text !== '') return
-  const back = await $.prompt.fill({ text: sentence }).catch(() => null)
-  if (back !== null && back.isFilled) held.bridge = putBack(held.bridge, sentence)
+  await giveBack($, held, sentence)
 }
 
 /** One read of the box, while armed. */
@@ -64,7 +72,13 @@ async function tick($: Engine, held: Held): Promise<void> {
     // took the empty text is sent.
     const filled = await $.prompt.fill({ text: '' }).catch(() => null)
     held.bridge = emptied(held.bridge, filled)
-    if (filled === null || !filled.isFilled) return
+    if (filled === null || !filled.isFilled) {
+      // A refused fill may still have landed where no app answered (`unanswered`), and a hook's refusal carries no
+      // cause at all, so whatever the cause the box is read again: one it emptied gets the sentence back, for the
+      // person's Enter; one it did not still holds it.
+      await giveBack($, held, step.sentence)
+      return
+    }
     void send($, held, step.sentence)
   } finally {
     held.reading = 0
@@ -106,13 +120,14 @@ async function arm($: Engine, held: Held): Promise<void> {
 export const registerBridge = (on: On): void => {
   const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank }
 
-  // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends. A
-  // fresh Agents card or Agent report shows its own first view: the view a whisper named before is forgotten.
+  // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
+  // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A fresh Agents
+  // card or Agent report shows its own first view: the view a whisper named before is forgotten.
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
       const result = await next(e)
       if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
-      await arm($, held).catch(() => undefined)
+      if (answered(result)) await arm($, held).catch(() => undefined)
       return result
     })
   }
