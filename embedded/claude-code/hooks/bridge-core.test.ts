@@ -2,8 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   answered, armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
-  isArmedAt, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, tickAt, tickLimitMs, told, viewed,
-  wasSent, WHISPER_LINES,
+  isArmedAt, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, spliced, stopped, tickAt, tickLimitMs, told,
+  viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
 import { NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
@@ -16,8 +16,8 @@ const TODAY = 'Show the Today card again.'
 const GO = `Go: start the agent ${CMP}.`
 const T0 = 1_000_000
 
-/** Armed at T0 with an empty box. */
-const fresh = (): Bridge => armed(disarmed, T0, '')
+/** Armed at T0 with an empty box, by the card's call toolu_1. */
+const fresh = (): Bridge => armed(disarmed, T0, '', 'toolu_1')
 
 /** One read at `now` of `box`, with no event during it. */
 const read = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes)
@@ -48,10 +48,12 @@ test('the agents strip\'s two sentences are in the table, and nothing with anyth
   for (const pattern of cardSentences) expect(pattern.flags).toBe('')
 })
 
-test('a fill of exactly one sentence, while armed, is sent once: the box is accounted for and the bridge armed anew', () => {
+test('a fill of exactly one sentence, while armed, is sent once: the box is accounted for and the card\'s call spent', () => {
   const tick = twice(fresh(), T0 + 300, TODAY)
   expect(tick).toEqual({
-    act: 'send', sentence: TODAY, bridge: { armedAt: T0 + 600, seen: TODAY, sentAt: T0 + 600, changes: 0, pending: null },
+    act: 'send',
+    sentence: TODAY,
+    bridge: { armedAt: T0, seen: TODAY, sentAt: T0 + 600, changes: 0, pending: null, call: 'toolu_1', spent: 'toolu_1' },
   })
   // The same text read again, the fill not taken back yet, sends nothing.
   expect(read(tick.bridge, T0 + 2_000, TODAY).act).toBe('none')
@@ -66,33 +68,35 @@ test('anything else in the box is left alone: a draft, a sentence inside a draft
 })
 
 test('a sentence standing in the box when the bridge was armed is never sent; one filled after it is', () => {
-  const bridge = armed(disarmed, T0, TODAY)
+  const bridge = armed(disarmed, T0, TODAY, 'toolu_1')
   expect(read(bridge, T0 + 300, TODAY).act).toBe('none')
   expect(twice(bridge, T0 + 300, GO)).toMatchObject({ act: 'send', sentence: GO })
 })
 
 test('armed again while armed, the box is not read anew, and the ten minutes run from the last call', () => {
   const once = read(fresh(), T0 + 300, 'draft').bridge
-  const again = armed(once, T0 + 60_000, TODAY)
+  const again = armed(once, T0 + 60_000, TODAY, 'toolu_2')
   expect(again.seen).toBe('draft')
   expect(again.armedAt).toBe(T0 + 60_000)
+  expect(again.call).toBe('toolu_2')
   expect(isArmedAt(again, T0 + 60_000 + armedForMs - 1)).toBe(true)
   expect(isArmedAt(again, T0 + 60_000 + armedForMs)).toBe(false)
 })
 
-test('ten minutes after the last call, or the last bridged send, a read disarms and sends nothing', () => {
+test('ten minutes after the last card\'s call a read disarms and sends nothing; a send does not extend them', () => {
   expect(twice(fresh(), T0 + armedForMs - 1 - pollMs, TODAY).act).toBe('send')
-  expect(read(fresh(), T0 + armedForMs, TODAY)).toEqual({ act: 'disarm', bridge: { ...fresh(), armedAt: null } })
+  expect(read(fresh(), T0 + armedForMs, TODAY)).toEqual({ act: 'disarm', bridge: { ...fresh(), armedAt: null, call: null } })
   const sent = twice(fresh(), T0 + 300_000, TODAY).bridge
-  expect(twice(sent, T0 + 300_000 + armedForMs - 1, GO).act).toBe('send')
-  expect(read(sent, T0 + 300_000 + pollMs + armedForMs, GO).act).toBe('disarm')
+  expect(sent.armedAt).toBe(T0)
+  expect(read(sent, T0 + armedForMs, '').act).toBe('disarm')
   // A clock read as earlier than the arming disarms too.
   expect(read(fresh(), T0 - 1, TODAY).act).toBe('disarm')
   expect(read(disarmed, T0, TODAY).act).toBe('disarm')
 })
 
 test('at most one bridged send a second: a fill inside it waits, unaccounted, and is sent by a later read', () => {
-  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  // A further card's call gives a further sentence; the second holds it still.
+  const sent = armed(emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' }), T0 + 700, '', 'toolu_2')
   const early = read(sent, T0 + 600 + sendGapMs - 1, GO)
   expect(early.act).toBe('none')
   expect(early.bridge.seen).toBe('')
@@ -112,14 +116,16 @@ test('a fill the box refused keeps the sentence accounted for: it is not sent fr
   expect(emptied(tick.bridge, { isFilled: true, text: '' }).seen).toBe('')
 })
 
-test('a send that failed, filled back, is not sent again from there; a fresh fill after it is', () => {
+test('a send that failed, filled back, is not sent again from there; a fresh fill waits for a further card\'s call', () => {
   const tick = twice(fresh(), T0 + 300, TODAY)
   const back = putBack(emptied(tick.bridge, { isFilled: true, text: '' }), TODAY)
   expect(read(back, T0 + 5_000, TODAY).act).toBe('none')
   expect(wasSent(null)).toBe(false)
   expect(wasSent({ drop: 'a Stop stands' })).toBe(false)
   expect(wasSent({})).toBe(true)
-  expect(twice(back, T0 + 5_000, GO).act).toBe('send')
+  // The card's call is spent by the attempt: a fresh fill waits for a further card's call.
+  expect(twice(back, T0 + 5_000, GO).act).toBe('none')
+  expect(twice(armed(back, T0 + 4_000, TODAY, 'toolu_2'), T0 + 5_000, GO).act).toBe('send')
 })
 
 test('a sentence recalled from history is not sent, nor after it is stepped through again', () => {
@@ -179,12 +185,34 @@ test('a key or a paste is known before the edit settles: the text the engine spl
   expect(spliced({ text: 'abcd', start: 1, end: 3, inputText: 'XY' })).toBe('aXYd')
 })
 
-test('nothing is sent twice for one fill: once sent, the same text needs a fill the bridge can see', () => {
+test('one sentence per card\'s call: a further fill is left for the person\'s Enter until a further card\'s call', () => {
   const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
-  // The page fills the same sentence again: the box changed from empty, so it is a fresh fill, and sent.
-  expect(twice(sent, T0 + 5_000, TODAY).act).toBe('send')
-  // A send whose emptying the bridge never saw: the box still reads the sentence, which is not sent again.
+  // The page fills the same sentence again, or another: the call is spent, so it is accounted for and left alone.
+  for (const box of [TODAY, GO]) {
+    const again = twice(sent, T0 + 5_000, box)
+    expect(again.act).toBe('none')
+    expect(again.bridge.seen).toBe(box)
+  }
+  // Read again and again, a sentence the bridge's emptying never took is not sent again.
   expect(read(twice(fresh(), T0 + 300, TODAY).bridge, T0 + 5_000, TODAY).act).toBe('none')
+  // A further card's call gives one further sentence; what already stands in the box stays accounted for.
+  const standing = twice(sent, T0 + 5_000, TODAY).bridge
+  const rearmed = armed(standing, T0 + 6_000, TODAY, 'toolu_2')
+  expect(read(rearmed, T0 + 6_300, TODAY).act).toBe('none')
+  const next = twice(rearmed, T0 + 6_300, GO)
+  expect(next).toMatchObject({ act: 'send', sentence: GO, bridge: { spent: 'toolu_2' } })
+  expect(twice(emptied(next.bridge, { isFilled: true, text: '' }), T0 + 9_000, TODAY).act).toBe('none')
+})
+
+test('a Stop or the session\'s end disarms at once: nothing is sent, and a card\'s call arms it anew from the box as it stands', () => {
+  const found = read(fresh(), T0 + 300, TODAY).bridge
+  const stop = stopped(found)
+  expect(stop).toEqual({ ...found, armedAt: null, call: null, spent: null, pending: null })
+  expect(isArmedAt(stop, T0 + 600)).toBe(false)
+  expect(read(stop, T0 + 600, TODAY).act).toBe('disarm')
+  const again = armed(stop, T0 + 900, TODAY, 'toolu_2')
+  expect(twice(again, T0 + 1_200, TODAY).act).toBe('none')
+  expect(twice(again, T0 + 1_200, GO).act).toBe('send')
 })
 
 test('a card\'s call arms only where the tool answered: an error or a refusal arms nothing', () => {

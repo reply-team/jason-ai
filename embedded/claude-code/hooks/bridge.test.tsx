@@ -92,6 +92,7 @@ function setUp(on: On, setting: Setting = {}) {
   const logged: { text: string; to: string }[] = []
   on('ui.log', (_, e) => { logged.push({ text: e.text, to: e.to }); return { value: undefined } as never })
   on('session.end', () => ({ sessionId: 'the session' }) as never)
+  on('session.stop', (_, e) => ({ isTurnRunning: e.isTurnRunning }))
   return { clock, box, fills, submitted, ran, logged, reads: () => reads }
 }
 
@@ -100,6 +101,10 @@ const card = (
   tool = TODAY_TOOL,
   id = 'toolu_1',
 ): Promise<unknown> => $.tool.call({ tool, tool_use_id: id, input: {} } as never)
+
+/** The person's Stop, as the engine raises it. */
+const stopPressed = ($: { session: unknown }, isTurnRunning = true): Promise<unknown> =>
+  ($.session as { stop: (e: unknown) => Promise<unknown> }).stop({ isTurnRunning, source: 'user', via: 'client' })
 
 // The engine raises the box's two events for the person's acts; the test's `$` raises them as the engine does, though
 // its declared shape lists neither.
@@ -133,13 +138,14 @@ test('after a card\'s call on the desktop app, a fill of exactly one sentence is
   expect(ran).toEqual([])
 })
 
-test('each of the five cards\' tools arms it, and the Agents card\'s two sentences are sent', async ($, on) => {
+test('each of the five cards\' tools arms it, and the Agents card\'s two sentences are sent, one for each card\'s call', async ($, on) => {
   const { clock, box, submitted } = setUp(on)
   for (const [place, tool] of CARD_TOOLS.entries()) {
     await card($, tool, `toolu_${place}`)
   }
   box.text = NEW
   await clock.advance(2 * pollMs)
+  await card($, 'mcp__plugin_jason_jason__show_agents', 'toolu_5')
   box.text = 'Show the Agents card again.'
   await clock.advance(sendGapMs + 2 * pollMs)
   expect(submitted.map(each => each.text)).toEqual([NEW, 'Show the Agents card again.'])
@@ -179,17 +185,17 @@ for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as 
   })
 }
 
-test('ten minutes after the last call it disarms: the timer is cancelled, and a fill after it is left in the box', async ($, on) => {
+test('ten minutes after the last card\'s call it disarms, a send not extending them: the timer is cancelled, and a fill after it is left in the box', async ($, on) => {
   const { clock, box, submitted, reads } = setUp(on)
   await card($)
   await clock.advance(armedForMs - pollMs)
   await card($, TODAY_TOOL, 'toolu_2')
-  await clock.advance(armedForMs - 3 * pollMs)
+  await clock.advance(armedForMs - 4 * pollMs)
   box.text = GO
   await clock.advance(2 * pollMs)
   expect(submitted.map(each => each.text)).toEqual([GO])
-  // The send armed it anew: ten minutes from it, it disarms.
-  await clock.advance(armedForMs + pollMs)
+  // Ten minutes from the last card's call, not from the send, it disarms.
+  await clock.advance(2 * pollMs)
   const after = reads()
   box.text = TODAY
   await clock.advance(20 * pollMs)
@@ -230,6 +236,7 @@ test('at most one bridged send a second', async ($, on) => {
   await card($)
   box.text = TODAY
   await clock.advance(2 * pollMs)
+  await card($, TODAY_TOOL, 'toolu_2')
   box.text = GO
   await clock.advance(pollMs)
   await clock.advance(pollMs)
@@ -389,16 +396,72 @@ test('an undo, a draft the engine put back and another plugin\'s fill are not se
   expect(submitted).toEqual([])
 })
 
-test('nothing is sent twice for one fill; the same sentence filled again after it is sent again', async ($, on) => {
-  const { clock, box, submitted } = setUp(on)
+test('one sentence for each card\'s call: the same sentence filled again is left for the person\'s Enter until a further card\'s call', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on)
   await card($)
   box.text = TODAY
   await clock.advance(2 * pollMs)
   await clock.advance(10 * pollMs)
   expect(submitted).toHaveLength(1)
+  // Filled again a second later, as an app might put a sentence back, or by a second press: never sent again.
   box.text = TODAY
-  await clock.advance(sendGapMs)
-  expect(submitted.map(each => each.text)).toEqual([TODAY, TODAY])
+  await clock.advance(sendGapMs + 20 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(fills).toEqual([''])
+  expect(box.text).toBe(TODAY)
+  // A further card's call: what stands in the box stays the person's; a fresh fill after it is sent.
+  await card($, TODAY_TOOL, 'toolu_2')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  box.text = NEW
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, NEW])
+})
+
+test('a Stop disarms at once: the timer is cancelled, a fill after it is left in the box, and a card\'s call arms it anew', async ($, on) => {
+  const { clock, box, submitted, reads } = setUp(on)
+  await card($)
+  await clock.advance(pollMs)
+  await stopPressed($)
+  const after = reads()
+  box.text = TODAY
+  await clock.advance(20 * pollMs)
+  expect(reads()).toBe(after)
+  expect(submitted).toEqual([])
+  await card($, TODAY_TOOL, 'toolu_2')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  box.text = NEW
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([NEW])
+})
+
+test('a Stop that comes while the box is being emptied sends nothing, and the sentence goes back into the box', async ($, on) => {
+  const { clock, box, fills, submitted } = setUp(on, {
+    duringFill: async text => {
+      if (text === '') await stopPressed($, false)
+    },
+  })
+  await card($)
+  box.text = TODAY
+  await clock.advance(2 * pollMs)
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(fills).toEqual(['', TODAY])
+  expect(box.text).toBe(TODAY)
+})
+
+test('the session\'s end disarms too: after a /clear nothing is read or sent', async ($, on) => {
+  const { clock, box, submitted, reads } = setUp(on)
+  await card($)
+  await clock.advance(pollMs)
+  await $.session.end({ reason: 'clear' } as never)
+  const after = reads()
+  box.text = TODAY
+  await clock.advance(20 * pollMs)
+  expect(reads()).toBe(after)
+  expect(submitted).toEqual([])
+  expect(box.text).toBe(TODAY)
 })
 
 // The whisper: the view the Agents card moved to on a press, said into the box by the page. Taken out and never sent;
