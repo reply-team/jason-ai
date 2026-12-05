@@ -204,6 +204,29 @@ describe('a card drawn for a fresh result', () => {
         expect(() => view.resultDrawn(0)).not.toThrow();
         expect(moved).toBe(1);
     });
+
+    it('fails soft: a bound that cannot be set moves the card at once and leaves no listener behind', () => {
+        let moved = 0;
+        const frame = stage();
+        const untimed: Fit = {
+            ...frame.fit,
+            after: () => {
+                throw new Error('no timer');
+            },
+        };
+        const view = freshView(
+            true,
+            () => {
+                moved++;
+            },
+            untimed,
+        );
+        expect(view.resultDrawn(0)).toBe(true);
+        expect(moved).toBe(1);
+        expect(frame.waiting()).toBe(0);
+        frame.resize(true);
+        expect(moved).toBe(1);
+    });
 });
 
 describe('when the frame holds the card', () => {
