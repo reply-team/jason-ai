@@ -1,9 +1,10 @@
 import type { EngineInterface, On, Timer } from 'claude-code'
 
 import {
-  armed, CARD_TOOLS, changedBy, disarmed, emptied, isArmedAt, mayTickAt, pollMs, putBack, tickAt, wasSent,
+  armed, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, forgotten, FRESH_CARD_TOOLS, isArmedAt, mayTickAt,
+  pollMs, putBack, readBox, tickAt, told, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
-import type { Bridge } from './bridge-core'
+import type { Bridge, Memory } from './bridge-core'
 import { inert } from './connect'
 import { isDecidingSurface, momentOf } from './decide-core'
 
@@ -12,12 +13,16 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // minutes after one of the cards' tools ran in the session or after the last sentence it sent, the bridge reads the box
 // three times a second; where a fill nothing the person did explains left the box reading exactly one of those
 // sentences, it empties the box and sends that sentence as the person's own message. Everything else in the box is
-// left alone. No timer runs while it is disarmed.
+// left alone. No timer runs while it is disarmed. A whisper the card's page said into the box, the view the Agents card
+// moved to, is taken out and never sent; the view is kept, and the person's next prompt carries it to the model.
 
-type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt'>
+type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui'>
 
-/** One bridge per load of the module: what it accounts the box for, its timer, and when the read under way began. */
-type Held = { bridge: Bridge; timer: Timer | null; reading: number }
+/**
+ * One bridge per load of the module: what it accounts the box for, its timer, when the read under way began, and what
+ * it keeps of the box's last read and the card's view.
+ */
+type Held = { bridge: Bridge; timer: Timer | null; reading: number; memory: Memory }
 
 function stop(held: Held): void {
   held.timer?.cancel()
@@ -42,10 +47,16 @@ async function tick($: Engine, held: Held): Promise<void> {
   try {
     const changes = held.bridge.changes
     const box = await $.prompt.read()
-    const step = tickAt(held.bridge, now, box.text, changes)
+    const step = tickAt(held.bridge, now, box.text, changes, held.memory.read)
     held.bridge = step.bridge
     if (step.act === 'disarm') {
       stop(held)
+      return
+    }
+    // A read no event came during is the box's last text, which a whisper's fill is measured against.
+    if (held.bridge.changes === changes) held.memory = readBox(held.memory, box.text)
+    if (step.act === 'whisper') {
+      await whisper($, held, step)
       return
     }
     if (step.act !== 'send') return
@@ -61,6 +72,22 @@ async function tick($: Engine, held: Held): Promise<void> {
 }
 
 /**
+ * A whisper in the box: the view is kept, and the box is filled with what it held before the whisper, empty or the
+ * draft as it was, and never sent. Which case it was goes to the debug log as a fixed line.
+ */
+async function whisper($: Engine, held: Held, step: Extract<ReturnType<typeof tickAt>, { act: 'whisper' }>): Promise<void> {
+  held.memory = viewed(held.memory, step.view)
+  const filled = await $.prompt.fill({ text: step.restore }).catch(() => null)
+  held.bridge = emptied(held.bridge, filled)
+  if (filled === null || !filled.isFilled) {
+    $.ui.log(WHISPER_LINES.refused, { to: 'debug' })
+    return
+  }
+  held.memory = readBox(held.memory, filled.text)
+  $.ui.log(WHISPER_LINES[step.how], { to: 'debug' })
+}
+
+/**
  * A card's tool ran: armed for ten minutes from now, on the desktop app alone and never in one of Jason's own runs.
  * Where it was not armed, what the box holds now is accounted for, so only a fill made from now on is sent.
  */
@@ -72,16 +99,19 @@ async function arm($: Engine, held: Held): Promise<void> {
   if (now === null) return
   const box = await $.prompt.read()
   held.bridge = armed(held.bridge, now, box.text)
+  held.memory = readBox(held.memory, box.text)
   if (held.timer === null && isArmedAt(held.bridge, now)) held.timer = $.clock.every(pollMs, () => void tick($, held))
 }
 
 export const registerBridge = (on: On): void => {
-  const held: Held = { bridge: disarmed, timer: null, reading: 0 }
+  const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank }
 
-  // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends.
+  // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends. A
+  // fresh Agents card or Agent report shows its own first view: the view a whisper named before is forgotten.
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
       const result = await next(e)
+      if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
       await arm($, held).catch(() => undefined)
       return result
     })
@@ -91,10 +121,28 @@ export const registerBridge = (on: On): void => {
   on('prompt.edit', async ($, e, next) => {
     const after = await next(e)
     held.bridge = changedBy(held.bridge, 'edit', after.text)
+    held.memory = readBox(held.memory, after.text)
     return after
   })
   on('prompt.change', async ($, e, next) => {
     held.bridge = changedBy(held.bridge, e.origin.kind, e.text)
+    held.memory = readBox(held.memory, e.text)
+    return next(e)
+  })
+
+  // The person's next prompt carries the view the last whisper named, once after it changed; the bridge's own sends,
+  // a plugin's, never do.
+  on('prompt.submit', async ($, e, next) => {
+    const view = contextFor(held.memory, e.origin.kind, e.isMeta === true)
+    if (view === null) return next(e)
+    const entered = await next({ ...e, context: [...(e.context ?? []), view] })
+    if (!('drop' in entered)) held.memory = told(held.memory)
+    return entered
+  })
+
+  // A view never outlives the session.
+  on('session.end', async ($, e, next) => {
+    held.memory = forgotten(held.memory)
     return next(e)
   })
 }

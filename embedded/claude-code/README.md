@@ -19,8 +19,9 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 - `hooks/agents.tsx`: the agents strip, its tool and its drawing. `hooks/agents-core.ts`: its two sentences and its
   press rules, a plain core with no engine in it.
 - `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
-  box sends, a plain core with no engine in it. `hooks/sentences.ts`: the cards' closed sentences, one table, which
-  imports nothing, so the UI's tests hold every press of a card's page to it.
+  box sends or takes a whisper out, and what the person's next prompt is told, a plain core with no engine in it.
+  `hooks/sentences.ts`: the cards' closed sentences and the whispers, one table, which imports nothing, so the UI's
+  tests hold every press and every move of a card's page to it.
 - `types/index.d.ts`: the plugin's values in `$.state`.
 - `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
 
@@ -240,6 +241,22 @@ plugin hears for that fill. The bridge sends it.
   sentence for the person's Enter.
 - **No timer while disarmed**: the timer starts at the first card's call and is cancelled at the first read past the
   ten minutes.
+- **A whisper is never sent.** A whisper is the view the Agents card moved to inside its frame on a press (Open on a
+  row, All agents on a report), in the words the page also gives `ui/update-model-context`: `The card shows the Agent
+  report of the agent <id>.` or `The card shows the list of agents.`, the second kind of `hooks/sentences.ts`. The
+  page says it into the box (`ui/message`) only where its one switch, `WHISPER` in `ui/src/cards/agents-move.ts`, is
+  on, the host's handshake named `message` and the tool result's `_meta` reached the page; never on a card's first
+  drawing. The switch is off in this build. While armed, a fresh fill that is exactly one whisper is emptied, never
+  submitted; and since a fill may replace or append to a draft, the bridge keeps the box's last text it read, or that
+  an event reported: a box that holds that text with a whisper after it (with or without a separator) is filled back
+  with the text alone, and a whisper alone where the last text was a draft is filled back with the draft. Each case
+  writes one fixed line to the debug log, never a word of the box.
+- **The view goes with the next prompt.** The bridge keeps the view the last whisper named, an agent's id or the list,
+  and a `prompt.submit` hook adds it to the person's next prompt as `context`, once after each change, in closed
+  words: `The Agents card in this conversation shows the Agent report of the agent <id>.` or `... shows the list of
+  agents.` Only a prompt the person sent (origin `composer`, `bridge` or `sdk`, never one marked `isMeta`) carries it,
+  never the bridge's own sends or another plugin's. The view is forgotten when `show_agent` or `show_agents` runs again,
+  a fresh card showing its own first view, and when the session ends.
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go; and
 anything that can put text into the message box can make the plugin send one of Jason's own sentences, though never
@@ -402,3 +419,6 @@ Named here, not mended:
   event reports by the box changing between two reads: a page's fill that leaves the box as it already stood is not
   seen, and waits for the person's Enter. A recall from history is not sent. The bridged sentence passes every
   `prompt.submit` hook, which can rewrite or drop it.
+- Likewise, anything that can put a whisper into the message box while the bridge is armed sets the view the person's
+  next prompt tells the model: closed words and an id of the runtime's shape, never other text, but not necessarily
+  the view on screen.

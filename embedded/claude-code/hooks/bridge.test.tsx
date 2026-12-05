@@ -28,7 +28,7 @@ type Setting = {
 
 // The kit stamps `wait` false on every plugin's submit and never shows `consent`, so the call's own arguments are held
 // by a guard of the C# tests that reads the call site: the text and `asUser` alone.
-type Submitted = { text: string; asUser: boolean }
+type Submitted = { text: string; asUser: boolean; context?: readonly string[] }
 
 function setUp(on: On, setting: Setting = {}) {
   const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
@@ -55,6 +55,7 @@ function setUp(on: On, setting: Setting = {}) {
     submitted.push({
       text: e.text,
       asUser: origin.kind === 'plugin' && origin.name === 'jason' && origin.asUser === true,
+      ...(e.context === undefined ? {} : { context: e.context }),
     })
     if (setting.hold !== undefined) await setting.hold
     return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
@@ -68,7 +69,10 @@ function setUp(on: On, setting: Setting = {}) {
   })
   const ran: unknown[] = []
   on('process.run', (_, e) => { ran.push(e.argv); return { deny: 'nothing is started by the bridge' } })
-  return { clock, box, fills, submitted, ran, reads: () => reads }
+  const logged: { text: string; to: string }[] = []
+  on('ui.log', (_, e) => { logged.push({ text: e.text, to: e.to }); return { value: undefined } as never })
+  on('session.end', () => ({ sessionId: 'the session' }) as never)
+  return { clock, box, fills, submitted, ran, logged, reads: () => reads }
 }
 
 const card = (
@@ -297,4 +301,143 @@ test('nothing is sent twice for one fill; the same sentence filled again after i
   box.text = TODAY
   await clock.advance(sendGapMs)
   expect(submitted.map(each => each.text)).toEqual([TODAY, TODAY])
+})
+
+// The whisper: the view the Agents card moved to on a press, said into the box by the page. Taken out and never sent;
+// kept, and handed to the model with the person's next prompt.
+
+const AGENTS_TOOL = 'mcp__plugin_jason_jason__show_agents'
+const AGENT_TOOL = 'mcp__plugin_jason_jason__show_agent'
+const REPORT = `The card shows the Agent report of the agent ${CMP}.`
+const LIST = 'The card shows the list of agents.'
+const TOLD_REPORT = `The Agents card in this conversation shows the Agent report of the agent ${CMP}.`
+const TOLD_LIST = 'The Agents card in this conversation shows the list of agents.'
+
+/** A prompt the person typed and sent with Enter, as the engine raises it. */
+const sent = ($: { prompt: { submit: (input: never) => Promise<unknown> } }, text: string) =>
+  $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false } as never)
+
+test('a whisper alone in the box is emptied and never sent', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = REPORT
+  await clock.advance(pollMs)
+  expect(fills).toEqual([''])
+  expect(box.text).toBe('')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(logged).toEqual([{ text: "Jason's composer bridge: a whisper was taken out of the message box.", to: 'debug' }])
+})
+
+test('a whisper appended to a draft is taken off it, the draft put back as it was', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = 'Dear team, about'
+  await clock.advance(pollMs)
+  box.text = `Dear team, about\n${LIST}`
+  await clock.advance(pollMs)
+  expect(fills).toEqual(['Dear team, about'])
+  expect(box.text).toBe('Dear team, about')
+  await clock.advance(10 * pollMs)
+  expect(submitted).toEqual([])
+  expect(logged.map(each => each.text)).toEqual([
+    "Jason's composer bridge: a whisper was taken off the end of a draft, and the draft put back.",
+  ])
+})
+
+test('a whisper that replaced a draft puts the draft back', async ($, on) => {
+  const { clock, box, fills, submitted, logged } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = REPORT
+  await clock.advance(pollMs)
+  expect(fills).toEqual(['half a thought'])
+  expect(box.text).toBe('half a thought')
+  expect(submitted).toEqual([])
+  expect(logged.map(each => each.text)).toEqual([
+    "Jason's composer bridge: a whisper had replaced a draft, and the draft was put back.",
+  ])
+})
+
+test('where the box refuses to be emptied, the whisper stays and is still not sent', async ($, on) => {
+  const { clock, box, submitted, logged } = setUp(on, { refuseFill: true })
+  await card($, AGENTS_TOOL)
+  box.text = LIST
+  await clock.advance(10 * pollMs)
+  expect(box.text).toBe(LIST)
+  expect(submitted).toEqual([])
+  expect(logged.map(each => each.text)).toEqual(["Jason's composer bridge: the message box kept a whisper it was asked to give up."])
+})
+
+test('while not armed a whisper is left in the box, and the next prompt is told nothing', async ($, on) => {
+  const { clock, box, fills, submitted, reads } = setUp(on)
+  box.text = LIST
+  await clock.advance(10 * pollMs)
+  expect(reads()).toBe(0)
+  expect(fills).toEqual([])
+  box.text = ''
+  await sent($, 'what now?')
+  expect(submitted).toEqual([{ text: 'what now?', asUser: false }])
+})
+
+test('the view a whisper named is handed to the next prompt the person sends, once, and to no bridged send', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = REPORT
+  await clock.advance(pollMs)
+  // The bridge's own send of a card's sentence carries no view.
+  box.text = TODAY
+  await clock.advance(sendGapMs + pollMs)
+  await sent($, 'what does it wait on?')
+  await sent($, 'and then?')
+  expect(submitted).toEqual([
+    { text: TODAY, asUser: true },
+    { text: 'what does it wait on?', asUser: false, context: [TOLD_REPORT] },
+    { text: 'and then?', asUser: false },
+  ])
+  // The same view again is no change; another view is told once more.
+  box.text = REPORT
+  await clock.advance(pollMs)
+  await sent($, 'one')
+  box.text = LIST
+  await clock.advance(pollMs)
+  await sent($, 'two')
+  expect(submitted.slice(3)).toEqual([
+    { text: 'one', asUser: false },
+    { text: 'two', asUser: false, context: [TOLD_LIST] },
+  ])
+})
+
+for (const tool of [AGENTS_TOOL, AGENT_TOOL]) {
+  test(`a fresh card from ${tool.slice(tool.lastIndexOf('__') + 2)} forgets the view`, async ($, on) => {
+    const { clock, box, submitted } = setUp(on)
+    await card($, AGENTS_TOOL)
+    box.text = REPORT
+    await clock.advance(pollMs)
+    await card($, tool, 'toolu_2')
+    await sent($, 'and now?')
+    expect(submitted).toEqual([{ text: 'and now?', asUser: false }])
+  })
+}
+
+test('another card\'s tool keeps the view; the session\'s end forgets it', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = LIST
+  await clock.advance(pollMs)
+  await card($, TODAY_TOOL, 'toolu_2')
+  await $.session.end({ reason: 'clear' } as never)
+  await sent($, 'hello')
+  expect(submitted).toEqual([{ text: 'hello', asUser: false }])
+})
+
+test('another card\'s tool keeps the view for the next prompt', async ($, on) => {
+  const { clock, box, submitted } = setUp(on)
+  await card($, AGENTS_TOOL)
+  box.text = LIST
+  await clock.advance(pollMs)
+  await card($, TODAY_TOOL, 'toolu_2')
+  await sent($, 'hello')
+  expect(submitted).toEqual([{ text: 'hello', asUser: false, context: [TOLD_LIST] }])
 })

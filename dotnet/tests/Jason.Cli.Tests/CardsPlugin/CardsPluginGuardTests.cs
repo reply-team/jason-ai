@@ -131,14 +131,17 @@ public class CardsPluginGuardTests
     /// The composer bridge's one send: the sentence the box held, as the person's own words, with no <c>consent</c> (no press
     /// of the person's is under way when a timer reads the box) and the default <c>wait</c>, so a turn under way is never
     /// entered. The test kit stamps <c>wait</c> false on every plugin's submit and never shows <c>consent</c>, so the call
-    /// site is held here as written.
+    /// site is held here as written. Beside it the bridge hears <c>prompt.submit</c> once, as the hook that hands the
+    /// person's next prompt the card's view, and names it nowhere else.
     /// </summary>
     [Fact]
     public void The_bridge_submits_the_sentence_as_the_persons_own_with_no_consent_and_the_default_wait()
     {
         var bridge = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "bridge.ts"));
 
-        Assert.Equal(1, Regex.Count(bridge, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(2, Regex.Count(bridge, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(1, Regex.Count(bridge, @"\$\.prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(1, Regex.Count(bridge, @"on\('prompt\.submit',", RegexOptions.None, TimeSpan.FromSeconds(1)));
         var call = Assert.Single(Regex.Matches(bridge, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
         Assert.Equal(
             "{ text: sentence, asUser: true }",
