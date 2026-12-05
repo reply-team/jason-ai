@@ -3,7 +3,8 @@ import { expect, test } from 'claude-code/testing'
 import {
   answered, armed, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
   forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox,
-  sendGapMs, sends, spliced, stopped, tickAt, tickLimitMs, told, viewed, wasSent, WHISPER_LINES,
+  sendGapMs, sends, spentBy, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
+  recalled, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
 import { NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
@@ -16,6 +17,17 @@ const TODAY = 'Show the Today card again.'
 const GO = `Go: start the agent ${CMP}.`
 const MORE = 'Show the Needs you card.'
 const T0 = 1_000_000
+const CREATE = 'Go: create this agent as proposed.'
+const OTHER = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAW'
+
+/** A sentence as a press at `at` puts it into the box: the stamp of that moment after it. */
+const pressed = (sentence: string, at: number = T0): string => `${sentence} ~${at.toString(36).padStart(8, '0')}`
+
+/** The stamp of a press at `at`, its eight characters alone. */
+const stampAt = (at: number = T0): string => at.toString(36).padStart(8, '0')
+
+/** Today's Refresh as a press at T0 puts it into the box. */
+const P = pressed(TODAY)
 
 /** Armed at T0 with an empty box, by the card's call toolu_1. */
 const fresh = (): Bridge => armed(disarmed, T0, '', 'toolu_1')
@@ -50,18 +62,21 @@ test('the agents strip\'s two sentences are in the table, and nothing with anyth
 })
 
 test('a fill of exactly one sentence, while armed, is sent once: the box is accounted for and the card\'s call spent', () => {
-  const tick = twice(fresh(), T0 + 300, TODAY)
+  const tick = twice(fresh(), T0 + 300, P)
   expect(tick).toEqual({
     act: 'send',
     sentence: TODAY,
-    bridge: { armedAt: T0, seen: TODAY, sentAt: T0 + 600, changes: 0, pending: null, call: 'toolu_1', spent: 'toolu_1', go: null },
+    bridge: {
+      armedAt: T0, seen: P, sentAt: T0 + 600, changes: 0, pending: null, call: 'toolu_1', spent: 'toolu_1', go: null,
+      stamps: [stampAt()], fresh: null,
+    },
   })
   // The same text read again, the fill not taken back yet, sends nothing.
-  expect(read(tick.bridge, T0 + 2_000, TODAY).act).toBe('none')
+  expect(read(tick.bridge, T0 + 2_000, P).act).toBe('none')
 })
 
 test('anything else in the box is left alone: a draft, a sentence inside a draft, a sentence with a space around it', () => {
-  for (const box of ['hello', `Please. ${TODAY}`, `${TODAY} `, ` ${GO}`, `${TODAY}\n${TODAY}`, 'Go: start the agent cmp_1.']) {
+  for (const box of ['hello', `Please. ${TODAY}`, `${TODAY} `, ` ${GO}`, `${TODAY}\n${TODAY}`, 'Go: start the agent cmp_1.', `Please. ${P}`, `${P} `, ` ${P}`, `${P}\n${P}`]) {
     const tick = read(fresh(), T0 + 300, box)
     expect(tick.act).toBe('none')
     expect(tick.bridge.seen).toBe(box)
@@ -69,9 +84,9 @@ test('anything else in the box is left alone: a draft, a sentence inside a draft
 })
 
 test('a sentence standing in the box when the bridge was armed is never sent; one filled after it is', () => {
-  const bridge = armed(disarmed, T0, TODAY, 'toolu_1')
-  expect(read(bridge, T0 + 300, TODAY).act).toBe('none')
-  expect(twice(bridge, T0 + 300, MORE)).toMatchObject({ act: 'send', sentence: MORE })
+  const bridge = armed(disarmed, T0, P, 'toolu_1')
+  expect(read(bridge, T0 + 300, P).act).toBe('none')
+  expect(twice(bridge, T0 + 300, pressed(MORE, T0 + 1))).toMatchObject({ act: 'send', sentence: MORE })
 })
 
 test('armed again while armed, the box is not read anew, and the ten minutes run from the last call', () => {
@@ -85,9 +100,9 @@ test('armed again while armed, the box is not read anew, and the ten minutes run
 })
 
 test('ten minutes after the last card\'s call a read disarms and sends nothing; a send does not extend them', () => {
-  expect(twice(fresh(), T0 + armedForMs - 1 - pollMs, TODAY).act).toBe('send')
+  expect(twice(fresh(), T0 + armedForMs - 1 - pollMs, pressed(TODAY, T0 + armedForMs)).act).toBe('send')
   expect(read(fresh(), T0 + armedForMs, TODAY)).toEqual({ act: 'disarm', bridge: { ...fresh(), armedAt: null, call: null } })
-  const sent = twice(fresh(), T0 + 300_000, TODAY).bridge
+  const sent = twice(fresh(), T0 + 300_000, pressed(TODAY, T0 + 300_000)).bridge
   expect(sent.armedAt).toBe(T0)
   expect(read(sent, T0 + armedForMs, '').act).toBe('disarm')
   // A clock read as earlier than the arming disarms too.
@@ -97,87 +112,94 @@ test('ten minutes after the last card\'s call a read disarms and sends nothing; 
 
 test('at most one bridged send a second: a fill inside it waits, unaccounted, and is sent by a later read', () => {
   // A further card's call gives a further sentence; the second holds it still.
-  const sent = armed(emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' }), T0 + 700, '', 'toolu_2')
-  const early = read(sent, T0 + 600 + sendGapMs - 1, MORE)
+  const sent = armed(emptied(twice(fresh(), T0 + 300, P).bridge, { isFilled: true, text: '' }), T0 + 700, '', 'toolu_2')
+  const more = pressed(MORE, T0 + 1_000)
+  const early = read(sent, T0 + 600 + sendGapMs - 1, more)
   expect(early.act).toBe('none')
   expect(early.bridge.seen).toBe('')
-  expect(twice(early.bridge, T0 + 600 + sendGapMs, MORE)).toMatchObject({ act: 'send', sentence: MORE })
+  expect(twice(early.bridge, T0 + 600 + sendGapMs, more)).toMatchObject({ act: 'send', sentence: MORE })
   // By a clock read as earlier than the last send, nothing is sent.
-  expect(read(sent, T0 + 299, MORE).act).not.toBe('send')
-  expect(read({ ...sent, armedAt: T0 }, T0 + 299, MORE).act).toBe('none')
+  expect(read(sent, T0 + 299, more).act).not.toBe('send')
+  expect(read({ ...sent, armedAt: T0 }, T0 + 299, more).act).toBe('none')
 })
 
 test('a fill the box refused keeps the sentence accounted for: it is not sent from there', () => {
-  const tick = twice(fresh(), T0 + 300, TODAY)
-  for (const refused of [{ isFilled: false, text: TODAY }, null]) {
+  const tick = twice(fresh(), T0 + 300, P)
+  expect(tick.act).toBe('send')
+  for (const refused of [{ isFilled: false, text: P }, null]) {
     const after = emptied(tick.bridge, refused)
-    expect(after.seen).toBe(TODAY)
-    expect(read(after, T0 + 5_000, TODAY).act).toBe('none')
+    expect(after.seen).toBe(P)
+    expect(read(after, T0 + 5_000, P).act).toBe('none')
   }
   expect(emptied(tick.bridge, { isFilled: true, text: '' }).seen).toBe('')
 })
 
 test('a send that failed, filled back, is not sent again from there; a fresh fill waits for a further card\'s call', () => {
-  const tick = twice(fresh(), T0 + 300, TODAY)
+  const tick = twice(fresh(), T0 + 300, P)
+  expect(tick.act).toBe('send')
   const back = putBack(emptied(tick.bridge, { isFilled: true, text: '' }), TODAY)
   expect(read(back, T0 + 5_000, TODAY).act).toBe('none')
   expect(wasSent(null)).toBe(false)
   expect(wasSent({ drop: 'a Stop stands' })).toBe(false)
   expect(wasSent({})).toBe(true)
   // The card's call is spent by the attempt: a fresh fill waits for a further card's call.
-  expect(twice(back, T0 + 5_000, MORE).act).toBe('none')
-  expect(twice(armed(back, T0 + 4_000, TODAY, 'toolu_2'), T0 + 5_000, MORE).act).toBe('send')
+  expect(twice(back, T0 + 5_000, pressed(MORE, T0 + 5_000)).act).toBe('none')
+  expect(twice(armed(back, T0 + 4_000, TODAY, 'toolu_2'), T0 + 5_000, pressed(MORE, T0 + 5_001)).act).toBe('send')
 })
 
 test('a sentence recalled from history is not sent, nor after it is stepped through again', () => {
-  const recalled = changedBy(fresh(), 'history', TODAY)
-  expect(read(recalled, T0 + 300, TODAY).act).toBe('none')
-  const back = changedBy(changedBy(recalled, 'history', ''), 'history', TODAY)
-  expect(read(back, T0 + 600, TODAY).act).toBe('none')
+  const recalled = changedBy(fresh(), 'history', P)
+  expect(read(recalled, T0 + 300, P).act).toBe('none')
+  const back = changedBy(changedBy(recalled, 'history', ''), 'history', P)
+  expect(read(back, T0 + 600, P).act).toBe('none')
 })
 
 test('a box the person changed by typing is not sent, even when it comes to read exactly a sentence', () => {
   let bridge = fresh()
-  for (let at = 1; at <= TODAY.length; at++) bridge = changedBy(bridge, 'edit', TODAY.slice(0, at))
-  expect(read(bridge, T0 + 300, TODAY).act).toBe('none')
+  for (let at = 1; at <= P.length; at++) bridge = changedBy(bridge, 'edit', P.slice(0, at))
+  expect(twice(bridge, T0 + 300, P).act).toBe('none')
   // A fill the page made, then a key and its deletion: what the person changed is theirs.
   const filled = read(fresh(), T0 + 300, 'x').bridge
-  const typed = changedBy(changedBy(filled, 'edit', `${TODAY}x`), 'edit', TODAY)
-  expect(read(typed, T0 + 600, TODAY).act).toBe('none')
+  const typed = changedBy(changedBy(filled, 'edit', `${P}x`), 'edit', P)
+  expect(twice(typed, T0 + 600, P).act).toBe('none')
 })
 
 test('every kind of change the engine reports is accounted for, an app\'s composer and a kind not known yet included', () => {
   for (const kind of ['edit', 'history', 'clear', 'undo', 'plugin', 'app', 'engine', 'a kind not known yet']) {
-    const after = changedBy(fresh(), kind, TODAY)
-    expect(after.seen).toBe(TODAY)
+    const after = changedBy(fresh(), kind, P)
+    expect(after.seen).toBe(P)
     expect(after.changes).toBe(1)
-    expect(twice(after, T0 + 300, TODAY).act).toBe('none')
+    expect(twice(after, T0 + 300, P).act).toBe('none')
   }
 })
 
 test('a read during which an event came acts on nothing; the next read decides', () => {
   const bridge = fresh()
   const during = changedBy(bridge, 'clear', '')
-  expect(tickAt(during, T0 + 300, TODAY, bridge.changes).act).toBe('none')
-  const first = tickAt(during, T0 + 600, TODAY, during.changes)
+  expect(tickAt(during, T0 + 300, P, bridge.changes).act).toBe('none')
+  const first = tickAt(during, T0 + 600, P, during.changes)
   expect(first.act).toBe('none')
-  expect(tickAt(first.bridge, T0 + 900, TODAY, during.changes).act).toBe('send')
+  expect(tickAt(first.bridge, T0 + 900, P, during.changes).act).toBe('send')
 })
 
 test('a fresh sentence is sent only by the second of two reads that find it, with no event between them', () => {
-  const first = read(fresh(), T0 + 300, TODAY)
-  expect(first).toEqual({ act: 'none', bridge: { ...fresh(), pending: { text: TODAY, changes: 0 } } })
-  expect(read(first.bridge, T0 + 600, TODAY)).toMatchObject({ act: 'send', sentence: TODAY })
+  const first = read(fresh(), T0 + 300, P)
+  expect(first).toEqual({ act: 'none', bridge: { ...fresh(), pending: { text: P, changes: 0 }, stamps: [stampAt()], fresh: stampAt() } })
+  expect(read(first.bridge, T0 + 600, P)).toMatchObject({ act: 'send', sentence: TODAY })
   // An event between the two reads, even one that left the box as it was found, starts over.
   const between = { ...first.bridge, changes: 1 }
-  const again = tickAt(between, T0 + 600, TODAY, 1)
+  const again = tickAt(between, T0 + 600, P, 1)
   expect(again.act).toBe('none')
-  expect(tickAt(again.bridge, T0 + 900, TODAY, 1).act).toBe('send')
+  expect(tickAt(again.bridge, T0 + 900, P, 1).act).toBe('send')
   // Another text at the second read starts over with that text.
-  const other = read(first.bridge, T0 + 600, MORE)
-  expect(other).toEqual({ act: 'none', bridge: { ...fresh(), pending: { text: MORE, changes: 0 } } })
+  const more = pressed(MORE, T0 + 1)
+  const other = read(first.bridge, T0 + 600, more)
+  expect(other).toEqual({
+    act: 'none',
+    bridge: { ...fresh(), pending: { text: more, changes: 0 }, stamps: [stampAt(), stampAt(T0 + 1)], fresh: stampAt(T0 + 1) },
+  })
   // An event the engine reports clears what one read found.
-  expect(changedBy(first.bridge, 'history', TODAY).pending).toBeNull()
+  expect(changedBy(first.bridge, 'history', P).pending).toBeNull()
 })
 
 test('a key or a paste is known before the edit settles: the text the engine splices', () => {
@@ -186,25 +208,24 @@ test('a key or a paste is known before the edit settles: the text the engine spl
 })
 
 test('one sentence per card\'s call: a further fill is left for the person\'s Enter until a further card\'s call', () => {
-  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  const sent = emptied(twice(fresh(), T0 + 300, P).bridge, { isFilled: true, text: '' })
   // The page fills the same sentence again, or another: the call is spent, so it is accounted for and left alone.
-  for (const box of [TODAY, GO]) {
+  for (const box of [pressed(TODAY, T0 + 5_000), pressed(GO, T0 + 5_001)]) {
     const again = twice(sent, T0 + 5_000, box)
     expect(again.act).toBe('none')
     expect(again.bridge.seen).toBe(box)
   }
   // Read again and again, a sentence the bridge's emptying never took is not sent again.
-  expect(read(twice(fresh(), T0 + 300, TODAY).bridge, T0 + 5_000, TODAY).act).toBe('none')
+  expect(read(twice(fresh(), T0 + 300, P).bridge, T0 + 5_000, P).act).toBe('none')
   // A further card's call gives one further sentence; what already stands in the box stays accounted for.
-  const standing = twice(sent, T0 + 5_000, TODAY).bridge
-  const rearmed = armed(standing, T0 + 6_000, TODAY, 'toolu_2')
-  expect(read(rearmed, T0 + 6_300, TODAY).act).toBe('none')
-  const next = twice(rearmed, T0 + 6_300, MORE)
+  const later = pressed(TODAY, T0 + 5_000)
+  const standing = twice(sent, T0 + 5_000, later).bridge
+  const rearmed = armed(standing, T0 + 6_000, later, 'toolu_2')
+  expect(read(rearmed, T0 + 6_300, later).act).toBe('none')
+  const next = twice(rearmed, T0 + 6_300, pressed(MORE, T0 + 6_000))
   expect(next).toMatchObject({ act: 'send', sentence: MORE, bridge: { spent: 'toolu_2' } })
-  expect(twice(emptied(next.bridge, { isFilled: true, text: '' }), T0 + 9_000, TODAY).act).toBe('none')
+  expect(twice(emptied(next.bridge, { isFilled: true, text: '' }), T0 + 9_000, pressed(TODAY, T0 + 9_000)).act).toBe('none')
 })
-
-const CREATE = 'Go: create this agent as proposed.'
 
 test('the Go a Start card\'s call allows: create where it named no agent, else the start of the agent it named', () => {
   expect(START_TOOL).toBe('mcp__plugin_jason_jason__show_start')
@@ -217,50 +238,55 @@ test('the Go a Start card\'s call allows: create where it named no agent, else t
 
 test('a Go is sent only after a Start card\'s call, and only the one that call allows; every other sentence after any card', () => {
   // After another card: no Go at all, accounted for and left for the person's Enter.
-  for (const box of [GO, CREATE]) {
+  for (const box of [pressed(GO), pressed(CREATE)]) {
     const tick = twice(fresh(), T0 + 300, box)
     expect(tick.act).toBe('none')
     expect(tick.bridge.seen).toBe(box)
   }
-  expect(twice(fresh(), T0 + 300, TODAY).act).toBe('send')
+  expect(twice(fresh(), T0 + 300, P).act).toBe('send')
   // After a Start card that named the agent: its start alone.
   const named = armed(disarmed, T0, '', 'toolu_1', GO)
-  expect(twice(named, T0 + 300, GO)).toMatchObject({ act: 'send', sentence: GO })
-  for (const box of [CREATE, `Go: start the agent ${OTHER}.`]) expect(twice(named, T0 + 300, box).act).toBe('none')
+  expect(twice(named, T0 + 300, pressed(GO))).toMatchObject({ act: 'send', sentence: GO })
+  for (const box of [CREATE, `Go: start the agent ${OTHER}.`]) expect(twice(named, T0 + 300, pressed(box)).act).toBe('none')
   // After a Start card that named none: create alone.
   const proposed = armed(disarmed, T0, '', 'toolu_1', CREATE)
-  expect(twice(proposed, T0 + 300, CREATE)).toMatchObject({ act: 'send', sentence: CREATE })
-  expect(twice(proposed, T0 + 300, GO).act).toBe('none')
+  expect(twice(proposed, T0 + 300, pressed(CREATE))).toMatchObject({ act: 'send', sentence: CREATE })
+  expect(twice(proposed, T0 + 300, pressed(GO)).act).toBe('none')
   // Another card's call after it keeps the Go; a Start card's call that allows none takes it away.
-  expect(twice(armed(named, T0 + 100, '', 'toolu_2'), T0 + 300, GO).act).toBe('send')
-  expect(twice(armed(named, T0 + 100, '', 'toolu_2', null), T0 + 300, GO).act).toBe('none')
+  expect(twice(armed(named, T0 + 100, '', 'toolu_2'), T0 + 300, pressed(GO)).act).toBe('send')
+  expect(twice(armed(named, T0 + 100, '', 'toolu_2', null), T0 + 300, pressed(GO)).act).toBe('none')
   // Disarmed, by the ten minutes or a Stop, it is forgotten.
   expect(stopped(named).go).toBeNull()
   expect(read(named, T0 + armedForMs, '').bridge.go).toBeNull()
-  expect(twice(armed(stopped(named), T0 + 100, '', 'toolu_2'), T0 + 300, GO).act).toBe('none')
+  expect(twice(armed(stopped(named), T0 + 100, '', 'toolu_2'), T0 + 300, pressed(GO)).act).toBe('none')
 })
 
 test('a Stop ends sends at once, with nothing found kept; a card\'s call arms them anew from the box as it stands', () => {
-  const found = read(fresh(), T0 + 300, TODAY).bridge
+  const found = read(fresh(), T0 + 300, P).bridge
   const stop = stopped(found)
-  expect(stop).toEqual({ ...found, call: null, spent: null, go: null, pending: null })
+  expect(stop).toEqual({ ...found, call: null, spent: null, go: null, pending: null, fresh: null })
   expect(sends(found)).toBe(true)
   expect(sends(stop)).toBe(false)
   // Still armed for its ten minutes, but a sentence the reads find is accounted for, noted, and never sent.
   expect(isArmedAt(stop, T0 + 600)).toBe(true)
-  expect(twice(stop, T0 + 600, TODAY).act).toBe('none')
-  expect(read(stop, T0 + 600, MORE)).toEqual({ act: 'none', bridge: { ...stop, seen: MORE }, note: { kind: 'stopped', sentence: MORE } })
+  expect(twice(stop, T0 + 600, P).act).toBe('none')
+  const more = pressed(MORE, T0 + 1)
+  expect(read(stop, T0 + 600, more)).toEqual({
+    act: 'none',
+    bridge: { ...stop, seen: more, stamps: [stampAt(), stampAt(T0 + 1)] },
+    note: { kind: 'stopped', sentence: MORE },
+  })
   expect('note' in read(stop, T0 + 600, 'hello')).toBe(false)
   // A Go a Start card allowed before the Stop is allowed no more.
   const named = armed(disarmed, T0, '', 'toolu_1', GO)
-  expect(twice(stopped(named), T0 + 300, GO).act).toBe('none')
+  expect(twice(stopped(named), T0 + 300, pressed(GO)).act).toBe('none')
   // Its ten minutes over, a read disarms.
-  expect(read(stop, T0 + armedForMs, TODAY).act).toBe('disarm')
+  expect(read(stop, T0 + armedForMs, P).act).toBe('disarm')
   // A card's call arms anew, from the box as it stands: what stood there is the person's.
-  const again = armed(stop, T0 + 900, TODAY, 'toolu_2')
+  const again = armed(stop, T0 + 900, P, 'toolu_2')
   expect(again.armedAt).toBe(T0 + 900)
-  expect(twice(again, T0 + 1_200, TODAY).act).toBe('none')
-  expect(twice(again, T0 + 1_200, MORE).act).toBe('send')
+  expect(twice(again, T0 + 1_200, P).act).toBe('none')
+  expect(twice(again, T0 + 1_200, pressed(MORE, T0 + 1_000)).act).toBe('send')
 })
 
 test('after a Stop a whisper is still taken out of the box, and a draft put back, until the ten minutes are over', () => {
@@ -271,43 +297,43 @@ test('after a Stop a whisper is still taken out of the box, and a draft put back
 })
 
 test('the session\'s end disarms at once: nothing is sent, and a card\'s call arms it anew from the box as it stands', () => {
-  const found = read(fresh(), T0 + 300, TODAY).bridge
+  const found = read(fresh(), T0 + 300, P).bridge
   const end = ended(found)
-  expect(end).toEqual({ ...found, armedAt: null, call: null, spent: null, go: null, pending: null })
+  expect(end).toEqual({ ...found, armedAt: null, call: null, spent: null, go: null, pending: null, fresh: null })
   expect(isArmedAt(end, T0 + 600)).toBe(false)
   expect(sends(end)).toBe(false)
-  expect(read(end, T0 + 600, TODAY).act).toBe('disarm')
+  expect(read(end, T0 + 600, P).act).toBe('disarm')
   expect(tickAt(end, T0 + 600, LIST, 0, '', true).act).toBe('disarm')
-  const again = armed(end, T0 + 900, TODAY, 'toolu_2')
-  expect(twice(again, T0 + 1_200, TODAY).act).toBe('none')
-  expect(twice(again, T0 + 1_200, MORE).act).toBe('send')
+  const again = armed(end, T0 + 900, P, 'toolu_2')
+  expect(twice(again, T0 + 1_200, P).act).toBe('none')
+  expect(twice(again, T0 + 1_200, pressed(MORE, T0 + 1_000)).act).toBe('send')
 })
 
 test('while the session is not idle a sentence two reads found stays in the box, unspent, and the first idle read sends it', () => {
   const busy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
-  const first = busy(fresh(), T0 + 300, TODAY)
+  const first = busy(fresh(), T0 + 300, P)
   expect(first.act).toBe('none')
-  const second = busy(first.bridge, T0 + 600, TODAY)
+  const second = busy(first.bridge, T0 + 600, P)
   expect(second).toMatchObject({ act: 'none', note: { kind: 'waiting', sentence: TODAY } })
   expect(second.bridge.spent).toBeNull()
   expect(second.bridge.seen).toBe('')
   // Noted once: the reads that find it still waiting say nothing more.
-  const third = busy(second.bridge, T0 + 900, TODAY)
+  const third = busy(second.bridge, T0 + 900, P)
   expect(third.act).toBe('none')
   expect('note' in third).toBe(false)
-  const later = busy(third.bridge, T0 + 60_000, TODAY)
+  const later = busy(third.bridge, T0 + 60_000, P)
   expect(later.act).toBe('none')
   // The first read that finds the session idle sends it, once for the card's call.
-  const idle = read(later.bridge, T0 + 60_300, TODAY)
+  const idle = read(later.bridge, T0 + 60_300, P)
   expect(idle).toMatchObject({ act: 'send', sentence: TODAY })
   expect(idle.bridge.spent).toBe('toolu_1')
   // An event while it waits starts over: two reads with no event between are needed again.
-  const typed = changedBy(third.bridge, 'edit', TODAY)
-  expect(read(typed, T0 + 1_200, TODAY).act).toBe('none')
+  const typed = changedBy(third.bridge, 'edit', P)
+  expect(read(typed, T0 + 1_200, P).act).toBe('none')
   // A Stop while it waits keeps nothing: the sentence stays in the box for the person, never sent.
-  expect(twice(stopped(third.bridge), T0 + 1_200, TODAY).act).toBe('none')
+  expect(twice(stopped(third.bridge), T0 + 1_200, P).act).toBe('none')
   // Ten minutes after the card's call a read disarms, the sentence still in the box.
-  expect(busy(third.bridge, T0 + armedForMs, TODAY).act).toBe('disarm')
+  expect(busy(third.bridge, T0 + armedForMs, P).act).toBe('disarm')
   // A whisper is taken out whether the session is idle or not.
   expect(tickAt(fresh(), T0 + 300, LIST, 0, '', true, false).act).toBe('whisper')
 })
@@ -332,7 +358,6 @@ test('a read under way holds the next one, for a minute at most', () => {
 
 const REPORT = `The card shows the Agent report of the agent ${CMP}.`
 const LIST = 'The card shows the list of agents.'
-const OTHER = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAW'
 
 test('the switch is on in this release; off, a whisper is no sentence and nothing else: left in the box, accounted for', () => {
   expect(WHISPER).toBe(true)
@@ -389,7 +414,8 @@ test('while disarmed a whisper is nothing: the read disarms; one already account
   const during = changedBy(fresh(), 'clear', '')
   expect(tickAt(during, T0 + 300, LIST, 0, '', true).act).toBe('none')
   // The rate of sends holds no whisper back.
-  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  const sent = emptied(twice(fresh(), T0 + 300, P).bridge, { isFilled: true, text: '' })
+  expect(sent.sentAt).toBe(T0 + 600)
   expect(tickAt(sent, T0 + 700, LIST, 0, '', true).act).toBe('whisper')
 })
 
@@ -451,29 +477,30 @@ test('what the bridge logs of a whisper is a fixed line per case, no text of the
 test('a fill that replaced a draft is sent, and names the draft to put back after the send', () => {
   // The draft stood in the box when the card was called, or a read found it after.
   for (const bridge of [armed(disarmed, T0, 'half a thought', 'toolu_1'), read(fresh(), T0 + 100, 'half a thought').bridge]) {
-    const tick = twice(bridge, T0 + 300, TODAY)
+    const tick = twice(bridge, T0 + 300, P)
     expect(tick).toMatchObject({ act: 'send', sentence: TODAY, restore: 'half a thought' })
   }
   // A draft the person typed, reported by the engine, is put back too: no event came between it and the fill.
-  expect(twice(changedBy(fresh(), 'edit', 'half'), T0 + 300, TODAY)).toMatchObject({ act: 'send', restore: 'half' })
-  // An empty box, a sentence or a whisper standing before the fill is no draft: nothing is put back.
-  for (const before of ['', MORE, LIST]) {
-    const tick = twice(read(fresh(), T0 + 100, before).bridge, T0 + 300, TODAY)
+  expect(twice(changedBy(fresh(), 'edit', 'half'), T0 + 300, P)).toMatchObject({ act: 'send', restore: 'half' })
+  // An empty box, a sentence, stamped or not, or a whisper standing before the fill is no draft: nothing is put back.
+  for (const before of ['', MORE, pressed(MORE, T0 + 1), LIST]) {
+    const tick = twice(read(fresh(), T0 + 100, before).bridge, T0 + 300, P)
     expect(tick.act).toBe('send')
     expect('restore' in tick, JSON.stringify(before)).toBe(false)
   }
 })
 
 test('a sentence appended to a draft is not sent: the box is left alone, and the separator is noted once', () => {
-  for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
-    const drafted = read(fresh(), T0 + 100, 'Dear team')
-    const tick = read(drafted.bridge, T0 + 300, `Dear team${separator}${TODAY}`)
-    expect(tick, JSON.stringify(separator)).toMatchObject({ act: 'none', note: { kind: 'appended', separator } })
-    expect(tick.bridge.seen).toBe(`Dear team${separator}${TODAY}`)
-    const again = read(tick.bridge, T0 + 600, `Dear team${separator}${TODAY}`)
-    expect(again.act).toBe('none')
-    expect('note' in again).toBe(false)
-  }
+  for (const sentence of [TODAY, P])
+    for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
+      const drafted = read(fresh(), T0 + 100, 'Dear team')
+      const tick = read(drafted.bridge, T0 + 300, `Dear team${separator}${sentence}`)
+      expect(tick, JSON.stringify(separator)).toMatchObject({ act: 'none', note: { kind: 'appended', separator } })
+      expect(tick.bridge.seen).toBe(`Dear team${separator}${sentence}`)
+      const again = read(tick.bridge, T0 + 600, `Dear team${separator}${sentence}`)
+      expect(again.act).toBe('none')
+      expect('note' in again).toBe(false)
+    }
   // A separator with a letter or a digit in it, or one longer than four characters, is no separator; nor is a text that
   // does not begin with the draft, nor a change an event came during.
   const drafted = read(fresh(), T0 + 100, 'Dear team').bridge
@@ -486,11 +513,11 @@ test('a sentence appended to a draft is not sent: the box is left alone, and the
 })
 
 test('a Go no Start card allowed, and a sentence of a card\'s call already spent, are noted once and not sent', () => {
-  const go = read(fresh(), T0 + 300, GO)
+  const go = read(fresh(), T0 + 300, pressed(GO))
   expect(go).toMatchObject({ act: 'none', note: { kind: 'go', sentence: GO } })
-  expect('note' in read(go.bridge, T0 + 600, GO)).toBe(false)
-  const sent = emptied(twice(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
-  expect(read(sent, T0 + 5_000, MORE)).toMatchObject({ act: 'none', note: { kind: 'spent', sentence: MORE } })
+  expect('note' in read(go.bridge, T0 + 600, pressed(GO))).toBe(false)
+  const sent = emptied(twice(fresh(), T0 + 300, P).bridge, { isFilled: true, text: '' })
+  expect(read(sent, T0 + 5_000, pressed(MORE, T0 + 5_000))).toMatchObject({ act: 'none', note: { kind: 'spent', sentence: MORE } })
   // Text that is no sentence is noted nothing.
   expect('note' in read(fresh(), T0 + 300, 'hello')).toBe(false)
 })
@@ -538,4 +565,123 @@ test('the event that changed the box, as a line names it: the person\'s, the eng
   expect(eventKind({ kind: 'plugin', name: 'other' })).toBe('other plugin')
   expect(eventKind({ kind: 'plugin', name: 'jason' })).toBeNull()
   expect(eventKind({ kind: 'a kind not known yet' })).toBe('unknown')
+})
+
+// The press stamp: the page puts each sentence into the box with its press's moment after it, and the bridge sends only a
+// sentence whose stamp it never saw before, within a minute of its own clock when first read, and sends it bare.
+
+test('a stamped sentence is sent bare; the box is accounted for as it was read, and its stamp is spent', () => {
+  const tick = twice(fresh(), T0 + 300, pressed(TODAY))
+  expect(tick).toMatchObject({ act: 'send', sentence: TODAY })
+  expect(tick.bridge.seen).toBe(pressed(TODAY))
+  expect(tick.bridge.stamps).toEqual([stampAt()])
+  expect(tick.bridge.fresh).toBeNull()
+  expect(stampWindowMs).toBe(60_000)
+})
+
+test('a bare sentence is never sent, however it came to the box: it is noted, and left for the person\'s Enter', () => {
+  for (const box of [TODAY, MORE, GO]) {
+    const first = read(fresh(), T0 + 300, box)
+    expect(first, box).toMatchObject({ act: 'none', note: { kind: 'bare', sentence: box } })
+    expect(first.bridge.seen).toBe(box)
+    expect(read(first.bridge, T0 + 600, box).act).toBe('none')
+  }
+})
+
+test('a stamp seen before is never sent again: the same press filled back after its send, or after the box changed', () => {
+  const sent = emptied(twice(fresh(), T0 + 300, pressed(TODAY)).bridge, { isFilled: true, text: '' })
+  const rearmed = armed(sent, T0 + 2_000, '', 'toolu_2')
+  expect(read(rearmed, T0 + 2_300, pressed(TODAY))).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: TODAY } })
+  // A stamp one read found, then a key the person typed, then the same stamped text again: seen, not sent.
+  const found = read(fresh(), T0 + 300, pressed(MORE)).bridge
+  expect(found.fresh).toBe(stampAt())
+  const typed = changedBy(changedBy(found, 'edit', `${pressed(MORE)}x`), 'edit', pressed(MORE))
+  expect(typed.fresh).toBeNull()
+  const cleared = changedBy(typed, 'clear', '')
+  expect(read(cleared, T0 + 900, pressed(MORE))).toMatchObject({ act: 'none', note: { kind: 'seen', sentence: MORE } })
+})
+
+test('a stamp more than a minute from the engine\'s clock when first read is never sent, early or late; within it, it is', () => {
+  const now = T0 + 300
+  for (const at of [now - stampWindowMs - 1, now + stampWindowMs + 1, 0]) {
+    const tick = read(fresh(), now, pressed(TODAY, at))
+    expect(tick, String(at)).toMatchObject({ act: 'none', note: { kind: 'late', sentence: TODAY } })
+    expect(read(tick.bridge, now + pollMs, pressed(TODAY, at)).act).toBe('none')
+    expect(tick.bridge.stamps).toContain(stampAt(at))
+  }
+  for (const at of [now - stampWindowMs, now + stampWindowMs]) expect(twice(fresh(), now, pressed(TODAY, at)).act).toBe('send')
+})
+
+test('a wait for the session to be idle does not age a stamp: it is judged once, when first read', () => {
+  const busy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
+  let bridge = busy(fresh(), T0 + 300, pressed(TODAY)).bridge
+  for (const now of [T0 + 600, T0 + 30_000, T0 + 120_000, T0 + 400_000]) bridge = busy(bridge, now, pressed(TODAY)).bridge
+  expect(read(bridge, T0 + 400_300, pressed(TODAY))).toMatchObject({ act: 'send', sentence: TODAY })
+})
+
+test('a stamped sentence the bridge will not send spends its stamp: a spent call, a Go not allowed, a Stop', () => {
+  const sent = emptied(twice(fresh(), T0 + 300, pressed(TODAY)).bridge, { isFilled: true, text: '' })
+  const at = T0 + 2_000
+  for (const [bridge, kind] of [
+    [sent, 'spent'],
+    [fresh(), 'go'],
+    [stopped(fresh()), 'stopped'],
+  ] as const) {
+    const box = kind === 'go' ? pressed(GO, at) : pressed(MORE, at)
+    const tick = read(bridge, at, box)
+    expect(tick, kind).toMatchObject({ act: 'none', note: { kind } })
+    expect(tick.bridge.stamps).toContain(stampAt(at))
+    expect(tick.bridge.fresh).toBeNull()
+    // Armed anew by a further card's call, the same press read again is not sent: its stamp was seen.
+    const again = armed(changedBy(tick.bridge, 'clear', ''), at + 100, '', 'toolu_9', kind === 'go' ? GO : undefined)
+    expect(read(again, at + 400, box), kind).toMatchObject({ act: 'none', note: { kind: 'seen' } })
+  }
+})
+
+test('an event spends the stamp of the text it left: a press recalled from history is never sent', () => {
+  const recalled = changedBy(fresh(), 'history', pressed(TODAY))
+  expect(recalled.stamps).toEqual([stampAt()])
+  const cleared = changedBy(recalled, 'history', '')
+  expect(read(cleared, T0 + 300, pressed(TODAY))).toMatchObject({ act: 'none', note: { kind: 'seen' } })
+})
+
+test('arming accounts a stamped sentence standing in the box and spends its stamp', () => {
+  const bridge = armed(disarmed, T0, pressed(TODAY), 'toolu_1')
+  expect(bridge.stamps).toEqual([stampAt()])
+  expect(read(changedBy(bridge, 'clear', ''), T0 + 300, pressed(TODAY))).toMatchObject({ act: 'none', note: { kind: 'seen' } })
+})
+
+test('a prompt that entered with a stamp spends it, and the stamp a read found fresh with it', () => {
+  const found = read(fresh(), T0 + 300, pressed(TODAY)).bridge
+  const entered = spentBy(found, pressed(TODAY))
+  expect(entered.fresh).toBeNull()
+  expect(entered.stamps).toEqual([stampAt()])
+  expect(read(entered, T0 + 600, pressed(TODAY)).act).toBe('none')
+  // A prompt with no stamp, or with words around a stamped sentence, spends nothing.
+  for (const text of [TODAY, `${pressed(TODAY)} please`, 'hello']) expect(spentBy(found, text)).toBe(found)
+})
+
+test('the stamps other sessions kept are read by their shape and joined, and a tail of at most two hundred is kept', () => {
+  expect(STAMPS_KEPT).toBe(200)
+  expect(STAMP_STORE_KEY).toBe('bridge.stamps')
+  const joined = recalled(fresh(), ['0000abcd', 'NOTASTMP', 7, '0000abcd', '0000abce', 'x'.repeat(8)])
+  expect(joined.stamps).toEqual(['0000abcd', '0000abce', 'xxxxxxxx'])
+  for (const stored of [undefined, null, 'a', { stamps: [] }, 7]) expect(recalled(fresh(), stored).stamps).toEqual([])
+  expect(read(joined, T0 + 300, `${TODAY} ~0000abce`)).toMatchObject({ act: 'none', note: { kind: 'seen' } })
+  const many = Array.from({ length: 250 }, (_, at) => stampAt(T0 + at))
+  const kept = tailOf(many.slice(0, 120), many.slice(100))
+  expect(kept).toEqual(many.slice(50))
+  expect(tailOf('not a list', ['0000abcd'])).toEqual(['0000abcd'])
+  // Those of other sessions stand before this session's own, and the newest two hundred are kept.
+  expect(recalled({ ...fresh(), stamps: many.slice(100) }, many.slice(0, 120)).stamps).toEqual(many.slice(50))
+})
+
+test('every line of a stamp the bridge logs has the one prefix, a sentence by its form, never the stamp', () => {
+  expect(logLine.bare(TODAY)).toBe('jason bridge: did not send refresh-today: it carries no press stamp.')
+  expect(logLine.seen(TODAY)).toBe('jason bridge: did not send refresh-today: its press stamp was seen before.')
+  expect(logLine.late(TODAY)).toBe('jason bridge: did not send refresh-today: its press stamp is more than a minute from this clock.')
+  expect(logLine.unstamped(GO)).toBe(`jason bridge: took the press stamp off go-start ${CMP} as it entered.`)
+  expect(logLine.stampsUnread).toBe('jason bridge: the press stamps kept for later sessions could not be read; nothing is armed.')
+  expect(logLine.stampsUnkept).toBe('jason bridge: the press stamps seen could not be kept for later sessions.')
+  for (const kind of ['bare', 'seen', 'late'] as const) expect(noteLine({ kind, sentence: TODAY })).toBe(logLine[kind](TODAY))
 })

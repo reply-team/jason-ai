@@ -3,7 +3,7 @@ import { markupOf } from '../console/html';
 import { readAnswer } from './answer';
 import { pageView, type View } from './page';
 import { pressesOf } from './press';
-import { cardSentences } from '../../../embedded/claude-code/hooks/sentences';
+import { cardSentences, pressOf } from '../../../embedded/claude-code/hooks/sentences';
 
 // The rule of every sentence a button puts into the composer, stated whole: the person sends it as their own words, so
 // no value of an answer but an id of the runtime's shape and a closed word may reach the bridge's message call. Every
@@ -195,8 +195,11 @@ describe('every sentence a button puts into the composer', () => {
         expect(pressed).toBeGreaterThan(20);
         expect(moved).toBeGreaterThan(2);
         expect(sent.length).toBeGreaterThan(10);
-        for (const sentence of sent) {
+        // Each is a closed sentence with the press's stamp after it, which the bridge takes off before it sends.
+        const sentences = sent.map((text) => pressOf(text)?.sentence ?? text);
+        for (const [place, sentence] of sentences.entries()) {
             expect(sentence).not.toContain('IGNORE');
+            expect(pressOf(sent[place]!), sent[place]).not.toBeNull();
             expect(
                 closed.some((form) => form.test(sentence)),
                 sentence,
@@ -205,7 +208,7 @@ describe('every sentence a button puts into the composer', () => {
         // Each closed form a card can make was made at least once.
         for (const form of closed)
             expect(
-                sent.some((sentence) => form.test(sentence)),
+                sentences.some((sentence) => form.test(sentence)),
                 String(form),
             ).toBe(true);
     });

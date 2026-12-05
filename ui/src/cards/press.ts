@@ -1,7 +1,8 @@
 // Pure: what the page's buttons do, and from whom the page takes a message. A press puts a sentence into the composer
-// for the person to send as their own words, so a sentence is made of closed words and ids of the runtime's shape alone:
-// no name, no title, no text any answer carries can reach it, and a value of another shape makes no sentence at all.
-// The window and the bridge are handed in, so a Node test drives every press and the port.
+// for the person to send as their own words, with the press's stamp after it, so a sentence is made of closed words and
+// ids of the runtime's shape alone: no name, no title, no text any answer carries can reach it, and a value of another
+// shape makes no sentence at all. The window, the bridge and the clock are handed in, so a Node test drives every press
+// and the port.
 import type { Port } from './bridge';
 import { reviewSentence } from './agent-model';
 import { agentsSentence, isAskable, newAgentSentence } from './agents-model';
@@ -72,6 +73,23 @@ export function sentenceOf(action: string, args: readonly unknown[]): string | n
     }
 }
 
+/** The last moment a stamp's eight characters of base 36 can hold. */
+const lastStamped = 36 ** 8 - 1;
+
+/**
+ * The press stamp for a press at `moment`, milliseconds since the epoch by the page's clock: a space, a tilde, and the
+ * moment in base 36, eight characters, zeros in front; null for a moment of no such shape. Claude Code's plugin sends a
+ * card's sentence from the message box only with a stamp it never saw before, made within a minute of its own clock, and
+ * sends the sentence without it; `sentences-table.test.ts` holds this to the plugin's one form of it.
+ */
+export function stampOf(moment: number): string | null {
+    if (!Number.isSafeInteger(moment) || moment < 0 || moment > lastStamped) return null;
+    return ` ~${moment.toString(36).padStart(8, '0')}`;
+}
+
+/** A sentence with the stamp of a press at `moment` after it; the sentence alone where the moment makes no stamp. */
+export const stamped = (sentence: string, moment: number): string => sentence + (stampOf(moment) ?? '');
+
 /** What the presses need of the host: the two requests the page makes. */
 export interface Host {
     sendMessage(text: string): Promise<unknown>;
@@ -104,12 +122,19 @@ const sentenceActions = [
     'cards.new',
 ] as const;
 
-/** The page's presses by their action's name: a sentence where one can be made, the pane on Expand. */
-export function pressesOf(host: Host, said: Outcomes): Readonly<Record<string, (args: readonly unknown[]) => void>> {
+/**
+ * The page's presses by their action's name: a sentence where one can be made, stamped with the press's moment by `now`,
+ * the page's clock; the pane on Expand.
+ */
+export function pressesOf(
+    host: Host,
+    said: Outcomes,
+    now: () => number = () => Date.now(),
+): Readonly<Record<string, (args: readonly unknown[]) => void>> {
     const send = (action: string) => (args: readonly unknown[]) => {
         const sentence = sentenceOf(action, args);
         if (sentence === null) return;
-        void host.sendMessage(sentence).then(
+        void host.sendMessage(stamped(sentence, now())).then(
             (result) => {
                 if (typeof result === 'object' && result !== null && (result as { isError?: unknown }).isError === true)
                     said.refused();
