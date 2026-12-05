@@ -191,6 +191,17 @@ describe('what the page tells the model', () => {
         });
     });
 
+    it('says nothing while the handshake is under way: what the host takes is not assumed before it answers', async () => {
+        const frame = host();
+        const bridge = new Bridge(frame.port, {});
+        void bridge.start();
+        const before = frame.sent.length;
+        expect(bridge.takesModelContext()).toBe(false);
+        await bridge.updateModelContext('The card shows the list of agents.');
+        expect(frame.sent.length).toBe(before);
+        expect(frame.sent.some((each) => each['method'] === 'ui/update-model-context')).toBe(false);
+    });
+
     it('says nothing where the capabilities are known and lack it', async () => {
         const { bridge, sent } = await answeredWith({ message: {} });
         const before = sent.length;

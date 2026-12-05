@@ -70,6 +70,20 @@ export const opens = (bundle: Bundle, campaignId: unknown, serverTools: boolean)
 /** Whether a report draws "All agents": the list is carried, or the host runs the server's tools for the page. */
 export const lists = (bundle: Bundle, serverTools: boolean): boolean => bundle.list !== null || serverTools;
 
+/**
+ * The page's moves in order: every tool result and every press takes the next, and a move that resolves after a newer
+ * one is dropped, so a late answer never replaces a newer screen nor tells the model an older id last.
+ */
+export function moveCounter(): { next(): () => boolean } {
+    let latest = 0;
+    return {
+        next() {
+            const mine = ++latest;
+            return () => mine === latest;
+        },
+    };
+}
+
 /** Tells the model what is on screen; a host that refuses changes nothing on the page. */
 function tell(host: MoveHost, text: string): void {
     void host.updateModelContext(text).catch(() => {});
@@ -86,8 +100,16 @@ async function called(host: MoveHost, name: string, args: Record<string, unknown
     }
 }
 
-/** Open on a row: a fresh report where the host runs the server's tools, else, or when that fails, the carried one. */
-export async function openReport(host: MoveHost, bundle: Bundle, campaignId: unknown): Promise<Screen | null> {
+/**
+ * Open on a row: a fresh report where the host runs the server's tools, else, or when that fails, the carried one; null,
+ * telling the model nothing, where the move is no longer the latest when it resolves.
+ */
+export async function openReport(
+    host: MoveHost,
+    bundle: Bundle,
+    campaignId: unknown,
+    latest: () => boolean = () => true,
+): Promise<Screen | null> {
     if (!isId('campaign', campaignId)) return null;
     let screen: Screen | null = null;
     const fresh = await called(host, 'show_agent', { campaign_id: campaignId });
@@ -107,12 +129,20 @@ export async function openReport(host: MoveHost, bundle: Bundle, campaignId: unk
         const carried = bundle.reports.get(campaignId);
         if (carried !== undefined) screen = { answer: carried, asOfList: carried.asOf, bundle };
     }
+    if (!latest()) return null;
     if (screen !== null) tell(host, reportContext(campaignId));
     return screen;
 }
 
-/** "All agents" on a report: the carried list, else the list show_agents gives where the host runs the server's tools. */
-export async function openList(host: MoveHost, bundle: Bundle): Promise<Screen | null> {
+/**
+ * "All agents" on a report: the carried list, else the list show_agents gives where the host runs the server's tools;
+ * null, telling the model nothing, where the move is no longer the latest when it resolves.
+ */
+export async function openList(
+    host: MoveHost,
+    bundle: Bundle,
+    latest: () => boolean = () => true,
+): Promise<Screen | null> {
     let screen: Screen | null = null;
     if (bundle.list !== null) screen = { answer: bundle.list, asOfList: null, bundle };
     else {
@@ -121,6 +151,7 @@ export async function openList(host: MoveHost, bundle: Bundle): Promise<Screen |
         if (fresh !== null && answer?.card === 'agents' && answer.error === null)
             screen = { answer, asOfList: null, bundle: bundleOf(fresh, answer) };
     }
+    if (!latest()) return null;
     if (screen !== null) tell(host, listContext);
     return screen;
 }
