@@ -1,19 +1,24 @@
-import { formOf, isCardSentence, pressOf, whisperView } from './sentences'
+import { formOf, holdsPress, isCardSentence, pressOf, pressStampsIn, stampsIn, whisperView } from './sentences'
 import type { Press, View } from './sentences'
 
 // The composer bridge's rules, a plain core with no engine in it. A card's page has no way to send a message: its
 // buttons put one of Jason's closed sentences into the message box, unsent. While a card was drawn lately in this
 // session, the bridge reads the box on a timer, and where a change no act of the person's explains left it reading
 // exactly one of those sentences with the press stamp the page puts after it, a stamp never seen before and made within
-// a minute of the engine's clock when first read, empties it and sends that sentence, bare, as the person's own words: a
-// sentence without a stamp is never sent, typed, pasted or recalled, nor one whose stamp was seen before; one for each
-// card's call, only while the session is idle (while the agent works the sentence waits in the box, unsent), and none
-// after the person's Stop. A Go is sent only after a Start card's call, and only the one that call allows. Where the fill
-// replaced the person's draft, the draft is put back after the send; where it appended the sentence to a draft, nothing
-// is sent. Everything else in the box is left alone. A whisper, the view the Agents card moved to on a press, is taken
-// out of the box and never sent, after a Stop too, until the ten minutes are over: the bridge keeps the view, and hands
-// it to the model with the person's next prompt while the Agents card is fresh. Every outcome is one fixed line of the
-// debug log, led by `jason bridge:`.
+// a minute of the engine's clock when first read, empties it and sends that sentence, bare, as the person's own words:
+// a sentence without a stamp is never sent, typed, pasted or recalled, nor one whose stamp was seen before; one for
+// each card's call, only while the session is idle (while the agent works the sentence waits in the box, unsent), and
+// none after the person's Stop. A Go is sent only after a Start card's call, and only the one that call allows. A press
+// with the person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped
+// sentence into it, at its end or inside it, the draft around it exactly as the bridge last read it; the draft is put
+// back after the send, letter for letter, with the caret where the press stood, and a send that does not go gives the
+// box back as it stood, the stamp alone cut out; either goes back only into a box that stands empty, at once or at a
+// later read, so a key typed in that moment costs the draft. A sentence without a stamp, in a draft or alone, two
+// stamped sentences, and a draft that changed by one character are never sent. Everything else in the box is left
+// alone. A whisper, the view the Agents card moved to on a press, is taken out of the box and never sent, alone or put
+// into the draft, after a Stop too, until the ten minutes are over: the bridge keeps the view, and hands it to the
+// model with the person's next prompt while the Agents card is fresh. Every outcome is one fixed line of the debug log,
+// led by `jason bridge:`.
 
 /** The prefix of every tool of the cards' server, as Claude Code names a plugin's server: plugin jason, server jason. */
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
@@ -79,7 +84,10 @@ export const stampWindowMs = 60_000
 /** How many press stamps are kept, the newest: in the session, and in the tail kept for later sessions. */
 export const STAMPS_KEPT = 200
 
-/** The key of the plugin's own store under which the tail of stamps seen is kept for later sessions: stamps, no text. */
+/**
+ * The key of the plugin's own store under which the tail of the presses' stamps seen is kept for later sessions: the
+ * stamps that stood right after one of the cards' closed sentences, and no text.
+ */
 export const STAMP_STORE_KEY = 'bridge.stamps'
 
 /**
@@ -124,10 +132,16 @@ export type Bridge = {
    */
   readonly pending: { readonly text: string; readonly changes: number; readonly waiting?: true } | null
   /**
-   * Every press stamp seen, the newest last: in a read of the box, in a text an event left, in a prompt that entered, and
-   * in the tail later sessions are kept. A stamp seen is never sent again, but the one in `fresh`.
+   * Every stamp seen, the newest last: in a read of the box, in a text an event left, in a prompt that entered, and in
+   * the tail other sessions kept. A stamp is read wherever a space, a tilde and eight small letters or digits stand, so a
+   * token of that shape in the person's text is among them. A stamp seen is never sent again, but the one in `fresh`.
    */
   readonly stamps: readonly string[]
+  /**
+   * The stamps among them that stood right after one of the cards' closed sentences, a press's, the newest last: the only
+   * ones the plugin's own store keeps for later sessions, and never sent again however many other stamps come after them.
+   */
+  readonly presses: readonly string[]
   /**
    * The stamp a read first found within the window of the engine's clock, while the box still holds it and no event came
    * since: the one stamp whose sentence may be sent. Null for none.
@@ -136,7 +150,8 @@ export type Bridge = {
 }
 
 export const disarmed: Bridge = {
-  armedAt: null, call: null, spent: null, go: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], fresh: null,
+  armedAt: null, call: null, spent: null, go: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], presses: [],
+  fresh: null,
 }
 
 /** The stamps with `more` joined to them, each once, the newest last, at most `STAMPS_KEPT`. */
@@ -154,19 +169,25 @@ const storedStamps = (stored: unknown): readonly string[] =>
 export const recalled = (bridge: Bridge, stored: unknown): Bridge =>
   ({ ...bridge, stamps: joined(storedStamps(stored), bridge.stamps) })
 
-/** The tail to keep for later sessions: what the store held, and the stamps seen here, at most `STAMPS_KEPT`. */
+/** The tail to keep for later sessions: what the store held, and the presses' stamps seen here, at most `STAMPS_KEPT`. */
 export const tailOf = (stored: unknown, stamps: readonly string[]): string[] => [...joined(storedStamps(stored), stamps)]
 
 /**
- * A text was seen whole somewhere a sentence must not be sent from: an event left it in the box, a prompt entered with
- * it, or the box held it when the bridge was armed. Where it is a stamped sentence its stamp is spent, the fresh one with
- * it; any other text leaves the bridge as it was.
+ * `text` stood somewhere a sentence must not be sent from: an event left it in the box, the box held it when the bridge
+ * was armed, a read accounted for it unsent, or a prompt entered with it. Every stamp it holds, wherever it stands in it,
+ * is spent, the fresh one with it, so a press the bridge had in front of it is never sent later, however the text around
+ * it changes; those right after a closed sentence are a press's, and kept apart. A text with no stamp leaves the bridge as
+ * it was.
  */
-export function spentBy(bridge: Bridge, text: string): Bridge {
-  const press = pressOf(text)
-  if (press === null) return bridge
-  return { ...bridge, stamps: joined(bridge.stamps, [press.stamp]), fresh: bridge.fresh === press.stamp ? null : bridge.fresh }
+export function seenIn(bridge: Bridge, text: string): Bridge {
+  const found = stampsIn(text)
+  if (found.length === 0) return bridge
+  const fresh = bridge.fresh !== null && found.includes(bridge.fresh) ? null : bridge.fresh
+  return { ...bridge, stamps: joined(bridge.stamps, found), presses: joined(bridge.presses, pressStampsIn(text)), fresh }
 }
+
+/** Whether a stamp was seen before: among every stamp seen, or among the presses' alone. */
+export const stampSeen = (bridge: Bridge, stamp: string): boolean => bridge.stamps.includes(stamp) || bridge.presses.includes(stamp)
 
 /**
  * A read at `now` found a stamped sentence. Its stamp is the fresh one: it may still be sent. Seen before: never. Never
@@ -174,16 +195,23 @@ export function spentBy(bridge: Bridge, text: string): Bridge {
  */
 function sighted(bridge: Bridge, press: Press, now: number): { readonly bridge: Bridge; readonly verdict: 'fresh' | 'seen' | 'late' } {
   if (bridge.fresh === press.stamp) return { bridge, verdict: 'fresh' }
-  if (bridge.stamps.includes(press.stamp)) return { bridge, verdict: 'seen' }
-  const stamps = joined(bridge.stamps, [press.stamp])
+  if (stampSeen(bridge, press.stamp)) return { bridge, verdict: 'seen' }
+  const seen: Bridge = { ...bridge, stamps: joined(bridge.stamps, [press.stamp]), presses: joined(bridge.presses, [press.stamp]) }
   return Math.abs(press.at - now) <= stampWindowMs
-    ? { bridge: { ...bridge, stamps, fresh: press.stamp }, verdict: 'fresh' }
-    : { bridge: { ...bridge, stamps }, verdict: 'late' }
+    ? { bridge: { ...seen, fresh: press.stamp }, verdict: 'fresh' }
+    : { bridge: seen, verdict: 'late' }
 }
 
 /** Whether the bridge is armed at `now`: armed, not ten minutes ago or longer, and not by a later clock. */
 export const isArmedAt = (bridge: Bridge, now: number): boolean =>
   bridge.armedAt !== null && now >= bridge.armedAt && now - bridge.armedAt < armedForMs
+
+/**
+ * Whether a read at `now` disarms the bridge, which needs no box: it is not armed, or was armed ten minutes ago or
+ * longer; never a read whose moment stands before an arming that landed while it read.
+ */
+export const disarmsAt = (bridge: Bridge, now: number): boolean =>
+  !(bridge.armedAt !== null && now < bridge.armedAt) && !isArmedAt(bridge, now)
 
 /** Whether the bridge may send: armed by a card's call, and no Stop since. */
 export const sends = (bridge: Bridge): boolean => bridge.armedAt !== null && bridge.call !== null
@@ -197,12 +225,12 @@ export const sends = (bridge: Bridge): boolean => bridge.armedAt !== null && bri
  */
 export function armed(bridge: Bridge, now: number, box: string, call: string, go?: string | null): Bridge {
   // A bridge a Stop ended sends from is armed anew as a disarmed one is: what the box holds now is the person's, and the
-  // stamp of a press standing there is spent.
+  // stamp of every press standing there, alone or in a draft, is spent.
   // A Start card's call accounts the box anew too, so a Go pressed before it and still waiting there is never sent by the
   // Go this call allows: only a press made after it is.
   const from = isArmedAt(bridge, now) && bridge.call !== null && go === undefined
     ? bridge
-    : spentBy({ ...bridge, spent: null, go: null, seen: box, pending: null, fresh: null }, box)
+    : seenIn({ ...bridge, spent: null, go: null, seen: box, pending: null, fresh: null }, box)
   return { ...from, armedAt: now, call, go: go === undefined ? from.go : go }
 }
 
@@ -226,30 +254,35 @@ export type ChangeKind = 'edit' | 'history' | 'clear' | 'undo' | 'plugin' | 'app
  * The box changed by an act the engine reported. The text it left is accounted for and never sent, whatever the kind: a
  * key the person typed, an entry recalled from history, an undo, a clear, a draft the engine put back (a sentence the
  * bridge sent may come back that way after a Stop), another plugin's fill and the bridge's own, a remote surface's
- * composer changed by the app's hand (`app`), and a kind the engine adds later, which is read as `engine`. A card's
- * fill is sent only while no event reports it, so a fill the engine came to report would fall back to the person's
- * Enter.
+ * composer changed by the app's hand (`app`), and a kind the engine adds later, which is read as `engine`; every stamp
+ * it holds is spent. A card's fill is sent only while no event reports it, so a fill the engine came to report would
+ * fall back to the person's Enter.
  */
 export const changedBy = (bridge: Bridge, _kind: ChangeKind, text: string): Bridge =>
-  ({ ...spentBy(bridge, text), seen: text, changes: bridge.changes + 1, pending: null, fresh: null })
+  ({ ...seenIn(bridge, text), seen: text, changes: bridge.changes + 1, pending: null, fresh: null })
 
 /** The text a key or a paste leaves in the box, as the engine splices it: known before the edit settles. */
 export const spliced = (edit: { readonly text: string; readonly start: number; readonly end: number; readonly inputText: string }): string =>
   edit.text.slice(0, edit.start) + edit.inputText + edit.text.slice(edit.end)
 
 /**
- * How a whisper stood in the box: alone in it; appended to the draft the bridge last read; or alone where the bridge
- * last read a draft, which the page's fill replaced.
+ * How a whisper stood in the box: alone in it; appended to the draft the bridge last read; alone where the bridge last
+ * read a draft, which the page's fill replaced; or put inside that draft, the draft around it exactly as it stood.
  */
-export type WhisperHow = 'alone' | 'appended' | 'replaced'
+export type WhisperHow = 'alone' | 'appended' | 'replaced' | 'inserted'
 
 /**
- * Why a fresh text the bridge found was not sent, where the log is told: a sentence appended to a draft (by the
- * separator between them), a sentence with no press stamp, one whose stamp was seen before or stands more than the
- * window from the engine's clock, a Go no Start card's call allowed, a sentence of a card's call already spent, a
- * sentence found after a Stop, or one that waits in the box for the session to be idle.
+ * Why a fresh text the bridge found was not sent, where the log is told: a sentence appended to a text it may not be put
+ * into (by the separator between them), a sentence with no press stamp, one whose stamp was seen before or stands more
+ * than the window from the engine's clock, a Go no Start card's call allowed, a sentence of a card's call already spent,
+ * a sentence found after a Stop, a press the box changed around before it was sent, or one that waits in the box for the
+ * session to be idle.
  */
 export type Note =
+  /**
+   * A sentence after a text, a separator between them: a bare sentence after a draft, or a press after a text it may not
+   * be put into (a draft that holds a press of its own, a sentence, a text the box can be read as in two ways).
+   */
   | { readonly kind: 'appended'; readonly separator: string }
   /** A closed sentence with no press stamp: typed, pasted, recalled, or put there by anything but a press. */
   | { readonly kind: 'bare'; readonly sentence: string }
@@ -267,6 +300,12 @@ export type Note =
   | { readonly kind: 'whispered'; readonly sentence: string }
   /** A sentence with a mark after it that is no press stamp: a stamp the host changed, say. */
   | { readonly kind: 'marked'; readonly sentence: string }
+  /**
+   * A press in a box that changed with no event since a read found a press in it: the draft deleted around it, its stamp
+   * changed by hand, or a second press over it, say. The page never moves what it put in the box, so the change is the
+   * person's, and the press is theirs to send.
+   */
+  | { readonly kind: 'moved'; readonly sentence: string }
 
 /** What one read of the box comes to. */
 export type Tick =
@@ -276,9 +315,20 @@ export type Tick =
   | { readonly act: 'none'; readonly bridge: Bridge; readonly note?: Note }
   /**
    * The box is emptied, then the sentence sent: the card's call is spent. `restore`, where there is one, is the draft the
-   * fill replaced, put back after the send.
+   * fill replaced or was put into, put back after the send. `into` says the press was put into the draft; there alone,
+   * `at` is the offset in the box at which its sentence began, where the caret goes back, and `back` is what the
+   * emptied box is given back should the sentence not be sent: the box as it stood, its stamp cut out. Elsewhere the
+   * sentence is given back.
    */
-  | { readonly act: 'send'; readonly bridge: Bridge; readonly sentence: string; readonly restore?: string }
+  | {
+    readonly act: 'send'
+    readonly bridge: Bridge
+    readonly sentence: string
+    readonly restore?: string
+    readonly into?: true
+    readonly at?: number
+    readonly back?: string
+  }
   /**
    * A whisper: the box is filled with `restore` (empty, or the draft as it was), nothing is sent, the view is kept.
    * `note`, where there is one, says the draft was a sentence, put back and not sent.
@@ -292,22 +342,40 @@ export type Tick =
     readonly note?: Note
   }
 
-/** A whisper in `box`, and what the box held before it, given the text the bridge last read; null where there is none. */
+/**
+ * A whisper in `box`, and what the box held before it, given the text the bridge last read; null where there is none.
+ * What goes back is always that text exactly, never the box with something cut out of it.
+ */
 function whisperIn(box: string, last: string | null): { view: View; restore: string; how: WhisperHow } | null {
   const draft = last ?? ''
   const alone = whisperView(box)
   if (alone !== null) return draft === '' ? { view: alone, restore: '', how: 'alone' } : { view: alone, restore: draft, how: 'replaced' }
-  if (draft === '' || !box.startsWith(draft)) return null
-  const appended = whisperView(box.slice(draft.length).trimStart())
-  return appended === null ? null : { view: appended, restore: draft, how: 'appended' }
+  if (draft === '') return null
+  const appended = box.startsWith(draft) ? whisperView(box.slice(draft.length).trimStart()) : null
+  if (appended !== null) return { view: appended, restore: draft, how: 'appended' }
+  const inside = whisperInside(box, draft)
+  return inside === null ? null : { view: inside, restore: draft, how: 'inserted' }
+}
+
+/**
+ * The view of the whisper put inside `draft`, where `box` is the draft with one whisper put into it and the draft around
+ * it exactly as it stood, nothing between them; where the draft holds the whisper's words the box may read so at more
+ * than one place, and every place must read the same whisper. Null for anything else.
+ */
+function whisperInside(box: string, draft: string): View | null {
+  const size = box.length - draft.length
+  const read = new Set(placesInside(box, draft).map(at => box.slice(at, at + size)).filter(text => whisperView(text) !== null))
+  const [only] = read
+  return read.size === 1 && only !== undefined ? whisperView(only) : null
 }
 
 /** Whether the bridge may send `text`: one of the cards' sentences, and where it is a Go, the one a Start card allowed. */
 const sendable = (bridge: Bridge, text: string): boolean => isCardSentence(text) && (!isGo(text) || text === bridge.go)
 
 /**
- * The draft a fill replaced: the box's text as last accounted for, by a read or by an event, where it was neither empty,
- * a sentence nor a whisper. Any event since would have accounted the box anew, so none came between it and the fill.
+ * The draft a fill replaced or was put into: the box's text as last accounted for, by a read or by an event, where it was
+ * neither empty, a sentence nor a whisper. Any event since would have accounted the box anew, so none came between it and
+ * the fill.
  */
 const draftOf = (seen: string | null): string | null =>
   seen === null || seen === '' || isCardSentence(seen) || pressOf(seen) !== null || whisperView(seen) !== null ? null : seen
@@ -319,10 +387,71 @@ const separatorMax = 4
 const wordy = /[\p{L}\p{N}]/u
 
 /**
- * Where `box` is the draft last accounted for, then a separator, then exactly one sentence, stamped or not: the
- * separator, and the sentence as it stands after it; else null. The host's fill appended the sentence to the person's
- * draft: the box is left alone, and the separator is logged by its character codes alone, so the separator the host uses
- * is learnt without any text of the draft.
+ * Every offset at which `box` reads as `draft` with a text of `box.length - draft.length` characters put inside it, the
+ * draft before and after that text exactly as it stands: from the draft's start up to its last character, never its end.
+ */
+function placesInside(box: string, draft: string): readonly number[] {
+  if (box.length <= draft.length) return []
+  let before = 0
+  while (before < draft.length && box[before] === draft[before]) before++
+  let after = 0
+  while (after < draft.length && box[box.length - 1 - after] === draft[draft.length - 1 - after]) after++
+  const places: number[] = []
+  for (let at = draft.length - after; at <= Math.min(before, draft.length - 1); at++) places.push(at)
+  return places
+}
+
+/** A press put into the person's draft, and the offset in the box at which its sentence begins. */
+type Inserted = { readonly press: Press; readonly at: number }
+
+/**
+ * The press put into the person's draft: where `box` is the draft last accounted for (`seen`, as `draftOf` reads it,
+ * holding no press of its own, `holdsPress`) with exactly one stamped closed sentence put into it, and nothing else
+ * changed. At the draft's end a separator `appendedTo` allows may stand between them; inside the draft nothing may, and
+ * the box with the press cut out is the draft exactly. Null where the box reads so at no place, or at more than one; a
+ * draft with no press of its own never reads so at two, since each reading's press would end in a stamp the draft
+ * holds, with the sentence before it.
+ */
+function insertedIn(box: string, seen: string | null): Inserted | null {
+  const draft = draftOf(seen)
+  if (draft === null || holdsPress(draft) || box.length <= draft.length) return null
+  const found: Inserted[] = []
+  if (box.startsWith(draft)) {
+    const tail = box.slice(draft.length)
+    for (let cut = 0; cut <= Math.min(separatorMax, tail.length); cut++) {
+      if (wordy.test(tail.slice(0, cut))) break
+      const press = pressOf(tail.slice(cut))
+      if (press !== null) found.push({ press, at: draft.length + cut })
+    }
+  }
+  const size = box.length - draft.length
+  for (const at of placesInside(box, draft)) {
+    const press = pressOf(box.slice(at, at + size))
+    if (press !== null) found.push({ press, at })
+  }
+  return found.length === 1 ? (found[0] ?? null) : null
+}
+
+/**
+ * The box a press was put into, with the press's stamp cut out of it and nothing else: the draft with the sentence where
+ * it stood, which is what the box is given back should the sentence not be sent.
+ */
+const unstamped = (box: string, { press, at }: Inserted): string => {
+  const stampAt = at + press.sentence.length
+  return box.slice(0, stampAt) + box.slice(stampAt + ' ~'.length + press.stamp.length)
+}
+
+/**
+ * The press a read of `box` judges, given the text last accounted for: the box exactly one closed sentence and its stamp,
+ * or the person's draft with exactly one such press put into it (`insertedIn`); null for anything else.
+ */
+export const pressIn = (box: string, seen: string | null): Press | null => pressOf(box) ?? insertedIn(box, seen)?.press ?? null
+
+/**
+ * Where `box` is the text last accounted for, then a separator, then exactly one sentence, stamped or not, that is not
+ * sent from there (a bare sentence after a draft, or a press after a text it may not be put into): the separator, and the
+ * sentence as it stands after it; else null. The box is left alone, and the separator is logged by its character codes
+ * alone, so the separator the host uses is learnt without any text of the draft.
  */
 function appendedTo(box: string, seen: string | null): { readonly separator: string; readonly rest: string } | null {
   if (seen === null || seen === '' || !box.startsWith(seen)) return null
@@ -363,18 +492,24 @@ const refusedFor = (bridge: Bridge, sentence: string): Note =>
  * box's text as the bridge read it before; `idle` says whether the session was idle when the read began. A sentence is
  * sent only where all of these hold: the bridge is armed; no event came during the read; the box differs from the text
  * last accounted for, so it is a fill nothing explained; it reads exactly one closed sentence and its press stamp,
- * nothing before, after or between (a bare sentence is accounted for, and left in the box); the stamp is the one a read
- * first found within the window of the engine's clock, and no event came since (a stamp seen before, or one outside the
- * window, is accounted for and left in the box); no Stop came since the card's call that armed the bridge; a Go only
- * where the last Start card's call allowed that Go; that card's call has not had its sentence (a stamped sentence the
- * bridge will not send spends its stamp, and is left for the person's Enter); no bridged send was made in the last
- * second (inside it the fill waits for a later read, unaccounted); the read before this one found the same text, with no
- * event between the two, since the engine reports a change only after the box holds it; and the session is idle: while
- * the agent works, the sentence waits in the box, unaccounted, its stamp fresh and its card's call unspent, and the first
- * idle read sends it, so the engine holds a sentence of the bridge's behind a turn only where one begins between that
- * read and the send. What is sent is the sentence without its stamp. Under the same first three, and only with the
- * whisper switched on (`whispering`), a whisper alone in the box, or appended to the draft last read, is never sent: the
- * box is filled back with what it held before it, after a Stop too, and whether the session is idle or not.
+ * nothing before, after or between, or it is the person's draft last accounted for with exactly one such press put into
+ * it (at the draft's end, a separator of at most four characters with no letter or digit allowed between them; inside
+ * it, the draft around the press exactly as it stood; a draft that holds a press of its own takes none); a bare
+ * sentence, alone or with a draft, and any other text are accounted for, every stamp in them spent, and left in the box;
+ * the stamp is the one a read first found within the window of the engine's clock, and no event came since (a stamp seen
+ * before, or one outside the window, is accounted for and left in the box); no Stop came since the card's call that
+ * armed the bridge; a Go only where the last Start card's call allowed that Go; that card's call has not had its
+ * sentence (a stamped sentence the bridge will not send spends its stamp, and is left for the person's Enter); no
+ * bridged send was made in the last second (inside it the fill waits for a later read, unaccounted); the read before
+ * this one found the same text, with no event between the two, since the engine reports a change only after the box
+ * holds it (a box that changed in any way since a read found a press in it, with no event, its stamp's own characters
+ * included, is the person's edit: accounted for and left; so is a second press over a waiting one where the host's fill
+ * replaces the box); and the session is idle: while the agent works, the sentence waits in the box, unaccounted, its
+ * stamp fresh and its card's call unspent, and the first idle read sends it, so the engine holds a sentence of the
+ * bridge's behind a turn only where one begins between that read and the send. What is sent is the sentence without its
+ * stamp, and a draft it replaced or was put into is named to put back. Under the same first three, and only with the
+ * whisper switched on (`whispering`), a whisper alone in the box, or appended to or put inside the draft last read, is
+ * never sent: the box is filled back with what it held before it, after a Stop too, the session idle or not.
  */
 export function tickAt(
   bridge: Bridge,
@@ -388,25 +523,27 @@ export function tickAt(
   // A read whose moment stands before the arming that landed while it read acts on nothing, and never disarms the bridge
   // just armed: the next read decides.
   if (bridge.armedAt !== null && now < bridge.armedAt) return { act: 'none', bridge }
-  if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
+  if (disarmsAt(bridge, now)) return { act: 'disarm', bridge: ended(bridge) }
   // A box back at the text last accounted for no longer holds what a read found: nothing found is kept, the fresh stamp
   // included, so the same press put back later (an undo, a paste, a draft the host restores) is a stamp seen before.
   if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge: { ...bridge, pending: null, fresh: null } }
   const whisper = whispering ? whisperIn(box, last) : null
   if (whisper !== null) {
-    // A whisper that landed over a sentence, one waiting for the session to be idle say: the sentence is put back as it
-    // stood, and is the person's to send; its stamp is spent, and the log says so.
-    const waited = pressOf(whisper.restore)?.sentence ?? (isCardSentence(whisper.restore) ? whisper.restore : null)
-    const after: Bridge = { ...spentBy(bridge, whisper.restore), seen: box, pending: null, fresh: null }
+    // A whisper that landed over a sentence, one waiting for the session to be idle say, alone or in the person's draft:
+    // the sentence is put back as it stood, and is the person's to send; its stamp is spent, and the log says so.
+    const waited = pressIn(whisper.restore, bridge.seen)?.sentence ?? (isCardSentence(whisper.restore) ? whisper.restore : null)
+    const after: Bridge = { ...seenIn(bridge, whisper.restore), seen: box, pending: null, fresh: null }
     return { act: 'whisper', bridge: after, ...whisper, ...(waited === null ? {} : { note: { kind: 'whispered', sentence: waited } }) }
   }
-  const press = pressOf(box)
+  const alone = pressOf(box)
+  const inserted = alone === null ? insertedIn(box, bridge.seen) : null
+  const press = alone ?? inserted?.press ?? null
   if (press === null) {
-    // No press: left in the box, accounted for. A bare sentence is noted, and so is a sentence appended to a draft, whose
-    // stamp, where it carries one, is spent: the draft deleted later, the press left is never sent. So is a sentence with
-    // a mark after it that is no stamp, a stamp the host changed, say.
+    // No press: left in the box, accounted for, and every stamp it holds spent, so a press in it is never sent later,
+    // whatever the text around it becomes. A bare sentence is noted, and so is a sentence after a text it may not be put
+    // into, and a sentence with a mark after it that is no stamp, a stamp the host changed, say.
     const appended = isCardSentence(box) ? null : appendedTo(box, bridge.seen)
-    const after: Bridge = spentBy({ ...bridge, seen: box, pending: null, fresh: null }, appended?.rest ?? '')
+    const after: Bridge = seenIn({ ...bridge, seen: box, pending: null, fresh: null }, box)
     const marked = isCardSentence(box) || appended !== null ? null : markedOf(box)
     const note: Note | null = isCardSentence(box)
       ? { kind: 'bare', sentence: box }
@@ -414,6 +551,14 @@ export function tickAt(
         ? bridge.call === null ? null : { kind: 'appended', separator: appended.separator }
         : marked === null ? null : { kind: 'marked', sentence: marked }
     return { act: 'none', bridge: after, ...(note === null ? {} : { note }) }
+  }
+  // A press in a box that changed with no event since a read found a press in it (the draft deleted around it or put
+  // back before it, the stamp's own characters changed, a second press over it where the host's fill replaces the box):
+  // the page never moves what it put in the box, and the desktop app reports no event for a key, so the change is the
+  // person's, and the press is theirs to send. It is accounted for, every stamp in it spent, and the log says so.
+  if (bridge.pending !== null && bridge.pending.text !== box) {
+    const after: Bridge = seenIn({ ...bridge, seen: box, pending: null, fresh: null }, box)
+    return { act: 'none', bridge: after, note: { kind: 'moved', sentence: press.sentence } }
   }
   const { bridge: judged, verdict } = sighted(bridge, press, now)
   const sentence = press.sentence
@@ -429,12 +574,14 @@ export function tickAt(
     const after: Bridge = { ...judged, pending: { ...held, waiting: true } }
     return held.waiting === true ? { act: 'none', bridge: after } : { act: 'none', bridge: after, note: { kind: 'waiting', sentence } }
   }
+  // The draft is the text last accounted for: the one the fill replaced, or the one the press was put into, exactly.
   const restore = draftOf(judged.seen)
   return {
     act: 'send',
     bridge: { ...judged, seen: box, sentAt: now, spent: judged.call, pending: null, fresh: null },
     sentence,
     ...(restore === null ? {} : { restore }),
+    ...(inserted === null ? {} : { into: true as const, at: inserted.at, back: unstamped(box, inserted) }),
   }
 }
 
@@ -448,6 +595,44 @@ export const emptied = (bridge: Bridge, filled: { readonly isFilled: boolean; re
 
 /** The send failed and the sentence was filled back: it stays accounted for, so it is not sent again from there. */
 export const putBack = (bridge: Bridge, sentence: string): Bridge => ({ ...bridge, seen: sentence })
+
+/**
+ * What the bridge owes the box it emptied, once the send came back, put back only into a box that stands empty: the
+ * draft a sent sentence's fill replaced or was put into (`into`); or, where the send did not go, the sentence, in the
+ * draft it was put into, where it stood, and alone where it took the draft's place or there was none. `text` is what
+ * the box is filled with, and `cursor`, where the press was put into the draft, where the caret goes: where the press
+ * stood, in the draft at its place and after the sentence given back; elsewhere the box's own, at the end. The log
+ * names the sentence alone, never the draft.
+ */
+export type Owed =
+  | { readonly kind: 'draft'; readonly text: string; readonly into: boolean; readonly cursor?: number }
+  | {
+    readonly kind: 'sentence'
+    readonly sentence: string
+    readonly text: string
+    readonly into: boolean
+    readonly cursor?: number
+  }
+
+/** What a send leaves the box owed once it came back, `entered` or not: nothing where no draft was there. */
+export function owedAfter(step: Extract<Tick, { act: 'send' }>, entered: boolean): Owed | null {
+  const into = step.into === true
+  const at = step.at
+  if (entered) {
+    if (step.restore === undefined) return null
+    return { kind: 'draft', text: step.restore, into, ...(at === undefined ? {} : { cursor: Math.min(at, step.restore.length) }) }
+  }
+  const text = step.back ?? step.sentence
+  return { kind: 'sentence', sentence: step.sentence, text, into, ...(at === undefined ? {} : { cursor: at + step.sentence.length }) }
+}
+
+/** The line that says what became of what was owed: put back, or why it was not. */
+export const owedLine = (owed: Owed, outcome: DraftOutcome): string =>
+  owed.kind === 'draft'
+    ? logLine.draft(outcome, owed.into)
+    : outcome === 'back'
+      ? logLine.givenBack(owed.sentence, owed.into)
+      : logLine.notGivenBack(owed.sentence, outcome)
 
 /** A plain object, as JSON carries one; null for anything else. */
 const bagOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
@@ -519,6 +704,9 @@ export const told = (memory: Memory): Memory => ({ ...memory, told: true })
  */
 export const PERSON_ORIGINS: readonly string[] = ['composer', 'bridge', 'sdk']
 
+/** Whether a prompt of this origin is one the person sent: never one the host itself adds (`isMeta`). */
+export const isPersonsPrompt = (origin: string, isMeta: boolean): boolean => !isMeta && PERSON_ORIGINS.includes(origin)
+
 /**
  * What the model reads beside a prompt of this origin sent at `now`: the view, once after it changed, in closed words,
  * and only within ten minutes of the last Agents card's or Agent report's call (with two such cards drawn, a view moved
@@ -526,7 +714,7 @@ export const PERSON_ORIGINS: readonly string[] = ['composer', 'bridge', 'sdk']
  * read.
  */
 export function contextFor(memory: Memory, origin: string, isMeta: boolean, now: number | null): string | null {
-  if (memory.view === null || memory.told || isMeta || !PERSON_ORIGINS.includes(origin)) return null
+  if (memory.view === null || memory.told || !isPersonsPrompt(origin, isMeta)) return null
   if (now === null || memory.cardAt === null || now < memory.cardAt || now - memory.cardAt >= armedForMs) return null
   return memory.view.kind === 'agent'
     ? `The Agents card in this conversation shows the Agent report of the agent ${memory.view.id}.`
@@ -550,8 +738,22 @@ function named(sentence: string): string {
 const codesOf = (separator: string): string =>
   separator === '' ? 'none' : [...separator].map(character => String(character.codePointAt(0))).join(' ')
 
-/** What happened to the draft a sent sentence had replaced. */
-export type DraftOutcome = 'back' | 'not empty' | 'refused'
+/**
+ * Why what the bridge owed the box was dropped unpaid: the box held something else, a prompt of the person's entered
+ * first, the bridge was disarmed, or the box was owed another after it, by a later send that came back first.
+ */
+export type Unpaid = 'not empty' | 'prompt' | 'disarmed' | 'another'
+
+/** Each reason a debt was dropped, as a log line says it. */
+const unpaidWords: Readonly<Record<Unpaid, string>> = {
+  'not empty': 'the box was not empty',
+  prompt: 'a prompt of the person\'s entered first',
+  disarmed: 'the bridge was disarmed',
+  another: 'the box was owed another after it',
+}
+
+/** What happened to the draft a sent sentence had replaced, or was put into. */
+export type DraftOutcome = 'back' | Unpaid
 
 /** Why the bridge was disarmed. */
 export type DisarmedBy = 'ten minutes' | 'end'
@@ -562,12 +764,18 @@ export const logLine = {
   sent: (sentence: string): string => `${LOG_PREFIX} sent ${named(sentence)}.`,
   notEntered: (sentence: string): string => `${LOG_PREFIX} the send of ${named(sentence)} did not enter.`,
   fillRefused: (sentence: string): string => `${LOG_PREFIX} the box refused to be emptied for ${named(sentence)}.`,
-  givenBack: (sentence: string): string => `${LOG_PREFIX} put ${named(sentence)} back into the empty box.`,
-  notGivenBack: (sentence: string): string => `${LOG_PREFIX} did not put ${named(sentence)} back: the box was not empty.`,
-  draft: (outcome: DraftOutcome): string =>
-    outcome === 'back'
-      ? `${LOG_PREFIX} put back the draft a card sentence replaced.`
-      : `${LOG_PREFIX} did not put back the draft a card sentence replaced: ${outcome === 'refused' ? 'the box refused it' : 'the box was not empty'}.`,
+  /** A sentence not sent, put back into the box the bridge emptied: alone, or, `into`, in the draft it was put into. */
+  givenBack: (sentence: string, into: boolean = false): string =>
+    `${LOG_PREFIX} put ${named(sentence)} back into the empty box${into ? ', in the draft it was put into' : ''}.`,
+  notGivenBack: (sentence: string, why: Unpaid = 'not empty'): string =>
+    `${LOG_PREFIX} did not put ${named(sentence)} back: ${unpaidWords[why]}.`,
+  /** The draft a sent sentence replaced, or, `into`, was put into. */
+  draft: (outcome: DraftOutcome, into: boolean = false): string => {
+    const draft = into ? 'the draft a card sentence was put into' : 'the draft a card sentence replaced'
+    return outcome === 'back' ? `${LOG_PREFIX} put back ${draft}.` : `${LOG_PREFIX} did not put back ${draft}: ${unpaidWords[outcome]}.`
+  },
+  /** The box took what was put back, and its answer reads otherwise: a code point the box does not take, say. */
+  otherwise: `${LOG_PREFIX} the box holds what was put back otherwise than it was given.`,
   appended: (separator: string): string =>
     `${LOG_PREFIX} saw a card sentence appended to a draft and did not send it; separator codes: ${codesOf(separator)}.`,
   goRefused: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: no Start card's call allowed it.`,
@@ -582,6 +790,7 @@ export const logLine = {
   late: (sentence: string): string =>
     `${LOG_PREFIX} did not send ${named(sentence)}: its press stamp is more than a minute from this clock.`,
   marked: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: a mark after it is no press stamp.`,
+  moved: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: the box changed around it before it was sent.`,
   unstamped: (sentence: string): string => `${LOG_PREFIX} took the press stamp off ${named(sentence)} as it entered.`,
   storeDown: `${LOG_PREFIX} the plugin's own store did not answer; the press stamps seen are kept by this session alone.`,
   waiting: (sentence: string): string => `${LOG_PREFIX} left ${named(sentence)} in the box until the session is idle.`,
@@ -604,6 +813,7 @@ export function noteLine(note: Note): string {
     case 'waiting': return logLine.waiting(note.sentence)
     case 'whispered': return logLine.whispered(note.sentence)
     case 'marked': return logLine.marked(note.sentence)
+    case 'moved': return logLine.moved(note.sentence)
   }
 }
 
@@ -628,5 +838,6 @@ export const WHISPER_LINES: Readonly<Record<WhisperHow | 'refused', string>> = {
   alone: `${LOG_PREFIX} took a whisper out of the box (alone).`,
   appended: `${LOG_PREFIX} took a whisper off the end of a draft and put the draft back (appended).`,
   replaced: `${LOG_PREFIX} took out a whisper that replaced a draft and put the draft back (replaced).`,
+  inserted: `${LOG_PREFIX} took a whisper out from inside a draft and put the draft back (inserted).`,
   refused: `${LOG_PREFIX} the box kept a whisper it was asked to give up (refused).`,
 }

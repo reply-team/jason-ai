@@ -19,14 +19,14 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.2-rc.2
+# Jason 0.52.2-rc.3
 
 Jason 0.52.2 is a small release about your agents in Claude Code's desktop app. Ask which agents you have and the
 answer is the Agents card: the list of your agents, with their counts, a filter for each status and a row for each
 agent. Open on a row shows that agent's report in the same card, and All agents brings the list back. A strip under the
 card holds New agent and Refresh. And the cards' buttons now act on one press: the sentence a press puts in your
-message box is sent for you. This is the second candidate, 0.52.2-rc.2: it is published as a pre-release for a look
-before 0.52.2.
+message box is sent for you, with a draft of yours in the box too. This is the third candidate, 0.52.2-rc.3: it is
+published as a pre-release for a look before 0.52.2.
 
 ## What is new since 0.52.1
 
@@ -55,8 +55,8 @@ before 0.52.2.
 - **The card tells your agent what you are looking at.** After Open or All agents, your next message tells your agent
   which agent's report or the list the card shows, by the agent's id, with no message and no turn of its own, while the
   card is fresh: within ten minutes of your agent drawing it. To get there the card puts the view's words into your
-  message box, and the jason plugin takes them out at once, unsent; a draft of yours they replaced or were added to is
-  put back.
+  message box, and the jason plugin takes them out at once, unsent; a draft of yours they replaced or were put into is
+  put back as it was.
 - **The Start card's summary names the account plainly.** What your agent is given with the Start card names the
   account each channel sends through, as `(account "work")`, where it said "the account the card names".
 
@@ -70,9 +70,15 @@ before 0.52.2.
   its sentence in the box for your Enter. Go is sent only after a Start card, and only the Go of the Start card drawn
   last, so a Go sent this way creates or starts that agent with no Enter of yours. Your Stop ends it at once: a
   sentence waiting in the box stays there for you. A sentence you recall from your earlier messages, paste or type is
-  not sent, and nor is anything else in the box. Where a press's sentence took the place of your draft, the draft is
-  put back after the send; where it was added after your draft, nothing is sent. More than ten minutes after the last
-  card, a press leaves its sentence in the box for you.
+  not sent, and nor is anything else in the box. More than ten minutes after the last card, a press leaves its sentence
+  in the box for you.
+- **A press with a draft in the box sends the sentence and gives your draft back.** Wherever Claude Code's desktop app
+  puts a press's sentence, after your draft, inside it or in its place, the jason plugin sends the sentence, on the same
+  terms as above, and gives your draft back into the box after the send, as it was. Your draft goes back only into an
+  empty box, so a key you type in the moment between the send and its return costs the draft. A sentence without a
+  stamp is not sent, and neither is a draft with two stamped sentences in it, nor one you changed after the press: those
+  stay in the box for you. Where the send does not go, the box is given back as the press left it, without the stamp:
+  your draft with the sentence where it stood, or the sentence alone where it took your draft's place.
 - **A press carries a stamp.** The card puts its sentence into your message box with a short mark after it, a space, a
   tilde and eight letters and digits, as in "Show the Today card again. ~mxa8rb40": the moment of your press. You may
   see it for a moment before the sentence is sent. The plugin sends only a sentence whose stamp it has never seen
@@ -80,8 +86,8 @@ before 0.52.2.
   hold one. It keeps the stamps it has seen for the session and, where Claude Code's store for the plugin answers, for
   later sessions too. A sentence without a stamp is never sent, so one it sent and you recall from your earlier
   messages with the up arrow stays in the box for you. Where the plugin leaves a press in the box, its stamp stays there
-  with it, and your Enter on the box as it stands sends the sentence without it; a press after a draft of yours, or one
-  you changed, is sent as it stands, stamp included.
+  with it, and your Enter on the box as it stands sends the sentence without it; your own Enter on a draft of yours with
+  a press in it, or on a press you changed, sends it as it stands, stamp included.
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
 - **The view follows a press, where Claude Code lets it.** After New agent or Refresh on the strip under the Agents
   card, the jason plugin asks Claude Code to bring your new message to the top of the conversation. A card drawn for a
@@ -110,9 +116,12 @@ before 0.52.2.
   agent you mean. With two Agents cards in the conversation, a view you moved to on the older one may still be told
   until ten minutes after the newer card was drawn.
 - While the jason plugin reads your message box, anything that can put text into it, another plugin or a page among
-  them, and write a fresh stamp after one of Jason's own sentences can make the plugin send that sentence as your
-  message: only those sentences, one for each card your agent drew, and a Go only as the Start card drawn last shows
-  it. A sentence with no stamp, or a stamp seen before, is never sent.
+  them, and write a fresh stamp after one of Jason's own sentences, alone in the box or into your draft, can make the
+  plugin send that sentence as your message: only those sentences, one for each card your agent drew, and a Go only as
+  the Start card drawn last shows it. A sentence with no stamp, or a stamp seen before, is never sent.
+- A space, a line break or a short mark between the end of your draft and a press's sentence is taken as Claude Code's
+  and is not in the draft put back: such characters you type after your draft in the moment of the press, before the
+  plugin reads your message box again, are lost from it.
 - Where the clock of the computer your session runs on and the desktop app's differ by more than a minute, as for a
   session on another computer, no press is sent for you: the sentence stays in the box, with its stamp, for your Enter.
   Where the jason plugin is not running, a stamp you send stays in your message.

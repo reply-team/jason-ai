@@ -102,7 +102,38 @@ export function whisperView(text: string): View | null {
  * (UTC), written in base 36 with small letters, eight characters, zeros in front. Plain characters a person can see, on
  * purpose: a host may strip a character nobody can see.
  */
-const stampedForm = /^(.+) ~([0-9a-z]{8})$/
+const stamp = ' ~([0-9a-z]{8})'
+
+/** A text that is exactly a closed sentence and its stamp, the sentence captured, then the stamp's eight characters. */
+const stampedForm = new RegExp(`^(.+)${stamp}$`)
+
+/** A stamp wherever it stands in a text, whatever stands before or after it. */
+const stampAnywhere = new RegExp(stamp, 'g')
+
+/** Every press stamp a text holds anywhere in it, by its eight characters, in the order they stand. */
+export function stampsIn(text: string): readonly string[] {
+  return [...text.matchAll(stampAnywhere)].flatMap(found => (found[1] === undefined ? [] : [found[1]]))
+}
+
+/** One of the cards' closed sentences with a stamp right after it, wherever it stands in a text. */
+const pressAnywhere = new RegExp(`(?:${forms.map(([, form]) => form).join('|')})${stamp}`)
+
+/**
+ * Whether a text holds a press anywhere in it: one of the cards' closed sentences, a stamp right after it, whatever
+ * stands before or after them. A tilde and eight small letters or digits with no such sentence before them is no press.
+ */
+export const holdsPress = (text: string): boolean => pressAnywhere.test(text)
+
+/** Every such press in a text, its stamp captured. */
+const pressesAnywhere = new RegExp(pressAnywhere.source, 'g')
+
+/**
+ * The stamps of the presses a text holds, by their eight characters, in the order they stand: a stamp right after one of
+ * the cards' closed sentences, and never a tilde and eight small letters or digits with no such sentence before them.
+ */
+export function pressStampsIn(text: string): readonly string[] {
+  return [...text.matchAll(pressesAnywhere)].flatMap(found => (found[1] === undefined ? [] : [found[1]]))
+}
 
 /** A stamped sentence read back: the closed sentence, its stamp's eight characters, and the moment they carry. */
 export type Press = { readonly sentence: string; readonly stamp: string; readonly at: number }
