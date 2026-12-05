@@ -1,10 +1,12 @@
-import { isCardSentence } from './sentences'
+import { isCardSentence, whisperView } from './sentences'
+import type { View } from './sentences'
 
 // The composer bridge's rules, a plain core with no engine in it. A card's page has no way to send a message: its
 // buttons put one of Jason's closed sentences into the message box, unsent. While a card was drawn lately in this
 // session, the bridge reads the box on a timer, and where a change no act of the person's explains left it reading
 // exactly one of those sentences, empties it and sends that sentence as the person's own words. Everything else in the
-// box is left alone.
+// box is left alone. A whisper, the view the Agents card moved to on a press, is taken out of the box and never sent:
+// the bridge keeps the view, and hands it to the model with the person's next prompt.
 
 /** The prefix of every tool of the cards' server, as Claude Code names a plugin's server: plugin jason, server jason. */
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
@@ -12,6 +14,9 @@ export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
 /** The cards' tools, each by its full name: a call of any of them arms the bridge. */
 export const CARD_TOOLS: readonly string[] = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start']
   .map(name => `${CARDS_SERVER_PREFIX}${name}`)
+
+/** The tools whose fresh card shows its own first view: a view a whisper named before is forgotten when one runs. */
+export const FRESH_CARD_TOOLS: readonly string[] = ['show_agent', 'show_agents'].map(name => `${CARDS_SERVER_PREFIX}${name}`)
 
 /** How long the bridge stays armed after the last card's call or the last bridged send, by the engine's clock. */
 export const armedForMs = 600_000
@@ -70,6 +75,12 @@ export type ChangeKind = 'edit' | 'history' | 'clear' | 'undo' | 'plugin' | 'app
 export const changedBy = (bridge: Bridge, kind: ChangeKind, text: string): Bridge =>
   kind === 'app' ? bridge : { ...bridge, seen: text, changes: bridge.changes + 1 }
 
+/**
+ * How a whisper stood in the box: alone in it; appended to the draft the bridge last read; or alone where the bridge
+ * last read a draft, which the page's fill replaced.
+ */
+export type WhisperHow = 'alone' | 'appended' | 'replaced'
+
 /** What one read of the box comes to. */
 export type Tick =
   /** The bridge is no longer armed: its timer is cancelled. */
@@ -78,16 +89,38 @@ export type Tick =
   | { readonly act: 'none'; readonly bridge: Bridge }
   /** The box is emptied, then the sentence sent. */
   | { readonly act: 'send'; readonly bridge: Bridge; readonly sentence: string }
+  /** A whisper: the box is filled with `restore` (empty, or the draft as it was), nothing is sent, the view is kept. */
+  | {
+    readonly act: 'whisper'
+    readonly bridge: Bridge
+    readonly view: View
+    readonly restore: string
+    readonly how: WhisperHow
+  }
+
+/** A whisper in `box`, and what the box held before it, given the text the bridge last read; null where there is none. */
+function whisperIn(box: string, last: string | null): { view: View; restore: string; how: WhisperHow } | null {
+  const draft = last ?? ''
+  const alone = whisperView(box)
+  if (alone !== null) return draft === '' ? { view: alone, restore: '', how: 'alone' } : { view: alone, restore: draft, how: 'replaced' }
+  if (draft === '' || !box.startsWith(draft)) return null
+  const appended = whisperView(box.slice(draft.length).trimStart())
+  return appended === null ? null : { view: appended, restore: draft, how: 'appended' }
+}
 
 /**
- * One read of the box at `now`: it read `box`, and `changes` events had been counted when the read began. A sentence
- * is sent only where all of these hold: the bridge is armed; no event came during the read; the box differs from the
- * text last accounted for, so it is a fill nothing explained; it reads exactly one closed sentence, nothing before or
- * after it; and no bridged send was made in the last second (inside it the fill waits for a later read, unaccounted).
+ * One read of the box at `now`: it read `box`, and `changes` events had been counted when the read began; `last` is the
+ * box's text as the bridge read it before. A sentence is sent only where all of these hold: the bridge is armed; no
+ * event came during the read; the box differs from the text last accounted for, so it is a fill nothing explained; it
+ * reads exactly one closed sentence, nothing before or after it; and no bridged send was made in the last second
+ * (inside it the fill waits for a later read, unaccounted). Under the same first three, a whisper alone in the box, or
+ * appended to the draft last read, is never sent: the box is filled back with what it held before it.
  */
-export function tickAt(bridge: Bridge, now: number, box: string, changes: number): Tick {
+export function tickAt(bridge: Bridge, now: number, box: string, changes: number, last: string | null = null): Tick {
   if (!isArmedAt(bridge, now)) return { act: 'disarm', bridge: { ...bridge, armedAt: null } }
   if (bridge.changes !== changes || box === bridge.seen) return { act: 'none', bridge }
+  const whisper = whisperIn(box, last)
+  if (whisper !== null) return { act: 'whisper', bridge: { ...bridge, seen: box }, ...whisper }
   if (!isCardSentence(box)) return { act: 'none', bridge: { ...bridge, seen: box } }
   if (bridge.sentAt > 0 && (now < bridge.sentAt || now - bridge.sentAt < sendGapMs)) return { act: 'none', bridge }
   return { act: 'send', bridge: { ...bridge, seen: box, sentAt: now, armedAt: now }, sentence: box }
@@ -110,3 +143,50 @@ export const mayTickAt = (began: number, now: number): boolean => began === 0 ||
 /** Whether a send came back as entered: neither refused by the engine nor dropped on its way. */
 export const wasSent = (result: { readonly drop?: string | undefined } | null): boolean =>
   result !== null && result.drop === undefined
+
+/**
+ * What the bridge keeps beside its rules of sending: the box's text as it last read it (by a read, an event, or its own
+ * fill), the view the last whisper named, and whether the person's prompt was told that view since it changed.
+ */
+export type Memory = { readonly read: string | null; readonly view: View | null; readonly told: boolean }
+
+export const blank: Memory = { read: null, view: null, told: false }
+
+/** The box was read as `text`. */
+export const readBox = (memory: Memory, text: string): Memory => ({ ...memory, read: text })
+
+const sameView = (one: View | null, other: View): boolean =>
+  one !== null && one.kind === other.kind && (one.kind === 'list' || (other.kind === 'agent' && one.id === other.id))
+
+/** A whisper named `view`: the same view keeps whether it was told; another is kept, untold. */
+export const viewed = (memory: Memory, view: View): Memory =>
+  sameView(memory.view, view) ? memory : { ...memory, view, told: false }
+
+/** A fresh card shows its own first view, and a session's end ends every view: the view is forgotten. */
+export const forgotten = (memory: Memory): Memory => ({ ...memory, view: null, told: false })
+
+/** The view was handed to a prompt that entered. */
+export const told = (memory: Memory): Memory => ({ ...memory, told: true })
+
+/**
+ * The origins of a prompt the person sent: the Enter at the prompt, a Remote Control message, and the host's own turn
+ * where the session is hosted (which is where the desktop app's prompt may come from). Never a plugin's, the bridge's own
+ * sends included, a notification's, a schedule's or another session's.
+ */
+export const PERSON_ORIGINS: readonly string[] = ['composer', 'bridge', 'sdk']
+
+/** What the model reads beside a prompt of this origin: the view, once after it changed, in closed words; else null. */
+export function contextFor(memory: Memory, origin: string, isMeta: boolean): string | null {
+  if (memory.view === null || memory.told || isMeta || !PERSON_ORIGINS.includes(origin)) return null
+  return memory.view.kind === 'agent'
+    ? `The Agents card in this conversation shows the Agent report of the agent ${memory.view.id}.`
+    : 'The Agents card in this conversation shows the list of agents.'
+}
+
+/** What the bridge writes to the debug log of a whisper, one fixed line each, no text of the box in any. */
+export const WHISPER_LINES: Readonly<Record<WhisperHow | 'refused', string>> = {
+  alone: "Jason's composer bridge: a whisper was taken out of the message box.",
+  appended: "Jason's composer bridge: a whisper was taken off the end of a draft, and the draft put back.",
+  replaced: "Jason's composer bridge: a whisper had replaced a draft, and the draft was put back.",
+  refused: "Jason's composer bridge: the message box kept a whisper it was asked to give up.",
+}

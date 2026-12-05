@@ -1,8 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  armed, armedForMs, CARD_TOOLS, changedBy, disarmed, emptied, isArmedAt, mayTickAt, pollMs, putBack, sendGapMs,
-  tickAt, tickLimitMs, wasSent,
+  armed, armedForMs, blank, CARD_TOOLS, changedBy, contextFor, disarmed, emptied, FRESH_CARD_TOOLS, forgotten,
+  isArmedAt, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox, sendGapMs, tickAt, tickLimitMs, told, viewed,
+  wasSent, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge } from './bridge-core'
 import { NEW_AGENT_SENTENCE, REFRESH_SENTENCE } from './agents-core'
@@ -164,4 +165,95 @@ test('a read under way holds the next one, for a minute at most', () => {
   expect(mayTickAt(T0, T0 + tickLimitMs - 1)).toBe(false)
   expect(mayTickAt(T0, T0 + tickLimitMs)).toBe(true)
   expect(mayTickAt(T0, T0 - 1)).toBe(true)
+})
+
+// The whisper: the view the Agents card moved to on a press, which the page may say into the box. It is taken out, never
+// sent, and kept for the person's next prompt.
+
+const REPORT = `The card shows the Agent report of the agent ${CMP}.`
+const LIST = 'The card shows the list of agents.'
+const OTHER = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAW'
+
+test('a whisper alone in the box, the last read empty, is emptied and never sent; its view is named', () => {
+  for (const [box, view] of [[REPORT, { kind: 'agent', id: CMP }], [LIST, { kind: 'list' }]] as const) {
+    const tick = tickAt(fresh(), T0 + 300, box, 0, '')
+    expect(tick).toEqual({ act: 'whisper', how: 'alone', restore: '', view, bridge: { ...fresh(), seen: box } })
+  }
+  // A whisper is no sentence of the bridge's: with no last read at all it is still only emptied.
+  expect(tickAt(fresh(), T0 + 300, LIST, 0)).toMatchObject({ act: 'whisper', how: 'alone', restore: '' })
+})
+
+test('a whisper appended to the draft last read, with or without a separator, puts the draft back without it', () => {
+  for (const separator of ['', ' ', '\n', '\n\n']) {
+    const tick = tickAt(fresh(), T0 + 300, `my draft${separator}${REPORT}`, 0, 'my draft')
+    expect(tick).toMatchObject({ act: 'whisper', how: 'appended', restore: 'my draft', view: { kind: 'agent', id: CMP } })
+    expect(tick.bridge.seen).toBe(`my draft${separator}${REPORT}`)
+  }
+})
+
+test('a whisper that replaced a draft last read puts that draft back', () => {
+  expect(tickAt(fresh(), T0 + 300, LIST, 0, 'half a thought')).toMatchObject({
+    act: 'whisper', how: 'replaced', restore: 'half a thought', view: { kind: 'list' },
+  })
+})
+
+test('a whisper with words after it, inside a draft, or not after the draft last read, is left alone', () => {
+  for (const [box, last] of [
+    [`${LIST} and more`, ''],
+    [`before ${LIST} after`, 'before'],
+    [`another draft ${LIST}`, 'my draft'],
+    [`my draft: ${LIST}`, 'my draft'],
+    [` ${LIST}`, ''],
+    [`${LIST} `, ''],
+  ] as const) {
+    const tick = tickAt(fresh(), T0 + 300, box, 0, last)
+    expect(tick.act, box).toBe('none')
+  }
+})
+
+test('while disarmed a whisper is nothing: the read disarms; one already accounted or read during an event is nothing', () => {
+  expect(tickAt(disarmed, T0, LIST, 0, '').act).toBe('disarm')
+  expect(tickAt(fresh(), T0 + armedForMs, LIST, 0, '').act).toBe('disarm')
+  const taken = tickAt(fresh(), T0 + 300, LIST, 0, '').bridge
+  expect(tickAt(taken, T0 + 600, LIST, 0, LIST).act).toBe('none')
+  const during = changedBy(fresh(), 'clear', '')
+  expect(tickAt(during, T0 + 300, LIST, 0, '').act).toBe('none')
+  // The rate of sends holds no whisper back.
+  const sent = emptied(read(fresh(), T0 + 300, TODAY).bridge, { isFilled: true, text: '' })
+  expect(tickAt(sent, T0 + 400, LIST, 0, '').act).toBe('whisper')
+})
+
+test('the view is kept until it changes: a new view is untold, the same one keeps whether it was told', () => {
+  const report = viewed(blank, { kind: 'agent', id: CMP })
+  expect(report).toEqual({ read: null, view: { kind: 'agent', id: CMP }, told: false })
+  const said = told(report)
+  expect(viewed(said, { kind: 'agent', id: CMP })).toBe(said)
+  expect(viewed(said, { kind: 'agent', id: OTHER })).toEqual({ read: null, view: { kind: 'agent', id: OTHER }, told: false })
+  expect(viewed(said, { kind: 'list' }).told).toBe(false)
+  expect(forgotten(said)).toEqual({ read: null, view: null, told: false })
+  expect(readBox(said, 'draft')).toEqual({ ...said, read: 'draft' })
+})
+
+test('the next prompt the person sends is told the view once, in closed words with the id alone', () => {
+  expect(PERSON_ORIGINS).toEqual(['composer', 'bridge', 'sdk'])
+  const report = viewed(blank, { kind: 'agent', id: CMP })
+  expect(contextFor(report, 'composer', false)).toBe(`The Agents card in this conversation shows the Agent report of the agent ${CMP}.`)
+  expect(contextFor(viewed(blank, { kind: 'list' }), 'sdk', false)).toBe('The Agents card in this conversation shows the list of agents.')
+  expect(contextFor(told(report), 'composer', false)).toBeNull()
+  expect(contextFor(blank, 'composer', false)).toBeNull()
+  // Not the bridge's own sends, nor a prompt the person does not see, nor anything else that starts a turn.
+  for (const origin of ['plugin', 'task-notification', 'scheduled-trigger', 'peer', 'channel', 'auto-continuation', 'unclassified'])
+    expect(contextFor(report, origin, false), origin).toBeNull()
+  expect(contextFor(report, 'composer', true)).toBeNull()
+})
+
+test('a fresh Agents card or Agent report forgets the view: show_agent and show_agents, by their full names', () => {
+  expect(FRESH_CARD_TOOLS).toEqual(['mcp__plugin_jason_jason__show_agent', 'mcp__plugin_jason_jason__show_agents'])
+})
+
+test('what the bridge logs of a whisper is a fixed line per case, no text of the box in it', () => {
+  expect(Object.keys(WHISPER_LINES).sort()).toEqual(['alone', 'appended', 'refused', 'replaced'])
+  for (const line of Object.values(WHISPER_LINES)) {
+    expect(line).toMatch(/^Jason's composer bridge: [a-z ,:]+\.$/)
+  }
 })
