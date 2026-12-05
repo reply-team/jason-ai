@@ -3,11 +3,11 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 import { maySendIn } from './agents-core'
 import {
   answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, forgotten, FRESH_CARD_TOOLS,
-  goOf, isArmedAt, logLine, mayTickAt, noteLine, START_TOOL,
+  goOf, isArmedAt, isPersonsPrompt, logLine, mayTickAt, noteLine, owedAfter, owedLine, START_TOOL,
   pollMs, pressIn, putBack, readBox, recalled, seenIn, sends, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent, WHISPER,
   WHISPER_LINES,
 } from './bridge-core'
-import type { Bridge, Memory, Tick } from './bridge-core'
+import type { Bridge, Memory, Owed, Tick, Unpaid } from './bridge-core'
 import { keepStamps, readStamps, storeState } from './bridge-store'
 import type { StoreState } from './bridge-store'
 import { inert } from './connect'
@@ -25,26 +25,37 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // sends it, so the bridge's sentence waits behind a turn only where one begins in that moment. A press with the
 // person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped sentence into
 // it, at its end or inside it, the draft around it exactly as the bridge last read it: the draft is put back after the
-// send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone cut out.
-// Everything else in the box is left alone. The person's Stop ends sends at once; the session's end disarms it; no
-// timer runs while it is disarmed. A whisper the card's page said into the box, alone or into the draft, the view the
-// Agents card moved to, is taken out and never sent, after a Stop too, until the ten minutes are over; the view is
-// kept, and the person's next prompt carries it to the model while the Agents card is fresh. Every prompt spends every
-// stamp it holds; one that is exactly a stamped sentence, the person's own Enter on a press left alone in the box,
-// enters without the stamp, and any other enters as it was written. The stamps seen are kept for the
-// session, and, best effort, the newest stamps of presses in the plugin's own store for later sessions: only a stamp
-// that stood right after one of the cards' closed sentences, never a text, nor a token of that shape the person wrote;
-// a store that fails or never answers holds nothing up, and the session's memory and the minute still bound every
-// send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
+// send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone cut out. Either
+// goes back only into a box that stands empty, at once or at a later read while the bridge is armed; a box that holds
+// anything else, a prompt of the person's that enters and the disarm drop it, so a key typed in the moment between the
+// send and its return costs the draft. Everything else in the box is left alone. The person's Stop ends sends at once;
+// the session's end disarms it; no timer runs while it is disarmed. A whisper the card's page said into the box, alone
+// or into the draft, the view the Agents card moved to, is taken out and never sent, after a Stop too, until the ten
+// minutes are over; the view is kept, and the person's next prompt carries it to the model while the Agents card is
+// fresh. Every prompt spends every stamp it holds; one that is exactly a stamped sentence, the person's own Enter on a
+// press left alone in the box, enters without the stamp, and any other enters as it was written. The stamps seen are
+// kept for the session, and, best effort, the newest stamps of presses in the plugin's own store for later sessions:
+// only a stamp that stood right after one of the cards' closed sentences, never a text, nor a token of that shape the
+// person wrote; a store that fails or never answers holds nothing up, and the session's memory and the minute still
+// bound every send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
 
 /**
  * One bridge per load of the module: what it accounts the box for, its timer, when the read under way began, what it
  * keeps of the box's last read and the card's view, how many Stops and ends came, so a card's call that a Stop came
- * during arms nothing, and how the plugin's own store has answered.
+ * during arms nothing, how the plugin's own store has answered, what the box is owed and whether it is being put back.
  */
-type Held = { bridge: Bridge; timer: Timer | null; reading: number; memory: Memory; stops: number; store: StoreState }
+type Held = {
+  bridge: Bridge
+  timer: Timer | null
+  reading: number
+  memory: Memory
+  stops: number
+  store: StoreState
+  owed: Owed | null
+  repaying: boolean
+}
 
 /** A read that sends: the sentence, and what goes back into the box after the send or in its place. */
 type Sending = Extract<Tick, { act: 'send' }>
@@ -84,59 +95,79 @@ function stop(held: Held): void {
   held.timer = null
 }
 
-/**
- * A sentence taken out of the box and not sent is put back, but only into a box still empty: never over what the person
- * typed since. A sentence that was put into the person's draft goes back in that draft, where it stood (`back`, the box
- * as it was with the stamp cut out), so the bridge never takes a draft away. It is accounted for before the fill, so no
- * read made while the fill lands finds it fresh. The log names the sentence alone, never the draft.
- */
-async function giveBack($: Engine, held: Held, sentence: string, back: string | undefined): Promise<void> {
-  const box = await $.prompt.read().catch(() => null)
-  if (box === null || box.text !== '') {
-    log($, logLine.notGivenBack(sentence))
-    return
-  }
-  const text = back ?? sentence
-  held.bridge = putBack(held.bridge, text)
-  await $.prompt.fill({ text }).catch(() => null)
-  log($, logLine.givenBack(sentence, back !== undefined))
+/** What the box was owed is dropped unpaid, `why` said in one line of the log. */
+function drop($: Engine, held: Held, why: Unpaid): void {
+  const owed = held.owed
+  if (owed === null) return
+  held.owed = null
+  log($, owedLine(owed, why))
 }
 
 /**
- * The draft a sent sentence's fill had replaced, or was put into (`into`), is put back after the send, exactly as the
- * bridge last read it, on the same terms as a sentence: only into a box still empty, never over what the person typed
- * since, and accounted for before its fill, so it is never sent.
+ * What the box is owed is put back, but only into a box that stands empty: never over what the person typed since. A
+ * read that finds the box holding anything else drops it; one that rejects, or a fill the box refused, keeps it for
+ * the next read, and so does an event that came during the read. Only a fill's answer that the box took it, or a read
+ * that finds the box holding it, pays it: the log says it was put back then alone, and where the box's answer reads
+ * otherwise than what was given, one line more says so. It is accounted for before each fill, so no read made while
+ * the fill lands finds it fresh.
  */
-async function restoreDraft($: Engine, held: Held, draft: string, into: boolean): Promise<void> {
-  const box = await $.prompt.read().catch(() => null)
-  if (box === null || box.text !== '') {
-    log($, logLine.draft('not empty', into))
-    return
+async function repay($: Engine, held: Held): Promise<void> {
+  const owed = held.owed
+  if (owed === null || held.repaying) return
+  held.repaying = true
+  try {
+    const changes = held.bridge.changes
+    const box = await $.prompt.read().catch(() => null)
+    if (box === null || held.owed !== owed || held.bridge.changes !== changes) return
+    held.memory = readBox(held.memory, box.text)
+    if (box.text === owed.text) {
+      held.owed = null
+      held.bridge = putBack(held.bridge, owed.text)
+      log($, owedLine(owed, 'back'))
+      return
+    }
+    if (box.text !== '') {
+      drop($, held, 'not empty')
+      return
+    }
+    const before = held.bridge.seen
+    held.bridge = putBack(held.bridge, owed.text)
+    const filled = await $.prompt.fill({ text: owed.text }).catch(() => null)
+    if (filled === null || !filled.isFilled) {
+      if (held.bridge.seen === owed.text) held.bridge = { ...held.bridge, seen: before }
+      return
+    }
+    held.memory = readBox(held.memory, filled.text)
+    if (held.owed !== owed) return
+    held.owed = null
+    log($, owedLine(owed, 'back'))
+    if (filled.text !== owed.text) log($, logLine.otherwise)
+  } finally {
+    held.repaying = false
   }
-  held.bridge = putBack(held.bridge, draft)
-  const filled = await $.prompt.fill({ text: draft }).catch(() => null)
-  if (filled === null || !filled.isFilled) {
-    log($, logLine.draft('refused', into))
-    return
-  }
-  held.memory = readBox(held.memory, draft)
-  log($, logLine.draft('back', into))
 }
 
 /**
- * A send that failed puts the sentence back, in the draft it was put into where it was; one that entered puts back the
- * draft its fill replaced or was put into, where it did.
+ * The box is owed what the bridge emptied it of, and it is put back now where the box stands empty; else at a later
+ * read, while the bridge is armed. With no timer running no later read comes, and what is still owed is dropped.
+ */
+async function owe($: Engine, held: Held, owed: Owed): Promise<void> {
+  held.owed = owed
+  await repay($, held)
+  if (held.owed === owed && held.timer === null) drop($, held, 'disarmed')
+}
+
+/**
+ * A send that entered leaves the box owed the draft its fill replaced or was put into, where there was one; one that
+ * did not leaves it owed the sentence, in the draft it was put into, where it stood.
  */
 async function send($: Engine, held: Held, step: Sending): Promise<void> {
-  const { sentence, restore, back } = step
+  const { sentence } = step
   const sent = await $.prompt.submit({ text: sentence, asUser: true }).catch(() => null)
-  if (wasSent(sent)) {
-    log($, logLine.sent(sentence))
-    if (restore !== undefined) await restoreDraft($, held, restore, step.into === true)
-    return
-  }
-  log($, logLine.notEntered(sentence))
-  await giveBack($, held, sentence, back)
+  const entered = wasSent(sent)
+  log($, entered ? logLine.sent(sentence) : logLine.notEntered(sentence))
+  const owed = owedAfter(step, entered)
+  if (owed !== null) await owe($, held, owed)
 }
 
 /** One line of the debug log, nothing on screen. */
@@ -159,6 +190,12 @@ async function tick($: Engine, held: Held): Promise<void> {
   if (now === null || !mayTickAt(held.reading, now)) return
   held.reading = now
   try {
+    // While the box is owed what the bridge emptied it of, a read puts that back and reads for nothing else: the box
+    // stands empty, or the read drops the debt and the next read reads the box as it is.
+    if (held.owed !== null && isArmedAt(held.bridge, now)) {
+      await repay($, held)
+      return
+    }
     const changes = held.bridge.changes
     const armedAt = held.bridge.armedAt
     // Whether the session is idle matters only to a read that may send, which is one after a read that found a sentence;
@@ -178,6 +215,7 @@ async function tick($: Engine, held: Held): Promise<void> {
       stop(held)
       held.memory = forgotten(held.memory)
       if (timedOut) log($, logLine.disarmed('ten minutes'))
+      drop($, held, 'disarmed')
       return
     }
     held.bridge = step.bridge
@@ -196,13 +234,15 @@ async function tick($: Engine, held: Held): Promise<void> {
     // took the empty text is sent.
     const filled = await $.prompt.fill({ text: '' }).catch(() => null)
     held.bridge = emptied(held.bridge, filled)
+    if (filled !== null && filled.isFilled) held.memory = readBox(held.memory, filled.text)
     // A Stop or the session's end that came while the box was emptied ended sends: nothing is sent.
     if (filled === null || !filled.isFilled || !sends(held.bridge)) {
       // A refused fill may still have landed where no app answered (`unanswered`), and a hook's refusal carries no
-      // cause at all, so whatever the cause the box is read again: one it emptied gets the sentence back, for the
-      // person's Enter; one it did not still holds it. So does one emptied before a Stop.
+      // cause at all, so whatever the cause the box is owed the sentence and read again: one it emptied gets the
+      // sentence back, for the person's Enter; one it did not still holds it. So does one emptied before a Stop.
       if (filled === null || !filled.isFilled) log($, logLine.fillRefused(step.sentence))
-      await giveBack($, held, step.sentence, step.back)
+      const owed = owedAfter(step, false)
+      if (owed !== null) await owe($, held, owed)
       return
     }
     void send($, held, step)
@@ -288,7 +328,16 @@ function noteEvent($: Engine, held: Held, origin: { readonly kind: string; reado
 }
 
 export const registerBridge = (on: On): void => {
-  const held: Held = { bridge: disarmed, timer: null, reading: 0, memory: blank, stops: 0, store: storeState() }
+  const held: Held = {
+    bridge: disarmed,
+    timer: null,
+    reading: 0,
+    memory: blank,
+    stops: 0,
+    store: storeState(),
+    owed: null,
+    repaying: false,
+  }
 
   // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
   // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A Start card's
@@ -343,12 +392,15 @@ export const registerBridge = (on: On): void => {
     const input = press === null ? e : { ...e, text: press.sentence }
     const now = held.memory.view === null ? null : momentOf(await $.clock.now().catch(() => null))
     const view = contextFor(held.memory, input.origin.kind, input.isMeta === true, now)
-    if (view === null) return next(input)
-    const entered = await next({ ...input, context: [...(input.context ?? []), view] })
-    if (!('drop' in entered) && held.memory.view !== null) {
+    const entered = await next(view === null ? input : { ...input, context: [...(input.context ?? []), view] })
+    if ('drop' in entered) return entered
+    if (view !== null && held.memory.view !== null) {
       log($, logLine.told(held.memory.view))
       held.memory = told(held.memory)
     }
+    // A prompt of the person's entered while the box was owed what the bridge emptied it of: the person moved on, and
+    // nothing comes back after it.
+    if (isPersonsPrompt(input.origin.kind, input.isMeta === true)) drop($, held, 'prompt')
     return entered
   })
 
@@ -370,6 +422,7 @@ export const registerBridge = (on: On): void => {
     held.bridge = ended(held.bridge)
     stop(held)
     if (was) log($, logLine.disarmed('end'))
+    drop($, held, 'disarmed')
     held.memory = forgotten(held.memory)
     return next(e)
   })

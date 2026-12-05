@@ -12,11 +12,12 @@ import type { Press, View } from './sentences'
 // with the person's draft in the box is sent the same way, where the fill replaced the draft or put the stamped
 // sentence into it, at its end or inside it, the draft around it exactly as the bridge last read it; the draft is put
 // back after the send, letter for letter, and a send that does not go gives the box back as it stood, the stamp alone
-// cut out. A sentence without a stamp, in a draft or alone, two stamped sentences, and a draft that changed by one
-// character are never sent. Everything else in the box is left alone. A whisper, the view the Agents card moved to on a press, is taken out of the box and never
-// sent, alone or put into the draft, after a Stop too, until the ten minutes are over: the bridge keeps the view, and
-// hands it to the model with the person's next prompt while the Agents card is fresh. Every outcome is one fixed line
-// of the debug log, led by `jason bridge:`.
+// cut out; either goes back only into a box that stands empty, at once or at a later read, so a key typed in that
+// moment costs the draft. A sentence without a stamp, in a draft or alone, two stamped sentences, and a draft that
+// changed by one character are never sent. Everything else in the box is left alone. A whisper, the view the Agents
+// card moved to on a press, is taken out of the box and never sent, alone or put into the draft, after a Stop too,
+// until the ten minutes are over: the bridge keeps the view, and hands it to the model with the person's next prompt
+// while the Agents card is fresh. Every outcome is one fixed line of the debug log, led by `jason bridge:`.
 
 /** The prefix of every tool of the cards' server, as Claude Code names a plugin's server: plugin jason, server jason. */
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
@@ -585,6 +586,31 @@ export const emptied = (bridge: Bridge, filled: { readonly isFilled: boolean; re
 /** The send failed and the sentence was filled back: it stays accounted for, so it is not sent again from there. */
 export const putBack = (bridge: Bridge, sentence: string): Bridge => ({ ...bridge, seen: sentence })
 
+/**
+ * What the bridge owes the box it emptied, once the send came back, put back only into a box that stands empty: the
+ * draft a sent sentence's fill replaced or was put into (`into`); or, where the send did not go, the sentence, in the
+ * draft it was put into, where it stood, and alone where it took the draft's place or there was none. `text` is what
+ * the box is filled with; the log names the sentence alone, never the draft.
+ */
+export type Owed =
+  | { readonly kind: 'draft'; readonly text: string; readonly into: boolean }
+  | { readonly kind: 'sentence'; readonly sentence: string; readonly text: string; readonly into: boolean }
+
+/** What a send leaves the box owed once it came back, `entered` or not: nothing where no draft was there. */
+export function owedAfter(step: Extract<Tick, { act: 'send' }>, entered: boolean): Owed | null {
+  const into = step.into === true
+  if (entered) return step.restore === undefined ? null : { kind: 'draft', text: step.restore, into }
+  return { kind: 'sentence', sentence: step.sentence, text: step.back ?? step.sentence, into }
+}
+
+/** The line that says what became of what was owed: put back, or why it was not. */
+export const owedLine = (owed: Owed, outcome: DraftOutcome): string =>
+  owed.kind === 'draft'
+    ? logLine.draft(outcome, owed.into)
+    : outcome === 'back'
+      ? logLine.givenBack(owed.sentence, owed.into)
+      : logLine.notGivenBack(owed.sentence, outcome)
+
 /** A plain object, as JSON carries one; null for anything else. */
 const bagOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
@@ -655,6 +681,9 @@ export const told = (memory: Memory): Memory => ({ ...memory, told: true })
  */
 export const PERSON_ORIGINS: readonly string[] = ['composer', 'bridge', 'sdk']
 
+/** Whether a prompt of this origin is one the person sent: never one the host itself adds (`isMeta`). */
+export const isPersonsPrompt = (origin: string, isMeta: boolean): boolean => !isMeta && PERSON_ORIGINS.includes(origin)
+
 /**
  * What the model reads beside a prompt of this origin sent at `now`: the view, once after it changed, in closed words,
  * and only within ten minutes of the last Agents card's or Agent report's call (with two such cards drawn, a view moved
@@ -662,7 +691,7 @@ export const PERSON_ORIGINS: readonly string[] = ['composer', 'bridge', 'sdk']
  * read.
  */
 export function contextFor(memory: Memory, origin: string, isMeta: boolean, now: number | null): string | null {
-  if (memory.view === null || memory.told || isMeta || !PERSON_ORIGINS.includes(origin)) return null
+  if (memory.view === null || memory.told || !isPersonsPrompt(origin, isMeta)) return null
   if (now === null || memory.cardAt === null || now < memory.cardAt || now - memory.cardAt >= armedForMs) return null
   return memory.view.kind === 'agent'
     ? `The Agents card in this conversation shows the Agent report of the agent ${memory.view.id}.`
@@ -686,8 +715,21 @@ function named(sentence: string): string {
 const codesOf = (separator: string): string =>
   separator === '' ? 'none' : [...separator].map(character => String(character.codePointAt(0))).join(' ')
 
-/** What happened to the draft a sent sentence had replaced. */
-export type DraftOutcome = 'back' | 'not empty' | 'refused'
+/**
+ * Why what the bridge owed the box was dropped unpaid: the box held something else, a prompt of the person's entered
+ * first, or the bridge was disarmed.
+ */
+export type Unpaid = 'not empty' | 'prompt' | 'disarmed'
+
+/** Each reason a debt was dropped, as a log line says it. */
+const unpaidWords: Readonly<Record<Unpaid, string>> = {
+  'not empty': 'the box was not empty',
+  prompt: 'a prompt of the person\'s entered first',
+  disarmed: 'the bridge was disarmed',
+}
+
+/** What happened to the draft a sent sentence had replaced, or was put into. */
+export type DraftOutcome = 'back' | Unpaid
 
 /** Why the bridge was disarmed. */
 export type DisarmedBy = 'ten minutes' | 'end'
@@ -701,14 +743,15 @@ export const logLine = {
   /** A sentence not sent, put back into the box the bridge emptied: alone, or, `into`, in the draft it was put into. */
   givenBack: (sentence: string, into: boolean = false): string =>
     `${LOG_PREFIX} put ${named(sentence)} back into the empty box${into ? ', in the draft it was put into' : ''}.`,
-  notGivenBack: (sentence: string): string => `${LOG_PREFIX} did not put ${named(sentence)} back: the box was not empty.`,
+  notGivenBack: (sentence: string, why: Unpaid = 'not empty'): string =>
+    `${LOG_PREFIX} did not put ${named(sentence)} back: ${unpaidWords[why]}.`,
   /** The draft a sent sentence replaced, or, `into`, was put into. */
   draft: (outcome: DraftOutcome, into: boolean = false): string => {
     const draft = into ? 'the draft a card sentence was put into' : 'the draft a card sentence replaced'
-    return outcome === 'back'
-      ? `${LOG_PREFIX} put back ${draft}.`
-      : `${LOG_PREFIX} did not put back ${draft}: ${outcome === 'refused' ? 'the box refused it' : 'the box was not empty'}.`
+    return outcome === 'back' ? `${LOG_PREFIX} put back ${draft}.` : `${LOG_PREFIX} did not put back ${draft}: ${unpaidWords[outcome]}.`
   },
+  /** The box took what was put back, and its answer reads otherwise: a code point the box does not take, say. */
+  otherwise: `${LOG_PREFIX} the box holds what was put back otherwise than it was given.`,
   appended: (separator: string): string =>
     `${LOG_PREFIX} saw a card sentence appended to a draft and did not send it; separator codes: ${codesOf(separator)}.`,
   goRefused: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: no Start card's call allowed it.`,

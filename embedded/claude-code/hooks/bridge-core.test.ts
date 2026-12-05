@@ -2,7 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   answered, armed, asOfIn, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, emptied, ended, eventKind, FRESH_CARD_TOOLS,
-  forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs, putBack, readBox,
+  forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, owedAfter, owedLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs,
+  putBack, readBox,
   seenIn, sendGapMs, sends, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
   recalled, viewed, wasSent, WHISPER_LINES,
 } from './bridge-core'
@@ -538,7 +539,11 @@ test('every line the bridge logs has one prefix and fixed words: a sentence by i
   expect(logLine.notGivenBack(TODAY)).toBe('jason bridge: did not put refresh-today back: the box was not empty.')
   expect(logLine.draft('back')).toBe('jason bridge: put back the draft a card sentence replaced.')
   expect(logLine.draft('not empty')).toBe('jason bridge: did not put back the draft a card sentence replaced: the box was not empty.')
-  expect(logLine.draft('refused')).toBe('jason bridge: did not put back the draft a card sentence replaced: the box refused it.')
+  expect(logLine.draft('prompt')).toBe('jason bridge: did not put back the draft a card sentence replaced: a prompt of the person\'s entered first.')
+  expect(logLine.draft('disarmed')).toBe('jason bridge: did not put back the draft a card sentence replaced: the bridge was disarmed.')
+  expect(logLine.notGivenBack(TODAY, 'prompt')).toBe('jason bridge: did not put refresh-today back: a prompt of the person\'s entered first.')
+  expect(logLine.notGivenBack(TODAY, 'disarmed')).toBe('jason bridge: did not put refresh-today back: the bridge was disarmed.')
+  expect(logLine.otherwise).toBe('jason bridge: the box holds what was put back otherwise than it was given.')
   expect(logLine.appended('\r\n')).toBe('jason bridge: saw a card sentence appended to a draft and did not send it; separator codes: 13 10.')
   expect(logLine.appended('')).toBe('jason bridge: saw a card sentence appended to a draft and did not send it; separator codes: none.')
   expect(logLine.goRefused(GO)).toBe(`jason bridge: did not send go-start ${CMP}: no Start card's call allowed it.`)
@@ -852,6 +857,27 @@ test('should the send not go, what is given back is the box as it stood, the sta
   expect('back' in alone).toBe(false)
 })
 
+test('what the bridge owes the box once a send came back: the draft named to put back where it entered, else the sentence', () => {
+  const into = twice(withDraft('Dear team'), T0 + 300, `Dear team${P}`)
+  const replaced = twice(withDraft('half a thought'), T0 + 300, P)
+  const alone = twice(fresh(), T0 + 300, P)
+  if (into.act !== 'send' || replaced.act !== 'send' || alone.act !== 'send') throw new Error('each of the three is sent')
+  expect(owedAfter(into, true)).toEqual({ kind: 'draft', text: 'Dear team', into: true })
+  expect(owedAfter(replaced, true)).toEqual({ kind: 'draft', text: 'half a thought', into: false })
+  expect(owedAfter(alone, true)).toBeNull()
+  // A send that did not go: the sentence in the draft it was put into, where it stood; else the sentence alone.
+  expect(owedAfter(into, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: `Dear team${TODAY}`, into: true })
+  expect(owedAfter(replaced, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: TODAY, into: false })
+  expect(owedAfter(alone, false)).toEqual({ kind: 'sentence', sentence: TODAY, text: TODAY, into: false })
+  // Each is logged as the bridge's lines for a draft, or for a sentence, say it.
+  const draft = { kind: 'draft', text: 'Dear team', into: true } as const
+  const sentence = { kind: 'sentence', sentence: TODAY, text: TODAY, into: false } as const
+  expect(owedLine(draft, 'back')).toBe(logLine.draft('back', true))
+  expect(owedLine(draft, 'not empty')).toBe(logLine.draft('not empty', true))
+  expect(owedLine(sentence, 'back')).toBe(logLine.givenBack(TODAY))
+  expect(owedLine(sentence, 'disarmed')).toBe(logLine.notGivenBack(TODAY, 'disarmed'))
+})
+
 test('a press after a draft and a separator a host may put between them is sent, and the draft put back without it', () => {
   for (const separator of ['', ' ', '\n', '\n\n', '\r\n', ' - ']) {
     const tick = twice(withDraft('Dear team'), T0 + 300, `Dear team${separator}${P}`)
@@ -1085,7 +1111,8 @@ test('a stamp anywhere in a text the box was accounted for by is spent: at armin
 test('the draft a press was put into, put back after the send, is logged in a line of its own', () => {
   expect(logLine.draft('back', true)).toBe('jason bridge: put back the draft a card sentence was put into.')
   expect(logLine.draft('not empty', true)).toBe('jason bridge: did not put back the draft a card sentence was put into: the box was not empty.')
-  expect(logLine.draft('refused', true)).toBe('jason bridge: did not put back the draft a card sentence was put into: the box refused it.')
+  expect(logLine.draft('prompt', true)).toBe('jason bridge: did not put back the draft a card sentence was put into: a prompt of the person\'s entered first.')
+  expect(logLine.draft('disarmed', true)).toBe('jason bridge: did not put back the draft a card sentence was put into: the bridge was disarmed.')
   expect(logLine.draft('back', false)).toBe(logLine.draft('back'))
   expect(logLine.givenBack(TODAY, true)).toBe('jason bridge: put refresh-today back into the empty box, in the draft it was put into.')
   expect(logLine.givenBack(TODAY, false)).toBe(logLine.givenBack(TODAY))
