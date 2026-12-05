@@ -95,8 +95,10 @@ public sealed partial class FeedbackMasking
     /// <summary>The names a feedback item is about, Jason's, the agent's and the provider's: never a term alone.</summary>
     private static readonly HashSet<string> ProductNames = new("jason claude reply".Split(' '), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The words of a company's name that give only its legal form.</summary>
-    private static readonly HashSet<string> LegalForms = new("inc llc ltd corp corporation company gmbh plc limited".Split(' '), StringComparer.Ordinal);
+    /// <summary>The words of a company's name that give only its legal form, compared without their dots (L.L.C., S.A.).</summary>
+    private static readonly HashSet<string> LegalForms = new(
+        "inc llc ltd corp corporation company gmbh plc limited co llp lp ag sa pty bv nv srl sarl sas spa oy ab aps kk pte".Split(' '),
+        StringComparer.Ordinal);
 
     /// <summary>The words of a company's name that only say what kind of company it is, never found alone.</summary>
     private static readonly HashSet<string> CompanyKindWords = new(
@@ -204,7 +206,7 @@ public sealed partial class FeedbackMasking
                     .Select(part => part.TrimEnd('.'))
                     .Where(part => part.Any(char.IsLetterOrDigit))
                     .ToList();
-                var named = parts.Where(part => !LegalForms.Contains(part.ToLowerInvariant())).ToList();
+                var named = parts.Where(part => !LegalForms.Contains(part.Replace(".", string.Empty).ToLowerInvariant())).ToList();
                 var alone = parts.Count > 1 && named is [var only] && only.Length >= 2 && !CompanyKindWords.Contains(only.ToLowerInvariant())
                     ? only
                     : null;
