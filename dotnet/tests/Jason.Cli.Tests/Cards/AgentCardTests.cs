@@ -75,7 +75,8 @@ public sealed class AgentCardTests
         Assert.Equal(1, card["waiting"]!["questions"]!.GetValue<int>());
 
         // What it asked: one agent's reads, the series in the machine's zone from its midnight 29 days back.
-        // Its own reads, those that name it: the list it carries in _meta reads every agent beside them.
+        // Its own reads, those that name it: for a client that draws the page, the list it carries in _meta reads every
+        // agent beside them.
         var series = Own(runtime, "campaign.activity_by_period");
         Assert.Equal(["contacted", "replied"], series.Select(body => body["count"]!.GetValue<string>()).Order());
         Assert.All(series, body =>

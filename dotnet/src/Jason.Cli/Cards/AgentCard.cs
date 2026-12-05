@@ -10,8 +10,8 @@ namespace Jason.Cli.Cards;
 /// (<c>campaign.activity</c> for the totals, <c>campaign.activity_by_period</c> for a daily point of Contacted and of
 /// Replied in the machine's zone, <c>reply.count</c> for the categories, counted as the Results tab counts them); how its
 /// sends are decided now (<c>campaign.get</c>'s modes in force); and what waits in it. A read that failed leaves its part
-/// null; the page draws a dash there. Its result carries the Agents card in <c>_meta</c>, the channel the model is not
-/// handed, so the page can move to the list in its own frame.
+/// null; the page draws a dash there. For a client that draws the page, its result carries the Agents card in
+/// <c>_meta</c>, the channel the model is not handed, so the page can move to the list in its own frame.
 /// </summary>
 internal static class AgentCard
 {
@@ -22,7 +22,11 @@ internal static class AgentCard
 
     private static readonly string[] Standings = ["people", "waiting", "failed", "working", "new", "idle", "sequence", "out", "paused", "finished", "removed"];
 
-    public static async Task<CardAnswer> BuildAsync(CardReads reads, string campaignId, DateTimeOffset now, TimeZoneInfo zone, CancellationToken cancellationToken)
+    /// <summary>
+    /// The report of one agent; with <paramref name="page"/>, for a client that draws the cards' page, its <c>_meta</c>
+    /// carries the Agents card and its rows' reports, and without it neither is read.
+    /// </summary>
+    public static async Task<CardAnswer> BuildAsync(CardReads reads, string campaignId, DateTimeOffset now, TimeZoneInfo zone, bool page, CancellationToken cancellationToken)
     {
         var campaign = await reads.ReadAsync(Operations.CampaignGet, RequestBody.Empty().Set("campaign_id", campaignId), cancellationToken).ConfigureAwait(false);
         if (campaign.Code == "campaign_not_found")
@@ -41,9 +45,12 @@ internal static class AgentCard
         var waiting = CardFacts.WaitingAsync(reads, campaignId, cancellationToken);
 
         // The Agents card, with its rows' reports, in the page-only channel, so "All agents" and a row's Open move inside
-        // this card's own frame (A10.5).
-        var list = AgentsCard.ReadAsync(reads, null, now, zone, reports: true, cancellationToken);
-        await Task.WhenAll(summary, activity, contactedSeries, repliedSeries, replies, waiting, list).ConfigureAwait(false);
+        // this card's own frame (A10.5); for a client that draws no page, not read at all.
+        var list = page ? AgentsCard.ReadAsync(reads, null, now, zone, reports: true, cancellationToken) : null;
+        Task[] reading = list is null
+            ? [summary, activity, contactedSeries, repliedSeries, replies, waiting]
+            : [summary, activity, contactedSeries, repliedSeries, replies, waiting, list];
+        await Task.WhenAll(reading).ConfigureAwait(false);
 
         var (approvals, questions) = await waiting.ConfigureAwait(false);
         var card = Compose(
@@ -58,6 +65,11 @@ internal static class AgentCard
                 questions),
             now,
             window);
+        if (list is null)
+        {
+            return CardAnswer.Of(card);
+        }
+
         var agents = await list.ConfigureAwait(false);
         var meta = new JsonObject { [AgentsCard.ListKey] = agents.Card };
         if (agents.Meta?[AgentsCard.ReportsKey] is { } reports)

@@ -20,10 +20,20 @@ internal sealed record CardAnswer(JsonObject? Card, string? Refusal)
 /// The five tools <c>jason mcp-server</c> offers, every one a read: each answer is ONE object, <c>structuredContent</c>,
 /// that the model and the page read alike — the card's name, a summary sentence for the model, the moment it was read
 /// and the card's facts — with the summary repeated as the text content for a host that reads only text. Each tool names
-/// the page that draws it, <see cref="CardsPage.Uri"/>; nothing here asks whether the client draws pages.
+/// the page that draws it, <see cref="CardsPage.Uri"/>. Whether the client draws pages changes one thing alone: the
+/// reports a page moves between, which <c>show_agents</c> and <c>show_agent</c> read and carry in <c>_meta</c> only for a
+/// client that does (<see cref="DrawsPage"/>).
 /// </summary>
 internal sealed class CardTools(CliEnvironment env)
 {
+    /// <summary>
+    /// Whether this server's client declared the MCP Apps extension at <c>initialize</c>, the last one it sent; false until
+    /// one is sent. Where it is false, <c>show_agents</c> and <c>show_agent</c> neither read nor carry the rows' reports
+    /// nor, for the latter, the Agents card it carries for the page: a client that draws no page would only put them into
+    /// its transcript.
+    /// </summary>
+    public bool DrawsPage { get; set; }
+
     public const string Today = "show_today";
 
     public const string Agent = "show_agent";
@@ -158,9 +168,9 @@ internal sealed class CardTools(CliEnvironment env)
             answer = name switch
             {
                 Today => await TodayCard.BuildAsync(reads, now, zone, cancellationToken).ConfigureAwait(false),
-                Agent => await AgentCard.BuildAsync(reads, given["campaign_id"]!, now, zone, cancellationToken).ConfigureAwait(false),
+                Agent => await AgentCard.BuildAsync(reads, given["campaign_id"]!, now, zone, DrawsPage, cancellationToken).ConfigureAwait(false),
                 Needs => await NeedsCard.BuildAsync(reads, given.GetValueOrDefault("campaign_id"), given.GetValueOrDefault("item_id"), now, cancellationToken).ConfigureAwait(false),
-                Agents => await AgentsCard.ReadAsync(reads, given.GetValueOrDefault("status"), now, zone, reports: true, cancellationToken).ConfigureAwait(false),
+                Agents => await AgentsCard.ReadAsync(reads, given.GetValueOrDefault("status"), now, zone, reports: DrawsPage, cancellationToken).ConfigureAwait(false),
                 _ => await StartCard.BuildAsync(reads, given, now, cancellationToken).ConfigureAwait(false),
             };
         }

@@ -168,7 +168,7 @@ public sealed class AgentsCardTests
 
     private static async Task<(JsonNode Result, JsonNode Card)> CallAsync(CardsRuntime runtime, string arguments = "{}")
     {
-        var result = (await runtime.TranscriptAsync(Call(arguments)))[0]["result"]!;
+        var result = (await runtime.PageTranscriptAsync(Call(arguments)))[0]["result"]!;
         return (result, result["structuredContent"]!);
     }
 
@@ -404,7 +404,7 @@ public sealed class AgentsCardTests
     {
         using var runtime = new CardsRuntime(unreachable: true);
 
-        var result = (await runtime.TranscriptAsync(Call()))[0]["result"]!;
+        var result = (await runtime.PageTranscriptAsync(Call()))[0]["result"]!;
 
         Assert.True(result["isError"]!.GetValue<bool>());
         Assert.Contains("jason runtime start", result["content"]![0]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -416,7 +416,7 @@ public sealed class AgentsCardTests
         using var runtime = Holding(Three);
         runtime.Refuse("campaign.summary", HttpStatusCode.Unauthorized, "unauthorized");
 
-        var result = (await runtime.TranscriptAsync(Call()))[0]["result"]!;
+        var result = (await runtime.PageTranscriptAsync(Call()))[0]["result"]!;
 
         Assert.True(result["isError"]!.GetValue<bool>());
         Assert.Contains("refused this installation's token", result["content"]![0]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -530,7 +530,7 @@ public sealed class AgentsCardTests
 
         // The same members, in the same order, as the Agent report show_agent draws: one builder for both.
         using var alone = new CardsRuntime();
-        var own = (await alone.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!["structuredContent"]!;
+        var own = (await alone.PageTranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!["structuredContent"]!;
         Assert.Equal(own.AsObject().Select(pair => pair.Key), report.AsObject().Select(pair => pair.Key));
     }
 
@@ -566,7 +566,7 @@ public sealed class AgentsCardTests
         foreach (var agent in agents)
         {
             var carried = result["_meta"]!["jason/reports"]![Id(agent.N)]!;
-            var own = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(agent.N) + "\"}}}"))[0]["result"]!["structuredContent"]!;
+            var own = (await runtime.PageTranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(agent.N) + "\"}}}"))[0]["result"]!["structuredContent"]!;
             Assert.Equal(own.ToJsonString(), carried.ToJsonString());
         }
     }
@@ -627,7 +627,7 @@ public sealed class AgentsCardTests
         var agents = Enumerable.Range(1, 12).Select(n => new Agent(n, "active", Waiting: n % 3)).ToList();
         using var runtime = Holding(agents, hold: TimeSpan.FromMilliseconds(20));
 
-        await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}");
+        await runtime.PageTranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}");
 
         Assert.InRange(runtime.PeakInFlight(), 7, 14);
     }
@@ -654,7 +654,7 @@ public sealed class AgentsCardTests
     {
         using var runtime = Holding(Three);
 
-        var result = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!;
+        var result = (await runtime.PageTranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"show_agent\",\"arguments\":{\"campaign_id\":\"" + Id(1) + "\"}}}"))[0]["result"]!;
 
         var list = result["_meta"]!["jason/agents"]!;
         Assert.Equal("agents", list["card"]!.GetValue<string>());

@@ -12,8 +12,8 @@ namespace Jason.Cli.Cards;
 /// and <c>campaign.activity</c> over the Agent report's own window, the last <see cref="AgentCard.Days"/> days, for
 /// Contacted and Replied. A read that failed leaves its numbers null; the page draws a dash there.
 /// <para>
-/// With <c>reports</c>, the result's <c>_meta</c> carries under <see cref="ReportsKey"/> the Agent report of every row
-/// carried, keyed by its id, each the object <c>show_agent</c> gives, composed by <see cref="AgentCard.Compose"/>: the page
+/// With <c>reports</c>, which the tools ask for a client that draws the page alone, the result's <c>_meta</c> carries
+/// under <see cref="ReportsKey"/> the Agent report of every row carried, keyed by its id, each the object <c>show_agent</c> gives, composed by <see cref="AgentCard.Compose"/>: the page
 /// opens a row in its own frame, and the model, which is handed <c>structuredContent</c> alone, never reads them. Per row
 /// its <c>campaign.get</c> and its two daily series, the rows' reads, <see cref="InFlight"/> at a time; shared by every
 /// row, one <c>reply.count</c> and the two waiting lists, cut to each agent.
