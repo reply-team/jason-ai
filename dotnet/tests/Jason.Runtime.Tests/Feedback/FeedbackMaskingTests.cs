@@ -214,6 +214,9 @@ public sealed class FeedbackMaskingTests
     [InlineData("auth:\n  password: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  password: \"[secret]\"")]
     [InlineData("credentials:\n  token: \"ghx0123456789abcdefghij\"", "ghx0123456789abcdefghij", "credentials:\n  token: \"[secret]\"")]
     [InlineData("--token --password Hunter2p", "Hunter2p", "--token --password [secret]")]
+    [InlineData("token: abc123def456: invalid", "abc123def456", "token: [secret] invalid")]
+    [InlineData("{\"error\":\"token: abc123def456: expired\"}", "abc123def456", "{\"error\":\"token: [secret] expired\"}")]
+    [InlineData("password: \"Secr3t99x:\"", "Secr3t99x", "password: \"[secret]\"")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
         var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);

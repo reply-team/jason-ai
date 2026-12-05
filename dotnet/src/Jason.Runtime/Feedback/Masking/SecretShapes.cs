@@ -24,9 +24,10 @@ namespace Jason.Runtime.Feedback.Masking;
 /// looks like a key, so prose such as "the token: expired" stays. Where the value after a colon or an option does not,
 /// the word after it on the same line is the secret if it looks like one — a user's name or an address, then the
 /// password: <c>auth: jane Winter2024!</c> — and no word further; a version or a moment there goes too, the price of it.
-/// A value that is a reference, below, stops it. A slot's name where a value would stand — <c>pwd:</c> in
+/// A value that is a reference, below, stops it. A secret's name where a value would stand — <c>pwd:</c> in
 /// <c>auth: pwd: "Hunter2pass99"</c>, <c>--pwd</c> after <c>--auth</c> — is no value, and the slot it names reads its
-/// own. A quote may be escaped, once or more, with a backslash or
+/// own; a value that only ends with a colon, <c>token: abc123def456: expired</c>, is one. A quote may be escaped, once
+/// or more, with a backslash or
 /// as <c>\u0022</c>, which is how Jason's own answers write one inside a string, so JSON inside JSON is read too.
 /// </para>
 /// <para>
@@ -178,12 +179,12 @@ internal static partial class SecretShapes
     private static partial Regex Assigned();
 
     /// <summary>
-    /// A secret's name and a colon, then its value and the word after it. A value that is a slot's own name — up to its
-    /// first colon, the colon followed by a space, a quote or the end — is no value, so the slot it names, nested as YAML
-    /// and JSON write it, reads its own: <c>auth: pwd: "Hunter2pass99"</c>. Only the first colon is looked for, so a long
-    /// word of colons is read once.
+    /// A secret's name and a colon, then its value and the word after it. A value that is itself a secret's name and
+    /// its colon, after an opening bracket or none, is no value, so the slot it names, nested as YAML and JSON write it,
+    /// reads its own: <c>auth: pwd: "Hunter2pass99"</c>. Any other value is read, one that ends with a colon among them,
+    /// as an error line writes a key: <c>token: abc123def456: expired</c>.
     /// </summary>
-    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?![^\s""'\\,;)}\]:]*:(?![^\s""'\\,;)}\]]))(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?:\\*[""']|\\+u002[27])?(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrtbf])|(?<=\\u002[27]))[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth)\s*:\s*(?:(?:\\*[""']|\\+u002[27]))?(?![({\[]?[A-Za-z0-9_.-]*?(?:[A-Za-z0-9][_.-](?:key|pass)|(?:api|access|secret|private|client|signing|master|license|session) ?key|token|secret|passw(?:or)?d|pwd|credentials?|auth):(?![^\s""'\\,;)}\]]))(?<v>[^\s""'\\,;)}\]]+)(?=(?:,?[ \t]+(?:\\*[""']|\\+u002[27])?(?<next>[^\s""'\\,;)}\]]{6,}))?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Colon();
 
     /// <summary>
