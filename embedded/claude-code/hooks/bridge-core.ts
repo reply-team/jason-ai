@@ -504,12 +504,12 @@ const refusedFor = (bridge: Bridge, sentence: string): Note =>
  * this one found the same text, with no event between the two, since the engine reports a change only after the box
  * holds it (a box that changed in any way since a read found a press in it, with no event, its stamp's own characters
  * included, is the person's edit: accounted for and left; so is a second press over a waiting one where the host's fill
- * replaces the box); and the session is idle: while the agent works, the sentence waits in the box, unaccounted, its stamp fresh and
- * its card's call unspent, and the first idle read sends it, so the engine holds a sentence of the bridge's behind a turn
- * only where one begins between that read and the send. What is sent is the sentence without its stamp, and a draft it
- * replaced or was put into is named to put back. Under the same first three, and only with the whisper switched on
- * (`whispering`), a whisper alone in the box, or appended to or put inside the draft last read, is never sent: the box
- * is filled back with what it held before it, after a Stop too, and whether the session is idle or not.
+ * replaces the box); and the session is idle: while the agent works, the sentence waits in the box, unaccounted, its
+ * stamp fresh and its card's call unspent, and the first idle read sends it, so the engine holds a sentence of the
+ * bridge's behind a turn only where one begins between that read and the send. What is sent is the sentence without its
+ * stamp, and a draft it replaced or was put into is named to put back. Under the same first three, and only with the
+ * whisper switched on (`whispering`), a whisper alone in the box, or appended to or put inside the draft last read, is
+ * never sent: the box is filled back with what it held before it, after a Stop too, the session idle or not.
  */
 export function tickAt(
   bridge: Bridge,
