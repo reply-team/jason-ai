@@ -129,10 +129,14 @@ async function tick($: Engine, held: Held): Promise<void> {
   held.reading = now
   try {
     const changes = held.bridge.changes
+    const armedAt = held.bridge.armedAt
     // Whether the session is idle matters only to a read that may send, which is one after a read that found a sentence;
     // it is read before the box, so an event during either read leaves this one acting on nothing.
     const idle = held.bridge.pending === null || (await idleNow($))
     const box = await $.prompt.read()
+    // A card's call that armed the bridge during the read came after this read's moment: the read acts on nothing, so it
+    // never disarms a bridge just armed. The next read decides.
+    if (held.bridge.armedAt !== armedAt) return
     const step = tickAt(held.bridge, now, box.text, changes, held.memory.read, WHISPER, idle)
     if (step.act === 'disarm') {
       // Only a bridge still armed when the read came back ran out its ten minutes: one the session's end disarmed during

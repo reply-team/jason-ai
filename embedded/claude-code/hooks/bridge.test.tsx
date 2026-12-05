@@ -1112,3 +1112,29 @@ test('a Go that waited for idle before a later Start card is never sent by that 
   await clock.advance(2 * pollMs)
   expect(submitted.map(each => each.text)).toEqual([CREATE])
 })
+
+test('a read that took its moment before a card\'s call armed the bridge, and came back after it, acts on nothing', async ($, on) => {
+  let holding = false
+  let release = (): void => {}
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const { clock, box, submitted, logged, press } = setUp(on, {
+    duringRead: async () => {
+      if (!holding) return
+      holding = false
+      await gate
+    },
+  })
+  await card($)
+  holding = true
+  // A read begins, and is slow to come back; meanwhile the clock moves on and a card's call arms the bridge anew.
+  await clock.advance(pollMs)
+  await clock.advance(100)
+  await card($, TODAY_TOOL, 'toolu_2')
+  release()
+  await clock.settle()
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_today.', 'jason bridge: armed by show_today.'])
+  // Still armed: the card's press is sent.
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+})
