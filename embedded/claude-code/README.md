@@ -3,7 +3,7 @@
 The plugin that brings Jason's cards into a Claude Code conversation. The cards themselves are pages that Jason's
 MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
 the act is the person's own: the decide strip (Approve, Reject, a question's options), the connect strip, and the
-agents strip (New agent, Refresh).
+agents strip (New agent, Refresh). It also sends a card's sentence from the message box: the composer bridge.
 
 Jason places and registers the plugin itself; nothing here is installed by hand.
 
@@ -18,6 +18,9 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
   program is found and started, and how a link reaches the system's opener.
 - `hooks/agents.tsx`: the agents strip, its tool and its drawing. `hooks/agents-core.ts`: its two sentences and its
   press rules, a plain core with no engine in it.
+- `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
+  box sends, a plain core with no engine in it. `hooks/sentences.ts`: the cards' closed sentences, one table, which
+  imports nothing, so the UI's tests hold every press of a card's page to it.
 - `types/index.d.ts`: the plugin's values in `$.state`.
 - `installation.json`: written at placement by the installation that placed the plugin (below); not in the repository.
 
@@ -49,12 +52,13 @@ A press runs in the button's handler, as the person, with no model in between:
 
 - Approve and an option are one press. Reject is two, as in Jason Desktop, since a rejection ends the work and nothing
   in the runtime takes it back: the first press runs nothing and turns the block to Desktop's own question ("Reject
-  this? It ends the work, and a rejection cannot be taken back."). At the question the row, one row that does not
-  wrap, is Approve, Cancel, Reject, none with a focus of its own: Approve is the first row's button, and there only takes
-  the question away, as Cancel does; Cancel stands where the first Reject stood; only the Reject at its end confirms,
+  this? It ends the work, and a rejection cannot be taken back."). At the question the row is Approve, Cancel, Reject,
+  none with a focus of its own: Approve is the first row's button, and there only takes the question away, as Cancel
+  does; Cancel stands where the first Reject stood; only the Reject at its end confirms,
   and it stands further from Cancel than the row's gap, by a margin of three gaps, so a Cancel drawn a little narrower
   than the first Reject never brings the confirmation under that Reject's place. In one block a place never changes its
-  meaning to a different decision;
+  meaning to a different decision. A row too wide for the pane wraps rather than be cut, as every row of the three
+  strips does, which keeps those places: Cancel still stands where the first Reject stood;
 - for a second after any press of the strip, by the engine's clock, whichever block or call it came from, and for a
   second after a block of it settles (decided, gone, changed or held: its command's end, as the connect strip waits
   after an act ended), no button of it acts, the first Reject, Cancel and Approve at the question included: a press
@@ -173,8 +177,9 @@ Start card. The tool reads nothing and runs nothing; it records that the call wa
 the model one sentence saying where the person's buttons are, or that none are drawn.
 
 Under the call's row: one line ("A press sends its words as your message: New agent starts setting one up, Refresh
-draws this list again.") and two buttons, New agent and Refresh. The Agents card's page carries neither: a page cannot
-start a turn without the person's composer, and a plugin can.
+draws this list again.") and two buttons, New agent and Refresh. The Agents card's header carries the same two: there a
+press puts the sentence into the message box, a page having no way to start a turn, and the composer bridge (below)
+sends it.
 
 A press sends one fixed sentence as the person's own message, with `$.prompt.submit({ text, asUser: true, consent })`:
 read bare, as if the person had typed it, and, since the press is theirs and made in the button's own handler, a turn
@@ -204,6 +209,41 @@ The rules of the other strips hold:
   working: press again once its turn has ended."; where the session has said nothing of its state, the prompt still
   only waits for idle, and is sent;
 - a send the engine dropped (a Stop stands, a host's limit) says "It was not sent: ask the agent in words.".
+
+## The composer bridge
+
+A card's page has no way to send a message: Review, More, Go, Refresh, New agent and Open on a Today or Needs you row
+put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
+plugin hears for that fill. The bridge sends it.
+
+- **Armed** on the `desktop` surface alone, and never in one of Jason's own runs (the same `inert` test as the strips),
+  when one of the cards' tools runs in the session, heard by its full name: `mcp__plugin_jason_jason__show_today`,
+  `show_agent`, `show_agents`, `show_needs` and `show_start` under the same prefix (the plugin's name, then the server's
+  key in the `.mcp.json` a deployment writes; a guard of the C# tests holds both to the registration). The call itself
+  passes untouched. Disarmed ten minutes after the last such call or the last bridged send.
+- **While armed**, a timer (`$.clock.every(300)`) reads the box (`$.prompt.read()`). A box that reads exactly one
+  sentence of `hooks/sentences.ts`, nothing before or after it, and differs from the text the bridge last accounted
+  for, is a fresh fill: the bridge empties it (`fill({ text: '' })`) and, only where the box took that, sends the
+  sentence with `$.prompt.submit({ text, asUser: true })`, no `consent` (no press of the person's is under way when a
+  timer reads the box) and the default `wait`, so a turn under way is never entered: the sentence waits and runs as a
+  turn of its own. Where the send fails it is filled back, but only into a box still empty. At most one bridged send a
+  second; a fill inside that second waits for a later read.
+- **Accounted for, never sent**: whatever the box holds when the bridge is armed; a key the person types or a paste
+  (`prompt.edit`); and every change `prompt.change` reports, which is a recall from history, a clear, an undo, a draft
+  the engine put back (a bridged sentence may come back that way after a Stop), another plugin's fill and the bridge's
+  own. One kind is left out, `app`, a remote surface's composer changed by the app's hand, which no engine raises as
+  shipped and where a page's fill would be reported should it ever be. A text once accounted for needs a fresh fill
+  before it is sent, so nothing is sent twice for one fill, and a read during which any such event came acts on
+  nothing.
+- **Left alone**: everything else in the box, a draft with a sentence inside it included; the person presses Enter, as
+  before the bridge. A box that refuses to be emptied (a dialog holds the keys, a hook keeps the text out) keeps its
+  sentence for the person's Enter.
+- **No timer while disarmed**: the timer starts at the first card's call and is cancelled at the first read past the
+  ten minutes.
+
+What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go; and
+anything that can put text into the message box can make the plugin send one of Jason's own sentences, though never
+any other text (Limits, below).
 
 ## Auto mode
 
@@ -356,3 +396,9 @@ Named here, not mended:
 - The strip cannot know that the host really drew the card's page, only that the server served it.
 - A model with a shell can decide by the CLI, as it can without the plugin; what it may run is the host's
   permissions' and the skills' to govern.
+- While the composer bridge is armed, anything that can put text into the message box (another plugin, a page, an app
+  over Remote Control) can make the plugin send one of the cards' closed sentences as the person's message; nothing
+  else is ever sent. The bridge tells the person's own acts by the events the engine raises for them, and a fill no
+  event reports by the box changing between two reads: a page's fill that leaves the box as it already stood is not
+  seen, and waits for the person's Enter. A recall from history is not sent. The bridged sentence passes every
+  `prompt.submit` hook, which can rewrite or drop it.
