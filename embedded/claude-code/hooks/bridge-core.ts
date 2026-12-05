@@ -325,7 +325,7 @@ export function contextFor(memory: Memory, origin: string, isMeta: boolean): str
 
 /**
  * The prefix of every line the bridge writes to the debug log (`claude --debug` or `--debug-file`, where the engine leads
- * each line with the plugin's name), so a sitting reads what the bridge did by this prefix alone.
+ * each line with the plugin's name), so what the bridge did is read from the log by this prefix alone.
  */
 export const LOG_PREFIX = 'jason bridge:'
 

@@ -259,7 +259,7 @@ plugin hears for that fill. The bridge sends it.
   draft back, but only into a box still empty, accounted for before that fill, so it is never sent.
 - **A sentence appended to a draft is not sent.** Where the box reads that draft, then a separator of at most four
   characters with no letter or digit in it, then exactly one sentence, the host appended the sentence: the bridge
-  leaves the box alone and logs the separator by its character codes alone, so a sitting learns the host's separator.
+  leaves the box alone and logs the separator by its character codes alone, so the log tells which separator the host uses.
 - **Left alone**: everything else in the box, a draft with a sentence inside it included; the person presses Enter, as
   before the bridge. A box that refuses to be emptied (a dialog holds the keys, a hook keeps the text out) keeps its
   sentence for the person's Enter.
