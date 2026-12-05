@@ -115,6 +115,7 @@ public sealed class FeedbackMaskingTests
     [InlineData("jason journal list --key approvals --limit 50")]
     [InlineData("jason preference set key tone_of_voice")]
     [InlineData("the token: expired")]
+    [InlineData("the token: expired\nv0.53.0 retried it")]
     [InlineData("export REPLY_API_KEY=$REPLY_API_KEY")]
     [InlineData("TOKEN=${GITHUB_TOKEN}")]
     [InlineData("the secret sauce of a good campaign")]
@@ -140,9 +141,10 @@ public sealed class FeedbackMaskingTests
     }
 
     /// <summary>
-    /// Catches a key, a token or a password passing because of how it was written down; the rest of one left beside the
-    /// mark of a value the installation holds inside it; and an item masked right refused because a word follows the
-    /// mark, which the check must not read as the value.
+    /// Catches a key, a token or a password passing because of how it was written down, a password after a user's name or
+    /// an address in the same slot among them, and one in a slot written inside another, as YAML, JSON or options nest
+    /// them; the rest of one left beside the mark of a value the installation holds inside it; and an item masked right
+    /// refused because a word follows the mark, which the check must not read as the value.
     /// </summary>
     [Theory]
     [InlineData("REPLY_API_KEY=rk9Q2mXv7LpA3sTq", "rk9Q2mXv7LpA3sTq")]
@@ -184,6 +186,37 @@ public sealed class FeedbackMaskingTests
     [InlineData("DB_PASS=\"abcd1234efgh rest of it\"", "abcd1234efgh rest of it", "DB_PASS=\"[secret]\"", "abcd1234efgh")]
     [InlineData("OPENAI_API_KEY=sk" + "-abcdefghXYZ12345ijklmnop", "sk" + "-abcdefghXYZ12345ijklmnop", "OPENAI_API_KEY=[secret]", "XYZ12345")]
     [InlineData("postgres://reporting_user:Hunter2pass@localhost:5432/crm", "Hunter2pass", "postgres://[secret]:[secret]@localhost:5432/crm", "reporting_user")]
+    [InlineData("OAuth: mateo@soluna.example ya29.a0AfH6SMBx3kqZ9pQ", "ya29.a0AfH6SMBx3kqZ9pQ", "OAuth: [Contact-1 email] [secret]")]
+    [InlineData("auth: jane@acme.example Winter2024!", "Winter2024!", "auth: [email] [secret]")]
+    [InlineData("auth: jane@acme.example, Winter2024!", "Winter2024!", "auth: [email], [secret]")]
+    [InlineData("auth: janedoe Winter2024!", "Winter2024!", "auth: janedoe [secret]")]
+    [InlineData("credentials: bob Hunter2pass99", "Hunter2pass99", "credentials: bob [secret]")]
+    [InlineData("OAuth: someone ya29.a0AfH6SMBx3kqZ9pQ", "ya29.a0AfH6SMBx3kqZ9pQ", "OAuth: someone [secret]")]
+    [InlineData("jason plugin login --token mybox Hunter2pass99", "Hunter2pass99", "jason plugin login --token mybox [secret]")]
+    [InlineData("credentials: robert Hunter2pass99", "Hunter2pass99", "credentials: robert [secret]")]
+    [InlineData("auth: jane Winter2024! then restart", "Winter2024!", "auth: jane [secret] then restart")]
+    [InlineData("auth: jane \"Winter2024!\"", "Winter2024!", "auth: jane \"[secret]\"")]
+    [InlineData("auth: pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth: pwd: \"[secret]\"")]
+    [InlineData("auth:\n  pwd: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  pwd: \"[secret]\"")]
+    [InlineData("credentials:\n  auth: \"Zm9vOmJhcjEyMw==\"", "Zm9vOmJhcjEyMw==", "credentials:\n  auth: \"[secret]\"")]
+    [InlineData("auth: {pwd: \"Hunter2pass99\"}", "Hunter2pass99", "auth: {pwd: \"[secret]\"}")]
+    [InlineData("auth:{pwd:\"Hunter2pass99\"}", "Hunter2pass99", "auth:{pwd:\"[secret]\"}")]
+    [InlineData("{auth: {pwd: 'Hunter2pass99'}}", "Hunter2pass99", "{auth: {pwd: '[secret]'}}")]
+    [InlineData("auth: pwd: 'Hunter2pass99'", "Hunter2pass99", "auth: pwd: '[secret]'")]
+    [InlineData("auth: pwd: Hunter2pass99", "Hunter2pass99", "auth: pwd: [secret]")]
+    [InlineData("token: pwd:\nHunter2pass99", "Hunter2pass99", "token: pwd:\n[secret]")]
+    [InlineData("token: auth: \"Hunter2pass99\"", "Hunter2pass99", "token: auth: \"[secret]\"")]
+    [InlineData("token: (pwd: \"Hunter2pass99\")", "Hunter2pass99", "token: (pwd: \"[secret]\")")]
+    [InlineData("{\"msg\":\"auth: pwd: \\\"Hunter2pass99\\\"\"}", "Hunter2pass99", "{\"msg\":\"auth: pwd: \\\"[secret]\\\"\"}")]
+    [InlineData("token:  \\u0022pwd: \\u0022Hunter2pass99\\u0022", "Hunter2pass99", "token:  \\u0022pwd: \\u0022[secret]\\u0022")]
+    [InlineData("--auth --pwd Hunter2pass99", "Hunter2pass99", "--auth --pwd [secret]")]
+    [InlineData("--token -pwd Hunter2pass99", "Hunter2pass99", "--token -pwd [secret]")]
+    [InlineData("auth:\n  password: \"Hunter2pass99\"", "Hunter2pass99", "auth:\n  password: \"[secret]\"")]
+    [InlineData("credentials:\n  token: \"ghx0123456789abcdefghij\"", "ghx0123456789abcdefghij", "credentials:\n  token: \"[secret]\"")]
+    [InlineData("--token --password Hunter2p", "Hunter2p", "--token --password [secret]")]
+    [InlineData("token: abc123def456: invalid", "abc123def456", "token: [secret] invalid")]
+    [InlineData("{\"error\":\"token: abc123def456: expired\"}", "abc123def456", "{\"error\":\"token: [secret] expired\"}")]
+    [InlineData("password: \"Secr3t99x:\"", "Secr3t99x", "password: \"[secret]\"")]
     public void A_secret_is_masked_by_its_shape_or_its_name_and_found_while_it_is_there(string text, string secret, string? masked = null, string? held = null)
     {
         var masking = new FeedbackMasking(Nobody, Contacts, held is null ? null : [held]);
@@ -239,9 +272,12 @@ public sealed class FeedbackMaskingTests
         Assert.Contains("next line", escaped, StringComparison.Ordinal);
     }
 
-    /// <summary>Catches a name that is an everyday word erasing the word, and the name passing in the case it was stored in.</summary>
+    /// <summary>
+    /// Catches a name that is an everyday word, or of two letters, erasing the word wherever it stands, and the name passing
+    /// in the case it was stored in.
+    /// </summary>
     [Fact]
-    public void A_name_that_is_an_everyday_word_is_found_only_as_spelled_and_capitalised()
+    public void A_name_that_is_an_everyday_word_or_of_two_letters_is_found_only_as_spelled_and_capitalised()
     {
         var willLong = Masking(Person("Will", "Long"));
         Assert.Equal("this will take long", Mask(willLong, "this will take long"));
@@ -259,6 +295,19 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("grant access", Mask(capitalised, "grant access"));
         Assert.Equal(0, Found(capitalised, "grant access"));
         Assert.Equal("Contact-1 access", Mask(Masking(Person("grant", "Holt")), "grant access"));
+
+        // A name of two letters is every "to", "an", "do" or "so" too, and a company of two letters every "hp" a text
+        // holds. A name of several words is found whole in any case, as any name is.
+        var twoLetters = Masking(Person("To", "Nguyen"), Person("An", "Do"), Person("Mi", "So"), Person("Lena", "Holt", "HP"));
+        foreach (var kept in new[] { "how to export so it can do an import", "TO DO: an export", "the hp printer" })
+        {
+            Assert.Equal(kept, Mask(twoLetters, kept));
+            Assert.Equal(0, Found(twoLetters, kept));
+        }
+
+        Assert.Equal("Contact-1 said so; Contact-2 and Contact-3 replied", MaskedAndClean(twoLetters, "To said so; An Do and Mi So replied"));
+        Assert.Equal("Contact-1 replied, then Contact-1", MaskedAndClean(twoLetters, "an do replied, then AN DO"));
+        Assert.Equal("sold by Company-1", MaskedAndClean(twoLetters, "sold by HP"));
     }
 
     /// <summary>
@@ -294,9 +343,9 @@ public sealed class FeedbackMaskingTests
 
         // A name whose every word is under three letters is found only as the list spells it, whole or a part: Tô folded is
         // every "to", and Tô Ân folded every "to an". A name with a longer word is folded whole, short words and all.
-        var shortPart = Masking(Person("Lâm", "Tô"));
+        var shortPart = Masking(Person("Kiêm", "Tô"));
         Assert.Equal("I want to run my campaign", Mask(shortPart, "I want to run my campaign"));
-        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Lam To replied"));
+        Assert.Equal("Contact-1 replied", MaskedAndClean(shortPart, "Kiem To replied"));
         Assert.Equal("Contact-1 replied", MaskedAndClean(Masking(Person("Văn An", "Nguyễn")), "Van An Nguyen replied"));
         var shortParts = Masking(Person("Tô", "Ân"), Person("Hà", "Mỹ"));
         Assert.Equal("go to an office and ha my god", Mask(shortParts, "go to an office and ha my god"));
@@ -313,16 +362,52 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("田太", Mask(joined, "田太"));
     }
 
-    /// <summary>Catches a company passing under one word of its name, and the words that only say what kind it is being eaten.</summary>
-    [Fact]
-    public void A_word_of_a_company_s_name_is_found_alone_unless_it_only_says_what_kind_of_company_it_is()
+    /// <summary>
+    /// Catches a company passing under its whole name in any case, or under one word of it as the contact list spells it;
+    /// a word of it written otherwise taken out of the person's text, a command of Jason's they ran among them; and the
+    /// words that only say what kind of company it is being eaten. What masking writes passes the check on each row.
+    /// </summary>
+    [Theory]
+    [InlineData("the whole name, in any case", "{\"q\": \"bramblewood tiles\", \"q2\": \"BRAMBLEWOOD TILES\"} the campaign monitor import", "{\"q\": \"Company-1\", \"q2\": \"Company-1\"} the Company-2 import")]
+    [InlineData("a word alone as the list spells it", "{\"query\": \"Bramblewood\"} Acme said hi, the Campaign team too", "{\"query\": \"Company-1\"} Company-2 said hi, the Company-3 team too")]
+    [InlineData("a word alone written otherwise is the person's", "{\"q3\": \"BRAMBLEWOOD\"} talked to monitor yesterday", "{\"q3\": \"BRAMBLEWOOD\"} talked to monitor yesterday")]
+    [InlineData("a command of Jason's the person ran stays", "jason campaign list hangs; jason status says not ready", "jason campaign list hangs; jason status says not ready")]
+    [InlineData("a sentence that begins with a word of the name loses it, the price of the rule", "Campaign list hangs since Monday", "Company-1 list hangs since Monday")]
+    [InlineData("a company of one word beside its legal form is that word, in any case", "the stripe webhook failed; the google calendar sync failed", "the Company-1 webhook failed; the Company-2 calendar sync failed")]
+    [InlineData("a word that says what kind of company it is still counts, so the other word alone is the person's", "acme is down again", "acme is down again")]
+    [InlineData("a word that only says what kind of company it is stays", "the group said inc., llc and the labs", "the group said inc., llc and the labs")]
+    [InlineData("the whole name without its accents or with another apostrophe, in any case", "cafe rouge, ZURICH INSURANCE and o’reilly media", "Company-1, Company-2 and Company-3")]
+    [InlineData("a company of one hyphenated word beside its legal form is that word, in any case", "the coca-cola order, COCA-COLA too", "the Company-1 order, Company-1 too")]
+    [InlineData("a company of one word with an apostrophe beside its legal form is that word, any apostrophe and case", "o'neil said, O’NEIL too", "Company-1 said, Company-1 too")]
+    [InlineData("a company of one word with a dot beside its legal form is that word, in any case", "brightpath.io and BRIGHTPATH.IO", "Company-1 and Company-1")]
+    [InlineData("a company of a word that says what kind it is and its legal form is found only whole", "the group said; Group Inc replied", "the group said; Company-1 replied")]
+    [InlineData("a legal form of two letters is one too", "the halden order failed", "the Company-1 order failed")]
+    [InlineData("so are two legal forms", "PINECREST replied", "Company-1 replied")]
+    [InlineData("a legal form is one with its dots too", "vellum said so", "Company-1 said so")]
+    [InlineData("a word of the name that is a rarer legal form is still found alone as spelled", "the SAS export failed", "the Company-1 export failed")]
+    public void A_company_is_found_whole_in_any_case_and_a_word_of_it_alone_only_as_spelled_and_capitalised(string row, string text, string masked)
     {
-        var masking = Masking(Person("Rosalind", "Thackery", "Bramblewood Tiles"), Person("Oriel", "Quist", "The Acme Group, Inc."));
+        var masking = Masking(
+            Person("Rosalind", "Thackery", "Bramblewood Tiles"),
+            Person("Oriel", "Quist", "Acme Labs"),
+            Person("Mara", "Vence", "Campaign Monitor"),
+            Person("Ines", "Okafor", "Status Labs"),
+            Person("Tomas", "Brandt", "Stripe, Inc."),
+            Person("Dana", "Fell", "Google LLC"),
+            Person("Ada", "Lindqvist", "Café Rouge"),
+            Person("Bo", "Lund", "Zürich Insurance"),
+            Person("Cleo", "Marsh", "O'Reilly Media"),
+            Person("Pia", "Holm", "Coca-Cola Ltd"),
+            Person("Rafe", "Dunn", "O'Neil LLC"),
+            Person("Sol", "Arden", "Brightpath.io Inc"),
+            Person("Vik", "Sorel", "Group Inc"),
+            Person("Noor", "Kell", "Halden AG"),
+            Person("Juno", "Tarn", "Pinecrest Pty Ltd"),
+            Person("Wyn", "Ollis", "Vellum S.A."),
+            Person("Lev", "Moss", "SAS Fieldwork"));
 
-        var masked = MaskedAndClean(masking, "{\"query\": \"Bramblewood\", \"q2\": \"bramblewood tiles\", \"q3\": \"BRAMBLEWOOD\"} Acme said hi");
-        Assert.Equal("{\"query\": \"Company-1\", \"q2\": \"Company-1\", \"q3\": \"Company-1\"} Company-2 said hi", masked);
-        Assert.Equal(1, Found(masking, "search \"Bramblewood\""));
-        Assert.Equal("the group said inc. and the", Mask(masking, "the group said inc. and the"));
+        var written = MaskedAndClean(masking, text);
+        Assert.True(written == masked, $"{row}: '{text}' is masked as '{written}', not '{masked}'.");
     }
 
     /// <summary>
@@ -438,7 +523,7 @@ public sealed class FeedbackMaskingTests
             "[email], [phone]",
             MaskedAndClean(masking, "stranger@elsewhere.example, +1 416 555 0199"));
         Assert.Equal(
-            "OAuth: [Contact-1 email] 2026-11-02T14:21:07Z token refreshed",
+            "OAuth: [Contact-1 email] [secret] token refreshed",
             MaskedAndClean(masking, "OAuth: mateo@soluna.example 2026-11-02T14:21:07Z token refreshed"));
         Assert.Equal(
             "see https://www.linkedin.com/in/[secret]",
@@ -518,6 +603,19 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("{\"co\":\"Company-1\"}", Mask(masking, JsonSerializer.Serialize(new { co = "Café Rouge" })));
         Assert.Equal("Contact-1 of Company-1", Mask(masking, "Inés Okafor of Café Rouge"));
 
+        // A word of a company's name alone, and a name of two letters, are found as JSON spells them only where they are
+        // spelled and capitalised as the contact list writes them, in either case of an escape's digits.
+        var spelledOnly = Masking(new MaskedContact("Tô", "Kiêm", "Café Rouge", []));
+        foreach (var (text, masked) in new[]
+        {
+            ("{\"v\": \"Caf\\u00e9\", \"w\": \"Caf\\u00E9\"}", "{\"v\": \"Company-1\", \"w\": \"Company-1\"}"),
+            ("{\"v\": \"T\\u00f4\", \"w\": \"T\\u00F4\"}", "{\"v\": \"Contact-1\", \"w\": \"Contact-1\"}"),
+            ("{\"v\": \"caf\\u00e9\", \"w\": \"CAF\\u00C9\", \"x\": \"t\\u00f4\", \"y\": \"T\\u00D4\"}", "{\"v\": \"caf\\u00e9\", \"w\": \"CAF\\u00C9\", \"x\": \"t\\u00f4\", \"y\": \"T\\u00D4\"}"),
+        })
+        {
+            Assert.Equal(masked, MaskedAndClean(spelledOnly, text));
+        }
+
         var quoted = Masking(new MaskedContact(string.Empty, string.Empty, "The \"Best\" Co", []));
         Assert.Equal("{\"co\": \"Company-1\"}", Mask(quoted, "{\"co\": \"The \\\"Best\\\" Co\"}"));
         Assert.Equal("{\"co\":\"Company-1\"}", Mask(quoted, JsonSerializer.Serialize(new { co = "The \"Best\" Co" })));
@@ -578,12 +676,16 @@ public sealed class FeedbackMaskingTests
         Assert.Equal("set GOOGLE_APPLICATION_CREDENTIALS=[secret]/key.json and ran it", MaskedAndClean(spaced, "set GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Ada Quist/key.json and ran it"));
         Assert.Equal("{\"private_key\":\"[secret]/.ssh/id\"}", MaskedAndClean(spaced, "{\"private_key\":\"C:/Users/Ada Quist/.ssh/id\"}"));
 
-        // Where the home or the account's name is not taken as a secret, what follows its mark is not read as the value
-        // of the name before it.
-        Assert.Equal("private key: ~/.ssh/id_ed25519", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist/.ssh/id_ed25519"));
-        Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: ~/creds2.json", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
-        Assert.Equal("jason plugin login --token ~/tok3n.txt", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
-        Assert.Equal("token: <user> v0.53.0", MaskedAndClean(linux, "token: rilo v0.53.0"));
+        // Where the home or the account's name stands first in a secret's slot and is no secret, the word after it is
+        // taken if it looks like one, a password or, the price, a version or a file's name; the check, which does not
+        // read what follows a mark as the value of the name before it, passes what is left.
+        Assert.Equal("credentials: <user> [secret]", MaskedAndClean(linux, "credentials: rilo Hunter2pass99"));
+        Assert.Equal("jason plugin login --token <machine> [secret]", MaskedAndClean(linux, "jason plugin login --token rilo-laptop Hunter2pass99"));
+        Assert.Equal("token: <user> [secret]", MaskedAndClean(linux, "token: rilo v0.53.0"));
+        Assert.Equal("private key: [secret]", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist/.ssh/id_ed25519"));
+        Assert.Equal("GOOGLE_APPLICATION_CREDENTIALS: [secret]", MaskedAndClean(spaced, "GOOGLE_APPLICATION_CREDENTIALS: C:/Users/Ada Quist/creds2.json"));
+        Assert.Equal("jason plugin login --token [secret]", MaskedAndClean(spaced, "jason plugin login --token C:/Users/Ada Quist/tok3n.txt"));
+        Assert.Equal("private key: ~ 2026-11-02T14:21:07Z", MaskedAndClean(spaced, "private key: C:/Users/Ada Quist 2026-11-02T14:21:07Z"));
     }
 
     /// <summary>Catches a folder the person chose — the data directory, the harness root, the executable's — naming them.</summary>
