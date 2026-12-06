@@ -105,8 +105,9 @@ the plugin does not take a stamped sentence, the sentence stays in the box with 
 off a message that is exactly one of the cards' sentences and its stamp, with nothing before or after them, as it
 enters, so your message and your agent read the sentence alone; any other message enters as it stands, stamp included,
 as a press in a draft of yours does when you press Enter, and the plugin does not send that press again from a recall,
-but for the same two cases. Seen on Windows in Claude Code's desktop app all the same: after you stopped Claude with
-Esc, your Enter on a press left alone in the box sent it with its stamp; why is not known.
+but for the same two cases. Seen on Windows in Claude Code's desktop app: your Enter on a press left alone in the box
+sent it with its stamp all the same. The app had added a note of its own about the conversation's cards after your
+words (a `<widget_context_hint>` block), and a message with anything after the stamp enters as it stands.
 
 It sends one sentence for each card the agent draws. A second press before the agent draws a card again leaves its
 sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
@@ -228,7 +229,7 @@ sends for you, but it is your message: the agent answers it as your words, and G
   the sentence where the plugin does not take it, until you send or delete it. Where Jason's plugin is not running in
   Claude Code, or you press Enter yourself on a press with a draft of yours or anything else in the box, a stamp you
   send goes with your message as you see it; it means nothing to your agent. Seen on Windows in Claude Code's desktop
-  app, it went with a press alone in the box too, sent by your Enter after you had stopped Claude with Esc.
+  app, it went with a press alone in the box too: the app had added a note of its own after your words.
 - A space, a line break or a short mark of up to four characters with no letter or digit, between the end of your
   draft and a press's sentence, is taken as Claude Code's and is not in the draft put back: such characters you type
   after your draft in the moment of the press, before the plugin reads the box again, are lost from it.

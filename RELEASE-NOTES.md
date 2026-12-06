@@ -86,8 +86,9 @@ message box is sent for you, with a draft of yours in the box too.
   later sessions too. A sentence without a stamp is never sent, so one it sent and you recall from your earlier
   messages with the up arrow stays in the box for you. Where the plugin leaves a press in the box, its stamp stays there
   with it. The plugin takes the stamp off a message that is exactly one of the cards' sentences and its stamp, nothing
-  before or after them, as it enters; any other message enters as you wrote it, so your own Enter on a draft of yours
-  with a press in it sends the press stamp included (Known issues, below).
+  before or after them, as it enters; any other message enters as it stands, stamp included: your own Enter on a draft
+  of yours with a press in it, and, as seen in Claude Code's desktop app on Windows, on a press alone in the box too,
+  where the app adds a note of its own after your words (Known issues, below).
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
 - **The view follows a press, where Claude Code lets it.** After a card's own button whose sentence the jason plugin
   sends for you, as after New agent or Refresh on the strip under the Agents card, the plugin waits for your message to
@@ -130,7 +131,9 @@ message box is sent for you, with a draft of yours in the box too.
 - Where the clock of the computer your session runs on and the desktop app's differ by more than a minute, as for a
   session on another computer, no press is sent for you: the sentence stays in the box, with its stamp, for your Enter.
   Where the jason plugin is not running, a stamp you send stays in your message. Seen on Windows in Claude Code's
-  desktop app: after you stopped Claude with Esc, your Enter on a press left alone in the box sent it with its stamp.
+  desktop app: your own Enter on a press left alone in the box sent it with its stamp. The app had added a note of its
+  own about the conversation's cards after your words, and a message with anything after the stamp enters as it stands.
+  The stamp means nothing to your agent.
 - The view following a press is an attempt: Claude Code owns the conversation's scroll, and where the view does not
   follow, the new message and what it brings may stay below the window until you scroll down.
 - A press of the agents strip counts as your own request only in a Claude Code whose plugin interface knows such a

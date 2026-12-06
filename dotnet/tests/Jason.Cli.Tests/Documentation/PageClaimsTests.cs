@@ -116,22 +116,29 @@ public partial class PageClaimsTests
     /// The plugin's <c>prompt.submit</c> hook takes the stamp off a prompt that is exactly one of the cards' sentences and
     /// its stamp, whatever state the composer bridge is in, and off nothing else (<c>embedded/claude-code/hooks/bridge.ts</c>).
     /// The cards' page once said that the person's Enter on a press the plugin left in the box sends the sentence without
-    /// it; in Claude Code's desktop app on Windows such an Enter, after the person had stopped Claude with Esc, sent the
-    /// press with its stamp. The page says the hook's rule as the code has it and what was seen beside it, and claims no
-    /// cause.
+    /// it; in Claude Code's desktop app on Windows such an Enter on a press alone in the box sent it with its stamp, and the
+    /// record of that session shows why: the app had put a block of its own, <c>&lt;widget_context_hint&gt;</c>, after the
+    /// person's words, so the prompt was not exactly a stamped sentence. The page says the hook's rule as the code has it
+    /// and that case as it was seen, and nothing of a Stop.
     /// </summary>
     [Fact]
-    public void The_cards_page_says_which_message_loses_its_stamp_and_what_was_seen_after_Esc()
+    public void The_cards_page_says_which_message_loses_its_stamp_and_that_a_note_of_the_desktop_app_kept_one()
     {
         var cards = Page("docs", "cards.md");
         var sent = Flat(Section(cards, "## 1. "));
         Assert.Contains("Where the plugin does not take a stamped sentence, the sentence stays in the box with its stamp. The plugin takes the stamp off a message that is exactly one of the cards' sentences and its stamp, with nothing before or after them, as it enters, so your message and your agent read the sentence alone; any other message enters as it stands, stamp included, as a press in a draft of yours does when you press Enter,", sent, StringComparison.Ordinal);
-        Assert.Contains("Seen on Windows in Claude Code's desktop app all the same: after you stopped Claude with Esc, your Enter on a press left alone in the box sent it with its stamp; why is not known.", sent, StringComparison.Ordinal);
+        Assert.Contains("Seen on Windows in Claude Code's desktop app: your Enter on a press left alone in the box sent it with its stamp all the same. The app had added a note of its own about the conversation's cards after your words (a `<widget_context_hint>` block), and a message with anything after the stamp enters as it stands.", sent, StringComparison.Ordinal);
         Assert.DoesNotContain("press Enter on the box as it stands and the plugin takes the stamp off", sent, StringComparison.Ordinal);
 
         var limits = Flat(Section(cards, "## 5. "));
-        Assert.Contains("Where Jason's plugin is not running in Claude Code, or you press Enter yourself on a press with a draft of yours or anything else in the box, a stamp you send goes with your message as you see it; it means nothing to your agent. Seen on Windows in Claude Code's desktop app, it went with a press alone in the box too, sent by your Enter after you had stopped Claude with Esc.", limits, StringComparison.Ordinal);
+        Assert.Contains("Where Jason's plugin is not running in Claude Code, or you press Enter yourself on a press with a draft of yours or anything else in the box, a stamp you send goes with your message as you see it; it means nothing to your agent. Seen on Windows in Claude Code's desktop app, it went with a press alone in the box too: the app had added a note of its own after your words.", limits, StringComparison.Ordinal);
         Assert.DoesNotContain("on a press you changed", limits, StringComparison.Ordinal);
+
+        foreach (var section in new[] { sent, limits })
+        {
+            Assert.DoesNotContain("with Esc", section, StringComparison.Ordinal);
+            Assert.DoesNotContain("why is not known", section, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>

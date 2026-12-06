@@ -53,8 +53,9 @@ public partial class ReleaseNotesTests
     /// <summary>
     /// A card drawn for a fresh answer only tries to scroll itself into view: that scroll was never seen to move the view.
     /// And the person's Enter on a press the jason plugin left alone in the message box was seen, in Claude Code's desktop
-    /// app on Windows after an Esc, to send the press with its stamp. So no release's notes say that such a card scrolls
-    /// itself into view, or that an Enter on a press left in the box sends the sentence without its stamp.
+    /// app on Windows, to send the press with its stamp, because the app had put a note of its own after the person's
+    /// words. So no release's notes say that such a card scrolls itself into view, that an Enter on a press left in the
+    /// box sends the sentence without its stamp, or that stopping Claude with Esc had anything to do with it.
     /// </summary>
     [Fact]
     public void No_notes_say_a_fresh_card_scrolls_itself_into_view_or_that_an_Enter_on_a_press_left_in_the_box_drops_its_stamp()
@@ -64,6 +65,7 @@ public partial class ReleaseNotesTests
 
         Assert.DoesNotContain("scrolls itself into view", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("your Enter on the box as it stands sends the sentence without it", notes, StringComparison.Ordinal);
+        Assert.DoesNotContain("stopped Claude with Esc", notes, StringComparison.Ordinal);
     }
 
     /// <summary>The namespace a source file declares, file-scoped or in a block, or nothing where it declares none.</summary>

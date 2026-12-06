@@ -262,9 +262,11 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   Enter on one the bridge left in the box; never a command's line or a prompt marked `isMeta`), whatever the bridge's
   state, armed or not, after a Stop or not, so the model and the conversation read the sentence alone; any other
   prompt enters as typed, a press in a draft among them, stamp included, its stamp spent all the same, so a recall of
-  it is not sent, but for the two cases the limits below name. Seen in Claude Code's desktop app on Windows all the
-  same: after the person's Esc stopped a turn, their Enter on a press the bridge had left alone in the box entered
-  with its stamp; why is not known. A stamped sentence the bridge will not send (its card's call spent, a Go not
+  it is not sent, but for the two cases the limits below name. Seen in Claude Code's desktop app on Windows: the
+  person's Enter on a press the bridge had left alone in the box entered with its stamp; the session's record shows the
+  app's own `<widget_context_hint>` block after their words in that prompt, as in every prompt they typed in that
+  conversation, so the prompt was not exactly a stamped sentence; taking the stamp off where only such a block follows
+  it is not built. A stamped sentence the bridge will not send (its card's call spent, a Go not
   allowed, after a Stop, a stamp outside the minute, a press in a box that is not the draft last read with that press
   put into it) spends its stamp and stays in the box, and so does a press a read found and the box then lost or
   changed around it, should it come back. The newest two
@@ -595,10 +597,12 @@ Named here, not mended:
 - The stamp is visible: the person may see it in the box for a moment before the bridge sends the sentence, and it
   stays there where the bridge does not take the sentence; the plugin's `prompt.submit` hook takes it off a prompt that
   is exactly the sentence and its stamp, while a press in a draft, or with anything else in the box, is sent with it.
-  In the desktop app on Windows, after the person's Esc stopped a turn, their Enter on a press left alone in the box
-  was seen to send it with its stamp. Where the plugin is not running, the stamp goes with the message as typed. Where
-  the page's clock and the engine's differ by more than a minute, as for a session that runs on another computer,
-  nothing is sent, and the stamped sentence waits for the person's Enter.
+  In the desktop app on Windows, the person's Enter on a press left alone in the box was seen to send it with its stamp:
+  the session's record shows the app's own `<widget_context_hint>` block after their words in that prompt, as in every
+  prompt they typed in that conversation, so the prompt was not exactly a stamped sentence, and taking the stamp off
+  where only such a block follows it is not built. Where the plugin is not running, the stamp goes with the message as
+  typed. Where the page's clock and the engine's differ by more than a minute, as for a session that runs on another
+  computer, nothing is sent, and the stamped sentence waits for the person's Enter.
 - At a draft's end, up to four characters with no letter or digit between the draft and a press are taken as the
   host's separator and are not in the draft put back: such characters the person types after the draft between two
   reads, in the moment of the press, are lost from it.
