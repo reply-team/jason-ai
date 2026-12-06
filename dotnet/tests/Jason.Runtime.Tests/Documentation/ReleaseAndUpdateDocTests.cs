@@ -14,6 +14,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// which settings decide it. Every number and name on it is printed from the code it describes, because a page
 /// that drifts from the runtime is worse than no page: it is believed.
 /// </summary>
+[Pages]
 public class ReleaseAndUpdateDocTests
 {
     [Fact]

@@ -484,4 +484,62 @@ public partial class PageClaimsTests
         Assert.Contains("macOS: the `Jason.app` the `jason` is inside, deleted by this verb", off, StringComparison.Ordinal);
         Assert.Contains("An application in `/Applications` is one for every account of the Mac, and taking it off takes it from all of them.", off, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// On Windows the installer and the uninstaller end a server of Jason's cards that runs from the carried executable,
+    /// which holds no work, and close no other process of it (<c>desktop/installer/uninstall.nsh</c>, held by
+    /// <c>desktop/test/installer-processes.test.ts</c>). The pages that state the installer's rule say so, the desktop's
+    /// page and the cards' page tell a person what it means for a session that is open and for a card asked for while the
+    /// installer runs, and nothing says such a process ends by itself. What follows for a session is said as it holds in
+    /// every host Claude Code has: the session goes on without Jason's cards until Claude Code starts the server again,
+    /// which a terminal session does on Reconnect in <c>/mcp</c> and a new session always does. Beside it, each of these
+    /// pages says what was seen and no wider: Claude Code's desktop app on Windows started the server again by itself at
+    /// the next card asked for in the same session. No page says that a session's next card starts it in every host.
+    /// </summary>
+    [Fact]
+    public void The_pages_say_the_Windows_installer_ends_a_server_of_the_cards_and_closes_no_other_process_of_Jason()
+    {
+        const string Cards = "A server of Jason's cards, the carried `jason.exe` started in its mode `mcp-server`, which Claude Code runs for each session open with Jason's plugin, holds no work: they end it";
+        const string Goes = "the session goes on without Jason's cards until Claude Code starts the server again; Claude Code in a terminal does so when ";
+        // Claude Code may list a plugin's server under a longer name than the plugin's own.
+        const string Own = " Reconnect for Jason's server in `/mcp`, and a new session always starts its own.";
+        // What one host was seen to do, said as seen: the host, the system and the moment, and nothing of any other host.
+        const string Seen = " Seen on Windows: Claude Code's desktop app started the server again by itself at the next card asked for in the same session.";
+        // A card is asked for again only once there is a server to draw it.
+        const string Again = "once the installer has ended and the server runs again (Reconnect, or a new session, as above), ask for the card again, and ";
+        string[] said = ["its next card starts the server again", "Where Claude Code restarts", "next card starts it again", "Reconnect for jason", "may stop: ask for the card again"];
+        var release = Flat(Page("docs", "release-and-update.md"));
+        Assert.Contains(Cards + ", and " + Goes + "the person chooses" + Own + Seen + " Any other process of it they never close: they stop it through the application's own `--stop-runtime` start,", release, StringComparison.Ordinal);
+        Assert.Contains("A person running them is asked first, about any process but a server of the cards, and nothing is ended or stopped before every question of the check has been answered OK; an update and a silent run are not asked.", release, StringComparison.Ordinal);
+        Assert.Contains("Windows: the application's uninstaller refuses while any process runs from its folder, this verb's included, but a server of Jason's cards, which it ends; so the verb starts one waiter,", Flat(Section(Page("docs", "release-and-update.md"), "## 9. ")), StringComparison.Ordinal);
+        Assert.DoesNotContain("and never close one:", release, StringComparison.Ordinal);
+        Assert.DoesNotContain("because the Windows installer refuses while any process runs from it.", release, StringComparison.Ordinal);
+
+        var readme = Flat(Page("desktop", "README.md"));
+        Assert.Contains(Cards + " once every question of the check has been answered OK, and " + Goes + "the person chooses" + Own + Seen + " Any other process of it they never close:", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("and never close one (", readme, StringComparison.Ordinal);
+
+        var desktop = Flat(Page("docs", "desktop.md"));
+        Assert.Contains("On Windows the installer also ends the server of Jason's cards that Claude Code runs for each session open with Jason's plugin. The server holds no work, and " + Goes + "you choose" + Own + Seen + " A card your agent asks for while the update installs", desktop, StringComparison.Ordinal);
+        Assert.Contains("A card your agent asks for while the update installs may not be drawn, or may start the server again from the version being replaced, and then the update may stop: " + Again + "install the update again ([cards](cards.md) §5).", desktop, StringComparison.Ordinal);
+
+        var cards = Flat(Section(Page("docs", "cards.md"), "## 5. "));
+        Assert.Contains("On Windows, Jason Desktop's installer ends the cards' server of every Claude Code session open with Jason's plugin, at an update as at any install. The server holds no work, and " + Goes + "you choose" + Own + Seen + " The installer ends the server once each question it asks you about Jason's processes has been answered OK,", cards, StringComparison.Ordinal);
+        // Run again by a road that ends the server again: the installer's, which the `jason update apply` of 0.52.2 or later
+        // hands the update to, passing the server over; the one of 0.52.1 and earlier refuses while one runs from the
+        // carried path.
+        Assert.Contains("A card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being replaced, and then the install may stop: " + Again + "run the install again by Jason Desktop's update item or its installer, or by the `jason update apply` of 0.52.2 or later, which leaves the server to the installer; the one of 0.52.1 and earlier refuses while the server runs.", cards, StringComparison.Ordinal);
+        Assert.DoesNotContain("run the install again by Jason Desktop's update item or its installer.", cards, StringComparison.Ordinal);
+
+        var include = Page("desktop", "installer", "uninstall.nsh");
+        Assert.DoesNotContain("by itself", include, StringComparison.Ordinal);
+        Assert.DoesNotContain("starts again at the session's next card", include, StringComparison.Ordinal);
+        foreach (var page in new[] { release, readme, desktop, cards, Flat(include) })
+        {
+            foreach (var words in said)
+            {
+                Assert.DoesNotContain(words, page, StringComparison.Ordinal);
+            }
+        }
+    }
 }

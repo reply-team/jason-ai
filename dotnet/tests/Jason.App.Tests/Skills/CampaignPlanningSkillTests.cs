@@ -8,6 +8,7 @@ namespace Jason.App.Tests.Skills;
 /// often takes for an audience nobody has tried. The pack's own guards hold its shape; these hold two sentences a session
 /// plans by, which an edit could otherwise remove with every test green.
 /// </summary>
+[Pages]
 public sealed partial class CampaignPlanningSkillTests
 {
     /// <summary>

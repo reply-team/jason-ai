@@ -9,6 +9,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// above the list of capabilities a provider may lack for a while. Both are held to the code the runtime admits, so the
 /// word a page teaches is the word the runtime accepts, under the class it accepts it with.
 /// </summary>
+[Pages]
 public sealed partial class CapabilityNotOfferedDocTests
 {
     private static readonly string Code = "`" + UnjudgedOutcomeCodes.CapabilityNotOffered + "`";

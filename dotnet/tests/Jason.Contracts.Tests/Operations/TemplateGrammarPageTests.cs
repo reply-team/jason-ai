@@ -1,4 +1,5 @@
 using Jason.Contracts.Operations;
+using Jason.Runtime.Tests;
 
 namespace Jason.Contracts.Tests.OperationContracts;
 
@@ -7,6 +8,7 @@ namespace Jason.Contracts.Tests.OperationContracts;
 /// name the page lists and the code does not, or the other way round, or the same one said differently, is a failure
 /// that names the row.
 /// </summary>
+[Pages]
 public class TemplateGrammarPageTests
 {
     private const string Constructs = "### What a template may write";

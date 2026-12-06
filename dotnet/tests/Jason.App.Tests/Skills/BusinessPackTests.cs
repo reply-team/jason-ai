@@ -14,6 +14,7 @@ namespace Jason.App.Tests.Skills;
 /// did; what it said about where work lives, and about which document decides what an operation is, does. The
 /// guards here hold that boundary rather than the prose.
 /// </remarks>
+[Pages]
 public class BusinessPackTests
 {
     [Fact]

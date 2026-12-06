@@ -14,6 +14,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// counts as an item that has ended, and the bounds of a wait with the codes it is refused with. A page that drifted from
 /// any of them would teach a role's author a wait the runtime does not keep.
 /// </summary>
+[Pages]
 public partial class WaitingDocTests
 {
     [Fact]

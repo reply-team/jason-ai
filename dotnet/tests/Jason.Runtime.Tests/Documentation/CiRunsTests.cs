@@ -13,16 +13,19 @@ namespace Jason.Runtime.Tests.Documentation;
 /// every check, macOS included, once it is ready; a push to it that changes nothing but documentation since the tree its
 /// last run of every check tested runs the Linux set. The version pull request — one into <c>main</c>, not from a release
 /// branch, that changes the version prefix's line and the pins the version guards hold to it and nothing else — runs
-/// linux-x64 alone, testing the critical tier under the leg's own name. Any other pull request into <c>main</c> runs the
-/// Linux set. All three report every other check <c>main</c>'s ruleset requires as skipped by rule, under its own name.
-/// Every ready pull request's run, and a push to <c>main</c> that runs every check, keeps a record named by the tree it
-/// tested, of the set it ran and the ref it ran on. A push to <c>main</c> or to a release branch whose tree a run that
+/// linux-x64 alone, testing the critical tier under the leg's own name. A ready pull request into <c>main</c> that changes
+/// pages alone — Markdown that no release packs, outside <c>dotnet/</c>, <c>.github/</c> and <c>plugins/</c>, a plain file
+/// before and after — runs the pages set: linux-x64 testing the tests that read a page, with no package, and the desktop's
+/// page tests. Any other pull request into <c>main</c> runs the Linux set. All four report every other check
+/// <c>main</c>'s ruleset requires as skipped by rule, under its own name. Every ready pull request's run but the pages
+/// set's, and a push to <c>main</c> that runs every check, keeps a record named by the tree it tested, of the set it ran
+/// and the ref it ran on. A push to <c>main</c> or to a release branch whose tree a run that
 /// passed recorded, on any ref, runs the version alone, and <c>main</c> passes over the record of a pull request into a
 /// release branch; a push to <c>main</c> with no such record whose one commit changes documentation alone against its
 /// parent runs the version alone as well. Any other push to <c>main</c> runs every check, and any other push to a release
 /// branch the Linux set. A run started by hand runs every check, and nothing runs nightly. A draft's push, a pull request
-/// into a release branch and the version pull request test the critical tier alone; every other run tests the whole
-/// suite, which runs once per release on the release's pull request. A hotfix's pull request — one into <c>main</c> from a
+/// into a release branch and the version pull request test the critical tier alone, the pages set the tests that carry the
+/// Pages trait; every other run tests the whole suite, which runs once per release on the release's pull request. A hotfix's pull request — one into <c>main</c> from a
 /// branch <c>hotfix/&lt;name&gt;</c> of this repository — is refused, draft or ready, when it changes what a hotfix may not
 /// change; once it is ready it builds every platform and tests the critical tier on each, and <c>main</c> passes its
 /// record over. Read out of ci.yml, and the steps that decide are run rather than read, so what these facts hold is what a
@@ -45,6 +48,26 @@ public class CiRunsTests
 
     /// <summary>The condition a step carries when it needs the macOS archive, which only a run that builds macOS has.</summary>
     private const string Macos = "needs.version.outputs.macos == 'true'";
+
+    /// <summary>The condition of the job that packages each platform: every set that builds anything but the pages set.</summary>
+    private const string Package = "needs.version.outputs.package == 'true'";
+
+    /// <summary>The condition of the desktop's job: every set that runs the Linux set's other jobs, and the pages set.</summary>
+    private const string Desktop = "needs.version.outputs.desktop == 'true'";
+
+    /// <summary>The condition a step carries when only a run of the whole suite needs it.</summary>
+    private const string Whole = "needs.version.outputs.whole == 'true'";
+
+    /// <summary>The condition a step carries when only the pages set runs it, and when the pages set alone leaves it out.</summary>
+    private const string OnPages = "needs.version.outputs.pages == 'true'";
+
+    private const string NotOnPages = "needs.version.outputs.pages != 'true'";
+
+    /// <summary>The set a ready pull request into <c>main</c> that changes pages alone runs.</summary>
+    private const string PagesSet = "pages";
+
+    /// <summary>What a test step of ci.yml adds to the script that runs the tests to test the pages group alone.</summary>
+    private const string PagesSwitch = "-Pages";
 
     /// <summary>The condition of the job that reports the checks a rule skipped.</summary>
     private const string Skipping = "needs.version.outputs.skipping == 'true'";
@@ -82,7 +105,10 @@ public class CiRunsTests
     /// <summary>The set the version pull request runs once it is ready.</summary>
     private const string VersionOnly = "version-only";
 
-    /// <summary>The twelve checks the main branch's ruleset requires before a merge.</summary>
+    /// <summary>
+    /// Twelve of the thirteen checks the main branch's ruleset requires before a merge. The thirteenth, install.sh on
+    /// macos, is named beside them by the rows that expect it, where a run reports it.
+    /// </summary>
     private static readonly string[] Required =
     [
         "The version this tree carries",
@@ -204,6 +230,10 @@ public class CiRunsTests
     private static Run AHotfix(string action = "ready_for_review", string draft = "false", string target = "main", string headRepository = ThisRepository, params string[] paths) =>
         new("pull_request", action, draft, Listing: ChangedAll(paths.Length > 0 ? paths : ["dotnet/src/Jason.App/Program.cs"]), Target: target, Branch: HotfixBranch, Base: Tested, HeadRepository: headRepository);
 
+    /// <summary>A pull request into <c>main</c>, ready unless told otherwise, that changes <c>README.md</c> alone against its base, which it lists.</summary>
+    private static Run APagesChange(string action = "ready_for_review", string draft = "false") =>
+        new("pull_request", action, draft, Listing: Changed("README.md"), Base: Tested);
+
     /// <summary>A ready pull request into <c>main</c> that moves the version: its base, the four pins moved, and the props file's prefix line alone.</summary>
     private static Run TheVersionPullRequest(string action = "ready_for_review", string draft = "false") =>
         new("pull_request", action, draft, Listing: PinsMoved(), Base: AtTheBase, Props: (PropsAtTheBase, PropsMoved));
@@ -226,6 +256,14 @@ public class CiRunsTests
         ["a push to the release's pull request with no record found"] = (new Run("pull_request", "synchronize", "false", Branch: ReleaseBranch), "everything"),
         ["marking another pull request into main ready"] = (new Run("pull_request", "ready_for_review", "false"), "not-the-release"),
         ["a push after ready to another pull request into main"] = (new Run("pull_request", "synchronize", "false", AnotherTree, Changed("dotnet/src/Jason.App/Program.cs")), "not-the-release"),
+        ["marking a pull request into main that changes pages alone ready"] = (APagesChange(), PagesSet),
+        ["opening a pull request into main that changes pages alone ready"] = (APagesChange("opened"), PagesSet),
+        ["a push after ready to a pull request into main that changes pages alone"] = (APagesChange("synchronize"), PagesSet),
+        ["marking a fork's pull request into main that changes pages alone ready"] = (APagesChange() with { HeadRepository = AFork }, PagesSet),
+        ["a push to a pull request into main that changes pages alone while it is a draft"] = (APagesChange("synchronize", "true"), "linux"),
+        ["marking a pull request into a release branch that changes pages alone ready"] = (APagesChange() with { Target = ReleaseBranch }, "linux"),
+        ["marking a hotfix's pull request into main that changes pages alone ready"] = (AHotfix(paths: "README.md"), Hotfix),
+        ["marking the release's pull request that changes pages alone ready"] = (APagesChange() with { Branch = ReleaseBranch }, "everything"),
         ["marking the version pull request ready"] = (TheVersionPullRequest(), VersionOnly),
         ["a push after ready to the version pull request"] = (TheVersionPullRequest("synchronize"), VersionOnly),
         ["a push to the version pull request while it is a draft"] = (TheVersionPullRequest("synchronize", "true"), "linux"),
@@ -262,6 +300,7 @@ public class CiRunsTests
         ["documentation"] = (TheLinuxSet, ["win-x64", "osx-arm64", "an update on win-x64"]),
         ["not-the-release"] = (TheLinuxSet, ["win-x64", "osx-arm64", "an update on win-x64"]),
         [VersionOnly] = (["The version this tree carries", "linux-x64"], ["win-x64", "osx-arm64", "an update on linux-x64", "an update on win-x64"]),
+        [PagesSet] = (["The version this tree carries", "linux-x64", "The desktop on ubuntu"], ["win-x64", "osx-arm64", "an update on linux-x64", "an update on win-x64"]),
         [Hotfix] = (TheHotfixSet, ["an update on win-x64"]),
         ["tested"] = (["The version this tree carries"], ["linux-x64", "win-x64", "osx-arm64", "an update on linux-x64", "an update on win-x64"]),
         ["everything"] = ([.. Required, "install.sh on macos"], []),
@@ -317,7 +356,7 @@ public class CiRunsTests
         var version = Mapping(Jobs(), "version");
 
         var outputs = Mapping(version, "outputs");
-        foreach (var output in new[] { "full", "build", "linux", "macos", "tier", "platforms", "tests", "updates", "rids", "skipping", "skipped" })
+        foreach (var output in new[] { "full", "build", "linux", "macos", "tier", "pages", "whole", "package", "desktop", "platforms", "tests", "updates", "rids", "skipping", "skipped" })
         {
             Assert.Equal($"${{{{ steps.legs.outputs.{output} }}}}", Scalar(outputs, output));
         }
@@ -567,8 +606,9 @@ public class CiRunsTests
 
     /// <summary>
     /// The deciding step's words for each set — the jobs only a run of every check needs, the platform legs, the Linux set's
-    /// other jobs, and the steps that need the macOS archive — and the legs each matrix runs: every platform when every check
-    /// runs, Linux alone on the Linux set and on the version pull request, which runs no update, every platform on a hotfix's
+    /// other jobs, the steps that need the macOS archive, the pages set, the steps only the whole suite needs, the packages
+    /// and the desktop's job — and the legs each matrix runs: every platform when every check runs, Linux alone on the Linux
+    /// set, on the version pull request and on the pages set, neither of which runs an update, every platform on a hotfix's
     /// pull request, with the update on linux-x64 alone, none where the tree was tested already. And it says which case it took and why, in the run's summary.
     /// </summary>
     [Theory]
@@ -581,19 +621,23 @@ public class CiRunsTests
 
         Assert.Equal(set is "everything" ? "true" : "false", said["full"]);
         Assert.Equal(set is "tested" or "none" ? "false" : "true", said["build"]);
-        Assert.Equal(set is "tested" or "none" or VersionOnly ? "false" : "true", said["linux"]);
+        Assert.Equal(set is "tested" or "none" or VersionOnly or PagesSet ? "false" : "true", said["linux"]);
         Assert.Equal(set is "everything" ? "true" : "false", said["macos"]);
+        Assert.Equal(set is PagesSet ? "true" : "false", said["pages"]);
+        Assert.Equal(set is "tested" or "none" or PagesSet ? "false" : "true", said["package"]);
+        Assert.Equal(set is "tested" or "none" or VersionOnly ? "false" : "true", said["desktop"]);
+        Assert.Equal(set is "tested" or "none" or PagesSet || said["tier"] == "true" ? "false" : "true", said["whole"]);
         Assert.Equal(Sets[set].SkippedByRule.Length > 0 ? "true" : "false", said["skipping"]);
 
         string[] platforms = set switch
         {
             "everything" or Hotfix => ["linux-x64", "win-x64", "osx-arm64"],
-            "linux" or "documentation" or "not-the-release" or VersionOnly => ["linux-x64"],
+            "linux" or "documentation" or "not-the-release" or VersionOnly or PagesSet => ["linux-x64"],
             _ => [],
         };
         Assert.Equal(platforms, Legs(said["platforms"]).Select(leg => leg["rid"]));
         Assert.Equal(
-            platforms.Where(rid => rid != "osx-arm64" && set != VersionOnly && (set != Hotfix || rid == "linux-x64")),
+            platforms.Where(rid => rid != "osx-arm64" && set is not (VersionOnly or PagesSet) && (set != Hotfix || rid == "linux-x64")),
             Legs(said["updates"]).Select(leg => leg["rid"]));
         Assert.Equal(string.Join(',', platforms), said["rids"]);
 
@@ -873,6 +917,172 @@ public class CiRunsTests
         Assert.Contains($"this commit's tree is {Tree}", decided.Summary, StringComparison.Ordinal);
     }
 
+    // --- a pull request into main that changes pages alone ---------------------------------------------------------
+
+    /// <summary>
+    /// A ready pull request into <c>main</c> that changes <c>README.md</c> alone, from a branch of this repository or from a
+    /// fork, runs the pages set: the version, linux-x64 testing one part, the pages — the tests that read a page — with no
+    /// package, and the desktop's job, which runs its page tests and the download address's. Every other check the ruleset
+    /// requires reports, as skipped by rule or by its own condition: thirteen names, with install.sh on macos. The run keeps
+    /// no record, and its summary says which case it took, why, and the paths it judged.
+    /// </summary>
+    [Theory]
+    [InlineData(ThisRepository)]
+    [InlineData(AFork)]
+    [Critical(Family.B7, "a pull request that changes pages alone runs the tests that read a page and reports every check the ruleset requires")]
+    public void A_ready_pull_request_into_main_that_changes_the_readme_alone_runs_the_pages_set(string headRepository)
+    {
+        var decided = Decide(APagesChange() with { HeadRepository = headRepository });
+        var said = decided.Outputs;
+
+        Assert.True(said["set"] == PagesSet, $"it took the set '{said["set"]}': {decided.Summary}");
+        Assert.Equal(
+            ["build=true", "desktop=true", "full=false", "linux=false", "macos=false", "package=false", "pages=true", "skipping=true", "tier=false", "whole=false"],
+            new[] { "build", "desktop", "full", "linux", "macos", "package", "pages", "skipping", "tier", "whole" }.Select(word => $"{word}={said[word]}"));
+
+        var leg = Assert.Single(Legs(said["tests"]));
+        Assert.Equal(
+            ["rid=linux-x64", "os=ubuntu-latest", "part=the pages", "projects=", "namespaces=", "classes=", "not_namespaces=", "not_classes="],
+            leg.Select(pair => $"{pair.Key}={pair.Value}"));
+        Assert.Equal(["linux-x64"], Legs(said["platforms"]).Select(platform => platform["name"]));
+        Assert.Empty(Legs(said["updates"]));
+        Assert.Equal("linux-x64", said["rids"]);
+        Assert.Equal(["linux-x64 tests: the pages"], PartsReported(said));
+
+        var (ran, byRule, byCondition) = Report(said);
+        Assert.Equal(["The desktop on ubuntu", "The version this tree carries", "linux-x64"], ran.Order(StringComparer.Ordinal));
+        Assert.Equal(["an update on linux-x64", "an update on win-x64", "osx-arm64", "win-x64"], byRule.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["The UI on ubuntu", "The suite under a release's version", "install.ps1 on windows", "install.sh on macos", "install.sh on ubuntu", "jason.exe on a Windows older than 24H2"],
+            byCondition.Order(StringComparer.Ordinal));
+        string[] thirteen = [.. Required, "install.sh on macos"];
+        Assert.Equal(13, thirteen.Length);
+        Assert.Equal(thirteen.Order(StringComparer.Ordinal), ran.Concat(byRule).Concat(byCondition).Order(StringComparer.Ordinal));
+
+        var why = $"a pull request into main from {FeatureBranch} changes pages alone: it runs the tests that read a page, on linux-x64 and in the desktop's job, and reports every other check as skipped by rule; the push its squash makes changes documentation alone and tests nothing again";
+        Assert.All(Legs(said["skipped"]), skipped => Assert.Equal(why, skipped["why"]));
+        Assert.Contains($"**{PagesSet}**: {why}", decided.Summary, StringComparison.Ordinal);
+        Assert.Contains(
+            "platforms -> linux-x64; tests -> the pages; parts -> the pages; updates -> ; skipped by rule -> win-x64, osx-arm64, an update on linux-x64, an update on win-x64",
+            decided.Stdout,
+            StringComparison.Ordinal);
+        Assert.Contains("changed against the base -> README.md", decided.Summary, StringComparison.Ordinal);
+
+        Assert.Equal("", said["record"]);
+        Assert.Null(decided.Record);
+    }
+
+    /// <summary>
+    /// Changes that are pages alone: Markdown that no release packs, outside <c>dotnet/</c>, <c>.github/</c> and
+    /// <c>plugins/</c>, a plain file before and after, the wiring check's page excepted — added, changed or removed, one or
+    /// several, the install page and the release notes among them.
+    /// </summary>
+    public static TheoryData<string, string[]> PagesAlone() => new()
+    {
+        { "README.md", Changed("README.md") },
+        { "a page added", Changed("docs/a-new-page.md") },
+        { "a page removed", Changed("docs/plugins.md", removed: true) },
+        { "several pages", ChangedAll("README.md", "docs/plugins.md", "CONTRIBUTING.md", "desktop/README.md", "examples/README.md") },
+        { "docs/INSTALL.md alone", Changed("docs/INSTALL.md") },
+        { "RELEASE-NOTES.md alone", Changed("RELEASE-NOTES.md") },
+        { "docs/contracts/README.md alone", Changed("docs/contracts/README.md") },
+        { "an operation's page alone", Changed("docs/contracts/operations/message.send.md") },
+    };
+
+    /// <summary>
+    /// A ready pull request into <c>main</c> whose change is pages alone runs the pages set, and the push its squash makes
+    /// to <c>main</c>, whose tree no run recorded, runs the version alone: a page is documentation, so the tests run once,
+    /// on the pull request, for a fork's too, whose record <c>main</c> never believes.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PagesAlone))]
+    public void A_pull_request_into_main_that_changes_pages_alone_runs_the_pages_set_and_the_push_its_squash_makes_runs_the_version_alone(string change, string[] listing)
+    {
+        var pull = Decide(APagesChange() with { Listing = listing });
+        Assert.True(pull.Outputs["set"] == PagesSet, $"{change}: the pull request took the set '{pull.Outputs["set"]}': {pull.Summary}");
+        Assert.Null(pull.Record);
+
+        var squash = Decide(new Run("push", Listing: listing, Base: Tested));
+        Assert.True(squash.Outputs["set"] == "tested", $"{change}: the push its squash makes took the set '{squash.Outputs["set"]}': {squash.Summary}");
+        Assert.Contains("every path this push changes against its parent is documentation", squash.Summary, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Changes that are not pages alone: a page with code; a contract document that is not Markdown; the wiring check's page,
+    /// which a test runs as code; Markdown a release packs — a skill's, the embedded plugin's, the chat's instructions, the
+    /// desktop's shell's and resources'; Markdown under <c>ui/</c>, which the UI's format check reads and the pages set
+    /// skips; Markdown under <c>plugins/</c>, <c>.github/</c> and <c>dotnet/</c>; any of those places named in other
+    /// capitals, which a file system that ignores case takes for the place; text and pictures that are not Markdown; a
+    /// page whose mode changes or that becomes a link; a name that ends in capitals; and no change at all.
+    /// </summary>
+    public static TheoryData<string, string[]> NotPagesAlone() => new()
+    {
+        { "a page and a file under dotnet/", ChangedAll("README.md", "dotnet/src/Jason.App/Program.cs") },
+        { "a file under docs/contracts/ that is not Markdown", Changed("docs/contracts/operations/message.send.json") },
+        { "the wiring check's page", Changed("docs/golden-path.md") },
+        { "a skill's page", Changed("skills/runtime/roles/researcher/SKILL.md") },
+        { "the embedded plugin's README", Changed("embedded/claude-code/README.md") },
+        { "the chat's instructions", Changed("desktop/chat-instructions.md") },
+        { "Markdown under the desktop's shell", Changed("desktop/shell/notes.md") },
+        { "Markdown under the desktop's resources", Changed("desktop/resources/notes.md") },
+        { "the UI's README, which the UI's format check reads", Changed("ui/README.md") },
+        { "a skill's page in other capitals", Changed("Skills/x.md") },
+        { "the embedded plugin's page in other capitals", Changed("Embedded/claude-code/x.md") },
+        { "the chat's instructions in other capitals", Changed("Desktop/Chat-Instructions.md") },
+        { "Markdown under plugins/ in other capitals", Changed("Plugins/reply/README.md") },
+        { "the wiring check's page in other capitals", Changed("Docs/Golden-Path.md") },
+        { "Markdown under ui/ in other capitals", Changed("UI/README.md") },
+        { "Markdown under plugins/", Changed("plugins/reply/README.md") },
+        { "Markdown under .github/", Changed(".github/release-notes-template.md") },
+        { "Markdown under dotnet/", Changed("dotnet/tests/README.md") },
+        { "llms.txt", Changed("llms.txt") },
+        { "a picture under docs/", Changed("docs/pictures/console.png") },
+        { "a page whose mode changes", Changed("README.md", "100755") },
+        { "a page that becomes a link", Changed("README.md", "120000") },
+        { "a page named in capitals", Changed("docs/NOTES.MD") },
+        { "nothing", Tested },
+    };
+
+    /// <summary>A ready pull request into <c>main</c> whose change is anything but pages alone runs the Linux set, as before.</summary>
+    [Theory]
+    [MemberData(nameof(NotPagesAlone))]
+    public void A_ready_pull_request_into_main_that_changes_more_than_pages_runs_the_linux_set(string change, string[] listing)
+    {
+        var decided = Decide(APagesChange() with { Listing = listing });
+        Assert.True(decided.Outputs["set"] == "not-the-release", $"{change}: the pull request took the set '{decided.Outputs["set"]}': {decided.Summary}");
+    }
+
+    /// <summary>
+    /// A pull request into <c>main</c> whose change against its base cannot be read — its base was not listed, or its listing
+    /// is not one git wrote — is not judged to be pages alone, and runs the Linux set.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_pull_request_into_main_whose_change_cannot_be_read_runs_the_linux_set(bool listed)
+    {
+        var decided = Decide(APagesChange() with { Base = listed ? ["not a line of git ls-tree"] : null });
+        Assert.True(decided.Outputs["set"] == "not-the-release", $"took the set '{decided.Outputs["set"]}': {decided.Summary}");
+        Assert.Contains("what it changes against its base could not be read", decided.Summary, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The sets whose ready run keeps a record of the tree it tested are the ones they were: the pages set is not among them,
+    /// so no later push, to <c>main</c> or to a release branch, leans on a tree only the pages' tests passed on. Read from
+    /// the step, so a set added to the list is seen here.
+    /// </summary>
+    [Fact]
+    [Critical(Family.B7, "no push leans on a tree only the pages' tests passed on")]
+    public void The_sets_that_keep_a_record_are_the_ones_they_were_and_the_pages_set_is_not_among_them()
+    {
+        var script = Scalar(Step("legs"), "run")!;
+        var keeping = Assert.Single(Regex.Matches(script, @"\$set -in ((?:'[a-z-]+'(?:, )?)+) -or \(\$set -eq 'linux' -and \$toRelease\)"));
+        Assert.Equal("'everything', 'not-the-release', 'version-only', 'hotfix'", keeping.Groups[1].Value);
+        Assert.Single(Regex.Matches(script, @"\(\$env:EVENT -eq 'push' -and -not \$toRelease -and \$set -eq 'everything'\)"));
+
+        Assert.Null(Decide(APagesChange()).Record);
+    }
+
     /// <summary>
     /// Every ready pull request's run keeps a record of the tree it tested, of the set it ran and of the ref it ran on, for
     /// the runs after it: the release's run of every check, for a push to it that changes documentation only and for the push
@@ -880,7 +1090,8 @@ public class CiRunsTests
     /// merge makes; and the run of any other pull request into <c>main</c>, the version pull request's and a hotfix's among
     /// them, for the push to <c>main</c> its squash makes, which passes a hotfix's over. So does a push to <c>main</c> that runs every check, for a release branch that
     /// takes <c>main</c> as it is; a push's record names no pull request. A draft's run keeps none, and neither does a push to
-    /// the release's pull request that changes documentation only, whose next push compares with its last run of every check.
+    /// the release's pull request that changes documentation only, whose next push compares with its last run of every check,
+    /// nor a pull request into <c>main</c> that changes pages alone, whose tree only the pages' tests ran on.
     /// The record is trusted only from a run that passed, which the step that looks asks the run.
     /// </summary>
     [Theory]
@@ -913,8 +1124,9 @@ public class CiRunsTests
     /// A draft's push tests the critical tier alone, on linux-x64, the one platform its Linux set builds, and so do a pull
     /// request into a release branch and the version pull request once they are ready, for which the tier is the ready run
     /// by rule, and a hotfix's pull request on every platform: the whole suite runs once per release, on the release's pull request, and locally before ready for a change
-    /// under <c>dotnet/</c>. Every other run tests the whole suite. Of the linux-x64 job's two test steps exactly one runs,
-    /// by the word the version job hands on, and only the one those two run filters the suite.
+    /// under <c>dotnet/</c>. A ready pull request into <c>main</c> that changes pages alone tests the pages group, the
+    /// tests that read a page. Every other run that tests tests the whole suite. Of the test job's three test steps exactly
+    /// one runs, by the words the version job hands on, and only the tier's and the pages' filter the suite.
     /// </summary>
     [Theory]
     [MemberData(nameof(CriticalKindsOfRunForTheTests))]
@@ -926,12 +1138,22 @@ public class CiRunsTests
         var decided = Decide(run);
 
         Assert.True(decided.Outputs["tier"] == (tier ? "true" : "false"), $"{kind} handed on tier '{decided.Outputs["tier"]}': {decided.Summary}");
-        var testing = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), step => StepRuns(step, decided.Outputs));
+        var running = TestSteps(Mapping(Jobs(), Testing)).Where(step => StepRuns(step, decided.Outputs)).ToList();
+        if (set is "tested" or "none")
+        {
+            // No part is decided, so the job runs no leg, and none of its test steps would.
+            Assert.Empty(running);
+            Assert.Contains("tests -> none", decided.Stdout, StringComparison.Ordinal);
+            return;
+        }
+
+        var testing = Assert.Single(running);
         var command = Scalar(testing, "run")!;
         Assert.True(
             Tiered(command) == tier,
-            $"{kind} runs '{command}', and {(tier ? "it tests the critical tier alone" : "only a draft's push, a pull request into a release branch, the version pull request and a hotfix's test less than the whole suite")}");
-        Assert.Contains(tier ? "tests -> the critical tier" : set is "tested" or "none" ? "tests -> none" : "tests -> the whole suite", decided.Stdout, StringComparison.Ordinal);
+            $"{kind} runs '{command}', and {(tier ? "it tests the critical tier alone" : "only a draft's push, a pull request into a release branch, the version pull request and a hotfix's test less than the whole suite, and a pull request into main that changes pages alone tests the pages")}");
+        Assert.True(Paged(command) == (set == PagesSet), $"{kind} runs '{command}', and only the pages set tests the pages group alone");
+        Assert.Contains(tier ? "tests -> the critical tier" : set == PagesSet ? "tests -> the pages" : "tests -> the whole suite", decided.Stdout, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1277,6 +1499,7 @@ public class CiRunsTests
     /// DEVELOPMENT.md prints it, kind by kind and pattern by pattern, in the same order.
     /// </summary>
     [Fact]
+    [Pages]
     public void The_page_prints_the_list_of_what_a_hotfix_may_not_change_that_the_workflow_reads()
     {
         var read = JsonNode.Parse(Scalar(Mapping(Step("legs"), "env"), "OUTSIDE_A_HOTFIX")!)!.AsArray()
@@ -1305,6 +1528,71 @@ public class CiRunsTests
     }
 
     /// <summary>
+    /// DEVELOPMENT.md says what a pull request into <c>main</c> that changes pages alone runs, and what the push its squash
+    /// makes runs, and its definition of a page names every place the deciding step's lists say a release packs or a check
+    /// the pages set skips reads, so the page and the rule cannot drift apart.
+    /// </summary>
+    [Fact]
+    [Pages]
+    public void The_page_says_what_a_pull_request_that_changes_pages_alone_runs_and_names_every_place_a_release_packs()
+    {
+        var page = Regex.Replace(Read(["DEVELOPMENT.md"]), @"\s+", " ");
+        Assert.Contains("A pull request into `main` that is neither the release's nor a hotfix's and changes pages alone runs the pages set once it is ready.", page, StringComparison.Ordinal);
+        Assert.Contains("The pages set is the version check, linux-x64 testing the tests that carry the `Pages` trait, every test whose outcome can depend on a page (`--filter-trait \"Category=Pages\"`), with no package, and the desktop's job running its page tests and the download address's tests; every other check reports as skipped.", page, StringComparison.Ordinal);
+        Assert.Contains("A page is documentation, so the push its squash makes to `main` gets the version check alone, and the tests run once.", page, StringComparison.Ordinal);
+
+        const string Definition = "A page is Markdown that no release packs and no check the pages set skips reads: outside `dotnet/`, `.github/` and `plugins/`, and outside `ui/`, whose Markdown the UI's format check reads; not under `skills/`, `embedded/`, `desktop/shell/` or `desktop/resources/`; not the chat's instructions (`desktop/chat-instructions.md`) and not the wiring check's page (`docs/golden-path.md`); a plain file before and after. A path that names one of these places in other capitals is no page either.";
+        Assert.Contains(Definition, page, StringComparison.Ordinal);
+        var run = Scalar(Step("legs"), "run")!;
+        Assert.Equal(["skills/", "embedded/", "desktop/chat-instructions.md", "desktop/shell/", "desktop/resources/"], Places(run, "packed"));
+        Assert.Equal(["ui/"], Places(run, "checked"));
+        Assert.All(Places(run, "packed").Concat(Places(run, "checked")), place => Assert.Contains($"`{place}`", Definition, StringComparison.Ordinal));
+    }
+
+    /// <summary>The places one of the deciding step's lists names, as written: <c>$name = @('…', '…')</c>.</summary>
+    private static List<string> Places(string run, string name)
+    {
+        var list = Regex.Match(run, $@"\${name} = @\(((?:'[^']+'(?:, )?)+)\)");
+        Assert.True(list.Success, $"the deciding step names no list ${name}");
+        return [.. Regex.Matches(list.Groups[1].Value, "'([^']+)'").Select(match => match.Groups[1].Value)];
+    }
+
+    /// <summary>
+    /// The tests job ends with a step that fails a part for which the version job named none of the whole suite, the
+    /// critical tier and the pages: every step that tests runs on one of those words, so a set that builds and names none
+    /// of them would otherwise end green having run no test. Any one of them lets the part through.
+    /// </summary>
+    [Theory]
+    [InlineData("false", "false", "false", false)]
+    [InlineData("", "", "", false)]
+    [InlineData("true", "false", "false", true)]
+    [InlineData("false", "true", "false", true)]
+    [InlineData("false", "false", "true", true)]
+    public void The_tests_job_fails_a_part_for_which_the_version_job_named_no_group_of_tests(string whole, string tier, string pages, bool passes)
+    {
+        var closing = Steps(Mapping(Jobs(), Testing))[^1];
+        Assert.Equal("The version job named a group of tests for this part", Scalar(closing, "name"));
+        Assert.Null(Node(closing, "if"));
+        var env = Mapping(closing, "env");
+        Assert.Equal(
+            ["${{ needs.version.outputs.whole }}", "${{ needs.version.outputs.tier }}", "${{ needs.version.outputs.pages }}"],
+            new[] { "WHOLE", "TIER", "PAGES" }.Select(name => Scalar(env, name)));
+
+        var ran = RunTests(closing, [], environment: new() { ["WHOLE"] = whole, ["TIER"] = tier, ["PAGES"] = pages });
+
+        Assert.True(passes ? ran.Exit == 0 : ran.Exit != 0, $"whole '{whole}', tier '{tier}', pages '{pages}': the step exited {ran.Exit}: {ran.Output}");
+        Assert.Empty(ran.Calls);
+        if (!passes)
+        {
+            Assert.Contains("named none of the whole suite, the critical tier and the pages", ran.Output, StringComparison.Ordinal);
+
+            // In one annotation line, as the workflow's other refusals say theirs: a thrown error's view is wrapped to the
+            // console's width, which differs by runner, and would split the sentence.
+            Assert.Contains("::error title=No tests::The version job named none of the whole suite, the critical tier and the pages for this part, so it ran no test.", ran.Output, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// Each platform's critical tier says on the run's summary how many minutes it took, under the leg's own title: on a
     /// hotfix's run that is one figure a platform, so a platform whose tier grows slow shows on every such run.
     /// </summary>
@@ -1325,26 +1613,31 @@ public class CiRunsTests
     }
 
     /// <summary>
-    /// Only one step of the workflows filters the suite by trait: the test job's step a draft's push, a pull request into a
-    /// release branch and the version pull request run, which is the job's whole-suite step with the tier's switch after it,
-    /// so both test the same build. The whole-suite step runs one part of it, by project and namespace, and the parts
-    /// together are the whole suite, as the rows on the parts below hold. The release workflow's step is the only other one that filters, and it carries the same
-    /// filter: the tag is the tree the release's pull request tested whole, so at the tag the critical tier runs under the
-    /// tag's version. Every other test step — the job's whole-suite step and the suite under a release's version — runs the
-    /// whole suite.
+    /// Two steps of ci.yml filter the suite by trait, each by its own: the test job's step a draft's push, a pull request
+    /// into a release branch and the version pull request run, which is the job's whole-suite step with the tier's switch
+    /// after it, and the step the pages set runs, which is the same step with the pages' switch after it, so all three test
+    /// the same build. The whole-suite step runs one part of it, by project and namespace, and the parts together are the
+    /// whole suite, as the rows on the parts below hold. The release workflow's step is the only other one that filters,
+    /// and it carries the tier's filter: the tag is the tree the release's pull request tested whole, so at the tag the
+    /// critical tier runs under the tag's version. Every other test step — the job's whole-suite step and the suite under a
+    /// release's version — runs the whole suite.
     /// </summary>
     [Fact]
-    [Critical(Family.B7, "the filtered test steps are the tier's and the release's tier at the tag, and every other step tests the whole suite")]
-    public void Only_the_step_that_tests_the_critical_tier_filters_the_suite()
+    [Critical(Family.B7, "the filtered test steps are the tier's, the pages' and the release's tier at the tag, and every other step tests the whole suite")]
+    public void Only_the_steps_that_test_the_critical_tier_and_the_pages_filter_the_suite_each_by_its_own_trait()
     {
         var jobs = Jobs();
         var steps = TestSteps(Mapping(jobs, Testing));
         var tier = Assert.Single(steps, step => Scalar(step, "if") == "needs.version.outputs.tier == 'true'");
-        var whole = Assert.Single(steps, step => Scalar(step, "if") == "needs.version.outputs.tier != 'true'");
-        Assert.Equal(2, steps.Count);
+        var pages = Assert.Single(steps, step => Scalar(step, "if") == OnPages);
+        var whole = Assert.Single(steps, step => Scalar(step, "if") == Whole);
+        Assert.Equal(3, steps.Count);
         Assert.Contains(RanSwitch, Scalar(whole, "run"), StringComparison.Ordinal);
         Assert.Equal($"{Scalar(whole, "run")!.Replace(RanSwitch, string.Empty, StringComparison.Ordinal)} {TierSwitch}", Scalar(tier, "run"));
-        Assert.False(Tiered(Scalar(whole, "run")!), "the whole suite's step tests the critical tier alone");
+        Assert.Equal($"{Scalar(whole, "run")!.Replace(RanSwitch, string.Empty, StringComparison.Ordinal)} {PagesSwitch}", Scalar(pages, "run"));
+        Assert.False(Tiered(Scalar(whole, "run")!) || Paged(Scalar(whole, "run")!), "the whole suite's step tests a group alone");
+        Assert.False(Paged(Scalar(tier, "run")!), "the tier's step tests the pages group");
+        Assert.False(Tiered(Scalar(pages, "run")!), "the pages' step tests the critical tier");
 
         var atTheTag = Mapping(Parse(Read(Release)), "jobs").Children.Values.Cast<YamlMappingNode>().SelectMany(TestSteps)
             .Select(step => Scalar(step, "run")!)
@@ -1353,11 +1646,11 @@ public class CiRunsTests
         Assert.Contains(TierFilter, atTheTagCommand, StringComparison.Ordinal);
 
         var others = jobs.Children.Values.Cast<YamlMappingNode>().SelectMany(TestSteps)
-            .Where(step => step != tier)
+            .Where(step => step != tier && step != pages)
             .Select(step => Scalar(step, "run")!)
             .ToList();
         Assert.True(others.Count >= 2, $"Only {others.Count} other test steps were found: {string.Join(" | ", others)}");
-        Assert.All(others, command => Assert.False(command.Contains("filter", StringComparison.OrdinalIgnoreCase) || Tiered(command), $"'{command}' filters the suite"));
+        Assert.All(others, command => Assert.False(command.Contains("filter", StringComparison.OrdinalIgnoreCase) || Tiered(command) || Paged(command), $"'{command}' filters the suite"));
     }
 
     /// <summary>
@@ -1679,8 +1972,10 @@ public class CiRunsTests
     }
 
     /// <summary>
-    /// Every job but the version job's runs on one of its words: the platform legs on <c>build</c>, the Linux set's other
-    /// jobs on <c>linux</c>, the jobs only a run of every check needs on <c>full</c>, and the stand-in on <c>skipping</c>.
+    /// Every job but the version job's runs on one of its words: the platform's tests and its check on <c>build</c>, its
+    /// package on <c>package</c>, which the pages set leaves out, the Linux set's other jobs on <c>linux</c>, the desktop's
+    /// on <c>desktop</c>, which the pages set runs too, the jobs only a run of every check needs on <c>full</c>, and the
+    /// stand-in on <c>skipping</c>.
     /// </summary>
     [Fact]
     public void Every_job_runs_on_one_of_the_version_job_s_words()
@@ -1691,7 +1986,7 @@ public class CiRunsTests
         {
             ["version"] = null,
             ["release-stamp"] = Full,
-            [Packaging] = Build,
+            [Packaging] = Package,
             [Testing] = Build,
             [Platform] = Always,
             ["older-windows"] = Full,
@@ -1700,7 +1995,7 @@ public class CiRunsTests
             ["union-windows"] = Full,
             ["union-macos"] = Full,
             ["ui"] = Linux,
-            ["desktop"] = Linux,
+            ["desktop"] = Desktop,
             [StandIn] = Skipping,
         };
         Assert.Equal(expected.OrderBy(pair => pair.Key, StringComparer.Ordinal), conditions.OrderBy(pair => pair.Key, StringComparer.Ordinal));
@@ -1792,13 +2087,14 @@ public class CiRunsTests
     /// as it is. No test starts a window, so the install fetches no Electron binary; one step before the Node tests fetches
     /// it, by the electron package's own installer, for the rows that run code under it as Node, and the Node tests are
     /// told that its absence is a failure there, never a skip. None of the steps may fail without failing the job, and
-    /// none may be skipped.
+    /// none is skipped but on the pages set, which runs the install and the page tests alone of them.
     /// </summary>
     [Fact]
     public void The_desktop_job_runs_the_install_the_type_check_and_the_node_tests_in_order()
     {
         var job = Mapping(Jobs(), "desktop");
         Assert.Equal("The desktop on ubuntu", Scalar(job, "name"));
+        Assert.Equal(Desktop, Scalar(job, "if"));
         Assert.Equal("ubuntu-latest", Scalar(job, "runs-on"));
         Assert.Equal("desktop", Scalar(Mapping(Mapping(job, "defaults"), "run"), "working-directory"));
         Assert.Equal("1", Scalar(Mapping(job, "env"), "ELECTRON_SKIP_BINARY_DOWNLOAD"));
@@ -1814,7 +2110,7 @@ public class CiRunsTests
         var electron = runs.IndexOf("node node_modules/electron/install.js");
         Assert.InRange(electron, order[0] + 1, order[2] - 1);
         Assert.Equal("", Scalar(Mapping(steps[electron], "env"), "ELECTRON_SKIP_BINARY_DOWNLOAD"));
-        Assert.Null(Node(steps[electron], "if"));
+        Assert.Equal(NotOnPages, Scalar(steps[electron], "if"));
         Assert.Equal("1", Scalar(Mapping(steps[order[2]], "env"), "JASON_DESKTOP_ELECTRON_REQUIRED"));
 
         var node = steps.FindIndex(step => Scalar(step, "uses")?.StartsWith("actions/setup-node@", StringComparison.Ordinal) == true);
@@ -1824,8 +2120,47 @@ public class CiRunsTests
         Assert.Equal("desktop/package-lock.json", Scalar(with, "cache-dependency-path"));
 
         Assert.All(steps.Where(step => Scalar(step, "run") is not null), step => Assert.Null(Node(step, "continue-on-error")));
-        Assert.All(steps.Where(step => commands.Contains(Scalar(step, "run")?.Trim())), step => Assert.Null(Node(step, "if")));
+        Assert.Null(Node(steps[order[0]], "if"));
+        Assert.Equal(NotOnPages, Scalar(steps[order[1]], "if"));
+        Assert.Equal(NotOnPages, Scalar(steps[order[2]], "if"));
         Assert.Null(Node(job, "continue-on-error"));
+    }
+
+    /// <summary>
+    /// On the pages set the desktop's job runs its install, the desktop's page tests — the test files named
+    /// <c>*-pages.test.ts</c>, by a script of their own, which needs neither zsh nor Electron's binary — and the download
+    /// address's tests, whose every test reads <c>docs/INSTALL.md</c>; nothing else of it runs: no type check, no zsh, no
+    /// Electron binary, no whole <c>npm test</c>, no package and no apt index. Every other set that runs the job runs every
+    /// step of it but the page tests alone, which its whole <c>npm test</c> runs among the rest.
+    /// </summary>
+    [Fact]
+    public void On_the_pages_set_the_desktop_job_runs_its_install_its_page_tests_and_the_download_address_s_tests_alone()
+    {
+        var steps = Steps(Mapping(Jobs(), "desktop"));
+        var onPages = Decide(APagesChange()).Outputs;
+        Assert.Equal("true", onPages["desktop"]);
+
+        string Says(YamlMappingNode step) => Scalar(step, "uses") ?? Scalar(step, "run")!.Trim();
+        Assert.Equal(
+            ["actions/checkout@v7", "actions/setup-node@v5", "npm ci", "npm run test:pages", "node --test"],
+            steps.Where(step => DesktopStepRuns(step, onPages)).Select(Says));
+
+        var pages = Assert.Single(steps, step => Scalar(step, "run")?.Trim() == "npm run test:pages");
+        Assert.Equal(OnPages, Scalar(pages, "if"));
+        Assert.Null(Node(pages, "env"));
+        Assert.Null(Node(pages, "continue-on-error"));
+        Assert.Equal(steps.FindIndex(step => Scalar(step, "run")?.Trim() == "npm ci") + 1, steps.IndexOf(pages));
+
+        foreach (var kind in new[] { "a draft's push into main", "a push to main" })
+        {
+            var said = Decide(Kinds[kind].Run).Outputs;
+            Assert.Equal(("true", "false"), (said["desktop"], said["pages"]));
+            Assert.Equal(steps.Where(step => step != pages), steps.Where(step => DesktopStepRuns(step, said)));
+        }
+
+        var scripts = JsonNode.Parse(Read(["desktop", "package.json"]))!["scripts"]!;
+        Assert.Equal(((string?)scripts["test"])!.Replace("\"test/*.test.ts\"", "\"test/*-pages.test.ts\"", StringComparison.Ordinal), (string?)scripts["test:pages"]);
+        Assert.Contains("\"test/*-pages.test.ts\"", (string?)scripts["test:pages"], StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1881,18 +2216,28 @@ public class CiRunsTests
 
     /// <summary>
     /// install.sh's job is the apt route's leg, run against the deb and the index the desktop job built and uploaded, and
-    /// then the leg that opens that deb's Jason Desktop by <c>jason ui open</c>: it needs that job, runs under the same
-    /// condition, and has no condition of its own on a step, so whenever the desktop job runs this one runs too, and a
-    /// change to the install line, the package, a link or a leg is never passed by a skip.
+    /// then the leg that opens that deb's Jason Desktop by <c>jason ui open</c>: it needs that job, runs on the Linux set's
+    /// word, and has no condition of its own on a step, so whenever the desktop job packages this one runs too, and a
+    /// change to the install line, the package, a link or a leg is never passed by a skip. The desktop job packages on
+    /// every set it runs on but the pages set, which runs neither the Linux set nor this job.
     /// </summary>
     [Fact]
-    public void The_install_line_s_job_runs_whenever_the_desktop_job_does_against_what_it_uploaded()
+    public void The_install_line_s_job_runs_whenever_the_desktop_job_packages_against_what_it_uploaded()
     {
         var job = Mapping(Jobs(), "install-sh");
         var desktop = Mapping(Jobs(), "desktop");
         Assert.Equal(["version", "desktop"], Assert.IsType<YamlSequenceNode>(Node(job, "needs")).Children.Select(need => need.ToString()));
         Assert.Equal(Linux, Scalar(job, "if"));
-        Assert.Equal(Scalar(desktop, "if"), Scalar(job, "if"));
+        Assert.Equal(Desktop, Scalar(desktop, "if"));
+        var packaging = Assert.Single(Steps(desktop), step => Scalar(step, "uses") == "./.github/actions/package");
+        Assert.Equal(NotOnPages, Scalar(packaging, "if"));
+        foreach (var kind in new[] { "a draft's push into main", "a push to main", "marking a pull request into main that changes pages alone ready", "marking the version pull request ready" })
+        {
+            // The Linux set's word is the desktop's word on every set but the pages set, where the desktop does not package.
+            var said = Decide(Kinds[kind].Run).Outputs;
+            Assert.Equal(said["linux"] == "true", said["desktop"] == "true" && said["pages"] != "true");
+        }
+
         Assert.Null(Node(job, "continue-on-error"));
         var steps = Steps(job);
         Assert.All(steps, step => Assert.Null(Node(step, "if")));
@@ -1940,14 +2285,15 @@ public class CiRunsTests
     /// <summary>
     /// Every step of ci.yml that tests runs the suite through one script, which hands each <c>dotnet test</c> the test
     /// platform's own repeat: a failed test is run again, alone, at most twice. The whole suite's step and the suite under a
-    /// release's version filter nothing; the tier's step adds the Critical trait and nothing else. Each step is run as a
-    /// runner runs it, with a stand-in for <c>dotnet</c>, so the commands below are the ones a runner makes.
+    /// release's version filter nothing; the tier's step adds the Critical trait and nothing else, and the pages' step the
+    /// Pages trait and nothing else. Each step is run as a runner runs it, with a stand-in for <c>dotnet</c>, so the
+    /// commands below are the ones a runner makes.
     /// </summary>
     [Fact]
     public void Every_test_step_runs_the_suite_with_the_platform_s_repeat_of_a_failed_test()
     {
         var steps = TestSteps(Mapping(Jobs(), Testing)).Concat(TestSteps(Mapping(Jobs(), "release-stamp"))).ToList();
-        Assert.Equal(3, steps.Count);
+        Assert.Equal(4, steps.Count);
         foreach (var step in steps)
         {
             var run = Scalar(step, "run")!;
@@ -1960,11 +2306,31 @@ public class CiRunsTests
             var tests = RunTests(step, [[]], environment: Unnamed);
             Assert.True(tests.Exit == 0, tests.Output);
             var call = Assert.Single(tests.Calls);
-            var critical = Tiered(run) ? "--filter-trait Category=Critical " : string.Empty;
+            var critical = Tiered(run) ? "--filter-trait Category=Critical " : Paged(run) ? "--filter-trait Category=Pages " : string.Empty;
             Assert.Equal(
                 $"test --solution dotnet/Jason.slnx --configuration Release --no-build -p:Version={TestedVersion} --results-directory <results>/1 -- {critical}--retry-failed-tests 2 --report-xunit-trx",
                 call);
         }
+    }
+
+    /// <summary>
+    /// The critical tier and the pages are each a group of their own: the script refuses to be asked for both, before it
+    /// starts any test, rather than run the tests that carry both traits alone.
+    /// </summary>
+    [Fact]
+    public void The_test_script_refuses_to_run_the_critical_tier_and_the_pages_together()
+    {
+        var step = new YamlMappingNode
+        {
+            { "run", $"./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Title 'both groups' {TierSwitch} {PagesSwitch}" },
+            { "env", new YamlMappingNode { { "VERSION", "${{ needs.version.outputs.version }}" } } },
+        };
+
+        var tests = RunTests(step, [[]]);
+
+        Assert.NotEqual(0, tests.Exit);
+        Assert.Empty(tests.Calls);
+        Assert.Contains("each a group of their own", tests.Output, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -2079,18 +2445,23 @@ public class CiRunsTests
     /// which names nothing and runs what no other part names, so it holds tests of its own. A class pattern is a namespace
     /// the project declares and the start of a class name directly in it, with one wildcard at its end: it matches a class
     /// the project declares, no namespace starts with it, and no pattern starts another, so a class matches at most one.
-    /// The critical tier is one part, the whole solution under the tier's switch.
+    /// The critical tier is one part, the whole solution under the tier's switch, and the pages are one part, the whole
+    /// solution under the pages' switch; every part says whether it is either.
     /// </summary>
     [Fact]
     public void The_whole_suite_s_parts_hold_every_test_project_once_whole_or_split_with_one_rest()
     {
         var parts = Parts();
         var tier = Assert.Single(parts, part => part["tier"] == "true");
-        Assert.Equal(("the critical tier", "", "", "", "false"), (tier["part"], tier["projects"], tier["namespaces"], tier["classes"], tier["rest"]));
+        Assert.Equal(("the critical tier", "false", "", "", "", "false"), (tier["part"], tier["pages"], tier["projects"], tier["namespaces"], tier["classes"], tier["rest"]));
+        var pages = Assert.Single(parts, part => part["pages"] == "true");
+        Assert.Equal(("the pages", "false", "", "", "", "false"), (pages["part"], pages["tier"], pages["projects"], pages["namespaces"], pages["classes"], pages["rest"]));
 
-        var whole = parts.Where(part => part["tier"] == "false").ToList();
+        var whole = WholeParts();
         Assert.Equal(8, whole.Count);
-        Assert.Equal(whole.Count + 1, parts.Select(part => part["part"]).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(parts, part => Assert.True(part["tier"] is "true" or "false" && part["pages"] is "true" or "false", $"the part '{part["part"]}' does not say whether it is the tier's or the pages'"));
+        Assert.Equal(whole.Count + 2, parts.Count);
+        Assert.Equal(parts.Count, parts.Select(part => part["part"]).Distinct(StringComparer.Ordinal).Count());
 
         var tests = Path.Combine(RepositoryRoot(), "dotnet", "tests");
         var projects = Directory.GetDirectories(tests).Select(Path.GetFileName).OfType<string>()
@@ -2152,7 +2523,7 @@ public class CiRunsTests
     public void Each_part_leaves_out_exactly_what_a_more_specific_part_of_its_project_runs()
     {
         var decided = Decide(Kinds["a push to main"].Run);
-        var parts = Parts().Where(part => part["tier"] == "false").ToList();
+        var parts = WholeParts();
         var legs = Legs(decided.Outputs["tests"]);
         Assert.Equal(3 * parts.Count, legs.Count);
         foreach (var leg in legs)
@@ -2232,7 +2603,7 @@ public class CiRunsTests
     public void Each_part_runs_its_projects_namespaces_and_classes_with_the_platform_s_repeat()
     {
         var decided = Decide(Kinds["a push to main"].Run);
-        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == "needs.version.outputs.tier != 'true'");
+        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == Whole);
         foreach (var leg in Legs(decided.Outputs["tests"]).Where(candidate => candidate["rid"] == "win-x64"))
         {
             var tests = RunTests(step, [[]], environment: Told(leg));
@@ -2261,15 +2632,16 @@ public class CiRunsTests
     {
         var decided = Decide(Kinds[kind].Run);
         var platforms = Legs(decided.Outputs["platforms"]);
-        var parts = Parts().Where(part => part["tier"] == decided.Outputs["tier"]).Select(part => part["part"]).ToList();
-        Assert.Equal(decided.Outputs["tier"] == "true" ? 1 : 8, parts.Count);
+        var parts = Parts().Where(part => part["tier"] == decided.Outputs["tier"] && part["pages"] == decided.Outputs["pages"]).Select(part => part["part"]).ToList();
+        Assert.Equal(decided.Outputs["tier"] == "true" || decided.Outputs["pages"] == "true" ? 1 : 8, parts.Count);
 
         Assert.Equal(
             platforms.SelectMany(platform => parts.Select(part => $"{platform["rid"]} on {platform["os"]}: {part}")),
             Legs(decided.Outputs["tests"]).Select(leg => $"{leg["rid"]} on {leg["os"]}: {leg["part"]}"));
 
         var reported = PartsReported(decided.Outputs);
-        var expected = platforms.SelectMany(platform => parts.Select(part => $"{platform["rid"]} tests: {part}").Prepend($"{platform["rid"]} package"));
+        var expected = platforms.SelectMany(platform => parts.Select(part => $"{platform["rid"]} tests: {part}")
+            .Concat(decided.Outputs["package"] == "true" ? [$"{platform["rid"]} package"] : []));
         Assert.Equal(expected.Order(StringComparer.Ordinal), reported.Order(StringComparer.Ordinal));
         Assert.Empty(reported.Intersect(Required, StringComparer.Ordinal));
         Assert.Empty(reported.Intersect(Report(decided.Outputs).Ran, StringComparer.Ordinal));
@@ -2301,11 +2673,13 @@ public class CiRunsTests
         var env = Variables(Mapping(step, "env"));
         Assert.Equal("${{ matrix.rid }}", env["RID"]);
         Assert.Equal("${{ needs.version.outputs.tests }}", env["TESTS"]);
+        Assert.Equal("${{ needs.version.outputs.package }}", env["PACKAGE"]);
         Assert.Equal("${{ github.run_id }}", env["RUN"]);
         Assert.Equal("${{ github.repository }}", env["REPOSITORY"]);
 
         var package = Mapping(jobs, Packaging);
         Assert.Equal("${{ matrix.rid }} package", Scalar(package, "name"));
+        Assert.Equal(Package, Scalar(package, "if"));
         Assert.Equal("${{ fromJSON(needs.version.outputs.platforms) }}", Scalar(Mapping(package, "strategy"), "matrix"));
         Assert.Empty(TestSteps(package));
 
@@ -2392,6 +2766,62 @@ public class CiRunsTests
         }
     }
 
+    /// <summary>
+    /// On the pages set a platform's check expects no package, since none is built, and is green only when the one part
+    /// the version job decided, the pages, is listed once, completed, and succeeded: a pages part that failed, was skipped
+    /// or is missing fails it. Only the version job's word that no package is built drops the package from what the check
+    /// expects: any other word, an empty one among them, expects it. Run as a runner runs the step, with a stand-in for
+    /// <c>gh</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("the pages part succeeded", null, "completed", "success", "false", 0)]
+    [InlineData("the pages part failed", "linux-x64 tests: the pages", "completed", "failure", "false", 1)]
+    [InlineData("the pages part was skipped", "linux-x64 tests: the pages", "completed", "skipped", "false", 1)]
+    [InlineData("the pages part is missing", "linux-x64 tests: the pages", "missing", "", "false", 1)]
+    [InlineData("the pages part has not finished", "linux-x64 tests: the pages", "in_progress", "", "false", 1)]
+    [InlineData("no word on the package was handed on", "linux-x64 package", "completed", "success", "", 1)]
+    [InlineData("a package was said to be built", "linux-x64 package", "completed", "success", "true", 1)]
+    [InlineData("no part was decided for the platform", null, "undecided", "", "false", 1)]
+    public void On_the_pages_set_a_platform_s_check_expects_no_package_and_is_green_only_when_the_pages_part_succeeded(string what, string? job, string status, string conclusion, string package, int exit)
+    {
+        var decided = Decide(APagesChange());
+        Assert.Equal("false", decided.Outputs["package"]);
+        var tests = decided.Outputs["tests"];
+        Assert.Equal(["linux-x64 tests: the pages"], Legs(tests).Select(leg => $"{leg["rid"]} tests: {leg["part"]}"));
+        var jobs = new List<(string Name, string Status, string Conclusion)>
+        {
+            ("The version this tree carries", "completed", "success"),
+            ("linux-x64 tests: the pages", "completed", "success"),
+            ("linux-x64", "in_progress", ""),
+            ("The desktop on ubuntu", "completed", "success"),
+        };
+        switch (status)
+        {
+            case "missing":
+                jobs.RemoveAll(listed => listed.Name == job);
+                break;
+            case "undecided":
+                tests = JsonSerializer.Serialize(new { include = Array.Empty<object>() });
+                break;
+            default:
+                jobs = [.. jobs.Select(listed => listed.Name == job ? (listed.Name, status, conclusion) : listed)];
+                break;
+        }
+
+        var verdict = CheckPlatform("linux-x64", tests, jobs, listed: true, package: package);
+
+        Assert.True(verdict.Exit == exit, $"{what}: the check exited {verdict.Exit}: {verdict.Output}");
+        if (exit == 0)
+        {
+            Assert.Contains("| linux-x64 tests: the pages | success |", verdict.Summary, StringComparison.Ordinal);
+            Assert.DoesNotContain("package", verdict.Summary, StringComparison.Ordinal);
+        }
+        else if (job is not null)
+        {
+            Assert.Contains(job, verdict.Output, StringComparison.Ordinal);
+        }
+    }
+
     // --- the test methods a platform's parts ran, against the whole suite it lists ----------------------------------
 
     /// <summary>
@@ -2406,7 +2836,7 @@ public class CiRunsTests
     {
         var decided = Decide(Kinds["a push to main"].Run);
         var steps = TestSteps(Mapping(Jobs(), Testing));
-        var step = Assert.Single(steps, candidate => Scalar(candidate, "if") == "needs.version.outputs.tier != 'true'");
+        var step = Assert.Single(steps, candidate => Scalar(candidate, "if") == Whole);
         var leg = Assert.Single(Legs(decided.Outputs["tests"]), candidate => candidate["rid"] == "linux-x64" && candidate["part"] == "Cli, Contracts and PluginHost");
 
         var tests = RunTests(
@@ -2449,13 +2879,13 @@ public class CiRunsTests
             ["tests-ran-${{ matrix.rid }}-${{ matrix.part }}", "test-results-${{ matrix.rid }}-${{ matrix.part }}"],
             uploads.Select(step => Scalar(Mapping(step, "with"), "name")));
         var keeping = uploads[0];
-        Assert.Equal("needs.version.outputs.tier != 'true'", Scalar(keeping, "if"));
+        Assert.Equal(Whole, Scalar(keeping, "if"));
         var with = Mapping(keeping, "with");
         Assert.Equal(
             ("tests-ran-${{ matrix.rid }}-${{ matrix.part }}", "${{ runner.temp }}/tests-ran", "3", "warn"),
             (Scalar(with, "name"), Scalar(with, "path"), Scalar(with, "retention-days"), Scalar(with, "if-no-files-found")));
         Assert.True(
-            steps.IndexOf(keeping) > steps.FindIndex(step => Scalar(step, "if") == "needs.version.outputs.tier != 'true'" && Scalar(step, "run")?.Contains("Invoke-Tests.ps1", StringComparison.Ordinal) == true),
+            steps.IndexOf(keeping) > steps.FindIndex(step => Scalar(step, "if") == Whole && Scalar(step, "run")?.Contains("Invoke-Tests.ps1", StringComparison.Ordinal) == true),
             "what the part ran is kept before its tests have run");
     }
 
@@ -2474,8 +2904,8 @@ public class CiRunsTests
         var uploads = steps.Where(step => Scalar(step, "uses")?.StartsWith("actions/upload-artifact@", StringComparison.Ordinal) == true).ToList();
         var ran = Assert.Single(uploads, step => Scalar(Mapping(step, "with"), "name") == "tests-ran-${{ matrix.rid }}-${{ matrix.part }}");
         var reports = Assert.Single(uploads, step => Scalar(Mapping(step, "with"), "name") == "test-results-${{ matrix.rid }}-${{ matrix.part }}");
-        Assert.Equal("needs.version.outputs.tier != 'true'", Scalar(ran, "if"));
-        Assert.Equal("${{ !cancelled() && needs.version.outputs.tier != 'true' }}", Scalar(reports, "if"));
+        Assert.Equal(Whole, Scalar(ran, "if"));
+        Assert.Equal("${{ !cancelled() && " + Whole + " }}", Scalar(reports, "if"));
         var with = Mapping(reports, "with");
         Assert.Equal(
             ("${{ runner.temp }}/test-results/**/*.trx", "7", "warn"),
@@ -2497,7 +2927,7 @@ public class CiRunsTests
     {
         var steps = Steps(Mapping(Jobs(), Packaging));
         var listing = Assert.Single(steps, step => Scalar(step, "name") == "List the whole suite");
-        Assert.Equal("needs.version.outputs.tier != 'true'", Scalar(listing, "if"));
+        Assert.Equal(Whole, Scalar(listing, "if"));
         Assert.Equal("pwsh", Scalar(listing, "shell"));
         Assert.Equal("${{ matrix.rid }}", Variables(Mapping(listing, "env"))["RID"]);
         Assert.True(
@@ -2506,7 +2936,7 @@ public class CiRunsTests
 
         var keeping = Assert.Single(steps, step => Scalar(step, "uses")?.StartsWith("actions/upload-artifact@", StringComparison.Ordinal) == true
             && Scalar(Mapping(step, "with"), "name") == "tests-listed-${{ matrix.rid }}");
-        Assert.Equal("needs.version.outputs.tier != 'true'", Scalar(keeping, "if"));
+        Assert.Equal(Whole, Scalar(keeping, "if"));
         var with = Mapping(keeping, "with");
         Assert.Equal(("${{ runner.temp }}/tests-listed", "3", "warn"), (Scalar(with, "path"), Scalar(with, "retention-days"), Scalar(with, "if-no-files-found")));
         Assert.True(steps.IndexOf(keeping) > steps.IndexOf(listing), "the names are kept before the suite is listed");
@@ -2560,13 +2990,13 @@ public class CiRunsTests
         Assert.Equal("Every job of this platform succeeded", Scalar(steps[0], "name"));
 
         Assert.StartsWith("actions/download-artifact@", Scalar(steps[1], "uses"), StringComparison.Ordinal);
-        Assert.Equal("needs.version.outputs.tier != 'true'", Scalar(steps[1], "if"));
+        Assert.Equal(Whole, Scalar(steps[1], "if"));
         Assert.Equal("true", Scalar(steps[1], "continue-on-error"));
         var with = Mapping(steps[1], "with");
         Assert.Equal(("tests-*-${{ matrix.rid }}*", "${{ runner.temp }}/tests-counted"), (Scalar(with, "pattern"), Scalar(with, "path")));
         Assert.Null(Scalar(with, "merge-multiple"));
 
-        Assert.Equal("needs.version.outputs.tier != 'true'", Scalar(steps[2], "if"));
+        Assert.Equal(Whole, Scalar(steps[2], "if"));
         Assert.Equal("pwsh", Scalar(steps[2], "shell"));
         var env = Variables(Mapping(steps[2], "env"));
         Assert.Equal(
@@ -2648,7 +3078,7 @@ public class CiRunsTests
     public void A_theory_listed_once_and_run_as_several_rows_is_no_difference()
     {
         var decided = Decide(Kinds["a push to main"].Run);
-        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == "needs.version.outputs.tier != 'true'");
+        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == Whole);
         var leg = Assert.Single(Legs(decided.Outputs["tests"]), candidate => candidate["rid"] == "linux-x64" && candidate["part"] == "App");
         var ran = RunTests(
             step,
@@ -2851,6 +3281,9 @@ public class CiRunsTests
     /// <summary>The parts a platform's tests run in, as the deciding step is given them.</summary>
     private static List<Dictionary<string, string>> Parts() => Legs($"{{\"include\":{Scalar(Mapping(Step("legs"), "env"), "PARTS")}}}");
 
+    /// <summary>The parts of the whole suite: every part that is neither the critical tier's nor the pages'.</summary>
+    private static List<Dictionary<string, string>> WholeParts() => [.. Parts().Where(part => part["tier"] == "false" && part["pages"] == "false")];
+
     /// <summary>The words of a space-separated list a part names.</summary>
     private static string[] Words(string list) => list.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
@@ -2882,7 +3315,7 @@ public class CiRunsTests
     private static readonly Lazy<Dictionary<string, Dictionary<string, List<string>>>> RuntimeFilters = new(() =>
     {
         var decided = Decide(Kinds["a push to main"].Run);
-        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == "needs.version.outputs.tier != 'true'");
+        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == Whole);
         return Legs(decided.Outputs["tests"])
             .Where(leg => Words(leg["projects"]).Contains("Jason.Runtime.Tests", StringComparer.Ordinal))
             .GroupBy(leg => leg["rid"], StringComparer.Ordinal)
@@ -2997,7 +3430,7 @@ public class CiRunsTests
     /// a conclusion to a line, tab-separated — or fails, when the list is not <paramref name="listed"/>.
     /// </summary>
     private static (int Exit, List<string> Calls, string Summary, string Output) CheckPlatform(
-        string rid, string tests, IEnumerable<(string Name, string Status, string Conclusion)> jobs, bool listed)
+        string rid, string tests, IEnumerable<(string Name, string Status, string Conclusion)> jobs, bool listed, string package = "true")
     {
         using var tree = new TempTree();
         var step = Steps(Mapping(Jobs(), Platform))[0];
@@ -3029,6 +3462,7 @@ public class CiRunsTests
             ["RUN"] = "42",
             ["RID"] = rid,
             ["TESTS"] = tests,
+            ["PACKAGE"] = package,
             ["GITHUB_STEP_SUMMARY"] = summary,
         };
         var ran = Pwsh(told, "-File", harness);
@@ -3278,12 +3712,14 @@ public class CiRunsTests
             var job = (YamlMappingNode)value;
             var name = Scalar(job, "name") ?? key.ToString();
             var condition = Scalar(job, "if");
-            Assert.True(condition is null or Full or Build or Always or Linux or Skipping, $"The '{key}' job runs on '{condition}', which is none of the version job's words.");
+            Assert.True(condition is null or Full or Build or Always or Package or Linux or Desktop or Skipping, $"The '{key}' job runs on '{condition}', which is none of the version job's words.");
             var on = condition switch
             {
                 Full => decided["full"] == "true",
                 Build or Always => decided["build"] == "true",
+                Package => decided["package"] == "true",
                 Linux => decided["linux"] == "true",
+                Desktop => decided["desktop"] == "true",
                 Skipping => decided["skipping"] == "true",
                 _ => true,
             };
@@ -3508,14 +3944,28 @@ public class CiRunsTests
     /// <summary>Whether a test step of ci.yml tests the critical tier alone: it hands the script the tier's switch.</summary>
     private static bool Tiered(string command) => Regex.IsMatch(command, $@"\s{TierSwitch}(\s|$)");
 
-    /// <summary>Whether a step runs, given what the version job decided: on no condition, or on the tier's word.</summary>
+    /// <summary>Whether a test step of ci.yml tests the pages group alone: it hands the script the pages' switch.</summary>
+    private static bool Paged(string command) => Regex.IsMatch(command, $@"\s{PagesSwitch}(\s|$)");
+
+    /// <summary>Whether a step runs, given what the version job decided: on no condition, or on the word of the tier, the whole suite or the pages.</summary>
     private static bool StepRuns(YamlMappingNode step, Dictionary<string, string> decided) =>
         Scalar(step, "if") switch
         {
             null => true,
             "needs.version.outputs.tier == 'true'" => decided["tier"] == "true",
-            "needs.version.outputs.tier != 'true'" => decided["tier"] != "true",
-            var condition => throw new InvalidOperationException($"A test step runs on '{condition}', which is not the tier's word."),
+            Whole => decided["whole"] == "true",
+            OnPages => decided["pages"] == "true",
+            var condition => throw new InvalidOperationException($"A test step runs on '{condition}', which is none of the words of the tier, the whole suite or the pages."),
+        };
+
+    /// <summary>Whether a step of the desktop's job runs, given what the version job decided: on no condition, or on the pages' word either way.</summary>
+    private static bool DesktopStepRuns(YamlMappingNode step, Dictionary<string, string> decided) =>
+        Scalar(step, "if") switch
+        {
+            null => true,
+            OnPages => decided["pages"] == "true",
+            NotOnPages => decided["pages"] != "true",
+            var condition => throw new InvalidOperationException($"A step of the desktop's job runs on '{condition}', which is not the pages' word."),
         };
 
     private static List<YamlMappingNode> Steps(YamlMappingNode job) =>

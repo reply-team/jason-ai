@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Jason.Cli;
 using Jason.Cli.CardsPlugin;
 
@@ -80,6 +81,126 @@ public class CardsPluginGuardTests
         Assert.Equal(["CliEnvironment.cs"], production);
         Assert.Empty(tests);
         Assert.Null(new CliEnvironment(TextWriter.Null, TextWriter.Null, new Contracts.Discovery.JasonPaths(Path.GetTempPath(), 1)).ClaudeCode);
+    }
+
+    /// <summary>
+    /// The agents strip's one send: its fixed sentence, as the person's own words, backed by the words of the press. The
+    /// plugin's test kit shows the words and <c>asUser</c> but never <c>consent</c>, which the engine takes before any hook
+    /// hears the prompt, and its <c>$.prompt</c> is read-only, so no stand-in of <c>$.prompt.submit</c> can see the call;
+    /// the call site is held here as written, and the consent words by the kit's own test of <c>actConsent</c>.
+    /// </summary>
+    [Fact]
+    public void The_agents_strip_submits_its_sentence_as_the_persons_own_with_the_press_as_consent()
+    {
+        var strip = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "agents.tsx"));
+
+        Assert.Equal(1, Regex.Count(strip, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        var call = Assert.Single(Regex.Matches(strip, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(
+            "{ text: actSentence[act], asUser: true, consent: actConsent[act] }",
+            Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+    }
+
+    /// <summary>
+    /// The composer bridge arms on the cards' tools by the full names Claude Code gives them: <c>mcp__plugin_</c>, the
+    /// plugin's name, <c>_</c>, the server's key in the <c>.mcp.json</c> a deployment writes, <c>__</c>, the tool's name. The
+    /// plugin spells them in <c>bridge-core.ts</c>; this holds them to the registration and to the server's five tools.
+    /// </summary>
+    [Fact]
+    public void The_bridge_arms_on_the_cards_tools_by_the_names_the_registration_gives_them()
+    {
+        var files = CardsPluginFolder.Compose(@"C:\jason\jason.exe", @"C:\data", "0.52.0");
+        var server = Assert.Single(JsonNode.Parse(files[$"{CardsPluginFolder.PluginName}/.mcp.json"])!["mcpServers"]!.AsObject()).Key;
+        var prefix = $"mcp__plugin_{CardsPluginFolder.PluginName}_{server}__";
+        var core = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "bridge-core.ts"));
+
+        var spelled = Regex.Match(core, @"export const CARDS_SERVER_PREFIX = '(?<prefix>[^']*)'", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Assert.True(spelled.Success, "bridge-core.ts no longer spells CARDS_SERVER_PREFIX.");
+        Assert.Equal(prefix, spelled.Groups["prefix"].Value);
+        Assert.Equal("mcp__plugin_jason_jason__", prefix);
+
+        var listed = Regex.Match(core, @"export const CARD_TOOLS: readonly string\[\] = \[(?<names>[^\]]*)\]", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Assert.True(listed.Success, "bridge-core.ts no longer lists CARD_TOOLS.");
+        var names = Regex.Matches(listed.Groups["names"].Value, "'(?<name>[^']*)'", RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Groups["name"].Value);
+        Assert.Equal(
+            new[] { Jason.Cli.Cards.CardTools.Today, Jason.Cli.Cards.CardTools.Agent, Jason.Cli.Cards.CardTools.Needs, Jason.Cli.Cards.CardTools.Start, Jason.Cli.Cards.CardTools.Agents }.Order(StringComparer.Ordinal),
+            names.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The composer bridge's one send: the sentence the box held, as the person's own words, with no <c>consent</c> (no press
+    /// of the person's is under way when a timer reads the box) and the default <c>wait</c>, so a turn under way is never
+    /// entered. The test kit stamps <c>wait</c> false on every plugin's submit and never shows <c>consent</c>, so the call
+    /// site is held here as written. Beside it the bridge hears <c>prompt.submit</c> once, as the hook that hands the
+    /// person's next prompt the card's view, and names it nowhere else.
+    /// </summary>
+    [Fact]
+    public void The_bridge_submits_the_sentence_as_the_persons_own_with_no_consent_and_the_default_wait()
+    {
+        var bridge = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "bridge.ts"));
+
+        Assert.Equal(2, Regex.Count(bridge, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(1, Regex.Count(bridge, @"\$\.prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(1, Regex.Count(bridge, @"on\('prompt\.submit',", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        var call = Assert.Single(Regex.Matches(bridge, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(
+            "{ text: sentence, asUser: true }",
+            Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+    }
+
+    /// <summary>
+    /// After the agents strip's press and after the composer bridge's send alike, the view follows the message sent, and
+    /// both find its row through one watch, fed by one hook on the transcript's user rows: never a second hook or a
+    /// second watch. The test kit cannot count a module's hooks, so the hooks' sources, their tests aside, are read here,
+    /// in every folder under <c>hooks/</c>: the component's name stands once in them whatever quotes or constant would
+    /// spell a hook, the watch is defined once and made once, and the hook that feeds it is defined once and called once.
+    /// </summary>
+    [Fact]
+    public void One_hook_on_the_transcripts_user_rows_feeds_one_watch_for_the_strip_and_the_bridge()
+    {
+        var sources = HookSources();
+
+        int Count(string pattern) => sources.Values.Sum(source => Regex.Count(source, pattern, RegexOptions.None, TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(1, Count("UserMessage"));
+        Assert.Equal(1, Count(@"'ui\.render',\s*\{\s*component:\s*'UserMessage'"));
+        Assert.Equal(2, Count(@"\browWatch\(\)"));
+        Assert.Equal(2, Count(@"watchRows\("));
+        Assert.True(
+            Regex.IsMatch(sources["register.ts"], @"const rows = rowWatch\(\)\s+watchRows\(on, rows\)\s+registerAgents\(on, rows\)", RegexOptions.None, TimeSpan.FromSeconds(1)),
+            "register.ts no longer makes the one watch, feeds it by the one hook and hands it to the strip.");
+        Assert.Contains("registerBridge(on, rows)", sources["register.ts"], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The view's one move, after the agents strip's press and after the composer bridge's send: to the row of the message
+    /// sent, the row <c>followSent</c> hands over, its top at the top of the view. The test kit answers no move of a
+    /// transcript row and shows none of its arguments, so each call site is held here as written, as the submits are:
+    /// one in the strip's file, one in the bridge's, and no other in the hooks.
+    /// </summary>
+    [Fact]
+    public void The_strip_and_the_bridge_ask_the_move_to_the_sent_rows_top_as_written()
+    {
+        var sources = HookSources();
+
+        Assert.Equal(2, sources.Values.Sum(source => Regex.Count(source, @"ui\.scroll", RegexOptions.None, TimeSpan.FromSeconds(1))));
+        foreach (var file in new[] { "agents.tsx", "bridge.ts" })
+        {
+            var call = Assert.Single(Regex.Matches(sources[file], @"requestId\s*=>\s*\$\.ui\.scroll\(\s*(?<args>\{(?:[^{}]|\{[^{}]*\})*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+            Assert.Equal(
+                "{ to: { requestId }, block: 'start' }",
+                Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        }
+    }
+
+    /// <summary>The plugin's hook sources in every folder under <c>hooks/</c>, their tests aside, by their path there.</summary>
+    private static Dictionary<string, string> HookSources()
+    {
+        var hooks = Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks");
+        return Directory.EnumerateFiles(hooks, "*", SearchOption.AllDirectories)
+            .Where(file => (file.EndsWith(".ts", StringComparison.Ordinal) || file.EndsWith(".tsx", StringComparison.Ordinal))
+                && !Path.GetFileName(file).Contains(".test.", StringComparison.Ordinal))
+            .ToDictionary(file => Path.GetRelativePath(hooks, file).Replace('\\', '/'), File.ReadAllText);
     }
 
     private static IEnumerable<string> Sources(string under) =>

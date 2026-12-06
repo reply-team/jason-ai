@@ -709,6 +709,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("The card draws the plan, the accounts Jason's route can send from on each channel, what is on record and how messages go; the strip under it shows whether the provider is signed in and the accounts' own state, so write none of either again;", skill, StringComparison.Ordinal);
         Assert.DoesNotContain("The card draws Reply's sign-in", skill, StringComparison.Ordinal);
         Assert.Contains("Neither the card nor the strip signs in, connects or starts anything:", skill, StringComparison.Ordinal);
+        Assert.Contains("their go is still their word: in Claude Code's desktop app a press of the card's Go sends it for them, which counts as their go; elsewhere Go fills their message box for them to send.", skill, StringComparison.Ordinal);
         Assert.Contains("Where the tools are absent, or answer in text only, step 3 stands as written.", skill, StringComparison.Ordinal);
 
         // The card belongs to the plan's one message, after the reads it draws from.
@@ -720,8 +721,9 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
-    /// Without it the planner proposes a direction in a paragraph where the card would show it, or treats the card's Go
-    /// as the person's agreement, which is their own words sent.
+    /// Without it the planner proposes a direction in a paragraph where the card would show it, or treats the card itself
+    /// as the person's agreement, which is their go: Go pressed and sent for them in Claude Code's desktop app, or their
+    /// own words sent.
     /// </summary>
     [Fact]
     public void The_planner_may_show_its_proposal_on_the_start_card_and_agrees_nothing_by_it()
@@ -730,6 +732,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("`show_start`, which Claude Code names `mcp__plugin_jason_jason__show_start`", skill, StringComparison.Ordinal);
         Assert.Contains("the strip tool `connect`, `mcp__jason__connect` in Claude Code", skill, StringComparison.Ordinal);
         Assert.Contains("it records nothing and agrees nothing for anybody.", skill, StringComparison.Ordinal);
-        Assert.Contains("the direction is agreed when they send their own words.", skill, StringComparison.Ordinal);
+        Assert.Contains("in Claude Code's desktop app a press of the card's Go sends its sentence for them, which counts as their go; elsewhere Go fills their message box for them to send.", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("only fills their composer", skill, StringComparison.Ordinal);
     }
 }

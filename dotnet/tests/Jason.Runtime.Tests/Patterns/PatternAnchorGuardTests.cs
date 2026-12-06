@@ -192,6 +192,7 @@ public sealed class PatternAnchorGuardTests
     /// held row by row where the grammar lives; this keeps the three this guard is about in view here.
     /// </summary>
     [Fact]
+    [Pages]
     public void The_dialect_page_publishes_the_grammars_rows_for_a_dollar_a_dot_and_the_four_escapes()
     {
         var page = File.ReadAllLines(Path.Combine(RepositoryRoot(), "docs", "contracts", "README.md"));

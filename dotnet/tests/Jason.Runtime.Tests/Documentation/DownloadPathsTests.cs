@@ -9,6 +9,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// the list the release publishes, both ways: a renamed file fails this build and not a link, and a desktop file a
 /// person installs from that no path names fails it too.
 /// </summary>
+[Pages]
 public sealed partial class DownloadPathsTests
 {
     private const string PathsFile = "get/src/paths.mjs";

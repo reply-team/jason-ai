@@ -3,6 +3,7 @@ using Jason.Cli;
 using Jason.Cli.CardsPlugin;
 using Jason.Cli.Process;
 using Jason.Cli.Status;
+using Jason.Runtime.Tests;
 
 namespace Jason.Cli.Tests.CardsPlugin;
 
@@ -366,6 +367,7 @@ public class CardsPluginLifecycleTests
     /// who an update places the plugin for, and that an installation on another data directory never gets it from one.
     /// </summary>
     [Fact]
+    [Pages]
     public async Task The_update_help_and_the_release_page_say_one_sentence_of_who_an_update_places_the_plugin_for()
     {
         const string Rule =

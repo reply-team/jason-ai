@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// it that used to say nothing notifies anybody. Every number is read from the code that decides it and every word from
 /// the constants a line carries, so a changed default or a new outcome fails here rather than on a page.
 /// </summary>
+[Pages]
 public sealed partial class NotificationsDocTests
 {
     private static string Page() => Flat(Source("docs/notifications.md"));

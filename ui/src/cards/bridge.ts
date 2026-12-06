@@ -1,6 +1,6 @@
 // The page's side of the MCP Apps protocol (version 2026-01-26): JSON-RPC 2.0 messages to and from the host that frames
 // the page. Written by hand rather than taken from the SDK, whose page bundle is half a megabyte of a general client;
-// the page needs a handshake, four notifications in and three requests out. Pure: the window is a port handed in, so a
+// the page needs a handshake, four notifications in and five requests out. Pure: the window is a port handed in, so a
 // Node test drives the whole exchange.
 
 export const protocolVersion = '2026-01-26';
@@ -27,6 +27,8 @@ export interface ToolResult {
     content?: unknown;
     structuredContent?: unknown;
     isError?: boolean;
+    /** What the server put beside the answer for the page; the model is not handed it. */
+    _meta?: unknown;
 }
 
 export interface Handlers {
@@ -89,6 +91,30 @@ export class Bridge {
     }
 
     /**
+     * Whether the host's handshake named `message`: what a steering button assumes while the handshake is under way, a
+     * whisper never does.
+     */
+    reportsMessages(): boolean {
+        return this.capabilities !== null && this.capabilities['message'] !== undefined;
+    }
+
+    /**
+     * Whether the host runs the server's own tools for the page (`tools/call`). Its capabilities name that as
+     * `serverTools`; unlike a message, it is never assumed while the handshake is under way.
+     */
+    offersServerTools(): boolean {
+        return this.capabilities !== null && this.capabilities['serverTools'] !== undefined;
+    }
+
+    /**
+     * Whether the host takes what the page tells the model of its view (`ui/update-model-context`). Its capabilities name
+     * that as `updateModelContext`; like the server's tools, it is never assumed while the handshake is under way.
+     */
+    takesModelContext(): boolean {
+        return this.capabilities !== null && this.capabilities['updateModelContext'] !== undefined;
+    }
+
+    /**
      * Whether the page may ask for a display mode: where the host's context names its modes, only those; where it names
      * none, the page offers it and learns from the host's answer (a refused request takes the button away).
      */
@@ -115,6 +141,18 @@ export class Bridge {
     /** Puts a sentence into the composer for the person to send; the host may ask them first. */
     sendMessage(text: string): Promise<unknown> {
         return this.request('ui/message', messageParams(text));
+    }
+
+    /** Calls one of the server's tools through the host; refused, asking nothing, where the host does not offer it. */
+    async callServerTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+        if (!this.offersServerTools()) throw new HostError(-32601, 'The host runs no server tools for the page.');
+        return (bag(await this.request('tools/call', { name, arguments: args })) ?? {}) as ToolResult;
+    }
+
+    /** Tells the model what the page shows now, replacing what it said before; nothing where the host does not take it. */
+    async updateModelContext(text: string): Promise<unknown> {
+        if (!this.takesModelContext()) return null;
+        return this.request('ui/update-model-context', { content: [{ type: 'text', text }] });
     }
 
     /** Asks to be drawn inline or in the pane; the host answers with the mode it set. */

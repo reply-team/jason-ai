@@ -133,12 +133,13 @@ public partial class ReleaseWorkflowTests
     }
 
     /// <summary>
-    /// Every pull request's desktop job writes the index from the deb it built and reads it back with the release's own
-    /// two lines, the writer and then the check, in one step right after the package call: there is no signing secret
-    /// there, so the step makes a key of the run's own, shaped as the release's (an Ed25519 key that certifies, with a
-    /// signing subkey, three years), hands the writer that subkey alone, checks against that key's public half, and says
-    /// in a notice that this index is signed with a key the run made. It never holds the repository's key to its expiry:
-    /// that check stops what the release signs, and no pull request.
+    /// Every pull request's desktop job but one that changes pages alone, which builds no package, writes the index from
+    /// the deb it built and reads it back with the release's own two lines, the writer and then the check, in one step
+    /// right after the package call: there is no signing secret there, so the step makes a key of the run's own, shaped
+    /// as the release's (an Ed25519 key that certifies, with a signing subkey, three years), hands the writer that subkey
+    /// alone, checks against that key's public half, and says in a notice that this index is signed with a key the run
+    /// made. It never holds the repository's key to its expiry: that check stops what the release signs, and no pull
+    /// request.
     /// </summary>
     [Fact]
     public void Ci_s_desktop_job_writes_and_reads_back_the_index_as_a_release_does()
@@ -150,7 +151,7 @@ public partial class ReleaseWorkflowTests
         Assert.Equal(AptCiStep, Scalar(step, "name"));
         Assert.Equal("bash", Scalar(step, "shell"));
         Assert.Equal(".", Scalar(step, "working-directory"));
-        Assert.Null(Node(step, "if"));
+        Assert.Equal("needs.version.outputs.pages != 'true'", Scalar(step, "if"));
         Assert.Null(Node(step, "continue-on-error"));
 
         var run = Scalar(step, "run") ?? "";

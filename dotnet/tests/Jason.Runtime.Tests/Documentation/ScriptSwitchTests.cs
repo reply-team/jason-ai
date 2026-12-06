@@ -11,6 +11,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// ahead of every release, and a pinned install must run the script that release was published with. One list of
 /// names, <see cref="ReleaseAssets.Published"/>, is what every page, the template, the workflow and the code agree on.
 /// </summary>
+[Pages]
 public sealed partial class ScriptSwitchTests
 {
     /// <summary>Every file that hands a person or an agent an install line.</summary>

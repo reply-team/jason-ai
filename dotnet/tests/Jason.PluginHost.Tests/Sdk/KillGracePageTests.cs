@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Jason.PluginHost.Sdk;
+using Jason.Runtime.Tests;
 
 namespace Jason.PluginHost.Tests.Sdk;
 
@@ -9,6 +10,7 @@ namespace Jason.PluginHost.Tests.Sdk;
 /// arithmetic: the numbers on the page are computed here from the constant and the function the host runs, so the
 /// page and the host cannot come to say different things.
 /// </summary>
+[Pages]
 public sealed partial class KillGracePageTests
 {
     [Fact]

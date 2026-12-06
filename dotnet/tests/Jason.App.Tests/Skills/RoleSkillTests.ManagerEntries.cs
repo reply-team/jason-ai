@@ -6,6 +6,7 @@ namespace Jason.App.Tests.Skills;
 /// The manager's head and its five entries, as texts: what the head says about the entry a run was launched for, and
 /// what each entry teaches that the head no longer does.
 /// </summary>
+[Pages]
 public partial class RoleSkillTests
 {
     /// <summary>

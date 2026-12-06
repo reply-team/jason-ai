@@ -4,6 +4,7 @@ using Jason.Contracts.Json;
 using Jason.Contracts.Operations;
 using Jason.Contracts.Plugins;
 using Jason.Contracts.Tests.OperationContracts;
+using Jason.Runtime.Tests;
 
 namespace Jason.Contracts.Tests.Plugins;
 
@@ -11,6 +12,7 @@ namespace Jason.Contracts.Tests.Plugins;
 /// The provider block: what a plugin says beside a failure of class <c>blocked</c>. One document, written once under
 /// <c>docs/contracts/block/</c> and embedded, so the file a plugin author reads is the schema the runtime checks.
 /// </summary>
+[Pages]
 public sealed class ProviderBlockContractTests
 {
     [Fact]

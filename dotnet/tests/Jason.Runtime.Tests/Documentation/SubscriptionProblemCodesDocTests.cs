@@ -11,6 +11,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// and the two manifest codes a declared kind is refused with are named there, and every subscription code the section
 /// names is one the runtime spells, so a code added or renamed in a class cannot leave the page behind.
 /// </summary>
+[Pages]
 public sealed partial class SubscriptionProblemCodesDocTests
 {
     private const string Heading = "Subscriptions: declaration, grant, order";

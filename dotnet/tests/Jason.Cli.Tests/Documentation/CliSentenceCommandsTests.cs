@@ -1,6 +1,7 @@
 using System.CommandLine.Parsing;
 using System.Text.RegularExpressions;
 using Jason.Cli;
+using Jason.Runtime.Tests;
 
 namespace Jason.Cli.Tests.Documentation;
 
@@ -19,6 +20,7 @@ namespace Jason.Cli.Tests.Documentation;
 /// Each command is parsed, never run: an update, an install or a rollback typed for real would act. A command with a
 /// placeholder in it - an interpolated <c>{…}</c> or a <c>&lt;…&gt;</c> - is not a command as written and is left.
 /// </remarks>
+[Pages]
 public partial class CliSentenceCommandsTests
 {
     /// <summary>

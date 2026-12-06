@@ -11,6 +11,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// read says went or may have gone, is left out by the ceiling's row, the check and the people list; the contracts page names who reads the touch flag; and the
 /// reopen's paragraph says one answer reopens the end it is about.
 /// </summary>
+[Pages]
 public sealed class TouchCeilingDocTests
 {
     [Fact]
