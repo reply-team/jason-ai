@@ -12,6 +12,7 @@ namespace Jason.Contracts.Tests.Events;
 /// either. A read of what happened at a provider belongs to no campaign, so it is not work a work item could name, a
 /// route could carry or a lease would be sized for; and it is not a pointer put in front of a person.
 /// </summary>
+[Pages]
 public sealed class EventsContractTests
 {
     [Fact]

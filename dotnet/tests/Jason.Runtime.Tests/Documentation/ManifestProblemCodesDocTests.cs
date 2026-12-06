@@ -13,6 +13,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// vocabulary that happens to share package_unreadable, and none may also sit in the table, which keeps the list exact.
 /// The environmental codes are held by <see cref="EnvironmentalCodesDocTests"/>.
 /// </summary>
+[Pages]
 public sealed partial class ManifestProblemCodesDocTests
 {
     /// <summary>The codes the page names in prose because no manifest field is the place they are raised at.</summary>

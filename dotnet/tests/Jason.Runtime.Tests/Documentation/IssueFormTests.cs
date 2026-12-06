@@ -10,6 +10,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// checkbox that says the file was made without the journal's entries standing above the attachment it is about, and no
 /// blank issue beside it, so nothing reaches the issues without that box.
 /// </summary>
+[Pages]
 public sealed class IssueFormTests
 {
     private static string Form(string name) => File.ReadAllText(Path.Combine(RepositoryTree.Root(), ".github", "ISSUE_TEMPLATE", name));

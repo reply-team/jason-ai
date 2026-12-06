@@ -48,6 +48,7 @@ public class CampaignOwnTests
     /// use it, and the line the store writes carries it; the name it had while it meant only the sole writer is nowhere.
     /// </summary>
     [Fact]
+    [Pages]
     public async Task The_mark_is_named_campaign_own_in_the_document_its_fixtures_the_pages_and_the_line()
     {
         var root = RepositoryRoot();

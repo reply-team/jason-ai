@@ -1,3 +1,4 @@
+using System.Reflection;
 using Xunit.v3;
 
 namespace Jason.Runtime.Tests;
@@ -305,4 +306,132 @@ public enum Family
 
     /// <summary>Injection: no value becomes a second terminal line, a script's argument or a provider's template.</summary>
     X3,
+}
+
+/// <summary>
+/// A test of the pages: one whose outcome can depend on a page, a Markdown file of the repository that no release packs.
+/// A pull request into <c>main</c> that changes pages alone runs these tests alone, by the trait this attribute gives:
+/// <c>dotnet test --solution dotnet/Jason.slnx -- --filter-trait "Category=Pages"</c>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A class carries it when its tests read a real page of the tree, by the page's path or by walking the tree, and a single
+/// test method carries it when the method is the class's one reader of a page; a test that writes a Markdown file of its
+/// own in a temporary folder reads no page. A class may carry it while some of its methods carry the Critical trait: both
+/// are values of <c>Category</c>, and each filter takes the tests that carry its own.
+/// </para>
+/// <para>
+/// This file is linked into every test project, so the group is one vocabulary across the five assemblies, and each
+/// assembly holds its own test classes to the convention <see cref="PagesConventionTests"/> states.
+/// </para>
+/// </remarks>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
+public sealed class PagesAttribute : Attribute, ITraitAttribute
+{
+    /// <summary>The trait every test of the pages carries, with <see cref="Value"/>.</summary>
+    public const string Trait = "Category";
+
+    /// <summary>The value of <see cref="Trait"/> that selects the pages.</summary>
+    public const string Value = "Pages";
+
+    public IReadOnlyCollection<KeyValuePair<string, string>> GetTraits() => [KeyValuePair.Create(Trait, Value)];
+}
+
+/// <summary>
+/// The pages held to a convention, read from this test assembly by reflection: every test class in a namespace that ends
+/// in <c>.Documentation</c>, or whose name ends in <c>DocTests</c> or holds <c>Page</c>, carries the Pages trait, on the
+/// class or on at least one of its methods, or is named among the exceptions with the reason it reads no page. A class
+/// outside the convention that reads a page carries the trait by its own mark, and is not held here.
+/// </summary>
+[Pages]
+public sealed class PagesConventionTests
+{
+    /// <summary>The test classes the convention names that read no page, by test assembly and full name, each with its reason.</summary>
+    private static readonly (string Assembly, string Class, string Why)[] Exceptions =
+    [
+        ("Jason.App.Tests", "Jason.App.Tests.EndToEnd.StartRefusalPageTests",
+            "the page of its name is a console's code page, under which it hears the runtime's refusal; it reads no Markdown"),
+        ("Jason.Cli.Tests", "Jason.Cli.Tests.Documentation.ChatWordsTests",
+            "it reads the chat's instructions and the skills, which a release packs, so neither is a page"),
+        ("Jason.Cli.Tests", "Jason.Cli.Tests.Documentation.DocumentedCommandsTests",
+            "it types the commands of the skills and of the wiring check's page, copied beside the tests: the skills are packed, and the wiring check's page is code by the workflow's rule"),
+        ("Jason.Cli.Tests", "Jason.Cli.Tests.Documentation.GuardsRegisterNothingTests",
+            "it holds that the guards which type the pages' commands are handed a registrar that records; it reads no page itself"),
+        ("Jason.Cli.Tests", "Jason.Cli.Tests.Documentation.InstallDesktopScriptTests",
+            "it runs the install scripts under install/, which are code; it reads no page"),
+        ("Jason.Cli.Tests", "Jason.Cli.Tests.Documentation.InstallScriptTests",
+            "it runs the install scripts under install/, which are code; it reads no page"),
+        ("Jason.Cli.Tests", "Jason.Cli.Tests.Documentation.ShellWordsTests",
+            "it splits lines of its own into shell words; it reads no page"),
+        ("Jason.Contracts.Tests", "Jason.Contracts.Tests.OperationContracts.PageTests",
+            "the page of its name is a page of a read's results, which it builds itself; it reads no file of the tree"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Dispatch.InboundSyncPagesTests",
+            "the pages of its name are pages of a provider's read, which it makes itself; it reads no file of the tree"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.CompiledConsoleBytesTests",
+            "it reads the text the programs compile, which is code, not a page"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.HygieneWorkflowTests",
+            "it runs the hygiene workflow's script over repositories it makes itself; of the tree it reads the workflow alone"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.LevelOneFragmentTests",
+            "it reads the contract documents, which are JSON, and the catalogue's fragments under skills/, which a release packs"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.ShippedRoleSkillTests",
+            "it reads the role skills under skills/, which a release packs, so they are no pages"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.SkillsAssetTests",
+            "it packs skills/ into the release's skills archive: the skills are packed, so they are no pages"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.ThirdPartyNoticesTests",
+            "it reads THIRD-PARTY-NOTICES and the lockfiles, none of which is Markdown"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.WorkflowHarnessTests",
+            "it tests the harness the workflow tests run steps through, on scripts of its own; it reads no page"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Events.EventPageCheckTests",
+            "the page of its name is a page of events a read returns, which it makes itself; it reads no file of the tree"),
+    ];
+
+    /// <summary>
+    /// Every test class of this assembly the convention names carries the trait, or is an exception; and every exception of
+    /// this assembly names a test class the convention names, which carries no trait, for a reason.
+    /// </summary>
+    [Fact]
+    [Critical(Family.B7, "a test class of the pages' convention without the trait, whose page a pull request that changes pages alone would leave untested, turns this red")]
+    public void Every_test_class_the_convention_names_carries_the_pages_trait_or_is_an_exception_for_a_reason()
+    {
+        var assembly = typeof(PagesConventionTests).Assembly;
+        var name = assembly.GetName().Name!;
+        var classes = TestClasses(assembly).ToDictionary(type => type.FullName!, StringComparer.Ordinal);
+        var excepted = Exceptions.Where(exception => exception.Assembly == name).ToList();
+
+        var unmarked = classes.Values
+            .Where(type => Named(type) && !Marked(type) && !excepted.Any(exception => exception.Class == type.FullName))
+            .Select(type => type.FullName!)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.True(
+            unmarked.Count == 0,
+            $"{name}: {unmarked.Count} test class(es) the pages' convention names carry no Pages trait, on the class or on a method: "
+                + $"{string.Join(", ", unmarked)}. A class that reads a page carries [Pages]; one that reads none is named among the exceptions, with its reason.");
+
+        foreach (var (_, @class, why) in excepted)
+        {
+            Assert.True(classes.TryGetValue(@class, out var type) && Named(type), $"{name}: the exception {@class} names no test class the convention names.");
+            Assert.False(Marked(type), $"{name}: {@class} carries the Pages trait, so it is no exception.");
+            Assert.False(string.IsNullOrWhiteSpace(why), $"{name}: the exception {@class} gives no reason.");
+        }
+    }
+
+    /// <summary>Whether the convention names a test class: by its namespace, or by its name.</summary>
+    private static bool Named(Type type) =>
+        (type.Namespace?.EndsWith(".Documentation", StringComparison.Ordinal) ?? false)
+        || type.Name.EndsWith("DocTests", StringComparison.Ordinal)
+        || type.Name.Contains("Page", StringComparison.Ordinal);
+
+    /// <summary>Whether a test class carries the trait, on itself or on one of its test methods.</summary>
+    private static bool Marked(Type type) =>
+        type.IsDefined(typeof(PagesAttribute), inherit: true)
+        || TestMethods(type).Any(method => method.IsDefined(typeof(PagesAttribute), inherit: true));
+
+    /// <summary>The classes of an assembly that the runner runs tests of: concrete, with a fact or a theory among their methods.</summary>
+    private static IEnumerable<Type> TestClasses(Assembly assembly) =>
+        assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && TestMethods(type).Any());
+
+    private static IEnumerable<MethodInfo> TestMethods(Type type) =>
+        type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+            .Where(method => method.IsDefined(typeof(FactAttribute), inherit: true));
 }

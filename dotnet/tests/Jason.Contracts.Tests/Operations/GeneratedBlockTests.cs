@@ -19,6 +19,7 @@ namespace Jason.Contracts.Tests.OperationContracts;
 /// So they are checked in both directions instead: nothing the README publishes is missing from the code, and
 /// nothing the code does is missing from the README.
 /// </remarks>
+[Pages]
 public class GeneratedBlockTests
 {
     private const string Begin = "<!-- BEGIN GENERATED properties -->";

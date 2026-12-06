@@ -13,6 +13,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// page, the lines a stored event says and what a source of a route without a binding is called. A page that drifted from
 /// any of them would teach a plugin's author or a manager's a store they do not have.
 /// </summary>
+[Pages]
 public partial class EventsDocTests
 {
     /// <summary>A source whose reads keep failing is not a gap, and the page says where it shows instead.</summary>

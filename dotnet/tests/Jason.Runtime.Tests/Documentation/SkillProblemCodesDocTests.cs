@@ -9,6 +9,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// it. The codes are held to the contracts' closed set both ways, and the launch column to the table the launcher's own
 /// test is held to, so the page cannot name a code the runtime does not give or say a launch refuses what it runs.
 /// </summary>
+[Pages]
 public sealed partial class SkillProblemCodesDocTests
 {
     [Fact]

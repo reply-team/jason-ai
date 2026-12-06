@@ -9,6 +9,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// past an operation's declared codes. The page is held to the one list both read, so a code the host starts writing
 /// is a failure here until a plugin author can find it.
 /// </summary>
+[Pages]
 public sealed partial class HostCodesDocTests
 {
     [Fact]

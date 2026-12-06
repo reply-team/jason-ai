@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// receives is listed and where a repeat under a key is explained; and the contracts README, whose field table says a
 /// recovery read that rests on something the provider keeps for a while is bounded by that while.
 /// </summary>
+[Pages]
 public sealed partial class UnsettledSinceDocTests
 {
     [Fact]

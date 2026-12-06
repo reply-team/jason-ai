@@ -10,6 +10,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// learns what a repeat under a key reads; and the contracts README, whose list of capabilities a provider may lack for
 /// a while names what an agent does where a send for a later moment is not offered.
 /// </summary>
+[Pages]
 public sealed partial class SendAcceptedDocTests
 {
     [Fact]

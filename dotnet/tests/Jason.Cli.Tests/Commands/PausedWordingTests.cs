@@ -13,6 +13,7 @@ namespace Jason.Cli.Tests.Commands;
 /// hold, and every other held thing keeps the word: an item held at a daily limit, a letter the provider holds for later,
 /// <c>audience_search_held</c>, a search that is held.
 /// </summary>
+[Pages]
 public partial class PausedWordingTests
 {
     /// <summary>The wordings that call the paused state held.</summary>

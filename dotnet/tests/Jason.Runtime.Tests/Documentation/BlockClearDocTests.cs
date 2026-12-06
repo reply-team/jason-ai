@@ -10,6 +10,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// work-execution contract names, and a clear that names no person is refused with another. A page that said only that
 /// "an agent cannot" would leave a reader to guess what is refused, and to whom.
 /// </summary>
+[Pages]
 public sealed partial class BlockClearDocTests
 {
     [Fact]

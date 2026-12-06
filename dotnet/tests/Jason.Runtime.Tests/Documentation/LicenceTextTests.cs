@@ -10,6 +10,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// one licence there is. The test puts those edits back and compares the result with the accepted text's SHA-256, so
 /// any other change to the note fails here.
 /// </summary>
+[Pages]
 public sealed class LicenceTextTests
 {
     /// <summary>The MIT licence as the repository carries it, holder and year included.</summary>

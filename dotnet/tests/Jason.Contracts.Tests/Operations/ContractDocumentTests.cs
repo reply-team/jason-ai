@@ -8,6 +8,7 @@ namespace Jason.Contracts.Tests.OperationContracts;
 /// The rules a published contract has to satisfy to be worth enforcing. Each one is separate so that a failure
 /// names the operation and the rule rather than "a document is wrong somewhere".
 /// </summary>
+[Pages]
 public class ContractDocumentTests
 {
     /// <summary>Every member an operation document states, and nothing else: absence is not a default.</summary>
