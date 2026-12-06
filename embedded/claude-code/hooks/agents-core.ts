@@ -1,8 +1,10 @@
 import type { JasonAgentsPresses } from '../types'
+import { isCardSentence } from './sentences'
 
 // The agents strip's rules, a plain core with no engine in it. A press sends one fixed sentence as the person's own
 // message and does nothing else: no program, no file, nothing written in Jason. So the only rules here are which words,
-// and when a press may send them.
+// and when a press may send them. Beside them, the view following a message the plugin sent, which the composer bridge
+// shares: which transcript row is that message, and how one move to it ends.
 
 /** The sentence New agent sends: the skills answer it with the set-up that ends at the Start card. Fixed words only. */
 export const NEW_AGENT_SENTENCE = 'I want a new agent: a new campaign set up with me. Tell me where to begin.'
@@ -99,28 +101,35 @@ export const revealWaitMs = 2_000
 /** The plugin's own name, as the engine names the origin of a prompt it submitted. */
 export const PLUGIN = 'jason'
 
-/** How many rows of the strip's two sentences the watch keeps by id: enough for a long conversation, never unbounded. */
+/** How many rows of the plugin's sentences the watch keeps by id: enough for a long conversation, never unbounded. */
 export const rowsKept = 500
 
-/** Whether a transcript row's props are a message this plugin submitted, saying exactly one of the strip's sentences. */
+/**
+ * Whether a transcript row's props are a message this plugin submitted, saying exactly one of the cards' closed
+ * sentences: the strip's two are among them, and so is every sentence the composer bridge sends.
+ */
 export function isSentRow(props: unknown): props is { readonly text: string } {
   if (typeof props !== 'object' || props === null) return false
   const { text, origin } = props as { readonly text?: unknown; readonly origin?: unknown }
-  if (text !== NEW_AGENT_SENTENCE && text !== REFRESH_SENTENCE) return false
+  if (typeof text !== 'string' || !isCardSentence(text)) return false
   if (typeof origin !== 'object' || origin === null) return false
   const { kind, name } = origin as { readonly kind?: unknown; readonly name?: unknown }
   return kind === 'plugin' && name === PLUGIN
 }
 
-/** One press's wait for the row of its message: the row's id once drawn, or null; `done` ends the wait either way. */
+/** One send's wait for the row of its message: the row's id once drawn, or null; `done` ends the wait either way. */
 export type Expected = { readonly found: Promise<string | null>; readonly done: () => void }
 
+/** The watch of the transcript's rows: a send's wait for its own row, and every row drawn. */
+export type RowWatch = { readonly expect: (sentence: string) => Expected; readonly drawn: (requestId: unknown, props: unknown) => void }
+
 /**
- * The rows of the strip's sentences that the transcript has drawn, by id, and the one press waiting for its own. A row
- * is the press's only where it says the press's sentence and was not drawn before the press began, so a row of the same
- * words sent earlier, drawn again, is never taken for it. A later press takes the wait over; the earlier one ends empty.
+ * The rows of the plugin's sentences that the transcript has drawn, by id, and the one send waiting for its own: a press
+ * of the strip, or a send of the composer bridge, one watch for both. A row is the send's only where it says the send's
+ * sentence and was not drawn before the send began, so a row of the same words sent earlier, drawn again, is never taken
+ * for it. A later send takes the wait over, whichever sent it; the earlier one ends empty.
  */
-export function rowWatch(): { expect: (sentence: string) => Expected; drawn: (requestId: unknown, props: unknown) => void } {
+export function rowWatch(): RowWatch {
   const seen = new Set<string>()
   let waiting: { readonly sentence: string; readonly known: ReadonlySet<string>; readonly settle: (id: string | null) => void } | null = null
   return {
@@ -154,42 +163,59 @@ export function rowWatch(): { expect: (sentence: string) => Expected; drawn: (re
   }
 }
 
-/** Why the engine kept the view where it was, in closed words: never its own text. */
+/**
+ * Why the engine kept the view where it was, in closed words: never its own text. Claude Code's desktop app answers a
+ * move of a transcript row with `transcript not scrollable here`.
+ */
 export function refusalKind(deny: string): string {
   if (deny.startsWith('no-surface')) return 'no surface'
   if (deny.includes('not person-initiated')) return 'not person-initiated'
   if (deny.includes('the window moved meanwhile')) return 'the window moved meanwhile'
+  if (deny.includes('transcript not scrollable here')) return 'transcript not scrollable here'
   return 'another reason'
+}
+
+/**
+ * The debug log's lines of the view following a message the plugin sent, each in fixed words: the move made, the row not
+ * drawn in time, a refusal (handed closed words alone), no such call in this Claude Code, a move that failed.
+ */
+export type FollowLines = {
+  readonly followed: string
+  readonly undrawn: string
+  readonly refused: (kind: string) => string
+  readonly unavailable: string
+  readonly failed: string
 }
 
 /** The debug log's lines of the view following a press, in fixed words: nothing on screen, nothing told the model. */
 export const revealLine = {
   followed: 'jason agents: the view followed the message a press sent.',
   undrawn: 'jason agents: the message a press sent was not drawn within two seconds; the view stays where it is.',
-  refused: (deny: string): string => `jason agents: the view did not follow the message a press sent: ${refusalKind(deny)}.`,
+  refused: (kind: string): string => `jason agents: the view did not follow the message a press sent: ${kind}.`,
   unavailable: 'jason agents: this Claude Code has no way to move the view; it stays where it is.',
   failed: 'jason agents: moving the view to the message a press sent failed; it stays where it is.',
 } as const
 
 /**
- * The view following one press, with the engine's move passed in: the row's id once drawn or nothing once the time is
- * up, whichever comes first, then one move to that row. Answers the debug line saying how it ended, and never rejects:
- * a wait that fails is time up, a move the engine has no call for (a TypeError) is no way to move the view, and any other
- * throw is a move that failed.
+ * The view following one sent message, with the engine's move passed in: the row's id once drawn or nothing once the
+ * time is up, whichever comes first, then one move to that row. Answers the debug line saying how it ended, in `lines`
+ * (the strip's own unless another sender's are given), and never rejects: a wait that fails is time up, a move the
+ * engine has no call for (a TypeError) is no way to move the view, and any other throw is a move that failed.
  */
 export async function followSent(
   found: Promise<string | null>,
   timeUp: Promise<unknown>,
   move: (requestId: string) => Promise<unknown>,
+  lines: FollowLines = revealLine,
 ): Promise<string> {
   const requestId = await Promise.race([found.catch(() => null), timeUp.then(() => null, () => null)])
-  if (requestId === null) return revealLine.undrawn
+  if (requestId === null) return lines.undrawn
   try {
     const moved = await move(requestId)
     const deny = typeof moved === 'object' && moved !== null ? (moved as { readonly deny?: unknown }).deny : undefined
-    return typeof deny === 'string' ? revealLine.refused(deny) : revealLine.followed
+    return typeof deny === 'string' ? lines.refused(refusalKind(deny)) : lines.followed
   } catch (error) {
-    return error instanceof TypeError ? revealLine.unavailable : revealLine.failed
+    return error instanceof TypeError ? lines.unavailable : lines.failed
   }
 }
 

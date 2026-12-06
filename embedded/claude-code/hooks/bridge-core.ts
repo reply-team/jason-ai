@@ -99,6 +99,14 @@ export const storeWaitMs = 1_000
 /** How many times a write of the stamps is made, where another session wrote between its read and its write. */
 export const STORE_TRIES = 3
 
+/**
+ * How long the view's following of a message the bridge sent waits, at most, for that message's row to be drawn: in
+ * Claude Code's desktop app on Windows the row came about 1.2 seconds after the read that sent it, and the agents strip
+ * waits two seconds after its own press; five leave room on a slower machine. Nothing else waits on it: the reads, the
+ * sends and the draft owed go on at once.
+ */
+export const rowWaitMs = 5_000
+
 /** A stamp as the store keeps it: its eight characters. */
 const stampShape = /^[0-9a-z]{8}$/
 
@@ -798,6 +806,18 @@ export const logLine = {
     `${LOG_PREFIX} a whisper came while ${named(sentence)} waited; it is back in the box, unsent, for the person's Enter.`,
   stopped: `${LOG_PREFIX} sends ended (stop); whispers are still taken out until the ten minutes are over.`,
   disarmed: (why: DisarmedBy): string => `${LOG_PREFIX} disarmed (${why}).`,
+  /**
+   * How the view's following of a message the bridge sent ended, as the agents strip's lines say it of a press: the row
+   * found and the move made, the row not drawn within `rowWaitMs`, a move refused (`refused` is handed closed words
+   * alone, never the engine's own text), no such call in this Claude Code, a move that failed.
+   */
+  view: {
+    followed: `${LOG_PREFIX} the view followed the message the bridge sent.`,
+    undrawn: `${LOG_PREFIX} the message the bridge sent was not drawn within five seconds; the view stays where it is.`,
+    refused: (kind: string): string => `${LOG_PREFIX} the view did not follow the message the bridge sent: ${kind}.`,
+    unavailable: `${LOG_PREFIX} this Claude Code has no way to move the view; it stays where it is.`,
+    failed: `${LOG_PREFIX} moving the view to the message the bridge sent failed; it stays where it is.`,
+  },
 } as const
 
 /** The line a note of a read is logged as. */
