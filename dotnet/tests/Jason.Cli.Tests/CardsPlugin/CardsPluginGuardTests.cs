@@ -148,6 +148,61 @@ public class CardsPluginGuardTests
             Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
 
+    /// <summary>
+    /// After the agents strip's press and after the composer bridge's send alike, the view follows the message sent, and
+    /// both find its row through one watch, fed by one hook on the transcript's user rows: never a second hook or a
+    /// second watch. The test kit cannot count a module's hooks, so the hooks' sources, their tests aside, are read here,
+    /// in every folder under <c>hooks/</c>: the component's name stands once in them whatever quotes or constant would
+    /// spell a hook, the watch is defined once and made once, and the hook that feeds it is defined once and called once.
+    /// </summary>
+    [Fact]
+    public void One_hook_on_the_transcripts_user_rows_feeds_one_watch_for_the_strip_and_the_bridge()
+    {
+        var sources = HookSources();
+
+        int Count(string pattern) => sources.Values.Sum(source => Regex.Count(source, pattern, RegexOptions.None, TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(1, Count("UserMessage"));
+        Assert.Equal(1, Count(@"'ui\.render',\s*\{\s*component:\s*'UserMessage'"));
+        Assert.Equal(2, Count(@"\browWatch\(\)"));
+        Assert.Equal(2, Count(@"watchRows\("));
+        Assert.True(
+            Regex.IsMatch(sources["register.ts"], @"const rows = rowWatch\(\)\s+watchRows\(on, rows\)\s+registerAgents\(on, rows\)", RegexOptions.None, TimeSpan.FromSeconds(1)),
+            "register.ts no longer makes the one watch, feeds it by the one hook and hands it to the strip.");
+        Assert.Contains("registerBridge(on, rows)", sources["register.ts"], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The view's one move, after the agents strip's press and after the composer bridge's send: to the row of the message
+    /// sent, the row <c>followSent</c> hands over, its top at the top of the view. The test kit answers no move of a
+    /// transcript row and shows none of its arguments, so each call site is held here as written, as the submits are:
+    /// one in the strip's file, one in the bridge's, and no other in the hooks.
+    /// </summary>
+    [Fact]
+    public void The_strip_and_the_bridge_ask_the_move_to_the_sent_rows_top_as_written()
+    {
+        var sources = HookSources();
+
+        Assert.Equal(2, sources.Values.Sum(source => Regex.Count(source, @"ui\.scroll", RegexOptions.None, TimeSpan.FromSeconds(1))));
+        foreach (var file in new[] { "agents.tsx", "bridge.ts" })
+        {
+            var call = Assert.Single(Regex.Matches(sources[file], @"requestId\s*=>\s*\$\.ui\.scroll\(\s*(?<args>\{(?:[^{}]|\{[^{}]*\})*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+            Assert.Equal(
+                "{ to: { requestId }, block: 'start' }",
+                Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        }
+    }
+
+    /// <summary>The plugin's hook sources in every folder under <c>hooks/</c>, their tests aside, by their path there.</summary>
+    private static Dictionary<string, string> HookSources()
+    {
+        var hooks = Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks");
+        return Directory.EnumerateFiles(hooks, "*", SearchOption.AllDirectories)
+            .Where(file => (file.EndsWith(".ts", StringComparison.Ordinal) || file.EndsWith(".tsx", StringComparison.Ordinal))
+                && !Path.GetFileName(file).Contains(".test.", StringComparison.Ordinal))
+            .ToDictionary(file => Path.GetRelativePath(hooks, file).Replace('\\', '/'), File.ReadAllText);
+    }
+
     private static IEnumerable<string> Sources(string under) =>
         Directory.EnumerateFiles(under, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)

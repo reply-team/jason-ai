@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { armedForMs, pollMs, sendGapMs, storeWaitMs, WHISPER } from './bridge-core'
+import { armedForMs, pollMs, rowWaitMs, sendGapMs, storeWaitMs, WHISPER } from './bridge-core'
 
 // The composer bridge in the engine, with a stand-in clock and a stand-in message box. A card's page puts its sentence
 // into the box with no event a plugin hears, so here the page's fill is the box changing under a read, and the person's
@@ -1532,6 +1532,8 @@ test('a press in the person\'s draft the bridge will not send stays in the box a
     'jason bridge: put back the draft a card sentence was put into.',
     'jason bridge: did not send refresh-today: its card\'s call already had its sentence.',
     `jason bridge: did not send go-start ${CMP}: its press stamp was seen before.`,
+    // The send of more drew no row here: its view's wait ends five seconds after it, beside the reads.
+    UNDRAWN,
     'jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.',
     'jason bridge: did not send new-agent: a Stop came after its card\'s call.',
   ])
@@ -1873,6 +1875,8 @@ test('a send that comes back while an earlier draft is still owed drops that dra
     'jason bridge: sent refresh-today.',
     'jason bridge: sent more.',
     'jason bridge: did not put back the draft a card sentence was put into: the box was owed another after it.',
+    // The later send took the one wait for a row over: the earlier one's view ends with none.
+    UNDRAWN,
     'jason bridge: put back the draft a card sentence was put into.',
   ])
 })
@@ -1897,6 +1901,8 @@ for (const how of ['ten minutes', 'end'] as const)
     expect(box.text).toBe('')
     expect(lines(logged).slice(1)).toEqual([
       'jason bridge: sent refresh-today.',
+      // The clock set ten minutes on runs the view's wait for a row out first; the session's end leaves it running.
+      ...(how === 'ten minutes' ? [UNDRAWN] : []),
       `jason bridge: disarmed (${how}).`,
       'jason bridge: did not put back the draft a card sentence was put into: the bridge was disarmed.',
     ])
@@ -2044,3 +2050,212 @@ test('a draft a press took the place of is put back with the box\'s own caret, a
   expect(fills).toEqual(['', 'half a thought'])
   expect(carets).toEqual([undefined, undefined])
 })
+
+// The view follows a message the bridge sent, as it does after the agents strip's press, beside the bridge and never in
+// its way: once a send entered, a bounded wait for its row, then one move asked to the row's top, and one debug line;
+// the reads, the sends and the draft owed go on at once, as before. The engine draws a row some time after the send;
+// here a test draws it, the stand-in engine drawing none. The kit answers no move of a transcript row: a move asked ends
+// in its error, caught, and is logged as a move that failed, so here that line says a move was asked; how each answer of
+// the engine is logged is held in the core's own tests.
+
+const PLUGIN_ORIGIN = { kind: 'plugin', name: 'jason', asUser: true } as const
+const ASKED = 'jason bridge: moving the view to the message the bridge sent failed; it stays where it is.'
+const UNDRAWN = 'jason bridge: the message the bridge sent was not drawn within five seconds; the view stays where it is.'
+
+/** A user-role transcript row as the engine draws one: the message's id, what it shows and where it came from. */
+const message = (requestId: string, text: string, origin: unknown = PLUGIN_ORIGIN) => ({
+  plugin: 'jason',
+  component: 'UserMessage',
+  requestId,
+  surface: 'desktop',
+  props: { text, origin, isExpanded: true },
+} as const)
+
+/** The test kit's own `$`, as far as drawing a row goes. */
+type Draws = { ui: { mount: (input: never) => Promise<{ unmount: () => Promise<void> }> } }
+
+/** The engine draws the row of a message in the transcript. */
+const draw = async ($: Draws, row: ReturnType<typeof message>): Promise<void> => {
+  const drawn = await $.ui.mount(row as never)
+  await drawn.unmount()
+}
+
+/** The lines of the view's following alone: every one of them names the message the bridge sent, or the view's move. */
+const viewLines = (logged: readonly { text: string; to: string }[]): string[] =>
+  lines(logged).filter(line => line.includes('the message the bridge sent') || line.includes('no way to move the view'))
+
+test('once a send entered and its row is drawn, one move to that row is asked and logged, and nothing more is sent', async ($, on) => {
+  const { clock, box, submitted, logged, press } = setUp(on)
+  await card($)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  await draw($, message('msg_1', TODAY))
+  await clock.settle()
+  expect(lines(logged)).toEqual(['jason bridge: armed by show_today.', 'jason bridge: sent refresh-today.', ASKED])
+  await clock.advance(rowWaitMs + 10 * pollMs)
+  expect(submitted).toHaveLength(1)
+  expect(lines(logged)).toHaveLength(3)
+})
+
+test('a press that replaced the person\'s draft: the draft is back at once, before the row is drawn, and the move is asked after', async ($, on) => {
+  const { clock, box, fills, submitted, logged, press } = setUp(on)
+  await card($)
+  box.text = 'half a thought'
+  await clock.advance(pollMs)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(submitted).toEqual([{ text: TODAY, asUser: true }])
+  // No row is drawn yet and the follow still waits for it: the draft is already back.
+  expect(box.text).toBe('half a thought')
+  expect(fills).toEqual(['', 'half a thought'])
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: sent refresh-today.',
+    'jason bridge: put back the draft a card sentence replaced.',
+  ])
+  await draw($, message('msg_1', TODAY))
+  await clock.settle()
+  expect(lines(logged).slice(3)).toEqual([ASKED])
+  expect(submitted).toHaveLength(1)
+  expect(fills).toHaveLength(2)
+  expect(box.text).toBe('half a thought')
+})
+
+test('a press put into the person\'s draft: the draft is back at once with the caret at the press\'s place, and the move is asked after', async ($, on) => {
+  const { clock, box, fills, carets, logged, press } = setUp(on)
+  await card($)
+  box.text = 'Dear team, see below'
+  await clock.advance(pollMs)
+  box.text = `Dear team, ${press(TODAY)}see below`
+  await clock.advance(2 * pollMs)
+  expect(box.text).toBe('Dear team, see below')
+  expect(fills).toEqual(['', 'Dear team, see below'])
+  expect(carets).toEqual([undefined, 'Dear team, '.length])
+  expect(viewLines(logged)).toEqual([])
+  await draw($, message('msg_1', TODAY))
+  await clock.settle()
+  expect(viewLines(logged)).toEqual([ASKED])
+})
+
+test('the follow never holds a read: while it waits the box is read on, and a later card\'s press is sent and takes the wait over', async ($, on) => {
+  const { clock, box, submitted, logged, press, reads } = setUp(on)
+  await card($)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(submitted).toHaveLength(1)
+  const before = reads()
+  await clock.advance(3 * pollMs)
+  expect(reads()).toBe(before + 3)
+  await card($, TODAY_TOOL, 'toolu_2')
+  box.text = press(MORE)
+  await clock.advance(2 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY, MORE])
+  // The first send's wait was taken over by the second's: it ended with no row, and the second's row is followed.
+  await draw($, message('msg_2', MORE))
+  await clock.settle()
+  expect(viewLines(logged)).toEqual([UNDRAWN, ASKED])
+})
+
+test('with no row drawn within five seconds nothing is moved and one line says so, once; a row drawn later asks nothing', async ($, on) => {
+  const { clock, box, submitted, logged, press } = setUp(on)
+  await card($)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  expect(submitted).toHaveLength(1)
+  await clock.advance(rowWaitMs - pollMs)
+  expect(viewLines(logged)).toEqual([])
+  await clock.advance(pollMs)
+  expect(viewLines(logged)).toEqual([UNDRAWN])
+  await draw($, message('msg_1', TODAY))
+  await clock.advance(rowWaitMs)
+  expect(viewLines(logged)).toEqual([UNDRAWN])
+  expect(submitted).toHaveLength(1)
+})
+
+test('only the row of the message just sent is followed: never one of the same words drawn before, the person\'s, or another plugin\'s', async ($, on) => {
+  const { clock, box, logged, press } = setUp(on)
+  await card($)
+  await draw($, message('msg_before', TODAY))
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  await draw($, message('msg_before', TODAY))
+  await draw($, message('msg_typed', TODAY, { kind: 'composer' }))
+  await draw($, message('msg_other', TODAY, { kind: 'plugin', name: 'notes', asUser: true }))
+  await draw($, message('msg_more', MORE))
+  await clock.advance(rowWaitMs)
+  expect(viewLines(logged)).toEqual([UNDRAWN])
+})
+
+test('a send that did not enter asks for no move and waits on no row', async ($, on) => {
+  const { clock, box, logged, press } = setUp(on, { drop: 'a Stop stands' })
+  await card($)
+  box.text = press(TODAY)
+  await clock.advance(2 * pollMs)
+  await draw($, message('msg_1', TODAY))
+  await clock.advance(rowWaitMs + pollMs)
+  expect(lines(logged)).toEqual([
+    'jason bridge: armed by show_today.',
+    'jason bridge: the send of refresh-today did not enter.',
+    'jason bridge: put refresh-today back into the empty box.',
+  ])
+})
+
+test('a send that waited for idle is followed the same way once it is sent', async ($, on) => {
+  const { clock, box, submitted, logged, press, session } = setUp(on, { status: 'busy' })
+  await card($)
+  box.text = press(TODAY)
+  await clock.advance(4 * pollMs)
+  expect(submitted).toEqual([])
+  session.status = 'idle'
+  await clock.advance(pollMs)
+  expect(submitted.map(each => each.text)).toEqual([TODAY])
+  await draw($, message('msg_1', TODAY))
+  await clock.settle()
+  expect(viewLines(logged)).toEqual([ASKED])
+})
+
+// What ends sends ends no follow. A Stop, the session's end and the disarm at ten minutes each leave a send's follow to
+// run on to its bound: a row of the sent message drawn within its five seconds is still moved to. The follow sends
+// nothing, types nothing into the box and holds nothing: the draft the press replaced is already the person's again,
+// and the reads go on or stop as the Stop, the end or the disarm left them.
+for (const how of ['a Stop', 'the session\'s end', 'the disarm at ten minutes'] as const)
+  test(`after ${how} a send's follow runs on to its bound, the row drawn then still moved to, and nothing is sent, typed or held`, async ($, on) => {
+    const { clock, box, fills, submitted, logged, press, reads } = setUp(on)
+    await card($)
+    // The disarm comes at the first read past ten minutes from the card's call, so that press comes in their last seconds.
+    if (how === 'the disarm at ten minutes') await clock.set(1_000_000 + armedForMs - 2_000)
+    box.text = 'half a thought'
+    await clock.advance(pollMs)
+    box.text = press(TODAY)
+    await clock.advance(2 * pollMs)
+    const sentAt = clock.now()
+    expect(submitted.map(each => each.text)).toEqual([TODAY])
+    expect(box.text).toBe('half a thought')
+    expect(fills).toEqual(['', 'half a thought'])
+    if (how === 'a Stop') await stopPressed($)
+    else if (how === 'the session\'s end') await $.session.end({ reason: 'clear' } as never)
+    else await clock.advance(2_000)
+    const readsAfter = reads()
+    expect(viewLines(logged)).toEqual([])
+    // The last moment of the follow's five seconds: the row is drawn only now, and the move is still asked.
+    await clock.set(sentAt + rowWaitMs - pollMs)
+    await draw($, message('msg_1', TODAY))
+    await clock.settle()
+    await clock.advance(rowWaitMs)
+    expect(lines(logged)).toEqual([
+      'jason bridge: armed by show_today.',
+      'jason bridge: sent refresh-today.',
+      'jason bridge: put back the draft a card sentence replaced.',
+      how === 'a Stop'
+        ? 'jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.'
+        : `jason bridge: disarmed (${how === 'the session\'s end' ? 'end' : 'ten minutes'}).`,
+      ASKED,
+    ])
+    expect(submitted).toHaveLength(1)
+    expect(fills).toEqual(['', 'half a thought'])
+    expect(box.text).toBe('half a thought')
+    // A Stop leaves the timer reading the box for the rest of the ten minutes; the end and the disarm cancel it.
+    if (how === 'a Stop') expect(reads()).toBeGreaterThan(readsAfter)
+    else expect(reads()).toBe(readsAfter)
+  })
