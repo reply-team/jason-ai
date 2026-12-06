@@ -492,10 +492,9 @@ public partial class PageClaimsTests
     /// page and the cards' page tell a person what it means for a session that is open and for a card asked for while the
     /// installer runs, and nothing says such a process ends by itself. What follows for a session is said as it holds in
     /// every host Claude Code has: the session goes on without Jason's cards until Claude Code starts the server again,
-    /// which a terminal session does on Reconnect in <c>/mcp</c> and a new session always does. Beside it, the release's
-    /// page and the cards' page say what was seen and no wider: Claude Code's desktop app on Windows started the server
-    /// again by itself at the next card asked for in the same session. No page says that a session's next card starts it
-    /// in every host.
+    /// which a terminal session does on Reconnect in <c>/mcp</c> and a new session always does. Beside it, each of these
+    /// pages says what was seen and no wider: Claude Code's desktop app on Windows started the server again by itself at
+    /// the next card asked for in the same session. No page says that a session's next card starts it in every host.
     /// </summary>
     [Fact]
     public void The_pages_say_the_Windows_installer_ends_a_server_of_the_cards_and_closes_no_other_process_of_Jason()
@@ -517,11 +516,11 @@ public partial class PageClaimsTests
         Assert.DoesNotContain("because the Windows installer refuses while any process runs from it.", release, StringComparison.Ordinal);
 
         var readme = Flat(Page("desktop", "README.md"));
-        Assert.Contains(Cards + " once every question of the check has been answered OK, and " + Goes + "the person chooses" + Own + " Any other process of it they never close:", readme, StringComparison.Ordinal);
+        Assert.Contains(Cards + " once every question of the check has been answered OK, and " + Goes + "the person chooses" + Own + Seen + " Any other process of it they never close:", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("and never close one (", readme, StringComparison.Ordinal);
 
         var desktop = Flat(Page("docs", "desktop.md"));
-        Assert.Contains("On Windows the installer also ends the server of Jason's cards that Claude Code runs for each session open with Jason's plugin. The server holds no work, and " + Goes + "you choose" + Own, desktop, StringComparison.Ordinal);
+        Assert.Contains("On Windows the installer also ends the server of Jason's cards that Claude Code runs for each session open with Jason's plugin. The server holds no work, and " + Goes + "you choose" + Own + Seen + " A card your agent asks for while the update installs", desktop, StringComparison.Ordinal);
         Assert.Contains("A card your agent asks for while the update installs may not be drawn, or may start the server again from the version being replaced, and then the update may stop: " + Again + "install the update again ([cards](cards.md) §5).", desktop, StringComparison.Ordinal);
 
         var cards = Flat(Section(Page("docs", "cards.md"), "## 5. "));
