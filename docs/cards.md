@@ -101,10 +101,12 @@ the plugin answers, for later sessions too: only a stamp that stood right after 
 text, nor a mark of that shape standing anywhere else in what you wrote, so a press recalled from history is not sent
 again, but for the two cases the known limits name. That store is best effort: where it fails or does not answer, the
 plugin goes on with the stamps the session saw and the minute, and one line of Claude Code's debug log says so. Where
-the plugin does not take a stamped sentence, the sentence stays in the box with its stamp; press Enter on the box as it
-stands and the plugin takes the stamp off, so your message and your agent read the sentence alone. A press standing in a
-draft of yours, or one you changed, is sent as it stands when you press Enter, stamp included, and the plugin does not
-send it again from a recall, but for the same two cases.
+the plugin does not take a stamped sentence, the sentence stays in the box with its stamp. The plugin takes the stamp
+off a message that is exactly one of the cards' sentences and its stamp, with nothing before or after them, as it
+enters, so your message and your agent read the sentence alone; any other message enters as it stands, stamp included,
+as a press in a draft of yours does when you press Enter, and the plugin does not send that press again from a recall,
+but for the same two cases. Seen on Windows in Claude Code's desktop app all the same: after you stopped Claude with
+Esc, your Enter on a press left alone in the box sent it with its stamp; why is not known.
 
 It sends one sentence for each card the agent draws. A second press before the agent draws a card again leaves its
 sentence in the box for your Enter, and so does a sentence that comes back into the box after one was sent. Go is sent
@@ -224,8 +226,9 @@ sends for you, but it is your message: the agent answers it as your words, and G
   that sentence waits for your Enter.
 - The stamp is plain text: you may see it in the box for a moment before the sentence is sent, and it stays there with
   the sentence where the plugin does not take it, until you send or delete it. Where Jason's plugin is not running in
-  Claude Code, or you press Enter yourself on a draft with a press in it or on a press you changed, a stamp you send
-  goes with your message as you see it; it means nothing to your agent.
+  Claude Code, or you press Enter yourself on a press with a draft of yours or anything else in the box, a stamp you
+  send goes with your message as you see it; it means nothing to your agent. Seen on Windows in Claude Code's desktop
+  app, it went with a press alone in the box too, sent by your Enter after you had stopped Claude with Esc.
 - A space, a line break or a short mark of up to four characters with no letter or digit, between the end of your
   draft and a press's sentence, is taken as Claude Code's and is not in the draft put back: such characters you type
   after your draft in the moment of the press, before the plugin reads the box again, are lost from it.
@@ -243,14 +246,17 @@ sends for you, but it is your message: the agent answers it as your words, and G
   not arm it (a Stop came while the card was drawn, or the session was cleared or resumed since), the view's words stay
   in the box for you to delete or send. While the plugin reads the box, anything that can put those words there sets
   the view your next message tells, in fixed words and an id, though not necessarily the view on screen.
-- Claude Code owns the conversation's scroll, so the view following a press is an attempt it may not honour. After a
-  press of the agents strip whose sentence was sent, the plugin asks Claude Code, from the press itself, to bring your
-  new message to the top of the view, waiting up to two seconds for the message to be drawn. A card drawn for a fresh
-  answer, one whose facts were read less than thirty seconds before, scrolls itself into view once: the card a Refresh,
-  More, Review or Open on a row brings. A card handed again later, as when a conversation is reopened, and a move
-  inside a card never move the view. A press answered in text, New agent in the Agents card's header and Go among
-  them, has no way to move it: scroll to the answer yourself. Where Claude Code declines, the view stays where it was,
-  and the new message and the card it brings may be below the window until you scroll down.
+- Claude Code owns the conversation's scroll, so the view following a press is an attempt. After a press whose
+  sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for your new message to be
+  drawn, up to five seconds after a card's button and two after the strip's, and asks Claude Code to bring it to the
+  top of the view. Seen on Windows in Claude Code's desktop app: the new card then stands at the top of the view, after
+  Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after
+  the strip's Refresh, and the card stands at the top after Open and All agents inside the Agents card as well. Claude
+  Code answered the plugin's ask after the header's Refresh, each time its answer was read, that it would not move the
+  view, so what brings the card there is not known. A card drawn for a fresh answer, one whose facts were read less
+  than thirty seconds before, tries to scroll itself into view once: the card a Refresh, More, Review or Open on a row
+  brings. A card handed again later, as when a conversation is reopened, and a move inside a card never move the view.
+  Where the view does not follow, the new message and what it brings may be below the window until you scroll down.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a
@@ -260,10 +266,11 @@ its reads are allowed to take.
 On Windows, Jason Desktop's installer ends the cards' server of every Claude Code session open with Jason's plugin, at
 an update as at any install. The server holds no work, and the session goes on without Jason's cards until Claude Code
 starts the server again; Claude Code in a terminal does so when you choose Reconnect for Jason's server in `/mcp`, and a
-new session always starts its own. The installer ends the server once each question it asks you about Jason's processes
-has been answered OK, and ends no other process of the `jason` Jason Desktop carries: a runtime is stopped as before. A
-card your agent asks for while the installer runs may not be drawn, or may start the server again from the version being
-replaced, and then the install may stop: once the installer has ended and the server runs again (Reconnect, or a new
-session, as above), ask for the card again, and run the install again by Jason Desktop's update item or its installer,
-or by the `jason update apply` of 0.52.2 or later, which leaves the server to the installer; the one of 0.52.1 and
-earlier refuses while the server runs.
+new session always starts its own. Seen on Windows: Claude Code's desktop app started the server again by itself at the
+next card asked for in the same session. The installer ends the server once each question it asks you about Jason's
+processes has been answered OK, and ends no other process of the `jason` Jason Desktop carries: a runtime is stopped as
+before. A card your agent asks for while the installer runs may not be drawn, or may start the server again from the
+version being replaced, and then the install may stop: once the installer has ended and the server runs again
+(Reconnect, or a new session, as above), ask for the card again, and run the install again by Jason Desktop's update
+item or its installer, or by the `jason update apply` of 0.52.2 or later, which leaves the server to the installer; the
+one of 0.52.1 and earlier refuses while the server runs.

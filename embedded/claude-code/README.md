@@ -10,14 +10,17 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 ## Layout
 
 - `.claude-plugin/plugin.json`: the manifest. Its `version` follows Jason's.
-- `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own.
+- `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own. It makes the one watch
+  of the transcript's rows that the agents strip and the composer bridge share.
 - `hooks/decide.tsx`: the decide strip, its tool and its drawing. `hooks/decide-core.ts`: the press rules, a plain
   core with no engine in it. `hooks/decide-mark.ts`: the mark. `hooks/installation.ts`: which Jason the strip runs.
 - `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
   provider's program and carries out a press, a plain core with no engine in it. `hooks/connect-launch.ts`: how the
   program is found and started, and how a link reaches the system's opener.
-- `hooks/agents.tsx`: the agents strip, its tool and its drawing. `hooks/agents-core.ts`: its two sentences, its
-  press rules and which transcript row is the message a press sent, a plain core with no engine in it.
+- `hooks/agents.tsx`: the agents strip, its tool and its drawing, and the one hook on the transcript's user rows
+  (`watchRows`). `hooks/agents-core.ts`: its two sentences, its press rules, which transcript row is the message the
+  plugin sent, after a press of the strip or a send of the composer bridge (`rowWatch`), and how a move of the view to
+  it ends (`followSent`), a plain core with no engine in it.
 - `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
   box sends or takes a whisper out, and what the person's next prompt is told, a plain core with no engine in it.
   `hooks/sentences.ts`: the cards' closed sentences and the whispers, one table, which imports nothing, so the UI's
@@ -216,14 +219,17 @@ The view follows a press, where the host lets it: an attempt, behind one switch,
 `hooks/agents-core.ts`. The host owns the transcript's scroll, and a plugin may move a transcript row only while it
 answers the person's own input, which the Button's handler is. So once a press has ended (its send, its second and its
 words as above), and only where its sentence entered, the same handler waits up to two seconds for the row of the
-message it sent and asks `$.ui.scroll({ to: { requestId }, block: 'start' })`. The row is learned by a `ui.render` hook
-on `UserMessage` that only notes the id of a row whose origin is this plugin, which says exactly one of the strip's two
-sentences and was not drawn before the press began, and passes every row on untouched; a later press takes the wait
-over. Nothing of it is waited on before the press has ended, and every way it can fail leaves the view where it is and
-writes one fixed line to the debug log, led `jason agents:`: a row not drawn within two seconds, an engine with no such
-call, the engine's refusal (`not person-initiated`, `the window moved meanwhile`, `no surface` or `another reason`,
-never the engine's own words), or a throw; a move made says so too. The test kit answers no move of a transcript row,
-so how one move ends is `followSent` in the core, with the move passed in.
+message it sent and asks `$.ui.scroll({ to: { requestId }, block: 'start' })`. The row is learned from one watch of the
+transcript's rows, `rowWatch` in the core, which the composer bridge's sends share (below): `hooks/register.ts` makes
+it once and feeds it by the one `ui.render` hook on `UserMessage` (`watchRows` in `hooks/agents.tsx`), which notes
+only the id of a row whose origin is this plugin and which says exactly one of the cards' closed sentences, and passes
+every row on untouched. A send's row is one that says its sentence and was not drawn before the send began, and a
+later send, the strip's or the bridge's, takes the wait over. Nothing of it is waited on before the press has ended;
+every way it can fail moves nothing further and writes one fixed line to the debug log, led `jason agents:`: a row
+not drawn within two seconds, an engine with no such call, the engine's refusal (`not person-initiated`,
+`the window moved meanwhile`, `transcript not scrollable here`, `no surface` or `another reason`, never the engine's
+own words), or a throw; a move made says so too. The test kit answers no move of a transcript row, so how one move
+ends is `followSent` in the core, with the move passed in.
 
 ## The composer bridge
 
@@ -253,12 +259,15 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   command's line and a prompt marked `isMeta` included (`stampsIn` in `hooks/sentences.ts` finds every space, tilde and
   eight small letters or digits; `pressStampsIn` those of them that stand right after a closed sentence, the stamps of
   presses). The `prompt.submit` hook takes the stamp off a prompt that is exactly a stamped sentence (the person's own
-  Enter on one the bridge left in the box; never a command's line or a prompt marked `isMeta`), so the model and the
-  conversation read the sentence alone; a press in a draft, or one the person changed, enters as typed, stamp included,
-  its stamp spent all the same, so a recall of it is not sent, but for the two cases the limits below name. A stamped
-  sentence the bridge will not send (its card's call spent, a Go not allowed, after a Stop, a stamp outside the minute,
-  a press in a box that is not the draft last read with that press put into it) spends its stamp and stays in the box,
-  and so does a press a read found and the box then lost or changed around it, should it come back. The newest two
+  Enter on one the bridge left in the box; never a command's line or a prompt marked `isMeta`), whatever the bridge's
+  state, armed or not, after a Stop or not, so the model and the conversation read the sentence alone; any other
+  prompt enters as typed, a press in a draft among them, stamp included, its stamp spent all the same, so a recall of
+  it is not sent, but for the two cases the limits below name. Seen in Claude Code's desktop app on Windows all the
+  same: after the person's Esc stopped a turn, their Enter on a press the bridge had left alone in the box entered
+  with its stamp; why is not known. A stamped sentence the bridge will not send (its card's call spent, a Go not
+  allowed, after a Stop, a stamp outside the minute, a press in a box that is not the draft last read with that press
+  put into it) spends its stamp and stays in the box, and so does a press a read found and the box then lost or
+  changed around it, should it come back. The newest two
   hundred stamps seen are kept for the session, and the newest two hundred stamps of presses apart from them, so no run
   of such tokens in a text pushes a press's stamp out; those of presses alone are kept, best effort, in the plugin's own
   store (`$.store`, key `bridge.stamps`) for later sessions: only a stamp that stood right after one of the cards'
@@ -318,6 +327,20 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   entered; when the bridge is disarmed, and at once where it was disarmed while the send was on its way; and where a
   later send leaves the box owed another. So a key the person types in the moment between the send and its return costs
   the draft.
+- **The view follows the message sent.** Once a send has entered, the bridge asks for the move the agents strip asks
+  for after its press (above): it waits up to `rowWaitMs` in `hooks/bridge-core.ts`, five seconds, for the row of the
+  message it sent, learned from the same watch of the transcript's rows, and then asks
+  `$.ui.scroll({ to: { requestId }, block: 'start' })`. The wait and the move run detached: the send's tick ends as
+  before, so what the box is owed goes back at once and the reads go on, and the follow never sends anything nor
+  delays a read; a later send, the bridge's or the strip's, takes its wait over. However it ends, it writes one fixed
+  line, led `jason bridge:`, and moves nothing further: the view followed, the row not drawn within five seconds, the
+  engine's refusal in the strip's closed words, no such call, or a throw. In Claude Code's desktop app on Windows the
+  row came about 1.2 seconds after the read that sent it; the strip waits two seconds, and five leave room on a slower
+  machine, with nothing waiting on them. Seen there: after Refresh in the Agents card's header, with a draft in the box
+  and without, and after the Today card's Refresh, the new card stood at the top of the view, while the engine answered
+  the move after the header's Refresh, each time its answer was read, with `transcript not scrollable here`. So what
+  puts the card there is not known, and the line saying the view did not follow speaks of the move asked, not of where
+  the view ends.
 - **Accounted for, never sent**: whatever the box holds when the bridge is armed; a key the person types or a paste
   (`prompt.edit`), accounted before the edit settles, as the text the engine splices, and again as the box it settled
   into; and every change `prompt.change` reports, whatever its kind: a recall from history, a clear, an undo, a draft
@@ -400,8 +423,10 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   is idle, a sentence not sent after a Stop, a sentence with no stamp, a stamp seen before or outside the minute, a
   sentence with a mark after it that is no stamp, a press the box changed around before it was sent, a whisper taken out
   (alone, appended, replacing a draft or from inside one), one that landed over a waiting sentence, a stamp taken off a
-  prompt, the plugin's own store not answering (once for the load of the module), the view added to a prompt, sends
-  ended by a Stop, and disarmed (`ten minutes`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole list.
+  prompt, the plugin's own store not answering (once for the load of the module), the view added to a prompt, the view
+  following a message the bridge sent or not and why (not drawn within five seconds, a refusal, no such call, a
+  throw), sends ended by a Stop, and disarmed (`ten minutes`, `end`). `logLine` in `hooks/bridge-core.ts` is the whole
+  list.
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
 the Go a Start card drawn last allowed; and anything that can put text into the message box, with a fresh stamp after
@@ -568,11 +593,12 @@ Named here, not mended:
   box as it already stood is not seen, and waits for the person's Enter. A recall of what the bridge sent carries no
   stamp and is never sent. The bridged sentence passes every `prompt.submit` hook, which can rewrite or drop it.
 - The stamp is visible: the person may see it in the box for a moment before the bridge sends the sentence, and it
-  stays there where the bridge does not take the sentence; their own Enter on the box as it stands then sends the
-  sentence without it, through the plugin's `prompt.submit` hook, while a press in a draft, or one they changed, is
-  sent with it. Where the plugin is not running, the stamp goes with the message as typed. Where the page's clock and
-  the engine's differ by more than a minute, as for a session that runs on another computer, nothing is sent, and the
-  stamped sentence waits for the person's Enter.
+  stays there where the bridge does not take the sentence; the plugin's `prompt.submit` hook takes it off a prompt that
+  is exactly the sentence and its stamp, while a press in a draft, or with anything else in the box, is sent with it.
+  In the desktop app on Windows, after the person's Esc stopped a turn, their Enter on a press left alone in the box
+  was seen to send it with its stamp. Where the plugin is not running, the stamp goes with the message as typed. Where
+  the page's clock and the engine's differ by more than a minute, as for a session that runs on another computer,
+  nothing is sent, and the stamped sentence waits for the person's Enter.
 - At a draft's end, up to four characters with no letter or digit between the draft and a press are taken as the
   host's separator and are not in the draft put back: such characters the person types after the draft between two
   reads, in the moment of the press, are lost from it.

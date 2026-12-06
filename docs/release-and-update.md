@@ -158,8 +158,9 @@ PowerShell is available, the Windows installer and uninstaller look for any proc
 by its exact path, whichever data directory started it. A server of Jason's cards, the carried `jason.exe` started in
 its mode `mcp-server`, which Claude Code runs for each session open with Jason's plugin, holds no work: they end it, and
 the session goes on without Jason's cards until Claude Code starts the server again; Claude Code in a terminal does so
-when the person chooses Reconnect for Jason's server in `/mcp`, and a new session always starts its own. Any other
-process of it they never close: they stop it through the application's own `--stop-runtime` start, which runs
+when the person chooses Reconnect for Jason's server in `/mcp`, and a new session always starts its own. Seen on
+Windows: Claude Code's desktop app started the server again by itself at the next card asked for in the same session.
+Any other process of it they never close: they stop it through the application's own `--stop-runtime` start, which runs
 `jason runtime stop` for the data directory the installer's environment names, or the default one, and look again. A
 person running them is asked first, about any process but a server of the cards, and nothing is ended or stopped before
 every question of the check has been answered OK; an update and a silent run are not asked. A process still running ends
