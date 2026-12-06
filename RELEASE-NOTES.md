@@ -19,14 +19,13 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.2-rc.3
+# Jason 0.52.2
 
 Jason 0.52.2 is a small release about your agents in Claude Code's desktop app. Ask which agents you have and the
 answer is the Agents card: the list of your agents, with their counts, a filter for each status and a row for each
 agent. Open on a row shows that agent's report in the same card, and All agents brings the list back. A strip under the
 card holds New agent and Refresh. And the cards' buttons now act on one press: the sentence a press puts in your
-message box is sent for you, with a draft of yours in the box too. This is the third candidate, 0.52.2-rc.3: it is
-published as a pre-release for a look before 0.52.2.
+message box is sent for you, with a draft of yours in the box too.
 
 ## What is new since 0.52.1
 
@@ -86,12 +85,17 @@ published as a pre-release for a look before 0.52.2.
   hold one. It keeps the stamps it has seen for the session and, where Claude Code's store for the plugin answers, for
   later sessions too. A sentence without a stamp is never sent, so one it sent and you recall from your earlier
   messages with the up arrow stays in the box for you. Where the plugin leaves a press in the box, its stamp stays there
-  with it, and your Enter on the box as it stands sends the sentence without it; your own Enter on a draft of yours with
-  a press in it, or on a press you changed, sends it as it stands, stamp included.
+  with it. The plugin takes the stamp off a message that is exactly one of the cards' sentences and its stamp, nothing
+  before or after them, as it enters; any other message enters as you wrote it, so your own Enter on a draft of yours
+  with a press in it sends the press stamp included (Known issues, below).
   [The sentence sent for you](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md#the-sentence-sent-for-you).
-- **The view follows a press, where Claude Code lets it.** After New agent or Refresh on the strip under the Agents
-  card, the jason plugin asks Claude Code to bring your new message to the top of the conversation. A card drawn for a
-  fresh answer, such as the one Refresh, More, Review or Open on a row brings, scrolls itself into view once.
+- **The view follows a press, where Claude Code lets it.** After a card's own button whose sentence the jason plugin
+  sends for you, as after New agent or Refresh on the strip under the Agents card, the plugin waits for your message to
+  be drawn and asks Claude Code to bring it to the top of the conversation. Seen on Windows in Claude Code's desktop
+  app: the new card then stands at the top of the view, after Refresh in the Agents card's header, with a draft in the
+  box and without, after the Today card's Refresh and after the strip's Refresh, and the card stands at the top after
+  Open and All agents inside the Agents card as well. A card drawn for a fresh answer, such as the one Refresh, More,
+  Review or Open on a row brings, also tries to scroll itself into view once.
 
 ## Upgrading from 0.52.1
 
@@ -103,9 +107,10 @@ published as a pre-release for a look before 0.52.2.
   server of each Claude Code session open with Jason's plugin, once each question it asks you about Jason's processes
   has been answered OK. The server holds no work, and the session goes on without Jason's cards until Claude Code
   starts the server again; Claude Code in a terminal does so when you choose Reconnect for Jason's server in `/mcp`,
-  and a new session always starts its own. The installer ends no other process of the `jason` Jason Desktop carries,
-  and stops a runtime as before. The `jason update apply` of this version no longer refuses for such a server either,
-  and leaves it to the installer; the one of 0.52.1 and earlier still does (Known issues, below).
+  and a new session always starts its own. Seen on Windows: Claude Code's desktop app started the server again by
+  itself at the next card asked for in the same session. The installer ends no other process of the `jason` Jason
+  Desktop carries, and stops a runtime as before. The `jason update apply` of this version no longer refuses for such a
+  server either, and leaves it to the installer; the one of 0.52.1 and earlier still does (Known issues, below).
 - **This version does not migrate the database.**
 
 ## Known issues
@@ -124,10 +129,10 @@ published as a pre-release for a look before 0.52.2.
   plugin reads your message box again, are lost from it.
 - Where the clock of the computer your session runs on and the desktop app's differ by more than a minute, as for a
   session on another computer, no press is sent for you: the sentence stays in the box, with its stamp, for your Enter.
-  Where the jason plugin is not running, a stamp you send stays in your message.
-- The view following a press is an attempt: Claude Code owns the conversation's scroll and may not honour it, and
-  then the new message and its card may stay below the window until you scroll down. A press answered in text, New
-  agent in the Agents card's header and Go among them, does not move the view: scroll to the answer yourself.
+  Where the jason plugin is not running, a stamp you send stays in your message. Seen on Windows in Claude Code's
+  desktop app: after you stopped Claude with Esc, your Enter on a press left alone in the box sent it with its stamp.
+- The view following a press is an attempt: Claude Code owns the conversation's scroll, and where the view does not
+  follow, the new message and what it brings may stay below the window until you scroll down.
 - A press of the agents strip counts as your own request only in a Claude Code whose plugin interface knows such a
   press, from about 2.1.336. Where the desktop app carries an older engine, the turn it starts is the plugin's message,
   sent in your words.
