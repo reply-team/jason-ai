@@ -1585,6 +1585,10 @@ public class CiRunsTests
         if (!passes)
         {
             Assert.Contains("named none of the whole suite, the critical tier and the pages", ran.Output, StringComparison.Ordinal);
+
+            // In one annotation line, as the workflow's other refusals say theirs: a thrown error's view is wrapped to the
+            // console's width, which differs by runner, and would split the sentence.
+            Assert.Contains("::error title=No tests::The version job named none of the whole suite, the critical tier and the pages for this part, so it ran no test.", ran.Output, StringComparison.Ordinal);
         }
     }
 

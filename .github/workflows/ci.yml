@@ -1353,14 +1353,19 @@ jobs:
           if-no-files-found: warn
 
       # Every step that tests runs on one word of the version job, the whole suite's, the critical tier's or the pages'. A
-      # part for which it named none of them would end green having run no test, so this step ends it red.
+      # part for which it named none of them would end green having run no test, so this step ends it red. It says why
+      # in one annotation line, as the file's other refusals do: an error thrown would be wrapped to the console's width.
       - name: The version job named a group of tests for this part
         shell: pwsh
         env:
           WHOLE: ${{ needs.version.outputs.whole }}
           TIER: ${{ needs.version.outputs.tier }}
           PAGES: ${{ needs.version.outputs.pages }}
-        run: if ('true' -cnotin $env:WHOLE, $env:TIER, $env:PAGES) { throw 'The version job named none of the whole suite, the critical tier and the pages for this part, so it ran no test.' }
+        run: |
+          if ('true' -cnotin $env:WHOLE, $env:TIER, $env:PAGES) {
+            Write-Host '::error title=No tests::The version job named none of the whole suite, the critical tier and the pages for this part, so it ran no test.'
+            exit 1
+          }
 
   # The manifest declares consoleAllocationPolicy, which Windows 11 24H2 (build 26100) introduced. A loader that
   # rejected a manifest carrying a setting it does not know would not start jason.exe at all, and every other Windows
