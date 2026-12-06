@@ -2214,3 +2214,48 @@ test('a send that waited for idle is followed the same way once it is sent', asy
   await clock.settle()
   expect(viewLines(logged)).toEqual([ASKED])
 })
+
+// What ends sends ends no follow. A Stop, the session's end and the disarm at ten minutes each leave a send's follow to
+// run on to its bound: a row of the sent message drawn within its five seconds is still moved to. The follow sends
+// nothing, types nothing into the box and holds nothing: the draft the press replaced is already the person's again,
+// and the reads go on or stop as the Stop, the end or the disarm left them.
+for (const how of ['a Stop', 'the session\'s end', 'the disarm at ten minutes'] as const)
+  test(`after ${how} a send's follow runs on to its bound, the row drawn then still moved to, and nothing is sent, typed or held`, async ($, on) => {
+    const { clock, box, fills, submitted, logged, press, reads } = setUp(on)
+    await card($)
+    // The disarm comes at the first read past ten minutes from the card's call, so that press comes in their last seconds.
+    if (how === 'the disarm at ten minutes') await clock.set(1_000_000 + armedForMs - 2_000)
+    box.text = 'half a thought'
+    await clock.advance(pollMs)
+    box.text = press(TODAY)
+    await clock.advance(2 * pollMs)
+    const sentAt = clock.now()
+    expect(submitted.map(each => each.text)).toEqual([TODAY])
+    expect(box.text).toBe('half a thought')
+    expect(fills).toEqual(['', 'half a thought'])
+    if (how === 'a Stop') await stopPressed($)
+    else if (how === 'the session\'s end') await $.session.end({ reason: 'clear' } as never)
+    else await clock.advance(2_000)
+    const readsAfter = reads()
+    expect(viewLines(logged)).toEqual([])
+    // The last moment of the follow's five seconds: the row is drawn only now, and the move is still asked.
+    await clock.set(sentAt + rowWaitMs - pollMs)
+    await draw($, message('msg_1', TODAY))
+    await clock.settle()
+    await clock.advance(rowWaitMs)
+    expect(lines(logged)).toEqual([
+      'jason bridge: armed by show_today.',
+      'jason bridge: sent refresh-today.',
+      'jason bridge: put back the draft a card sentence replaced.',
+      how === 'a Stop'
+        ? 'jason bridge: sends ended (stop); whispers are still taken out until the ten minutes are over.'
+        : `jason bridge: disarmed (${how === 'the session\'s end' ? 'end' : 'ten minutes'}).`,
+      ASKED,
+    ])
+    expect(submitted).toHaveLength(1)
+    expect(fills).toEqual(['', 'half a thought'])
+    expect(box.text).toBe('half a thought')
+    // A Stop leaves the timer reading the box for the rest of the ten minutes; the end and the disarm cancel it.
+    if (how === 'a Stop') expect(reads()).toBeGreaterThan(readsAfter)
+    else expect(reads()).toBe(readsAfter)
+  })
