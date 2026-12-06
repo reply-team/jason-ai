@@ -21,7 +21,7 @@ and keeps going after the chat ends. Nine specialists, and you choose how much t
 ---
 
 **Jason AI GTM Harness is an open-source AI SDR by Reply.io that runs inside the AI agent you already use,** such as
-Claude Code or Codex ([which agents](#runs-on-the-plan-you-already-pay-for)). It finds prospects, plans a line of contact
+Claude Code or Codex ([full list](#runs-on-the-plan-you-already-pay-for)). It finds prospects, plans a line of contact
 for each person, writes and sends cold email and LinkedIn messages through your provider, reads the replies and follows
 up. Until you choose otherwise, every message waits for your approval. MIT-licensed, local-first, with no model API key.
 **It installs on your computer from a release, in one step: [Quick start](#quick-start) says how.** Whether it fits you:
