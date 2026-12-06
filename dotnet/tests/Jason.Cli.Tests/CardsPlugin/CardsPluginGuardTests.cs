@@ -148,6 +148,30 @@ public class CardsPluginGuardTests
             Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
 
+    /// <summary>
+    /// After the agents strip's press and after the composer bridge's send alike, the view follows the message sent, and
+    /// both find its row through one watch, fed by one hook on the transcript's user rows: never a second hook or a
+    /// second watch. The test kit cannot count a module's hooks, so the hooks' sources, their tests aside, are read here.
+    /// </summary>
+    [Fact]
+    public void One_hook_on_the_transcripts_user_rows_feeds_one_watch_for_the_strip_and_the_bridge()
+    {
+        var hooks = Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks");
+        var sources = Directory.EnumerateFiles(hooks)
+            .Where(file => (file.EndsWith(".ts", StringComparison.Ordinal) || file.EndsWith(".tsx", StringComparison.Ordinal))
+                && !Path.GetFileName(file).Contains(".test.", StringComparison.Ordinal))
+            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText);
+
+        int Count(string pattern) => sources.Values.Sum(source => Regex.Count(source, pattern, RegexOptions.None, TimeSpan.FromSeconds(1)));
+
+        Assert.Equal(1, Count(@"'ui\.render',\s*\{\s*component:\s*'UserMessage'"));
+        Assert.Equal(1, Count(@"=\s*rowWatch\(\)"));
+        Assert.True(
+            Regex.IsMatch(sources["register.ts"], @"const rows = rowWatch\(\)\s+watchRows\(on, rows\)\s+registerAgents\(on, rows\)", RegexOptions.None, TimeSpan.FromSeconds(1)),
+            "register.ts no longer makes the one watch, feeds it by the one hook and hands it to the strip.");
+        Assert.Contains("registerBridge(on, rows)", sources["register.ts"], StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> Sources(string under) =>
         Directory.EnumerateFiles(under, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
