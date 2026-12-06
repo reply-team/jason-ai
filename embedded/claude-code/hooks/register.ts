@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 
-import { agentsTool, registerAgents } from './agents'
+import { agentsTool, registerAgents, watchRows } from './agents'
+import { rowWatch } from './agents-core'
 import { registerBridge } from './bridge'
 import { connectTool, inert, registerConnect } from './connect'
 import { decideTool, registerDecide } from './decide'
@@ -26,7 +27,11 @@ export const register: Register = on => {
   })
   registerDecide(on)
   registerConnect(on)
-  registerAgents(on)
+  // The rows of the messages the plugin sends, watched once, through one hook, for the agents strip's presses and the
+  // composer bridge's sends alike: after either, the view follows the message it sent.
+  const rows = rowWatch()
+  watchRows(on, rows)
+  registerAgents(on, rows)
   // The composer bridge: a card's closed sentence, put into the message box by the card's page, sent as the person's.
-  registerBridge(on)
+  registerBridge(on, rows)
 }

@@ -1,11 +1,12 @@
 import type { EngineInterface, On, Timer } from 'claude-code'
 
-import { maySendIn } from './agents-core'
+import { followSent, maySendIn } from './agents-core'
+import type { Expected, RowWatch } from './agents-core'
 import {
   answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, disarmsAt, emptied, ended, eventKind, forgotten,
   FRESH_CARD_TOOLS, goOf, isArmedAt, isPersonsPrompt, logLine, mayTickAt, noteLine, owedAfter, owedLine, START_TOOL,
-  pollMs, pressIn, putBack, readBox, recalled, seenIn, sends, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent, WHISPER,
-  WHISPER_LINES,
+  pollMs, pressIn, putBack, readBox, recalled, rowWaitMs, seenIn, sends, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent,
+  WHISPER, WHISPER_LINES,
 } from './bridge-core'
 import type { Bridge, Memory, Owed, Tick, Unpaid } from './bridge-core'
 import { keepStamps, readStamps, storeState } from './bridge-store'
@@ -38,16 +39,19 @@ import { isDecidingSurface, momentOf } from './decide-core'
 // stamps seen are kept for the session, and, best effort, the newest stamps of presses in the plugin's own store for
 // later sessions: only a stamp that stood right after one of the cards' closed sentences, never a text, nor a token of
 // that shape standing anywhere else; a store that fails or never answers holds nothing up, and the session's memory and
-// the minute still bound every send. Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine
-// in the core).
+// the minute still bound every send. Once a send of its own entered, the view follows the message it sent as it does
+// after the agents strip's press, beside the bridge and never in its way: a wait of at most `rowWaitMs` for that
+// message's row, through the one watch of the transcript's rows the strip shares, then one ask that Claude Code bring
+// the row's top into view; nothing waits on it, so the reads, the sends and the draft owed go on as they did before.
+// Each outcome is one fixed line of the debug log, led by `jason bridge:` (logLine in the core).
 
 type Engine = Pick<EngineInterface, 'env' | 'session' | 'clock' | 'prompt' | 'ui' | 'store'>
 
 /**
  * One bridge per load of the module: what it accounts the box for, its timer, when the read under way began, what it
  * keeps of the box's last read and the card's view, how many Stops and ends came, so a card's call that a Stop came
- * during arms nothing, how the plugin's own store has answered, what the box is owed, whether it is being put back, and
- * how many of the person's prompts are on their way in.
+ * during arms nothing, how the plugin's own store has answered, what the box is owed, whether it is being put back, how
+ * many of the person's prompts are on their way in, and the watch of the transcript's rows its sends are followed by.
  */
 type Held = {
   bridge: Bridge
@@ -59,6 +63,7 @@ type Held = {
   owed: Owed | null
   repaying: boolean
   entering: number
+  readonly rows: RowWatch
 }
 
 /** A read that sends: the sentence, and what goes back into the box after the send or in its place. */
@@ -173,15 +178,42 @@ async function owe($: Engine, held: Held, owed: Owed): Promise<void> {
 
 /**
  * A send that entered leaves the box owed the draft its fill replaced or was put into, where there was one; one that
- * did not leaves it owed the sentence, in the draft it was put into, where it stood.
+ * did not leaves it owed the sentence, in the draft it was put into, where it stood. One that entered has the view
+ * follow the message it sent, beside it: what the box is owed is put back at once all the same.
  */
 async function send($: Engine, held: Held, step: Sending): Promise<void> {
   const { sentence } = step
+  // The wait for the row of the message this send makes, begun before the send, since the engine may draw the row before
+  // the send answers; kept only where the sentence entered.
+  const expected = held.rows.expect(sentence)
   const sent = await $.prompt.submit({ text: sentence, asUser: true }).catch(() => null)
   const entered = wasSent(sent)
   log($, entered ? logLine.sent(sentence) : logLine.notEntered(sentence))
+  if (entered) void follow($, expected).catch(() => undefined)
+  else expected.done()
   const owed = owedAfter(step, entered)
   if (owed !== null) await owe($, held, owed)
+}
+
+/**
+ * After a send of the bridge's own entered, beside the bridge and never in its way: waits at most `rowWaitMs` for the row
+ * of the message it sent, then asks the engine to bring that row's top into view, as the agents strip does after its
+ * press. Nothing is sent and nothing waits on it. The host owns the transcript's scroll; an engine with no such call, a
+ * row not drawn in time, a refusal and a throw all leave the view where it is, each with one debug line.
+ */
+async function follow($: Engine, expected: Expected): Promise<void> {
+  const ended = typeof AbortController === 'function' ? new AbortController() : null
+  try {
+    const timeUp = $.clock.sleep(rowWaitMs, ended === null ? undefined : { signal: ended.signal })
+    // The call is its own feature test: an engine that has none loads the module all the same and throws a TypeError
+    // at the call, which `followSent` reads as no way to move the view.
+    log($, await followSent(expected.found, timeUp, requestId => $.ui.scroll({ to: { requestId }, block: 'start' }), logLine.view))
+  } catch {
+    log($, logLine.view.failed)
+  } finally {
+    expected.done()
+    ended?.abort()
+  }
 }
 
 /** One line of the debug log, nothing on screen. */
@@ -354,7 +386,8 @@ function noteEvent($: Engine, held: Held, origin: { readonly kind: string; reado
   if (kind !== null) log($, logLine.event(kind, sentence))
 }
 
-export const registerBridge = (on: On): void => {
+/** The bridge, its sends followed through `rows`, the one watch of the transcript's rows it shares with the agents strip. */
+export const registerBridge = (on: On, rows: RowWatch): void => {
   const held: Held = {
     bridge: disarmed,
     timer: null,
@@ -365,6 +398,7 @@ export const registerBridge = (on: On): void => {
     owed: null,
     repaying: false,
     entering: 0,
+    rows,
   }
 
   // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,

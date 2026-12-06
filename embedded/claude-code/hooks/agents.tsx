@@ -4,9 +4,9 @@ import type { EngineInterface, On, UiPressArgument } from 'claude-code'
 import type { JasonAgentsCall } from '../types'
 import {
   actConsent, actSentence, actWords, answerSentence, LINE, maySendIn, NO_BUTTONS_HERE, NO_CALL, noPresses, NOT_SENT,
-  followSent, pressAt, pressEnded, REVEAL_SENT, revealLine, revealWaitMs, rowWatch, STILL_WORKING,
+  followSent, pressAt, pressEnded, REVEAL_SENT, revealLine, revealWaitMs, STILL_WORKING,
 } from './agents-core'
-import type { Act, Expected } from './agents-core'
+import type { Act, Expected, RowWatch } from './agents-core'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 
@@ -67,13 +67,13 @@ async function revealSent($: EngineInterface, expected: Expected): Promise<void>
   }
 }
 
-export const registerAgents = (on: On): void => {
-  // The rows of the strip's sentences the transcript draws, and the press waiting for its own.
-  const rows = rowWatch()
-
-  // Every user-role row the transcript draws: the hook only notes the id of a message this plugin sent with one of the
-  // strip's sentences, and passes the row on untouched. An engine that refuses the hook leaves the strip standing: its
-  // presses then find no row, and the view stays where it is.
+/**
+ * The one hook of the transcript's rows, feeding `rows`, the one watch of the plugin's sentences for the strip's presses
+ * and the composer bridge's sends alike. Every user-role row the transcript draws goes through it; it only notes the id
+ * of a message this plugin sent with one of the cards' sentences, and passes the row on untouched. An engine that refuses
+ * the hook leaves the strip and the bridge standing: their sends then find no row, and the view stays where it is.
+ */
+export function watchRows(on: On, rows: RowWatch): void {
   try {
     on('ui.render', { component: 'UserMessage' }, (_$, e, next) => {
       try {
@@ -86,7 +86,10 @@ export const registerAgents = (on: On): void => {
   } catch {
     // No row is ever noted in this engine.
   }
+}
 
+/** The strip, its presses waiting for their rows in `rows`, the one watch it shares with the composer bridge. */
+export const registerAgents = (on: On, rows: RowWatch): void => {
   // Auto mode's question about the model's call, answered in its classifier's place (README, "Auto mode"): the run
   // below never reads its input, starts no program and reads no file; it only records that the call was made. Never in
   // a person's place, never over an organization's ceiling or one that cannot be read, and never where the module
