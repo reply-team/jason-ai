@@ -9,6 +9,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// runs the documentation classes by hand. So every test that reads them is one of those: one elsewhere would be left
 /// unrun by that change and found red only at the release.
 /// </summary>
+[Pages]
 public partial class ReleaseNotesTests
 {
     /// <summary>

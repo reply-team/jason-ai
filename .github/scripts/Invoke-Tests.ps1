@@ -39,6 +39,10 @@ name and its full name: Jason.App.Tests: Namespace.Class.Method. A test run agai
 .PARAMETER Critical
 Runs the critical tier alone: the tests that carry the Critical trait.
 
+.PARAMETER Pages
+Runs the pages alone: the tests that carry the Pages trait, every test whose outcome can depend on a page. The critical
+tier and the pages are each a group of their own, and a run asks for one of them at most.
+
 .PARAMETER Version
 The version the build was stamped with, handed to dotnet test as the build had it.
 
@@ -57,6 +61,7 @@ param(
     [string[]] $NotClasses = @(),
     [string] $Ran = '',
     [switch] $Critical,
+    [switch] $Pages,
     [Parameter(Mandatory)] [string] $Version,
     [Parameter(Mandatory)] [string] $Results,
     [Parameter(Mandatory)] [string] $Title
@@ -78,6 +83,7 @@ $NotClasses = @($NotClasses | Where-Object { $_ })
 foreach ($name in $Projects) {
     if ($name -cnotmatch '^Jason\.[A-Za-z]+\.Tests$') { throw "'$name' is not the name of a test project." }
 }
+if ($Critical -and $Pages) { throw 'The critical tier and the pages are each a group of their own: name one of them.' }
 
 # A namespace filter names one namespace exactly; the one inside it is named with .* after it. A class filter is handed
 # on as it is given: a full class name, or the start of one with * after it.
@@ -87,6 +93,7 @@ $filters = @(
     $Classes | ForEach-Object { '--filter-class', $_ }
     $NotClasses | ForEach-Object { '--filter-not-class', $_ }
     if ($Critical) { '--filter-trait', 'Category=Critical' }
+    if ($Pages) { '--filter-trait', 'Category=Pages' }
 )
 
 $targets = [Collections.Generic.List[string[]]]::new()

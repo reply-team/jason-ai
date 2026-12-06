@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// constants joined at compile time — is there, and no comment is. So no reader of C# of this repository's own stands
 /// between the rule and what the programs actually carry.
 /// </remarks>
+[Pages]
 public sealed partial class CompiledPageNamesTests
 {
     /// <summary>A tree of the rows' own: one page, and a directory with files under it.</summary>

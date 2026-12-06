@@ -9,6 +9,7 @@ namespace Jason.App.Tests.Skills;
 /// The goals a skill prints and the kinds it names are the runtime's own: a skill that printed a goal the runtime
 /// refuses, or named a kind it does not know, would teach a person's agent a campaign that cannot be made.
 /// </summary>
+[Pages]
 public sealed partial class GoalsInTheSkillsTests
 {
     [GeneratedRegex(@"'(\{[^']*\})'")]

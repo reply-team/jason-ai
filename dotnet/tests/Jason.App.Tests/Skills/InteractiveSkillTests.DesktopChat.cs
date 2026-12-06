@@ -10,6 +10,7 @@ namespace Jason.App.Tests.Skills;
 /// what the chat does there, and what it does in Plan only, in the form <c>approvals-and-questions</c> uses for send
 /// modes, and keeps its own instruction for a person's own session.
 /// </summary>
+[Pages]
 public partial class InteractiveSkillTests
 {
     /// <summary>

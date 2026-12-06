@@ -372,6 +372,7 @@ public class DesktopDenyListTests
     /// </summary>
     [Fact]
     [Critical(Family.D4, "the Desktop chat's fence and the CLI's commands have drifted apart")]
+    [Pages]
     public void The_desktop_page_names_every_verb_the_chat_refuses_with_no_card()
     {
         var page = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "desktop.md")).Replace("\r\n", "\n", StringComparison.Ordinal);

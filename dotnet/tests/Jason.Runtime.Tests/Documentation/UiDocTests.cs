@@ -5,6 +5,7 @@ using Jason.Runtime.Ui;
 namespace Jason.Runtime.Tests.Documentation;
 
 /// <summary>The page that tells a person how the UI is opened, paired and kept, held to the code it describes.</summary>
+[Pages]
 public class UiDocTests
 {
     private static string Page() => System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(Path.Combine(RepositoryTree.Root(), "docs", "ui.md")), @"\s+", " ");

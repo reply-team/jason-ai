@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// deciding reads — held to what the documents and the runtime now do, so a sentence that stops being true fails
 /// here rather than being found by a reader.
 /// </summary>
+[Pages]
 public sealed partial class CanonicalReadsDocTests
 {
     [Theory]

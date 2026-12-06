@@ -24,16 +24,24 @@ name: CI
 #   in one sentence naming the first such path, and nothing else of the run starts: such a change goes through a release
 #   branch. Otherwise a draft's push runs the Linux set, and once it is ready it runs the hotfix set: every platform's
 #   package and, on each platform, the critical tier under the platform's own name, with install.sh on ubuntu, the
-#   update on linux-x64, the UI and the desktop. On Linux that is less than any other pull request into main runs. The
+#   update on linux-x64, the UI and the desktop. On Linux that is less than any other pull request into main that
+#   changes more than pages runs. The
 #   update on win-x64 reports as skipped by rule; the suite under a release's version, the executable on a Windows older
 #   than 24H2 and install.ps1 on windows skip by their own condition, which reports success as well. A name git prints
 #   quoted cannot be judged, and is refused. A fork's branch of that name is any other pull request, and its paths are
 #   not judged;
+# - a pull request into main that changes pages alone - Markdown that no release packs, outside dotnet/, .github/ and
+#   plugins/, a plain file before and after, the wiring check's page excepted - runs the pages set when it is ready: the
+#   version; linux-x64 testing one part, the pages, the tests that carry the Pages trait, every test whose outcome can
+#   depend on a page, with no package; and the desktop, which runs its install, its page tests and the download
+#   address's tests alone. Every other check reports as skipped by rule or skips by its own condition, and the run keeps
+#   no record of its tree: the push its squash makes changes documentation alone, so the tests run once;
 # - any other pull request into main runs the Linux set when it is ready, and reports every other check as skipped by
 #   rule;
 # - every ready run of a pull request into main or into a release branch keeps a record of the tree it tested and of
 #   the set it ran, whichever set that is, but for a push to the release's pull request that changes documentation
-#   only, and so does a push to main that runs every check; a draft's run keeps none. A record is named by the tree it
+#   only and for a pull request into main that changes pages alone, and so does a push to main that runs every check; a
+#   draft's run keeps none. A record is named by the tree it
 #   tested, so a later run finds it by that tree's id, whatever ref the run that kept it ran on; only a run whose head
 #   is this repository's is believed, never a run of a fork's pull request;
 # - a push to main or to a release branch whose tree a run that passed recorded runs the version alone, and on main the
@@ -51,9 +59,10 @@ name: CI
 # main, as a success where a rule skipped it: a skipped job reports success, and a matrix row that is absent would not
 # report at all.
 # A platform is three kinds of job: its package (`<rid> package`), its tests in parts that run side by side
-# (`<rid> tests: <part>`, the whole suite in eight parts or the critical tier in one), and its check under the platform's
-# own name, which the rulesets require and which is green only when the package and every part of that platform this run
-# made succeeded. The parts' and the package's checks are reported too, and no ruleset requires them.
+# (`<rid> tests: <part>`, the whole suite in eight parts, the critical tier in one or the pages in one), and its check
+# under the platform's own name, which the rulesets require and which is green only when the package, where the run
+# builds one, and every part of that platform this run made succeeded; the pages set builds no package. The parts' and
+# the package's checks are reported too, and no ruleset requires them.
 # Where the whole suite runs, each part writes the test methods it ran, each package job lists the whole suite's test
 # methods on its platform without running any of it, and the platform's check compares the two by method, each method
 # known by its test assembly and its full name, and says on the run's summary both numbers, each part's, and every
@@ -106,6 +115,10 @@ jobs:
       linux: ${{ steps.legs.outputs.linux }}
       macos: ${{ steps.legs.outputs.macos }}
       tier: ${{ steps.legs.outputs.tier }}
+      pages: ${{ steps.legs.outputs.pages }}
+      whole: ${{ steps.legs.outputs.whole }}
+      package: ${{ steps.legs.outputs.package }}
+      desktop: ${{ steps.legs.outputs.desktop }}
       platforms: ${{ steps.legs.outputs.platforms }}
       tests: ${{ steps.legs.outputs.tests }}
       updates: ${{ steps.legs.outputs.updates }}
@@ -345,7 +358,8 @@ jobs:
             {"kind":"the build and what it depends on","paths":"**/*.csproj **/*.props **/*.targets **/*.slnx **/*.manifest **/*.entitlements global.json **/dotnet-tools.json **/package.json **/package-lock.json **/tsconfig.json desktop/electron-builder.config.mjs desktop/electron-builder.config.d.mts desktop/scripts/** ui/scripts/** ui/vite.config.ts **/THIRD-PARTY-NOTICES"}]
           PLATFORMS: '[{"rid":"linux-x64","os":"ubuntu-latest","name":"linux-x64"},{"rid":"win-x64","os":"windows-latest","name":"win-x64"},{"rid":"osx-arm64","os":"macos-latest","name":"osx-arm64"}]'
           UPDATES: '[{"rid":"linux-x64","os":"ubuntu-latest"},{"rid":"win-x64","os":"windows-latest"}]'
-          # The parts a platform's tests are run in, each on a runner of its own: the critical tier in one part, and the
+          # The parts a platform's tests are run in, each on a runner of its own: the critical tier in one part, the pages
+          # in one part, the tests that carry the Pages trait over every test project, and the
           # whole suite in eight, by test project and, for the runtime's tests, by namespace, each namespace with every
           # namespace inside it, or by the start of a class's name, with a wildcard after it. A part names namespaces or
           # classes, never both. A test runs in the one part that names it most closely: the part whose class pattern
@@ -354,24 +368,27 @@ jobs:
           # as listed, the rest of that namespace, and the rest of the plugins' namespace; and a class added later lands in
           # one part without anyone naming it.
           PARTS: >-
-            [{"part":"the critical tier","tier":"true","projects":"","namespaces":"","classes":"","rest":"false"},
-            {"part":"App","tier":"false","projects":"Jason.App.Tests","namespaces":"","classes":"","rest":"false"},
-            {"part":"Cli, Contracts and PluginHost","tier":"false","projects":"Jason.Cli.Tests Jason.Contracts.Tests Jason.PluginHost.Tests","namespaces":"","classes":"","rest":"false"},
-            {"part":"Runtime 1 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Plugins","classes":"","rest":"false"},
-            {"part":"Runtime 2 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"","classes":"Jason.Runtime.Tests.Plugins.Reply.ReplyMessage* Jason.Runtime.Tests.Plugins.Reply.ReplySocial* Jason.Runtime.Tests.Plugins.Reply.ReplyStub*","rest":"false"},
-            {"part":"Runtime 3 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Plugins.Reply","classes":"","rest":"false"},
-            {"part":"Runtime 4 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Execution Jason.Runtime.Tests.Dispatch Jason.Runtime.Tests.Hosting Jason.Runtime.Tests.Integration","classes":"","rest":"false"},
-            {"part":"Runtime 5 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Documentation Jason.Runtime.Tests.Notifications Jason.Runtime.Tests.Routing Jason.Runtime.Tests.Configuration Jason.Runtime.Tests.Profiles Jason.Runtime.Tests.WorkItems","classes":"","rest":"false"},
-            {"part":"Runtime 6 of 6","tier":"false","projects":"Jason.Runtime.Tests","namespaces":"","classes":"","rest":"true"}]
+            [{"part":"the critical tier","tier":"true","pages":"false","projects":"","namespaces":"","classes":"","rest":"false"},
+            {"part":"the pages","tier":"false","pages":"true","projects":"","namespaces":"","classes":"","rest":"false"},
+            {"part":"App","tier":"false","pages":"false","projects":"Jason.App.Tests","namespaces":"","classes":"","rest":"false"},
+            {"part":"Cli, Contracts and PluginHost","tier":"false","pages":"false","projects":"Jason.Cli.Tests Jason.Contracts.Tests Jason.PluginHost.Tests","namespaces":"","classes":"","rest":"false"},
+            {"part":"Runtime 1 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Plugins","classes":"","rest":"false"},
+            {"part":"Runtime 2 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"","classes":"Jason.Runtime.Tests.Plugins.Reply.ReplyMessage* Jason.Runtime.Tests.Plugins.Reply.ReplySocial* Jason.Runtime.Tests.Plugins.Reply.ReplyStub*","rest":"false"},
+            {"part":"Runtime 3 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Plugins.Reply","classes":"","rest":"false"},
+            {"part":"Runtime 4 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Execution Jason.Runtime.Tests.Dispatch Jason.Runtime.Tests.Hosting Jason.Runtime.Tests.Integration","classes":"","rest":"false"},
+            {"part":"Runtime 5 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"Jason.Runtime.Tests.Documentation Jason.Runtime.Tests.Notifications Jason.Runtime.Tests.Routing Jason.Runtime.Tests.Configuration Jason.Runtime.Tests.Profiles Jason.Runtime.Tests.WorkItems","classes":"","rest":"false"},
+            {"part":"Runtime 6 of 6","tier":"false","pages":"false","projects":"Jason.Runtime.Tests","namespaces":"","classes":"","rest":"true"}]
         run: |
           # Documentation is Markdown a build compiles nothing of: outside the C# tree, the workflows and the plugins, a
           # plain file before and after. Read is documentation, run is code: a page a test merely reads (the publication,
           # page-claims and documented-commands tests read every published page) is documentation. The critical tier is
           # all a documentation change on a pull request into a release branch, draft or ready, runs (a ready pull request
-          # into main that is not the release's, an unrecorded push to a release branch and a pull request into another
+          # into main that is not the release's runs the pages where it changes pages alone and the whole suite on
+          # linux-x64 where it does not; an unrecorded push to a release branch and a pull request into another
           # branch run the whole suite on linux-x64). The documented-commands tests are in the tier, so every page edit's
-          # pull request types the commands its pages print; most of the publication and page-claims tests are not, and the
-          # release's pull request, where the whole suite runs, is the first place CI reads the pages with them. One page
+          # pull request types the commands its pages print; most of the publication and page-claims tests are not, and
+          # for a pull request into a release branch the release's pull request, where the whole suite runs, is the first
+          # place CI reads the pages with them; a pull request into main that changes pages alone runs them all. One page
           # differs in kind and stays code: the wiring check's page, docs/golden-path.md, whose step 3 line, `jason plugin
           # install reply`, a test runs through the program, and whose other commands the wiring check's tests read their
           # arguments from, so a change to it runs the three legs. LICENSE, which every archive the legs package carries, is not Markdown, so it is code already.
@@ -379,6 +396,19 @@ jobs:
           function Documentation([string] $path, $kinds) {
             ($path -cmatch '\.md$') -and ($path -cnotmatch '^(dotnet|\.github|plugins)/') -and ($runAsCode -cnotcontains $path) -and
               (@($kinds | Where-Object { $_ -and $_ -cnotlike '100644 blob *' }).Count -eq 0)
+          }
+
+          # A page is documentation that no release packs: what a release carries is the product, whatever it is written
+          # in. Three places are documentation and packed, named here alone, a folder by its path and a slash, a file by its
+          # path: the skills, every file of which the desktop's bundle and jason-skills.zip carry; the embedded plugin,
+          # which Jason.Cli embeds, its README.md included; and the chat's instructions, which the desktop's package list
+          # carries and the desktop's and the UI's tests read as a product file. A change that makes a release pack
+          # Markdown from another place names that place here. A ready pull request into main that changes pages alone
+          # runs the pages set; a page is documentation, so the push its squash makes is documentation alone.
+          $packed = @('skills/', 'embedded/', 'desktop/chat-instructions.md')
+          function Page([string] $path, $kinds) {
+            (Documentation $path $kinds) -and
+              (@($packed | Where-Object { if ($_.EndsWith('/')) { $path.StartsWith($_, [StringComparison]::Ordinal) } else { $path -ceq $_ } }).Count -eq 0)
           }
 
           # A tree as git ls-tree -r lists it, "<mode> <type> <object><tab><path>" a line, as each path's entry.
@@ -528,19 +558,25 @@ jobs:
             } elseif ($env:EVENT -eq 'pull_request' -and $env:TARGET -cne 'main') {
               $set = 'linux'; $why = "a pull request into $($env:TARGET) runs the Linux set, which is all a release branch's ruleset requires"
             } elseif ($hotfix) {
-              $set = 'hotfix'; $why = "a pull request into main from $($env:BRANCH) is a hotfix's: it builds every platform and tests the critical tier on each, with the Linux set's other jobs, which on Linux is less than any other pull request into main runs; the push its squash makes is decided as one no run recorded"
+              $set = 'hotfix'; $why = "a pull request into main from $($env:BRANCH) is a hotfix's: it builds every platform and tests the critical tier on each, with the Linux set's other jobs, which on Linux is less than any other pull request into main that changes more than pages runs; the push its squash makes is decided as one no run recorded"
             } elseif ($env:EVENT -eq 'pull_request' -and -not $fromRelease) {
               # What it changes against its base, read here so that what cannot be read only says so: such a pull request is
-              # not taken for the version pull request, and runs the Linux set.
+              # taken neither for the version pull request nor for one that changes pages alone, and runs the Linux set.
+              # Pages alone is a change that names at least one path, every one of them a page.
+              $pagesAlone = $false
               $not = try {
                 if (-not $env:BASE) { throw "the tree step did not list this pull request's base" }
                 $before = Entries @(Get-Content -LiteralPath $env:BASE)
                 $after = Entries @(Get-Content -LiteralPath $env:LISTING)
                 $seen = Differing $before $after
+                $pagesAlone = $seen.Count -gt 0 -and
+                  @($seen | Where-Object { -not (Page $_ @((Kind $before $_), (Kind $after $_))) }).Count -eq 0
                 NotTheVersion $before $after $seen
-              } catch { "what it changes against its base could not be read ($($_.Exception.Message))" }
+              } catch { $pagesAlone = $false; "what it changes against its base could not be read ($($_.Exception.Message))" }
               if (-not $not) {
                 $set = 'version-only'; $why = "a pull request into main from $($env:BRANCH) that changes the version prefix's line and the pins the version guards hold to it, and nothing else, is the version pull request: its ready run is linux-x64 testing the critical tier, by rule"
+              } elseif ($pagesAlone) {
+                $set = 'pages'; $why = "a pull request into main from $($env:BRANCH) changes pages alone: it runs the tests that read a page, on linux-x64 and in the desktop's job, and reports every other check as skipped by rule; the push its squash makes changes documentation alone and tests nothing again"
               } else {
                 $set = 'not-the-release'; $why = "a pull request into main from $($env:BRANCH) runs the Linux set: only the release's pull request, from a release branch, runs every check, and this is not the version pull request, since $not"
               }
@@ -590,23 +626,24 @@ jobs:
           }
           $why = $why -replace '\s+', ' '
 
-          # Every platform when every check runs, Linux alone on the Linux set and on the version pull request, none where
-          # the tree was tested already.
+          # Every platform when every check runs, Linux alone on the Linux set, on the version pull request and on the pages
+          # set, none where the tree was tested already.
           function Runs([string] $rid) {
             switch ($set) {
               'everything' { $true }
               'documentation' { $rid -eq 'linux-x64' }
               'not-the-release' { $rid -eq 'linux-x64' }
               'version-only' { $rid -eq 'linux-x64' }
+              'pages' { $rid -eq 'linux-x64' }
               'linux' { $rid -eq 'linux-x64' }
               'hotfix' { $true }
               default { $false }
             }
           }
 
-          # An update on every platform that runs, but on the version pull request, which builds and tests alone, and on a
-          # hotfix's, which runs the Linux set's update alone.
-          function Updates([string] $rid) { $set -ne 'version-only' -and ($set -ne 'hotfix' -or $rid -eq 'linux-x64') -and (Runs $rid) }
+          # An update on every platform that runs, but on the version pull request, which builds and tests alone, on the
+          # pages set, which builds no package, and on a hotfix's, which runs the Linux set's update alone.
+          function Updates([string] $rid) { $set -notin 'version-only', 'pages' -and ($set -ne 'hotfix' -or $rid -eq 'linux-x64') -and (Runs $rid) }
 
           $platforms = @($env:PLATFORMS | ConvertFrom-Json)
           $updates = @($env:UPDATES | ConvertFrom-Json)
@@ -617,7 +654,7 @@ jobs:
           # check's own name, which is the platform's for a platform leg and the update job's for an update. Nothing
           # else does: nothing waits on a draft, and a release branch's ruleset requires only the Linux set.
           $skipped = @()
-          if ($set -in 'documentation', 'not-the-release', 'version-only', 'hotfix', 'tested') {
+          if ($set -in 'documentation', 'not-the-release', 'version-only', 'pages', 'hotfix', 'tested') {
             $skipped = @($platforms | Where-Object { -not (Runs $_.rid) } | ForEach-Object { @{ check = $_.rid; why = $why } }) +
               @($updates | Where-Object { -not (Updates $_.rid) } | ForEach-Object { @{ check = "an update on $($_.rid)"; why = $why } })
           }
@@ -628,22 +665,30 @@ jobs:
           # for them the tier is the ready run, by rule. A change is cleared by the tests it touched, the tests that check
           # a list or a table it edits, a review by whoever leads the release and one by a reviewer who reads only the
           # change, and its pull request's own Linux set; the whole suite runs once per release, at the release's pull
-          # request into main. Every other run tests the whole suite.
+          # request into main. The pages set tests the pages alone. Every other run tests the whole suite.
           $draft = $env:EVENT -eq 'pull_request' -and $env:DRAFT -eq 'true'
           $tier = $draft -or $set -in 'version-only', 'hotfix' -or ($env:EVENT -eq 'pull_request' -and $toRelease)
+
+          # The pages: every test whose outcome can depend on a page, the tests that carry the Pages trait, which a test
+          # among them holds to every test class whose name or namespace says it reads pages. A page is documentation,
+          # so the push its squash makes runs no test, and they run once, on the pull request.
+          $pages = $set -eq 'pages'
 
           # A draft's leg is not named as the leg a ruleset requires: a required check is judged by the latest check of its
           # name on the commit, and a draft's tier must not stand in for the ready run in the moments before that run
           # creates its own. A ready leg is, the tier's included where the tier is the ready run.
           $kept = @($kept | ForEach-Object { @{ rid = $_.rid; os = $_.os; name = $(if ($draft) { "$($_.rid) (critical tier)" } else { $_.rid }) } })
 
-          # The test jobs: every platform that runs, in each part of what it tests, the tier's one part or the whole suite's
-          # eight. A part leaves out every name another part of the same projects gives inside what it runs: a part that
+          # The test jobs: every platform that runs, in each part of what it tests, the tier's one part, the pages' one part
+          # or the whole suite's eight. A part leaves out every name another part of the same projects gives inside what it
+          # runs: a part that
           # names namespaces, each namespace named inside one of its own and each class pattern of a namespace inside or
           # equal to one of its own; a part that names classes, nothing; the rest, every name the others give. So a test
           # runs in the one part that names it most closely, and a namespace or a class added later lands in a part
           # without anyone naming it.
-          $parts = @($env:PARTS | ConvertFrom-Json | Where-Object { $_.tier -ceq $(if ($tier) { 'true' } else { 'false' }) })
+          $parts = @($env:PARTS | ConvertFrom-Json | Where-Object {
+              $_.tier -ceq $(if ($tier) { 'true' } else { 'false' }) -and $_.pages -ceq $(if ($pages) { 'true' } else { 'false' })
+            })
           function Names([string] $list) { @($list.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) }
           function Within([string] $name, [string] $outer) { $name -ceq $outer -or $name.StartsWith("$outer.", [StringComparison]::Ordinal) }
           $tests = @(foreach ($platform in $kept) {
@@ -666,9 +711,16 @@ jobs:
           "set=$set" >> $env:GITHUB_OUTPUT
           "full=$(Word ($set -eq 'everything'))" >> $env:GITHUB_OUTPUT
           "build=$(Word ($set -notin 'tested', 'none'))" >> $env:GITHUB_OUTPUT
-          "linux=$(Word ($set -notin 'tested', 'none', 'version-only'))" >> $env:GITHUB_OUTPUT
+          "linux=$(Word ($set -notin 'tested', 'none', 'version-only', 'pages'))" >> $env:GITHUB_OUTPUT
           "macos=$(Word ($set -eq 'everything'))" >> $env:GITHUB_OUTPUT
           "tier=$(Word $tier)" >> $env:GITHUB_OUTPUT
+          # The pages set's own words: its tests are the pages; whole, the whole suite, runs where neither the tier nor the
+          # pages do; a package is built wherever anything is but on the pages set; and the desktop's job runs wherever the
+          # Linux set's other jobs do and on the pages set, there its page tests and the download address's alone.
+          "pages=$(Word $pages)" >> $env:GITHUB_OUTPUT
+          "whole=$(Word ($set -notin 'tested', 'none', 'pages' -and -not $tier))" >> $env:GITHUB_OUTPUT
+          "package=$(Word ($set -notin 'tested', 'none', 'pages'))" >> $env:GITHUB_OUTPUT
+          "desktop=$(Word ($set -notin 'tested', 'none', 'version-only'))" >> $env:GITHUB_OUTPUT
           "platforms=$(@{ include = $kept } | ConvertTo-Json -Compress -Depth 3)" >> $env:GITHUB_OUTPUT
           "tests=$(@{ include = $tests } | ConvertTo-Json -Compress -Depth 3)" >> $env:GITHUB_OUTPUT
           "updates=$(@{ include = $keptUpdates } | ConvertTo-Json -Compress -Depth 3)" >> $env:GITHUB_OUTPUT
@@ -683,7 +735,9 @@ jobs:
           # version pull request's among them, for the push to main its squash makes. So does a push to main that runs every
           # check, for a release branch that takes main as it is. A draft's run keeps none, and neither does a push to the
           # release's pull request that changes documentation only: the push after it compares with the tree that pull
-          # request's last run of every check tested.
+          # request's last run of every check tested. Nor does a pull request into main that changes pages alone, whose
+          # tree only the pages' tests passed on: no later push may lean on it, and the push its squash makes changes
+          # documentation alone.
           $recorded = ''
           if (($env:EVENT -eq 'pull_request' -and $env:DRAFT -eq 'false' -and
                 ($set -in 'everything', 'not-the-release', 'version-only', 'hotfix' -or ($set -eq 'linux' -and $toRelease))) -or
@@ -698,7 +752,7 @@ jobs:
 
           # Which case this run took, and why, in its log and on its summary page, with the paths a pull request into main
           # that is not the release's, or a push to main whose tree no run recorded, changes against its base.
-          $legs = "platforms -> $(@($kept | ForEach-Object { $_.rid }) -join ', '); tests -> $(if ($tier) { 'the critical tier' } elseif ($set -in 'tested', 'none') { 'none' } else { 'the whole suite' }); parts -> $(if ($kept.Count -gt 0) { @($parts | ForEach-Object { $_.part }) -join ', ' }); updates -> $(@($keptUpdates | ForEach-Object { $_.rid }) -join ', '); skipped by rule -> $(@($skipped | ForEach-Object { $_.check }) -join ', ')"
+          $legs = "platforms -> $(@($kept | ForEach-Object { $_.rid }) -join ', '); tests -> $(if ($tier) { 'the critical tier' } elseif ($pages) { 'the pages' } elseif ($set -in 'tested', 'none') { 'none' } else { 'the whole suite' }); parts -> $(if ($kept.Count -gt 0) { @($parts | ForEach-Object { $_.part }) -join ', ' }); updates -> $(@($keptUpdates | ForEach-Object { $_.rid }) -join ', '); skipped by rule -> $(@($skipped | ForEach-Object { $_.check }) -join ', ')"
           $saw = @(if ($null -ne $seen) { "changed against the base -> $(Some $seen)" })
           Write-Host "set -> ${set}; $why"
           Write-Host $legs
@@ -767,7 +821,8 @@ jobs:
         run: ./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Title "The suite under a release's version"
 
   # A platform's check, under the platform's own name, which the rulesets require: green only when every job of that
-  # platform this run made succeeded, its package and each part of its tests. It waits for all of them and runs even
+  # platform this run made succeeded, its package, where the run builds one, and each part of its tests. It waits for
+  # all of them and runs even
   # when one failed or the run was cancelled, so it is never skipped in place of a failure; it reads this run's jobs, each
   # by its latest attempt, and fails on a job of its platform that did not succeed, that is missing, or that it cannot
   # read. The jobs of another platform are not its business: a red win-x64 leaves linux-x64 green.
@@ -781,8 +836,8 @@ jobs:
       actions: read
     strategy:
       fail-fast: false
-      # linux-x64, win-x64 and osx-arm64 when every check runs; linux-x64 alone on the Linux set and on the version pull
-      # request, and named so on a draft's push.
+      # linux-x64, win-x64 and osx-arm64 when every check runs; linux-x64 alone on the Linux set, on the version pull
+      # request and on the pages set, and named so on a draft's push.
       matrix: ${{ fromJSON(needs.version.outputs.platforms) }}
     steps:
       - name: Every job of this platform succeeded
@@ -793,11 +848,15 @@ jobs:
           RUN: ${{ github.run_id }}
           RID: ${{ matrix.rid }}
           TESTS: ${{ needs.version.outputs.tests }}
+          PACKAGE: ${{ needs.version.outputs.package }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # The jobs this platform is made of: its package, and each part of its tests the version job decided.
-          $expected = @("$env:RID package") + @(@(($env:TESTS | ConvertFrom-Json).include) | Where-Object { $_ -and $_.rid -ceq $env:RID } | ForEach-Object { "$($_.rid) tests: $($_.part)" })
-          if ($expected.Count -lt 2) { throw "the version job decided no tests for $env:RID, so nothing says its tests passed" }
+          # The jobs this platform is made of: its package, and each part of its tests the version job decided. Only the
+          # version job's word that no package is built, the pages set's, leaves the package out; any other word, an empty
+          # one among them, expects it.
+          $parts = @(@(($env:TESTS | ConvertFrom-Json).include) | Where-Object { $_ -and $_.rid -ceq $env:RID } | ForEach-Object { "$($_.rid) tests: $($_.part)" })
+          if ($parts.Count -eq 0) { throw "the version job decided no tests for $env:RID, so nothing says its tests passed" }
+          $expected = @(if ($env:PACKAGE -cne 'false') { "$env:RID package" }) + $parts
 
           # This run's jobs, each by its latest attempt. A list that cannot be read fails the check: a check nobody could
           # read is not one that passed.
@@ -831,7 +890,7 @@ jobs:
       # a folder of its own name. A fetch that fails never turns the check red: what it did not fetch reads as a difference
       # below.
       - name: Fetch this platform's counts
-        if: needs.version.outputs.tier != 'true'
+        if: needs.version.outputs.whole == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v7
         with:
@@ -847,7 +906,7 @@ jobs:
       # platform with no listing - is raised as a warning naming the platform and both numbers, and the check stays green;
       # the one line that names the warning makes it an error that fails the check.
       - name: The parts ran the tests the whole suite lists
-        if: needs.version.outputs.tier != 'true'
+        if: needs.version.outputs.whole == 'true'
         shell: pwsh
         env:
           RID: ${{ matrix.rid }}
@@ -916,11 +975,11 @@ jobs:
           exit 0
 
   # A platform's package: the build, the packaged executable, its smoke test and its own uninstall. The jobs that use the
-  # archive wait for this one alone, not for the tests.
+  # archive wait for this one alone, not for the tests. The pages set builds none: no job of that set uses an archive.
   build-test-publish:
     name: ${{ matrix.rid }} package
     needs: version
-    if: needs.version.outputs.build == 'true'
+    if: needs.version.outputs.package == 'true'
     runs-on: ${{ matrix.os }}
     # Its token reads the repository for the checkout, and nothing more.
     permissions:
@@ -972,7 +1031,7 @@ jobs:
       # by name is left out, since no part asks for it. A listing that cannot be read leaves the suite unlisted, with a
       # warning, and the platform's check says so: the count is a report, and never fails this job.
       - name: List the whole suite
-        if: needs.version.outputs.tier != 'true'
+        if: needs.version.outputs.whole == 'true'
         shell: pwsh
         env:
           RID: ${{ matrix.rid }}
@@ -1005,7 +1064,7 @@ jobs:
 
       # For the platform's check, which compares the parts with it.
       - name: Keep the test methods the whole suite lists
-        if: needs.version.outputs.tier != 'true'
+        if: needs.version.outputs.whole == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: tests-listed-${{ matrix.rid }}
@@ -1172,7 +1231,8 @@ jobs:
   # whole suite, each test in one part. Runtime's tests are six parts by namespace and by the start of a class's name, the
   # plugins' tests three of them, and the sixth everything the first five do not name, so a new namespace lands there
   # unless a part names one around it; App's are a part alone; Cli's, Contracts' and PluginHost's are one part together. A draft's
-  # push, a pull request into a release branch and the version pull request test the critical tier alone, as one part.
+  # push, a pull request into a release branch and the version pull request test the critical tier alone, as one part,
+  # and the pages set the pages alone, the tests that carry the Pages trait, as one part on linux-x64.
   # A test that fails is run again, alone, at most twice: one that passes on a repeat keeps its part green and is named on
   # the run's summary, and one that fails every attempt fails its part (.github/scripts/Invoke-Tests.ps1).
   tests:
@@ -1222,7 +1282,7 @@ jobs:
         run: dotnet build dotnet/Jason.slnx --configuration Release --no-restore -p:Version=${{ needs.version.outputs.version }}
 
       - name: Test (offline)
-        if: needs.version.outputs.tier != 'true'
+        if: needs.version.outputs.whole == 'true'
         shell: pwsh
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -1247,10 +1307,23 @@ jobs:
           NOT_CLASSES: ${{ matrix.not_classes }}
         run: ./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Projects ($env:PROJECTS -split ' ') -Namespaces ($env:NAMESPACES -split ' ') -NotNamespaces ($env:NOT_NAMESPACES -split ' ') -Classes ($env:CLASSES -split ' ') -NotClasses ($env:NOT_CLASSES -split ' ') -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Title $env:TITLE -Critical
 
+      - name: Test the pages (offline)
+        if: needs.version.outputs.pages == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TITLE: '${{ matrix.rid }} tests: ${{ matrix.part }}'
+          PROJECTS: ${{ matrix.projects }}
+          NAMESPACES: ${{ matrix.namespaces }}
+          NOT_NAMESPACES: ${{ matrix.not_namespaces }}
+          CLASSES: ${{ matrix.classes }}
+          NOT_CLASSES: ${{ matrix.not_classes }}
+        run: ./.github/scripts/Invoke-Tests.ps1 -Version $env:VERSION -Projects ($env:PROJECTS -split ' ') -Namespaces ($env:NAMESPACES -split ' ') -NotNamespaces ($env:NOT_NAMESPACES -split ' ') -Classes ($env:CLASSES -split ' ') -NotClasses ($env:NOT_CLASSES -split ' ') -Results (Join-Path $env:RUNNER_TEMP 'test-results') -Title $env:TITLE -Pages
+
       # The test methods and the tests this part ran, for the platform's check, which compares the parts of a run of the
       # whole suite with the listing.
       - name: Keep what this part ran
-        if: needs.version.outputs.tier != 'true'
+        if: needs.version.outputs.whole == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: tests-ran-${{ matrix.rid }}-${{ matrix.part }}
@@ -1262,7 +1335,7 @@ jobs:
       # platform, kept for a part whose tests failed too, and never on a run that was cancelled. Named test-results-,
       # which the platform's check's tests-* never fetches.
       - name: Keep this part's test reports
-        if: ${{ !cancelled() && needs.version.outputs.tier != 'true' }}
+        if: ${{ !cancelled() && needs.version.outputs.whole == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.rid }}-${{ matrix.part }}
@@ -2857,11 +2930,14 @@ jobs:
   # Linux packages, the one platform's whose packages need no signature: the package action builds a deb and an
   # AppImage as a release does, around a jason this job publishes at a candidate's version, reads them back and starts
   # each once under a virtual display, with Electron's Linux distribution held to the sha256 the lockfile's electron
-  # package names; and the apt repository's index, written from that deb and read back as a release does.
+  # package names; and the apt repository's index, written from that deb and read back as a release does. On the pages
+  # set it runs its install, the desktop's page tests (the test files named *-pages.test.ts, by npm run test:pages) and
+  # the download address's tests alone: no type check, no zsh, no Electron binary, no whole npm test, no package and no
+  # apt index.
   desktop:
     name: The desktop on ubuntu
     needs: version
-    if: needs.version.outputs.linux == 'true'
+    if: needs.version.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     # Its token reads the repository for the checkout, and nothing more.
     permissions:
@@ -2883,12 +2959,20 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The pages set's tests of the desktop: the test files named *-pages.test.ts, which need neither zsh nor Electron's
+      # binary. Every other set runs them in the whole npm test below.
+      - name: The desktop's page tests
+        if: needs.version.outputs.pages == 'true'
+        run: npm run test:pages
+
       - name: Check (types)
+        if: needs.version.outputs.pages != 'true'
         run: npm run check
 
       # zsh, the Mac's own shell, for the PATH command's row that runs a real login shell after the act: under CI that
       # row fails where zsh is absent, so the shell the Mac starts is never skipped unseen.
       - name: Install zsh
+        if: needs.version.outputs.pages != 'true'
         run: |
           sudo apt-get -o Acquire::Retries=5 update -qq
           sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends zsh
@@ -2898,11 +2982,13 @@ jobs:
       # package fetches it only when asked, held to the sha256 its checksums.json names, and the tests are told its
       # absence is a failure here, never a skip.
       - name: Install Electron's binary for the rows that run under it
+        if: needs.version.outputs.pages != 'true'
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: ''
         run: node node_modules/electron/install.js
 
       - name: Node tests
+        if: needs.version.outputs.pages != 'true'
         env:
           JASON_DESKTOP_ELECTRON_REQUIRED: '1'
         run: npm test
@@ -2914,6 +3000,7 @@ jobs:
         run: node --test
 
       - uses: ./.github/actions/setup-dotnet
+        if: needs.version.outputs.pages != 'true'
         with:
           sdk-version: ${{ needs.version.outputs.sdk }}
 
@@ -2922,6 +3009,7 @@ jobs:
       # named for this job, so the archive it also makes and the packages, under that name and -desktop, are never taken
       # for a release's by a download of jason-*.
       - name: Package the Linux desktop as a release does
+        if: needs.version.outputs.pages != 'true'
         uses: ./.github/actions/package
         with:
           rid: linux-x64
@@ -2938,6 +3026,7 @@ jobs:
       # repository's own key is not held to its expiry here: that check runs where the index is signed, in the release's
       # job, so it stops what would be signed and nothing else.
       - name: Write and read back the apt repository's index as a release does, signed with a key this run makes
+        if: needs.version.outputs.pages != 'true'
         shell: bash
         working-directory: .
         run: |
@@ -2956,7 +3045,8 @@ jobs:
   # A check main's ruleset requires whose leg this run does not need, reported under the leg's own name as a success
   # whose one step says why: win-x64, osx-arm64 and the update on win-x64 on a ready pull request into main that is not
   # the release's, and on a push to the release's pull request that changes documentation only; win-x64, osx-arm64 and
-  # both updates on the version pull request; the update on win-x64 on a hotfix's pull request once it is ready; every
+  # both updates on the version pull request and on a pull request into main that changes pages alone; the update on
+  # win-x64 on a hotfix's pull request once it is ready; every
   # platform and update on a push to main whose tree was tested
   # already, or whose one commit changes documentation alone. A matrix row that is absent would never report, and a
   # merge would wait for it, so the version job hands the legs it leaves out to this job. A job without a matrix reports

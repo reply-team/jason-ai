@@ -7,6 +7,7 @@ namespace Jason.App.Tests.Skills;
 /// What the runtime pack's catalog says the skills do not teach yet is read from the skills themselves: a skill that
 /// gains one of the verbs fails here until the catalog says so.
 /// </summary>
+[Pages]
 public sealed partial class CatalogClaimsTests
 {
     /// <summary>The skills a person's own session reads, by the verbs each mentions.</summary>

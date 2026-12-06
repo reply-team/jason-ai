@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// does: the dialect's own sentence and reason code, the API's answer, the claim's transient end, the plugin answer's
 /// ambiguous one, the route's retryable answer and the notification channel's.
 /// </summary>
+[Pages]
 public sealed partial class PatternTimeoutDocTests
 {
     /// <summary>

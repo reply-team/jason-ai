@@ -142,7 +142,14 @@ runs once per release, at the release's pull request into `main`. That pull requ
 Windows and macOS, and its head is tagged only when that run is green. At the tag, the release workflow runs the
 critical tier again and packages and smoke-tests the executable for each platform; it does not run the whole suite
 again, since the tag is the tree that run tested. The pull request merges into `main` once the release published from
-that tag is checked. `.github/workflows/ci.yml` says which run each event gets,
+that tag is checked. A pull request into `main` that is neither the release's nor a hotfix's and changes pages alone
+runs the pages set once it is ready. A page is Markdown that no release packs: outside `dotnet/`, `.github/` and
+`plugins/`, not under `skills/` or `embedded/`, not the chat's instructions (`desktop/chat-instructions.md`) and not the
+wiring check's page (`docs/golden-path.md`), a plain file before and after. The pages set is the version check,
+linux-x64 testing the tests that carry the `Pages` trait, every test whose outcome can depend on a page
+(`--filter-trait "Category=Pages"`), with no package, and the desktop's job running its page tests and the download
+address's tests; every other check reports as skipped. A page is documentation, so the push its squash makes to `main`
+gets the version check alone, and the tests run once. `.github/workflows/ci.yml` says which run each event gets,
 `CiRunsTests` holds the workflow to that rule, and `docs/release-and-update.md` is the release's contract.
 
 **A hotfix.** A hotfix is a small, local fix of what was released that cannot wait for the next release: no database
@@ -155,8 +162,8 @@ the next version after a release comes before the next hotfix, as it does after 
 change while CI runs. A draft's push runs the Linux set; once the pull request is ready, CI runs the hotfix set: every
 platform's package and, on Linux, Windows and macOS, the critical tier under the platform's own check, with the install
 script on Ubuntu, an update on linux-x64, the UI's checks and the desktop's. On Linux that is less than any other pull
-request into `main` runs, which tests the whole suite there: a hotfix trades the whole suite before its merge for the
-tier on every platform. Of the other checks the ruleset on `main` requires, an update on win-x64 reports as skipped by
+request into `main` that changes more than pages runs, which tests the whole suite there: a hotfix trades the whole suite
+before its merge for the tier on every platform. Of the other checks the ruleset on `main` requires, an update on win-x64 reports as skipped by
 rule, and the suite under a release's version, the executable on a Windows older than 24H2 and the install script on
 Windows skip by their own condition, which reports success as well; all four run on `main` after the merge. Each test
 job's summary says how many minutes its tests took. After the squash, `main` passes over the hotfix's record of the tree
@@ -194,8 +201,8 @@ characters within one name.
 
 `RELEASE-NOTES.md` and the recorded exchanges under `docs/api/fixtures/` are a hotfix's to change; whether a change adds
 or alters a CLI verb or the Runtime API is the reviewer's to read, not a path's. The check is a rail for the lane's honest
-use, not a wall: a pull request into `main` from any other branch still runs the Linux set with no such check, as before,
-and what stands behind every pull request into `main` is that whoever leads the release reads it and merges it. A branch
+use, not a wall: a pull request into `main` from any other branch still runs the Linux set, or the pages set when it
+changes pages alone, with no such check, as before, and what stands behind every pull request into `main` is that whoever leads the release reads it and merges it. A branch
 of that name from a fork is any other pull request into `main`, and its paths are not judged.
 
 **Nothing internal in what reaches this repository.** Every branch here is public. Commit messages and pull request

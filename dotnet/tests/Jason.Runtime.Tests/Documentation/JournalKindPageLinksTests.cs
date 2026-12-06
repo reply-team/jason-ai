@@ -7,6 +7,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// keeping a second list of them beside the one the runtime is held to. What the line means, when it is written and
 /// what reads it stays on the page.
 /// </summary>
+[Pages]
 public partial class JournalKindPageLinksTests
 {
     [Theory]

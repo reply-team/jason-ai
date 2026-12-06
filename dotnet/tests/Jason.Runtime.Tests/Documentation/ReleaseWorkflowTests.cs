@@ -378,6 +378,7 @@ public partial class ReleaseWorkflowTests
 
     /// <summary>The fixture's README says what CI fills it over: every archive a release carries, each by its platform.</summary>
     [Fact]
+    [Pages]
     public void The_schema_1_fixture_says_it_is_filled_over_all_three_archives()
     {
         var readme = Regex.Replace(Read(["install", "feeds", "schema-1", "README.md"]), @"\s+", " ");
@@ -614,6 +615,7 @@ public partial class ReleaseWorkflowTests
             "win-x64 package",
             "osx-arm64 package",
             "linux-x64 tests: the critical tier",
+            "linux-x64 tests: the pages",
             "linux-x64 tests: App",
             "linux-x64 tests: Cli, Contracts and PluginHost",
             "linux-x64 tests: Runtime 1 of 6",
@@ -669,8 +671,8 @@ public partial class ReleaseWorkflowTests
     /// <summary>
     /// Every leg a matrix can run: a literal <c>include</c> as written, or — where the version job decides the legs — the
     /// whole list that job's deciding step is given, which is what a full run runs. The parts of the tests are every
-    /// platform in each part of the whole suite, and the critical tier's part on linux-x64, the one platform a run that
-    /// tests the tier builds.
+    /// platform in each part of the whole suite, and the critical tier's part and the pages' part on linux-x64, the one
+    /// platform a run that tests the tier builds and the one the pages set tests on.
     /// </summary>
     private static List<Dictionary<string, string>>? MatrixLegs(YamlMappingNode jobs, YamlNode? matrix)
     {
@@ -694,7 +696,7 @@ public partial class ReleaseWorkflowTests
             using var platforms = JsonDocument.Parse(Scalar(env, "PLATFORMS")!);
             using var parts = JsonDocument.Parse(Scalar(env, "PARTS")!);
             return [.. platforms.RootElement.EnumerateArray().SelectMany(platform => parts.RootElement.EnumerateArray()
-                .Where(part => part.GetProperty("tier").GetString() == "false" || platform.GetProperty("rid").GetString() == "linux-x64")
+                .Where(part => (part.GetProperty("tier").GetString() == "false" && part.GetProperty("pages").GetString() == "false") || platform.GetProperty("rid").GetString() == "linux-x64")
                 .Select(part => new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["rid"] = platform.GetProperty("rid").GetString()!,
@@ -1242,6 +1244,7 @@ public partial class ReleaseWorkflowTests
     /// </summary>
     [Fact]
     [Critical(Family.D3, "no page names the publication token")]
+    [Pages]
     public void No_workflow_script_or_page_names_the_publication_token()
     {
         var root = RepositoryRoot();
@@ -3339,6 +3342,7 @@ public partial class ReleaseWorkflowTests
     /// release's own notes included.
     /// </summary>
     [Fact]
+    [Pages]
     public void The_notes_say_which_executables_a_release_signs()
     {
         var notes = Regex.Replace(Read(Notes), @"\s+", " ");
@@ -3712,6 +3716,7 @@ public partial class ReleaseWorkflowTests
     /// </summary>
     [Fact]
     [Critical(Family.B4, "a release's own notes")]
+    [Pages]
     public void The_release_s_own_notes_have_the_shape_the_release_reads()
     {
         // The template is the other half of a public release's body, so it is read for the same pointers.

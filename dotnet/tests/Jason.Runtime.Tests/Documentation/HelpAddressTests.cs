@@ -7,6 +7,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// "Getting help" of the README and of the handbook, <c>SECURITY.md</c> and <c>CONTRIBUTING.md</c> — so changing it is
 /// one line in each, and none of them can drift alone.
 /// </summary>
+[Pages]
 public sealed partial class HelpAddressTests
 {
     [Fact]

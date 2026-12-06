@@ -8,6 +8,7 @@ namespace Jason.App.Tests.Skills;
 /// <c>skills/runtime/</c> is guarded on the day it is added, which is the only version of this that keeps
 /// working after the person who wrote the guards has stopped thinking about them.
 /// </summary>
+[Pages]
 public class SkillPackTests
 {
     /// <summary>
