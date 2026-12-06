@@ -143,9 +143,11 @@ Windows and macOS, and its head is tagged only when that run is green. At the ta
 critical tier again and packages and smoke-tests the executable for each platform; it does not run the whole suite
 again, since the tag is the tree that run tested. The pull request merges into `main` once the release published from
 that tag is checked. A pull request into `main` that is neither the release's nor a hotfix's and changes pages alone
-runs the pages set once it is ready. A page is Markdown that no release packs: outside `dotnet/`, `.github/` and
-`plugins/`, not under `skills/` or `embedded/`, not the chat's instructions (`desktop/chat-instructions.md`) and not the
-wiring check's page (`docs/golden-path.md`), a plain file before and after. The pages set is the version check,
+runs the pages set once it is ready. A page is Markdown that no release packs and no check the pages set skips reads:
+outside `dotnet/`, `.github/` and `plugins/`, and outside `ui/`, whose Markdown the UI's format check reads; not under
+`skills/`, `embedded/`, `desktop/shell/` or `desktop/resources/`; not the chat's instructions
+(`desktop/chat-instructions.md`) and not the wiring check's page (`docs/golden-path.md`); a plain file before and after.
+A path that names one of these places in other capitals is no page either. The pages set is the version check,
 linux-x64 testing the tests that carry the `Pages` trait, every test whose outcome can depend on a page
 (`--filter-trait "Category=Pages"`), with no package, and the desktop's job running its page tests and the download
 address's tests; every other check reports as skipped. A page is documentation, so the push its squash makes to `main`

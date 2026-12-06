@@ -578,7 +578,7 @@ public partial class ReleaseWorkflowTests
     }
 
     /// <summary>
-    /// The checks ci.yml reports, its matrix legs expanded, are exactly the twelve this repository's ruleset requires
+    /// The checks ci.yml reports, its matrix legs expanded, are exactly the thirteen this repository's ruleset requires
     /// before a pull request merges. A renamed job is a required check that never reports, and every pull request
     /// would wait for it: a job is renamed here only together with the ruleset. The job that reports a check a rule
     /// skipped reports it under a name another job's leg has, which CiRunsTests holds, so it adds no name here. A
@@ -604,6 +604,8 @@ public partial class ReleaseWorkflowTests
             "install.ps1 on windows",
             "The UI on ubuntu",
             "The desktop on ubuntu",
+            // The macOS half of the proof of one installation, beside install.ps1 on windows.
+            "install.sh on macos",
         ];
 
         // Reported and not required by the ruleset: each platform's package, and each part of its tests, which the
@@ -640,9 +642,6 @@ public partial class ReleaseWorkflowTests
             "osx-arm64 tests: Runtime 4 of 6",
             "osx-arm64 tests: Runtime 5 of 6",
             "osx-arm64 tests: Runtime 6 of 6",
-            // The macOS half of the proof of one installation, beside install.ps1 on windows, which the ruleset requires
-            // since it was the Windows install job's name.
-            "install.sh on macos",
         ];
 
         var jobs = Mapping(Parse(Read(Ci)), "jobs");

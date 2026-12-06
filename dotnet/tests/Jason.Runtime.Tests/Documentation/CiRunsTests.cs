@@ -105,7 +105,10 @@ public class CiRunsTests
     /// <summary>The set the version pull request runs once it is ready.</summary>
     private const string VersionOnly = "version-only";
 
-    /// <summary>The twelve checks the main branch's ruleset requires before a merge.</summary>
+    /// <summary>
+    /// Twelve of the thirteen checks the main branch's ruleset requires before a merge. The thirteenth, install.sh on
+    /// macos, is named beside them by the rows that expect it, where a run reports it.
+    /// </summary>
     private static readonly string[] Required =
     [
         "The version this tree carries",
@@ -1006,9 +1009,11 @@ public class CiRunsTests
 
     /// <summary>
     /// Changes that are not pages alone: a page with code; a contract document that is not Markdown; the wiring check's page,
-    /// which a test runs as code; Markdown a release packs — a skill's, the embedded plugin's, the chat's instructions;
-    /// Markdown under <c>plugins/</c>, <c>.github/</c> and <c>dotnet/</c>; text and pictures that are not Markdown; a page
-    /// whose mode changes or that becomes a link; a name that ends in capitals; and no change at all.
+    /// which a test runs as code; Markdown a release packs — a skill's, the embedded plugin's, the chat's instructions, the
+    /// desktop's shell's and resources'; Markdown under <c>ui/</c>, which the UI's format check reads and the pages set
+    /// skips; Markdown under <c>plugins/</c>, <c>.github/</c> and <c>dotnet/</c>; any of those places named in other
+    /// capitals, which a file system that ignores case takes for the place; text and pictures that are not Markdown; a
+    /// page whose mode changes or that becomes a link; a name that ends in capitals; and no change at all.
     /// </summary>
     public static TheoryData<string, string[]> NotPagesAlone() => new()
     {
@@ -1018,6 +1023,15 @@ public class CiRunsTests
         { "a skill's page", Changed("skills/runtime/roles/researcher/SKILL.md") },
         { "the embedded plugin's README", Changed("embedded/claude-code/README.md") },
         { "the chat's instructions", Changed("desktop/chat-instructions.md") },
+        { "Markdown under the desktop's shell", Changed("desktop/shell/notes.md") },
+        { "Markdown under the desktop's resources", Changed("desktop/resources/notes.md") },
+        { "the UI's README, which the UI's format check reads", Changed("ui/README.md") },
+        { "a skill's page in other capitals", Changed("Skills/x.md") },
+        { "the embedded plugin's page in other capitals", Changed("Embedded/claude-code/x.md") },
+        { "the chat's instructions in other capitals", Changed("Desktop/Chat-Instructions.md") },
+        { "Markdown under plugins/ in other capitals", Changed("Plugins/reply/README.md") },
+        { "the wiring check's page in other capitals", Changed("Docs/Golden-Path.md") },
+        { "Markdown under ui/ in other capitals", Changed("UI/README.md") },
         { "Markdown under plugins/", Changed("plugins/reply/README.md") },
         { "Markdown under .github/", Changed(".github/release-notes-template.md") },
         { "Markdown under dotnet/", Changed("dotnet/tests/README.md") },
@@ -1515,8 +1529,8 @@ public class CiRunsTests
 
     /// <summary>
     /// DEVELOPMENT.md says what a pull request into <c>main</c> that changes pages alone runs, and what the push its squash
-    /// makes runs, and its definition of a page names every place the deciding step's list says a release packs, so the
-    /// page and the rule cannot drift apart.
+    /// makes runs, and its definition of a page names every place the deciding step's lists say a release packs or a check
+    /// the pages set skips reads, so the page and the rule cannot drift apart.
     /// </summary>
     [Fact]
     [Pages]
@@ -1527,13 +1541,51 @@ public class CiRunsTests
         Assert.Contains("The pages set is the version check, linux-x64 testing the tests that carry the `Pages` trait, every test whose outcome can depend on a page (`--filter-trait \"Category=Pages\"`), with no package, and the desktop's job running its page tests and the download address's tests; every other check reports as skipped.", page, StringComparison.Ordinal);
         Assert.Contains("A page is documentation, so the push its squash makes to `main` gets the version check alone, and the tests run once.", page, StringComparison.Ordinal);
 
-        const string Definition = "A page is Markdown that no release packs: outside `dotnet/`, `.github/` and `plugins/`, not under `skills/` or `embedded/`, not the chat's instructions (`desktop/chat-instructions.md`) and not the wiring check's page (`docs/golden-path.md`), a plain file before and after.";
+        const string Definition = "A page is Markdown that no release packs and no check the pages set skips reads: outside `dotnet/`, `.github/` and `plugins/`, and outside `ui/`, whose Markdown the UI's format check reads; not under `skills/`, `embedded/`, `desktop/shell/` or `desktop/resources/`; not the chat's instructions (`desktop/chat-instructions.md`) and not the wiring check's page (`docs/golden-path.md`); a plain file before and after. A path that names one of these places in other capitals is no page either.";
         Assert.Contains(Definition, page, StringComparison.Ordinal);
-        var packed = Regex.Match(Scalar(Step("legs"), "run")!, @"\$packed = @\(((?:'[^']+'(?:, )?)+)\)");
-        Assert.True(packed.Success, "the deciding step names no list of the places a release packs");
-        var places = Regex.Matches(packed.Groups[1].Value, "'([^']+)'").Select(match => match.Groups[1].Value).ToList();
-        Assert.Equal(["skills/", "embedded/", "desktop/chat-instructions.md"], places);
-        Assert.All(places, place => Assert.Contains($"`{place}`", Definition, StringComparison.Ordinal));
+        var run = Scalar(Step("legs"), "run")!;
+        Assert.Equal(["skills/", "embedded/", "desktop/chat-instructions.md", "desktop/shell/", "desktop/resources/"], Places(run, "packed"));
+        Assert.Equal(["ui/"], Places(run, "checked"));
+        Assert.All(Places(run, "packed").Concat(Places(run, "checked")), place => Assert.Contains($"`{place}`", Definition, StringComparison.Ordinal));
+    }
+
+    /// <summary>The places one of the deciding step's lists names, as written: <c>$name = @('…', '…')</c>.</summary>
+    private static List<string> Places(string run, string name)
+    {
+        var list = Regex.Match(run, $@"\${name} = @\(((?:'[^']+'(?:, )?)+)\)");
+        Assert.True(list.Success, $"the deciding step names no list ${name}");
+        return [.. Regex.Matches(list.Groups[1].Value, "'([^']+)'").Select(match => match.Groups[1].Value)];
+    }
+
+    /// <summary>
+    /// The tests job ends with a step that fails a part for which the version job named none of the whole suite, the
+    /// critical tier and the pages: every step that tests runs on one of those words, so a set that builds and names none
+    /// of them would otherwise end green having run no test. Any one of them lets the part through.
+    /// </summary>
+    [Theory]
+    [InlineData("false", "false", "false", false)]
+    [InlineData("", "", "", false)]
+    [InlineData("true", "false", "false", true)]
+    [InlineData("false", "true", "false", true)]
+    [InlineData("false", "false", "true", true)]
+    public void The_tests_job_fails_a_part_for_which_the_version_job_named_no_group_of_tests(string whole, string tier, string pages, bool passes)
+    {
+        var closing = Steps(Mapping(Jobs(), Testing))[^1];
+        Assert.Equal("The version job named a group of tests for this part", Scalar(closing, "name"));
+        Assert.Null(Node(closing, "if"));
+        var env = Mapping(closing, "env");
+        Assert.Equal(
+            ["${{ needs.version.outputs.whole }}", "${{ needs.version.outputs.tier }}", "${{ needs.version.outputs.pages }}"],
+            new[] { "WHOLE", "TIER", "PAGES" }.Select(name => Scalar(env, name)));
+
+        var ran = RunTests(closing, [], environment: new() { ["WHOLE"] = whole, ["TIER"] = tier, ["PAGES"] = pages });
+
+        Assert.True(passes ? ran.Exit == 0 : ran.Exit != 0, $"whole '{whole}', tier '{tier}', pages '{pages}': the step exited {ran.Exit}: {ran.Output}");
+        Assert.Empty(ran.Calls);
+        if (!passes)
+        {
+            Assert.Contains("named none of the whole suite, the critical tier and the pages", ran.Output, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>

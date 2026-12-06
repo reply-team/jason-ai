@@ -30,8 +30,9 @@ name: CI
 #   than 24H2 and install.ps1 on windows skip by their own condition, which reports success as well. A name git prints
 #   quoted cannot be judged, and is refused. A fork's branch of that name is any other pull request, and its paths are
 #   not judged;
-# - a pull request into main that changes pages alone - Markdown that no release packs, outside dotnet/, .github/ and
-#   plugins/, a plain file before and after, the wiring check's page excepted - runs the pages set when it is ready: the
+# - a pull request into main that changes pages alone - Markdown that no release packs and no check the set skips reads,
+#   outside dotnet/, .github/, plugins/ and ui/, a plain file before and after, the wiring check's page excepted - runs
+#   the pages set when it is ready: the
 #   version; linux-x64 testing one part, the pages, the tests that carry the Pages trait, every test whose outcome can
 #   depend on a page, with no package; and the desktop, which runs its install, its page tests and the download
 #   address's tests alone. Every other check reports as skipped by rule or skips by its own condition, and the run keeps
@@ -398,17 +399,25 @@ jobs:
               (@($kinds | Where-Object { $_ -and $_ -cnotlike '100644 blob *' }).Count -eq 0)
           }
 
-          # A page is documentation that no release packs: what a release carries is the product, whatever it is written
-          # in. Three places are documentation and packed, named here alone, a folder by its path and a slash, a file by its
-          # path: the skills, every file of which the desktop's bundle and jason-skills.zip carry; the embedded plugin,
-          # which Jason.Cli embeds, its README.md included; and the chat's instructions, which the desktop's package list
-          # carries and the desktop's and the UI's tests read as a product file. A change that makes a release pack
-          # Markdown from another place names that place here. A ready pull request into main that changes pages alone
-          # runs the pages set; a page is documentation, so the push its squash makes is documentation alone.
-          $packed = @('skills/', 'embedded/', 'desktop/chat-instructions.md')
+          # A page is documentation that no release packs and no check the pages set skips reads: what a release carries is
+          # the product, whatever it is written in, and what such a check reads would merge unread. The places a release
+          # packs Markdown from, a folder by its path and a slash, a file by its path: the skills, every file of which the
+          # desktop's bundle and jason-skills.zip carry; the embedded plugin, which Jason.Cli embeds, its README.md
+          # included; the chat's instructions, which the desktop's package list carries and the desktop's and the UI's tests
+          # read as a product file; and the desktop's shell and resources, which its package carries whole. A change that
+          # makes a release pack Markdown from another place names that place here.
+          $packed = @('skills/', 'embedded/', 'desktop/chat-instructions.md', 'desktop/shell/', 'desktop/resources/')
+          # The places whose Markdown a check the pages set skips reads: the UI's, whose format check reads every Markdown
+          # file under ui/.
+          $checked = @('ui/')
+          # Each place is matched whatever the case of its letters, and so are documentation's own, which it matches as
+          # written: a runner whose file system ignores case takes Skills/x.md for a file of the skills. A ready pull
+          # request into main that changes pages alone runs the pages set; a page is documentation, so the push its squash
+          # makes is documentation alone.
+          $places = @('dotnet/', '.github/', 'plugins/') + $runAsCode + $packed + $checked
           function Page([string] $path, $kinds) {
             (Documentation $path $kinds) -and
-              (@($packed | Where-Object { if ($_.EndsWith('/')) { $path.StartsWith($_, [StringComparison]::Ordinal) } else { $path -ceq $_ } }).Count -eq 0)
+              (@($places | Where-Object { if ($_.EndsWith('/')) { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) } else { $path -ieq $_ } }).Count -eq 0)
           }
 
           # A tree as git ls-tree -r lists it, "<mode> <type> <object><tab><path>" a line, as each path's entry.
@@ -1342,6 +1351,16 @@ jobs:
           path: ${{ runner.temp }}/test-results/**/*.trx
           retention-days: 7
           if-no-files-found: warn
+
+      # Every step that tests runs on one word of the version job, the whole suite's, the critical tier's or the pages'. A
+      # part for which it named none of them would end green having run no test, so this step ends it red.
+      - name: The version job named a group of tests for this part
+        shell: pwsh
+        env:
+          WHOLE: ${{ needs.version.outputs.whole }}
+          TIER: ${{ needs.version.outputs.tier }}
+          PAGES: ${{ needs.version.outputs.pages }}
+        run: if ('true' -cnotin $env:WHOLE, $env:TIER, $env:PAGES) { throw 'The version job named none of the whole suite, the critical tier and the pages for this part, so it ran no test.' }
 
   # The manifest declares consoleAllocationPolicy, which Windows 11 24H2 (build 26100) introduced. A loader that
   # rejected a manifest carrying a setting it does not know would not start jason.exe at all, and every other Windows
