@@ -162,7 +162,11 @@ runs once per release, at the release's pull request into `main`. That pull requ
 Windows and macOS, and its head is tagged only when that run is green. At the tag, the release workflow runs the
 critical tier again and packages and smoke-tests the executable for each platform; it does not run the whole suite
 again, since the tag is the tree that run tested. The pull request merges into `main` once the release published from
-that tag is checked. A pull request into `main` that is neither the release's nor a hotfix's and changes pages alone
+that tag is checked. A pull request whose test is the critical tier — a draft's push, a pull request into a release
+branch, the version pull request and a hotfix's — and that changes a path under `docs/` runs the tests that carry the
+`Pages` trait beside the tier, in the tier's own part on linux-x64, each test once (`--filter-trait "Category=Critical"
+--filter-trait "Category=Pages"`), so a page guard its change breaks is red on its own run; a pull request that changes
+nothing under `docs/` runs the tier alone. A pull request into `main` that is neither the release's nor a hotfix's and changes pages alone
 runs the pages set once it is ready. A page is Markdown that no release packs and no check the pages set skips reads:
 outside `dotnet/`, `.github/` and `plugins/`, and outside `ui/`, whose Markdown the UI's format check reads; not under
 `skills/`, `embedded/`, `desktop/shell/` or `desktop/resources/`; not the chat's instructions

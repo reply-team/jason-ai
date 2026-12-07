@@ -81,6 +81,12 @@ public class CiRunsTests
     /// <summary>What a test step of ci.yml adds to the script that runs the tests to test the critical tier alone.</summary>
     private const string TierSwitch = "-Critical";
 
+    /// <summary>
+    /// What the tier's step hands the script after the tier's switch: the pages beside the tier, where the part's leg is told
+    /// so, as the leg's <c>with_pages</c> word.
+    /// </summary>
+    private const string PagesBesideSwitch = "-Pages:($env:WITH_PAGES -ceq 'true')";
+
     /// <summary>What the whole suite's step hands the script for the file it writes what the part ran to.</summary>
     private const string RanSwitch = " -Ran (Join-Path $env:RUNNER_TEMP 'tests-ran' 'ran.json')";
 
@@ -942,7 +948,7 @@ public class CiRunsTests
 
         var leg = Assert.Single(Legs(said["tests"]));
         Assert.Equal(
-            ["rid=linux-x64", "os=ubuntu-latest", "part=the pages", "projects=", "namespaces=", "classes=", "not_namespaces=", "not_classes="],
+            ["rid=linux-x64", "os=ubuntu-latest", "part=the pages", "projects=", "namespaces=", "classes=", "not_namespaces=", "not_classes=", "with_pages=false"],
             leg.Select(pair => $"{pair.Key}={pair.Value}"));
         Assert.Equal(["linux-x64"], Legs(said["platforms"]).Select(platform => platform["name"]));
         Assert.Empty(Legs(said["updates"]));
@@ -1154,6 +1160,99 @@ public class CiRunsTests
             $"{kind} runs '{command}', and {(tier ? "it tests the critical tier alone" : "only a draft's push, a pull request into a release branch, the version pull request and a hotfix's test less than the whole suite, and a pull request into main that changes pages alone tests the pages")}");
         Assert.True(Paged(command) == (set == PagesSet), $"{kind} runs '{command}', and only the pages set tests the pages group alone");
         Assert.Contains(tier ? "tests -> the critical tier" : set == PagesSet ? "tests -> the pages" : "tests -> the whole suite", decided.Stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Pull requests whose test is the critical tier, each with whether its change against its base names a path under
+    /// <c>docs/</c>, and so whether the pages run beside the tier on linux-x64.
+    /// </summary>
+    private static readonly Dictionary<string, (Run Run, bool Pages)> TieredChanges = new(StringComparer.Ordinal)
+    {
+        ["a pull request into a release branch that changes a page under docs/"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("docs/plugins.md"), Target: ReleaseBranch, Base: Tested), true),
+        ["a push to a pull request into a release branch that adds a page under docs/"] = (new Run("pull_request", "synchronize", "false", Listing: Changed("docs/a-new-page.md"), Target: ReleaseBranch, Base: Tested), true),
+        ["a pull request into a release branch that removes a page under docs/"] = (new Run("pull_request", "opened", "false", Listing: Changed("docs/plugins.md", removed: true), Target: ReleaseBranch, Base: Tested), true),
+        ["a pull request into a release branch that changes a contract document under docs/"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("docs/contracts/operations/message.send.json"), Target: ReleaseBranch, Base: Tested), true),
+        ["a pull request into a release branch that changes the wiring check's page"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("docs/golden-path.md"), Target: ReleaseBranch, Base: Tested), true),
+        ["a pull request into a release branch that changes Docs/ in other capitals"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("Docs/plugins.md"), Target: ReleaseBranch, Base: Tested), true),
+        ["a pull request into a release branch that changes code and a page under docs/"] = (new Run("pull_request", "ready_for_review", "false", Listing: ChangedAll("dotnet/src/Jason.App/Program.cs", "docs/plugins.md"), Target: ReleaseBranch, Base: Tested), true),
+        ["a pull request into a release branch whose base was not listed"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("dotnet/src/Jason.App/Program.cs"), Target: ReleaseBranch), true),
+        ["a pull request into a release branch that changes code alone"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("dotnet/src/Jason.App/Program.cs"), Target: ReleaseBranch, Base: Tested), false),
+        ["a pull request into a release branch that changes README.md alone"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("README.md"), Target: ReleaseBranch, Base: Tested), false),
+        ["a pull request into a release branch that changes a file named docs outside docs/"] = (new Run("pull_request", "ready_for_review", "false", Listing: Changed("ui/docs/notes.md"), Target: ReleaseBranch, Base: Tested), false),
+        ["a pull request into a release branch that changes nothing"] = (new Run("pull_request", "ready_for_review", "false", Listing: Tested, Target: ReleaseBranch, Base: Tested), false),
+        ["a draft's push into main that changes a page under docs/"] = (new Run("pull_request", "synchronize", "true", Listing: Changed("docs/plugins.md"), Base: Tested), true),
+        ["a draft's push into main that changes code alone"] = (new Run("pull_request", "synchronize", "true", Listing: Changed("dotnet/src/Jason.App/Program.cs"), Base: Tested), false),
+        ["the version pull request, which moves the install page's pin"] = (TheVersionPullRequest(), true),
+        ["a hotfix's pull request that changes a page under docs/"] = (AHotfix(paths: ["dotnet/src/Jason.App/Program.cs", "docs/plugins.md"]), true),
+        ["a hotfix's pull request that changes code alone"] = (AHotfix(), false),
+    };
+
+    public static TheoryData<string> TieredChangesForThePages() => [.. TieredChanges.Keys];
+
+    /// <summary>
+    /// A pull request whose test is the critical tier — a draft's push, one into a release branch, the version pull request
+    /// and a hotfix's — and whose change against its base names a path under <c>docs/</c>, in any capitals, runs the tests
+    /// that carry the Pages trait beside the tier: the tier's own part on linux-x64 is told <c>with_pages</c>, and its step
+    /// hands one <c>dotnet test</c> both traits' filters, so a page guard the change breaks is red on its own run, and a
+    /// test that carries both traits runs once. A change that names no path under <c>docs/</c> runs the tier alone, as
+    /// before, and so does every other platform's tier part. A change that cannot be read runs the pages too, since what
+    /// cannot be read skips nothing. No part is added, so no check is.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TieredChangesForThePages))]
+    public void A_pull_request_whose_test_is_the_tier_and_that_touches_docs_runs_the_pages_beside_the_tier_on_linux_x64(string change)
+    {
+        var (run, pages) = TieredChanges[change];
+
+        var decided = Decide(run);
+
+        Assert.True(decided.Outputs["tier"] == "true", $"{change} handed on tier '{decided.Outputs["tier"]}': {decided.Summary}");
+        Assert.True(decided.Outputs["pages"] == "false", $"{change} handed on pages '{decided.Outputs["pages"]}': the pages set is a pull request into main that changes pages alone");
+        var legs = Legs(decided.Outputs["tests"]);
+        Assert.NotEmpty(legs);
+        Assert.All(legs, leg => Assert.Equal("the critical tier", leg["part"]));
+        Assert.Equal(legs.Select(leg => leg["rid"]), Legs(decided.Outputs["platforms"]).Select(platform => platform["rid"]));
+        var step = Assert.Single(TestSteps(Mapping(Jobs(), Testing)), candidate => Scalar(candidate, "if") == "needs.version.outputs.tier == 'true'");
+        foreach (var leg in legs)
+        {
+            var beside = pages && leg["rid"] == "linux-x64";
+            Assert.True(
+                leg["with_pages"] == (beside ? "true" : "false"),
+                $"{change}: the tier's part on {leg["rid"]} is told with_pages '{leg["with_pages"]}': {decided.Stdout}");
+
+            var tests = RunTests(step, [[]], environment: Told(leg));
+            Assert.True(tests.Exit == 0, tests.Output);
+            var call = Assert.Single(tests.Calls);
+            var filters = beside ? "--filter-trait Category=Critical --filter-trait Category=Pages " : "--filter-trait Category=Critical ";
+            Assert.Equal(
+                $"test --solution dotnet/Jason.slnx --configuration Release --no-build -p:Version={TestedVersion} --results-directory <results>/1 -- {filters}--retry-failed-tests 2 --report-xunit-trx",
+                call);
+        }
+
+        Assert.Contains(pages ? "tests -> the critical tier and, on linux-x64, the pages;" : "tests -> the critical tier;", decided.Stdout, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Only the critical tier's part on linux-x64 is ever told to run the pages beside it, and only on a run whose test is the
+    /// tier: a run of the whole suite runs every test that carries the Pages trait already, in the part its project and
+    /// namespace name, and the pages set runs them in its own part, so neither is told, and no test runs twice.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(KindsOfRun))]
+    public void Only_the_tier_s_part_on_linux_x64_is_ever_told_to_run_the_pages_beside_it(string kind)
+    {
+        var decided = Decide(Kinds[kind].Run);
+
+        foreach (var leg in Legs(decided.Outputs["tests"]))
+        {
+            Assert.Contains(leg["with_pages"], new[] { "true", "false" });
+            if (leg["with_pages"] == "true")
+            {
+                Assert.True(
+                    decided.Outputs["tier"] == "true" && leg["rid"] == "linux-x64" && leg["part"] == "the critical tier",
+                    $"{kind}: the part '{leg["part"]}' on {leg["rid"]} is told to run the pages beside it, with tier '{decided.Outputs["tier"]}'");
+            }
+        }
     }
 
     /// <summary>
@@ -1549,6 +1648,23 @@ public class CiRunsTests
         Assert.All(Places(run, "packed").Concat(Places(run, "checked")), place => Assert.Contains($"`{place}`", Definition, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// DEVELOPMENT.md says that a pull request whose test is the critical tier and that changes a path under <c>docs/</c>
+    /// runs the tests that carry the Pages trait beside the tier, each test once, and the deciding step reads the same
+    /// folder.
+    /// </summary>
+    [Fact]
+    [Pages]
+    public void The_page_says_a_pull_request_whose_test_is_the_tier_runs_the_pages_beside_it_when_it_touches_docs()
+    {
+        var page = Regex.Replace(Read(["DEVELOPMENT.md"]), @"\s+", " ");
+        Assert.Contains(
+            "A pull request whose test is the critical tier — a draft's push, a pull request into a release branch, the version pull request and a hotfix's — and that changes a path under `docs/` runs the tests that carry the `Pages` trait beside the tier, in the tier's own part on linux-x64, each test once (`--filter-trait \"Category=Critical\" --filter-trait \"Category=Pages\"`), so a page guard its change breaks is red on its own run; a pull request that changes nothing under `docs/` runs the tier alone.",
+            page,
+            StringComparison.Ordinal);
+        Assert.Contains("'docs/'", Scalar(Step("legs"), "run")!, StringComparison.Ordinal);
+    }
+
     /// <summary>The places one of the deciding step's lists names, as written: <c>$name = @('…', '…')</c>.</summary>
     private static List<string> Places(string run, string name)
     {
@@ -1614,9 +1730,10 @@ public class CiRunsTests
 
     /// <summary>
     /// Two steps of ci.yml filter the suite by trait, each by its own: the test job's step a draft's push, a pull request
-    /// into a release branch and the version pull request run, which is the job's whole-suite step with the tier's switch
-    /// after it, and the step the pages set runs, which is the same step with the pages' switch after it, so all three test
-    /// the same build. The whole-suite step runs one part of it, by project and namespace, and the parts together are the
+    /// into a release branch, the version pull request and a hotfix's run, which is the job's whole-suite step with the
+    /// tier's switch after it and, on the word of the leg's <c>with_pages</c>, the pages' switch beside it, and the step the
+    /// pages set runs, which is the same step with the pages' switch after it, so all three test the same build. The
+    /// whole-suite step runs one part of it, by project and namespace, and the parts together are the
     /// whole suite, as the rows on the parts below hold. The release workflow's step is the only other one that filters,
     /// and it carries the tier's filter: the tag is the tree the release's pull request tested whole, so at the tag the
     /// critical tier runs under the tag's version. Every other test step — the job's whole-suite step and the suite under a
@@ -1633,7 +1750,8 @@ public class CiRunsTests
         var whole = Assert.Single(steps, step => Scalar(step, "if") == Whole);
         Assert.Equal(3, steps.Count);
         Assert.Contains(RanSwitch, Scalar(whole, "run"), StringComparison.Ordinal);
-        Assert.Equal($"{Scalar(whole, "run")!.Replace(RanSwitch, string.Empty, StringComparison.Ordinal)} {TierSwitch}", Scalar(tier, "run"));
+        Assert.Equal($"{Scalar(whole, "run")!.Replace(RanSwitch, string.Empty, StringComparison.Ordinal)} {TierSwitch} {PagesBesideSwitch}", Scalar(tier, "run"));
+        Assert.Equal("${{ matrix.with_pages }}", Scalar(Mapping(tier, "env"), "WITH_PAGES"));
         Assert.Equal($"{Scalar(whole, "run")!.Replace(RanSwitch, string.Empty, StringComparison.Ordinal)} {PagesSwitch}", Scalar(pages, "run"));
         Assert.False(Tiered(Scalar(whole, "run")!) || Paged(Scalar(whole, "run")!), "the whole suite's step tests a group alone");
         Assert.False(Paged(Scalar(tier, "run")!), "the tier's step tests the pages group");
@@ -2285,8 +2403,8 @@ public class CiRunsTests
     /// <summary>
     /// Every step of ci.yml that tests runs the suite through one script, which hands each <c>dotnet test</c> the test
     /// platform's own repeat: a failed test is run again, alone, at most twice. The whole suite's step and the suite under a
-    /// release's version filter nothing; the tier's step adds the Critical trait and nothing else, and the pages' step the
-    /// Pages trait and nothing else. Each step is run as a runner runs it, with a stand-in for <c>dotnet</c>, so the
+    /// release's version filter nothing; the tier's step adds the Critical trait and, only where its leg is told
+    /// <c>with_pages</c>, the Pages trait beside it, and the pages' step the Pages trait and nothing else. Each step is run as a runner runs it, with a stand-in for <c>dotnet</c>, so the
     /// commands below are the ones a runner makes.
     /// </summary>
     [Fact]
@@ -2314,11 +2432,12 @@ public class CiRunsTests
     }
 
     /// <summary>
-    /// The critical tier and the pages are each a group of their own: the script refuses to be asked for both, before it
-    /// starts any test, rather than run the tests that carry both traits alone.
+    /// Asked for the critical tier and the pages together, the script hands one <c>dotnet test</c> both traits' filters,
+    /// which the test platform takes as either of them: each test that carries the Critical trait, the Pages trait or both
+    /// runs once, in one run, and nothing else runs.
     /// </summary>
     [Fact]
-    public void The_test_script_refuses_to_run_the_critical_tier_and_the_pages_together()
+    public void The_test_script_asked_for_the_critical_tier_and_the_pages_runs_the_tests_that_carry_either_trait_in_one_run()
     {
         var step = new YamlMappingNode
         {
@@ -2328,9 +2447,11 @@ public class CiRunsTests
 
         var tests = RunTests(step, [[]]);
 
-        Assert.NotEqual(0, tests.Exit);
-        Assert.Empty(tests.Calls);
-        Assert.Contains("each a group of their own", tests.Output, StringComparison.Ordinal);
+        Assert.True(tests.Exit == 0, tests.Output);
+        var call = Assert.Single(tests.Calls);
+        Assert.Equal(
+            $"test --solution dotnet/Jason.slnx --configuration Release --no-build -p:Version={TestedVersion} --results-directory <results>/1 -- --filter-trait Category=Critical --filter-trait Category=Pages --retry-failed-tests 2 --report-xunit-trx",
+            call);
     }
 
     /// <summary>
@@ -3306,6 +3427,7 @@ public class CiRunsTests
             ["NOT_NAMESPACES"] = leg["not_namespaces"],
             ["CLASSES"] = leg["classes"],
             ["NOT_CLASSES"] = leg["not_classes"],
+            ["WITH_PAGES"] = leg.GetValueOrDefault("with_pages", string.Empty),
         };
 
     /// <summary>
