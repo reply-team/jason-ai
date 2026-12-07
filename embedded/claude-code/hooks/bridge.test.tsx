@@ -304,7 +304,8 @@ for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as 
   })
 }
 
-test('ten minutes after the last card\'s call it disarms, a send not extending them: the timer is cancelled, and a fill after it is left in the box', async ($, on) => {
+// Its fake clock walks about twenty minutes, which a hosted CI runner takes longer than the default five seconds to do.
+test('ten minutes after the last card\'s call it disarms, a send not extending them: the timer is cancelled, and a fill after it is left in the box', { timeoutMs: 30_000 }, async ($, on) => {
   const { clock, box, submitted, reads, press } = setUp(on)
   await card($)
   await clock.advance(armedForMs - pollMs)
@@ -746,7 +747,8 @@ test('while disarmed an event logs nothing', async ($, on) => {
   expect(logged).toEqual([])
 })
 
-test('disarming is logged with why, ten minutes or the session\'s end, and a Stop ending sends once; a Stop after it logs nothing', async ($, on) => {
+// Its fake clock walks about twenty minutes, which a hosted CI runner takes longer than the default five seconds to do.
+test('disarming is logged with why, ten minutes or the session\'s end, and a Stop ending sends once; a Stop after it logs nothing', { timeoutMs: 30_000 }, async ($, on) => {
   const { clock, logged, press } = setUp(on)
   await card($)
   await clock.advance(armedForMs + pollMs)
