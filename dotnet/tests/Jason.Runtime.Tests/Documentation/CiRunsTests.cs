@@ -2215,6 +2215,57 @@ public class CiRunsTests
     }
 
     /// <summary>
+    /// Claude Code's plugin of Jason, <c>embedded/claude-code/</c>, is tested by Claude Code's own runner in the UI's job,
+    /// which every run of the Linux set and of every check makes: one step installs Claude Code by the vendor's native
+    /// installer at the version that step names, the one place in the workflow it is pinned; the next runs <c>claude plugin test</c> over the plugin's folder, which exits 1 when a test
+    /// fails. Neither is skipped nor fails quietly, both run before the runtime's build, and both keep the background
+    /// updater and every nonessential request off, so a run does not move to a version the vendor released mid-run. No
+    /// other job runs them, and DEVELOPMENT.md and the plugin's README say the same. Pinned by its text: Claude Code may
+    /// be absent where these tests run.
+    /// </summary>
+    [Fact]
+    public void The_claude_code_plugin_s_tests_run_in_the_ui_job_under_a_pinned_claude_code()
+    {
+        var steps = Steps(Mapping(Jobs(), "ui"));
+        var install = Assert.Single(steps, step => Scalar(step, "name") == "Install Claude Code for its plugin's tests");
+        var testing = Assert.Single(steps, step => Scalar(step, "name") == "Claude Code's plugin tests");
+
+        var version = Scalar(Mapping(install, "env"), "CLAUDE_CODE_VERSION");
+        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
+        var installing = Scalar(install, "run")!.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+        Assert.Equal("curl -fsSL https://claude.ai/install.sh | bash -s \"$CLAUDE_CODE_VERSION\"", installing[0]);
+        Assert.Contains("echo \"$HOME/.local/bin\" >> \"$GITHUB_PATH\"", installing);
+        Assert.Equal(2, installing.Count);
+        Assert.Equal("claude plugin test embedded/claude-code", Scalar(testing, "run")?.Trim());
+
+        foreach (var step in new[] { install, testing })
+        {
+            Assert.Equal("bash", Scalar(step, "shell"));
+            Assert.Equal(".", Scalar(step, "working-directory"));
+            Assert.Null(Node(step, "if"));
+            Assert.Null(Node(step, "continue-on-error"));
+            Assert.Equal("1", Scalar(Mapping(step, "env"), "DISABLE_AUTOUPDATER"));
+            Assert.Equal("1", Scalar(Mapping(step, "env"), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"));
+        }
+
+        var build = steps.FindIndex(step => Scalar(step, "run")?.StartsWith("dotnet build ", StringComparison.Ordinal) == true);
+        Assert.Equal(steps.IndexOf(install) + 1, steps.IndexOf(testing));
+        Assert.InRange(steps.IndexOf(testing), 0, build - 1);
+
+        var workflow = Read(Ci);
+        Assert.Single(Regex.Matches(workflow, "claude plugin test"));
+        Assert.Single(Regex.Matches(workflow, "CLAUDE_CODE_VERSION:"));
+        Assert.Single(Regex.Matches(workflow, Regex.Escape(version!)));
+
+        var page = Regex.Replace(Read(["DEVELOPMENT.md"]), @"\s+", " ");
+        Assert.Contains("Claude Code's plugin: `claude plugin test embedded/claude-code`", page, StringComparison.Ordinal);
+        Assert.Contains("the UI's checks with Claude Code's plugin tests", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(version!, page, StringComparison.Ordinal);
+        var readme = Regex.Replace(Read(["embedded", "claude-code", "README.md"]), @"\s+", " ");
+        Assert.Contains("CI runs the tests in the UI's job", readme, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// install.sh's job is the apt route's leg, run against the deb and the index the desktop job built and uploaded, and
     /// then the leg that opens that deb's Jason Desktop by <c>jason ui open</c>: it needs that job, runs on the Linux set's
     /// word, and has no condition of its own on a step, so whenever the desktop job packages this one runs too, and a

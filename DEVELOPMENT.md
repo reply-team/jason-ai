@@ -124,6 +124,9 @@ without `--roles-only` registered it, then delete the folder.
   while the committed page is not what the build makes.
 - Desktop: from `desktop/`, `npm ci`, `npm run check`, `npm test`; `desktop/README.md` says how its bundle is prepared
   and the window started.
+- Claude Code's plugin: `claude plugin test embedded/claude-code`, with Claude Code on the PATH and no sign-in needed. CI
+  runs it in the UI's job, under the Claude Code version `.github/workflows/ci.yml` pins, and a failing test fails the
+  run.
 
 ## How a change lands
 
@@ -155,7 +158,8 @@ run with `--filter-trait "Category=Critical"`, about three minutes on a workstat
 family that goes red first and two kinds a change can turn red without touching them: the tests that run a migration's
 `Up` or `Down` or hold the migrations' history, and the tests of the commands the pages print. A pull request into
 a release branch runs the Linux set — the version check, the linux-x64 build with the critical tier, the install script
-on Ubuntu, an update on linux-x64, the UI's checks and the desktop's — and merges on green. A change is cleared by the
+on Ubuntu, an update on linux-x64, the UI's checks with Claude Code's plugin tests, and the desktop's — and merges on
+green. A change is cleared by the
 tests it touched, the tests that check a list or a table it edits (for a page, the tests that read every page), a
 review by whoever leads the release and one by a reviewer who reads only the change, and that Linux set; the whole suite
 runs once per release, at the release's pull request into `main`. That pull request runs every check, the whole suite included, on Linux,
@@ -183,7 +187,8 @@ move the version, since the version prefix's file is on the list below, so the v
 the next version after a release comes before the next hotfix, as it does after every release. One reviewer reads the
 change while CI runs. A draft's push runs the Linux set; once the pull request is ready, CI runs the hotfix set: every
 platform's package and, on Linux, Windows and macOS, the critical tier under the platform's own check, with the install
-script on Ubuntu, an update on linux-x64, the UI's checks and the desktop's. On Linux that is less than any other pull
+script on Ubuntu, an update on linux-x64, the UI's checks with Claude Code's plugin tests, and the desktop's. On Linux
+that is less than any other pull
 request into `main` that changes more than pages runs, which tests the whole suite there: a hotfix trades the whole suite
 before its merge for the tier on every platform. Of the other checks the ruleset on `main` requires, an update on win-x64 reports as skipped by
 rule, and the suite under a release's version, the executable on a Windows older than 24H2 and the install script on
