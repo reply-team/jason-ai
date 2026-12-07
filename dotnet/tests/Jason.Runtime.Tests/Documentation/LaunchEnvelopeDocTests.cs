@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// the current version and names exactly the members the contract has, at the top and in each of its fixed objects, so a
 /// host written against the page is written against the runtime; and the rule for which memory files are named is said.
 /// </summary>
+[Pages]
 public sealed partial class LaunchEnvelopeDocTests
 {
     [Fact]

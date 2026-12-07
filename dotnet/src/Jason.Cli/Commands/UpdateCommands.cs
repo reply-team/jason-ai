@@ -457,10 +457,10 @@ public static class UpdateCommands
     /// carried jason, which is this process.
     /// </summary>
     /// <remarks>
-    /// The Windows installer refuses while any process runs from the carried file or holds a file in the folder, and on
-    /// macOS the file is replaced under a running process. A refusal of the Desktop's, or no answer, leaves a jason at the
-    /// carried path and the runtime as it was found, and puts back the record that stood; a hand-over that ends with no
-    /// answer starts the runtime again where one was running.
+    /// The Windows installer refuses while any process runs from the carried file, but a server of Jason's cards, which it
+    /// ends, or holds a file in the folder, and on macOS the file is replaced under a running process. A refusal of the
+    /// Desktop's, or no answer, leaves a jason at the carried path and the runtime as it was found, and puts back the
+    /// record that stood; a hand-over that ends with no answer starts the runtime again where one was running.
     /// </remarks>
     private static async Task<int> CarriedApplyAsync(
         CliEnvironment env,

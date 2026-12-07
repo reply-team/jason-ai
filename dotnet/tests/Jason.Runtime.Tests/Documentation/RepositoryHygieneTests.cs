@@ -4,6 +4,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// Every file of this repository is read publicly, so the tree carries nothing that points into the work that produced
 /// it, and no link in it leads nowhere. Each rule is run on a tree a test builds before it is trusted with this one.
 /// </summary>
+[Pages]
 public sealed class RepositoryHygieneTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "jason-tests", "repository-hygiene-" + Guid.NewGuid().ToString("N"));

@@ -93,6 +93,80 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
+    /// The page says which processes at the carried path a carried update on Windows does not refuse for: this data
+    /// directory's runtime and a Demo runtime, which it stops, and a server of Jason's cards, which the installer ends and
+    /// the verb leaves running, told apart by the installer's own test of its command line; a command line that cannot be
+    /// read, holds a line break, or reads any other way, is refused as any other process is. Where an install then installed nothing, the
+    /// verb's message on Windows names such a server as a second likely cause, and so does the page's row for it.
+    /// </summary>
+    [Fact]
+    public void The_page_says_a_carried_update_on_Windows_passes_a_server_of_the_cards_over()
+    {
+        var release = Flat(Page("docs", "release-and-update.md"));
+
+        Assert.Contains("where one is neither this data directory's runtime nor a Demo runtime, both of which it stops, nor a server of Jason's cards, which the installer ends: with neither runtime up it looks before the Desktop is asked,", release, StringComparison.Ordinal);
+        Assert.Contains("A server of the cards is the carried `jason.exe` by that exact path whose command line, as Windows hands it over, has `mcp-server` first after the executable, written whole in quotes or with no quote or blank in it, the installer's own test; the verb leaves it running, and a process whose command line cannot be read, holds a line break, or reads any other way, is refused as any other.", release, StringComparison.Ordinal);
+        Assert.DoesNotContain("both of which it stops: with neither up it looks", release, StringComparison.Ordinal);
+
+        var row = Page("docs", "release-and-update.md").Split('\n').Single(line => line.StartsWith("| `update_desktop_not_installed` |", StringComparison.Ordinal));
+        Assert.Contains("quit it, then run `jason update apply` again. On Windows it names a second, a server of Jason's cards, which Claude Code runs from the carried `jason` for each session open with Jason's plugin, where the installer does not end one or a card started one again while it ran: close those sessions, then run `jason update apply` again.", row, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The plugin's <c>prompt.submit</c> hook takes the stamp off a prompt that is exactly one of the cards' sentences and
+    /// its stamp, whatever state the composer bridge is in, and off nothing else (<c>embedded/claude-code/hooks/bridge.ts</c>).
+    /// The cards' page once said that the person's Enter on a press the plugin left in the box sends the sentence without
+    /// it; in Claude Code's desktop app on Windows such an Enter on a press alone in the box sent it with its stamp, and the
+    /// record of that session shows why: the app had put a block of its own, <c>&lt;widget_context_hint&gt;</c>, after the
+    /// person's words, so the prompt was not exactly a stamped sentence. The page says the hook's rule as the code has it
+    /// and that case as it was seen, and nothing of a Stop.
+    /// </summary>
+    [Fact]
+    public void The_cards_page_says_which_message_loses_its_stamp_and_that_a_note_of_the_desktop_app_kept_one()
+    {
+        var cards = Page("docs", "cards.md");
+        var sent = Flat(Section(cards, "## 1. "));
+        Assert.Contains("Where the plugin does not take a stamped sentence, the sentence stays in the box with its stamp. The plugin takes the stamp off a message that is exactly one of the cards' sentences and its stamp, with nothing before or after them, as it enters, so your message and your agent read the sentence alone; any other message enters as it stands, stamp included, as a press in a draft of yours does when you press Enter,", sent, StringComparison.Ordinal);
+        Assert.Contains("Seen on Windows in Claude Code's desktop app: your Enter on a press left alone in the box sent it with its stamp all the same. The app had added a note of its own about the conversation's cards after your words (a `<widget_context_hint>` block), and a message with anything after the stamp enters as it stands.", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("press Enter on the box as it stands and the plugin takes the stamp off", sent, StringComparison.Ordinal);
+
+        var limits = Flat(Section(cards, "## 5. "));
+        Assert.Contains("Where Jason's plugin is not running in Claude Code, or you press Enter yourself on a press with a draft of yours or anything else in the box, a stamp you send goes with your message as you see it; it means nothing to your agent. Seen on Windows in Claude Code's desktop app, it went with a press alone in the box too: the app had added a note of its own after your words.", limits, StringComparison.Ordinal);
+        Assert.DoesNotContain("on a press you changed", limits, StringComparison.Ordinal);
+
+        foreach (var section in new[] { sent, limits })
+        {
+            Assert.DoesNotContain("with Esc", section, StringComparison.Ordinal);
+            Assert.DoesNotContain("why is not known", section, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// After a press whose sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for the
+    /// row of the message and asks Claude Code to bring it to the top (<c>followSent</c> in
+    /// <c>embedded/claude-code/hooks/agents-core.ts</c>), for at most the bound its code names. In Claude Code's desktop app on
+    /// Windows the new card stood at the top of the view after those presses, while every answer to the plugin's ask that
+    /// was read said Claude Code would not move the view, and a fresh card's own scroll into view was never seen to move it.
+    /// So the cards' page says what the plugin does and what was seen, says a fresh card only tries to scroll itself into
+    /// view, and claims no cause: not that the view stays where it was where Claude Code declines.
+    /// </summary>
+    [Fact]
+    public void The_cards_page_says_the_view_follows_a_sent_press_as_it_was_seen_and_claims_no_cause()
+    {
+        var limits = Flat(Section(Page("docs", "cards.md"), "## 5. "));
+        Assert.Contains("After a press whose sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for your new message to be drawn, up to five seconds after a card's button and two after the strip's, and asks Claude Code to bring it to the top of the view.", limits, StringComparison.Ordinal);
+        Assert.Contains("Seen on Windows in Claude Code's desktop app: the new card then stands at the top of the view, after Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after the strip's Refresh, and the card stands at the top after Open and All agents inside the Agents card as well.", limits, StringComparison.Ordinal);
+        Assert.Contains("so what brings the card there is not known.", limits, StringComparison.Ordinal);
+        Assert.Contains("A card drawn for a fresh answer, one whose facts were read less than thirty seconds before, tries to scroll itself into view once:", limits, StringComparison.Ordinal);
+        Assert.DoesNotContain("scrolls itself into view", limits, StringComparison.Ordinal);
+        Assert.DoesNotContain("Where Claude Code declines, the view stays where it was", limits, StringComparison.Ordinal);
+
+        // The two bounds the page names are the code's: the strip's wait and the composer bridge's.
+        Assert.Contains("export const revealWaitMs = 2_000\n", Page("embedded", "claude-code", "hooks", "agents-core.ts"), StringComparison.Ordinal);
+        Assert.Contains("export const rowWaitMs = 5_000\n", Page("embedded", "claude-code", "hooks", "bridge-core.ts"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The pages say what an executable another program holds open meets: the update's and the rollback's moves wait for
     /// it, and the wait they name is the uninstall's own rule's. The install page no longer says it of install.ps1, which
     /// moves no executable of its own any more: the application's installer places it.

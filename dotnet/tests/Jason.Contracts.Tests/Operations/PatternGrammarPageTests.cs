@@ -1,4 +1,5 @@
 using Jason.Contracts.Operations;
+using Jason.Runtime.Tests;
 
 namespace Jason.Contracts.Tests.OperationContracts;
 
@@ -7,6 +8,7 @@ namespace Jason.Contracts.Tests.OperationContracts;
 /// page names and the code does not, or the other way round, or the same construct said differently, is a failure that
 /// names the row.
 /// </summary>
+[Pages]
 public class PatternGrammarPageTests
 {
     private const string Heading = "### The pattern grammar";

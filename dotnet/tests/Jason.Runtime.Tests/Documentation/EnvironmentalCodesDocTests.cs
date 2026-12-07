@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// trusts: the plugin page lists them, and the repository's working notes count them. Both are held to the runtime's own
 /// set, so a code added there is a failure here until both pages name it.
 /// </summary>
+[Pages]
 public sealed partial class EnvironmentalCodesDocTests
 {
     [Fact]

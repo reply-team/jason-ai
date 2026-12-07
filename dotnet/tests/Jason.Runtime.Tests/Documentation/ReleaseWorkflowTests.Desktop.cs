@@ -263,6 +263,7 @@ public partial class ReleaseWorkflowTests
     /// first, and that an uninstall stops the runtime first or removes nothing.
     /// </summary>
     [Fact]
+    [Pages]
     public void The_notes_and_the_guide_say_how_the_desktop_updates_goes_back_and_where_it_is_tested()
     {
         var notes = Regex.Replace(Read(Notes), @"\s+", " ");
@@ -388,6 +389,7 @@ public partial class ReleaseWorkflowTests
     /// file a release publishes.
     /// </summary>
     [Fact]
+    [Pages]
     public void The_deb_the_desktop_names_is_a_file_a_release_publishes()
     {
         var updates = Read(["desktop", "src", "updates.ts"]);
@@ -549,7 +551,8 @@ public partial class ReleaseWorkflowTests
     /// the run's own SDK, at a candidate's version: the release this tree is on the way to with a ci word and the run's
     /// number, since a package is never built at the -dev version the tree carries. It adds steps and no job. The
     /// download address's tests run between the desktop's node tests and the SDK, on the node the job set up, and the apt
-    /// repository's index is written from the deb and read back right after the package call.
+    /// repository's index is written from the deb and read back right after the package call. The desktop's page tests,
+    /// which run on a pull request that changes pages alone, stand right after the install.
     /// </summary>
     [Fact]
     public void Ci_s_desktop_job_builds_the_linux_packages_as_a_release_does()
@@ -560,15 +563,15 @@ public partial class ReleaseWorkflowTests
         var steps = JobSteps(job).ToList();
         var names = steps.Select(step => Scalar(step, "name") ?? Scalar(step, "uses")).ToList();
         Assert.Equal(
-            ["actions/checkout@v7", "actions/setup-node@v5", "Install", "Check (types)", "Install zsh", "Install Electron's binary for the rows that run under it", "Node tests", "The download address's tests", "./.github/actions/setup-dotnet", "Package the Linux desktop as a release does", AptCiStep],
+            ["actions/checkout@v7", "actions/setup-node@v5", "Install", "The desktop's page tests", "Check (types)", "Install zsh", "Install Electron's binary for the rows that run under it", "Node tests", "The download address's tests", "./.github/actions/setup-dotnet", "Package the Linux desktop as a release does", AptCiStep],
             names);
         // The index is written and read back here, and nothing of it is uploaded: the install line's job makes its own.
-        Assert.DoesNotContain("desktop/dist/apt-run-key.gpg", Scalar(steps[10], "run") ?? "", StringComparison.Ordinal);
+        Assert.DoesNotContain("desktop/dist/apt-run-key.gpg", Scalar(steps[11], "run") ?? "", StringComparison.Ordinal);
         // zsh, the Mac's own shell, before the node tests: its real login shell row fails under CI without it.
-        Assert.Contains("install -y --no-install-recommends zsh", Scalar(steps[4], "run"), StringComparison.Ordinal);
-        Assert.Equal("${{ needs.version.outputs.sdk }}", Scalar(Mapping(steps[8], "with"), "sdk-version"));
-        var with = Mapping(steps[9], "with");
-        Assert.Equal("./.github/actions/package", Scalar(steps[9], "uses"));
+        Assert.Contains("install -y --no-install-recommends zsh", Scalar(steps[5], "run"), StringComparison.Ordinal);
+        Assert.Equal("${{ needs.version.outputs.sdk }}", Scalar(Mapping(steps[9], "with"), "sdk-version"));
+        var with = Mapping(steps[10], "with");
+        Assert.Equal("./.github/actions/package", Scalar(steps[10], "uses"));
         Assert.Equal("linux-x64", Scalar(with, "rid"));
         Assert.Equal("${{ needs.version.outputs.release }}-ci.${{ github.run_number }}", Scalar(with, "version"));
         Assert.Equal("true", Scalar(with, "desktop"));

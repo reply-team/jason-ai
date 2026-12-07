@@ -20,6 +20,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// scripts, the release notes and their template, the workflows — and the runtime's source; the runtime's tests, which
 /// write addresses of every shape on purpose, are not.
 /// </summary>
+[Pages]
 public sealed partial class ProductAddressTests : IDisposable
 {
     /// <summary>

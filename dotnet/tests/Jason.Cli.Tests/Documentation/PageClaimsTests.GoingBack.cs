@@ -8,6 +8,7 @@ namespace Jason.Cli.Tests.Documentation;
 /// directory, install 0.48.7 by its pinned line, put back what the uninstall took. Each row holds one of its claims to
 /// what makes it true, so the section goes red the day the claim stops being so.
 /// </summary>
+[Pages]
 public partial class PageClaimsTests
 {
     /// <summary>The release the section goes back to.</summary>

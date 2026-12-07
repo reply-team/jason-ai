@@ -14,6 +14,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// can hold is read here against the code: the update check's waits and its switch from the options, where the
 /// requests go from the product's address, and where the skills come from.
 /// </summary>
+[Pages]
 public sealed partial class ResponsibleUseTests
 {
     /// <summary>"Five minutes" and "once a day" are the options' defaults, and both waits are settings.</summary>

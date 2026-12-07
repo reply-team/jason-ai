@@ -51,7 +51,7 @@ internal static partial class CriticalTier
         [Family.B4] =  [  0,   0,   0,   0,   7,   0],
         [Family.B5] =  [  0,   0,   0,   0,   2,   0],
         [Family.B6] =  [  0,   1,   2,   0,   3,   0],
-        [Family.B7] =  [  4,   4,   4,   4,  21,   4],
+        [Family.B7] =  [  5,   5,   5,   5,  25,   5],
         [Family.B8] =  [  0,   0,   0,   0,   1,   0],
         [Family.B9] =  [  5,   1,   0,   0,   6,   2],
         [Family.W1] =  [  0,   0,   0,   0,   7,   0],
@@ -116,12 +116,12 @@ internal static partial class CriticalTier
     /// </summary>
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
-        (365, 546, 848, 454),     // Jason.App.Tests
-        (416, 3585, 6898, 912),   // Jason.Cli.Tests
-        (107, 864, 4589, 138),    // Jason.Contracts.Tests
-        (48, 302, 479, 54),       // Jason.PluginHost.Tests
-        (873, 6809, 14126, 1460), // Jason.Runtime.Tests
-        (7, 27, 72, 7),           // Jason.Prompt.Tests
+        (366, 569, 881, 455),     // Jason.App.Tests
+        (417, 3877, 7396, 921),   // Jason.Cli.Tests
+        (108, 922, 4815, 139),    // Jason.Contracts.Tests
+        (49, 310, 493, 55),       // Jason.PluginHost.Tests
+        (876, 6821, 14297, 1464), // Jason.Runtime.Tests
+        (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 
     /// <summary>The ceiling of the tier's share of the suite, in per cent, of its methods and of its executed rows.</summary>

@@ -183,6 +183,14 @@ public interface IInstallationRemover
     IReadOnlyList<int> RunningFromInAnySession(string executable) => RunningFrom(executable);
 
     /// <summary>
+    /// Windows: the command line process <paramref name="pid"/> was started with, as Windows hands it over, read only where
+    /// the file it runs, read through the same handle, is <paramref name="executable"/> by its exact path, case aside. Null
+    /// where the process cannot be opened, where either cannot be read, where it runs another file, and on every other
+    /// system: a look that cannot tell what a process is takes it for any process. Never throws.
+    /// </summary>
+    string? CommandLineOf(int pid, string executable) => null;
+
+    /// <summary>
     /// Windows: the process that started process <paramref name="pid"/>, where it is still that one, having started no later
     /// than <paramref name="pid"/> did; a number another process took since is not its parent. Null where that cannot be
     /// told, where either is gone, and on every other system.
@@ -762,6 +770,9 @@ public static class InstallationRemovers
         public IReadOnlyList<int> RunningFrom(string executable) => Running(executable, everySession: false);
 
         public IReadOnlyList<int> RunningFromInAnySession(string executable) => Running(executable, everySession: true);
+
+        public string? CommandLineOf(int pid, string executable) =>
+            OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(executable) ? WindowsProcessTree.CommandLineOf(pid, executable) : null;
 
         public int? ParentOf(int pid) => OperatingSystem.IsWindows() ? WindowsProcessTree.ParentOf(pid) : null;
 

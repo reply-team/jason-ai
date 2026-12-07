@@ -159,6 +159,31 @@ Known issues). This is the first candidate, 0.53.0-rc.1: it is published as a pr
   item again without its files, and where it is then handed to you, add the files at the public place yourself, where a
   file is public too. Without the key, by which Reply answers the same item sent again with its first request, an item
   previewed again and sent again makes a second request. An item without files goes as it always would.
+- The Agents card tells your agent which view is on screen through your message box: where the jason plugin is not
+  running in Claude Code, the view's words, such as "The card shows the list of agents.", stay in the box for you to
+  delete or send. More than ten minutes after your agent drew the card, your messages say nothing of the view: name the
+  agent you mean. With two Agents cards in the conversation, a view you moved to on the older one may still be told
+  until ten minutes after the newer card was drawn.
+- While the jason plugin reads your message box, anything that can put text into it, another plugin or a page among
+  them, and write a fresh stamp after one of Jason's own sentences, alone in the box or into your draft, can make the
+  plugin send that sentence as your message: only those sentences, one for each card your agent drew, and a Go only as
+  the Start card drawn last shows it. A sentence with no stamp, or a stamp seen before, is never sent.
+- A space, a line break or a short mark between the end of your draft and a press's sentence is taken as Claude Code's
+  and is not in the draft put back: such characters you type after your draft in the moment of the press, before the
+  plugin reads your message box again, are lost from it.
+- Where the clock of the computer your session runs on and the desktop app's differ by more than a minute, as for a
+  session on another computer, no press is sent for you: the sentence stays in the box, with its stamp, for your Enter.
+  Where the jason plugin is not running, a stamp you send stays in your message. Seen on Windows in Claude Code's
+  desktop app: your own Enter on a press left alone in the box sent it with its stamp. The app had added a note of its
+  own about the conversation's cards after your words, and a message with anything after the stamp enters as it stands.
+  The stamp means nothing to your agent.
+- The view following a press is an attempt: Claude Code owns the conversation's scroll, and where the view does not
+  follow, the new message and what it brings may stay below the window until you scroll down.
+- A press of the agents strip counts as your own request only in a Claude Code whose plugin interface knows such a
+  press, from about 2.1.336. Where the desktop app carries an older engine, the turn it starts is the plugin's message,
+  sent in your words.
+- While your agent is working, or waiting on you, a press of the agents strip sends nothing and says so: press again
+  once its turn has ended.
 - A campaign with no route of its own follows the global default at every step, so moving the default with
   `jason route set --global` moves running campaigns with it. Jason Desktop never moves a default once it is set.
 - Jason Desktop takes the computer to have one Reply CLI configuration: a runtime started with another `XDG_CONFIG_HOME`
@@ -185,3 +210,13 @@ Known issues). This is the first candidate, 0.53.0-rc.1: it is published as a pr
   environment does not mark, is beyond what it can know.
 - An item the Needs you card cannot draw whole, an operation that is not a letter or a format it has no drawing for, is
   shown as what it is and decided in Jason Desktop or in words.
+- On Windows, the `jason update apply` of 0.52.1 and earlier refuses to begin while a Claude Code session open with
+  Jason's plugin runs the cards' server from the `jason` Jason Desktop carries: it says that other processes run that
+  `jason`, and stops before any installer runs. So it does not take this version while such a session is open, and an
+  agent asked to update Jason from such a session is refused. Update with Jason Desktop's own update item, whose
+  installer ends the cards' server, or close those sessions first and run `jason update apply` again.
+- On Windows, a card your agent asks for while Jason Desktop's installer runs may not be drawn, or may start the cards'
+  server again from the version being replaced, and then the install may stop: once the installer has ended and the
+  server runs again (Reconnect, or a new session, as under Upgrading from 0.52.1), ask for the card again, and install
+  again by Jason Desktop's update item or its installer, which end the server again, rather than by the
+  `jason update apply` of 0.52.1 and earlier (above).

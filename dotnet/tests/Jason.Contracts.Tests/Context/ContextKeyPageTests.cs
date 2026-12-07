@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Context;
 using Jason.Contracts.Tests.OperationContracts;
+using Jason.Runtime.Tests;
 
 namespace Jason.Contracts.Tests.Context;
 
@@ -10,6 +11,7 @@ namespace Jason.Contracts.Tests.Context;
 /// Prose explains; the generated block governs. Each reserved context key's page carries a table of its fields rendered
 /// from its own document, as a named preference's page does, and the package's README names every page.
 /// </summary>
+[Pages]
 public sealed class ContextKeyPageTests
 {
     private const string Begin = "<!-- BEGIN GENERATED properties -->";

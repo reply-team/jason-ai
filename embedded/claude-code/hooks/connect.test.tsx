@@ -316,6 +316,9 @@ test('Sign in with Reply signs in the Reply account Jason uses, never the CLI\'s
   expect(await texts(ui)).toContain('Reply account “work”: signed in as robin@example.test.')
   expect(await ui.find({ type: 'Button', key: 'connect:sign-in' })).toBeUndefined()
   expect(await keys(ui)).toEqual(['connect:add-gmail', 'connect:add-outlook', 'connect:add-linkedin', 'connect:check'])
+  // Four buttons wrap rather than be cut where the pane is narrow.
+  const buttonRow = (await ui.findAll({ type: 'Box' })).find(box => box.children.some(child => (child as { props?: { key?: string } }).props?.key === 'connect:check'))
+  expect(buttonRow?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', rowGap: 1 })
   await ui.unmount()
 })
 

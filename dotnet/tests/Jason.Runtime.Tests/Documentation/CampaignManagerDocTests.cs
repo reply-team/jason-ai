@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// kinds wake a manager, what the dispatcher does not read, and what a cadence costs. A page that drifted from
 /// any of those would be teaching an operator to expect a loop they do not have.
 /// </summary>
+[Pages]
 public partial class CampaignManagerDocTests
 {
     /// <summary>

@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// tells every caller what the handler capability is. Both are held to the one classification the runtime grants by,
 /// so a family, a write or an operation no grant opens cannot change without the page an author reads changing too.
 /// </summary>
+[Pages]
 public sealed partial class ApiGrantDocTests
 {
     [Fact]

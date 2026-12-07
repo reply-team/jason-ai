@@ -9,6 +9,7 @@ namespace Jason.App.Tests.Skills;
 /// the same failure in two shapes: a document that was true when somebody wrote it and is not true of the tree
 /// it ships in.
 /// </summary>
+[Pages]
 public class SkillsHomeTests
 {
     /// <summary>
