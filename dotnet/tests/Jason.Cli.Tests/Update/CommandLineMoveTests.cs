@@ -592,6 +592,7 @@ public sealed class CommandLineMoveTests
     /// The code is the installer's exit 3, <see cref="SetupExits.ApplicationRunning"/>.
     /// </summary>
     [Fact]
+    [Pages]
     public async Task A_setup_that_meets_Jason_Desktop_running_leaves_the_move_pending_and_says_to_quit_it()
     {
         using var rig = new MoveRig(windows: true);

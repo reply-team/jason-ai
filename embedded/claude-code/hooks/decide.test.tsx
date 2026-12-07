@@ -142,9 +142,9 @@ test('the tool is registered at the session start, not deferred, and draws nothi
   const { registered } = setUp(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
-  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's, neither deferred, and
-  // nothing else.
-  expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false]])
+  // Exactly these tools: the decide strip's, as decide.tsx defines it, then the connect strip's and the agents strip's,
+  // none deferred, and nothing else.
+  expect(registered.map(each => [(each as { name?: string }).name, (each as { isDeferred?: boolean }).isDeferred])).toEqual([['decide', false], ['connect', false], ['agents', false]])
   expect(registered[0]).toEqual(decideTool)
 })
 
@@ -186,6 +186,9 @@ test('on Desktop every block draws its line and its own keyed buttons, with no h
   expect(await ui.find({ type: 'Text', text: 'Question: Pause the sequence?' })).toBeDefined()
   const buttons = await ui.findAll({ type: 'Button' })
   expect(buttons.map(b => b.key)).toEqual([`${APR_1}:approve`, `${APR_1}:reject`, `${DEC_1}:option:0`, `${DEC_1}:option:1`])
+  // A question's options wrap rather than be cut; an approval's row never wraps, so no place in it moves.
+  const options = (await ui.findAll({ type: 'Box' })).find(box => box.children.some(child => (child as { props?: { key?: string } }).props?.key === `${DEC_1}:option:1`))
+  expect(options?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', rowGap: 1 })
   for (const button of buttons) {
     expect(button.props['hotkey']).toBeUndefined()
     expect(button.props['autoFocus']).toBeUndefined()
@@ -467,6 +470,7 @@ test('the two rows: Approve and Reject, then at the question Approve, Cancel and
   const ui = await $.ui.mount(row('desktop'))
   expect(await buttonsOf(ui)).toEqual(FIRST_ROW)
   expect((await rowOf(ui, `${APR_1}:reject`))?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
+  expect((await rowOf(ui, `${APR_1}:reject`))?.props['rowGap']).toBeUndefined()
   await ui.press({ key: `${APR_1}:reject` })
   expect(runs.slice(called)).toEqual([])
   expect(await ui.find({ type: 'Text', text: 'Reject this? It ends the work, and a rejection cannot be taken back.' })).toBeDefined()
@@ -475,6 +479,7 @@ test('the two rows: Approve and Reject, then at the question Approve, Cancel and
   expect(await buttonsOf(ui)).toEqual(QUESTION_ROW)
   const question = await rowOf(ui, `${APR_1}:reject:cancel`)
   expect(question?.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap' })
+  expect(question?.props['rowGap']).toBeUndefined()
   expect(question?.children.flatMap(keysIn)).toEqual(QUESTION_ROW.map(([key]) => key))
   ;(await ui.findAll({ type: 'Button' })).forEach(noFocusOfItsOwn)
   expect(world.approvals[APR_1]!['status']).toBe('pending')

@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// than a boundary. A program of one's own reads the first page, a role's author the second, a person answering a
 /// question the third.
 /// </summary>
+[Pages]
 public sealed partial class InsideARunDocTests
 {
     private static readonly ForbiddenException Refusal = DomainErrors.DecidedInsideARun("att_x");

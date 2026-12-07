@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// The folder policy's part of the projects contract, held to what the build does: the setting has its row, every refusal
 /// the folders answer has its row, the marker is shown as the runtime writes it, and the architecture names the invariant.
 /// </summary>
+[Pages]
 public sealed partial class FoldersDocTests
 {
     private static string Page(params string[] path) => File.ReadAllText(Path.Combine([RepositoryTree.Root(), .. path]));

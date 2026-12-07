@@ -25,6 +25,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// build is matches what the runtime serves, and what it quotes of the descriptor and of a refusal is what a running
 /// runtime writes.
 /// </summary>
+[Pages]
 public partial class RuntimeApiDocTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

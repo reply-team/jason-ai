@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// The daily ceiling of automatic sends, as the work-execution contract publishes it: its setting's row holds the default
 /// and the range the validator enforces, and says what a person who wants no automatic sends does instead of a zero.
 /// </summary>
+[Pages]
 public sealed class SendingCeilingDocTests
 {
     [Fact]

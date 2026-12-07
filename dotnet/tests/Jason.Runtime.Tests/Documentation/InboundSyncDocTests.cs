@@ -12,6 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// which campaigns it skips and why, what a line carries, where the next read starts, what a failure does, the settings,
 /// and what it costs. A page that drifted from any of them would teach someone a read they do not have.
 /// </summary>
+[Pages]
 public partial class InboundSyncDocTests
 {
     [Fact]

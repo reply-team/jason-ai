@@ -4,10 +4,10 @@
 // that is missing or of another type is absent, and the card draws a dash where Desktop's Dashboard would.
 import type { CampaignSummaryRow, ModeInForce } from '../api/types';
 
-/** The four cards the page draws, named by the tool that answers with them. */
-export type CardName = 'today' | 'agent' | 'needs' | 'start';
+/** The five cards the page draws, named by the tool that answers with them. */
+export type CardName = 'today' | 'agent' | 'needs' | 'start' | 'agents';
 
-const cardNames: readonly CardName[] = ['today', 'agent', 'needs', 'start'];
+const cardNames: readonly CardName[] = ['today', 'agent', 'needs', 'start', 'agents'];
 
 /** One daily point of a series: the moment its day starts, and its count. */
 export interface Point {
@@ -174,6 +174,41 @@ export interface AgentFacts {
     waitingMore: number;
 }
 
+/** One agent of the Agents card: the list's row with its project's name, and numbers that are null where a read failed. */
+export interface AgentsRow {
+    id: string;
+    /** The agent's name; its id where it has none. */
+    name: string;
+    /** The project's name, or its slug where the name was not read. */
+    project: string | null;
+    status: string;
+    people: number | null;
+    /** The people waiting on the person: the number the Agent report calls "Waiting on you". */
+    waiting: number | null;
+    /** Contacted and Replied over the window. */
+    contacted: number | null;
+    replied: number | null;
+}
+
+export interface AgentsFacts {
+    /** The status the card was asked for; null for every agent. */
+    status: string | null;
+    /** Every agent not archived, as far as the list was read; null where it was not. */
+    agents: number | null;
+    /** The list had a further page: the counts are over its first and are said with a plus. */
+    agentsMore: boolean;
+    /** The people waiting on the person, in every agent. */
+    waiting: number | null;
+    contacted: number | null;
+    replied: number | null;
+    /** The count of agents of each status an agent has, in the order the filters stand; never archived. */
+    statuses: { status: string; agents: number }[];
+    /** The rows carried, in the card's order: up to 50, of the status asked for where one was. */
+    rows: AgentsRow[];
+    /** The days of the window Contacted and Replied are counted over. */
+    days: number;
+}
+
 /** The runtime's refusal, as the server passed it on: its code and its words. */
 export interface Refusal {
     code: string | null;
@@ -243,7 +278,8 @@ export type Answer =
     | (Common & { card: 'today'; today: TodayFacts })
     | (Common & { card: 'needs'; needs: NeedsFacts })
     | (Common & { card: 'agent'; agent: AgentFacts })
-    | (Common & { card: 'start'; start: StartFacts });
+    | (Common & { card: 'start'; start: StartFacts })
+    | (Common & { card: 'agents'; agents: AgentsFacts });
 
 type Bag = Readonly<Record<string, unknown>>;
 
@@ -619,6 +655,45 @@ function startOf(read: Bag): StartFacts {
     };
 }
 
+/** An agent the Agents card lists: one with an id and a status, never an archived one. */
+function agentsRowOf(value: unknown): AgentsRow[] {
+    const read = bag(value);
+    const id = text(read?.['id']);
+    const status = text(read?.['status']);
+    if (read === null || id === null || status === null || status === 'archived') return [];
+    const project = bag(read['project']);
+    return [
+        {
+            id,
+            name: text(read['name']) ?? id,
+            project: text(project?.['name']),
+            status,
+            people: count(read['people']),
+            waiting: count(read['waiting']),
+            contacted: count(read['contacted']),
+            replied: count(read['replied']),
+        },
+    ];
+}
+
+function agentsCardOf(read: Bag): AgentsFacts {
+    return {
+        status: text(read['status']),
+        agents: count(read['agents']),
+        agentsMore: read['agents_more'] === true,
+        waiting: count(read['waiting']),
+        contacted: count(read['contacted']),
+        replied: count(read['replied']),
+        statuses: list(read['statuses']).flatMap((each) => {
+            const status = text(bag(each)?.['status']);
+            const agents = count(bag(each)?.['agents']);
+            return status === null || agents === null || status === 'archived' ? [] : [{ status, agents }];
+        }),
+        rows: list(read['rows']).flatMap(agentsRowOf),
+        days: count(bag(read['window'])?.['days']) ?? 30,
+    };
+}
+
 /** The answer a tool's result carries, or null for one that names no card the page draws. */
 export function readAnswer(structured: unknown): Answer | null {
     const read = bag(structured);
@@ -636,5 +711,6 @@ export function readAnswer(structured: unknown): Answer | null {
     if (card === 'today') return { ...common, card, today: todayOf(read) };
     if (card === 'needs') return { ...common, card, needs: needsCardOf(read) };
     if (card === 'agent') return { ...common, card, agent: agentOf(read) };
+    if (card === 'agents') return { ...common, card, agents: agentsCardOf(read) };
     return { ...common, card: 'start', start: startOf(read) };
 }

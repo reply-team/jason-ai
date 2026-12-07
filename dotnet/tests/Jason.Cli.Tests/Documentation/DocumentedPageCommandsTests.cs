@@ -15,6 +15,7 @@ namespace Jason.Cli.Tests.Documentation;
 /// passing line gives.
 /// </para>
 /// </summary>
+[Pages]
 public class DocumentedPageCommandsTests
 {
     private const int UsageError = 2;

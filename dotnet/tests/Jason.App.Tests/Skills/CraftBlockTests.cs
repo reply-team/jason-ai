@@ -10,6 +10,7 @@ namespace Jason.App.Tests.Skills;
 /// is the same in both seats, so it is written once, between two markers, and held to the same bytes here. Hand
 /// copies of a rule are chances for a correction to land in one of them and not the other.
 /// </summary>
+[Pages]
 public partial class CraftBlockTests
 {
     /// <summary>

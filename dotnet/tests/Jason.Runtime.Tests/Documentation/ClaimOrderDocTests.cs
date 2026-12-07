@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// to the order the code asks them in, so a check added or moved in one place cannot leave a page stating the old order.
 /// The table's numbers are held to the numbers the code publishes, which never move: a check's number is its name.
 /// </summary>
+[Pages]
 public sealed partial class ClaimOrderDocTests
 {
     [Fact]

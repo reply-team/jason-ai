@@ -8,6 +8,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// actionable if the page they go to names it, and a page that names five of six codes is worse than one that
 /// names none: it reads as complete.
 /// </summary>
+[Pages]
 public partial class ExecutionProfileDocTests
 {
     /// <summary>The codes an agent claim can refuse with, each of which the published order must name.</summary>

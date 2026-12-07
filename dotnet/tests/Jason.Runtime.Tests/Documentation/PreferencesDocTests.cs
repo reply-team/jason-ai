@@ -9,6 +9,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// every operation and every chronicle kind is named, and the repository's own instructions count the knowledge concepts
 /// the product has.
 /// </summary>
+[Pages]
 public sealed class PreferencesDocTests
 {
     [Fact]

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Preferences;
 using Jason.Contracts.Tests.OperationContracts;
+using Jason.Runtime.Tests;
 
 namespace Jason.Contracts.Tests.Preferences;
 
@@ -10,6 +11,7 @@ namespace Jason.Contracts.Tests.Preferences;
 /// Prose explains; the generated block governs. Each named preference's page carries a table of its fields rendered from
 /// its own document, as an operation's page does, and the package's README names every page.
 /// </summary>
+[Pages]
 public sealed class PreferencePageTests
 {
     private const string Begin = "<!-- BEGIN GENERATED properties -->";

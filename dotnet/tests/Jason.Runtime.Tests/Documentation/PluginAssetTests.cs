@@ -22,6 +22,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// description of it. The release's pull request runs this suite on every platform on the tree the tag names, so the
 /// fact holds of the very tree the release archives; nothing at the tag runs it again.
 /// </remarks>
+[Pages]
 public sealed class PluginAssetTests
 {
     private static readonly string[] ArchiveScript = [".github", "scripts", "Write-PluginArchive.ps1"];
