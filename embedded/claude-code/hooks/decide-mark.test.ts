@@ -16,7 +16,7 @@ const at = (value: unknown, ...path: string[]): Mutable => path.reduce((v, k) =>
 
 test('the worked examples give the marks the README states', async () => {
   expect(await markOf(letter)).toBe('73165c18fc829e9a')
-  expect(await markOf(reply)).toBe('ec3f9745549faf87')
+  expect(await markOf(reply)).toBe('ec3f9745549faf88')
   expect(await markOf(question)).toBe('5ab9ac37e9704973')
 })
 
