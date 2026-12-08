@@ -198,6 +198,7 @@ public sealed partial class CanonicalReadsDocTests
     [InlineData("docs/contracts/divergence-from-l1.md", "the invitation state for this pair: none / pending / accepted / withdrawn / declined.")]
     [InlineData("docs/contracts/README.md", "true when the value RAISES above the derivation table")]
     [InlineData("docs/contracts/README.md", "true for the one legitimate LOWERING: an operation whose non-performance is itself the harm")]
+    [Critical(Family.D3, "a quotation the catalogue's YAML under skills/, outside docs/, no longer says turns this red")]
     public void A_quotation_of_the_catalogue_is_the_catalogue_s_words(string page, string quotation)
     {
         Assert.Contains($"\"{quotation}\"", Flat(Source(page)), StringComparison.Ordinal);
@@ -249,13 +250,7 @@ public sealed partial class CanonicalReadsDocTests
     /// package's own README counts the operations the package performs, which is the whole catalog.
     /// </summary>
     [Theory]
-    [InlineData("README.md", false)]
-    [InlineData("docs/handbook.md", true)]
-    [InlineData("docs/plugins.md", true)]
-    [InlineData("docs/reports.md", true)]
-    [InlineData("docs/routing.md", true)]
-    [InlineData("docs/contracts/divergence-from-l1.md", false)]
-    [InlineData("plugins/reply/README.md", true)]
+    [MemberData(nameof(CriticalPagesThatCount))]
     public void A_page_that_counts_the_published_operations_says_the_catalog_s_number(string page, bool counts)
     {
         var expected = NumberWords[OperationCatalog.All.Count];
@@ -265,6 +260,22 @@ public sealed partial class CanonicalReadsDocTests
         Assert.All(said, word => Assert.Equal(expected, word));
     }
 
+    /// <summary>The pages that may count the published operations, each with whether it must.</summary>
+    public static TheoryData<string, bool> PagesThatCount() => new()
+    {
+        { "README.md", false },
+        { "docs/handbook.md", true },
+        { "docs/plugins.md", true },
+        { "docs/reports.md", true },
+        { "docs/routing.md", true },
+        { "docs/contracts/divergence-from-l1.md", false },
+        { "plugins/reply/README.md", true },
+    };
+
+    // Critical: README.md and plugins/reply/README.md are outside docs/, so an edit of either alone runs no page beside the tier; one that counts the published operations wrong turns this red.
+    public static TheoryData<string, bool> CriticalPagesThatCount() =>
+        CriticalRows.Mark(PagesThatCount(), Family.D3, data => data is ["README.md", false] or ["plugins/reply/README.md", true]);
+
     private static readonly string[] NumberWords =
     [
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
@@ -273,6 +284,7 @@ public sealed partial class CanonicalReadsDocTests
     ];
 
     [Fact]
+    [Critical(Family.D3, "plugins/README.md, outside docs/, edited to drop an operation of the catalog turns this red")]
     public void The_plugins_index_lists_every_operation_the_reply_plugin_performs()
     {
         var index = Source("plugins/README.md");
@@ -462,6 +474,7 @@ public sealed partial class CanonicalReadsDocTests
 
     [Theory]
     [MemberData(nameof(Counts))]
+    [Critical(Family.D3, "a count added to CampaignSummaryFilter or CampaignActivityFilter in code alone, a change under no docs/ path, turns this red")]
     public void Work_execution_defines_every_count_of_a_campaign_s_people(string count)
     {
         var page = Source("docs/work-execution.md");
@@ -473,6 +486,7 @@ public sealed partial class CanonicalReadsDocTests
 
     /// <summary>The series' two refusals, in the numbers the runtime enforces.</summary>
     [Fact]
+    [Critical(Family.D3, "ActivityBuckets' limit of buckets or its edge moved in code alone, a change under no docs/ path, turns this red")]
     public void Work_execution_states_the_limits_a_series_is_refused_by()
     {
         var text = Flat(Source("docs/work-execution.md"));
@@ -500,6 +514,7 @@ public sealed partial class CanonicalReadsDocTests
     [InlineData("skills/runtime/roles/analyst/SKILL.md", "Jason records no open, click, reply or delivery of its own; the provider's counts reach it only as the result of a `provider_op` item naming `engagement.summarize`, with the envelope that says what each number counts.")]
     [InlineData("skills/runtime/roles/copywriter/SKILL.md", "The other operations write no message of their own: enrolling somebody puts them into the provider's own campaign, starting a campaign releases its first step to everybody in it,")]
     [InlineData("skills/runtime/roles/personalizer/SKILL.md", "The other operations write no message of their own: enrolling somebody puts them into the provider's own campaign, starting a campaign releases its first step to everybody in it,")]
+    [Critical(Family.D3, "a role skill under skills/, outside docs/, that stops saying where its read comes from turns this red")]
     public void A_draft_role_says_where_a_read_comes_from(string skill, string sentence) =>
         Assert.Contains(sentence, Flat(Source(skill)), StringComparison.Ordinal);
 
@@ -516,6 +531,7 @@ public sealed partial class CanonicalReadsDocTests
     /// subject and the composed input show.
     /// </summary>
     [Fact]
+    [Critical(Family.D3, "ApprovalSubject or ApprovalPreview changed in code alone to carry a preview into the subject or the input turns this red")]
     public void The_register_records_what_an_approval_preview_is_and_neither_the_subject_nor_the_plugin_carries_one()
     {
         Assert.Contains(
