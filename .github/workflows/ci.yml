@@ -386,7 +386,8 @@ jobs:
           # Documentation is Markdown a build compiles nothing of: outside the C# tree, the workflows and the plugins, a
           # plain file before and after. Read is documentation, run is code: a page a test merely reads (the publication,
           # page-claims and documented-commands tests read every published page) is documentation. The critical tier is
-          # all a documentation change on a pull request into a release branch, draft or ready, runs (a ready pull request
+          # what a documentation change on a pull request into a release branch, draft or ready, runs, with the pages
+          # beside it on linux-x64 where the change names a path under docs/, and no more (a ready pull request
           # into main that is not the release's runs the pages where it changes pages alone and the whole suite on
           # linux-x64 where it does not; an unrecorded push to a release branch and a pull request into another
           # branch run the whole suite on linux-x64). The documented-commands tests are in the tier, so every page edit's
@@ -673,13 +674,14 @@ jobs:
               @($updates | Where-Object { -not (Updates $_.rid) } | ForEach-Object { @{ check = "an update on $($_.rid)"; why = $why } })
           }
 
-          # A draft's push tests the critical tier alone, the tests that go red first when a rule the product rests on
+          # A draft's push tests the critical tier, the tests that go red first when a rule the product rests on
           # breaks and the tests a change can turn red without touching them (the migrations' own, the pages' printed
           # commands), and so do a pull request into a release branch and the version pull request when they are ready:
           # for them the tier is the ready run, by rule. A change is cleared by the tests it touched, the tests that check
           # a list or a table it edits, a review by whoever leads the release and one by a reviewer who reads only the
           # change, and its pull request's own Linux set; the whole suite runs once per release, at the release's pull
-          # request into main. The pages set tests the pages alone. Every other run tests the whole suite.
+          # request into main. Where the change names a path under docs/ the tier's part on linux-x64 runs the pages beside
+          # it (the comment below says which). The pages set tests the pages alone. Every other run tests the whole suite.
           $draft = $env:EVENT -eq 'pull_request' -and $env:DRAFT -eq 'true'
           $tier = $draft -or $set -in 'version-only', 'hotfix' -or ($env:EVENT -eq 'pull_request' -and $toRelease)
 

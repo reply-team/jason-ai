@@ -24,7 +24,7 @@ namespace Jason.Runtime.Tests.Documentation;
 /// release branch; a push to <c>main</c> with no such record whose one commit changes documentation alone against its
 /// parent runs the version alone as well. Any other push to <c>main</c> runs every check, and any other push to a release
 /// branch the Linux set. A run started by hand runs every check, and nothing runs nightly. A draft's push, a pull request
-/// into a release branch and the version pull request test the critical tier alone, the pages set the tests that carry the
+/// into a release branch and the version pull request test the critical tier, and on linux-x64 the pages beside it where the change names a path under docs/, the pages set the tests that carry the
 /// Pages trait; every other run tests the whole suite, which runs once per release on the release's pull request. A hotfix's pull request — one into <c>main</c> from a
 /// branch <c>hotfix/&lt;name&gt;</c> of this repository — is refused, draft or ready, when it changes what a hotfix may not
 /// change; once it is ready it builds every platform and tests the critical tier on each, and <c>main</c> passes its
@@ -1127,7 +1127,8 @@ public class CiRunsTests
         CriticalRows.Mark(KindsOfRun(), Family.B7, data => data is ["a draft's push"] or ["marking the release's pull request ready"]);
 
     /// <summary>
-    /// A draft's push tests the critical tier alone, on linux-x64, the one platform its Linux set builds, and so do a pull
+    /// A draft's push tests the critical tier, and the pages beside it where its change names a path under <c>docs/</c>,
+    /// on linux-x64, the one platform its Linux set builds, and so do a pull
     /// request into a release branch and the version pull request once they are ready, for which the tier is the ready run
     /// by rule, and a hotfix's pull request on every platform: the whole suite runs once per release, on the release's pull request, and locally before ready for a change
     /// under <c>dotnet/</c>. A ready pull request into <c>main</c> that changes pages alone tests the pages group, the
@@ -1189,6 +1190,10 @@ public class CiRunsTests
 
     public static TheoryData<string> TieredChangesForThePages() => [.. TieredChanges.Keys];
 
+    // Critical: a pull request into a release branch that changes a page under docs/ runs the pages beside the tier, the one thing that keeps a page guard out of the tier's own list.
+    public static TheoryData<string> CriticalTieredChangesForThePages() =>
+        CriticalRows.Mark(TieredChangesForThePages(), Family.B7, data => data is ["a pull request into a release branch that changes a page under docs/"]);
+
     /// <summary>
     /// A pull request whose test is the critical tier — a draft's push, one into a release branch, the version pull request
     /// and a hotfix's — and whose change against its base names a path under <c>docs/</c>, in any capitals, runs the tests
@@ -1199,7 +1204,7 @@ public class CiRunsTests
     /// cannot be read skips nothing. No part is added, so no check is.
     /// </summary>
     [Theory]
-    [MemberData(nameof(TieredChangesForThePages))]
+    [MemberData(nameof(CriticalTieredChangesForThePages))]
     public void A_pull_request_whose_test_is_the_tier_and_that_touches_docs_runs_the_pages_beside_the_tier_on_linux_x64(string change)
     {
         var (run, pages) = TieredChanges[change];
