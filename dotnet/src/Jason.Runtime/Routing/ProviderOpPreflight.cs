@@ -144,7 +144,6 @@ public static class ProviderOpPreflight
     private static readonly string[] NumberedAfterTheRest =
     [
         AttemptErrors.ThreadRouteMismatch,
-        AttemptErrors.OptedOut,
         AttemptErrors.LineFinished,
         AttemptErrors.TouchCeilingReached,
         AttemptErrors.FollowsUnknown,
