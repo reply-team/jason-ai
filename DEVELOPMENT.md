@@ -125,8 +125,9 @@ without `--roles-only` registered it, then delete the folder.
 - Desktop: from `desktop/`, `npm ci`, `npm run check`, `npm test`; `desktop/README.md` says how its bundle is prepared
   and the window started.
 - Claude Code's plugin: `claude plugin test embedded/claude-code`, with Claude Code on the PATH and no sign-in needed. CI
-  runs it in the UI's job, under the Claude Code version `.github/workflows/ci.yml` pins, and a failing test fails the
-  run.
+  runs it in the UI's job, under the Claude Code version `.github/workflows/ci.yml` pins, its linux-x64 binary downloaded
+  from the vendor's release host and checked against that version's manifest, with no install script run, and a failing
+  test fails the run.
 
 ## How a change lands
 
