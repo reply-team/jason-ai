@@ -1656,7 +1656,10 @@ public class CiRunsTests
     /// <summary>
     /// DEVELOPMENT.md says that a pull request whose test is the critical tier and that changes a path under <c>docs/</c>
     /// runs the tests that carry the Pages trait beside the tier, each test once, and the deciding step reads the same
-    /// folder.
+    /// folder. The page and the deciding step's comment also say which page guards the tier carries itself: the claim-order,
+    /// block-clear and canonical-reads guards that read code other than the operation catalog, or a file outside <c>docs/</c>,
+    /// which a change can break while it names nothing under <c>docs/</c>, and that other page guards that read code are
+    /// read first at the release's pull request.
     /// </summary>
     [Fact]
     [Pages]
@@ -1667,7 +1670,16 @@ public class CiRunsTests
             "A pull request whose test is the critical tier — a draft's push, a pull request into a release branch, the version pull request and a hotfix's — and that changes a path under `docs/` runs the tests that carry the `Pages` trait beside the tier, in the tier's own part on linux-x64, each test once (`--filter-trait \"Category=Critical\" --filter-trait \"Category=Pages\"`), so a page guard its change breaks is red on its own run; a pull request that changes nothing under `docs/` runs the tier alone.",
             page,
             StringComparison.Ordinal);
-        Assert.Contains("'docs/'", Scalar(Step("legs"), "run")!, StringComparison.Ordinal);
+        Assert.Contains(
+            "Of the other tests that read a page, the claim-order, block-clear and canonical-reads guards that also read code other than the operation catalog, or a file outside `docs/`, are in the tier too, so a change to that side alone, which names nothing under `docs/`, is red on its own run; other page guards that read code are read first at the release's pull request.",
+            page,
+            StringComparison.Ordinal);
+        var run = Scalar(Step("legs"), "run")!;
+        Assert.Contains("'docs/'", run, StringComparison.Ordinal);
+        Assert.Contains(
+            "the claim-order, block-clear and canonical-reads guards among them that also read code other than the operation catalog, or a file outside docs/, are in the tier too, since a change to that side alone names nothing under docs/; other page guards that read code are read first at the release's pull request",
+            Regex.Replace(Regex.Replace(run, @"\n\s*# ?", " "), @"\s+", " "),
+            StringComparison.Ordinal);
     }
 
     /// <summary>The places one of the deciding step's lists names, as written: <c>$name = @('…', '…')</c>.</summary>

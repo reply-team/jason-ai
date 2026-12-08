@@ -39,6 +39,7 @@ public sealed partial class BlockClearDocTests
     [Theory]
     [InlineData(ActorType.Role)]
     [InlineData(ActorType.Attempt)]
+    [Critical(Family.D3, "a block's refusal code renamed in DomainErrors alone, a change under no docs/ path, turns this red")]
     public void The_contract_names_the_code_the_runtime_refuses_a_role_or_an_attempt_with(ActorType type)
     {
         var contract = Whitespace().Replace(File.ReadAllText(Path.Combine(RepositoryTree.Root(), "docs", "work-execution.md")), " ");

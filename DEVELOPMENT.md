@@ -157,8 +157,12 @@ squash-merged into `main` the same way, and is its release's one commit.
 **What CI runs, by stage.** Before a push, the critical tier is run locally: the tests that carry the `Critical` trait,
 run with `--filter-trait "Category=Critical"`, about three minutes on a workstation. The tier holds the test of each
 family that goes red first and two kinds a change can turn red without touching them: the tests that run a migration's
-`Up` or `Down` or hold the migrations' history, and the tests of the commands the pages print. A pull request into a
-release branch runs the Linux set — the version check, the linux-x64 build with the critical tier, the install script on
+`Up` or `Down` or hold the migrations' history, and the tests of the commands the pages print. Of the other tests that
+read a page, the claim-order, block-clear and canonical-reads guards that also read code other than the operation
+catalog, or a file outside `docs/`, are in the tier too, so a change to that side alone, which names nothing under
+`docs/`, is red on its own run; other page guards that read code are read first at the release's pull request. A pull
+request into a release branch runs the Linux set — the version check, the linux-x64 build with the critical tier, the
+install script on
 Ubuntu, an update on linux-x64, the UI's checks with Claude Code's plugin tests, and the desktop's — and merges on
 green. A change is cleared by the tests it touched, the tests that check a list or a table it edits (for a page, the
 tests that read every page), a review by whoever leads the release and one by a reviewer who reads only the change, and
