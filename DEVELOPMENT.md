@@ -165,17 +165,22 @@ that Linux set; the whole suite runs once per release, at the release's pull req
 every check, the whole suite included, on Linux, Windows and macOS, and its head is tagged only when that run is green.
 At the tag, the release workflow runs the critical tier again and packages and smoke-tests the executable for each
 platform; it does not run the whole suite again, since the tag is the tree that run tested. The pull request merges into
-`main` once the release published from that tag is checked. A pull request into `main` that is neither the release's nor
-a hotfix's and changes pages alone runs the pages set once it is ready. A page is Markdown that no release packs and no
-check the pages set skips reads: outside `dotnet/`, `.github/` and `plugins/`, and outside `ui/`, whose Markdown the
-UI's format check reads; not under `skills/`, `embedded/`, `desktop/shell/` or `desktop/resources/`; not the chat's
-instructions (`desktop/chat-instructions.md`) and not the wiring check's page (`docs/golden-path.md`); a plain file
-before and after. A path that names one of these places in other capitals is no page either. The pages set is the
-version check, linux-x64 testing the tests that carry the `Pages` trait, every test whose outcome can depend on a page
-(`--filter-trait "Category=Pages"`), with no package, and the desktop's job running its page tests and the download
-address's tests; every other check reports as skipped. A page is documentation, so the push its squash makes to `main`
-gets the version check alone, and the tests run once. `.github/workflows/ci.yml` says which run each event gets,
-`CiRunsTests` holds the workflow to that rule, and `docs/release-and-update.md` is the release's contract.
+`main` once the release published from that tag is checked. A pull request whose test is the critical tier — a draft's
+push, a pull request into a release branch, the version pull request and a hotfix's — and that changes a path under
+`docs/` runs the tests that carry the `Pages` trait beside the tier, in the tier's own part on linux-x64, each test once
+(`--filter-trait "Category=Critical" --filter-trait "Category=Pages"`), so a page guard its change breaks is red on its
+own run; a pull request that changes nothing under `docs/` runs the tier alone. A pull request into `main` that is
+neither the release's nor a hotfix's and changes pages alone runs the pages set once it is ready. A page is Markdown
+that no release packs and no check the pages set skips reads: outside `dotnet/`, `.github/` and `plugins/`, and outside
+`ui/`, whose Markdown the UI's format check reads; not under `skills/`, `embedded/`, `desktop/shell/` or
+`desktop/resources/`; not the chat's instructions (`desktop/chat-instructions.md`) and not the wiring check's page
+(`docs/golden-path.md`); a plain file before and after. A path that names one of these places in other capitals is no
+page either. The pages set is the version check, linux-x64 testing the tests that carry the `Pages` trait, every test
+whose outcome can depend on a page (`--filter-trait "Category=Pages"`), with no package, and the desktop's job running
+its page tests and the download address's tests; every other check reports as skipped. A page is documentation, so the
+push its squash makes to `main` gets the version check alone, and the tests run once. `.github/workflows/ci.yml` says
+which run each event gets, `CiRunsTests` holds the workflow to that rule, and `docs/release-and-update.md` is the
+release's contract.
 
 **A hotfix.** A hotfix is a small, local fix of what was released that cannot wait for the next release: no database
 migration, no contract document, no CLI verb or Runtime API change, nothing of the installers or of the update path.
