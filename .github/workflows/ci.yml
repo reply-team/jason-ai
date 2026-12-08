@@ -2878,10 +2878,14 @@ jobs:
 
       # Claude Code's plugin of Jason, embedded/claude-code/, tested by Claude Code's own runner, which loads its hooks
       # module and sends it events with no session, no sign-in and no network, and exits 1 when a test fails. Claude Code
-      # is installed by the vendor's native installer at the version the install step names, the one place it is pinned;
-      # the installer script itself is the vendor's current one, fetched on each run. The background updater and every
-      # nonessential request stay off, so the run keeps that version. Before the runtime's build, so a red plugin test is
-      # reported in seconds.
+      # is installed by the vendor's native installer at the version the install step names, the one place it is pinned.
+      # Not pinned: the installer script, the vendor's current one fetched on each run, and the release that does the
+      # installing, since install.sh downloads the vendor's latest release and runs its install subcommand, which places
+      # the pinned version. So a new release whose installer fails, or a pinned version the vendor withdraws, can also
+      # turn this step red. The documented native install is kept over a hand-made download of the pinned binary, which
+      # would have to repeat the script's own checksum check against the vendor's manifest. The background updater and
+      # every nonessential request stay off, so the run keeps that version. Before the runtime's build, so a red plugin
+      # test is reported in seconds.
       - name: Install Claude Code for its plugin's tests
         working-directory: .
         shell: bash
