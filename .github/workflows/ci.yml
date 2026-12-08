@@ -2916,12 +2916,15 @@ jobs:
       # the binary is put on the PATH as it is. Nothing downloaded is run to install it: not the vendor's install script,
       # which downloads the vendor's latest release and runs that, and not the binary's own install subcommand, which the
       # plugin's tests do not need. So a release the vendor makes after the pinned one changes nothing here. The vendor
-      # documents only the install script; the two paths are the ones that script itself reads for the release it
-      # installs, <host>/<version>/manifest.json and <host>/<version>/<platform>/claude, checked the same way. If the
-      # vendor moves either, or withdraws the pinned version, the download fails and so does this step; a binary that
-      # does not match its manifest fails it too. Both downloads are retried as the SDK's install retries its own, a
-      # dropped or refused connection included. The background updater and every nonessential request stay off, so the
-      # run keeps that version. Before the runtime's build, so a red plugin test is reported in seconds.
+      # documents the manifest, <host>/<version>/manifest.json, and its platforms.<platform>.checksum (its setup page,
+      # "Binary integrity and code signing"); the binary's path, <host>/<version>/<platform>/claude, is the one the
+      # vendor's install script downloads for the release it runs, checked the same way. If the vendor moves either, or
+      # withdraws the pinned version, the download fails and so does this step; a binary that does not match its manifest
+      # fails it too. The manifest's own GPG signature is not verified: the step holds the binary to what the vendor's
+      # release host serves for that version over HTTPS, as the vendor's install script does. Both downloads are retried
+      # as the SDK's install retries its own, a dropped or refused connection included. The background updater and every
+      # nonessential request stay off, so the run keeps that version. Before the runtime's build, so a red plugin test is
+      # reported in seconds.
       - name: Install Claude Code for its plugin's tests
         working-directory: .
         shell: bash

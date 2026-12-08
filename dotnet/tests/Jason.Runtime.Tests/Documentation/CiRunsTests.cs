@@ -2360,38 +2360,31 @@ public class CiRunsTests
         var version = Scalar(Mapping(install, "env"), "CLAUDE_CODE_VERSION");
         Assert.Matches(@"^\d+\.\d+\.\d+$", version);
         var installing = Scalar(install, "run")!.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
-        Assert.Equal("set -euo pipefail", installing[0]);
-        Assert.Equal("release=\"https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION\"", installing[1]);
-        Assert.Equal("install=\"$RUNNER_TEMP/claude-code\"", installing[2]);
 
-        // Two downloads, the pinned version's manifest and its linux-x64 binary, each retried as the SDK's install
-        // retries its own, a dropped or refused connection included.
+        // The whole step, line by line, so an added line, a re-read checksum or a check that no longer stops the step turns
+        // this red. Two downloads, the pinned version's manifest and its linux-x64 binary, each retried as the SDK's
+        // install retries its own, a dropped or refused connection included; the manifest is the pinned version's and
+        // names a sha256 for linux-x64; the binary matches it before it is made executable and put on the PATH; each
+        // check that fails stops the step.
         const string Retried = "curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5";
         Assert.Contains($"{Retried} --output \"$script\" https://dot.net/v1/dotnet-install.sh", Read([".github", "actions", "setup-dotnet", "action.yml"]), StringComparison.Ordinal);
         Assert.Equal(
             new[]
             {
+                "set -euo pipefail",
+                "release=\"https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION\"",
+                "install=\"$RUNNER_TEMP/claude-code\"",
+                "mkdir -p \"$install\"",
                 $"{Retried} --output \"$install/manifest.json\" \"$release/manifest.json\"",
+                "[[ \"$(jq --raw-output '.version' \"$install/manifest.json\")\" == \"$CLAUDE_CODE_VERSION\" ]] || { echo \"The manifest at $release/manifest.json is not Claude Code $CLAUDE_CODE_VERSION's.\" >&2; exit 1; }",
+                "checksum=$(jq --raw-output '.platforms[\"linux-x64\"].checksum // empty' \"$install/manifest.json\")",
+                "[[ \"$checksum\" =~ ^[a-f0-9]{64}$ ]] || { echo \"The manifest of Claude Code $CLAUDE_CODE_VERSION names no sha256 for linux-x64.\" >&2; exit 1; }",
                 $"{Retried} --output \"$install/claude\" \"$release/linux-x64/claude\"",
+                "echo \"$checksum  $install/claude\" | sha256sum --check --strict || { echo \"Claude Code $CLAUDE_CODE_VERSION's linux-x64 binary does not match the sha256 its manifest names.\" >&2; exit 1; }",
+                "chmod +x \"$install/claude\"",
+                "echo \"$install\" >> \"$GITHUB_PATH\"",
             },
-            installing.Where(line => line.Contains("curl ", StringComparison.Ordinal)));
-
-        // The manifest is the pinned version's, it names a sha256 for linux-x64, and the binary matches it before it is
-        // made executable and put on the PATH; each check that fails stops the step.
-        int At(string text) => installing.FindIndex(line => line.Contains(text, StringComparison.Ordinal));
-        var manifest = At("\"$release/manifest.json\"");
-        var itsVersion = At("[[ \"$(jq --raw-output '.version' \"$install/manifest.json\")\" == \"$CLAUDE_CODE_VERSION\" ]] ||");
-        var checksum = At("checksum=$(jq --raw-output '.platforms[\"linux-x64\"].checksum // empty' \"$install/manifest.json\")");
-        var itsShape = At("[[ \"$checksum\" =~ ^[a-f0-9]{64}$ ]] ||");
-        var binary = At("\"$release/linux-x64/claude\"");
-        var check = At("echo \"$checksum  $install/claude\" | sha256sum --check --strict ||");
-        var executable = installing.IndexOf("chmod +x \"$install/claude\"");
-        var onThePath = installing.IndexOf("echo \"$install\" >> \"$GITHUB_PATH\"");
-        int[] order = [manifest, itsVersion, checksum, itsShape, binary, check, executable, onThePath];
-        Assert.All(order, index => Assert.True(index >= 0));
-        Assert.Equal(order.Order(), order);
-        Assert.Equal(installing.Count - 1, onThePath);
-        Assert.All(new[] { itsVersion, itsShape, check }, index => Assert.EndsWith("exit 1; }", installing[index], StringComparison.Ordinal));
+            installing);
 
         // Nothing downloaded is run: no install script, no install subcommand, no other release than the pinned one.
         Assert.DoesNotContain(installing, line => line.Contains("install.sh", StringComparison.Ordinal) || line.Contains("| bash", StringComparison.Ordinal));
