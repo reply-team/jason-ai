@@ -2339,12 +2339,15 @@ public class CiRunsTests
 
     /// <summary>
     /// Claude Code's plugin of Jason, <c>embedded/claude-code/</c>, is tested by Claude Code's own runner in the UI's job,
-    /// which every run of the Linux set and of every check makes: one step installs Claude Code by the vendor's native
-    /// installer at the version that step names, the one place in the workflow it is pinned; the next runs
-    /// <c>claude plugin test</c> over the plugin's folder, which exits 1 when a test fails. Neither is skipped nor fails
-    /// quietly, both run before the runtime's build, and both keep the background updater and every nonessential request
-    /// off, so a run does not move to a version the vendor released mid-run. No other job runs them, and DEVELOPMENT.md
-    /// and the plugin's README say the same. Pinned by its text: Claude Code may be absent where these tests run.
+    /// which every run of the Linux set and of every check makes: one step downloads the linux-x64 binary of the version
+    /// that step names, the one place in the workflow it is pinned, from the vendor's release host, with that version's
+    /// own manifest, checks the binary's sha256 against the manifest before it reaches the PATH, and runs nothing it
+    /// downloaded: no install script, and no other release; the next runs <c>claude plugin test</c> over the plugin's
+    /// folder, which exits 1 when a test fails. Both downloads are retried in the form the SDK's install retries its own.
+    /// Neither step is skipped nor fails quietly, both run before the runtime's build, and both keep the background
+    /// updater and every nonessential request off, so a run keeps the version it placed. No other job runs them, and
+    /// DEVELOPMENT.md and the plugin's README say the same. Pinned by its text: Claude Code may be absent where these
+    /// tests run.
     /// </summary>
     [Fact]
     [Pages]
@@ -2357,9 +2360,43 @@ public class CiRunsTests
         var version = Scalar(Mapping(install, "env"), "CLAUDE_CODE_VERSION");
         Assert.Matches(@"^\d+\.\d+\.\d+$", version);
         var installing = Scalar(install, "run")!.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
-        Assert.Equal("curl -fsSL https://claude.ai/install.sh | bash -s \"$CLAUDE_CODE_VERSION\"", installing[0]);
-        Assert.Contains("echo \"$HOME/.local/bin\" >> \"$GITHUB_PATH\"", installing);
-        Assert.Equal(2, installing.Count);
+        Assert.Equal("set -euo pipefail", installing[0]);
+        Assert.Equal("release=\"https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION\"", installing[1]);
+        Assert.Equal("install=\"$RUNNER_TEMP/claude-code\"", installing[2]);
+
+        // Two downloads, the pinned version's manifest and its linux-x64 binary, each retried as the SDK's install
+        // retries its own, a dropped or refused connection included.
+        const string Retried = "curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5";
+        Assert.Contains($"{Retried} --output \"$script\" https://dot.net/v1/dotnet-install.sh", Read([".github", "actions", "setup-dotnet", "action.yml"]), StringComparison.Ordinal);
+        Assert.Equal(
+            new[]
+            {
+                $"{Retried} --output \"$install/manifest.json\" \"$release/manifest.json\"",
+                $"{Retried} --output \"$install/claude\" \"$release/linux-x64/claude\"",
+            },
+            installing.Where(line => line.Contains("curl ", StringComparison.Ordinal)));
+
+        // The manifest is the pinned version's, it names a sha256 for linux-x64, and the binary matches it before it is
+        // made executable and put on the PATH; each check that fails stops the step.
+        int At(string text) => installing.FindIndex(line => line.Contains(text, StringComparison.Ordinal));
+        var manifest = At("\"$release/manifest.json\"");
+        var itsVersion = At("[[ \"$(jq --raw-output '.version' \"$install/manifest.json\")\" == \"$CLAUDE_CODE_VERSION\" ]] ||");
+        var checksum = At("checksum=$(jq --raw-output '.platforms[\"linux-x64\"].checksum // empty' \"$install/manifest.json\")");
+        var itsShape = At("[[ \"$checksum\" =~ ^[a-f0-9]{64}$ ]] ||");
+        var binary = At("\"$release/linux-x64/claude\"");
+        var check = At("echo \"$checksum  $install/claude\" | sha256sum --check --strict ||");
+        var executable = installing.IndexOf("chmod +x \"$install/claude\"");
+        var onThePath = installing.IndexOf("echo \"$install\" >> \"$GITHUB_PATH\"");
+        int[] order = [manifest, itsVersion, checksum, itsShape, binary, check, executable, onThePath];
+        Assert.All(order, index => Assert.True(index >= 0));
+        Assert.Equal(order.Order(), order);
+        Assert.Equal(installing.Count - 1, onThePath);
+        Assert.All(new[] { itsVersion, itsShape, check }, index => Assert.EndsWith("exit 1; }", installing[index], StringComparison.Ordinal));
+
+        // Nothing downloaded is run: no install script, no install subcommand, no other release than the pinned one.
+        Assert.DoesNotContain(installing, line => line.Contains("install.sh", StringComparison.Ordinal) || line.Contains("| bash", StringComparison.Ordinal));
+        Assert.DoesNotContain(installing, line => line.StartsWith("claude", StringComparison.Ordinal) || line.StartsWith("\"$install/claude\"", StringComparison.Ordinal));
+        Assert.DoesNotContain(installing, line => line.Contains("/latest", StringComparison.Ordinal) || line.Contains("/stable", StringComparison.Ordinal));
         Assert.Equal("claude plugin test embedded/claude-code", Scalar(testing, "run")?.Trim());
 
         foreach (var step in new[] { install, testing })
@@ -2380,13 +2417,17 @@ public class CiRunsTests
         Assert.Single(Regex.Matches(workflow, "claude plugin test"));
         Assert.Single(Regex.Matches(workflow, "CLAUDE_CODE_VERSION:"));
         Assert.Single(Regex.Matches(workflow, Regex.Escape(version!)));
+        Assert.DoesNotContain("claude.ai/install.sh", workflow, StringComparison.Ordinal);
 
+        const string Placed = "its linux-x64 binary downloaded from the vendor's release host and checked against that version's manifest, with no install script run";
         var page = Regex.Replace(Read(["DEVELOPMENT.md"]), @"\s+", " ");
         Assert.Contains("Claude Code's plugin: `claude plugin test embedded/claude-code`", page, StringComparison.Ordinal);
+        Assert.Contains("under the Claude Code version `.github/workflows/ci.yml` pins, " + Placed, page, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Matches(page, Regex.Escape("the UI's checks with Claude Code's plugin tests")).Count);
         Assert.DoesNotContain(version!, page, StringComparison.Ordinal);
         var readme = Regex.Replace(Read(["embedded", "claude-code", "README.md"]), @"\s+", " ");
         Assert.Contains("CI runs the tests in the UI's job", readme, StringComparison.Ordinal);
+        Assert.Contains("under the Claude Code version `.github/workflows/ci.yml` pins, " + Placed, readme, StringComparison.Ordinal);
     }
 
     /// <summary>
