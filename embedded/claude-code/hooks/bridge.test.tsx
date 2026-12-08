@@ -747,7 +747,8 @@ test('while disarmed an event logs nothing', async ($, on) => {
   expect(logged).toEqual([])
 })
 
-// Its fake clock walks about twenty minutes, which a hosted CI runner takes longer than the default five seconds to do.
+// Its fake clock walks about twenty minutes, which takes about half the default five seconds on a hosted CI runner, too
+// close to the limit to leave.
 test('disarming is logged with why, ten minutes or the session\'s end, and a Stop ending sends once; a Stop after it logs nothing', { timeoutMs: 30_000 }, async ($, on) => {
   const { clock, logged, press } = setUp(on)
   await card($)
