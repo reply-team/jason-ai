@@ -2217,13 +2217,14 @@ public class CiRunsTests
     /// <summary>
     /// Claude Code's plugin of Jason, <c>embedded/claude-code/</c>, is tested by Claude Code's own runner in the UI's job,
     /// which every run of the Linux set and of every check makes: one step installs Claude Code by the vendor's native
-    /// installer at the version that step names, the one place in the workflow it is pinned; the next runs <c>claude plugin test</c> over the plugin's folder, which exits 1 when a test
-    /// fails. Neither is skipped nor fails quietly, both run before the runtime's build, and both keep the background
-    /// updater and every nonessential request off, so a run does not move to a version the vendor released mid-run. No
-    /// other job runs them, and DEVELOPMENT.md and the plugin's README say the same. Pinned by its text: Claude Code may
-    /// be absent where these tests run.
+    /// installer at the version that step names, the one place in the workflow it is pinned; the next runs
+    /// <c>claude plugin test</c> over the plugin's folder, which exits 1 when a test fails. Neither is skipped nor fails
+    /// quietly, both run before the runtime's build, and both keep the background updater and every nonessential request
+    /// off, so a run does not move to a version the vendor released mid-run. No other job runs them, and DEVELOPMENT.md
+    /// and the plugin's README say the same. Pinned by its text: Claude Code may be absent where these tests run.
     /// </summary>
     [Fact]
+    [Pages]
     public void The_claude_code_plugin_s_tests_run_in_the_ui_job_under_a_pinned_claude_code()
     {
         var steps = Steps(Mapping(Jobs(), "ui"));
@@ -2259,7 +2260,7 @@ public class CiRunsTests
 
         var page = Regex.Replace(Read(["DEVELOPMENT.md"]), @"\s+", " ");
         Assert.Contains("Claude Code's plugin: `claude plugin test embedded/claude-code`", page, StringComparison.Ordinal);
-        Assert.Contains("the UI's checks with Claude Code's plugin tests", page, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(page, Regex.Escape("the UI's checks with Claude Code's plugin tests")).Count);
         Assert.DoesNotContain(version!, page, StringComparison.Ordinal);
         var readme = Regex.Replace(Read(["embedded", "claude-code", "README.md"]), @"\s+", " ");
         Assert.Contains("CI runs the tests in the UI's job", readme, StringComparison.Ordinal);
