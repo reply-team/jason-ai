@@ -12,7 +12,7 @@ namespace Jason.Runtime.Tests.Documentation;
 public sealed partial class ClaimOrderDocTests
 {
     [Fact]
-    [Critical(Family.W3, "a check of the claim moved, renumbered or renamed in ProviderOpPreflight alone, a change under no docs/ path, turns this red")]
+    [Critical(Family.D3, "a check of the claim moved, renumbered or renamed in ProviderOpPreflight alone, a change under no docs/ path, turns this red")]
     public void Routing_s_table_numbers_the_claim_s_checks_in_the_order_the_code_asks_them()
     {
         var page = Source("docs/routing.md").ReplaceLineEndings("\n");
@@ -69,7 +69,7 @@ public sealed partial class ClaimOrderDocTests
     }
 
     [Fact]
-    [Critical(Family.W3, "a check of the claim added, moved or renamed in ProviderOpPreflight alone, a change under no docs/ path, turns this red")]
+    [Critical(Family.D3, "a check of the claim added, moved or renamed in ProviderOpPreflight alone, a change under no docs/ path, turns this red")]
     public void Work_execution_s_chain_is_the_order_the_code_asks_the_checks_in()
     {
         var page = Source("docs/work-execution.md").ReplaceLineEndings("\n");
@@ -118,7 +118,7 @@ public sealed partial class ClaimOrderDocTests
     [InlineData("docs/work-execution.md", "The (?<n>[\\w-]+), `thread_route_mismatch`, is the last of those refusals", "row of thread_route_mismatch")]
     [InlineData("docs/work-execution.md", "the claim's (?<n>[\\w-]+) check parks held work an open block already holds", "row of provider_blocked")]
     [InlineData("CLAUDE.md", "The claim is fail-closed: (?<n>[\\w-]+) checks in one published order", "all")]
-    [Critical(Family.W3, "a check of the claim added, removed or moved in ProviderOpPreflight alone, or a count in CLAUDE.md, outside docs/, turns this red")]
+    [Critical(Family.D3, "a check of the claim added, removed or moved in ProviderOpPreflight alone, or a count in CLAUDE.md, outside docs/, turns this red")]
     public void Each_count_of_the_claim_s_checks_is_the_number_the_code_asks(string relative, string sentence, string counted)
     {
         var codes = ProviderOpPreflight.Codes;

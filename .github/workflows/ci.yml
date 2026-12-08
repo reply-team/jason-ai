@@ -392,11 +392,13 @@ jobs:
           # linux-x64 where it does not; an unrecorded push to a release branch and a pull request into another
           # branch run the whole suite on linux-x64). The documented-commands tests are in the tier, so every page edit's
           # pull request types the commands its pages print; most of the publication and page-claims tests are not, and
-          # those that also read code, or a file outside docs/, are in the tier too, since a change to that side alone
-          # names nothing under docs/. All of them carry the Pages trait, and a pull request whose test is the tier and
-          # that changes a path under docs/ runs them beside the tier on linux-x64; for one that changes no path under
-          # docs/ the release's pull request, where the whole suite runs, is the first place CI reads the pages with the
-          # rest of them; a pull request into main that changes pages alone runs them all. One page
+          # the claim-order, block-clear and canonical-reads guards among them that also read code other than the
+          # operation catalog, or a file outside docs/, are in the tier too, since a change to that side alone names
+          # nothing under docs/; other page guards that read code are read first at the release's pull request. All of
+          # them carry the Pages trait, and a pull request whose test is the tier and that changes a path under docs/
+          # runs them beside the tier on linux-x64; for one that changes no path under docs/ the release's pull request,
+          # where the whole suite runs, is the first place CI reads the pages with the rest of them; a pull request
+          # into main that changes pages alone runs them all. One page
           # differs in kind and stays code: the wiring check's page, docs/golden-path.md, whose step 3 line, `jason plugin
           # install reply`, a test runs through the program, and whose other commands the wiring check's tests read their
           # arguments from, so a change to it runs the three legs. LICENSE, which every archive the legs package carries, is not Markdown, so it is code already.
@@ -677,12 +679,15 @@ jobs:
 
           # A draft's push tests the critical tier, the tests that go red first when a rule the product rests on
           # breaks and the tests a change can turn red without touching them (the migrations' own, the pages' printed
-          # commands, the page guards that also read code or a file outside docs/), and so do a pull request into a release branch and the version pull request when they are ready:
-          # for them the tier is the ready run, by rule. A change is cleared by the tests it touched, the tests that check
-          # a list or a table it edits, a review by whoever leads the release and one by a reviewer who reads only the
-          # change, and its pull request's own Linux set; the whole suite runs once per release, at the release's pull
-          # request into main. Where the change names a path under docs/ the tier's part on linux-x64 runs the pages beside
-          # it (the comment below says which). The pages set tests the pages alone. Every other run tests the whole suite.
+          # commands), and so do a pull request into a release branch and the version pull request when they are ready:
+          # for them the tier is the ready run, by rule. The tier also holds the claim-order, block-clear and
+          # canonical-reads page guards that read code other than the operation catalog, or a file outside docs/; other
+          # page guards that read code are read first at the release's pull request. A change is cleared by the tests it
+          # touched, the tests that check a list or a table it edits, a review by whoever leads the release and one by a
+          # reviewer who reads only the change, and its pull request's own Linux set; the whole suite runs once per
+          # release, at the release's pull request into main. Where the change names a path under docs/ the tier's part
+          # on linux-x64 runs the pages beside it (the comment below says which). The pages set tests the pages alone.
+          # Every other run tests the whole suite.
           $draft = $env:EVENT -eq 'pull_request' -and $env:DRAFT -eq 'true'
           $tier = $draft -or $set -in 'version-only', 'hotfix' -or ($env:EVENT -eq 'pull_request' -and $toRelease)
 

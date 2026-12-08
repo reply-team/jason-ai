@@ -274,7 +274,7 @@ public sealed partial class CanonicalReadsDocTests
 
     // Critical: README.md and plugins/reply/README.md are outside docs/, so an edit of either alone runs no page beside the tier; one that counts the published operations wrong turns this red.
     public static TheoryData<string, bool> CriticalPagesThatCount() =>
-        CriticalRows.Mark(PagesThatCount(), Family.D3, data => data is ["README.md", false] or ["plugins/reply/README.md", true]);
+        CriticalRows.Mark(PagesThatCount(), Family.D3, data => data is ["README.md", _] or ["plugins/reply/README.md", _]);
 
     private static readonly string[] NumberWords =
     [
