@@ -2876,9 +2876,9 @@ jobs:
 
   # The UI's checks, tests, build and smoke, on the one runner with Node: typecheck, lint, the unit and screen tests
   # against the exchanges the runtime's tests recorded, the build, the asset zip uploaded for a person to try, and the
-  # browser smoke against a runtime built here; and, with the same Node, every plugin package's JavaScript parsed. Linux
-  # only, and on every run of the Linux set, a draft's pushes included: the browser engine is the same everywhere, and
-  # what differs by OS is runtime code the platform jobs run.
+  # browser smoke against a runtime built here; with the same Node, every plugin package's JavaScript parsed; and Claude
+  # Code's plugin of Jason tested by Claude Code itself. Linux only, and on every run of the Linux set, a draft's pushes
+  # included: the browser engine is the same everywhere, and what differs by OS is runtime code the platform jobs run.
   ui:
     name: The UI on ubuntu
     needs: version
@@ -2908,6 +2908,35 @@ jobs:
         working-directory: .
         shell: bash
         run: find plugins/*/ -name '*.js' -print0 | xargs -0 -r -n1 node --check
+
+      # Claude Code's plugin of Jason, embedded/claude-code/, tested by Claude Code's own runner, which loads its hooks
+      # module and sends it events with no session, no sign-in and no network, and exits 1 when a test fails. Claude Code
+      # is installed by the vendor's native installer at the version the install step names, the one place it is pinned.
+      # Not pinned: the installer script, the vendor's current one fetched on each run, and the release that does the
+      # installing, since install.sh downloads the vendor's latest release and runs its install subcommand, which places
+      # the pinned version. So a new release whose installer fails, or a pinned version the vendor withdraws, can also
+      # turn this step red. The documented native install is kept over a hand-made download of the pinned binary, which
+      # would have to repeat the script's own checksum check against the vendor's manifest. The background updater and
+      # every nonessential request stay off, so the run keeps that version. Before the runtime's build, so a red plugin
+      # test is reported in seconds.
+      - name: Install Claude Code for its plugin's tests
+        working-directory: .
+        shell: bash
+        env:
+          CLAUDE_CODE_VERSION: '2.1.337'
+          DISABLE_AUTOUPDATER: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Claude Code's plugin tests
+        working-directory: .
+        shell: bash
+        env:
+          DISABLE_AUTOUPDATER: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: claude plugin test embedded/claude-code
 
       - uses: ./.github/actions/setup-dotnet
         with:
