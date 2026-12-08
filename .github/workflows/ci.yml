@@ -2911,14 +2911,17 @@ jobs:
 
       # Claude Code's plugin of Jason, embedded/claude-code/, tested by Claude Code's own runner, which loads its hooks
       # module and sends it events with no session, no sign-in and no network, and exits 1 when a test fails. Claude Code
-      # is installed by the vendor's native installer at the version the install step names, the one place it is pinned.
-      # Not pinned: the installer script, the vendor's current one fetched on each run, and the release that does the
-      # installing, since install.sh downloads the vendor's latest release and runs its install subcommand, which places
-      # the pinned version. So a new release whose installer fails, or a pinned version the vendor withdraws, can also
-      # turn this step red. The documented native install is kept over a hand-made download of the pinned binary, which
-      # would have to repeat the script's own checksum check against the vendor's manifest. The background updater and
-      # every nonessential request stay off, so the run keeps that version. Before the runtime's build, so a red plugin
-      # test is reported in seconds.
+      # is the version the install step names, the one place it is pinned: that version's own manifest and its linux-x64
+      # binary are downloaded from the vendor's release host, the binary's sha256 is checked against the manifest, and
+      # the binary is put on the PATH as it is. Nothing downloaded is run to install it: not the vendor's install script,
+      # which downloads the vendor's latest release and runs that, and not the binary's own install subcommand, which the
+      # plugin's tests do not need. So a release the vendor makes after the pinned one changes nothing here. The vendor
+      # documents only the install script; the two paths are the ones that script itself reads for the release it
+      # installs, <host>/<version>/manifest.json and <host>/<version>/<platform>/claude, checked the same way. If the
+      # vendor moves either, or withdraws the pinned version, the download fails and so does this step; a binary that
+      # does not match its manifest fails it too. Both downloads are retried as the SDK's install retries its own, a
+      # dropped or refused connection included. The background updater and every nonessential request stay off, so the
+      # run keeps that version. Before the runtime's build, so a red plugin test is reported in seconds.
       - name: Install Claude Code for its plugin's tests
         working-directory: .
         shell: bash
@@ -2927,8 +2930,18 @@ jobs:
           DISABLE_AUTOUPDATER: '1'
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_CODE_VERSION"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          release="https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION"
+          install="$RUNNER_TEMP/claude-code"
+          mkdir -p "$install"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5 --output "$install/manifest.json" "$release/manifest.json"
+          [[ "$(jq --raw-output '.version' "$install/manifest.json")" == "$CLAUDE_CODE_VERSION" ]] || { echo "The manifest at $release/manifest.json is not Claude Code $CLAUDE_CODE_VERSION's." >&2; exit 1; }
+          checksum=$(jq --raw-output '.platforms["linux-x64"].checksum // empty' "$install/manifest.json")
+          [[ "$checksum" =~ ^[a-f0-9]{64}$ ]] || { echo "The manifest of Claude Code $CLAUDE_CODE_VERSION names no sha256 for linux-x64." >&2; exit 1; }
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 5 --output "$install/claude" "$release/linux-x64/claude"
+          echo "$checksum  $install/claude" | sha256sum --check --strict || { echo "Claude Code $CLAUDE_CODE_VERSION's linux-x64 binary does not match the sha256 its manifest names." >&2; exit 1; }
+          chmod +x "$install/claude"
+          echo "$install" >> "$GITHUB_PATH"
 
       - name: Claude Code's plugin tests
         working-directory: .
