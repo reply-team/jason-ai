@@ -118,6 +118,10 @@ try {
     if ($ended -eq 0 -and -not $ControlsOnly) {
         # What the green means here: the role works, or the runtime refused it as it is to.
         $means = $WithoutSandbox ? 'Refused before Codex is started, as this Windows has no sandbox for it.' : "Works with Codex $version."
+        # A row that was skipped is not a row that held: the summary says so.
+        if (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet) {
+            $means += ' The two rows about this machine''s own network address were not run, since it has none.'
+        }
         $line = "A role run by Codex on ${rid}: $means"
         Write-Host $line
         if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $line }

@@ -18,7 +18,8 @@ namespace Jason.Runtime.Execution.Hosts;
 /// On macOS and Linux that one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
 /// sandbox on Linux finds a loopback of its own, where no runtime listens, and one on macOS every address this machine
 /// has. The host names its proxy in the environment of every command, where the CLI's HTTP client, like any other,
-/// finds it.
+/// finds it. The host's list takes a host and no port, so every port of <c>127.0.0.1</c> is reached: a program that
+/// listens there, a local proxy or an SSH tunnel among them, is reached too, and through it whatever it reaches.
 /// </para>
 /// <para>
 /// Built from the host's documentation and source for version 0.166.0 (the <c>rust-v0.166.0</c> tag): the brief is read
@@ -39,13 +40,15 @@ namespace Jason.Runtime.Execution.Hosts;
 /// <para>
 /// On Windows the sandbox is the one Windows itself brings, Microsoft eXecution Containers, which nobody sets up: Codex's
 /// own two take no profile that keeps a role from reading the whole disk. It takes no run that is to be held off this
-/// machine's own network, so on Windows alone that is open past the proxy, and a Windows that has not got it starts no run
-/// (<see cref="LaunchProblem"/>).
+/// machine's own network, so on Windows alone that is open past the proxy, and Codex tells a program there to reach this
+/// machine without the proxy; and a Windows that has not got it starts no run (<see cref="LaunchProblem()"/>).
 /// </para>
 /// <para>
 /// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role completes
-/// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. On
-/// Windows 11 it does the same, and reaches this machine's own network address besides.
+/// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. The
+/// proof composes every argument as this host does, with one setting after them (which model provider Codex asks) and,
+/// on Linux, the real Codex's path where the stand-in's was named. On Windows 11 it does the same, and reaches this
+/// machine's own network address besides.
 /// </para>
 /// </summary>
 /// <param name="runDirectory">
@@ -67,7 +70,8 @@ namespace Jason.Runtime.Execution.Hosts;
 /// into; null where the build unpacks nothing or the folder is unknown.
 /// </param>
 /// <param name="ownExecutable">
-/// Codex's own executable, from the file that starts it, where its sandbox must read it; null where no sandbox does.
+/// Codex's own executable, from the file that starts it, where its sandbox must read it, or null where the file comes
+/// to none; the function itself is null where no sandbox does.
 /// </param>
 /// <param name="sandboxProblem">Why this machine has no sandbox for a run, or null where it has one (<see cref="HostSandbox"/>).</param>
 /// <param name="folderProblem">Why a folder a role reads whole on Windows may not be, or null where each may; asked of no other system.</param>
@@ -94,6 +98,38 @@ public sealed class CodexHost(
     private readonly string home = home ?? System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
 
     public AgentHostKind Kind => AgentHostKind.Codex;
+
+    /// <summary>
+    /// <see cref="LaunchProblem()"/>, and where this host's sandbox starts Codex's own executable again inside itself
+    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager or a
+    /// link to one comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
+    /// named as one file. Either way no command of a role would start, so the launch is refused, naming the file.
+    /// </summary>
+    public string? LaunchProblem(string program)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(program);
+        if (LaunchProblem() is { } problem)
+        {
+            return problem;
+        }
+
+        if (ownExecutable is null)
+        {
+            return null;
+        }
+
+        return ownExecutable(program) switch
+        {
+            null => $"codex cannot be started from '{program}': it is not Codex's own executable, nor a link to it, nor the "
+                + "npm package's script that starts it, and Codex's sandbox starts that executable again inside itself, so "
+                + "no command of a role would run. Name Codex's own executable, the codex file of its package for this system, "
+                + "as the profile's program.",
+            var own when own.IndexOfAny(PatternCharacters) is var at and >= 0 =>
+                $"codex cannot be given '{own}', its own executable, because it holds '{own[at]}', which codex reads in a "
+                + "path as a pattern rather than a name. Install Codex at a path that holds none of * ? [ ] { }.",
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// A Windows with no sandbox for a run, where Codex would start and refuse every command. Then a path this installation

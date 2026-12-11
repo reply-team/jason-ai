@@ -759,14 +759,14 @@ public partial class ExecutionProfileDocTests
             .TakeWhile(line => line.StartsWith('|'))
             .Select(line => line.Split('|', StringSplitOptions.TrimEntries)[1..^1])
             .Single(cells => cells[1] == "`codex`");
-        Assert.StartsWith("A role run by Codex works on macOS, Linux and Windows 11, proven with 0.177.1; on Windows it needs Windows 11 with its update of August 2026", row[6], StringComparison.Ordinal);
+        Assert.StartsWith("A role run by Codex works on macOS, on Linux, where Codex's own sandbox works, and on Windows 11 with its update of August 2026 or a later one, proven with 0.177.1 on macOS 26 (Apple silicon), Ubuntu 26.04 (x64) and Windows 11 25H2 (Arm)", row[6], StringComparison.Ordinal);
         foreach (var sentence in new[]
                  {
                      "Commands are not confined by name: any program a role can read runs, inside the sandbox.",
                      "Holding the network to loopback rests on Codex's network proxy, an experimental feature in 0.177.1.",
                      "On Windows a role reads the whole folder `jason` is in, and reaches any port of this machine.",
                      "The person's global `AGENTS.md` and their skills reach every Codex role.",
-                     "without it the work is refused as `host_not_available`.",
+                     "On a Windows without that update the work is refused as `host_not_available`.",
                  })
         {
             Assert.Contains(sentence, row[6], StringComparison.Ordinal);
@@ -780,8 +780,9 @@ public partial class ExecutionProfileDocTests
                  {
                      "Codex offers every role the skills in `~/.agents/skills`, in `$CODEX_HOME/skills` and in its own system cache",
                      "A grant of `web_fetch` is refused because Codex has no tool that fetches a page",
-                     "**macOS and Linux: works.** A role completes its work item and reaches `127.0.0.1`",
+                     "**macOS and Linux: works,** on Linux where Codex's own sandbox works. A role completes its work item and reaches `127.0.0.1`",
                      "the claim refuses the work with `host_not_available`, naming the path",
+                     "On Windows they go straight to the runtime, since Codex tells a program there to reach this machine without its proxy",
                      "**Windows 11: works**, once Windows has its update of August 2026 or a later one.",
                      "It reaches any port of this machine, by this machine's own network address too",
                      "Not measured: an x64 machine, a person who is no administrator of theirs, and a real model.",
