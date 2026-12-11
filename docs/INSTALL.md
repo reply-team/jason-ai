@@ -42,7 +42,7 @@ search path, name the launcher by its full path: `--program <full path of agent.
 For Codex CLI, install it from [its own page](https://github.com/openai/codex), run `codex login` and
 `jason profile create <name> --host codex --program codex`. A role run by Codex is proven with Codex 0.177.1 on macOS,
 on Linux, where Codex's sandbox works (some systems refuse it, as they come, to a person who makes a user namespace),
-and on Windows 11 with its update of August 2026 or a later one; on another Windows the work is refused, saying so:
+and on Windows 11 with its update of August 2026 or a later one (measured on Arm, not yet on x64); on another Windows the work is refused, saying so:
 [the Codex section](execution-profiles.md#codex-cli) says why.
 For GitHub Copilot CLI, install it from
 [GitHub's installation page](https://docs.github.com/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli),

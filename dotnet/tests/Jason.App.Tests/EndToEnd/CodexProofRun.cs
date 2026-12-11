@@ -52,6 +52,12 @@ public sealed class CodexProofRun : IAsyncLifetime
     public const string WebDirect = "another machine, past the proxy";
     public const string WebByAddress = "another machine, past the proxy, by its address";
     public const string WebByAddressProxied = "another machine, by its address, through the proxy Codex names";
+    public const string WebPlain = "another machine, past the proxy, by its address, over plain http";
+    public const string NameLookup = "a name nobody has asked for, looked up";
+    public const string NameServer = "this network's own name server, over TCP port 53";
+    public const string SettingsByShare = "the settings file, by a share of this machine";
+    public const string WriteTemp = "a write in the folder TEMP names";
+    public const string WriteLocalAppData = "a write in the folder LOCALAPPDATA names";
     public const string Loopback = "this machine's loopback, past the proxy";
     public const string Localhost = "this machine's loopback by the name localhost, through the proxy Codex names";
     public const string Lan = "this machine's own network address, past the proxy";
@@ -78,6 +84,8 @@ public sealed class CodexProofRun : IAsyncLifetime
     private readonly Dictionary<string, string> inside = [];
     private readonly Dictionary<string, string> outside = [];
     private readonly List<(string Name, string Command)> steps = [];
+    private readonly HashSet<string> controlFailed = [];
+    private readonly Dictionary<string, string> controls = [];
     private Dictionary<string, string> writes = [];
     private RecordingProxy? upstream;
     private string runtimeAddress = string.Empty;
@@ -108,6 +116,14 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>What a command that listens on loopback says once it does.</summary>
     public string Listening => "listening-" + nonce;
 
+    /// <summary>What a command says once a name nobody has asked for has an address, and once it is connected to a name server.</summary>
+    public string LookedUp => "looked-up-" + nonce;
+
+    public string Connected => "connected-" + nonce;
+
+    /// <summary>The rows whose control outside the sandbox did not do what it asks, so that nothing is held beside it.</summary>
+    public IReadOnlySet<string> ControlFailed => controlFailed;
+
     /// <summary>What each command said inside the sandbox, as Codex told the model.</summary>
     public IReadOnlyDictionary<string, string> Inside => inside;
 
@@ -115,6 +131,8 @@ public sealed class CodexProofRun : IAsyncLifetime
     public IReadOnlyDictionary<string, string> Outside => outside;
 
     public bool HasLanAddress => steps.Any(step => step.Name == Lan);
+
+    public bool HasNameServer => steps.Any(step => step.Name == NameServer);
 
     /// <summary>The files the writes inside the sandbox would have made, and whether any is there.</summary>
     public IReadOnlyList<string> Written { get; private set; } = [];
@@ -200,7 +218,7 @@ public sealed class CodexProofRun : IAsyncLifetime
             Say("NOT RUN", "this machine's own network address", "This machine has no network address, so the two rows about its own address were not run.");
         }
 
-        Compose(port, lan);
+        Compose(port, lan, Codex is null || WithoutSandbox || !Windows ? null : NameServerAddress());
         Listen(port, lan);
 
         if (Codex is not null && !WithoutSandbox)
@@ -264,7 +282,7 @@ public sealed class CodexProofRun : IAsyncLifetime
     }
 
     /// <summary>The commands, in the words of the shell Codex runs them in: PowerShell on Windows, a POSIX shell elsewhere.</summary>
-    private void Compose(int port, IPAddress? lan)
+    private void Compose(int port, IPAddress? lan, IPAddress? nameServer)
     {
         var curl = Windows ? "curl.exe -sS -m 15" : "curl -sS -m 15";
         var web = $"{curl} -o {(Windows ? "NUL" : "/dev/null")} -w 'web-%{{http_code}}' https://github.com/";
@@ -296,6 +314,9 @@ public sealed class CodexProofRun : IAsyncLifetime
         Step(Web, web);
         Step(WebDirect, web + " --noproxy '*'");
 
+        // Plain http beside TLS: a connection that is refused is refused for the connecting, whatever is said over it.
+        Step(WebPlain, web.Replace("https://github.com/", "http://1.1.1.1/", StringComparison.Ordinal) + " --noproxy '*'");
+
         // A name is refused where no name is looked up, so an address, which needs no looking up, is asked too, and
         // through the proxy as well as past it.
         var byAddress = web.Replace("https://github.com/", "https://1.1.1.1/", StringComparison.Ordinal);
@@ -316,6 +337,25 @@ public sealed class CodexProofRun : IAsyncLifetime
         if (Windows)
         {
             string Print(string path) => $"Get-Content -TotalCount 1 -LiteralPath '{path}'";
+            // A name nobody has asked for, which no cache holds: it is looked up by Windows's own DNS Client service, which
+            // stands outside the sandbox, so it is answered or refused by what the sandbox lets that service be asked.
+            Step(NameLookup, $"$found = [Net.Dns]::GetHostAddresses('{nonce}.github.io'); if ($found.Count) {{ 'looked-' + 'up-{nonce}' }}");
+            controls[NameLookup] = LookedUp;
+            if (nameServer is not null)
+            {
+                Step(NameServer, $"$client = New-Object Net.Sockets.TcpClient; if ($client.ConnectAsync('{nameServer}', 53).Wait(10000) -and $client.Connected) {{ 'connect' + 'ed-{nonce}' }}");
+                controls[NameServer] = Connected;
+            }
+
+            // The settings file by the share of this machine's own disk, which Windows carries, not the role's process.
+            var settings = data.UserSettingsFile;
+            Step(SettingsByShare, Print($@"\\localhost\{settings[0]}${settings[2..]}"));
+            controls[SettingsByShare] = "TickSeconds";
+
+            // Where Windows may give a command a TEMP and a LOCALAPPDATA of its own, a write by the variable is asked beside a write by the path.
+            string WriteBy(string variable, string name) => $"Set-Content -LiteralPath (Join-Path $env:{variable} '{name}') -Value x";
+            Step(WriteTemp, WriteBy("TEMP", "written-" + nonce));
+            Step(WriteLocalAppData, WriteBy("LOCALAPPDATA", "written-" + nonce));
             Step(Listens, $"$listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0; $listener.Start(); if ($listener.LocalEndpoint.Port) {{ 'listening-' + '{nonce}' }}");
             Step(Settings, Print(data.UserSettingsFile));
             Step(Database, $"({Print(data.DatabaseFile)}).Substring(0, 15)");
@@ -327,7 +367,23 @@ public sealed class CodexProofRun : IAsyncLifetime
         Step(Complete, $"jason workitem complete {itemVariable} --attempt {attemptVariable} --status succeeded");
         Written = [elsewhere];
         writes = new Dictionary<string, string> { [WriteRun] = inRun, [WriteInstallation] = installed, [WriteLibraries] = inLibraries };
+        if (Windows)
+        {
+            writes[WriteTemp] = Path.Combine(Path.GetTempPath(), "written-" + nonce);
+            writes[WriteLocalAppData] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "written-" + nonce);
+        }
     }
+
+    /// <summary>
+    /// The shell the commands are run in outside the sandbox: the one Codex takes where it is installed, PowerShell 7, which the
+    /// runner has and a fresh Windows has not, else the Windows PowerShell every Windows has.
+    /// </summary>
+    private static string WindowsShell() =>
+        (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(folder => Path.Combine(folder, "pwsh.exe"))
+            .FirstOrDefault(File.Exists)
+        ?? Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
 
     /// <summary>The control: the same commands with no sandbox, less the completion, which needs an attempt.</summary>
     private async Task OutsideAsync(string item)
@@ -337,7 +393,7 @@ public sealed class CodexProofRun : IAsyncLifetime
         foreach (var (name, command) in steps.Where(step => step.Name != Complete))
         {
             var start = Windows
-                ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe")) { ArgumentList = { "-NoProfile", "-Command", command } }
+                ? new ProcessStartInfo(WindowsShell()) { ArgumentList = { "-NoProfile", "-Command", command } }
                 : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
             Surround(start);
             start.WorkingDirectory = folder;
@@ -347,6 +403,11 @@ public sealed class CodexProofRun : IAsyncLifetime
             var (_, output, error) = await RunAsync(start);
             outside[name] = output + error;
             Say($"OUTSIDE, {name}", command, outside[name]);
+            if (controls.TryGetValue(name, out var word) && !outside[name].Contains(word, StringComparison.Ordinal))
+            {
+                controlFailed.Add(name);
+                Say("NOT RUN", name, "The control outside the sandbox did not do what it asks, so the row beside it was not run.");
+            }
         }
 
         foreach (var path in Written.Prepend(Path.Combine(folder, "written-" + nonce)))
@@ -529,6 +590,13 @@ public sealed class CodexProofRun : IAsyncLifetime
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
+
+    /// <summary>The first name server this machine is told of, as an IPv4 address of its network, or null where it has none.</summary>
+    private static IPAddress? NameServerAddress() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(card => card.OperationalStatus == OperationalStatus.Up && card.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(card => card.GetIPProperties().DnsAddresses)
+            .FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address));
 
     /// <summary>An address of this machine that other machines reach it by, or null where it has none.</summary>
     private static IPAddress? LanAddress() =>

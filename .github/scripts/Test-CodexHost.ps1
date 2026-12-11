@@ -14,7 +14,8 @@ the commands the proof is made of. Everything each command said is printed at th
 
 On Windows the sandbox is Windows's own, Microsoft eXecution Containers, which an update of Windows 11 brings and nobody
 sets up. On a Windows without it, which -WithoutSandbox says, the proof is that the runtime refuses the work before Codex
-is started. There the proof puts two files in the folder of the build it is run against, and takes them away again.
+is started. On every Windows the proof puts two files in the folder of the build it is given, one that the profile reads and
+one that it denies, and takes them away again.
 
 .PARAMETER Jason
 A single-file build of Jason to prove, by its path. With none, this checkout is built.
@@ -121,6 +122,9 @@ try {
         # A row that was skipped is not a row that held: the summary says so.
         if (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet) {
             $means += ' The two rows about this machine''s own network address were not run, since it has none.'
+        }
+        if (Select-String -LiteralPath $report -Pattern 'so the row beside it was not run' -Quiet) {
+            $means += ' A row whose control outside the sandbox did not do what it asks was not run.'
         }
         $line = "A role run by Codex on ${rid}: $means"
         Write-Host $line

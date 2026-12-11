@@ -785,7 +785,7 @@ public partial class ExecutionProfileDocTests
                      "On Windows they go straight to the runtime, since Codex tells a program there to reach this machine without its proxy",
                      "**Windows 11: works**, once Windows has its update of August 2026 or a later one.",
                      "It reaches any port of this machine, by this machine's own network address too",
-                     "Not measured: an x64 machine, a person who is no administrator of theirs, and a real model.",
+                     "Not measured: an x64 machine, a person who is no administrator of theirs, Windows PowerShell 5.1",
                      "the claim refuses the work with `host_not_available`, saying so, before a child exists",
                      "the claim refuses the work with `host_not_available`, naming the folder, before a child exists",
                  })

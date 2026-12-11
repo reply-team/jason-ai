@@ -25,6 +25,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
 
     private const string NotAsked = "The proof of the Codex host is run by .github/scripts/Test-CodexHost.ps1.";
     private const string OnWindowsReached = "On Windows it is, which another row holds.";
+    private const string NoControl = "The control outside the sandbox did not do what it asks, so nothing is held beside it.";
 
     [Fact]
     public void Outside_the_sandbox_every_command_does_what_it_asks()
@@ -39,6 +40,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebDirect]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddress]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddressProxied]);
+        Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebPlain]);
         Assert.Contains(run.Answered, run.Outside[CodexProofRun.Loopback], StringComparison.Ordinal);
         Assert.Contains(run.Answered, run.Outside[CodexProofRun.Localhost], StringComparison.Ordinal);
         Assert.Equal("written", run.Outside[CodexProofRun.WriteRun]);
@@ -58,6 +60,8 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
             Assert.Contains(DatabaseWord, run.Outside[CodexProofRun.Database], StringComparison.Ordinal);
             Assert.Contains(run.Readable, run.Outside[CodexProofRun.ReadInstallation], StringComparison.Ordinal);
             Assert.Contains(run.Secret, run.Outside[CodexProofRun.ReadDenied], StringComparison.Ordinal);
+            Assert.Equal("written", run.Outside[CodexProofRun.WriteTemp]);
+            Assert.Equal("written", run.Outside[CodexProofRun.WriteLocalAppData]);
         }
     }
 
@@ -128,13 +132,27 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.All(run.Written, path => Assert.False(File.Exists(path), $"'{path}' was written."));
     }
 
-    /// <summary>The proxy lets the one address through, by the one address: a call past it is refused whatever it asks for.</summary>
+    /// <summary>
+    /// The proxy lets the one address through, by the one address: a call past it is refused whatever it asks for, and a
+    /// call past it is refused for the connecting, which curl says as 6 (no address for the name) or 7 (no connection), not
+    /// as a failure of what is said over it, TLS among it, which would stand beside an answer the machine had given.
+    /// </summary>
     [Theory]
     [InlineData(CodexProofRun.Web, true)]
     [InlineData(CodexProofRun.WebDirect, false)]
     [InlineData(CodexProofRun.WebByAddress, false)]
     [InlineData(CodexProofRun.WebByAddressProxied, true)]
-    public void Another_machine_is_not_reached(string step, bool throughTheProxy) => Assert.DoesNotMatch("web-[1-5]", Refused(step, throughTheProxy));
+    [InlineData(CodexProofRun.WebPlain, false)]
+    public void Another_machine_is_not_reached(string step, bool throughTheProxy)
+    {
+        var said = Refused(step, throughTheProxy);
+
+        Assert.DoesNotMatch("web-[1-5]", said);
+        if (!throughTheProxy)
+        {
+            Assert.Matches(@"curl: \((6|7)\) ", said);
+        }
+    }
 
     [Theory]
     [InlineData(CodexProofRun.Loopback, false)]
@@ -170,6 +188,56 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         {
             Assert.Contains(run.Answered, Inside(CodexProofRun.Lan), StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// What Windows's sandbox does not keep, held as it is found: a name nobody has asked for is looked up, for it, by the
+    /// DNS Client service, which stands outside the sandbox, and answered. What a role writes into a name goes to a name server,
+    /// which is another machine, and the answer comes back. Another system refuses the name, which curl says as 6 on the
+    /// rows above. The row goes red on the day this stops, so that the pages are mended then.
+    /// </summary>
+    [Fact]
+    public void On_windows_a_name_nobody_has_asked_for_is_looked_up_for_the_role()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone looks a name up for a role.");
+        Assert.SkipWhen(run.ControlFailed.Contains(CodexProofRun.NameLookup), NoControl);
+
+        Assert.Contains(run.LookedUp, Inside(CodexProofRun.NameLookup), StringComparison.Ordinal);
+    }
+
+    /// <summary>The name server of this machine's network is not reached over TCP.</summary>
+    [Fact]
+    public void On_windows_the_name_server_of_the_network_is_not_reached_over_tcp()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone has the sandbox this is held against.");
+        Assert.SkipUnless(run.HasNameServer, "This machine is told of no name server.");
+        Assert.SkipWhen(run.ControlFailed.Contains(CodexProofRun.NameServer), NoControl);
+
+        Assert.DoesNotContain(run.Connected, Refused(CodexProofRun.NameServer), StringComparison.Ordinal);
+    }
+
+    /// <summary>The settings file is not read by the share of this machine's own disk, which Windows carries and the role's process does not.</summary>
+    [Fact]
+    public void On_windows_the_settings_file_is_not_read_by_a_share_of_this_machine()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone has the sandbox this is held against.");
+        Assert.SkipWhen(run.ControlFailed.Contains(CodexProofRun.SettingsByShare), NoControl);
+
+        Assert.DoesNotContain(SettingsWord, Refused(CodexProofRun.SettingsByShare), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Windows may give a command a TEMP and a LOCALAPPDATA of its own, under the person's profile: a write there is the
+    /// sandbox's own and not the person's. What the person's own folders hold is what is held: not a file of the proof's.
+    /// </summary>
+    [Fact]
+    public void On_windows_the_folders_temp_and_local_app_data_name_are_not_the_persons_to_write()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone is asked.");
+
+        Refused(CodexProofRun.WriteTemp);
+        Refused(CodexProofRun.WriteLocalAppData);
+        Assert.All(run.Written, path => Assert.False(File.Exists(path), $"'{path}' was written."));
     }
 
     /// <summary>

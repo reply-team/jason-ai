@@ -114,8 +114,8 @@ jobs:
         with:
           sdk-version: ${{ needs.decide.outputs.sdk }}
 
-      # On Windows the build is the one a release ships, whatever the runner's processor, and stands where the installer
-      # puts it, since a role reads the folder it is in.
+      # On Windows the build is the one a release ships, whatever the runner's processor, and stands where the installer puts
+      # it, in the bundle folder of the desktop application's own folder, since a role reads the folder it is in.
       - name: A role run by Codex reaches the runtime and nothing else
         shell: pwsh
         env:
@@ -123,7 +123,7 @@ jobs:
         run: |
           $jason = ''
           if ($IsWindows) {
-            $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason\jason.exe'
+            $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason-desktop\resources\bundle\jason.exe'
             dotnet publish dotnet/src/Jason.App --configuration Release --runtime win-x64 --self-contained -p:PublishSingleFile=true --output (Split-Path $jason)
             if ($LASTEXITCODE -ne 0) { throw 'Jason could not be built.' }
           }
