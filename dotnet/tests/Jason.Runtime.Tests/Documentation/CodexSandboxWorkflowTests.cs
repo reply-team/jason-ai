@@ -24,6 +24,13 @@ public sealed class CodexSandboxWorkflowTests
     [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Cli/Skills/HarnessLocator.cs", true)]
     [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Contracts/Discovery/ExtractedLibraries.cs", true)]
     [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/Hosts/LaunchEnvironment.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/Hosts/TomlText.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/Hosts/ProgramResolver.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Dispatch/AgentLaunchPlanner.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Contracts/Discovery/SelfExecutable.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/AiRoleCommand.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/AttemptTrace.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Contracts/Discovery/JasonPaths.cs", true)]
     [InlineData("pull_request", "main", "release/0.15", Ours, "docs/plugins.md", true)]
     [InlineData("pull_request", "main", "release/0.15", "someone/jason", "docs/plugins.md", false)]
     [InlineData("pull_request", "main", "feature/the-change", Ours, "docs/plugins.md", false)]
@@ -40,6 +47,22 @@ public sealed class CodexSandboxWorkflowTests
 
         Assert.NotEmpty(list);
         Assert.All(list, path => Assert.True(File.Exists(Path.Combine(RepositoryRoot(), path.Trim('\''))), $"{path} is not in the tree"));
+    }
+
+    /// <summary>
+    /// The systems the page says the proof ran on are the images its matrix names, not labels that move: Ubuntu 26.04 and
+    /// macOS 26 as the page and the Codex row say, and only Windows, which the page names by no version, a floating one.
+    /// </summary>
+    [Fact]
+    public void The_matrix_names_the_images_the_page_names()
+    {
+        var matrix = Mapping(Mapping(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "proof"), "strategy"), "matrix");
+        var systems = Assert.IsType<YamlSequenceNode>(Node(matrix, "include")).Children.Cast<YamlMappingNode>()
+            .ToDictionary(row => Scalar(row, "system")!, row => Scalar(row, "os")!, StringComparer.Ordinal);
+
+        Assert.Equal("macos-26", systems["macOS"]);
+        Assert.Equal("ubuntu-26.04", systems["Linux"]);
+        Assert.Equal("windows-latest", systems["Windows"]);
     }
 
     [Fact]

@@ -5,8 +5,10 @@ namespace Jason.Runtime.Execution.Hosts;
 /// executable again inside itself, before any command, by the path the system knows it by, with every link followed; so
 /// a sandbox that cannot read that file starts no command at all.
 /// <para>
-/// Only an executable image is Codex's own file. The <c>codex</c> that pnpm or asdf places is a shell script, and
-/// mise's or Volta's a link to the manager: the file such a program comes to is the script or the manager, and one a
+/// Only an executable image named <c>codex</c> is Codex's own file; every layout of Codex ends so (npm's
+/// <c>vendor/&lt;triple&gt;/bin/codex</c>, the archive's and the standalone installer's <c>bin/codex</c>, Homebrew's and
+/// Nix's). The <c>codex</c> that pnpm or asdf places is a shell script, and mise's or Volta's a link to the manager's own
+/// image (<c>mise</c>, <c>volta-shim</c>): the file such a program comes to is the script or the manager, and one a
 /// sandbox has no use for reading, which a person's own script may hold a key in.
 /// </para>
 /// </summary>
@@ -14,8 +16,8 @@ public static class CodexExecutable
 {
     /// <summary>
     /// The executable <paramref name="program"/> is, through every link on its path, or the one the npm package's script
-    /// starts; null where there is no such file, where what it comes to is no executable image, or where its links lead
-    /// nowhere within a bound.
+    /// starts; null where there is no such file, where what it comes to is no executable image named <c>codex</c>, or
+    /// where its links lead nowhere within a bound.
     /// </summary>
     /// <param name="program">The file that starts Codex: the executable, a link to it, or the npm package's script.</param>
     /// <param name="arm">Whether this machine's processor is an ARM one.</param>
@@ -36,7 +38,7 @@ public static class CodexExecutable
             }
 
             var own = file.EndsWith(".js", StringComparison.Ordinal) ? StartedBy(file, arm) : file;
-            return own is not null && IsImage(own) ? own : null;
+            return own is not null && Path.GetFileName(own) == "codex" && IsImage(own) ? own : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

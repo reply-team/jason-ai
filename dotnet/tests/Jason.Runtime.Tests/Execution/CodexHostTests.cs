@@ -341,7 +341,8 @@ public class CodexHostTests
         Assert.NotNull(problem);
         Assert.Contains("'/home/someone/.local/share/pnpm/codex'", problem, StringComparison.Ordinal);
         Assert.Contains("Codex's own executable", problem, StringComparison.Ordinal);
-        Assert.Contains("program", problem, StringComparison.Ordinal);
+        Assert.Contains("jason profile update <profile> --program <path>", problem, StringComparison.Ordinal);
+        Assert.Contains("bin/codex", problem, StringComparison.Ordinal);
     }
 
     [Fact]

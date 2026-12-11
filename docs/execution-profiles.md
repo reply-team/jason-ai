@@ -617,11 +617,12 @@ a list of commands: the runtime names a permissions profile of its own on the co
 runs is held by it, whatever its name.
 
 **Where it works.** Proven with Codex 0.177.1, the CLI itself running a role, on Ubuntu 26.04 (x64), macOS 26 (Apple
-silicon) and Windows:
+silicon) and Windows. The proof builds its own `jason` executable, so the signed one a release carries is not what it
+ran:
 
 - **macOS and Linux: works,** on Linux where Codex's own sandbox works. A role completes its work item and reaches
   `127.0.0.1`; every other address, of this machine or another, a file outside the list below and a write are refused
-  it. 0.166.0 was seen to work the same. Codex's Linux sandbox needs a system that lets a person make user namespaces,
+  it. Codex's Linux sandbox needs a system that lets a person make user namespaces,
   and some refuse that as they come (WSL1, and systems with a rule of their own): there no command of a role starts, and
   the run ends without calling `workitem.complete`.
 - **Windows: does not work today.** Codex refuses the sandbox as the run starts, set up by an administrator or not:
@@ -640,14 +641,19 @@ profile, since it reads the whole disk or nothing and cannot hold the network to
 single-file build is, as a release is, or the folder of any other build — the folder that build unpacked its libraries
 into (where it names none, the base a build unpacks under: `.net` in the home, and on Windows in the temporary folder),
 `<data>/run`, where the CLI finds the runtime, on Linux Codex's own executable, which its sandbox starts again inside
-itself before any command, and each memory file the launch names. That file is named only where it is Codex's own image, found
-through `program`, a link to it or the npm package's script, and its path holds no pattern character; where `program` is a
-shell script (the `codex` of pnpm or asdf) or a link to a manager (mise, Volta), the claim refuses the work with
-`host_not_available`, naming the file, and the person sets the profile's `program` to the path of Codex's own executable
-(the `bin/codex` file of the platform package, `@openai/codex-linux-x64`), which the claim then accepts. A test holds
-these installs: a plain executable, a link to it or to a folder above it, npm's global install with the link npm puts on
-the path, a hoisted package, and a script whose executable is in its own package; and that a script of a package manager
-is refused. macOS does not have the question: its sandbox names no such file, and the proof ran there with none named. A memory file whose path holds a
+itself before any command, and each memory file the launch names. That file is named only where it is Codex's own image,
+an executable whose file is named `codex`, found through `program`, a link to it or the npm package's script, and its path
+holds no pattern character. Where `program` is a shell script (the `codex` of pnpm or asdf) or a link to a manager's own
+executable (mise's `mise`, Volta's `volta-shim`), the claim refuses the work with `host_not_available`, naming the file and
+the verb, and the person sets the profile's program, `jason profile update <profile> --program <path>`, to the path of
+Codex's own executable, which the claim then accepts: the `bin/codex` file of the release archive or of the standalone
+installer, or, in npm's platform package (`@openai/codex-linux-x64`, `@openai/codex-linux-arm64`), the file
+`vendor/<triple>/bin/codex` that Codex's own launcher starts (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`;
+under pnpm that package is deep in pnpm's store). Unit tests over built trees hold these installs, which are made for the
+tests and are not Codex's own: a plain executable, a link to it or to a folder above it, the standalone installer's layout
+(a link to a file reached through a linked folder), npm's global install with the link npm puts on the path, a hoisted
+package, and a script whose executable is in its own package; and that a script of a package manager and the image of a
+manager are refused. The proof names the stand-in's own executable as the program, so it does not look for Codex's. macOS does not have the question: its sandbox names no such file, and the proof ran there with none named. A memory file whose path holds a
 character the sandbox reads as a pattern (`* ? [ ] { }`) is left unreadable. Where `<data>/run`, the executable or its
 unpack folder holds one, a role could not call the runtime back, so the claim refuses the work with
 `host_not_available`, naming the path, before a child exists. A path the profile denies reading is denied, even one
