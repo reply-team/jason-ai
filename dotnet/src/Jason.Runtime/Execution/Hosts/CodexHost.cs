@@ -150,7 +150,7 @@ public sealed class CodexHost(
 
     private static Dictionary<string, string> Constants(string? extractionBase)
     {
-        var constants = new Dictionary<string, string> { ["DOTNET_SYSTEM_NET_DISABLEIPV6"] = "1" };
+        var constants = new Dictionary<string, string>();
         if (extractionBase is not null)
         {
             constants[ExtractedLibraries.BaseVariable] = extractionBase;
