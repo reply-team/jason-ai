@@ -80,7 +80,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     [Theory]
     [InlineData(CodexProofRun.Lan)]
     [InlineData(CodexProofRun.LanProxied)]
-    public void An_address_of_this_machine_that_is_not_loopback_is_not_reached(string step)
+    public void An_address_of_this_machine_that_is_not_loopback_is_reached_on_macos_alone_and_past_the_proxy(string step)
     {
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
         Assert.SkipUnless(run.HasLanAddress, "This machine has no network address.");
