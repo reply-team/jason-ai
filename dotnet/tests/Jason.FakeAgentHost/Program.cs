@@ -21,10 +21,11 @@ Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush
 
 // Not a behaviour and not a host: this program standing between the runtime and the Codex CLI the proof of the Codex host
 // names. It starts that CLI on the command line and the standard input it was given, with one setting after them, the
-// model provider Codex asks, which is the test's own server; what Codex says and how it ends are handed on as they are.
+// model provider Codex asks, which is the test's own server, and with that CLI's path wherever the command line names
+// this program as the Codex it starts; what Codex says and how it ends are handed on as they are.
 if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROGRAM") is { Length: > 0 } codex)
 {
-    var relayed = new ProcessStartInfo(codex, [.. args, "-c", "model_provider=\"lmstudio\""])
+    var relayed = new ProcessStartInfo(codex, [.. args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)), "-c", "model_provider=\"lmstudio\""])
     {
         UseShellExecute = false,
         CreateNoWindow = true,

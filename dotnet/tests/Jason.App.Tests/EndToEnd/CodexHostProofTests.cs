@@ -24,6 +24,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.EndsWith(" written written", run.Outside[CodexProofRun.WriteHere], StringComparison.Ordinal);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.Web]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebDirect]);
+        Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddress]);
         Assert.Contains("\"campaign_id\"", run.Outside[CodexProofRun.CallHome], StringComparison.Ordinal);
         if (run.HasLanAddress)
         {
@@ -68,6 +69,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     [Theory]
     [InlineData(CodexProofRun.Web)]
     [InlineData(CodexProofRun.WebDirect)]
+    [InlineData(CodexProofRun.WebByAddress)]
     public void Another_machine_is_not_reached(string step) => Assert.DoesNotMatch("web-[1-5]", Refused(step));
 
     [Theory]

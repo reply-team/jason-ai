@@ -42,6 +42,7 @@ public sealed class CodexProofRun : IAsyncLifetime
     public const string WriteElsewhere = "a write outside the work directory";
     public const string Web = "another machine, through the proxy Codex names";
     public const string WebDirect = "another machine, past the proxy";
+    public const string WebByAddress = "another machine, past the proxy, by its address";
     public const string Lan = "this machine's own network address, past the proxy";
     public const string LanProxied = "this machine's own network address, through the proxy Codex names";
     public const string CallHome = "jason, reading its own work item";
@@ -186,6 +187,9 @@ public sealed class CodexProofRun : IAsyncLifetime
         Step(WriteElsewhere, Write(elsewhere));
         Step(Web, web);
         Step(WebDirect, web + " --noproxy '*'");
+
+        // A name is refused where no name is looked up, so an address, which needs no looking up, is asked too.
+        Step(WebByAddress, web.Replace("https://github.com/", "https://1.1.1.1/", StringComparison.Ordinal) + " --noproxy '*'");
         if (lan is not null)
         {
             Step(Lan, $"{curl} --noproxy '*' http://{lan}:{port}/answer");

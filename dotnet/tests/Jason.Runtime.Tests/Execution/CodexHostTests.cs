@@ -46,7 +46,7 @@ public class CodexHostTests
                 "-c", "approval_policy=\"never\"",
                 "-c", "default_permissions=\"jason\"",
                 "-c", "permissions.jason.filesystem={\":minimal\"=\"read\", \":workspace_roots\"=\"read\", \"/home/someone/.local/bin/jason\"=\"read\", \"/home/someone/.net/jason/a1b2c3\"=\"read\", \"/home/someone/.jason/run\"=\"read\"}",
-                "-c", "permissions.jason.network={enabled=true, allow_local_binding=true}",
+                "-c", "permissions.jason.network={enabled=true, allow_local_binding=false, domains={\"127.0.0.1\"=\"allow\"}}",
                 "-c", "features.network_proxy=true",
                 "-c", "web_search=\"disabled\"",
                 "-c", "project_root_markers=[]",
@@ -273,6 +273,46 @@ public class CodexHostTests
             "/home/someone/.local/bin/jason", "/home/someone/.local/bin", "/home/someone/.net/jason/a1b2c3", "/home/someone/.net");
 
         Assert.Equal(("/home/someone/.local/bin/jason", "/home/someone/.net/jason/a1b2c3"), reads);
+    }
+
+    /// <summary>
+    /// A single-file build looks for what it unpacked under the home unless it is told where, and asks that the home be
+    /// readable and writable before it looks, which no sandbox of a role's makes it. So the child is told the base the
+    /// folder it may read stands under, and a host that knows no such base tells it nothing.
+    /// </summary>
+    [Fact]
+    public void A_role_is_told_where_the_jason_it_calls_home_with_is_already_unpacked()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, extractionBase: "/home/someone/.net");
+
+        Assert.Equal([new KeyValuePair<string, string>(ExtractedLibraries.BaseVariable, "/home/someone/.net")], host.Environment);
+        Assert.Empty(Host().Environment);
+    }
+
+    /// <summary>
+    /// Where the sandbox starts Codex's own executable again inside itself, as on Linux, that one file is readable; a
+    /// person's deny of it still wins, and a path the sandbox would read as a pattern is left out.
+    /// </summary>
+    [Theory]
+    [InlineData("/opt/codex/bin/codex", new string[0], ", \"/opt/codex/bin/codex\"=\"read\"}")]
+    [InlineData("/opt/codex/bin/codex", new[] { "Read(//opt/codex/bin/codex)" }, ", \"/opt/codex/bin/codex\"=\"deny\"}")]
+    [InlineData("/opt/[codex]/bin/codex", new string[0], "/.jason/run\"=\"read\"}")]
+    [InlineData(null, new string[0], "/.jason/run\"=\"read\"}")]
+    public void Codexs_own_executable_is_readable_where_its_sandbox_starts_it_again(string? own, string[] deny, string ends)
+    {
+        var asked = new List<string>();
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: program =>
+        {
+            asked.Add(program);
+            return own;
+        });
+
+        var filesystem = Assert.Single(
+            host.Compose(Revision(deny: deny), ["/usr/bin/node", "/opt/codex/codex.js"], NoFiles).Command,
+            word => word.StartsWith("permissions.jason.filesystem=", StringComparison.Ordinal));
+
+        Assert.EndsWith(ends, filesystem, StringComparison.Ordinal);
+        Assert.Equal(["/opt/codex/codex.js"], asked);
     }
 
     /// <summary>Any other build is a folder of many files, read whole, beside the base a build unpacks under by rule.</summary>

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
@@ -11,6 +12,12 @@ namespace Jason.Runtime.Execution.Hosts;
 /// own, named <c>jason</c> and given whole on the command line, that reads only what a role needs, writes nowhere, and
 /// reaches this machine's loopback, where the runtime listens, and no other address. A command the role runs is
 /// confined by that sandbox, not by its name.
+/// <para>
+/// Loopback is reached through the host's own network proxy, which lets <c>127.0.0.1</c> through and nothing else, and
+/// never past it: on Linux the sandbox has a network of its own, whose loopback is not this machine's, and on macOS a
+/// sandbox let onto loopback directly is let onto every address this machine has. The host names its proxy in the
+/// environment of every command, where the CLI's HTTP client, like any other, finds it.
+/// </para>
 /// <para>
 /// Built from the host's documentation and source for version 0.166.0 (the <c>rust-v0.166.0</c> tag): the brief is read
 /// from stdin when no prompt is given; <c>--ignore-user-config</c> leaves the person's <c>config.toml</c> unread while
@@ -47,8 +54,21 @@ namespace Jason.Runtime.Execution.Hosts;
 /// </param>
 /// <param name="windows">Whether the paths this host is given are Windows paths.</param>
 /// <param name="home">The person's home, for a deny written from it; the current user's unless a test says otherwise.</param>
+/// <param name="extractionBase">
+/// The base <paramref name="extractionDirectory"/> stands under, where that is the folder a single-file build unpacked
+/// into; null where the build unpacks nothing or the folder is unknown.
+/// </param>
+/// <param name="ownExecutable">
+/// Codex's own executable, from the file that starts it, where its sandbox must read it; null where no sandbox does.
+/// </param>
 public sealed class CodexHost(
-    string? runDirectory, string? executable, string? extractionDirectory, bool windows, string? home = null) : IAgentHost
+    string? runDirectory,
+    string? executable,
+    string? extractionDirectory,
+    bool windows,
+    string? home = null,
+    string? extractionBase = null,
+    Func<string, string?>? ownExecutable = null) : IAgentHost
 {
     /// <summary>The name of the permissions profile composed for every run.</summary>
     private const string Profile = "jason";
@@ -59,7 +79,7 @@ public sealed class CodexHost(
     /// </summary>
     private static readonly char[] PatternCharacters = ['*', '?', '[', ']', '{', '}'];
 
-    private readonly string home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private readonly string home = home ?? System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
 
     public AgentHostKind Kind => AgentHostKind.Codex;
 
@@ -94,17 +114,36 @@ public sealed class CodexHost(
     public static CodexHost ForThisProcess(JasonPaths? paths)
     {
         var windows = OperatingSystem.IsWindows();
+        var extracted = ExtractedLibraries.OfThisProcess();
         var (executable, extraction) = CallHomeReads(
             SelfExecutable.InstalledImage,
             ProgramResolver.ExecutableDirectory,
-            ExtractedLibraries.OfThisProcess(),
+            extracted,
             ExtractedLibraries.DefaultBase(
-                Environment.GetEnvironmentVariable(ExtractedLibraries.BaseVariable),
+                System.Environment.GetEnvironmentVariable(ExtractedLibraries.BaseVariable),
                 windows,
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile),
                 Path.GetTempPath()));
-        return new CodexHost(paths?.RunDirectory, executable, extraction, windows);
+        return new CodexHost(
+            paths?.RunDirectory,
+            executable,
+            extraction,
+            windows,
+            extractionBase: extracted is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(extracted)),
+            ownExecutable: OperatingSystem.IsLinux()
+                ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
+                : null);
     }
+
+    /// <summary>
+    /// Where the <c>jason</c> a role calls home with finds what it has already unpacked. Told nothing, a single-file build
+    /// looks under the home, and before it looks it asks that the home be readable and writable; in this sandbox it is
+    /// neither, and the build ends before its first line. Told the base, it asks nothing and reads the folder the
+    /// sandbox lets it read. The variable names a folder and gives access to nothing.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Environment { get; } = extractionBase is null
+        ? new Dictionary<string, string>()
+        : new Dictionary<string, string> { [ExtractedLibraries.BaseVariable] = extractionBase };
 
     /// <summary>
     /// What a role that calls home must read of the build it calls, beside the descriptor. A single-file build is one
@@ -180,7 +219,7 @@ public sealed class CodexHost(
             throw new ArgumentException("A launch names at least the program to start.", nameof(launch));
         }
 
-        var (entries, unreadable) = FileSystem(revision, memoryFiles);
+        var (entries, unreadable) = FileSystem(revision, launch[^1], memoryFiles);
         // A search is live only where the revision grants it and does not deny it: the host's deny wins over the grant.
         var search = revision.Tools.Contains(AgentTool.WebSearch) && !revision.Deny.Contains("WebSearch") ? "live" : "disabled";
 
@@ -202,10 +241,11 @@ public sealed class CodexHost(
                 // Nobody is asked: a step the sandbox refuses is refused.
                 "-c", "approval_policy=\"never\"",
 
-                // The sandbox, as one named profile: what may be read, nothing written, and loopback only.
+                // The sandbox, as one named profile: what may be read, nothing written, and loopback only, through the
+                // host's proxy.
                 "-c", $"default_permissions={TomlText.BasicString(Profile)}",
                 "-c", $"permissions.{Profile}.filesystem={{{string.Join(", ", entries.Select(entry => $"{TomlText.BasicString(entry.Path)}={TomlText.BasicString(entry.Access)}"))}}}",
-                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=true}}",
+                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=false, domains={{\"127.0.0.1\"=\"allow\"}}}}",
                 "-c", "features.network_proxy=true",
 
                 // On Windows, the elevated sandbox, always. The person's own choice of it is in the configuration this
@@ -317,13 +357,14 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The sandbox's filesystem entries, in order and each path once: what the host itself needs to start, the work
-    /// directory, what calling home reads, each memory file the launch names, and last each path the profile denies
+    /// directory, what calling home reads, the host's own executable where its sandbox starts it again (the file
+    /// <paramref name="program"/> comes to), each memory file the launch names, and last each path the profile denies
     /// reading. A deny wins over a read: a denied path the run would otherwise read is denied in the read's place, never
     /// dropped beside it. On Windows every path is written in the form a deny's is, an upper-case drive and forward
     /// slashes, whichever way the platform spelled it, so a read and a deny of one file are one key.
     /// </summary>
     private (List<(string Path, string Access)> Entries, List<string> Unreadable) FileSystem(
-        ExecutionProfileRevision revision, MemoryFileLocations memoryFiles)
+        ExecutionProfileRevision revision, string program, MemoryFileLocations memoryFiles)
     {
         var entries = new List<(string Path, string Access)>();
         void Add(string? path, string access)
@@ -350,6 +391,10 @@ public sealed class CodexHost(
         Add(executable, "read");
         Add(extractionDirectory, "read");
         Add(runDirectory, "read");
+        if (ownExecutable?.Invoke(program) is { } own && own.IndexOfAny(PatternCharacters) < 0)
+        {
+            Add(own, "read");
+        }
 
         var unreadable = new List<string>();
         foreach (var (level, path) in memoryFiles.NamedLevels())
