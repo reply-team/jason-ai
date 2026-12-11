@@ -643,7 +643,11 @@ into (where it names none, the base a build unpacks under: `.net` in the home, a
 itself before any command, and each memory file the launch names. That file is named only where it is Codex's own image, found
 through `program`, a link to it or the npm package's script, and its path holds no pattern character; where `program` is a
 shell script (the `codex` of pnpm or asdf) or a link to a manager (mise, Volta), the claim refuses the work with
-`host_not_available`, naming the file, and asks for Codex's own executable as the profile's `program`. A memory file whose path holds a
+`host_not_available`, naming the file, and the person sets the profile's `program` to the path of Codex's own executable
+(the `bin/codex` file of the platform package, `@openai/codex-linux-x64`), which the claim then accepts. A test holds
+these installs: a plain executable, a link to it or to a folder above it, npm's global install with the link npm puts on
+the path, a hoisted package, and a script whose executable is in its own package; and that a script of a package manager
+is refused. macOS does not have the question: its sandbox names no such file, and the proof ran there with none named. A memory file whose path holds a
 character the sandbox reads as a pattern (`* ? [ ] { }`) is left unreadable. Where `<data>/run`, the executable or its
 unpack folder holds one, a role could not call the runtime back, so the claim refuses the work with
 `host_not_available`, naming the path, before a child exists. A path the profile denies reading is denied, even one
@@ -659,7 +663,7 @@ proxy, an experimental feature in 0.177.1, which Codex names in every command's 
 through and no other address, and the sandbox lets a command reach nothing but the proxy, so a program that uses no
 proxy reaches nothing, loopback included. Every port of `127.0.0.1` is reached, because Codex's list takes a host and
 no port, so a program that listens there, a local proxy or an SSH tunnel among them, is reached too, and through it
-whatever it reaches. Inside a role `jason journal watch` ends in
+whatever it reaches. A role's calls home go through the agent host's own local proxy, and that process sees them whole. Inside a role `jason journal watch` ends in
 exit 1 with `websocket_required`, since the proxy takes the upgrade off, and a runtime that is gone is exit 1, "The
 runtime answered 502 with a body that is not JSON", where it is exit 3, `runtime_unreachable`, anywhere else. Codex runs a
 role's command in a login shell, so a file of `/etc/profile.d` that exports `http_proxy`, or `no_proxy=127.0.0.1`,

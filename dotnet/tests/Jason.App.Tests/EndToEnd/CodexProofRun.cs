@@ -23,7 +23,9 @@ namespace Jason.App.Tests.EndToEnd;
 /// Two edits are made to what the runtime composed, both by the stand-in host the runtime starts in Codex's place
 /// (<see cref="CodexVariable"/>): one setting is added, which model provider Codex asks, and, on Linux, the real Codex's
 /// path is put where the stand-in's was named, as the one file Codex's sandbox starts again inside itself. The provider is
-/// one Codex has built in, at the address <c>CODEX_OSS_BASE_URL</c> gives it. Codex's own folder is an empty one, so no
+/// one Codex has built in, at the address <c>CODEX_OSS_BASE_URL</c> gives it. Where Codex's commands can run, one thing
+/// more is added to Codex's environment, not to its command line: a proxy of the proof's own, as a company's would be,
+/// which passes on whatever it is asked and says what it was asked for. Codex's own folder is an empty one, so no
 /// person's sign-in is read.
 /// </para>
 /// </summary>
@@ -69,6 +71,9 @@ public sealed class CodexProofRun : IAsyncLifetime
     private readonly Dictionary<string, string> outside = [];
     private readonly List<(string Name, string Command)> steps = [];
     private Dictionary<string, string> writes = [];
+    private RecordingProxy? upstream;
+    private string runtimeAddress = string.Empty;
+    private int answerPort;
     private HttpListener? server;
 
     public static string? Codex => Named(CodexVariable);
@@ -101,6 +106,24 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>How the work item ended: its status, and its last error where it has one.</summary>
     public string Ended { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// The places Jason keeps of the run that hold the runtime's token: the attempt's logs, the work item as the runtime
+    /// answers for it, its trace among it, and the runtime's own logs. Empty where none does.
+    /// </summary>
+    public IReadOnlyList<string> TokenKeptIn { get; private set; } = [];
+
+    /// <summary>
+    /// What the proof's own proxy, which stands in Codex's environment as a company's would, was asked for, as
+    /// <c>host:port</c>; empty where there is none.
+    /// </summary>
+    public IReadOnlyList<string> UpstreamSaw => upstream?.Targets ?? [];
+
+    /// <summary>The address the runtime listens at, as a proxy is asked for it.</summary>
+    public string RuntimeAddress => runtimeAddress;
+
+    /// <summary>The address the proof's server stands at, where Codex's own requests for a model go.</summary>
+    public string AnswerAddress => $"127.0.0.1:{answerPort}";
+
     /// <summary>What Codex wrote on its standard error, in its own words.</summary>
     public string Complained { get; private set; } = string.Empty;
 
@@ -131,6 +154,7 @@ public sealed class CodexProofRun : IAsyncLifetime
             Ct);
 
         var port = FreePort();
+        answerPort = port;
         var lan = Codex is null ? null : LanAddress();
         if (Codex is not null && lan is null)
         {
@@ -139,6 +163,11 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         Compose(port, lan);
         Listen(port, lan);
+
+        if (Codex is not null && !Windows)
+        {
+            upstream = new RecordingProxy();
+        }
 
         await JasonAsync("runtime", "start");
         var program = Path.Combine(AppContext.BaseDirectory, Windows ? "Jason.FakeAgentHost.exe" : "Jason.FakeAgentHost");
@@ -177,6 +206,7 @@ public sealed class CodexProofRun : IAsyncLifetime
         finally
         {
             server?.Close();
+            upstream?.Dispose();
             try
             {
                 Directory.Delete(root, recursive: true);
@@ -299,15 +329,40 @@ public sealed class CodexProofRun : IAsyncLifetime
         }
 
         Say("THE ITEM", Ended, attempt.ToJsonString());
+        var descriptor = JsonNode.Parse(await File.ReadAllTextAsync(paths.DescriptorFile, Ct))!;
+        var token = (string)descriptor["token"]!;
+        var runtimeUri = new Uri((string)descriptor["base_url"]!);
+        runtimeAddress = $"{runtimeUri.Host}:{runtimeUri.Port}";
+        var kept = new List<string>();
+        void Holds(string place, string text)
+        {
+            if (text.Contains(token, StringComparison.Ordinal))
+            {
+                kept.Add(place);
+            }
+        }
+
+        Holds("the work item, its trace among it", read.ToJsonString());
         foreach (var log in Directory.EnumerateFiles(work, "*.log"))
         {
             var said = RuntimeLogs.ReadAllText(log);
             Say(Path.GetFileName(log), log, said);
+            Holds($"the attempt's {Path.GetFileName(log)}", said);
             if (Path.GetFileName(log) == "stderr.log")
             {
                 Complained = said;
             }
         }
+
+        if (Directory.Exists(paths.LogsDirectory))
+        {
+            foreach (var log in Directory.EnumerateFiles(paths.LogsDirectory, "*", SearchOption.AllDirectories))
+            {
+                Holds($"the runtime's log {Path.GetFileName(log)}", RuntimeLogs.ReadAllText(log));
+            }
+        }
+
+        TokenKeptIn = kept;
 
         if (OperatingSystem.IsMacOS())
         {
@@ -363,6 +418,11 @@ public sealed class CodexProofRun : IAsyncLifetime
         TestRuntimeEnvironment.Offline(start.Environment, Data);
         start.Environment[Windows ? "USERPROFILE" : "HOME"] = Home;
         start.Environment["CODEX_HOME"] = Path.Combine(root, "codex-home");
+        if (upstream is not null)
+        {
+            start.Environment["CODEX_PROOF_UPSTREAM"] = upstream.Address;
+        }
+
         start.Environment["CODEX_OSS_BASE_URL"] = server!.Prefixes.First() + "v1";
         start.Environment.Remove("CODEX_API_KEY");
         start.Environment.Remove("OPENAI_API_KEY");

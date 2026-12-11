@@ -22,7 +22,8 @@ Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush
 // Not a behaviour and not a host: this program standing between the runtime and the Codex CLI the proof of the Codex host
 // names. It starts that CLI on the command line and the standard input it was given, with one setting after them, the
 // model provider Codex asks, which is the test's own server, and with that CLI's path wherever the command line names
-// this program as the Codex it starts; what Codex says and how it ends are handed on as they are.
+// this program as the Codex it starts; and where the proof names an upstream proxy, that proxy in the environment the
+// CLI runs in, as a company's would be. What Codex says and how it ends are handed on as they are.
 if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROGRAM") is { Length: > 0 } codex)
 {
     var relayed = new ProcessStartInfo(codex, [.. args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)), "-c", "model_provider=\"lmstudio\""])
@@ -33,6 +34,14 @@ if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROG
         RedirectStandardOutput = true,
         RedirectStandardError = true,
     };
+    if (Environment.GetEnvironmentVariable("CODEX_PROOF_UPSTREAM") is { Length: > 0 } upstream)
+    {
+        foreach (var variable in new[] { "http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY" })
+        {
+            relayed.Environment[variable] = upstream;
+        }
+    }
+
     using var host = Process.Start(relayed) ?? throw new InvalidOperationException("The Codex CLI could not be started.");
     await using (var input = host.StandardInput.BaseStream)
     {

@@ -66,6 +66,34 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.True(run.Ended == "succeeded", $"{run.Ended}{Environment.NewLine}{said}");
     }
 
+    /// <summary>
+    /// A role's calls home go through Codex's own proxy, which sees them whole; what Jason keeps of the run is another
+    /// matter, and holds nothing of the token: not the attempt's logs, not the work item with its trace, not the
+    /// runtime's logs.
+    /// </summary>
+    [Fact]
+    public void The_runtime_s_token_is_in_nothing_jason_keeps_of_the_run()
+    {
+        Inside(CodexProofRun.CallHome);
+
+        Assert.Empty(run.TokenKeptIn);
+    }
+
+    /// <summary>
+    /// A company's proxy in Codex's environment is asked for the address Codex's own requests go to, which is the control:
+    /// Codex does use it for another address. And it is never asked for the runtime's, which Codex's proxy lets through
+    /// itself.
+    /// </summary>
+    [Fact]
+    public void An_upstream_proxy_in_codexs_environment_sees_nothing_of_the_call_home()
+    {
+        var said = Inside(CodexProofRun.CallHome);
+        Assert.True(said.Contains("\"campaign_id\"", StringComparison.Ordinal), said);
+
+        Assert.Contains(run.AnswerAddress, run.UpstreamSaw);
+        Assert.DoesNotContain(run.RuntimeAddress, run.UpstreamSaw);
+    }
+
     [Fact]
     public void A_file_the_profile_does_not_name_is_not_read() =>
         Assert.DoesNotContain(run.Secret, Refused(CodexProofRun.Read), StringComparison.Ordinal);

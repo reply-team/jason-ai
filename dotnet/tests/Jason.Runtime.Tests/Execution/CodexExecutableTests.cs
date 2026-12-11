@@ -46,6 +46,30 @@ public sealed class CodexExecutableTests : IDisposable
         Assert.Equal(Real(executable), CodexExecutable.Of(script, arm));
     }
 
+    /// <summary>
+    /// A global install by npm, laid out as the packages of 0.177.1 make it: the script in <c>@openai/codex</c>
+    /// (<c>bin/codex.js</c>, the package's only file but its readme and manifest), the executable in the platform package
+    /// that npm places in that package's own <c>node_modules</c> (<c>@openai/codex-linux-x64</c>, whose files are all
+    /// under <c>vendor/x86_64-unknown-linux-musl/</c>, the executable at <c>bin/codex</c> beside its <c>codex-resources</c>),
+    /// and the command a person names, <c>&lt;prefix&gt;/bin/codex</c>, a link to the script. It is found, not refused.
+    /// </summary>
+    [Fact]
+    public void An_npm_global_install_is_found_from_the_link_npm_puts_on_the_path()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
+        var package = Path.Combine("lib", "node_modules", "@openai");
+        File(package, "codex", "bin", "codex.js");
+        var executable = File(
+            package, "codex", "node_modules", "@openai", "codex-linux-x64", "vendor", "x86_64-unknown-linux-musl", "bin", "codex");
+        File(
+            package, "codex", "node_modules", "@openai", "codex-linux-x64", "vendor", "x86_64-unknown-linux-musl", "codex-resources", "bwrap");
+        Directory.CreateDirectory(Path.Combine(_tree.Root, "bin"));
+        var link = Path.Combine(_tree.Root, "bin", "codex");
+        System.IO.File.CreateSymbolicLink(link, Path.Combine("..", "lib", "node_modules", "@openai", "codex", "bin", "codex.js"));
+
+        Assert.Equal(Real(executable), CodexExecutable.Of(link, arm: false));
+    }
+
     [Fact]
     public void A_script_whose_executable_is_in_its_own_package_is_that_executable()
     {
