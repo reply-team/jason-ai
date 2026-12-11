@@ -121,8 +121,14 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>The address the runtime listens at, as a proxy is asked for it.</summary>
     public string RuntimeAddress => runtimeAddress;
 
-    /// <summary>The address the proof's server stands at, where Codex's own requests for a model go.</summary>
-    public string AnswerAddress => $"127.0.0.1:{answerPort}";
+    /// <summary>
+    /// The address Codex's own requests for a model go to, as the proxy in its environment is asked for it. It is a name
+    /// that resolves nowhere, which only that proxy reaches the proof's server by, so that Codex's run would not work if
+    /// Codex did not use the proxy for it.
+    /// </summary>
+    public string ModelAddress => $"{ModelHost}:{answerPort}";
+
+    private const string ModelHost = "model.invalid";
 
     /// <summary>What Codex wrote on its standard error, in its own words.</summary>
     public string Complained { get; private set; } = string.Empty;
@@ -166,7 +172,7 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         if (Codex is not null && !Windows)
         {
-            upstream = new RecordingProxy();
+            upstream = new RecordingProxy(new Dictionary<string, string> { [ModelHost] = "127.0.0.1" });
         }
 
         await JasonAsync("runtime", "start");
@@ -423,7 +429,9 @@ public sealed class CodexProofRun : IAsyncLifetime
             start.Environment["CODEX_PROOF_UPSTREAM"] = upstream.Address;
         }
 
-        start.Environment["CODEX_OSS_BASE_URL"] = server!.Prefixes.First() + "v1";
+        start.Environment["CODEX_OSS_BASE_URL"] = upstream is null
+            ? server!.Prefixes.First() + "v1"
+            : $"http://{ModelHost}:{answerPort}/v1";
         start.Environment.Remove("CODEX_API_KEY");
         start.Environment.Remove("OPENAI_API_KEY");
     }

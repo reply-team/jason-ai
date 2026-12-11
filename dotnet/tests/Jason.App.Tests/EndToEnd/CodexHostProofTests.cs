@@ -80,9 +80,9 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     }
 
     /// <summary>
-    /// A company's proxy in Codex's environment is asked for the address Codex's own requests go to, which is the control:
-    /// Codex does use it for another address. And it is never asked for the runtime's, which Codex's proxy lets through
-    /// itself.
+    /// A company's proxy in Codex's environment is asked for the address Codex's own requests for a model go to, a name that
+    /// resolves nowhere, which is the control: Codex does use it for another address, and its run would not work if it did
+    /// not. And it is never asked for the runtime's, which Codex's proxy lets through itself.
     /// </summary>
     [Fact]
     public void An_upstream_proxy_in_codexs_environment_sees_nothing_of_the_call_home()
@@ -90,7 +90,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         var said = Inside(CodexProofRun.CallHome);
         Assert.True(said.Contains("\"campaign_id\"", StringComparison.Ordinal), said);
 
-        Assert.Contains(run.AnswerAddress, run.UpstreamSaw);
+        Assert.Contains(run.ModelAddress, run.UpstreamSaw);
         Assert.DoesNotContain(run.RuntimeAddress, run.UpstreamSaw);
     }
 

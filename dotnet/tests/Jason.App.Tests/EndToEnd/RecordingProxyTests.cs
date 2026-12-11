@@ -42,6 +42,39 @@ public class RecordingProxyTests
         Assert.Equal([$"127.0.0.1:{port}"], proxy.Targets);
     }
 
+    /// <summary>A name that resolves nowhere, given as an alias, is reached through the proxy alone, and is recorded as named.</summary>
+    [Fact]
+    public async Task A_name_given_as_an_alias_is_passed_on_to_the_host_it_stands_for()
+    {
+        using var target = new TcpListener(IPAddress.Loopback, 0);
+        target.Start();
+        var port = ((IPEndPoint)target.LocalEndpoint).Port;
+        var served = Task.Run(async () =>
+        {
+            using var client = await target.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+            var stream = client.GetStream();
+            var buffer = new byte[4096];
+            var said = new StringBuilder();
+            while (!said.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+            {
+                said.Append(Encoding.ASCII.GetString(buffer, 0, await stream.ReadAsync(buffer, TestContext.Current.CancellationToken)));
+            }
+
+            await stream.WriteAsync(
+                Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"),
+                TestContext.Current.CancellationToken);
+            return said.ToString();
+        }, TestContext.Current.CancellationToken);
+
+        using var proxy = new RecordingProxy(new Dictionary<string, string> { ["model.invalid"] = "127.0.0.1" });
+        using var http = new HttpClient(new SocketsHttpHandler { Proxy = new WebProxy(proxy.Address), UseProxy = true });
+        var answer = await http.GetStringAsync($"http://model.invalid:{port}/v1/models", TestContext.Current.CancellationToken);
+
+        Assert.Equal("ok", answer);
+        Assert.Contains($"Host: 127.0.0.1:{port}", await served, StringComparison.Ordinal);
+        Assert.Equal([$"model.invalid:{port}"], proxy.Targets);
+    }
+
     [Fact]
     public async Task A_tunnel_is_opened_and_its_target_is_recorded()
     {

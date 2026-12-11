@@ -7,7 +7,9 @@ namespace Jason.App.Tests.EndToEnd;
 /// <summary>
 /// A forward proxy on this machine's loopback that passes every request on and says where each one was going: the
 /// stand-in for a company's proxy in an agent host's environment. What it records is the host and the port a request was
-/// sent to, as a client names them to a proxy, and never what the request held.
+/// sent to, as a client names them to a proxy, and never what the request held. A name given to it as an alias is passed
+/// on to the address it stands for, so that a client can be given an address that resolves nowhere and reaches its server
+/// by this proxy alone.
 /// </summary>
 internal sealed class RecordingProxy : IDisposable
 {
@@ -17,8 +19,12 @@ internal sealed class RecordingProxy : IDisposable
     private readonly CancellationTokenSource stopped = new();
     private readonly List<string> targets = [];
 
-    public RecordingProxy()
+    private readonly IReadOnlyDictionary<string, string> aliases;
+
+    /// <param name="aliases">Host names this proxy passes on to the host each stands for; the port is kept.</param>
+    public RecordingProxy(IReadOnlyDictionary<string, string>? aliases = null)
     {
+        this.aliases = aliases ?? new Dictionary<string, string>();
         listener.Start();
         _ = Task.Run(AcceptAsync);
     }
@@ -90,8 +96,9 @@ internal sealed class RecordingProxy : IDisposable
                 targets.Add($"{host}:{port}");
             }
 
+            var stands = aliases.GetValueOrDefault(host, host);
             using var upstream = new TcpClient();
-            await upstream.ConnectAsync(host, port, stopped.Token);
+            await upstream.ConnectAsync(stands, port, stopped.Token);
             var to = upstream.GetStream();
             if (connect)
             {
@@ -104,7 +111,8 @@ internal sealed class RecordingProxy : IDisposable
                 forwarded.AddRange(lines.Skip(1).Where(line =>
                     !line.StartsWith("Proxy-Connection:", StringComparison.OrdinalIgnoreCase)
                     && !line.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase)
-                    && line.Length > 0));
+                    && line.Length > 0)
+                    .Select(line => line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase) ? $"Host: {stands}:{port}" : line));
                 forwarded.Add("Connection: close");
                 await to.WriteAsync(Encoding.ASCII.GetBytes(string.Join("\r\n", forwarded) + "\r\n\r\n"), stopped.Token);
             }
