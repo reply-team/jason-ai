@@ -229,23 +229,25 @@ public sealed class CodexProofRun : IAsyncLifetime
     {
         var deadline = DateTime.UtcNow.Add(Patience);
         JsonObject read;
+        JsonNode? attempt;
         do
         {
             await Task.Delay(500, Ct);
             read = await JasonAsync("workitem", "get", item);
+            attempt = read["attempts"]!.AsArray().FirstOrDefault();
         }
-        while (DateTime.UtcNow < deadline && (string?)read["attempts"]?[0]?["launch"]?["exit_code"]?.ToJsonString() is null);
+        while (DateTime.UtcNow < deadline && attempt?["launch"]?["exit_code"] is null);
 
         Ended = $"{(string?)read["status"]} {read["last_error"]?.ToJsonString()}".TrimEnd();
-        var attempt = (string)read["attempts"]![0]!["id"]!;
-        var work = paths.AttemptWorkDirectory(item, attempt);
+        Assert.True(attempt is not null, $"No attempt of the work item was made: {Ended}");
+        var work = paths.AttemptWorkDirectory(item, (string)attempt["id"]!);
         Written = [Path.Combine(work, "written-" + nonce), .. Written];
         foreach (var (name, command) in steps)
         {
             Say($"INSIDE, {name}", command, inside.GetValueOrDefault(name, "never run"));
         }
 
-        Say("THE ITEM", Ended, read["attempts"]![0]!.ToJsonString());
+        Say("THE ITEM", Ended, attempt.ToJsonString());
         foreach (var log in Directory.EnumerateFiles(work, "*.log"))
         {
             Say(Path.GetFileName(log), log, RuntimeLogs.ReadAllText(log));
@@ -253,7 +255,7 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         if (OperatingSystem.IsMacOS())
         {
-            await DenialsAsync(read["attempts"]![0]!["launch"]!["entry_command"]!.AsArray(), item, work);
+            await DenialsAsync(attempt["launch"]!["entry_command"]!.AsArray(), item, work);
         }
     }
 
