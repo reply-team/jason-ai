@@ -92,7 +92,7 @@ jobs:
           # A Windows 11 new enough for MXC, which windows-latest, a Windows Server, is not.
           - { system: Windows, os: windows-11-arm, codex: measured }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -111,18 +111,15 @@ jobs:
         run: |
           $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
           "##### WINDOWS $($v.ProductName) $($v.DisplayVersion) $($v.CurrentBuild).$($v.UBR)"
-          $jason = Join-Path $HOME '.cache/jason-codex-proof/jason/jason.exe'
-          foreach ($one in @(
-              'current|mxc', 'current|mxc,open', 'current|mxc,binding', 'measured|mxc,binding', 'current|mxc,binding,dir'
-              'measured|mxc,open,dir', 'current|mxc,binding,dir,deny'
-              'current|unelevated,root,online', 'measured|unelevated,root,online'
-              'current|setup,root,real,ace', 'current|tmpdir,descriptor,dir', 'measured|tmpdir,descriptor,dir'
-              'current|tmpdir,descriptor,dir,deny,own')) {
-            $codex, $trial = $one -split '\|'
-            "##### TRIAL $codex $trial $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
+          # Where the installer puts it, once as this machine's own build and once as the x64 one a release ships.
+          $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason\jason.exe'
+          foreach ($one in @('win-arm64|current|mxc,binding,dir,short,denied', 'win-x64|current|mxc,binding,dir,short')) {
+            $rid, $codex, $trial = $one -split '\|'
+            "##### TRIAL $rid $codex $trial $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
+            Remove-Item -Recurse -Force (Split-Path $jason) -ErrorAction Ignore
+            dotnet publish dotnet/src/Jason.App --configuration Release --runtime $rid --self-contained -p:PublishSingleFile=true --output (Split-Path $jason) | Select-Object -Last 2
             $env:CODEX_PROOF_TRIAL = $trial
-            $more = (Test-Path $jason) ? @('-Jason', $jason) : @()
-            & pwsh -NoProfile -File ./.github/scripts/Test-CodexHost.ps1 -Codex $codex -SetUpWindowsSandbox @more
-            "##### ENDED $codex $trial exit $LASTEXITCODE"
+            & pwsh -NoProfile -File ./.github/scripts/Test-CodexHost.ps1 -Codex $codex -SetUpWindowsSandbox -Jason $jason
+            "##### ENDED $rid $codex $trial exit $LASTEXITCODE"
           }
           exit 0

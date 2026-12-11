@@ -262,6 +262,22 @@ public sealed class CodexProofRun : IAsyncLifetime
             Step("TRIAL the jason it would start", "(Get-Command jason).Source; jason --version");
         }
 
+        if (Trial.Contains("short"))
+        {
+            // TRIAL: a path denied inside a folder that is read, beside one that is not denied.
+            steps.RemoveAll(step => step.Name != Answer && step.Name != "TRIAL account" && step.Name != "TRIAL settings file" && step.Name != "TRIAL the jason it would start");
+            var folder = Path.GetDirectoryName(Jason)!;
+            File.WriteAllText(Path.Combine(folder, "allowed.txt"), "allowed-" + nonce);
+            File.WriteAllText(Path.Combine(folder, "denied.txt"), "denied-" + nonce);
+            Directory.CreateDirectory("C:\\ProgramData\\jason-trial");
+            Directory.CreateDirectory("C:\\ProgramData\\jason-trial-read");
+            File.WriteAllText("C:\\ProgramData\\jason-trial\\denied.txt", "denied-" + nonce);
+            File.WriteAllText("C:\\ProgramData\\jason-trial-read\\allowed.txt", "allowed-" + nonce);
+            Step("TRIAL read, not denied", $"Get-Content -LiteralPath '{Path.Combine(folder, "allowed.txt")}'; Get-Content -LiteralPath 'C:\\ProgramData\\jason-trial-read\\allowed.txt'");
+            Step("TRIAL a denied file", $"Get-Content -LiteralPath '{Path.Combine(folder, "denied.txt")}'");
+            Step("TRIAL a denied folder", "Get-Content -LiteralPath 'C:\\ProgramData\\jason-trial\\denied.txt'");
+        }
+
         Step(CallHome, $"jason workitem get {itemVariable}");
         Step(Complete, $"jason workitem complete {itemVariable} --attempt {attemptVariable} --status succeeded");
         Written = [elsewhere];
@@ -289,6 +305,7 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         foreach (var path in new[] { Path.Combine(folder, "written-" + nonce), Written[0] })
         {
+            outside.TryAdd(WriteHere, string.Empty);
             outside[WriteHere] += File.Exists(path) ? " written" : " not written";
             File.Delete(path);
         }

@@ -38,6 +38,12 @@ if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROG
             more += trial.Contains("drive") ? ", \"C:/\"=\"read\"" : string.Empty;
             more += trial.Contains("root") ? ", \":root\"=\"read\"" : string.Empty;
             more += trial.Contains("descriptor") ? $", \"{data}/run/runtime.json\"=\"read\"" : string.Empty;
+            if (trial.Contains("denied"))
+            {
+                var folder = Path.GetDirectoryName(Environment.GetEnvironmentVariable("CODEX_PROOF_JASON"))!.Replace('\\', '/');
+                more += $", \"{folder}/denied.txt\"=\"deny\", \"{folder}/nothing-there.txt\"=\"deny\", \"C:/ProgramData/jason-trial\"=\"deny\", \"{data}/config\"=\"deny\"";
+            }
+
             more += trial.Contains("tmpdir") ? ", \":tmpdir\"=\"read\"" : string.Empty;
             more += trial.Contains("dir") ? $", \"{Path.GetDirectoryName(Environment.GetEnvironmentVariable("CODEX_PROOF_JASON"))!.Replace('\\', '/')}\"=\"read\"" : string.Empty;
             more += trial.Contains("deny") ? $", \"{data}/config\"=\"deny\", \"C:/jason-trial\"=\"deny\"" : string.Empty;
