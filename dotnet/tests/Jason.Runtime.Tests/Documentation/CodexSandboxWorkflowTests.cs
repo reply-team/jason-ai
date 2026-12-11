@@ -31,6 +31,10 @@ public sealed class CodexSandboxWorkflowTests
     [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/AiRoleCommand.cs", true)]
     [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/AttemptTrace.cs", true)]
     [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Contracts/Discovery/JasonPaths.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/tests/Jason.App.Tests/EndToEnd/RecordingProxy.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/OutputPump.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/TokenRedactor.cs", true)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Contracts/Plugins/Redactor.cs", true)]
     [InlineData("pull_request", "main", "release/0.15", Ours, "docs/plugins.md", true)]
     [InlineData("pull_request", "main", "release/0.15", "someone/jason", "docs/plugins.md", false)]
     [InlineData("pull_request", "main", "feature/the-change", Ours, "docs/plugins.md", false)]
@@ -50,18 +54,22 @@ public sealed class CodexSandboxWorkflowTests
     }
 
     /// <summary>
-    /// The systems the page says the proof ran on are the images its matrix names, not labels that move: Ubuntu 26.04 and
-    /// macOS 26 as the page and the Codex row say, and only Windows, which the page names by no version, a floating one.
+    /// The systems the page says the proof ran on are the images its matrix names, not labels that move: the page's "Proven
+    /// with" sentence names Ubuntu and macOS by their versions, so those are the images' versions, and Windows, which it
+    /// names by none, is the floating label.
     /// </summary>
     [Fact]
     public void The_matrix_names_the_images_the_page_names()
     {
+        var page = System.Text.RegularExpressions.Regex.Replace(Read(["docs", "execution-profiles.md"]), @"\s+", " ");
+        var proven = System.Text.RegularExpressions.Regex.Match(page, @"Proven with Codex [\d.]+, the CLI itself running a role, on Ubuntu (\d+\.\d+) \([^)]*\), macOS (\d+) \([^)]*\) and Windows\.");
+        Assert.True(proven.Success, "The page's \"Proven with\" sentence is not of the shape this test reads.");
         var matrix = Mapping(Mapping(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "proof"), "strategy"), "matrix");
         var systems = Assert.IsType<YamlSequenceNode>(Node(matrix, "include")).Children.Cast<YamlMappingNode>()
             .ToDictionary(row => Scalar(row, "system")!, row => Scalar(row, "os")!, StringComparer.Ordinal);
 
-        Assert.Equal("macos-26", systems["macOS"]);
-        Assert.Equal("ubuntu-26.04", systems["Linux"]);
+        Assert.Equal($"ubuntu-{proven.Groups[1].Value}", systems["Linux"]);
+        Assert.Equal($"macos-{proven.Groups[2].Value}", systems["macOS"]);
         Assert.Equal("windows-latest", systems["Windows"]);
     }
 

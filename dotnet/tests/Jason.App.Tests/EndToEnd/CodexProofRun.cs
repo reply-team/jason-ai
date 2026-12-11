@@ -179,8 +179,8 @@ public sealed class CodexProofRun : IAsyncLifetime
         var program = Path.Combine(AppContext.BaseDirectory, Windows ? "Jason.FakeAgentHost.exe" : "Jason.FakeAgentHost");
         if (!Windows)
         {
-            // Off Windows the claim takes as Codex's own an executable image whose file is named codex, so the stand-in
-            // is that file's copy beside itself, where its libraries are.
+            // On Linux the claim takes as Codex's own an executable image whose file is named codex (macOS makes no such check),
+            // so the stand-in is that file's copy beside itself, where its libraries are.
             var named = Path.Combine(AppContext.BaseDirectory, "codex");
             if (!File.Exists(named))
             {

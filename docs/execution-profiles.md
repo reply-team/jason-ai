@@ -649,7 +649,9 @@ the verb, and the person sets the profile's program, `jason profile update <prof
 Codex's own executable, which the claim then accepts: the `bin/codex` file of the release archive or of the standalone
 installer, or, in npm's platform package (`@openai/codex-linux-x64`, `@openai/codex-linux-arm64`), the file
 `vendor/<triple>/bin/codex` that Codex's own launcher starts (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`;
-under pnpm that package is deep in pnpm's store). Unit tests over built trees hold these installs, which are made for the
+under pnpm that package is deep in pnpm's store, in a folder named for Codex's version, so the next Codex update makes the
+path vanish and the claim refuses again; the npm package's own `codex.js` under pnpm's global `node_modules` is a path that
+stays, and the claim accepts it where the platform package is beside it, at the price of `node` on the runtime's path). Unit tests over built trees hold these installs, which are made for the
 tests and are not Codex's own: a plain executable, a link to it or to a folder above it, the standalone installer's layout
 (a link to a file reached through a linked folder), npm's global install with the link npm puts on the path, a hoisted
 package, and a script whose executable is in its own package; and that a script of a package manager and the image of a

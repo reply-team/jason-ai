@@ -343,6 +343,7 @@ public class CodexHostTests
         Assert.Contains("Codex's own executable", problem, StringComparison.Ordinal);
         Assert.Contains("jason profile update <profile> --program <path>", problem, StringComparison.Ordinal);
         Assert.Contains("bin/codex", problem, StringComparison.Ordinal);
+        Assert.Contains("the npm package's script whose package for this system is beside it", problem, StringComparison.Ordinal);
     }
 
     [Fact]

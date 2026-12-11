@@ -102,22 +102,27 @@ public sealed class CodexExecutableTests : IDisposable
     /// <summary>
     /// Volta's <c>codex</c> is a link to <c>volta-shim</c> and mise's a link to <c>mise</c>, each an executable image of the
     /// manager and not Codex's own file, which the sandbox starts again by the path the system knows it by: neither is named,
-    /// so the launch is refused before a child exists. Only an image whose file is named <c>codex</c> is Codex's own.
+    /// so the launch is refused before a child exists. Only an image whose file is named <c>codex</c> is Codex's own. This
+    /// is the image alone; the link to it is the next test.
     /// </summary>
     [Theory]
+    [Critical(Family.S6, "the image of a package manager is not taken for Codex's own, whose sandbox would start none")]
+    [InlineData("volta-shim", ".volta", "bin")]
+    [InlineData("mise", "mise", "bin")]
+    public void The_image_of_a_manager_is_none(string manager, params string[] folder)
+    {
+        Assert.Null(CodexExecutable.Of(File([.. folder, manager]), arm: false));
+    }
+
+    /// <summary>The same through the link a manager places as <c>codex</c>, which is the form a person meets it in.</summary>
+    [Theory]
+    [Critical(Family.S6, "the link a package manager places as codex is not taken for Codex's own")]
     [InlineData("volta-shim", ".volta", "bin")]
     [InlineData("mise", "mise", "bin")]
     public void A_link_to_the_image_of_a_manager_is_none(string manager, params string[] folder)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
         var image = File([.. folder, manager]);
-        Assert.Null(CodexExecutable.Of(image, arm: false));
-
-        // A link is made without a right of its own off Windows alone.
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var shims = Path.Combine(_tree.Root, "shims");
         Directory.CreateDirectory(shims);
         var link = Path.Combine(shims, "codex");
@@ -132,6 +137,7 @@ public sealed class CodexExecutableTests : IDisposable
     /// <c>releases</c>, so the file is reached through a link on the way and is found, not refused.
     /// </summary>
     [Fact]
+    [Critical(Family.S6, "the standalone installer's layout is found through its links, not refused")]
     public void The_standalone_installers_layout_is_found_through_a_linked_folder()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");

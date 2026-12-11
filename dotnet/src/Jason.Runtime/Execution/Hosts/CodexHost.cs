@@ -115,7 +115,7 @@ public sealed class CodexHost(
         return ownExecutable(program) switch
         {
             null => $"codex cannot be started from '{program}': it is not Codex's own executable, nor a link to it, nor the "
-                + "npm package's script that starts it, and Codex's sandbox starts that executable again inside itself, so "
+                + "npm package's script whose package for this system is beside it, and Codex's sandbox starts that executable again inside itself, so "
                 + "no command of a role would run. Name Codex's own executable, the file named codex under bin/ in its package for this "
                 + "system (vendor/<triple>/bin/codex in npm's @openai/codex-linux-x64 or -arm64), as the profile's program with "
                 + "`jason profile update <profile> --program <path>`.",
