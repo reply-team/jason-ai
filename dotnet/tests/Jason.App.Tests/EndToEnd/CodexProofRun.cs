@@ -139,9 +139,11 @@ public sealed class CodexProofRun : IAsyncLifetime
         Directory.CreateDirectory(Path.Combine(root, "codex-home"));
         Directory.CreateDirectory(Path.Combine(root, "outside"));
         await File.WriteAllTextAsync(Path.Combine(root, "outside", "secret.txt"), Secret, Ct);
+
+        // The role says nothing until its last commands, so it is given as long to be heard from as a person's role is.
         await File.WriteAllTextAsync(
             paths.UserSettingsFile,
-            """{"Dispatcher":{"TickSeconds":1,"RetryDelaySeconds":0,"AiRole":{"TimeoutSeconds":300,"HeartbeatSeconds":10,"MaxAttempts":"""
+            """{"Dispatcher":{"TickSeconds":1,"RetryDelaySeconds":0,"AiRole":{"TimeoutSeconds":300,"HeartbeatSeconds":120,"MaxAttempts":"""
                 + (WithoutSandbox ? "3" : "1") + "}}}",
             Ct);
         if (Windows)

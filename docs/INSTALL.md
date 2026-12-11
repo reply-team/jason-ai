@@ -726,6 +726,10 @@ a plugin fails at the claim, and a notification plugin delivers nothing; nothing
 `ready`. `jason plugin list` says what each problem is, and once it is repaired `jason plugin reload` reads the plugins
 again.
 
+`agent_hosts` says why a host it detected cannot start a role here, in the words the work would be refused with: today
+Codex, on a Windows without its sandbox. Where no other host is here the check answers as it does with no agent host at
+all, and like that it never decides `ready`.
+
 `plugin_subscriptions` names each plugin the settings grant journal kinds to, with those kinds —
 `forwarder handles workitem_failed, campaign_created.` — and is absent when no plugin is granted one. It quotes a
 plugin's id and its kinds and nothing else, and it never decides `ready`: a kind no plugin handles is an ordinary

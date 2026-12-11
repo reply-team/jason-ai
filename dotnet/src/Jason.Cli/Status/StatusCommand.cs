@@ -99,6 +99,10 @@ public static class StatusCommand
         since the last deployment is not known here: the next deployment finds it and says so. Cards are one way to
         see what waits and never the only one, so the check never decides readiness.
 
+        The agent hosts check says why a host it detected cannot start a role here, in the words the work would
+        be refused with: today Codex, on a Windows without the sandbox it keeps a role in. Where no other host
+        is here it answers as with no agent host at all, and like that it never decides readiness.
+
         The roles check reads the same profiles, and Roles:DefaultExecutionProfile as the runtime would:
         JASON_Roles__DefaultExecutionProfile over the settings file, the value as written, with nothing trimmed;
         a padded, capitalised or blank value is one the runtime refuses, and the check says so. It is ok only

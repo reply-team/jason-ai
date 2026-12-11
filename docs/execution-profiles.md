@@ -548,7 +548,8 @@ and the harness root carries `AGENTS.md`. `jason skills install --root <dir>` de
 name. A launched role runs on a host a profile names, and a profile can name only a host this build knows: the
 `host` column below is the vocabulary, and a profile naming any other word is refused when it is written. `jason
 status` says which of these hosts it detected on this machine and whether every enabled profile names one of them
-(`agent_hosts`).
+(`agent_hosts`). A host it detected that cannot start here, Codex on a Windows without its sandbox, is said there with the
+reason, and is no host where no other is here.
 
 | Host | `host` | Skills root `jason skills install` deploys to | Role's skill in the work directory | Reads in place of `AGENTS.md` | Background roles in this build | Checked against | Tools | Reads a memory file by | Takes the brief | Starts interactively with a first prompt | Takes a second folder in a person's session |
 |---|---|---|---|---|---|---|---|---|---|---|---|

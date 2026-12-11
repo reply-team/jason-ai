@@ -3,6 +3,7 @@ using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Harness;
+using Jason.Contracts.Hosts;
 using Jason.Runtime.Persistence;
 
 namespace Jason.Runtime.Execution.Hosts;
@@ -68,7 +69,7 @@ namespace Jason.Runtime.Execution.Hosts;
 /// <param name="ownExecutable">
 /// Codex's own executable, from the file that starts it, where its sandbox must read it; null where no sandbox does.
 /// </param>
-/// <param name="sandboxed">Whether this Windows has the sandbox a run names; asked of no other system, and true where nothing says.</param>
+/// <param name="sandboxProblem">Why this machine has no sandbox for a run, or null where it has one (<see cref="HostSandbox"/>).</param>
 /// <param name="folderProblem">Why a folder a role reads whole on Windows may not be, or null where each may; asked of no other system.</param>
 public sealed class CodexHost(
     string? runDirectory,
@@ -78,7 +79,7 @@ public sealed class CodexHost(
     string? home = null,
     string? extractionBase = null,
     Func<string, string?>? ownExecutable = null,
-    Func<bool>? sandboxed = null,
+    Func<string?>? sandboxProblem = null,
     Func<string?>? folderProblem = null) : IAgentHost
 {
     /// <summary>The name of the permissions profile composed for every run.</summary>
@@ -103,11 +104,9 @@ public sealed class CodexHost(
     /// </summary>
     public string? LaunchProblem()
     {
-        if (windows && sandboxed?.Invoke() == false)
+        if (sandboxProblem?.Invoke() is { } unsandboxed)
         {
-            return "codex keeps a role inside Microsoft eXecution Containers, a sandbox this Windows does not have. Windows 11 "
-                + "brings it with its update of August 2026, KB5120998 (KB5120996 on 26H1), and with every later one: install "
-                + "what Windows Update offers, or put another host in the profile.";
+            return unsandboxed;
         }
 
         foreach (var (path, what) in new[]
@@ -210,7 +209,7 @@ public sealed class CodexHost(
             ownExecutable: OperatingSystem.IsLinux()
                 ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
                 : null,
-            sandboxed: windows ? () => WindowsApiSet.IsPresent(WindowsApiSet.SecurityEnvironment) : null,
+            sandboxProblem: () => HostSandbox.Problem(AgentHostKind.Codex),
             folderProblem: () => paths is not null && ProgramResolver.ExecutableDirectory is { } folder && harnessRoot?.Invoke() is { } root
                 ? FolderProblem(folder, SystemFolders(), paths.Root, root, System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile))
                 : null);

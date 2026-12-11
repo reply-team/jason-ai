@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Jason.Runtime.Execution.Hosts;
+namespace Jason.Contracts.Hosts;
 
 /// <summary>
 /// Whether this Windows has a set of functions, by the set's name: Windows's own answer to whether a program may use what

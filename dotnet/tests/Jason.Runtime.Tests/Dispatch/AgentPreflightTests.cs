@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
 using Jason.Contracts.Execution;
+using Jason.Contracts.Hosts;
 using Jason.Contracts.Ids;
 using Jason.Contracts.Programs;
 using Jason.Runtime.Configuration;
@@ -418,7 +419,7 @@ public class AgentPreflightTests
     public async Task A_codex_run_on_a_windows_with_no_sandbox_is_refused_once_before_a_child_exists()
     {
         using var harness = new Harness(hosts: [new ClaudeCodeHost(), new CodexHost(
-            @"C:\data\run", @"C:\Programs\jason", @"C:\Temp\.net\jason\a1b2c3", windows: true, home: @"C:\home", sandboxed: () => false)]);
+            @"C:\data\run", @"C:\Programs\jason", @"C:\Temp\.net\jason\a1b2c3", windows: true, home: @"C:\home", sandboxProblem: () => HostSandbox.Problem(AgentHostKind.Codex, windows: true, present: () => false))]);
         using var database = new TestDatabase();
         await using var db = database.Open();
         await SeedProfileAsync(db, "codex", "codex", host: AgentHostKind.Codex);

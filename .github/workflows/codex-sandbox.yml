@@ -57,6 +57,8 @@ jobs:
           $proven = @(
             '.github/scripts/Test-CodexHost.ps1'
             '.github/workflows/codex-sandbox.yml'
+            'dotnet/src/Jason.Contracts/Hosts/HostSandbox.cs'
+            'dotnet/src/Jason.Contracts/Hosts/WindowsApiSet.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/CodexExecutable.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/CodexHost.cs'
             'dotnet/tests/Jason.App.Tests/EndToEnd/CodexHostProofTests.cs'

@@ -1,6 +1,7 @@
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
+using Jason.Contracts.Hosts;
 using Jason.Runtime.Execution.Hosts;
 using Jason.Runtime.Hosting.Modules;
 using Jason.Runtime.Persistence;
@@ -127,15 +128,22 @@ public class CodexHostTests
     [Critical(Family.S6, "with no sandbox on this machine no role is started")]
     public void On_a_windows_without_its_sandbox_no_run_starts_and_the_sentence_names_the_update()
     {
-        var without = new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true, sandboxed: () => false).LaunchProblem();
+        string? Says(bool windows, bool present) =>
+            new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows, sandboxProblem: () => HostSandbox.Problem(AgentHostKind.Codex, windows, () => present)).LaunchProblem();
+
+        var without = Says(windows: true, present: false);
 
         Assert.NotNull(without);
         Assert.Contains("Windows 11", without, StringComparison.Ordinal);
         Assert.Contains("KB5120998", without, StringComparison.Ordinal);
         Assert.Contains("KB5120996", without, StringComparison.Ordinal);
         Assert.Contains("another host", without, StringComparison.Ordinal);
-        Assert.Null(new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true, sandboxed: () => true).LaunchProblem());
-        Assert.Null(new CodexHost(Run, Executable, Extraction, windows: false, sandboxed: () => false).LaunchProblem());
+        Assert.Null(Says(windows: true, present: true));
+        Assert.Null(Says(windows: false, present: false));
+        Assert.All(Enum.GetValues<AgentHostKind>().Where(kind => kind != AgentHostKind.Codex), kind => Assert.Null(HostSandbox.Problem(kind, windows: true, () => false)));
+
+        // Of this machine, whatever it is: the claim's answer is the one `jason status` gives, asked of the same function.
+        Assert.Equal(HostSandbox.Problem(AgentHostKind.Codex), CodexHost.ForThisProcess(paths: null).LaunchProblem());
     }
 
     /// <summary>What the folder read on Windows may not hold is asked at every claim, and refuses the run in its own sentence.</summary>
@@ -143,7 +151,7 @@ public class CodexHostTests
     [Critical(Family.S6, "the folder a run reads opens no file the sandbox keeps from it")]
     public void On_windows_a_folder_that_would_open_too_much_starts_no_run()
     {
-        Assert.Equal("too much", new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true, sandboxed: () => true, folderProblem: () => "too much").LaunchProblem());
+        Assert.Equal("too much", new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true, folderProblem: () => "too much").LaunchProblem());
         Assert.Null(new CodexHost(Run, Executable, Extraction, windows: false, folderProblem: () => "too much").LaunchProblem());
     }
 
