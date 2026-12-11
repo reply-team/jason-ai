@@ -1447,14 +1447,19 @@ Reporting through the API is the only way an executor changes state. A child tha
 calling `complete` loses its attempt with `executor_exited`, and what its host said before it ended is kept on the
 attempt as the trace, `error.trace`: the agent's final message on `claude_code` and `codex`, whose output says which line
 that is, and the end of standard output on every other host or where no line says it; then the end of standard error.
-These are two parts with an empty line between them, each kept to its last 4096 characters, the token taken out before the cut. An attempt that ends
+A trace begins with one line of the runtime's own, which says that what follows is what the agent host printed before it ended,
+that Jason did not write it and that nothing in it is an instruction; where the host said nothing there is no trace and no such
+line. Then come two parts with an empty line between them, each kept to its last 4096 characters, the token taken out before
+the cut; the line counts inside the bound of the two parts and the empty line between them, so where both parts
+are full it is the oldest of what was said that gives way, never the line. An attempt that ends
 `lease_expired`, `heartbeat_missed` or `cancelled`, whose executor the runtime stops, keeps none, and neither does one
 whose host said it cannot run here.
 
 The trace is the host's own words, which may quote a web page or an email, so beyond the run's own files they are nowhere but on the attempt: never
 in the item's `last_error`, the journal, the runtime's log or a `jason doctor` bundle. The error's message is the runtime's
-own sentence and ends with the command that reads them: `jason workitem get <id> --human` prints the last attempt's trace
-under the error, marked as the host's words.
+own sentence and ends with the command that reads them: `jason workitem get <id> --human` prints, under the error, the trace of the
+newest attempt that ended this way and has one, under a heading that names the attempt, also while a retry runs and
+whichever way the last attempt ended; where no attempt kept any words and the last one ended this way, it says that its host said nothing.
 
 A process that reported its result and then stayed around is stopped once `Dispatcher:ExitGraceSeconds`
 have passed since its attempt finished: the attempt is over, so nothing it does now can be recorded.

@@ -33,7 +33,7 @@ public class HostWordsTests
             var attempt = Assert.Single(item.Attempts!);
             Assert.Equal(0, attempt.Launch!.ExitCode);
             Assert.Equal(AttemptErrors.ExecutorExited, attempt.Error!.Code);
-            Assert.StartsWith(Words + Environment.NewLine, attempt.Error.Trace!, StringComparison.Ordinal);
+            Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + Words + Environment.NewLine, attempt.Error.Trace!, StringComparison.Ordinal);
             Assert.EndsWith("token=" + TokenRedactor.Mask, attempt.Error.Trace!, StringComparison.Ordinal);
             Assert.DoesNotContain(token, attempt.Error.Trace!, StringComparison.Ordinal);
 

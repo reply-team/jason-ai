@@ -509,7 +509,7 @@ public class AiRoleCommandTests
         var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
         Assert.Equal(0, exited.ExitCode);
         Assert.True(exited.Launch.StdoutTruncated);
-        Assert.StartsWith(words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
         Assert.EndsWith("a last warning", exited.Trace!, StringComparison.Ordinal);
     }
 
@@ -539,7 +539,7 @@ public class AiRoleCommandTests
             host: RegisteredHosts().Single(host => host.Kind == AgentHostKind.Codex));
 
         var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
-        Assert.StartsWith(words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
         Assert.DoesNotContain("first remark", exited.Trace!, StringComparison.Ordinal);
     }
 

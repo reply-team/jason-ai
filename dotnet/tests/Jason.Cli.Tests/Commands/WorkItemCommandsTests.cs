@@ -1298,11 +1298,12 @@ public class WorkItemCommandsTests
     }
 
     /// <summary>
-    /// What the host said before it ended, under the error and marked as its own words, line by line: a line of it that
-    /// looks like a line of Jason's cannot be read as one, and a character that would change the terminal is shown as a mark.
+    /// What the host said before it ended, under the error, line by line: a line of it that looks like a line of Jason's
+    /// cannot be read as one, and a character that would change the terminal is shown as a mark. The heading names the
+    /// attempt and the code it ended with, and does not say whose the words are: the trace says so itself, in its first line.
     /// </summary>
     [Fact]
-    public async Task Human_mode_prints_what_the_last_attempts_host_said_under_the_error()
+    public async Task Human_mode_prints_the_trace_of_the_newest_attempt_that_exited_without_a_report_under_the_error()
     {
         var first = Ended(1, "the first one's words");
         var last = Ended(2, "I could not reach Jason.\nStatus:       succeeded\u001b[2J");
@@ -1314,29 +1315,64 @@ public class WorkItemCommandsTests
         Assert.Contains(
             $"""
             Last error:   executor_exited — the process exited with code 1
-            What the host said before attempt 2 ended, in its own words:
+            Attempt 2 ended executor_exited; its trace:
               | I could not reach Jason.
-              | Status:       succeeded{"\uFFFD"}[2J
+              | Status:       succeeded{"�"}[2J
             Created:      2026-09-14 10:00:00 UTC
             """.ReplaceLineEndings(),
             cli.Text,
             StringComparison.Ordinal);
         Assert.DoesNotContain("the first one's words", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("in its own words", cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A retry that is running has no end yet, and the words of the attempt that failed before it are what a person who saw it fail looks for.</summary>
+    [Fact]
+    public async Task Human_mode_prints_the_trace_of_the_attempt_that_failed_while_its_retry_runs()
+    {
+        var running = Attempt(null) with { Number = 2, Status = AttemptStatus.Running };
+        using var cli = new CliRun(Serialize(Item([running, Ended(1, "what attempt one said")])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains("Attempt 1 ended executor_exited; its trace:", cli.Text, StringComparison.Ordinal);
+        Assert.Contains("  | what attempt one said", cli.Text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Only the last attempt's, and only where a host ended without a report: a trace under another code is a plugin's
-    /// words, and an attempt that came after has its own end.
+    /// Attempts 1 and 2 ended without a report and attempt 3 was stopped by the runtime, which keeps no words: the newest
+    /// words there are, attempt 2's, are printed, and attempt 1's, which attempt 2's came after, are not.
     /// </summary>
     [Fact]
-    public async Task Human_mode_prints_no_hosts_words_where_the_last_attempt_is_not_one_that_exited_without_a_report()
+    public async Task Human_mode_prints_the_newest_trace_where_the_last_attempt_ended_for_another_reason()
+    {
+        var stopped = Attempt(null) with
+        {
+            Number = 3,
+            Status = AttemptStatus.Failed,
+            Error = new AttemptErrorDto("lease_expired", "the lease ran out", true),
+        };
+        using var cli = new CliRun(Serialize(Item([Ended(1, "what attempt one said"), Ended(2, "what attempt two said"), stopped])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains("Attempt 2 ended executor_exited; its trace:", cli.Text, StringComparison.Ordinal);
+        Assert.Contains("  | what attempt two said", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("what attempt one said", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("said nothing", cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only where a host ended without a report: a trace under another code is a plugin's words, and an attempt that never ended has none.</summary>
+    [Fact]
+    public async Task Human_mode_prints_no_hosts_words_where_no_attempt_exited_without_a_report()
     {
         var said = Ended(1, "what it said");
         foreach (var attempts in (AttemptDto[][])
                  [
-                     [said, Attempt(null) with { Number = 2 }],
+                     [Attempt(null) with { Number = 1 }],
                      [said with { Error = new AttemptErrorDto("provider_refused", "refused", false, "what it said") }],
-                     [said with { Error = said.Error! with { Trace = null } }],
                  ])
         {
             using var cli = new CliRun(Serialize(Item(attempts)));
@@ -1344,24 +1380,25 @@ public class WorkItemCommandsTests
             var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
             Assert.Equal(ExitCodes.Success, exit);
-            Assert.DoesNotContain("What the host said", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("its trace", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("said nothing", cli.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("what it said", cli.Text, StringComparison.Ordinal);
         }
     }
 
-    /// <summary>Where the host said nothing, the view says so, rather than leaving the error's own pointer to a command that was just run.</summary>
+    /// <summary>Where the host said nothing in any attempt, the view says so, rather than leaving the error's own pointer to a command that was just run.</summary>
     [Fact]
-    public async Task Human_mode_says_so_where_the_last_attempts_host_said_nothing()
+    public async Task Human_mode_says_so_where_no_attempts_host_said_anything()
     {
         foreach (var trace in (string?[])[null, ""])
         {
-            using var cli = new CliRun(Serialize(Item([Ended(1, "the first one's words"), Ended(2, trace)])));
+            using var cli = new CliRun(Serialize(Item([Ended(1, null), Ended(2, trace)])));
 
             var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
             Assert.Equal(ExitCodes.Success, exit);
             Assert.Contains("The host of attempt 2 said nothing before it ended.", cli.Text, StringComparison.Ordinal);
-            Assert.DoesNotContain("What the host said", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("its trace", cli.Text, StringComparison.Ordinal);
         }
     }
 

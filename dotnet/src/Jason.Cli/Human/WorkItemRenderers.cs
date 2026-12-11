@@ -366,24 +366,30 @@ public static class WorkItemRenderers
     private const string ExecutorExited = "executor_exited";
 
     /// <summary>
-    /// What the host of the last attempt said before it ended without a report, under the error that says it did: marked
-    /// as the host's, and every line set off, so no line of it reads as one of Jason's.
+    /// What the host said before it ended without a report, under the error that says it did: the trace of the newest
+    /// attempt that has one, under a heading naming the attempt and the code it ended with. The trace begins with the
+    /// runtime's own line saying whose words follow, so the heading does not; every line is set off, so no line of it reads
+    /// as one of Jason's. Where no attempt kept any words and the last one ended without a report, the view says so.
     /// </summary>
     private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
     {
-        if (attempts?.MaxBy(attempt => attempt.Number) is not { Error.Code: ExecutorExited } last)
+        var exited = attempts?.Where(attempt => attempt.Error?.Code == ExecutorExited).OrderByDescending(attempt => attempt.Number).ToList();
+        if (exited is not { Count: > 0 })
         {
             return [];
         }
 
-        if (last.Error?.Trace is not { Length: > 0 } trace)
+        if (exited.FirstOrDefault(attempt => attempt.Error?.Trace is { Length: > 0 }) is not { } found)
         {
-            return [$"The host of attempt {last.Number.ToString(CultureInfo.InvariantCulture)} said nothing before it ended."];
+            var last = attempts!.MaxBy(attempt => attempt.Number)!;
+            return last.Error?.Code == ExecutorExited
+                ? [$"The host of attempt {last.Number.ToString(CultureInfo.InvariantCulture)} said nothing before it ended."]
+                : [];
         }
 
-        return RenderText.ShownLines(trace)
+        return RenderText.ShownLines(found.Error!.Trace!)
             .Select(line => "  | " + line)
-            .Prepend($"What the host said before attempt {last.Number.ToString(CultureInfo.InvariantCulture)} ended, in its own words:");
+            .Prepend($"Attempt {found.Number.ToString(CultureInfo.InvariantCulture)} ended {ExecutorExited}; its trace:");
     }
 
     /// <summary>
