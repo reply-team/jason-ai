@@ -25,7 +25,39 @@ Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush
 // this program as the Codex it starts; what Codex says and how it ends are handed on as they are.
 if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROGRAM") is { Length: > 0 } codex)
 {
-    var relayed = new ProcessStartInfo(codex, [.. args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)), "-c", "model_provider=\"lmstudio\""])
+    // TRIAL, never to be merged: the command line the runtime composed, changed as one option of the Windows sandbox would.
+    var trial = (Environment.GetEnvironmentVariable("CODEX_PROOF_TRIAL") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
+    var data = (Environment.GetEnvironmentVariable("JASON_DATA_DIR") ?? string.Empty).Replace('\\', '/');
+    var words = args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)).ToList();
+    for (var at = 0; trial.Length > 0 && at < words.Count; at++)
+    {
+        var word = words[at];
+        if (word.StartsWith("permissions.jason.filesystem={", StringComparison.Ordinal))
+        {
+            var more = string.Empty;
+            more += trial.Contains("drive") ? ", \"C:/\"=\"read\"" : string.Empty;
+            more += trial.Contains("root") ? ", \":root\"=\"read\"" : string.Empty;
+            more += trial.Contains("descriptor") ? $", \"{data}/run/runtime.json\"=\"read\"" : string.Empty;
+            more += trial.Contains("deny") ? $", \"{data}/config\"=\"deny\", \"C:/jason-trial\"=\"deny\"" : string.Empty;
+            words[at] = word[..^1] + more + "}";
+        }
+        else if (word.StartsWith("permissions.jason.network=", StringComparison.Ordinal))
+        {
+            words[at] = trial.Contains("online") ? "permissions.jason.network={enabled=true}"
+                : trial.Contains("binding") ? word.Replace("allow_local_binding=false", "allow_local_binding=true", StringComparison.Ordinal) : word;
+        }
+        else if (word == "features.network_proxy=true" && trial.Contains("online"))
+        {
+            words[at] = "features.network_proxy=false";
+        }
+        else if (word == "windows.sandbox=\"elevated\"")
+        {
+            words[at] = trial.Contains("mxc") ? "windows.sandbox=\"mxc\"" : trial.Contains("unelevated") ? "windows.sandbox=\"unelevated\"" : word;
+        }
+    }
+
+    Console.Error.WriteLine("TRIAL " + string.Join(' ', words.Where(word => word.StartsWith("permissions.", StringComparison.Ordinal) || word.StartsWith("windows.", StringComparison.Ordinal) || word.StartsWith("features.network", StringComparison.Ordinal))));
+    var relayed = new ProcessStartInfo(codex, [.. words, "-c", "model_provider=\"lmstudio\""])
     {
         UseShellExecute = false,
         CreateNoWindow = true,

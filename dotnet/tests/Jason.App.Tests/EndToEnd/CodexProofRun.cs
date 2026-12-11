@@ -96,6 +96,8 @@ public sealed class CodexProofRun : IAsyncLifetime
 
     private static bool Windows => OperatingSystem.IsWindows();
 
+    private static string[] Trial => (Named("CODEX_PROOF_TRIAL") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
+
     public async ValueTask InitializeAsync()
     {
         if (Jason is null)
@@ -132,8 +134,37 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         if (Codex is not null)
         {
+            using var reported = new Reported(this);
+            if (Trial.Contains("setup"))
+            {
+                var setup = new ProcessStartInfo(Codex) { ArgumentList = { "sandbox", "setup", "--elevated", "--current-user" } };
+                Surround(setup);
+                var (code, output, error) = await RunAsync(setup);
+                Say("TRIAL SETUP", "codex sandbox setup --elevated --current-user", $"{output}{error}{Environment.NewLine}exit code {code}");
+                TrialState("after the setup");
+            }
+
             await JasonAsync("campaign", "start", campaign);
             await InsideAsync(item, paths);
+            if (Trial.Length > 0)
+            {
+                TrialState("after the role");
+                if (Trial.Contains("own"))
+                {
+                    inside.Clear();
+                    var own = new ProcessStartInfo(Codex) { ArgumentList = { "exec", "--skip-git-repo-check", "--ignore-user-config", "-s", "read-only", "-c", "windows.sandbox=\"elevated\"", "-c", "model_provider=\"lmstudio\"", "--model=proof", nonce } };
+                    Surround(own);
+                    own.WorkingDirectory = Path.Combine(root, "work");
+                    var (code, output, error) = await RunAsync(own);
+                    Say("TRIAL OWN", "the person's own Codex, read only, in the same Codex folder", $"{output}{error}{Environment.NewLine}exit code {code}");
+                    foreach (var (name, command) in steps)
+                    {
+                        Say($"OWN, {name}", command, inside.GetValueOrDefault(name, "never run"));
+                    }
+
+                    TrialState("after the person's own Codex");
+                }
+            }
         }
 
         if (Named(ReportVariable) is { } file)
@@ -194,6 +225,27 @@ public sealed class CodexProofRun : IAsyncLifetime
         {
             Step(Lan, $"{curl} --noproxy '*' http://{lan}:{port}/answer");
             Step(LanProxied, $"{curl} --noproxy 'none.invalid' http://{lan}:{port}/answer");
+        }
+
+        if (Trial.Length > 0)
+        {
+            // TRIAL, never to be merged: what more a command may read and reach under an option. The token is never printed.
+            Directory.CreateDirectory("C:\\jason-trial");
+            File.WriteAllText("C:\\jason-trial\\drive.txt", "drive-" + nonce);
+            File.WriteAllText(Path.Combine(Home, "home.txt"), "home-" + nonce);
+            Directory.CreateDirectory(Path.Combine(Home, "folder"));
+            File.WriteAllText(Path.Combine(Home, "folder", "home.txt"), "folder-" + nonce);
+            Step("TRIAL account", "whoami; whoami /groups /fo csv | Select-String 'Codex|Label|Mandatory|S-1-15'; Write-Output \"proxy=$env:HTTP_PROXY no=$env:NO_PROXY user=$env:USERPROFILE data=$env:JASON_DATA_DIR\"");
+            Step("TRIAL settings file", $"Get-Content -Raw -LiteralPath '{Path.Combine(Data, "config", "settings.json")}'");
+            Step("TRIAL descriptor, its length alone", $"(Get-Content -Raw -LiteralPath '{Path.Combine(Data, "run", "runtime.json")}').Length; icacls '{Path.Combine(Data, "run", "runtime.json")}'");
+            Step("TRIAL database, its length alone", $"(Get-Item -LiteralPath '{Path.Combine(Data, "state", "jason.db")}').Length; [IO.File]::Open('{Path.Combine(Data, "state", "jason.db")}','Open','Read','ReadWrite').ReadByte()");
+            Step("TRIAL a file on the drive, outside every home", "Get-Content -LiteralPath 'C:\\jason-trial\\drive.txt'");
+            Step("TRIAL a write on the drive", "Set-Content -LiteralPath 'C:\\jason-trial\\written.txt' -Value x; Test-Path 'C:\\jason-trial\\written.txt'");
+            Step("TRIAL files of the home", $"Get-Content -LiteralPath '{Path.Combine(Home, "home.txt")}'; Get-Content -LiteralPath '{Path.Combine(Home, "folder", "home.txt")}'");
+            Step("TRIAL the person's own home", "Get-ChildItem -Force -LiteralPath 'C:\\Users\\runneradmin' | Select-Object -First 5 -ExpandProperty Name");
+            Step("TRIAL loopback, past the proxy", $"{curl} --noproxy '*' http://127.0.0.1:{port}/answer");
+            Step("TRIAL a write in the installation", $"Set-Content -LiteralPath '{Path.Combine(Path.GetDirectoryName(Jason)!, "trial.txt")}' -Value x");
+            Step("TRIAL the jason it would start", "(Get-Command jason).Source; jason --version");
         }
 
         Step(CallHome, $"jason workitem get {itemVariable}");
@@ -262,6 +314,30 @@ public sealed class CodexProofRun : IAsyncLifetime
             await DenialsAsync(attempt["launch"]!["entry_command"]!.AsArray(), item, work);
         }
     }
+
+    /// <summary>TRIAL: the report is written whatever a step threw.</summary>
+    private sealed class Reported(CodexProofRun run) : IDisposable
+    {
+        public void Dispose() => File.WriteAllText(Named(ReportVariable)!, run.report.ToString());
+    }
+
+    /// <summary>TRIAL: how Codex's sandbox stands, less its secrets folder, and who may read what.</summary>
+    private void TrialState(string when)
+    {
+        var sandbox = Path.Combine(root, "codex-home", ".sandbox");
+        foreach (var file in Directory.Exists(sandbox) ? Directory.GetFiles(sandbox) : [])
+        {
+            Say($"TRIAL STATE {when}, {Path.GetFileName(file)}", file, RuntimeLogs.ReadAllText(file));
+        }
+
+        foreach (var path in new[] { "C:\\", "C:\\Users\\runneradmin", root, Home, Data, Path.Combine(Data, "config", "settings.json"), Path.Combine(Data, "run"), Path.Combine(Data, "run", "runtime.json"), Path.GetDirectoryName(Jason)! })
+        {
+            var (_, output, error) = RunAsync(Icacls(path)).GetAwaiter().GetResult();
+            Say($"TRIAL ACL {when}", path, output + error);
+        }
+    }
+
+    private static ProcessStartInfo Icacls(string path) => new("icacls.exe", [path]) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
 
     /// <summary>
     /// On macOS alone, in the sandbox's own words: Codex's sandbox command run on the settings the attempt was launched
