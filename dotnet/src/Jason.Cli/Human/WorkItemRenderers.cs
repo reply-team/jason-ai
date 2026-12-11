@@ -39,6 +39,7 @@ public static class WorkItemRenderers
             Line("Attempts:", Attempts(item.AttemptCount, item.Attempts?.Count, item.CurrentAttemptId)),
             Line("Last error:", Error(item.LastError)),
         };
+        lines.AddRange(HostWords(item.Attempts));
 
         // Only for an email send the claim decided: the letter it goes under, or why it is a letter of its own.
         if (FollowsOf(item) is { } follows)
@@ -360,6 +361,36 @@ public static class WorkItemRenderers
 
     private static string? Error(AttemptErrorDto? error) =>
         error?.Code is null ? null : error.Message is null ? error.Code : error.Code + " — " + error.Message;
+
+    /// <summary>The code of an attempt whose host ended without reporting, the one whose trace is the host's own words.</summary>
+    private const string ExecutorExited = "executor_exited";
+
+    /// <summary>
+    /// What the host said before it ended without a report, under the error that says it did: the trace of the newest
+    /// attempt that has one, under a heading naming the attempt and the code it ended with. The trace begins with the
+    /// runtime's own line saying whose words follow, so the heading does not; every line is set off, so no line of it reads
+    /// as one of Jason's. Where no attempt kept any words and the last one ended without a report, the view says so.
+    /// </summary>
+    private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
+    {
+        var exited = attempts?.Where(attempt => attempt.Error?.Code == ExecutorExited).OrderByDescending(attempt => attempt.Number).ToList();
+        if (exited is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        if (exited.FirstOrDefault(attempt => attempt.Error?.Trace is { Length: > 0 }) is not { } found)
+        {
+            var last = attempts!.MaxBy(attempt => attempt.Number)!;
+            return last.Error?.Code == ExecutorExited
+                ? [$"The host of attempt {last.Number.ToString(CultureInfo.InvariantCulture)} said nothing before it ended."]
+                : [];
+        }
+
+        return RenderText.ShownLines(found.Error!.Trace!)
+            .Select(line => "  | " + line)
+            .Prepend($"Attempt {found.Number.ToString(CultureInfo.InvariantCulture)} ended {ExecutorExited}; its trace:");
+    }
 
     /// <summary>
     /// The provider block as one line: what is blocked — the account, or one sender by the provider's identifier and, where

@@ -127,8 +127,32 @@ public class AttemptHandlerTests
         Assert.Equal("boom", attempt.Error.Trace);
         Assert.Contains("3", attempt.Error.Message, StringComparison.Ordinal);
 
+        // The message is the runtime's own and says by which verb what the host said is read; the words are not in it.
+        Assert.Equal(
+            $"The executor exited with code 3 without calling workitem.complete. What the host said, if anything, is read with: jason workitem get {seeded.PublicId} --human",
+            attempt.Error.Message);
+
         // The launch the command reported is provenance: it says which process ran and how it ended.
         Assert.Equal(2718, attempt.Launch!.Pid);
+    }
+
+    /// <summary>An executor the runtime stopped ends under the same code, so what it said is kept and pointed at alike.</summary>
+    [Fact]
+    public async Task An_executor_that_was_stopped_keeps_what_it_said()
+    {
+        var command = FakeCommand.Returning(new CommandOutcome.Killed(Launch(2718), "boom"));
+        using var harness = new DispatchHarness(Noon, o => o.RetryDelaySeconds = 0, commands: command);
+        var seeded = await harness.SeedClaimableAsync(Ct);
+        var work = Assert.Single(await harness.ClaimAsync(Ct));
+
+        await RunAsync(harness, work);
+
+        var attempt = Assert.Single((await harness.ReadItemAsync(seeded.PublicId, Ct)).Attempts);
+        Assert.Equal(AttemptErrors.ExecutorExited, attempt.Error!.Code);
+        Assert.Equal("boom", attempt.Error.Trace);
+        Assert.Equal(
+            $"The executor was stopped. What the host said, if anything, is read with: jason workitem get {seeded.PublicId} --human",
+            attempt.Error.Message);
     }
 
     /// <summary>
