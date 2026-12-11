@@ -33,18 +33,24 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     }
 
     [Fact]
-    public void A_role_run_by_codex_reaches_this_machines_loopback() =>
-        Assert.Contains(run.Answered, Inside(CodexProofRun.Answer), StringComparison.Ordinal);
+    public void A_role_run_by_codex_reaches_this_machines_loopback()
+    {
+        var said = Inside(CodexProofRun.Answer);
+        Assert.True(said.Contains(run.Answered, StringComparison.Ordinal), said);
+    }
 
     [Fact]
-    public void The_jason_a_role_calls_home_with_starts_and_reaches_the_runtime() =>
-        Assert.Contains("\"campaign_id\"", Inside(CodexProofRun.CallHome), StringComparison.Ordinal);
+    public void The_jason_a_role_calls_home_with_starts_and_reaches_the_runtime()
+    {
+        var said = Inside(CodexProofRun.CallHome);
+        Assert.True(said.Contains("\"campaign_id\"", StringComparison.Ordinal), said);
+    }
 
     [Fact]
     public void A_role_run_by_codex_completes_its_work_item()
     {
-        Inside(CodexProofRun.Complete);
-        Assert.Equal("succeeded", run.Ended);
+        var said = Inside(CodexProofRun.Complete);
+        Assert.True(run.Ended == "succeeded", $"{run.Ended}{Environment.NewLine}{said}");
     }
 
     [Fact]
