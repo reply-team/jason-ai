@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Hosts;
+using Jason.Runtime.Execution.Hosts;
 using Jason.Runtime.Tests;
 
 namespace Jason.App.Tests.EndToEnd;
@@ -87,6 +88,9 @@ public sealed class CodexProofRun : IAsyncLifetime
 
     /// <summary>How the work item ended: its status, and its last error where it has one.</summary>
     public string Ended { get; private set; } = string.Empty;
+
+    /// <summary>What Codex wrote on its standard error, in its own words.</summary>
+    public string Complained { get; private set; } = string.Empty;
 
     private string Data => Path.Combine(root, "data");
 
@@ -254,7 +258,12 @@ public sealed class CodexProofRun : IAsyncLifetime
         Say("THE ITEM", Ended, attempt.ToJsonString());
         foreach (var log in Directory.EnumerateFiles(work, "*.log"))
         {
-            Say(Path.GetFileName(log), log, RuntimeLogs.ReadAllText(log));
+            var said = RuntimeLogs.ReadAllText(log);
+            Say(Path.GetFileName(log), log, said);
+            if (Path.GetFileName(log) == "stderr.log")
+            {
+                Complained = said;
+            }
         }
 
         if (OperatingSystem.IsMacOS())
@@ -290,8 +299,11 @@ public sealed class CodexProofRun : IAsyncLifetime
             start.WorkingDirectory = work;
             start.Environment["PATH"] = Path.GetDirectoryName(Jason) + Path.PathSeparator + start.Environment["PATH"];
             start.Environment[ExecutionEnvironment.WorkItemIdVariable] = item;
-            start.Environment["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = Path.Combine(Home, ".net");
-            start.Environment["DOTNET_SYSTEM_NET_DISABLEIPV6"] = "1";
+            foreach (var (variable, value) in new CodexHost(null, null, null, windows: false, extractionBase: Path.Combine(Home, ".net")).Environment)
+            {
+                start.Environment[variable] = value;
+            }
+
             var (code, output, error) = await RunAsync(start);
             Say($"CODEX SANDBOX, {name}", command, $"{output}{error}{Environment.NewLine}exit code {code}");
         }

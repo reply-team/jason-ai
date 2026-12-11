@@ -10,13 +10,13 @@ namespace Jason.Runtime.Execution.Hosts;
 /// One headless Codex CLI run, started for one attempt with <c>codex exec</c>. Codex confines a run by a sandbox rather
 /// than by a list of the commands it may run, so what the runtime composes is the sandbox: a permissions profile of its
 /// own, named <c>jason</c> and given whole on the command line, that reads only what a role needs, writes nowhere, and
-/// reaches this machine's loopback, where the runtime listens, and no other address. A command the role runs is
-/// confined by that sandbox, not by its name.
+/// reaches <c>127.0.0.1</c>, where the runtime listens, and no other address, of this machine or another. A command the
+/// role runs is confined by that sandbox, not by its name.
 /// <para>
-/// Loopback is reached through the host's own network proxy, which lets <c>127.0.0.1</c> through and nothing else, and
-/// never past it: on Linux the sandbox has a network of its own, whose loopback is not this machine's, and on macOS a
-/// sandbox let onto loopback directly is let onto every address this machine has. The host names its proxy in the
-/// environment of every command, where the CLI's HTTP client, like any other, finds it.
+/// That one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
+/// sandbox on Linux finds a loopback of its own, where no runtime listens, and one on macOS every address this machine
+/// has. The host names its proxy in the environment of every command, where the CLI's HTTP client, like any other,
+/// finds it.
 /// </para>
 /// <para>
 /// Built from the host's documentation and source for version 0.166.0 (the <c>rust-v0.166.0</c> tag): the brief is read
@@ -38,6 +38,12 @@ namespace Jason.Runtime.Execution.Hosts;
 /// Measured with the CLI bundled in the Codex app, 0.166.0-alpha.5.1, on Windows: the sandbox that needs no administrator
 /// refused every command of this profile, since it reads the whole disk or nothing and cannot hold the network to
 /// loopback. So a Windows run names the elevated sandbox, which an administrator sets up once.
+/// </para>
+/// <para>
+/// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role completes
+/// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. On
+/// Windows Codex refuses this profile when the run starts, since its elevated sandbox takes none
+/// that cannot read the whole disk, so there no role's command runs.
 /// </para>
 /// </summary>
 /// <param name="runDirectory">

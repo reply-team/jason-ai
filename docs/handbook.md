@@ -539,8 +539,8 @@ The [host matrix](execution-profiles.md#12-the-hosts) says what was built from d
 been run on an account.
 
 Codex CLI is named the same way: install it from [its own page](https://github.com/openai/codex), sign in with
-`codex login`, then name it. On Windows, Codex needs a one-time setup by an administrator first, which
-[the Codex section](execution-profiles.md#codex-cli) describes.
+`codex login`, then name it. On Windows a role run by Codex does not work today,
+because Codex refuses to run with the little Jason lets a role read: [the Codex section](execution-profiles.md#codex-cli) says why.
 
 ```sh
 codex login

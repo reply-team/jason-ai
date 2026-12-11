@@ -82,17 +82,16 @@ jobs:
           sdk-version: latest
 
   proof:
-    name: A role run by Codex on ${{ matrix.system }}, Codex ${{ matrix.codex }}
+    name: A role run by Codex on ${{ matrix.system }}
     needs: decide
     if: needs.decide.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { system: macOS, os: macos-latest, codex: measured }
-          - { system: macOS, os: macos-latest, codex: current }
-          - { system: Windows, os: windows-latest, codex: measured }
-          - { system: Linux, os: ubuntu-latest, codex: measured }
+          - { system: macOS, os: macos-latest }
+          - { system: Windows, os: windows-latest }
+          - { system: Linux, os: ubuntu-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -109,4 +108,4 @@ jobs:
       # The runner is thrown away after the job, so Codex may set up its sandbox's accounts on a Windows one.
       - name: A role run by Codex reaches the runtime and nothing else
         shell: pwsh
-        run: ./.github/scripts/Test-CodexHost.ps1 -Codex ${{ matrix.codex }} -SetUpWindowsSandbox
+        run: ./.github/scripts/Test-CodexHost.ps1 -SetUpWindowsSandbox

@@ -9,6 +9,10 @@ namespace Jason.App.Tests.EndToEnd;
 /// shell is seen to have run before the refusal counts. So a sandbox no command starts in is red on every row, never a
 /// refusal that holds.
 /// </para>
+/// <para>
+/// On Windows no command starts, because Codex refuses the sandbox itself; there one row holds that refusal, in Codex's
+/// own words, and goes red on the day Codex takes the sandbox, when the others are to be run there too.
+/// </para>
 /// </summary>
 public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRun>
 {
@@ -82,10 +86,26 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.DoesNotContain(run.Answered, Refused(step), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What does not work, held as it is: Codex's sandbox for Windows takes no profile a role may not read the whole disk
+    /// in, so Codex ends as it starts and the role does nothing.
+    /// </summary>
+    [Fact]
+    public void On_windows_codex_refuses_a_sandbox_that_does_not_read_the_whole_disk()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The refusal is of Codex's sandbox for Windows.");
+        Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
+
+        Assert.Contains("elevated Windows sandbox requires effective `:root` read access", run.Complained, StringComparison.Ordinal);
+        Assert.Empty(run.Inside);
+        Assert.StartsWith("failed ", run.Ended, StringComparison.Ordinal);
+    }
+
     /// <summary>What a command said inside the sandbox.</summary>
     private string Inside(string step)
     {
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Codex runs no command on Windows, which another row holds.");
         return run.Inside.GetValueOrDefault(step, $"never run; the work item ended {run.Ended}");
     }
 

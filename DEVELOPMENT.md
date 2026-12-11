@@ -156,7 +156,7 @@ gets the version check alone, and the tests run once. `.github/workflows/ci.yml`
 
 **The proof of the Codex host.** `pwsh .github/scripts/Test-CodexHost.ps1` runs a role with the real Codex CLI, with no
 sign-in and no model, and holds it to reaching this machine's runtime and to reading, writing and reaching nothing else;
-its own help says what it does, and what it changes on Windows. The versions of Codex it fetches and their checksums are
+its own help says what it does, and what it changes on Windows. The version of Codex it fetches and its checksums are
 pinned in it. `.github/workflows/codex-sandbox.yml` runs it on macOS, Windows and Linux: by hand, on a pull request into
 any branch that changes the Codex host, the proof or the workflow, and on every pull request into `main` from a release
 branch. No ruleset requires any check of `.github/workflows/codex-sandbox.yml`: a red one stops no merge, and is read by

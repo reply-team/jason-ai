@@ -290,9 +290,8 @@ public class CodexHostTests
     }
 
     /// <summary>
-    /// The proxy is at <c>127.0.0.1</c>, and a macOS sandbox lets a command reach it there by that address alone. .NET
-    /// speaks to an IPv4 address over an IPv6 socket where it has one, which the sandbox reads as another address, so a
-    /// role's <c>jason</c> is told it has none.
+    /// The host's proxy is at <c>127.0.0.1</c>, and .NET speaks to an IPv4 address over an IPv6 socket where it has one,
+    /// which the macOS sandbox reads as another address and refuses, so a role's <c>jason</c> is told it has none.
     /// </summary>
     [Fact]
     public void A_roles_jason_speaks_to_the_proxy_by_the_address_the_sandbox_lets_it_reach()
