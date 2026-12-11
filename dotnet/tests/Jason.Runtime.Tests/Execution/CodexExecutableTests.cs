@@ -4,7 +4,8 @@ namespace Jason.Runtime.Tests.Execution;
 
 /// <summary>
 /// Which file Codex itself is, from the file that starts it: the file, through every link to it, or where the npm
-/// package's script starts it, the executable that script starts.
+/// package's script starts it, the executable that script starts; and none where what it comes to is no executable
+/// image, which is what a shell script, or a link to a package manager, comes to.
 /// </summary>
 public sealed class CodexExecutableTests : IDisposable
 {
@@ -61,14 +62,70 @@ public sealed class CodexExecutableTests : IDisposable
         Assert.Null(CodexExecutable.Of(Path.Combine(_tree.Root, "nothing"), arm: false));
     }
 
+    /// <summary>
+    /// The <c>codex</c> that pnpm and asdf place is a shell script, and Volta's and mise's is a link to the manager: neither
+    /// is Codex's own file, which a sandbox could read to start a command, so none is named.
+    /// </summary>
+    [Fact]
+    public void A_file_that_is_no_executable_image_is_none()
+    {
+        var script = File("shims", "codex");
+        System.IO.File.WriteAllText(script, "#!/bin/sh\n");
+
+        Assert.Null(CodexExecutable.Of(script, arm: false));
+    }
+
+    /// <summary>A file the npm package's script starts is held to the same rule as any other.</summary>
+    [Fact]
+    public void A_script_whose_executable_is_no_image_is_none()
+    {
+        var script = File("codex", "bin", "codex.js");
+        System.IO.File.WriteAllText(File("codex", "vendor", "x86_64-unknown-linux-musl", "bin", "codex"), "#!/bin/sh\n");
+
+        Assert.Null(CodexExecutable.Of(script, arm: false));
+    }
+
+    /// <summary>A link that leads to itself, or round a circle, has no end; past a bound of links there is none to name.</summary>
+    [Fact]
+    public void A_chain_of_links_with_no_end_is_none()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
+        var one = Path.Combine(_tree.Root, "one");
+        var two = Path.Combine(_tree.Root, "two");
+        System.IO.File.CreateSymbolicLink(one, "two");
+        System.IO.File.CreateSymbolicLink(two, "one");
+
+        Assert.Null(CodexExecutable.Of(one, arm: false));
+    }
+
+    /// <summary>A chain of links as long as a system follows is followed.</summary>
+    [Fact]
+    public void A_chain_of_a_few_links_is_followed_to_its_file()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
+        var file = File("codex", "bin", "codex");
+        var previous = file;
+        for (var at = 0; at < 10; at++)
+        {
+            var link = Path.Combine(_tree.Root, $"link{at}");
+            System.IO.File.CreateSymbolicLink(link, previous);
+            previous = link;
+        }
+
+        Assert.Equal(Real(file), CodexExecutable.Of(previous, arm: false));
+    }
+
     /// <summary>The path with the temporary folder's own links followed: on macOS it is reached through one.</summary>
     private static string Real(string path) => CodexExecutable.Of(path, arm: false)!;
+
+    /// <summary>What an executable image of a Linux system begins with.</summary>
+    private static readonly byte[] Image = [0x7F, (byte)'E', (byte)'L', (byte)'F'];
 
     private string File(params string[] parts)
     {
         var path = Path.Combine([_tree.Root, .. parts]);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        System.IO.File.WriteAllText(path, "");
+        System.IO.File.WriteAllBytes(path, Image);
         return path;
     }
 }

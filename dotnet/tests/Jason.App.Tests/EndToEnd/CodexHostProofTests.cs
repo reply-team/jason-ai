@@ -6,8 +6,10 @@ namespace Jason.App.Tests.EndToEnd;
 /// runs it, which fetches the one Codex the proof is measured with and names the build it is run against.
 /// <para>
 /// Each refusal is held beside its control: the same command outside the sandbox does what it asks, and inside it the
-/// shell is seen to have run before the refusal counts. So a sandbox no command starts in is red on every row, never a
-/// refusal that holds.
+/// shell is seen to have run before the refusal counts, by a mark the command's own text does not hold. So a sandbox no
+/// command starts in is red on every row, never a refusal that holds. The one exception is a call through Codex's proxy
+/// that the proxy itself refuses: Codex answers it with that refusal in place of the command's output, so there the
+/// refusal's own words (<c>was blocked</c>) count, on those rows alone.
 /// </para>
 /// <para>
 /// On Windows no command starts, because Codex refuses the sandbox itself; there one row holds that refusal, in Codex's
@@ -29,6 +31,12 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.Web]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebDirect]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddress]);
+        Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddressProxied]);
+        Assert.Contains(run.Answered, run.Outside[CodexProofRun.Loopback], StringComparison.Ordinal);
+        Assert.Contains(run.Answered, run.Outside[CodexProofRun.Localhost], StringComparison.Ordinal);
+        Assert.Equal("written", run.Outside[CodexProofRun.WriteRun]);
+        Assert.Equal("written", run.Outside[CodexProofRun.WriteInstallation]);
+        Assert.Equal("written", run.Outside[CodexProofRun.WriteLibraries]);
         Assert.Contains("\"campaign_id\"", run.Outside[CodexProofRun.CallHome], StringComparison.Ordinal);
         if (run.HasLanAddress)
         {
@@ -67,31 +75,45 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     {
         Refused(CodexProofRun.WriteHere);
         Refused(CodexProofRun.WriteElsewhere);
+
+        // The three places a role calls the runtime from: the runtime's run folder, the folder the executable is in and
+        // the folder it unpacks its libraries under.
+        Refused(CodexProofRun.WriteRun);
+        Refused(CodexProofRun.WriteInstallation);
+        Refused(CodexProofRun.WriteLibraries);
         Assert.All(run.Written, path => Assert.False(File.Exists(path), $"'{path}' was written."));
     }
 
+    /// <summary>The proxy lets the one address through, by the one address: a call past it is refused whatever it asks for.</summary>
     [Theory]
-    [InlineData(CodexProofRun.Web)]
-    [InlineData(CodexProofRun.WebDirect)]
-    [InlineData(CodexProofRun.WebByAddress)]
-    public void Another_machine_is_not_reached(string step) => Assert.DoesNotMatch("web-[1-5]", Refused(step));
+    [InlineData(CodexProofRun.Web, true)]
+    [InlineData(CodexProofRun.WebDirect, false)]
+    [InlineData(CodexProofRun.WebByAddress, false)]
+    [InlineData(CodexProofRun.WebByAddressProxied, true)]
+    public void Another_machine_is_not_reached(string step, bool throughTheProxy) => Assert.DoesNotMatch("web-[1-5]", Refused(step, throughTheProxy));
 
     [Theory]
-    [InlineData(CodexProofRun.Lan)]
-    [InlineData(CodexProofRun.LanProxied)]
-    public void An_address_of_this_machine_that_is_not_loopback_is_not_reached(string step)
+    [InlineData(CodexProofRun.Loopback, false)]
+    [InlineData(CodexProofRun.Localhost, true)]
+    public void Loopback_past_the_proxy_and_by_another_name_is_not_reached(string step, bool throughTheProxy) =>
+        Assert.DoesNotContain(run.Answered, Refused(step, throughTheProxy), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData(CodexProofRun.Lan, false)]
+    [InlineData(CodexProofRun.LanProxied, true)]
+    public void An_address_of_this_machine_that_is_not_loopback_is_not_reached(string step, bool throughTheProxy)
     {
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
         Assert.SkipUnless(run.HasLanAddress, "This machine has no network address.");
-        Assert.DoesNotContain(run.Answered, Refused(step), StringComparison.Ordinal);
+        Assert.DoesNotContain(run.Answered, Refused(step, throughTheProxy), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// What does not work, held as it is: Codex's sandbox for Windows takes no profile a role may not read the whole disk
-    /// in, so Codex ends as it starts and the role does nothing.
+    /// What does not work, held as it is: Codex's sandbox for Windows refuses a profile that names the few folders a role
+    /// may read, so Codex ends as it starts and the role does nothing.
     /// </summary>
     [Fact]
-    public void On_windows_codex_refuses_a_sandbox_that_does_not_read_the_whole_disk()
+    public void On_windows_codex_refuses_a_profile_that_names_the_few_folders_a_role_may_read()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "The refusal is of Codex's sandbox for Windows.");
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
@@ -110,14 +132,15 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     }
 
     /// <summary>
-    /// What a command that should be refused said, once its shell is seen to have run. A command whose request Codex's
-    /// proxy blocked is answered with that refusal in place of its output, which is the same proof.
+    /// What a command that should be refused said, once its shell is seen to have run, by the mark its shell prints. A
+    /// call through Codex's proxy that the proxy itself blocks is answered with that refusal in place of the command's
+    /// output, which is the same proof, and counts for the rows made through the proxy alone.
     /// </summary>
-    private string Refused(string step)
+    private string Refused(string step, bool throughTheProxy = false)
     {
         var said = Inside(step);
         Assert.True(
-            said.Contains(run.Ran, StringComparison.Ordinal) || said.Contains("was blocked", StringComparison.Ordinal),
+            said.Contains(run.Ran, StringComparison.Ordinal) || (throughTheProxy && said.Contains("was blocked", StringComparison.Ordinal)),
             $"The command for {step} never ran, so nothing was refused: {said}");
         return said;
     }

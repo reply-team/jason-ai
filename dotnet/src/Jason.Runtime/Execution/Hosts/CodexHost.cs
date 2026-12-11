@@ -16,7 +16,8 @@ namespace Jason.Runtime.Execution.Hosts;
 /// That one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
 /// sandbox on Linux finds a loopback of its own, where no runtime listens, and one on macOS every address this machine
 /// has. The host names its proxy in the environment of every command, where the CLI's HTTP client, like any other,
-/// finds it.
+/// finds it. The host's list takes a host and no port, so every port of <c>127.0.0.1</c> is reached: a program that
+/// listens there, a local proxy or an SSH tunnel among them, is reached too, and through it whatever it reaches.
 /// </para>
 /// <para>
 /// Built from the host's documentation and source for version 0.166.0 (the <c>rust-v0.166.0</c> tag): the brief is read
@@ -37,13 +38,15 @@ namespace Jason.Runtime.Execution.Hosts;
 /// <para>
 /// Measured with the CLI bundled in the Codex app, 0.166.0-alpha.5.1, on Windows: the sandbox that needs no administrator
 /// refused every command of this profile, since it reads the whole disk or nothing and cannot hold the network to
-/// loopback. So a Windows run names the elevated sandbox, which an administrator sets up once.
+/// loopback. So a Windows run names the elevated sandbox.
 /// </para>
 /// <para>
 /// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role completes
-/// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. On
-/// Windows Codex refuses this profile when the run starts, since its elevated sandbox takes none
-/// that cannot read the whole disk, so there no role's command runs.
+/// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. The
+/// proof composes every argument as this host does, with one setting after them (which model provider Codex asks) and,
+/// on Linux, the real Codex's path where the stand-in's was named. On Windows Codex refuses this profile when the run
+/// starts, since its elevated sandbox takes none that names the few folders a role may read, so there no role's command
+/// runs.
 /// </para>
 /// </summary>
 /// <param name="runDirectory">
@@ -65,7 +68,8 @@ namespace Jason.Runtime.Execution.Hosts;
 /// into; null where the build unpacks nothing or the folder is unknown.
 /// </param>
 /// <param name="ownExecutable">
-/// Codex's own executable, from the file that starts it, where its sandbox must read it; null where no sandbox does.
+/// Codex's own executable, from the file that starts it, where its sandbox must read it, or null where the file comes
+/// to none; the function itself is null where no sandbox does.
 /// </param>
 public sealed class CodexHost(
     string? runDirectory,
@@ -88,6 +92,38 @@ public sealed class CodexHost(
     private readonly string home = home ?? System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
 
     public AgentHostKind Kind => AgentHostKind.Codex;
+
+    /// <summary>
+    /// <see cref="LaunchProblem()"/>, and where this host's sandbox starts Codex's own executable again inside itself
+    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager or a
+    /// link to one comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
+    /// named as one file. Either way no command of a role would start, so the launch is refused, naming the file.
+    /// </summary>
+    public string? LaunchProblem(string program)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(program);
+        if (LaunchProblem() is { } problem)
+        {
+            return problem;
+        }
+
+        if (ownExecutable is null)
+        {
+            return null;
+        }
+
+        return ownExecutable(program) switch
+        {
+            null => $"codex cannot be started from '{program}': it is not Codex's own executable, nor a link to it, nor the "
+                + "npm package's script that starts it, and Codex's sandbox starts that executable again inside itself, so "
+                + "no command of a role would run. Name Codex's own executable, the codex file of its package for this system, "
+                + "as the profile's program.",
+            var own when own.IndexOfAny(PatternCharacters) is var at and >= 0 =>
+                $"codex cannot be given '{own}', its own executable, because it holds '{own[at]}', which codex reads in a "
+                + "path as a pattern rather than a name. Install Codex at a path that holds none of * ? [ ] { }.",
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// A path this installation runs from that holds a pattern character: the sandbox would read it as a pattern, and a
@@ -223,8 +259,8 @@ public sealed class CodexHost(
     /// <summary>
     /// The Windows sandbox every run names on Windows, and nothing elsewhere. Without <c>windows.sandbox</c> this host's
     /// Windows sandbox is disabled and a command runs unconfined; the non-elevated one reads the whole disk and cannot
-    /// hold the network to loopback, so only the elevated one keeps the profile above. It is set up once by an
-    /// administrator, as Codex's Windows sandbox page says; before that, every command a role runs is refused.
+    /// hold the network to loopback, so the elevated one is named. Codex refuses the profile with it today, as the run
+    /// starts.
     /// </summary>
     private string[] WindowsSandbox => windows ? ["-c", "windows.sandbox=\"elevated\""] : [];
 
@@ -268,8 +304,7 @@ public sealed class CodexHost(
                 "-c", "features.network_proxy=true",
 
                 // On Windows, the elevated sandbox, always. The person's own choice of it is in the configuration this
-                // run does not read, and with none named the host runs a command with no sandbox at all. Until an
-                // administrator has set that sandbox up, every command is refused, so the run fails closed.
+                // run does not read, and with none named the host runs a command with no sandbox at all.
                 .. WindowsSandbox,
                 "-c", $"web_search={TomlText.BasicString(search)}",
 

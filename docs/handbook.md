@@ -540,7 +540,7 @@ been run on an account.
 
 Codex CLI is named the same way: install it from [its own page](https://github.com/openai/codex), sign in with
 `codex login`, then name it. On Windows a role run by Codex does not work today,
-because Codex refuses to run with the little Jason lets a role read: [the Codex section](execution-profiles.md#codex-cli) says why.
+because Codex refuses a profile that names the few folders a role may read: [the Codex section](execution-profiles.md#codex-cli) says why.
 
 ```sh
 codex login

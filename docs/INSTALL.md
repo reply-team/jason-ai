@@ -40,8 +40,9 @@ as yourself; Jason holds no key, and the profile you make for it is named the de
 `jason profile create <name> --host cursor_cli --program agent`. On Windows, where `agent` is not found by the runtime's
 search path, name the launcher by its full path: `--program <full path of agent.cmd>`.
 For Codex CLI, install it from [its own page](https://github.com/openai/codex), run `codex login` and
-`jason profile create <name> --host codex --program codex`. On Windows a role run by Codex does
-not work today, because Codex refuses to run with the little Jason lets a role read:
+`jason profile create <name> --host codex --program codex`. A role run by Codex is proven with Codex 0.177.1 on macOS
+and on Linux, where Codex's sandbox works (some systems refuse it, as they come, to a person who makes a user
+namespace). On Windows it does not work today, because Codex refuses a profile that names the few folders a role may read:
 [the Codex section](execution-profiles.md#codex-cli) says why.
 For GitHub Copilot CLI, install it from
 [GitHub's installation page](https://docs.github.com/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli),

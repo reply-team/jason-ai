@@ -325,6 +325,52 @@ public class CodexHostTests
         Assert.Equal(["/opt/codex/codex.js"], asked);
     }
 
+    /// <summary>
+    /// A sandbox that starts Codex's own executable again inside itself starts no command where that file cannot be read,
+    /// and the file it starts is the one the program comes to. Where the program comes to no such image, a shell script
+    /// of a package manager say, the launch is refused before a child exists, naming the file and asking for the
+    /// executable; where it comes to one the sandbox would read as a pattern, it is refused as the other paths are.
+    /// </summary>
+    [Fact]
+    public void A_program_that_is_not_codexs_own_executable_refuses_the_launch_where_its_sandbox_starts_it_again()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => null);
+
+        var problem = host.LaunchProblem("/home/someone/.local/share/pnpm/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains("'/home/someone/.local/share/pnpm/codex'", problem, StringComparison.Ordinal);
+        Assert.Contains("Codex's own executable", problem, StringComparison.Ordinal);
+        Assert.Contains("program", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Codexs_own_executable_at_a_path_that_reads_as_a_pattern_refuses_the_launch()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => "/opt/[codex]/bin/codex");
+
+        var problem = host.LaunchProblem("/usr/local/bin/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains("'/opt/[codex]/bin/codex'", problem, StringComparison.Ordinal);
+        Assert.Contains("'['", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_program_that_comes_to_codexs_own_executable_refuses_nothing_and_a_host_with_no_such_sandbox_asks_nothing()
+    {
+        var asked = new List<string>();
+        var linux = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: program =>
+        {
+            asked.Add(program);
+            return "/opt/codex/bin/codex";
+        });
+
+        Assert.Null(linux.LaunchProblem("/usr/local/bin/codex"));
+        Assert.Equal(["/usr/local/bin/codex"], asked);
+        Assert.Null(Host().LaunchProblem("/usr/local/bin/codex"));
+    }
+
     /// <summary>Any other build is a folder of many files, read whole, beside the base a build unpacks under by rule.</summary>
     [Fact]
     public void Calling_home_from_a_build_of_many_files_reads_its_folder_and_the_base_by_rule()

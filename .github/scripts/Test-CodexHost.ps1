@@ -120,6 +120,10 @@ try {
         # What the green means here: the role works, or what is known not to work was found as it is known.
         $refusal = Select-String -LiteralPath $report -Pattern 'elevated Windows sandbox requires effective .:root. read access' | Select-Object -First 1
         $means = if ($refusal) { "KNOWN: does not work, because Codex $version says: $($refusal.Matches[0].Value)" } else { "Works with Codex $version." }
+        # A row that was skipped is not a row that held: the summary says so.
+        if (-not $refusal -and (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet)) {
+            $means += ' The two rows about this machine''s own network address were not run, since it has none.'
+        }
         $line = "A role run by Codex on ${rid}: $means"
         Write-Host $line
         if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $line }

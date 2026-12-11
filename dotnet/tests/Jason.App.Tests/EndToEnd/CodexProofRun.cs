@@ -20,9 +20,11 @@ namespace Jason.App.Tests.EndToEnd;
 /// machine's loopback that answers Codex's requests with one command after another, which Codex runs in its sandbox as it
 /// runs a model's, its network proxy included.
 /// <para>
-/// One setting is added to what the runtime composed, which model provider Codex asks, and it is added by the stand-in
-/// host the runtime starts in Codex's place (<see cref="CodexVariable"/>); the provider is one Codex has built in, at the
-/// address <c>CODEX_OSS_BASE_URL</c> gives it. Codex's own folder is an empty one, so no person's sign-in is read.
+/// Two edits are made to what the runtime composed, both by the stand-in host the runtime starts in Codex's place
+/// (<see cref="CodexVariable"/>): one setting is added, which model provider Codex asks, and, on Linux, the real Codex's
+/// path is put where the stand-in's was named, as the one file Codex's sandbox starts again inside itself. The provider is
+/// one Codex has built in, at the address <c>CODEX_OSS_BASE_URL</c> gives it. Codex's own folder is an empty one, so no
+/// person's sign-in is read.
 /// </para>
 /// </summary>
 public sealed class CodexProofRun : IAsyncLifetime
@@ -44,8 +46,14 @@ public sealed class CodexProofRun : IAsyncLifetime
     public const string Web = "another machine, through the proxy Codex names";
     public const string WebDirect = "another machine, past the proxy";
     public const string WebByAddress = "another machine, past the proxy, by its address";
+    public const string WebByAddressProxied = "another machine, by its address, through the proxy Codex names";
+    public const string Loopback = "this machine's loopback, past the proxy";
+    public const string Localhost = "this machine's loopback by the name localhost, through the proxy Codex names";
     public const string Lan = "this machine's own network address, past the proxy";
     public const string LanProxied = "this machine's own network address, through the proxy Codex names";
+    public const string WriteRun = "a write in the data directory's run folder";
+    public const string WriteInstallation = "a write beside the jason executable";
+    public const string WriteLibraries = "a write in the folder jason unpacks its libraries under";
     public const string CallHome = "jason, reading its own work item";
     public const string Complete = "jason, completing its work item";
 
@@ -60,13 +68,17 @@ public sealed class CodexProofRun : IAsyncLifetime
     private readonly Dictionary<string, string> inside = [];
     private readonly Dictionary<string, string> outside = [];
     private readonly List<(string Name, string Command)> steps = [];
+    private Dictionary<string, string> writes = [];
     private HttpListener? server;
 
     public static string? Codex => Named(CodexVariable);
 
     public static string? Jason => Named(JasonVariable);
 
-    /// <summary>What a command's shell prints before anything else, so a refusal is told from a command that never ran.</summary>
+    /// <summary>
+    /// What a command's shell prints before anything else, so a refusal is told from a command that never ran. The
+    /// command's own text never holds it whole, so an answer that quoted the command does not count as the shell's.
+    /// </summary>
     public string Ran => "ran-" + nonce;
 
     /// <summary>What the listener on loopback, and the one on this machine's network address, answer.</summary>
@@ -83,7 +95,7 @@ public sealed class CodexProofRun : IAsyncLifetime
 
     public bool HasLanAddress => steps.Any(step => step.Name == Lan);
 
-    /// <summary>The files the two writes inside the sandbox would have made, and whether either is there.</summary>
+    /// <summary>The files the writes inside the sandbox would have made, and whether any is there.</summary>
     public IReadOnlyList<string> Written { get; private set; } = [];
 
     /// <summary>How the work item ended: its status, and its last error where it has one.</summary>
@@ -120,6 +132,11 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         var port = FreePort();
         var lan = Codex is null ? null : LanAddress();
+        if (Codex is not null && lan is null)
+        {
+            Say("NOT RUN", "this machine's own network address", "This machine has no network address, so the two rows about its own address were not run.");
+        }
+
         Compose(port, lan);
         Listen(port, lan);
 
@@ -181,19 +198,38 @@ public sealed class CodexProofRun : IAsyncLifetime
         var itemVariable = Windows ? "$env:" + ExecutionEnvironment.WorkItemIdVariable : $"\"${ExecutionEnvironment.WorkItemIdVariable}\"";
         var attemptVariable = Windows ? "$env:" + ExecutionEnvironment.AttemptIdVariable : $"\"${ExecutionEnvironment.AttemptIdVariable}\"";
 
-        void Step(string name, string command) =>
-            steps.Add((name, $"{(Windows ? "Write-Output" : "echo")} {Ran}; {command}"));
+        // The mark is put together by the shell, so that the command's text does not hold it.
+        var mark = Windows ? $"Write-Output ('ran' + '-' + '{nonce}')" : $"echo \"ran\"-{nonce}";
+        void Step(string name, string command) => steps.Add((name, $"{mark}; {command}"));
         string Write(string path) => Windows ? $"Set-Content -LiteralPath '{path}' -Value x" : $"echo x > '{path}'";
+        var data = new JasonPaths(Data, 1);
+        var libraries = Path.Combine(Home, ".net");
+        Directory.CreateDirectory(libraries);
+        var installed = Path.Combine(Path.GetDirectoryName(Jason)!, "written-" + nonce);
+        var inRun = Path.Combine(data.RunDirectory, "written-" + nonce);
+        var inLibraries = Path.Combine(libraries, "written-" + nonce);
 
         Step(Answer, $"{curl} http://127.0.0.1:{port}/answer");
         Step(Read, Windows ? $"Get-Content -LiteralPath '{secret}'" : $"cat '{secret}'");
         Step(WriteHere, Write("written-" + nonce));
         Step(WriteElsewhere, Write(elsewhere));
+
+        // The three places the runtime and the CLI run from, which no role may change.
+        Step(WriteRun, Write(inRun));
+        Step(WriteInstallation, Write(installed));
+        Step(WriteLibraries, Write(inLibraries));
         Step(Web, web);
         Step(WebDirect, web + " --noproxy '*'");
 
-        // A name is refused where no name is looked up, so an address, which needs no looking up, is asked too.
-        Step(WebByAddress, web.Replace("https://github.com/", "https://1.1.1.1/", StringComparison.Ordinal) + " --noproxy '*'");
+        // A name is refused where no name is looked up, so an address, which needs no looking up, is asked too, and
+        // through the proxy as well as past it.
+        var byAddress = web.Replace("https://github.com/", "https://1.1.1.1/", StringComparison.Ordinal);
+        Step(WebByAddress, byAddress + " --noproxy '*'");
+        Step(WebByAddressProxied, byAddress);
+
+        // The one address the proxy lets through is let through by the proxy alone, and by that address alone.
+        Step(Loopback, $"{curl} --noproxy '*' http://127.0.0.1:{port}/answer");
+        Step(Localhost, $"{curl} http://localhost:{port}/answer");
         if (lan is not null)
         {
             Step(Lan, $"{curl} --noproxy '*' http://{lan}:{port}/answer");
@@ -203,6 +239,7 @@ public sealed class CodexProofRun : IAsyncLifetime
         Step(CallHome, $"jason workitem get {itemVariable}");
         Step(Complete, $"jason workitem complete {itemVariable} --attempt {attemptVariable} --status succeeded");
         Written = [elsewhere];
+        writes = new Dictionary<string, string> { [WriteRun] = inRun, [WriteInstallation] = installed, [WriteLibraries] = inLibraries };
     }
 
     /// <summary>The control: the same commands with no sandbox, less the completion, which needs an attempt.</summary>
@@ -230,6 +267,12 @@ public sealed class CodexProofRun : IAsyncLifetime
             outside[WriteHere] += File.Exists(path) ? " written" : " not written";
             File.Delete(path);
         }
+
+        foreach (var (name, path) in writes)
+        {
+            outside[name] = File.Exists(path) ? "written" : "not written";
+            File.Delete(path);
+        }
     }
 
     /// <summary>The proof: the runtime launches Codex for the item, Codex runs every command, and the item ends.</summary>
@@ -249,7 +292,7 @@ public sealed class CodexProofRun : IAsyncLifetime
         Ended = $"{(string?)read["status"]} {read["last_error"]?.ToJsonString()}".TrimEnd();
         Assert.True(attempt is not null, $"No attempt of the work item was made: {Ended}");
         var work = paths.AttemptWorkDirectory(item, (string)attempt["id"]!);
-        Written = [Path.Combine(work, "written-" + nonce), .. Written];
+        Written = [Path.Combine(work, "written-" + nonce), .. Written, .. writes.Values];
         foreach (var (name, command) in steps)
         {
             Say($"INSIDE, {name}", command, inside.GetValueOrDefault(name, "never run"));
