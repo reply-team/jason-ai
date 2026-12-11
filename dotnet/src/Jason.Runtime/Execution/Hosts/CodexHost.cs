@@ -390,6 +390,30 @@ public sealed class CodexHost(
     public string? Unavailable(int exitCode, string? stderrTail) => null;
 
     /// <summary>
+    /// The text of an agent message that is complete, and the error of a turn that failed, which is the last thing such a
+    /// run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is built from. A command the sandbox
+    /// refused is not among them, because no event says so: the host reports it as <c>failed</c>, as it does any command
+    /// that ended with an error, and its <c>declined</c> covers refusals of other kinds
+    /// (<c>core/src/tools/events.rs</c>).
+    /// </summary>
+    public string? FinalMessage(string stdoutLine)
+    {
+        ArgumentNullException.ThrowIfNull(stdoutLine);
+        if (stdoutLine.Contains("\"agent_message\"", StringComparison.Ordinal))
+        {
+            return JsonWords.Read(stdoutLine, static line =>
+                JsonWords.Is(line, "type", "item.completed") && JsonWords.Object(line, "item") is { } item && JsonWords.Is(item, "type", "agent_message")
+                    ? JsonWords.Text(item, "text")
+                    : null);
+        }
+
+        return stdoutLine.Contains("\"turn.failed\"", StringComparison.Ordinal)
+            ? JsonWords.Read(stdoutLine, static line =>
+                JsonWords.Is(line, "type", "turn.failed") && JsonWords.Object(line, "error") is { } error ? JsonWords.Text(error, "message") : null)
+            : null;
+    }
+
+    /// <summary>
     /// The deny words this sandbox holds without an entry of its own: no write root is granted, a search is switched off,
     /// and the host has no tool that fetches a page while the network reaches no other machine.
     /// </summary>

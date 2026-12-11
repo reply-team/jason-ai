@@ -266,6 +266,17 @@ public sealed class ClaudeCodeHost(bool windows) : IAgentHost
     /// </summary>
     public string? Unavailable(int exitCode, string? stderrTail) => null;
 
+    /// <summary>The words of the run's <c>result</c> line, the last line of this host's stream of JSON.</summary>
+    public string? FinalMessage(string stdoutLine)
+    {
+        ArgumentNullException.ThrowIfNull(stdoutLine);
+
+        // A transcript is long and the line is one of it, so a line is read only where the word is in it.
+        return stdoutLine.Contains("\"result\"", StringComparison.Ordinal)
+            ? JsonWords.Read(stdoutLine, static line => JsonWords.Is(line, "type", "result") ? JsonWords.Text(line, "result") : null)
+            : null;
+    }
+
     /// <summary>
     /// The host's own name for a tool, which is the whole rule and carries no pattern: the allow of a granted tool and
     /// the deny of one the revision does not grant.
