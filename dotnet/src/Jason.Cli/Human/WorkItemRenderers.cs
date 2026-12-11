@@ -39,6 +39,7 @@ public static class WorkItemRenderers
             Line("Attempts:", Attempts(item.AttemptCount, item.Attempts?.Count, item.CurrentAttemptId)),
             Line("Last error:", Error(item.LastError)),
         };
+        lines.AddRange(HostWords(item.Attempts));
 
         // Only for an email send the claim decided: the letter it goes under, or why it is a letter of its own.
         if (FollowsOf(item) is { } follows)
@@ -360,6 +361,25 @@ public static class WorkItemRenderers
 
     private static string? Error(AttemptErrorDto? error) =>
         error?.Code is null ? null : error.Message is null ? error.Code : error.Code + " — " + error.Message;
+
+    /// <summary>The code of an attempt whose host ended without reporting, the one whose trace is the host's own words.</summary>
+    private const string ExecutorExited = "executor_exited";
+
+    /// <summary>
+    /// What the host of the last attempt said before it ended without a report, under the error that says it did: marked
+    /// as the host's, and every line set off, so no line of it reads as one of Jason's.
+    /// </summary>
+    private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
+    {
+        if (attempts?.MaxBy(attempt => attempt.Number) is not { Error: { Code: ExecutorExited, Trace: { Length: > 0 } trace } } last)
+        {
+            return [];
+        }
+
+        return RenderText.ShownLines(trace)
+            .Select(line => "  | " + line)
+            .Prepend($"What the host said before attempt {last.Number.ToString(CultureInfo.InvariantCulture)} ended, in its own words:");
+    }
 
     /// <summary>
     /// The provider block as one line: what is blocked — the account, or one sender by the provider's identifier and, where

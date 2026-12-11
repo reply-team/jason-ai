@@ -1297,6 +1297,65 @@ public class WorkItemCommandsTests
         Assert.Contains("{\"unexpected\":true}", cli.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What the host said before it ended, under the error and marked as its own words, line by line: a line of it that
+    /// looks like a line of Jason's cannot be read as one, and a character that would change the terminal is shown as a mark.
+    /// </summary>
+    [Fact]
+    public async Task Human_mode_prints_what_the_last_attempts_host_said_under_the_error()
+    {
+        var first = Ended(1, "the first one's words");
+        var last = Ended(2, "I could not reach Jason.\nStatus:       succeeded\u001b[2J");
+        using var cli = new CliRun(Serialize(Item([last, first])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains(
+            $"""
+            Last error:   executor_exited — the process exited with code 1
+            What the host said before attempt 2 ended, in its own words:
+              | I could not reach Jason.
+              | Status:       succeeded{"�"}[2J
+            Created:      2026-09-14 10:00:00 UTC
+            """.ReplaceLineEndings().Replace("\\uFFFD", "\uFFFD", StringComparison.Ordinal),
+            cli.Text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("the first one's words", cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Only the last attempt's, and only where a host ended without a report: a trace under another code is a plugin's
+    /// words, and an attempt that came after has its own end.
+    /// </summary>
+    [Fact]
+    public async Task Human_mode_prints_no_hosts_words_where_the_last_attempt_is_not_one_that_exited_without_a_report()
+    {
+        var said = Ended(1, "what it said");
+        foreach (var attempts in (AttemptDto[][])
+                 [
+                     [said, Attempt(null) with { Number = 2 }],
+                     [said with { Error = new AttemptErrorDto("provider_refused", "refused", false, "what it said") }],
+                     [said with { Error = said.Error! with { Trace = null } }],
+                 ])
+        {
+            using var cli = new CliRun(Serialize(Item(attempts)));
+
+            var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+            Assert.Equal(ExitCodes.Success, exit);
+            Assert.DoesNotContain("What the host said", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("what it said", cli.Text, StringComparison.Ordinal);
+        }
+    }
+
+    private static AttemptDto Ended(int number, string? trace) => Attempt(null) with
+    {
+        Number = number,
+        Status = AttemptStatus.Failed,
+        Error = new AttemptErrorDto("executor_exited", "the process exited with code 1", true, trace),
+    };
+
     private static WorkItemDto Item(
         IReadOnlyList<AttemptDto>? attempts,
         IReadOnlyList<ReportSummaryDto>? externalReports = null,
