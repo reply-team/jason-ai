@@ -10,21 +10,16 @@ namespace Jason.Runtime.Execution.Hosts;
 /// One headless Codex CLI run, started for one attempt with <c>codex exec</c>. Codex confines a run by a sandbox rather
 /// than by a list of the commands it may run, so what the runtime composes is the sandbox: a permissions profile of its
 /// own, named <c>jason</c> and given whole on the command line, that reads only what a role needs, writes nowhere, and
-/// reaches this machine's loopback, where the runtime listens, and no other address. A command the role runs is
-/// confined by that sandbox, not by its name.
-/// <para>
-/// Loopback is reached through the host's own network proxy, which lets <c>127.0.0.1</c> through and nothing else, and
-/// never past it: on Linux the sandbox has a network of its own, whose loopback is not this machine's, and on macOS a
-/// sandbox let onto loopback directly is let onto every address this machine has. The host names its proxy in the
-/// environment of every command, where the CLI's HTTP client, like any other, finds it.
-/// </para>
+/// reaches no other machine. On macOS it reaches this machine's loopback, where the runtime listens, and with it every
+/// other address of this machine, which the sandbox there does not tell apart. A command the role runs is confined by
+/// that sandbox, not by its name.
 /// <para>
 /// Built from the host's documentation and source for version 0.166.0 (the <c>rust-v0.166.0</c> tag): the brief is read
 /// from stdin when no prompt is given; <c>--ignore-user-config</c> leaves the person's <c>config.toml</c> unread while
 /// the sign-in is still found where the person keeps it; a <c>-c</c> value is read as TOML and, where it does not parse,
 /// taken as a string without a word, which is why every value here is written as exact TOML and held so by tests;
 /// <c>--strict-config</c> refuses a key the host does not know, so a setting of another version fails the start
-/// rather than being dropped. Restricting the sandbox's network to loopback rests on the host's network proxy, an
+/// rather than being dropped. Restricting the sandbox's network to this machine rests on the host's network proxy, an
 /// experimental feature in this version.
 /// </para>
 /// <para>
@@ -40,9 +35,10 @@ namespace Jason.Runtime.Execution.Hosts;
 /// loopback. So a Windows run names the elevated sandbox, which an administrator sets up once.
 /// </para>
 /// <para>
-/// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role's
-/// <c>jason</c> reaches the runtime and this sandbox refuses the rest. On Windows Codex refuses this profile when the run
-/// starts, since its elevated sandbox takes none that cannot read the whole disk, so there no role's command runs.
+/// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS a role's
+/// <c>jason</c> reaches the runtime. On Linux it does not: commands run, in a network of the sandbox's own, whose loopback
+/// is not this machine's. On Windows Codex refuses this profile when the run starts, since its elevated sandbox takes none
+/// that cannot read the whole disk, so there no role's command runs.
 /// </para>
 /// </summary>
 /// <param name="runDirectory">
@@ -147,7 +143,7 @@ public sealed class CodexHost(
     /// sandbox lets it read. The variable names a folder and gives access to nothing.
     /// <para>
     /// And that it speaks IPv4: .NET reaches an IPv4 address over an IPv6 socket where it has one, as
-    /// <c>::ffff:127.0.0.1</c>, which the macOS sandbox does not read as the <c>127.0.0.1</c> it lets the proxy be reached at.
+    /// <c>::ffff:127.0.0.1</c>, which the macOS sandbox does not read as the <c>127.0.0.1</c> it lets a command reach.
     /// </para>
     /// </summary>
     public IReadOnlyDictionary<string, string> Environment { get; } = Constants(extractionBase);
@@ -259,8 +255,7 @@ public sealed class CodexHost(
                 // Nobody is asked: a step the sandbox refuses is refused.
                 "-c", "approval_policy=\"never\"",
 
-                // The sandbox, as one named profile: what may be read, nothing written, and loopback only, through the
-                // host's proxy.
+                // The sandbox, as one named profile: what may be read, nothing written, and loopback only.
                 "-c", $"default_permissions={TomlText.BasicString(Profile)}",
                 "-c", $"permissions.{Profile}.filesystem={{{string.Join(", ", entries.Select(entry => $"{TomlText.BasicString(entry.Path)}={TomlText.BasicString(entry.Access)}"))}}}",
                 "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=true}}",
@@ -306,7 +301,7 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The deny words this sandbox holds without an entry of its own: no write root is granted, a search is switched off,
-    /// and the host has no tool that fetches a page while the network reaches loopback alone.
+    /// and the host has no tool that fetches a page while the network reaches no other machine.
     /// </summary>
     private static readonly HashSet<string> HeldDenies = new(StringComparer.Ordinal)
     {

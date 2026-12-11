@@ -743,9 +743,9 @@ public partial class ExecutionProfileDocTests
 
     /// <summary>
     /// Codex's row carries, one sentence each, what a person must know before naming it, and its section holds the
-    /// detail: commands are not confined by name, the loopback-only network rests on an experimental feature, Windows may
-    /// let a role read more than the list, the person's global <c>AGENTS.md</c> and skills reach every role, and calling
-    /// home works on macOS and Linux and not on Windows. The section gives a refused fetch grant its own reason, names the
+    /// detail: commands are not confined by name, holding the network to this machine rests on an experimental
+    /// feature, Windows may let a role read more than the list, the person's global <c>AGENTS.md</c> and skills reach every
+    /// role, and calling home works on macOS alone. The section gives a refused fetch grant its own reason, names the
     /// systems and the version calling home is proven with, and says what a folder holding a pattern character costs.
     /// </summary>
     [Fact]
@@ -760,14 +760,14 @@ public partial class ExecutionProfileDocTests
             .TakeWhile(line => line.StartsWith('|'))
             .Select(line => line.Split('|', StringSplitOptions.TrimEntries)[1..^1])
             .Single(cells => cells[1] == "`codex`");
-        Assert.StartsWith("On Windows, first:", row[6], StringComparison.Ordinal);
+        Assert.StartsWith("A role run by Codex completes its work on macOS alone", row[6], StringComparison.Ordinal);
         foreach (var sentence in new[]
                  {
                      "Commands are not confined by name: any program a role can read runs, inside the sandbox.",
-                     "Holding the network to loopback rests on Codex's network proxy, an experimental feature in 0.177.1.",
+                     "Holding the network to this machine rests on Codex's network proxy, an experimental feature in 0.177.1; on macOS a role reaches every address of this machine, not its loopback alone.",
                      "On Windows, the elevated sandbox may let a role read more than the list.",
                      "The person's global `AGENTS.md` and their skills reach every Codex role.",
-                     "On macOS and Linux a role's `jason` reaches the runtime from inside the sandbox, proven with 0.177.1; on Windows Codex 0.177.1 refuses the sandbox as the run starts, so no role completes its work there.",
+                     "on Linux and Windows it cannot reach the runtime, so the attempt ends as `executor_exited` and is retried against the same refusal.",
                  })
         {
             Assert.Contains(sentence, row[6], StringComparison.Ordinal);
@@ -781,7 +781,7 @@ public partial class ExecutionProfileDocTests
                  {
                      "Codex offers every role the skills in `~/.agents/skills`, in `$CODEX_HOME/skills` and in its own system cache",
                      "A grant of `web_fetch` is refused because Codex has no tool that fetches a page",
-                     "Proven with Codex 0.177.1 on macOS and Linux: a role completes its work item",
+                     "**macOS: works.** A role calls home and completes its work item.",
                      "the claim refuses the work with `host_not_available`, naming the path",
                  })
         {

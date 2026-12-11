@@ -89,6 +89,9 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>How the work item ended: its status, and its last error where it has one.</summary>
     public string Ended { get; private set; } = string.Empty;
 
+    /// <summary>What Codex wrote on its standard error, in its own words.</summary>
+    public string Complained { get; private set; } = string.Empty;
+
     private string Data => Path.Combine(root, "data");
 
     private string Home => TempDataDir.HomeOf(Data);
@@ -255,7 +258,12 @@ public sealed class CodexProofRun : IAsyncLifetime
         Say("THE ITEM", Ended, attempt.ToJsonString());
         foreach (var log in Directory.EnumerateFiles(work, "*.log"))
         {
-            Say(Path.GetFileName(log), log, RuntimeLogs.ReadAllText(log));
+            var said = RuntimeLogs.ReadAllText(log);
+            Say(Path.GetFileName(log), log, said);
+            if (Path.GetFileName(log) == "stderr.log")
+            {
+                Complained = said;
+            }
         }
 
         if (OperatingSystem.IsMacOS())
