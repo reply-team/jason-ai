@@ -39,6 +39,11 @@ namespace Jason.Runtime.Execution.Hosts;
 /// refused every command of this profile, since it reads the whole disk or nothing and cannot hold the network to
 /// loopback. So a Windows run names the elevated sandbox, which an administrator sets up once.
 /// </para>
+/// <para>
+/// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role's
+/// <c>jason</c> reaches the runtime and this sandbox refuses the rest. On Windows Codex refuses this profile when the run
+/// starts, since its elevated sandbox takes none that cannot read the whole disk, so there no role's command runs.
+/// </para>
 /// </summary>
 /// <param name="runDirectory">
 /// The data directory's <c>run</c> folder, which holds the descriptor the CLI reads to find the runtime; null where the
