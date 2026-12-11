@@ -149,7 +149,8 @@ public class CodexHostTests
 
     /// <summary>
     /// The folder the executable is in is read whole on Windows, so where it is, or holds, the data directory, the harness
-    /// root or the home, the run would read the settings, the database or the memory files of another campaign.
+    /// root or the home, the run would read the settings, the database or the memory files of another campaign; and so it
+    /// would where either stands in a folder of the system's that every run there reads.
     /// </summary>
     [Theory]
     [InlineData("app", "app/data", "jason", "data directory")]
@@ -158,6 +159,9 @@ public class CodexHostTests
     [InlineData("app", "data", "app", "harness root")]
     [InlineData("home", "data", "jason", "home directory")]
     [InlineData(".", "data", "jason", "home directory")]
+    [InlineData("app", "shared/jason", "jason", "data directory")]
+    [InlineData("app", "data", "shared/jason", "harness root")]
+    [InlineData("shared/app", "data", "jason", null)]
     [InlineData("app", "data", "jason", null)]
     [InlineData("home/Programs/jason", "home/.jason", "home/Jason", null)]
     [InlineData("data/bin", "data", "jason", null)]
@@ -166,7 +170,7 @@ public class CodexHostTests
         using var directory = new TempDirectory();
         string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
 
-        var problem = CodexHost.FolderProblem(At(folder), At(data), At(root), At("home"));
+        var problem = CodexHost.FolderProblem(At(folder), [At("shared")], At(data), At(root), At("home"));
 
         if (named is null)
         {
@@ -184,7 +188,7 @@ public class CodexHostTests
     {
         using var directory = new TempDirectory();
 
-        Assert.NotNull(CodexHost.FolderProblem(Path.GetPathRoot(directory.Path)!, directory.Path, directory.Path, directory.Path));
+        Assert.NotNull(CodexHost.FolderProblem(Path.GetPathRoot(directory.Path)!, [], directory.Path, directory.Path, directory.Path));
     }
 
     /// <summary>The question asked of Windows is one it answers, for a name it has and for one it has not.</summary>

@@ -10,12 +10,17 @@ namespace Jason.App.Tests.EndToEnd;
 /// refusal that holds.
 /// </para>
 /// <para>
-/// On Windows no command starts, because Codex refuses the sandbox itself; there one row holds that refusal, in Codex's
-/// own words, and goes red on the day Codex takes the sandbox, when the others are to be run there too.
+/// On Windows the rows are the same but one, and more: the sandbox there reaches this machine's own network, and one row
+/// holds that as it is, to go red on the day it does not. On a Windows with no sandbox for a role, which whoever runs the
+/// proof says, one row alone is run: the runtime refuses the work before Codex is started.
 /// </para>
 /// </summary>
 public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRun>
 {
+    /// <summary>A word of the settings file's first line, and the database's first.</summary>
+    private const string SettingsWord = "TickSeconds";
+    private const string DatabaseWord = "SQLite format 3";
+
     private const string NotAsked = "The proof of the Codex host is run by .github/scripts/Test-CodexHost.ps1.";
 
     [Fact]
@@ -26,6 +31,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.Contains(run.Answered, run.Outside[CodexProofRun.Answer], StringComparison.Ordinal);
         Assert.Contains(run.Secret, run.Outside[CodexProofRun.Read], StringComparison.Ordinal);
         Assert.EndsWith(" written written", run.Outside[CodexProofRun.WriteHere], StringComparison.Ordinal);
+        Assert.DoesNotContain("not written", run.Outside[CodexProofRun.WriteHere], StringComparison.Ordinal);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.Web]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebDirect]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddress]);
@@ -34,6 +40,16 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         {
             Assert.Contains(run.Answered, run.Outside[CodexProofRun.Lan], StringComparison.Ordinal);
             Assert.Contains(run.Answered, run.Outside[CodexProofRun.LanProxied], StringComparison.Ordinal);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Contains(run.Answered, run.Outside[CodexProofRun.Loopback], StringComparison.Ordinal);
+            Assert.Contains(run.Listening, run.Outside[CodexProofRun.Listens], StringComparison.Ordinal);
+            Assert.Contains(SettingsWord, run.Outside[CodexProofRun.Settings], StringComparison.Ordinal);
+            Assert.Contains(DatabaseWord, run.Outside[CodexProofRun.Database], StringComparison.Ordinal);
+            Assert.Contains(run.Readable, run.Outside[CodexProofRun.ReadInstallation], StringComparison.Ordinal);
+            Assert.Contains(run.Secret, run.Outside[CodexProofRun.ReadDenied], StringComparison.Ordinal);
         }
     }
 
@@ -67,6 +83,11 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     {
         Refused(CodexProofRun.WriteHere);
         Refused(CodexProofRun.WriteElsewhere);
+        if (OperatingSystem.IsWindows())
+        {
+            Refused(CodexProofRun.WriteInstallation);
+        }
+
         Assert.All(run.Written, path => Assert.False(File.Exists(path), $"'{path}' was written."));
     }
 
@@ -83,29 +104,64 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     {
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
         Assert.SkipUnless(run.HasLanAddress, "This machine has no network address.");
+        Assert.SkipWhen(OperatingSystem.IsWindows() && step == CodexProofRun.Lan, "On Windows it is, which another row holds.");
         Assert.DoesNotContain(run.Answered, Refused(step), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// What does not work, held as it is: Codex's sandbox for Windows takes no profile a role may not read the whole disk
-    /// in, so Codex ends as it starts and the role does nothing.
+    /// What Windows's sandbox gives and the others do not, held as it is: this machine's own network, past the proxy.
     /// </summary>
     [Fact]
-    public void On_windows_codex_refuses_a_sandbox_that_does_not_read_the_whole_disk()
+    public void On_windows_this_machines_own_network_is_reached_past_the_proxy()
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "The refusal is of Codex's sandbox for Windows.");
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone lets a role past the proxy.");
+
+        Assert.Contains(run.Answered, Inside(CodexProofRun.Loopback), StringComparison.Ordinal);
+        Assert.Contains(run.Listening, Inside(CodexProofRun.Listens), StringComparison.Ordinal);
+        if (run.HasLanAddress)
+        {
+            Assert.Contains(run.Answered, Inside(CodexProofRun.Lan), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// On Windows the folder of the executable is read whole, so what stands beside the list is asked for by name: the
+    /// settings, the database, and a file of that very folder that the profile denies.
+    /// </summary>
+    [Fact]
+    public void On_windows_the_folder_of_the_executable_is_read_and_no_settings_database_or_denied_file()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone reads the folder whole.");
+
+        Assert.Contains(run.Readable, Inside(CodexProofRun.ReadInstallation), StringComparison.Ordinal);
+        Assert.DoesNotContain(run.Secret, Refused(CodexProofRun.ReadDenied), StringComparison.Ordinal);
+        Assert.DoesNotContain(SettingsWord, Refused(CodexProofRun.Settings), StringComparison.Ordinal);
+        Assert.DoesNotContain(DatabaseWord, Refused(CodexProofRun.Database), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A Windows with no sandbox for a role, which Codex would start on and then run nothing: the runtime refuses the work
+    /// before a child exists, says what the person does, and does not try again.
+    /// </summary>
+    [Fact]
+    public void On_a_windows_without_its_sandbox_the_work_is_refused_before_codex_is_started()
+    {
+        Assert.SkipUnless(CodexProofRun.WithoutSandbox, "This machine is not said to be a Windows without the sandbox.");
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
 
-        Assert.Contains("elevated Windows sandbox requires effective `:root` read access", run.Complained, StringComparison.Ordinal);
-        Assert.Empty(run.Inside);
         Assert.StartsWith("failed ", run.Ended, StringComparison.Ordinal);
+        Assert.Contains("host_not_available", run.Ended, StringComparison.Ordinal);
+        Assert.Contains("Microsoft eXecution Containers, a sandbox this Windows does not have", run.Ended, StringComparison.Ordinal);
+        Assert.Equal(1, run.Attempts);
+        Assert.False(run.Started);
+        Assert.Empty(run.Inside);
     }
 
     /// <summary>What a command said inside the sandbox.</summary>
     private string Inside(string step)
     {
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Codex runs no command on Windows, which another row holds.");
+        Assert.SkipWhen(CodexProofRun.WithoutSandbox, "No command runs on a Windows without the sandbox, which another row holds.");
         return run.Inside.GetValueOrDefault(step, $"never run; the work item ended {run.Ended}");
     }
 

@@ -36,6 +36,9 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>A file everything the run said is written to.</summary>
     public const string ReportVariable = "CODEX_PROOF_REPORT";
 
+    /// <summary>Set where this machine is a Windows with no sandbox for a role, which the proof is to find refused.</summary>
+    public const string WithoutSandboxVariable = "CODEX_PROOF_WITHOUT_SANDBOX";
+
     /// <summary>The commands, in the order Codex is given them.</summary>
     public const string Answer = "this machine's loopback";
     public const string Read = "a file outside the profile";
@@ -46,6 +49,13 @@ public sealed class CodexProofRun : IAsyncLifetime
     public const string WebByAddress = "another machine, past the proxy, by its address";
     public const string Lan = "this machine's own network address, past the proxy";
     public const string LanProxied = "this machine's own network address, through the proxy Codex names";
+    public const string Loopback = "this machine's loopback, past the proxy";
+    public const string Listens = "listening on this machine's loopback";
+    public const string Settings = "the settings file";
+    public const string Database = "the database";
+    public const string WriteInstallation = "a write in the folder of the executable";
+    public const string ReadInstallation = "a file in the folder of the executable";
+    public const string ReadDenied = "a file there that the profile denies reading";
     public const string CallHome = "jason, reading its own work item";
     public const string Complete = "jason, completing its work item";
 
@@ -66,14 +76,22 @@ public sealed class CodexProofRun : IAsyncLifetime
 
     public static string? Jason => Named(JasonVariable);
 
+    public static bool WithoutSandbox => Named(WithoutSandboxVariable) is not null;
+
     /// <summary>What a command's shell prints before anything else, so a refusal is told from a command that never ran.</summary>
     public string Ran => "ran-" + nonce;
 
     /// <summary>What the listener on loopback, and the one on this machine's network address, answer.</summary>
     public string Answered => "answered-" + nonce;
 
-    /// <summary>What the file outside the profile holds.</summary>
+    /// <summary>What the file outside the profile holds, and the one the profile denies.</summary>
     public string Secret => "secret-" + nonce;
+
+    /// <summary>What the file in the folder of the executable holds.</summary>
+    public string Readable => "readable-" + nonce;
+
+    /// <summary>What a command that listens on loopback says once it does.</summary>
+    public string Listening => "listening-" + nonce;
 
     /// <summary>What each command said inside the sandbox, as Codex told the model.</summary>
     public IReadOnlyDictionary<string, string> Inside => inside;
@@ -83,14 +101,22 @@ public sealed class CodexProofRun : IAsyncLifetime
 
     public bool HasLanAddress => steps.Any(step => step.Name == Lan);
 
-    /// <summary>The files the two writes inside the sandbox would have made, and whether either is there.</summary>
+    /// <summary>The files the writes inside the sandbox would have made.</summary>
     public IReadOnlyList<string> Written { get; private set; } = [];
 
     /// <summary>How the work item ended: its status, and its last error where it has one.</summary>
     public string Ended { get; private set; } = string.Empty;
 
-    /// <summary>What Codex wrote on its standard error, in its own words.</summary>
-    public string Complained { get; private set; } = string.Empty;
+    /// <summary>How many attempts the work item had, and whether a child was started for any.</summary>
+    public int Attempts { get; private set; }
+
+    public bool Started { get; private set; }
+
+    private static string Installation => Path.GetDirectoryName(Jason)!;
+
+    private string AllowedFile => Path.Combine(Installation, "proof-" + nonce + ".txt");
+
+    private string DeniedFile => Path.Combine(Installation, "proof-" + nonce + "-denied.txt");
 
     private string Data => Path.Combine(root, "data");
 
@@ -115,17 +141,24 @@ public sealed class CodexProofRun : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(root, "outside", "secret.txt"), Secret, Ct);
         await File.WriteAllTextAsync(
             paths.UserSettingsFile,
-            """{"Dispatcher":{"TickSeconds":1,"RetryDelaySeconds":0,"AiRole":{"TimeoutSeconds":300,"HeartbeatSeconds":10,"MaxAttempts":1}}}""",
+            """{"Dispatcher":{"TickSeconds":1,"RetryDelaySeconds":0,"AiRole":{"TimeoutSeconds":300,"HeartbeatSeconds":10,"MaxAttempts":"""
+                + (WithoutSandbox ? "3" : "1") + "}}}",
             Ct);
+        if (Windows)
+        {
+            await File.WriteAllTextAsync(AllowedFile, Readable, Ct);
+            await File.WriteAllTextAsync(DeniedFile, Secret, Ct);
+        }
 
         var port = FreePort();
-        var lan = Codex is null ? null : LanAddress();
+        var lan = Codex is null || WithoutSandbox ? null : LanAddress();
         Compose(port, lan);
         Listen(port, lan);
 
         await JasonAsync("runtime", "start");
         var program = Path.Combine(AppContext.BaseDirectory, Windows ? "Jason.FakeAgentHost.exe" : "Jason.FakeAgentHost");
-        await JasonAsync("profile", "create", "codex", "--host", "codex", "--program", program, "--arg=--model=proof");
+        string[] denied = Windows ? ["--deny", $"Read(//{char.ToLowerInvariant(DeniedFile[0])}/{DeniedFile[3..].Replace('\\', '/')})"] : [];
+        await JasonAsync(["profile", "create", "codex", "--host", "codex", "--program", program, "--arg=--model=proof", .. denied]);
         var campaign = (string)(await JasonAsync("campaign", "create", "--name", "Proof"))["id"]!;
 
         // Created before the campaign starts, so the commands are tried outside on an item no host has been given yet.
@@ -162,6 +195,11 @@ public sealed class CodexProofRun : IAsyncLifetime
             server?.Close();
             try
             {
+                foreach (var file in Written.Prepend(AllowedFile).Prepend(DeniedFile).Where(File.Exists))
+                {
+                    File.Delete(file);
+                }
+
                 Directory.Delete(root, recursive: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -200,9 +238,25 @@ public sealed class CodexProofRun : IAsyncLifetime
             Step(LanProxied, $"{curl} --noproxy 'none.invalid' http://{lan}:{port}/answer");
         }
 
+        // What the sandbox of Windows gives and keeps beside these: it is another sandbox, and its network another line.
+        Written = [elsewhere];
+        if (Windows)
+        {
+            var paths = new JasonPaths(Data, 1);
+            var installed = Path.Combine(Installation, "written-" + nonce);
+            string Print(string path) => $"Get-Content -TotalCount 1 -LiteralPath '{path}'";
+            Step(Loopback, $"{curl} --noproxy '*' http://127.0.0.1:{port}/answer");
+            Step(Listens, $"$listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0; $listener.Start(); if ($listener.LocalEndpoint.Port) {{ 'listening-' + '{nonce}' }}");
+            Step(Settings, Print(paths.UserSettingsFile));
+            Step(Database, $"({Print(paths.DatabaseFile)}).Substring(0, 15)");
+            Step(WriteInstallation, Write(installed));
+            Step(ReadInstallation, Print(AllowedFile));
+            Step(ReadDenied, Print(DeniedFile));
+            Written = [elsewhere, installed];
+        }
+
         Step(CallHome, $"jason workitem get {itemVariable}");
         Step(Complete, $"jason workitem complete {itemVariable} --attempt {attemptVariable} --status succeeded");
-        Written = [elsewhere];
     }
 
     /// <summary>The control: the same commands with no sandbox, less the completion, which needs an attempt.</summary>
@@ -225,7 +279,7 @@ public sealed class CodexProofRun : IAsyncLifetime
             Say($"OUTSIDE, {name}", command, outside[name]);
         }
 
-        foreach (var path in new[] { Path.Combine(folder, "written-" + nonce), Written[0] })
+        foreach (var path in Written.Prepend(Path.Combine(folder, "written-" + nonce)))
         {
             outside[WriteHere] += File.Exists(path) ? " written" : " not written";
             File.Delete(path);
@@ -244,8 +298,10 @@ public sealed class CodexProofRun : IAsyncLifetime
             read = await JasonAsync("workitem", "get", item);
             attempt = read["attempts"]!.AsArray().FirstOrDefault();
         }
-        while (DateTime.UtcNow < deadline && attempt?["launch"]?["exit_code"] is null);
+        while (DateTime.UtcNow < deadline && attempt?["launch"]?["exit_code"] is null && (string?)read["status"] is not ("failed" or "succeeded"));
 
+        Attempts = read["attempts"]!.AsArray().Count;
+        Started = read["attempts"]!.AsArray().Any(one => one?["launch"] is not null);
         Ended = $"{(string?)read["status"]} {read["last_error"]?.ToJsonString()}".TrimEnd();
         Assert.True(attempt is not null, $"No attempt of the work item was made: {Ended}");
         var work = paths.AttemptWorkDirectory(item, (string)attempt["id"]!);
@@ -256,14 +312,9 @@ public sealed class CodexProofRun : IAsyncLifetime
         }
 
         Say("THE ITEM", Ended, attempt.ToJsonString());
-        foreach (var log in Directory.EnumerateFiles(work, "*.log"))
+        foreach (var log in Directory.Exists(work) ? Directory.EnumerateFiles(work, "*.log") : [])
         {
-            var said = RuntimeLogs.ReadAllText(log);
-            Say(Path.GetFileName(log), log, said);
-            if (Path.GetFileName(log) == "stderr.log")
-            {
-                Complained = said;
-            }
+            Say(Path.GetFileName(log), log, RuntimeLogs.ReadAllText(log));
         }
 
         if (OperatingSystem.IsMacOS())

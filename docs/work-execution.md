@@ -1153,7 +1153,7 @@ existed. It is the same rule the thirty-five provider checks follow.
 | 2 | `profile_not_found` | the profile a level named does not exist. The message says which level named it |
 | 3 | `profile_disabled` | it exists and is out of service. Enable it, or name another |
 | 4 | `profile_revision_refused` | the profile's current revision holds a word this build's rules for its host refuse: an argument the host now reserves, say, in a revision written under an older build. The message names the first refused field and its code, never the value. Read the profile (`jason profile get`; its `problems` say what to change) and update it |
-| 5 | `host_not_available` | the profile's program is not on this machine, or is a script a shell would have to interpret; or the host refuses to start here by its own check of the machine (a folder its sandbox needs, a policy folder it would read), or names a host this build does not register, or has an installation that could not be read. Install it, or point the profile at the program itself, or follow what the sentence names. The same code ends an attempt whose host ran and answered that it is not signed in: the person signs in to it on this machine |
+| 5 | `host_not_available` | the profile's program is not on this machine, or is a script a shell would have to interpret; or the host refuses to start here by its own check of the machine (a sandbox this system does not have, a folder its sandbox needs, a policy folder it would read), or names a host this build does not register, or has an installation that could not be read. Install it, or point the profile at the program itself, or follow what the sentence names. The same code ends an attempt whose host ran and answered that it is not signed in: the person signs in to it on this machine |
 | 6 | `role_skill_invalid` | the role's skill could not be given to it — misnamed, or past `Roles:MaxSkillBytes` |
 | 6 | `role_skill_unreadable` | the role's skill was being replaced by a deployment and could not be read consistently while this launch waited |
 | 7 | `role_not_launchable` | no profile anywhere, and the role has no entry command either |
@@ -1302,8 +1302,8 @@ are kept) — and never their words, for the reason `role_memory` is an address.
 path; the runtime never reads one. **What Jason composes is a read of the files `memory_files` names and nothing wider outside its work directory, where
 the host's form can hold it**: each host holds this rule in its own form
 ([execution-profiles.md](execution-profiles.md) §12 and the host's own section), and on some the session's read is wider
-than the list, as the sections of those hosts say: Jason confines nothing Cursor CLI reads, Codex on Windows runs in a
-sandbox that may let a role read more, and Gemini CLI, below, is given a folder. A profile is composed with a read
+than the list, as the sections of those hosts say: Jason confines nothing Cursor CLI reads, Codex on Windows reads the
+whole folder the `jason` it calls is in, and Gemini CLI, below, is given a folder. A profile is composed with a read
 for each path that is not null: a rule for the file, never its folder, on every host but Gemini CLI.
 Gemini CLI is given the folder of each level and reads it whole. Antigravity CLI is given its rule as a file rule too, but
 through a workspace hook the launch writes rather than a permission rule: the hook approves a view of exactly the files

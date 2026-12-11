@@ -69,7 +69,7 @@ namespace Jason.Runtime.Execution.Hosts;
 /// Codex's own executable, from the file that starts it, where its sandbox must read it; null where no sandbox does.
 /// </param>
 /// <param name="sandboxed">Whether this Windows has the sandbox a run names; asked of no other system, and true where nothing says.</param>
-/// <param name="folderProblem">Why the folder <paramref name="executable"/> names on Windows may not be read whole, or null where it may.</param>
+/// <param name="folderProblem">Why a folder a role reads whole on Windows may not be, or null where each may; asked of no other system.</param>
 public sealed class CodexHost(
     string? runDirectory,
     string? executable,
@@ -98,8 +98,8 @@ public sealed class CodexHost(
     /// A Windows with no sandbox for a run, where Codex would start and refuse every command. Then a path this installation
     /// runs from that holds a pattern character: the sandbox would read it as a pattern, and a pattern may only deny, so a
     /// run could not read it and could not call the runtime back. Held to the same check as the memory files, but a memory
-    /// file left out costs the run one file, and these cost it the runtime. Last, on Windows, a folder of the executable
-    /// that holds what a role may not read.
+    /// file left out costs the run one file, and these cost it the runtime. Last, on Windows, a folder read whole that
+    /// holds what a role may not read.
     /// </summary>
     public string? LaunchProblem()
     {
@@ -128,12 +128,14 @@ public sealed class CodexHost(
     }
 
     /// <summary>
-    /// Why a role may not read the folder the executable is in, whole, as it must on Windows, or null where it may: the
-    /// folder is, or holds, what no role may read. Compared where each path leads.
+    /// Why a role may not read whole what it reads whole on Windows, or null where it may: the folder the executable is in,
+    /// or one of the system's own that Codex reads for every run there (<paramref name="system"/>), is, or holds, what no
+    /// role may read. Compared where each path leads.
     /// </summary>
-    public static string? FolderProblem(string folder, string dataDirectory, string harnessRoot, string home)
+    public static string? FolderProblem(string folder, IEnumerable<string> system, string dataDirectory, string harnessRoot, string home)
     {
         ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(system);
         ArgumentNullException.ThrowIfNull(dataDirectory);
         ArgumentNullException.ThrowIfNull(harnessRoot);
         ArgumentNullException.ThrowIfNull(home);
@@ -146,11 +148,39 @@ public sealed class CodexHost(
             HarnessPlace.Data or HarnessPlace.HoldsData => "the data directory",
             _ => FolderPaths.Same(at, root) || FolderPaths.Inside(root, at) ? "the harness root" : null,
         };
-        return held is null
-            ? null
-            : $"codex lets a role read the whole folder Jason's executable is in, '{folder}', and that would open {held} to it. "
+        if (held is not null)
+        {
+            return $"codex lets a role read the whole folder Jason's executable is in, '{folder}', and that would open {held} to it. "
                 + "Run Jason from a folder of its own.";
+        }
+
+        var data = FolderPaths.Real(dataDirectory);
+        foreach (var one in system)
+        {
+            var read = FolderPaths.Real(one);
+            foreach (var (path, what) in new[] { (data, "the data directory"), (root, "the harness root") })
+            {
+                if (FolderPaths.Same(path, read) || FolderPaths.Inside(path, read))
+                {
+                    return $"codex lets a role read all of '{one}', and {what} is in it. Keep {what} somewhere else.";
+                }
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>The folders Codex lets every command read on Windows, as its <c>:minimal</c> names them there.</summary>
+    private static IEnumerable<string> SystemFolders() =>
+        new[]
+        {
+            System.Environment.SpecialFolder.Windows,
+            System.Environment.SpecialFolder.ProgramFiles,
+            System.Environment.SpecialFolder.ProgramFilesX86,
+            System.Environment.SpecialFolder.CommonApplicationData,
+        }
+        .Select(System.Environment.GetFolderPath)
+        .Where(path => path.Length > 0);
 
     /// <summary>
     /// The host as this process registers it: the descriptor's folder of the data directory this runtime keeps, and what
@@ -182,7 +212,7 @@ public sealed class CodexHost(
                 : null,
             sandboxed: windows ? () => WindowsApiSet.IsPresent(WindowsApiSet.SecurityEnvironment) : null,
             folderProblem: () => paths is not null && ProgramResolver.ExecutableDirectory is { } folder && harnessRoot?.Invoke() is { } root
-                ? FolderProblem(folder, paths.Root, root, System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile))
+                ? FolderProblem(folder, SystemFolders(), paths.Root, root, System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile))
                 : null);
     }
 
