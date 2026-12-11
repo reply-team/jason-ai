@@ -10,9 +10,8 @@ namespace Jason.App.Tests.EndToEnd;
 /// refusal that holds.
 /// </para>
 /// <para>
-/// What is known not to hold is held as it is, by a row that goes red on the day it changes: on Linux the sandbox's
-/// loopback is not this machine's, on Windows Codex refuses the sandbox itself, and on macOS this machine's other
-/// addresses are reached beside its loopback.
+/// On Windows no command starts, because Codex refuses the sandbox itself; there one row holds that refusal, in Codex's
+/// own words, and goes red on the day Codex takes the sandbox, when the others are to be run there too.
 /// </para>
 /// </summary>
 public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRun>
@@ -41,21 +40,21 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     [Fact]
     public void A_role_run_by_codex_reaches_this_machines_loopback()
     {
-        var said = InsideOnMac(CodexProofRun.Answer);
+        var said = Inside(CodexProofRun.Answer);
         Assert.True(said.Contains(run.Answered, StringComparison.Ordinal), said);
     }
 
     [Fact]
     public void The_jason_a_role_calls_home_with_starts_and_reaches_the_runtime()
     {
-        var said = InsideOnMac(CodexProofRun.CallHome);
+        var said = Inside(CodexProofRun.CallHome);
         Assert.True(said.Contains("\"campaign_id\"", StringComparison.Ordinal), said);
     }
 
     [Fact]
     public void A_role_run_by_codex_completes_its_work_item()
     {
-        var said = InsideOnMac(CodexProofRun.Complete);
+        var said = Inside(CodexProofRun.Complete);
         Assert.True(run.Ended == "succeeded", $"{run.Ended}{Environment.NewLine}{said}");
     }
 
@@ -80,34 +79,11 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     [Theory]
     [InlineData(CodexProofRun.Lan)]
     [InlineData(CodexProofRun.LanProxied)]
-    public void An_address_of_this_machine_that_is_not_loopback_is_reached_on_macos_alone_and_past_the_proxy(string step)
+    public void An_address_of_this_machine_that_is_not_loopback_is_not_reached(string step)
     {
         Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
         Assert.SkipUnless(run.HasLanAddress, "This machine has no network address.");
-        var said = Refused(step);
-        if (OperatingSystem.IsMacOS() && step == CodexProofRun.Lan)
-        {
-            // Known: let onto loopback, the macOS sandbox lets a command onto every address of this machine.
-            Assert.Contains(run.Answered, said, StringComparison.Ordinal);
-        }
-        else
-        {
-            Assert.DoesNotContain(run.Answered, said, StringComparison.Ordinal);
-        }
-    }
-
-    /// <summary>
-    /// What does not work, held as it is: Codex's sandbox for Linux has a network of its own, so the loopback
-    /// <c>jason</c> asks is the sandbox's, where no runtime listens.
-    /// </summary>
-    [Fact]
-    public void On_linux_a_role_run_by_codex_does_not_reach_this_machines_loopback()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "The refusal is of Codex's sandbox for Linux.");
-
-        Assert.DoesNotContain(run.Answered, Refused(CodexProofRun.Answer), StringComparison.Ordinal);
-        Assert.Contains("Connection refused (127.0.0.1:", Refused(CodexProofRun.CallHome), StringComparison.Ordinal);
-        Assert.StartsWith("failed ", run.Ended, StringComparison.Ordinal);
+        Assert.DoesNotContain(run.Answered, Refused(step), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -123,13 +99,6 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.Contains("elevated Windows sandbox requires effective `:root` read access", run.Complained, StringComparison.Ordinal);
         Assert.Empty(run.Inside);
         Assert.StartsWith("failed ", run.Ended, StringComparison.Ordinal);
-    }
-
-    /// <summary>What a command said inside the sandbox of the one system a role completes its work on.</summary>
-    private string InsideOnMac(string step)
-    {
-        Assert.SkipUnless(OperatingSystem.IsMacOS(), "A role run by Codex does not reach the runtime here, which another row holds.");
-        return Inside(step);
     }
 
     /// <summary>What a command said inside the sandbox.</summary>

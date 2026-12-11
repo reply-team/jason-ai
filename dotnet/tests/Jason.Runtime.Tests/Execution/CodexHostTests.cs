@@ -46,7 +46,7 @@ public class CodexHostTests
                 "-c", "approval_policy=\"never\"",
                 "-c", "default_permissions=\"jason\"",
                 "-c", "permissions.jason.filesystem={\":minimal\"=\"read\", \":workspace_roots\"=\"read\", \"/home/someone/.local/bin/jason\"=\"read\", \"/home/someone/.net/jason/a1b2c3\"=\"read\", \"/home/someone/.jason/run\"=\"read\"}",
-                "-c", "permissions.jason.network={enabled=true, allow_local_binding=true}",
+                "-c", "permissions.jason.network={enabled=true, allow_local_binding=false, domains={\"127.0.0.1\"=\"allow\"}}",
                 "-c", "features.network_proxy=true",
                 "-c", "web_search=\"disabled\"",
                 "-c", "project_root_markers=[]",
@@ -290,11 +290,11 @@ public class CodexHostTests
     }
 
     /// <summary>
-    /// The runtime is at <c>127.0.0.1</c>, and .NET speaks to an IPv4 address over an IPv6 socket where it has one, which
-    /// the macOS sandbox reads as another address and refuses, so a role's <c>jason</c> is told it has none.
+    /// The host's proxy is at <c>127.0.0.1</c>, and .NET speaks to an IPv4 address over an IPv6 socket where it has one,
+    /// which the macOS sandbox reads as another address and refuses, so a role's <c>jason</c> is told it has none.
     /// </summary>
     [Fact]
-    public void A_roles_jason_speaks_to_the_runtime_by_the_address_the_sandbox_lets_it_reach()
+    public void A_roles_jason_speaks_to_the_proxy_by_the_address_the_sandbox_lets_it_reach()
     {
         Assert.Equal([new KeyValuePair<string, string>("DOTNET_SYSTEM_NET_DISABLEIPV6", "1")], Host().Environment);
     }

@@ -118,9 +118,8 @@ try {
     if (Test-Path $report) { Get-Content $report }
     if ($ended -eq 0 -and -not $ControlsOnly) {
         # What the green means here: the role works, or what is known not to work was found as it is known.
-        $words = if ($IsWindows) { 'elevated Windows sandbox requires effective .:root. read access' } elseif ($IsLinux) { 'Connection refused \(127\.0\.0\.1:\d+\)' }
-        $means = if ($words) { "KNOWN: does not work, because Codex $version answers: $((Select-String -LiteralPath $report -Pattern $words | Select-Object -First 1).Matches[0].Value)" }
-            else { "Works with Codex $version. KNOWN: a role also reaches this machine by its own network address." }
+        $refusal = Select-String -LiteralPath $report -Pattern 'elevated Windows sandbox requires effective .:root. read access' | Select-Object -First 1
+        $means = if ($refusal) { "KNOWN: does not work, because Codex $version says: $($refusal.Matches[0].Value)" } else { "Works with Codex $version." }
         $line = "A role run by Codex on ${rid}: $means"
         Write-Host $line
         if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $line }
