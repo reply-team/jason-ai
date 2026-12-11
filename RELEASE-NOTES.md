@@ -63,6 +63,9 @@ run ends without reporting, the work item says what the agent host said last.
 
 ## Known issues
 
+- A role run by the Codex CLI does not work on Windows yet: Codex refuses the sandbox Jason gives a role there, so every
+  such role's work fails. Run the roles on another agent host there.
+  [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says why.
 - A role run by Codex on Linux needs a system whose own rules let Codex's sandbox run, and some refuse that as they come:
   where a person may not make user namespaces, no command of a role starts, and the run ends without calling
   `workitem.complete`; what Codex said is in the attempt's trace (`jason workitem get <id> --human`).
