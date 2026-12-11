@@ -19,10 +19,10 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.3-rc.1
+# Jason 0.52.3-rc.2
 
-Jason 0.52.3 is a small release about roles. A role run by the Codex CLI now works on macOS and on Linux, and when a role's
-run ends without reporting, the work item says what the agent host said last.
+Jason 0.52.3 is a small release about roles. A role run by the Codex CLI now works on macOS, on Linux and on
+Windows 11, and when a role's run ends without reporting, the work item says what the agent host said last.
 
 ## What is new since 0.52.2
 
@@ -38,8 +38,8 @@ run ends without reporting, the work item says what the agent host said last.
 
 ## Fixed since 0.52.2
 
-- **A role run by the Codex CLI works on macOS and on Linux.** Before, on both, every such role ended with exit code 0
-  and "without calling `workitem.complete`", and nothing it ran reached the runtime. Now a role completes its work item
+- **A role run by the Codex CLI works on macOS, on Linux and on Windows 11.** Before, on macOS and Linux, every
+  such role ended with exit code 0 and "without calling `workitem.complete`", and nothing it ran reached the runtime. Now a role completes its work item
   and calls the runtime from inside Codex's sandbox, on a Linux system where that sandbox itself runs (Known issues,
   below). A role's commands now reach `127.0.0.1`, through Codex's own network proxy, and no other address.
   On Linux you have one thing to do, and only if Codex did not come from npm: where Codex was installed by pnpm, asdf, mise
@@ -49,6 +49,11 @@ run ends without reporting, the work item says what the agent host said last.
   command, `jason profile update <profile> --program <path>`, that sets Codex's own executable as the profile's program.
   Set it to that executable, the `codex` file of Codex's package for your system, and ask for the
   work again. A Codex installed with npm is found by itself. On macOS there is nothing to do.
+  On Windows, where before Codex refused the sandbox Jason gave a role and every such role's work failed, a role now runs
+  in the sandbox Windows itself brings, with Microsoft's update of August 2026 or a later one; it may read the folder
+  Jason's executable is in, and never Jason's settings file or its database. Where Windows lacks that sandbox, Jason refuses the role's
+  work before it starts, with a sentence that names the update, and `jason status` does not count Codex as a host that can
+  start there.
   [The Codex host, what a role may read and how it calls home](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli).
 
 ## Upgrading from 0.52.2
@@ -66,11 +71,9 @@ run ends without reporting, the work item says what the agent host said last.
 
 ## Known issues
 
-- A role run by the Codex CLI works on Windows 11 once Windows has Microsoft's update of August 2026 or a later one, which
-  brings the sandbox a role runs in there; it was measured on an Arm machine, with Jason's x64 build running under
-  emulation, and not yet on x64 hardware. Where Windows lacks the sandbox, Jason refuses the role's work with a sentence
-  that says so. A role's command connects to no other machine, but a name it asks for is looked up by Windows itself, so
-  what a role puts into a name can leave this machine.
+- On Windows, a role run by Codex connects to no other machine, but a name it asks for is looked up by Windows itself,
+  outside the sandbox, so what a role puts into a name can leave this machine and an answer can come back. A role on
+  Windows was measured on an Arm machine, with Jason's x64 build running under emulation, and not yet on x64 hardware.
   [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says which update
   and what was measured.
 - A role run by Codex on Linux needs a system whose own rules let Codex's sandbox run, and some refuse that as they come:
