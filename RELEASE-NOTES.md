@@ -66,9 +66,13 @@ run ends without reporting, the work item says what the agent host said last.
 
 ## Known issues
 
-- A role run by the Codex CLI does not work on Windows yet: Codex refuses the sandbox Jason gives a role there, so every
-  such role's work fails. Run the roles on another agent host there.
-  [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says why.
+- A role run by the Codex CLI works on Windows 11 once Windows has Microsoft's update of August 2026 or a later one, which
+  brings the sandbox a role runs in there; it was measured on an Arm machine, with Jason's x64 build running under
+  emulation, and not yet on x64 hardware. Where Windows lacks the sandbox, Jason refuses the role's work with a sentence
+  that says so. A role's command connects to no other machine, but a name it asks for is looked up by Windows itself, so
+  what a role puts into a name can leave this machine.
+  [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says which update
+  and what was measured.
 - A role run by Codex on Linux needs a system whose own rules let Codex's sandbox run, and some refuse that as they come:
   where a person may not make user namespaces, no command of a role starts, and the run ends without calling
   `workitem.complete`; what Codex said is in the attempt's trace (`jason workitem get <id> --human`).

@@ -136,7 +136,12 @@ namespace Jason.Cli;
 /// deployment that found it for itself would register Jason's plugin for whoever runs the suite. Null registers nothing and
 /// says so; <see cref="Default()"/> names this machine's, and nothing else in the product does.
 /// </param>
-public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths Paths, HttpMessageHandler? HttpHandler = null, TextReader? In = null, IRuntimeProcessControl? Processes = null, string? InstallPath = null, IAutostartRegistrar? Autostart = null, IHarnessLocator? Harnesses = null, IProgramRunner? Programs = null, string? SearchPath = null, IInstallationRemover? Removes = null, IdentityFacts? Identity = null, IReadOnlyDictionary<string, string>? Variables = null, string? BuildVersion = null, IManagerRecords? Managers = null, IUrlOpener? Opener = null, string? WorkingDirectory = null, string? AccountName = null, IClipboard? Clipboard = null, Session.ITerminalStarter? Terminals = null, TimeProvider? Clock = null, Link.IDesktopRegistration? Desktop = null, SetupPlaces? Setup = null, Update.IMoveSystem? Moves = null, Status.IToastSetting? ToastSetting = null, CardsPlugin.IClaudeCodeProgram? ClaudeCode = null)
+/// <param name="HostProblem">
+/// Why an agent host starts no role on this machine, or null where it does: what the claim refuses the work by, which
+/// <c>jason status</c> says before there is any. Null asks nothing, so a test's answer is not the machine's it runs on;
+/// <see cref="Default()"/> names <see cref="Jason.Contracts.Hosts.HostSandbox"/>.
+/// </param>
+public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths Paths, HttpMessageHandler? HttpHandler = null, TextReader? In = null, IRuntimeProcessControl? Processes = null, string? InstallPath = null, IAutostartRegistrar? Autostart = null, IHarnessLocator? Harnesses = null, IProgramRunner? Programs = null, string? SearchPath = null, IInstallationRemover? Removes = null, IdentityFacts? Identity = null, IReadOnlyDictionary<string, string>? Variables = null, string? BuildVersion = null, IManagerRecords? Managers = null, IUrlOpener? Opener = null, string? WorkingDirectory = null, string? AccountName = null, IClipboard? Clipboard = null, Session.ITerminalStarter? Terminals = null, TimeProvider? Clock = null, Link.IDesktopRegistration? Desktop = null, SetupPlaces? Setup = null, Update.IMoveSystem? Moves = null, Status.IToastSetting? ToastSetting = null, CardsPlugin.IClaudeCodeProgram? ClaudeCode = null, Func<Jason.Contracts.Api.AgentHostKind, string?>? HostProblem = null)
 {
     public static CliEnvironment Default() => Default(Console.Out, Console.Error, Console.OutputEncoding);
 
@@ -167,7 +172,8 @@ public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths
             Setup: SetupPlaces.ForThisMachine(),
             Moves: Update.MoveSystem.Instance,
             ToastSetting: OperatingSystem.IsWindows() ? new Status.WindowsToastSetting() : null,
-            ClaudeCode: CardsPlugin.ClaudeCodePrograms.ForThisMachine());
+            ClaudeCode: CardsPlugin.ClaudeCodePrograms.ForThisMachine(),
+            HostProblem: Jason.Contracts.Hosts.HostSandbox.Problem);
 
     /// <summary>
     /// The attempt this CLI was launched inside, as the launcher named it in <c>JASON_ATTEMPT_ID</c> — read from

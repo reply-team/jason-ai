@@ -57,6 +57,8 @@ jobs:
           $proven = @(
             '.github/scripts/Test-CodexHost.ps1'
             '.github/workflows/codex-sandbox.yml'
+            'dotnet/src/Jason.Contracts/Hosts/HostSandbox.cs'
+            'dotnet/src/Jason.Contracts/Hosts/WindowsApiSet.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/CodexExecutable.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/CodexHost.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/LaunchEnvironment.cs'
@@ -104,10 +106,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The images the page names, so a label GitHub moves does not change what a green run proves; Windows is named by
-          # no version there.
+          # The images the page names, so a label GitHub moves does not change what a green run proves. Of the runners the
+          # windows-11-arm one alone is a Windows 11 with the sandbox a role runs in; the next one has not got it, and
+          # proves that the work is refused there.
           - { system: macOS, os: macos-26 }
-          - { system: Windows, os: windows-latest }
+          - { system: Windows, os: windows-11-arm }
+          - { system: a Windows without the sandbox, os: windows-latest, without: true }
           - { system: Linux, os: ubuntu-26.04 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -122,7 +126,17 @@ jobs:
         with:
           sdk-version: ${{ needs.decide.outputs.sdk }}
 
-      # The runner is thrown away after the job, so Codex may set up its sandbox's accounts on a Windows one.
+      # On Windows the build is the one a release ships, whatever the runner's processor, and stands where the installer puts
+      # it, in the bundle folder of the desktop application's own folder, since a role reads the folder it is in.
       - name: A role run by Codex reaches the runtime and nothing else
         shell: pwsh
-        run: ./.github/scripts/Test-CodexHost.ps1 -SetUpWindowsSandbox
+        env:
+          WITHOUT_SANDBOX: ${{ matrix.without }}
+        run: |
+          $jason = ''
+          if ($IsWindows) {
+            $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason-desktop\resources\bundle\jason.exe'
+            dotnet publish dotnet/src/Jason.App --configuration Release --runtime win-x64 --self-contained -p:PublishSingleFile=true --output (Split-Path $jason)
+            if ($LASTEXITCODE -ne 0) { throw 'Jason could not be built.' }
+          }
+          ./.github/scripts/Test-CodexHost.ps1 -Jason $jason -WithoutSandbox:($env:WITHOUT_SANDBOX -eq 'true')

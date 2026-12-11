@@ -12,9 +12,10 @@ this machine as a release is built (or takes the build -Jason names), and runs C
 build starts Codex with what CodexHost composes, and a server on this machine stands where the model is and answers with
 the commands the proof is made of. Everything each command said is printed at the end, whatever the tests found.
 
-On Windows Codex's elevated sandbox sets up two accounts of its own on the machine, as an administrator, and gives them
-new passwords, which takes the sandbox of a Codex somebody uses on that machine out of service until it is set up again.
-So there it runs only where -SetUpWindowsSandbox says the machine is one to do that on; a CI runner is.
+On Windows the sandbox is Windows's own, Microsoft eXecution Containers, which an update of Windows 11 brings and nobody
+sets up. On a Windows without it, which -WithoutSandbox says, the proof is that the runtime refuses the work before Codex
+is started. On every Windows the proof puts two files in the folder of the build it is given, one that the profile reads and
+one that it denies, and takes them away again.
 
 .PARAMETER Jason
 A single-file build of Jason to prove, by its path. With none, this checkout is built.
@@ -25,15 +26,15 @@ The directory Codex and the build are kept in between runs.
 .PARAMETER ControlsOnly
 Runs only the commands outside the sandbox, which show that each does what it asks; no Codex is fetched or started.
 
-.PARAMETER SetUpWindowsSandbox
-On Windows: lets Codex set up its elevated sandbox on this machine.
+.PARAMETER WithoutSandbox
+Says this machine is a Windows with no sandbox for a role: it proves that the work is refused there.
 #>
 [CmdletBinding()]
 param(
     [string] $Jason = '',
     [string] $Into = (Join-Path $HOME '.cache/jason-codex-proof'),
     [switch] $ControlsOnly,
-    [switch] $SetUpWindowsSandbox
+    [switch] $WithoutSandbox
 )
 
 $ErrorActionPreference = 'Stop'
@@ -62,9 +63,7 @@ $targets = @{
 $system = if ($IsWindows) { 'win' } elseif ($IsMacOS) { 'osx' } else { 'linux' }
 $rid = "$system-$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())"
 if (-not $targets.ContainsKey($rid)) { throw "Codex $version publishes no package for $rid." }
-if ($IsWindows -and -not $ControlsOnly -and -not $SetUpWindowsSandbox) {
-    throw 'On Windows this sets up Codex''s elevated sandbox, which changes accounts of this machine: say -SetUpWindowsSandbox, or -ControlsOnly.'
-}
+if ($WithoutSandbox -and -not $IsWindows) { throw '-WithoutSandbox says this is a Windows with no sandbox for a role, and this is no Windows.' }
 
 $root = Split-Path (Split-Path $PSScriptRoot)
 $suffix = if ($IsWindows) { '.exe' } else { '' }
@@ -113,16 +112,19 @@ try {
     $env:CODEX_PROOF_PROGRAM = $program
     $env:CODEX_PROOF_JASON = (Resolve-Path $Jason).Path
     $env:CODEX_PROOF_REPORT = $report
+    $env:CODEX_PROOF_WITHOUT_SANDBOX = $WithoutSandbox ? 'true' : ''
     dotnet test --project dotnet/tests/Jason.App.Tests --configuration Release -- --filter-class Jason.App.Tests.EndToEnd.CodexHostProofTests
     $ended = $LASTEXITCODE
     if (Test-Path $report) { Get-Content $report }
     if ($ended -eq 0 -and -not $ControlsOnly) {
-        # What the green means here: the role works, or what is known not to work was found as it is known.
-        $refusal = Select-String -LiteralPath $report -Pattern 'elevated Windows sandbox requires effective .:root. read access' | Select-Object -First 1
-        $means = if ($refusal) { "KNOWN: does not work, because Codex $version says: $($refusal.Matches[0].Value)" } else { "Works with Codex $version." }
+        # What the green means here: the role works, or the runtime refused it as it is to.
+        $means = $WithoutSandbox ? 'Refused before Codex is started, as this Windows has no sandbox for it.' : "Works with Codex $version."
         # A row that was skipped is not a row that held: the summary says so.
-        if (-not $refusal -and (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet)) {
+        if (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet) {
             $means += ' The two rows about this machine''s own network address were not run, since it has none.'
+        }
+        if (Select-String -LiteralPath $report -Pattern 'so the row beside it was not run' -Quiet) {
+            $means += ' A row whose control outside the sandbox did not do what it asks was not run.'
         }
         $line = "A role run by Codex on ${rid}: $means"
         Write-Host $line
@@ -133,5 +135,5 @@ try {
 }
 finally {
     Pop-Location
-    Remove-Item Env:CODEX_PROOF_PROGRAM, Env:CODEX_PROOF_JASON, Env:CODEX_PROOF_REPORT -ErrorAction Ignore
+    Remove-Item Env:CODEX_PROOF_PROGRAM, Env:CODEX_PROOF_JASON, Env:CODEX_PROOF_REPORT, Env:CODEX_PROOF_WITHOUT_SANDBOX -ErrorAction Ignore
 }

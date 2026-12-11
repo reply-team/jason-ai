@@ -56,13 +56,13 @@ public sealed class CodexSandboxWorkflowTests
     /// <summary>
     /// The systems the page says the proof ran on are the images its matrix names, not labels that move: the page's "Proven
     /// with" sentence names Ubuntu and macOS by their versions, so those are the images' versions, and Windows, which it
-    /// names by none, is the floating label.
+    /// names as Windows 11 on Arm, is the image of that name, and the Windows without the sandbox, which the page does not name, is the floating label.
     /// </summary>
     [Fact]
     public void The_matrix_names_the_images_the_page_names()
     {
         var page = System.Text.RegularExpressions.Regex.Replace(Read(["docs", "execution-profiles.md"]), @"\s+", " ");
-        var proven = System.Text.RegularExpressions.Regex.Match(page, @"Proven with Codex [\d.]+, the CLI itself running a role, on Ubuntu (\d+\.\d+) \([^)]*\), macOS (\d+) \([^)]*\) and Windows\.");
+        var proven = System.Text.RegularExpressions.Regex.Match(page, @"Proven with Codex [\d.]+, the CLI itself running a role, on Ubuntu (\d+\.\d+) \([^)]*\), macOS (\d+) \([^)]*\) and Windows (\d+) \w+ \(Arm\)\.");
         Assert.True(proven.Success, "The page's \"Proven with\" sentence is not of the shape this test reads.");
         var matrix = Mapping(Mapping(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "proof"), "strategy"), "matrix");
         var systems = Assert.IsType<YamlSequenceNode>(Node(matrix, "include")).Children.Cast<YamlMappingNode>()
@@ -70,7 +70,8 @@ public sealed class CodexSandboxWorkflowTests
 
         Assert.Equal($"ubuntu-{proven.Groups[1].Value}", systems["Linux"]);
         Assert.Equal($"macos-{proven.Groups[2].Value}", systems["macOS"]);
-        Assert.Equal("windows-latest", systems["Windows"]);
+        Assert.Equal($"windows-{proven.Groups[3].Value}-arm", systems["Windows"]);
+        Assert.Equal("windows-latest", systems["a Windows without the sandbox"]);
     }
 
     [Fact]
