@@ -64,6 +64,39 @@ public class JasonPathsTests
         }
     }
 
+    /// <summary>
+    /// The home is named whether or not it can be looked at: where it cannot, as in the sandbox an agent host runs a role in,
+    /// the system asked to verify it answers with nothing, and the data directory would be one of the current folder.
+    /// </summary>
+    [Fact]
+    public void A_home_that_cannot_be_looked_at_still_names_the_default_root()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows does not read the home from the environment.");
+        var previousData = Environment.GetEnvironmentVariable(JasonPaths.DataDirectoryVariable);
+        var previousHome = Environment.GetEnvironmentVariable("HOME");
+        var nowhere = Path.Combine(Path.GetTempPath(), $"jason-no-home-{Guid.NewGuid():N}");
+        try
+        {
+            Environment.SetEnvironmentVariable(JasonPaths.DataDirectoryVariable, null);
+            Environment.SetEnvironmentVariable("HOME", nowhere);
+
+            Assert.Equal(Path.Combine(nowhere, ".jason"), JasonPaths.RootFromEnvironment());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable(JasonPaths.DataDirectoryVariable, previousData);
+        }
+    }
+
+    [Fact]
+    public void A_home_with_no_name_is_refused_in_words_and_never_becomes_a_folder_of_the_current_directory()
+    {
+        var refusal = Assert.Throws<InvalidOperationException>(() => JasonPaths.RootFor(null, ""));
+        Assert.Contains(JasonPaths.DataDirectoryVariable, refusal.Message, StringComparison.Ordinal);
+        Assert.Equal("/data", JasonPaths.RootFor("/data", ""));
+    }
+
     // ---- by layout -------------------------------------------------------------------------------------------------
 
     /// <summary>Every path of the data directory in layout 1, as every Jason before the layout stamp composed it.</summary>

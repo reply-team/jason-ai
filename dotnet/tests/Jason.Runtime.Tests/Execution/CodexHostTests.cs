@@ -46,7 +46,7 @@ public class CodexHostTests
                 "-c", "approval_policy=\"never\"",
                 "-c", "default_permissions=\"jason\"",
                 "-c", "permissions.jason.filesystem={\":minimal\"=\"read\", \":workspace_roots\"=\"read\", \"/home/someone/.local/bin/jason\"=\"read\", \"/home/someone/.net/jason/a1b2c3\"=\"read\", \"/home/someone/.jason/run\"=\"read\"}",
-                "-c", "permissions.jason.network={enabled=true, allow_local_binding=true}",
+                "-c", "permissions.jason.network={enabled=true, allow_local_binding=false, domains={\"127.0.0.1\"=\"allow\"}}",
                 "-c", "features.network_proxy=true",
                 "-c", "web_search=\"disabled\"",
                 "-c", "project_root_markers=[]",
@@ -273,6 +273,102 @@ public class CodexHostTests
             "/home/someone/.local/bin/jason", "/home/someone/.local/bin", "/home/someone/.net/jason/a1b2c3", "/home/someone/.net");
 
         Assert.Equal(("/home/someone/.local/bin/jason", "/home/someone/.net/jason/a1b2c3"), reads);
+    }
+
+    /// <summary>
+    /// A single-file build looks for what it unpacked under the home unless it is told where, and asks that the home be
+    /// readable and writable before it looks, which no sandbox of a role's makes it. So the child is told the base the
+    /// folder it may read stands under, and a host that knows no such base tells it nothing.
+    /// </summary>
+    [Fact]
+    public void A_role_is_told_where_the_jason_it_calls_home_with_is_already_unpacked()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, extractionBase: "/home/someone/.net");
+
+        Assert.Equal("/home/someone/.net", host.Environment[ExtractedLibraries.BaseVariable]);
+        Assert.DoesNotContain(ExtractedLibraries.BaseVariable, Host().Environment.Keys);
+    }
+
+    /// <summary>
+    /// The host's proxy is at <c>127.0.0.1</c>, and .NET speaks to an IPv4 address over an IPv6 socket where it has one,
+    /// which the macOS sandbox reads as another address and refuses, so a role's <c>jason</c> is told it has none.
+    /// </summary>
+    [Fact]
+    public void A_roles_jason_speaks_to_the_proxy_by_the_address_the_sandbox_lets_it_reach()
+    {
+        Assert.Equal([new KeyValuePair<string, string>("DOTNET_SYSTEM_NET_DISABLEIPV6", "1")], Host().Environment);
+    }
+
+    /// <summary>
+    /// Where the sandbox starts Codex's own executable again inside itself, as on Linux, that one file is readable; a
+    /// person's deny of it still wins, and a path the sandbox would read as a pattern is left out.
+    /// </summary>
+    [Theory]
+    [InlineData("/opt/codex/bin/codex", new string[0], ", \"/opt/codex/bin/codex\"=\"read\"}")]
+    [InlineData("/opt/codex/bin/codex", new[] { "Read(//opt/codex/bin/codex)" }, ", \"/opt/codex/bin/codex\"=\"deny\"}")]
+    [InlineData("/opt/[codex]/bin/codex", new string[0], "/.jason/run\"=\"read\"}")]
+    [InlineData(null, new string[0], "/.jason/run\"=\"read\"}")]
+    public void Codexs_own_executable_is_readable_where_its_sandbox_starts_it_again(string? own, string[] deny, string ends)
+    {
+        var asked = new List<string>();
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: program =>
+        {
+            asked.Add(program);
+            return own;
+        });
+
+        var filesystem = Assert.Single(
+            host.Compose(Revision(deny: deny), ["/usr/bin/node", "/opt/codex/codex.js"], NoFiles).Command,
+            word => word.StartsWith("permissions.jason.filesystem=", StringComparison.Ordinal));
+
+        Assert.EndsWith(ends, filesystem, StringComparison.Ordinal);
+        Assert.Equal(["/opt/codex/codex.js"], asked);
+    }
+
+    /// <summary>
+    /// A sandbox that starts Codex's own executable again inside itself starts no command where that file cannot be read,
+    /// and the file it starts is the one the program comes to. Where the program comes to no such image, a shell script
+    /// of a package manager say, the launch is refused before a child exists, naming the file and asking for the
+    /// executable; where it comes to one the sandbox would read as a pattern, it is refused as the other paths are.
+    /// </summary>
+    [Fact]
+    public void A_program_that_is_not_codexs_own_executable_refuses_the_launch_where_its_sandbox_starts_it_again()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => null);
+
+        var problem = host.LaunchProblem("/home/someone/.local/share/pnpm/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains("'/home/someone/.local/share/pnpm/codex'", problem, StringComparison.Ordinal);
+        Assert.Contains("Codex's own executable", problem, StringComparison.Ordinal);
+        Assert.Contains("program", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Codexs_own_executable_at_a_path_that_reads_as_a_pattern_refuses_the_launch()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => "/opt/[codex]/bin/codex");
+
+        var problem = host.LaunchProblem("/usr/local/bin/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains("'/opt/[codex]/bin/codex'", problem, StringComparison.Ordinal);
+        Assert.Contains("'['", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_program_that_comes_to_codexs_own_executable_refuses_nothing_and_a_host_with_no_such_sandbox_asks_nothing()
+    {
+        var asked = new List<string>();
+        var linux = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: program =>
+        {
+            asked.Add(program);
+            return "/opt/codex/bin/codex";
+        });
+
+        Assert.Null(linux.LaunchProblem("/usr/local/bin/codex"));
+        Assert.Equal(["/usr/local/bin/codex"], asked);
+        Assert.Null(Host().LaunchProblem("/usr/local/bin/codex"));
     }
 
     /// <summary>Any other build is a folder of many files, read whole, beside the base a build unpacks under by rule.</summary>

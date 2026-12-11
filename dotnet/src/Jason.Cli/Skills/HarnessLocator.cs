@@ -44,9 +44,13 @@ public static class HarnessLocators
     /// </summary>
     public static StringComparer SamePath { get; } = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    /// <summary>This machine's, read from the user profile.</summary>
+    /// <summary>
+    /// This machine's, read from the user profile. The profile is named whether or not it can be looked at: in the sandbox
+    /// an agent host runs a role's commands in it cannot, where the system asked to verify it answers with nothing, and a
+    /// command that has no use for it must still run.
+    /// </summary>
     public static IHarnessLocator ForThisMachine() =>
-        ForHome(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        ForHome(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify));
 
     /// <summary>
     /// The same composition against a named home directory: what <see cref="ForThisMachine"/> is, with the one

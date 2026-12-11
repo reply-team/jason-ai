@@ -574,6 +574,59 @@ public class AgentPreflightTests
         Assert.Contains("could not be read", stored.LastError.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A host that is asked about its launch is told the file that starts it, the last word of what the program resolved
+    /// to, so that it can say of that file what its own install needs; and what it says refuses the item as a launch
+    /// problem, before a child exists.
+    /// </summary>
+    [Fact]
+    public async Task A_host_is_asked_about_its_launch_with_the_file_that_starts_it()
+    {
+        var host = new ProgramNamingLaunchProblemHost();
+        using var harness = new Harness(hosts: [new ClaudeCodeHost(), host]);
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        await SeedProfileAsync(db, "house", "claude");
+        var item = await SeedItemAsync(db, configure: w => w.ExecutionProfile = "house");
+
+        var claimed = await harness.Claimer.ClaimAsync(db, 4, Ct);
+
+        Assert.Empty(claimed);
+        var asked = Assert.Single(host.Asked);
+        await using var fresh = database.Open();
+        var stored = await fresh.WorkItems.AsNoTracking().SingleAsync(w => w.PublicId == item.PublicId, Ct);
+        Assert.Equal(AttemptErrors.HostNotAvailable, stored.LastError!.Code);
+        Assert.Contains($"the file {asked} is no good", stored.LastError.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A host that refuses a launch by the file that starts it.</summary>
+    private sealed class ProgramNamingLaunchProblemHost : IAgentHost
+    {
+        private readonly ClaudeCodeHost _inner = new();
+
+        public List<string> Asked { get; } = [];
+
+        public AgentHostKind Kind => _inner.Kind;
+
+        public IReadOnlySet<string> ReservedFlags => _inner.ReservedFlags;
+
+        public string? ToolRule(AgentTool tool) => _inner.ToolRule(tool);
+
+        public HostLaunch Compose(ExecutionProfileRevision revision, IReadOnlyList<string> launch, MemoryFileLocations memoryFiles) =>
+            _inner.Compose(revision, launch, memoryFiles);
+
+        public void WriteWorkDirectory(string workDir, IReadOnlyList<string> allow, IReadOnlyList<string> deny) =>
+            _inner.WriteWorkDirectory(workDir, allow, deny);
+
+        public string? Unavailable(int exitCode, string? stderrTail) => null;
+
+        public string? LaunchProblem(string program)
+        {
+            Asked.Add(program);
+            return $"the file {program} is no good";
+        }
+    }
+
     /// <summary>A host whose check of the machine throws, with a word in the exception that must never reach an attempt.</summary>
     private sealed class ThrowingLaunchProblemHost : IAgentHost
     {

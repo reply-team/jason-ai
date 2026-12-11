@@ -78,6 +78,9 @@ public sealed class RuntimeClient : IDisposable
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(error);
         _clock = clock ?? TimeProvider.System;
+        // The environment's proxy is used on purpose, as the handler's default does: a role run in a sandbox that reaches
+        // nothing but its host's own proxy (the Codex CLI's) calls the runtime through it, and a handler that turned the
+        // proxy off would end that call. CallHomeThroughProxyTests holds it.
         _http = handler is null ? new HttpClient(new SocketsHttpHandler { ConnectTimeout = ConnectTimeout }) : new HttpClient(handler, disposeHandler: false);
         _http.BaseAddress = new Uri(descriptor.BaseUrl, UriKind.Absolute);
 

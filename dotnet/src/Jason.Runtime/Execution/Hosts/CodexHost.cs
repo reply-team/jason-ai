@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
@@ -9,8 +10,15 @@ namespace Jason.Runtime.Execution.Hosts;
 /// One headless Codex CLI run, started for one attempt with <c>codex exec</c>. Codex confines a run by a sandbox rather
 /// than by a list of the commands it may run, so what the runtime composes is the sandbox: a permissions profile of its
 /// own, named <c>jason</c> and given whole on the command line, that reads only what a role needs, writes nowhere, and
-/// reaches this machine's loopback, where the runtime listens, and no other address. A command the role runs is
-/// confined by that sandbox, not by its name.
+/// reaches <c>127.0.0.1</c>, where the runtime listens, and no other address, of this machine or another. A command the
+/// role runs is confined by that sandbox, not by its name.
+/// <para>
+/// That one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
+/// sandbox on Linux finds a loopback of its own, where no runtime listens, and one on macOS every address this machine
+/// has. The host names its proxy in the environment of every command, where the CLI's HTTP client, like any other,
+/// finds it. The host's list takes a host and no port, so every port of <c>127.0.0.1</c> is reached: a program that
+/// listens there, a local proxy or an SSH tunnel among them, is reached too, and through it whatever it reaches.
+/// </para>
 /// <para>
 /// Built from the host's documentation and source for version 0.166.0 (the <c>rust-v0.166.0</c> tag): the brief is read
 /// from stdin when no prompt is given; <c>--ignore-user-config</c> leaves the person's <c>config.toml</c> unread while
@@ -30,7 +38,15 @@ namespace Jason.Runtime.Execution.Hosts;
 /// <para>
 /// Measured with the CLI bundled in the Codex app, 0.166.0-alpha.5.1, on Windows: the sandbox that needs no administrator
 /// refused every command of this profile, since it reads the whole disk or nothing and cannot hold the network to
-/// loopback. So a Windows run names the elevated sandbox, which an administrator sets up once.
+/// loopback. So a Windows run names the elevated sandbox.
+/// </para>
+/// <para>
+/// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role completes
+/// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. The
+/// proof composes every argument as this host does, with one setting after them (which model provider Codex asks) and,
+/// on Linux, the real Codex's path where the stand-in's was named. On Windows Codex refuses this profile when the run
+/// starts, since its elevated sandbox takes none that names the few folders a role may read, so there no role's command
+/// runs.
 /// </para>
 /// </summary>
 /// <param name="runDirectory">
@@ -47,8 +63,22 @@ namespace Jason.Runtime.Execution.Hosts;
 /// </param>
 /// <param name="windows">Whether the paths this host is given are Windows paths.</param>
 /// <param name="home">The person's home, for a deny written from it; the current user's unless a test says otherwise.</param>
+/// <param name="extractionBase">
+/// The base <paramref name="extractionDirectory"/> stands under, where that is the folder a single-file build unpacked
+/// into; null where the build unpacks nothing or the folder is unknown.
+/// </param>
+/// <param name="ownExecutable">
+/// Codex's own executable, from the file that starts it, where its sandbox must read it, or null where the file comes
+/// to none; the function itself is null where no sandbox does.
+/// </param>
 public sealed class CodexHost(
-    string? runDirectory, string? executable, string? extractionDirectory, bool windows, string? home = null) : IAgentHost
+    string? runDirectory,
+    string? executable,
+    string? extractionDirectory,
+    bool windows,
+    string? home = null,
+    string? extractionBase = null,
+    Func<string, string?>? ownExecutable = null) : IAgentHost
 {
     /// <summary>The name of the permissions profile composed for every run.</summary>
     private const string Profile = "jason";
@@ -59,9 +89,41 @@ public sealed class CodexHost(
     /// </summary>
     private static readonly char[] PatternCharacters = ['*', '?', '[', ']', '{', '}'];
 
-    private readonly string home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private readonly string home = home ?? System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
 
     public AgentHostKind Kind => AgentHostKind.Codex;
+
+    /// <summary>
+    /// <see cref="LaunchProblem()"/>, and where this host's sandbox starts Codex's own executable again inside itself
+    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager or a
+    /// link to one comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
+    /// named as one file. Either way no command of a role would start, so the launch is refused, naming the file.
+    /// </summary>
+    public string? LaunchProblem(string program)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(program);
+        if (LaunchProblem() is { } problem)
+        {
+            return problem;
+        }
+
+        if (ownExecutable is null)
+        {
+            return null;
+        }
+
+        return ownExecutable(program) switch
+        {
+            null => $"codex cannot be started from '{program}': it is not Codex's own executable, nor a link to it, nor the "
+                + "npm package's script that starts it, and Codex's sandbox starts that executable again inside itself, so "
+                + "no command of a role would run. Name Codex's own executable, the codex file of its package for this system, "
+                + "as the profile's program.",
+            var own when own.IndexOfAny(PatternCharacters) is var at and >= 0 =>
+                $"codex cannot be given '{own}', its own executable, because it holds '{own[at]}', which codex reads in a "
+                + "path as a pattern rather than a name. Install Codex at a path that holds none of * ? [ ] { }.",
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// A path this installation runs from that holds a pattern character: the sandbox would read it as a pattern, and a
@@ -94,16 +156,48 @@ public sealed class CodexHost(
     public static CodexHost ForThisProcess(JasonPaths? paths)
     {
         var windows = OperatingSystem.IsWindows();
+        var extracted = ExtractedLibraries.OfThisProcess();
         var (executable, extraction) = CallHomeReads(
             SelfExecutable.InstalledImage,
             ProgramResolver.ExecutableDirectory,
-            ExtractedLibraries.OfThisProcess(),
+            extracted,
             ExtractedLibraries.DefaultBase(
-                Environment.GetEnvironmentVariable(ExtractedLibraries.BaseVariable),
+                System.Environment.GetEnvironmentVariable(ExtractedLibraries.BaseVariable),
                 windows,
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile),
                 Path.GetTempPath()));
-        return new CodexHost(paths?.RunDirectory, executable, extraction, windows);
+        return new CodexHost(
+            paths?.RunDirectory,
+            executable,
+            extraction,
+            windows,
+            extractionBase: extracted is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(extracted)),
+            ownExecutable: OperatingSystem.IsLinux()
+                ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
+                : null);
+    }
+
+    /// <summary>
+    /// Where the <c>jason</c> a role calls home with finds what it has already unpacked. Told nothing, a single-file build
+    /// looks under the home, and before it looks it asks that the home be readable and writable; in this sandbox it is
+    /// neither, and the build ends before its first line. Told the base, it asks nothing and reads the folder the
+    /// sandbox lets it read. The variable names a folder and gives access to nothing.
+    /// <para>
+    /// And that it speaks IPv4: .NET reaches an IPv4 address over an IPv6 socket where it has one, as
+    /// <c>::ffff:127.0.0.1</c>, which the macOS sandbox does not read as the <c>127.0.0.1</c> it lets the proxy be reached at.
+    /// </para>
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Environment { get; } = Constants(extractionBase);
+
+    private static Dictionary<string, string> Constants(string? extractionBase)
+    {
+        var constants = new Dictionary<string, string> { ["DOTNET_SYSTEM_NET_DISABLEIPV6"] = "1" };
+        if (extractionBase is not null)
+        {
+            constants[ExtractedLibraries.BaseVariable] = extractionBase;
+        }
+
+        return constants;
     }
 
     /// <summary>
@@ -165,8 +259,8 @@ public sealed class CodexHost(
     /// <summary>
     /// The Windows sandbox every run names on Windows, and nothing elsewhere. Without <c>windows.sandbox</c> this host's
     /// Windows sandbox is disabled and a command runs unconfined; the non-elevated one reads the whole disk and cannot
-    /// hold the network to loopback, so only the elevated one keeps the profile above. It is set up once by an
-    /// administrator, as Codex's Windows sandbox page says; before that, every command a role runs is refused.
+    /// hold the network to loopback, so the elevated one is named. Codex refuses the profile with it today, as the run
+    /// starts.
     /// </summary>
     private string[] WindowsSandbox => windows ? ["-c", "windows.sandbox=\"elevated\""] : [];
 
@@ -180,7 +274,7 @@ public sealed class CodexHost(
             throw new ArgumentException("A launch names at least the program to start.", nameof(launch));
         }
 
-        var (entries, unreadable) = FileSystem(revision, memoryFiles);
+        var (entries, unreadable) = FileSystem(revision, launch[^1], memoryFiles);
         // A search is live only where the revision grants it and does not deny it: the host's deny wins over the grant.
         var search = revision.Tools.Contains(AgentTool.WebSearch) && !revision.Deny.Contains("WebSearch") ? "live" : "disabled";
 
@@ -202,15 +296,15 @@ public sealed class CodexHost(
                 // Nobody is asked: a step the sandbox refuses is refused.
                 "-c", "approval_policy=\"never\"",
 
-                // The sandbox, as one named profile: what may be read, nothing written, and loopback only.
+                // The sandbox, as one named profile: what may be read, nothing written, and loopback only, through the
+                // host's proxy.
                 "-c", $"default_permissions={TomlText.BasicString(Profile)}",
                 "-c", $"permissions.{Profile}.filesystem={{{string.Join(", ", entries.Select(entry => $"{TomlText.BasicString(entry.Path)}={TomlText.BasicString(entry.Access)}"))}}}",
-                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=true}}",
+                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=false, domains={{\"127.0.0.1\"=\"allow\"}}}}",
                 "-c", "features.network_proxy=true",
 
                 // On Windows, the elevated sandbox, always. The person's own choice of it is in the configuration this
-                // run does not read, and with none named the host runs a command with no sandbox at all. Until an
-                // administrator has set that sandbox up, every command is refused, so the run fails closed.
+                // run does not read, and with none named the host runs a command with no sandbox at all.
                 .. WindowsSandbox,
                 "-c", $"web_search={TomlText.BasicString(search)}",
 
@@ -341,13 +435,14 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The sandbox's filesystem entries, in order and each path once: what the host itself needs to start, the work
-    /// directory, what calling home reads, each memory file the launch names, and last each path the profile denies
+    /// directory, what calling home reads, the host's own executable where its sandbox starts it again (the file
+    /// <paramref name="program"/> comes to), each memory file the launch names, and last each path the profile denies
     /// reading. A deny wins over a read: a denied path the run would otherwise read is denied in the read's place, never
     /// dropped beside it. On Windows every path is written in the form a deny's is, an upper-case drive and forward
     /// slashes, whichever way the platform spelled it, so a read and a deny of one file are one key.
     /// </summary>
     private (List<(string Path, string Access)> Entries, List<string> Unreadable) FileSystem(
-        ExecutionProfileRevision revision, MemoryFileLocations memoryFiles)
+        ExecutionProfileRevision revision, string program, MemoryFileLocations memoryFiles)
     {
         var entries = new List<(string Path, string Access)>();
         void Add(string? path, string access)
@@ -374,6 +469,10 @@ public sealed class CodexHost(
         Add(executable, "read");
         Add(extractionDirectory, "read");
         Add(runDirectory, "read");
+        if (ownExecutable?.Invoke(program) is { } own && own.IndexOfAny(PatternCharacters) < 0)
+        {
+            Add(own, "read");
+        }
 
         var unreadable = new List<string>();
         foreach (var (level, path) in memoryFiles.NamedLevels())
