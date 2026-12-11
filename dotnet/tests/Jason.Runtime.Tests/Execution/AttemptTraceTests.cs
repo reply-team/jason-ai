@@ -10,18 +10,21 @@ public class AttemptTraceTests
 
     private static TokenRedactor Redactor => new(new RuntimeSecrets(Token));
 
+    /// <summary>An empty line between the two parts, so a warning every run prints cannot read as the agent's last sentence.</summary>
+    private static readonly string Break = Environment.NewLine + Environment.NewLine;
+
     [Fact]
     public void A_final_message_stands_in_place_of_the_raw_output_and_standard_error_follows_it()
     {
         var trace = AttemptTrace.Of("I could not reach the runtime.", "{\"type\":\"noise\"}\n", "a warning\n", Redactor);
 
-        Assert.Equal("I could not reach the runtime." + Environment.NewLine + "a warning", trace);
+        Assert.Equal("I could not reach the runtime." + Break + "a warning", trace);
     }
 
     [Fact]
     public void Without_a_final_message_the_raw_output_comes_first_and_standard_error_after_it()
     {
-        Assert.Equal("said" + Environment.NewLine + "warned", AttemptTrace.Of(null, "said\r\n", "warned\r\n", Redactor));
+        Assert.Equal("said" + Break + "warned", AttemptTrace.Of(null, "said\r\n", "warned\r\n", Redactor));
         Assert.Equal("said", AttemptTrace.Of(null, "said\n", string.Empty, Redactor));
         Assert.Equal("warned", AttemptTrace.Of(null, "\n", "warned\n", Redactor));
     }
@@ -37,8 +40,8 @@ public class AttemptTraceTests
     {
         var trace = AttemptTrace.Of(new string('a', 10_000) + "the last word", "unused", new string('b', 10_000) + "the last warning", Redactor)!;
 
-        Assert.Equal((2 * AttemptTrace.PartLength) + Environment.NewLine.Length, trace.Length);
-        Assert.Contains("the last word" + Environment.NewLine + "b", trace, StringComparison.Ordinal);
+        Assert.Equal((2 * AttemptTrace.PartLength) + Break.Length, trace.Length);
+        Assert.Contains("the last word" + Break + "b", trace, StringComparison.Ordinal);
         Assert.EndsWith("the last warning", trace, StringComparison.Ordinal);
         Assert.Equal(AttemptTrace.PartLength, AttemptTrace.Of(null, new string('a', 10_000), string.Empty, Redactor)!.Length);
     }

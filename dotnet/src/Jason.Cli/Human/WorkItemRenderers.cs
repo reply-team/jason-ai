@@ -371,9 +371,14 @@ public static class WorkItemRenderers
     /// </summary>
     private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
     {
-        if (attempts?.MaxBy(attempt => attempt.Number) is not { Error: { Code: ExecutorExited, Trace: { Length: > 0 } trace } } last)
+        if (attempts?.MaxBy(attempt => attempt.Number) is not { Error.Code: ExecutorExited } last)
         {
             return [];
+        }
+
+        if (last.Error?.Trace is not { Length: > 0 } trace)
+        {
+            return [$"The host of attempt {last.Number.ToString(CultureInfo.InvariantCulture)} said nothing before it ended."];
         }
 
         return RenderText.ShownLines(trace)

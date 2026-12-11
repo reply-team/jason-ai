@@ -3,7 +3,8 @@ namespace Jason.Runtime.Execution;
 /// <summary>
 /// The trace of an attempt whose child ended without reporting: what the host said, masked first and cut to its bound
 /// after, so a secret the bound would cut in half is already gone. It is the host's own text, which may quote a web page
-/// or an email, so it stays on the attempt: never in a message, a journal line or a log.
+/// or an email, so it stays on the attempt: never in a message, a journal line or a log. The two parts, what was said
+/// and what was warned, are told apart by an empty line.
 /// </summary>
 public static class AttemptTrace
 {
@@ -34,7 +35,7 @@ public static class AttemptTrace
             (0, 0) => null,
             (_, 0) => said,
             (0, _) => warned,
-            _ => said + Environment.NewLine + warned,
+            _ => said + Environment.NewLine + Environment.NewLine + warned,
         };
     }
 

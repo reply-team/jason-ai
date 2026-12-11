@@ -24,6 +24,11 @@ internal static class JsonWords
             // A string that holds half of a character, which JSON may spell and no text can be.
             return null;
         }
+        catch (ArgumentException)
+        {
+            // The line itself holds half of a surrogate pair, which the parser refuses to encode.
+            return null;
+        }
     }
 
     public static bool Is(JsonElement element, string property, string value) =>

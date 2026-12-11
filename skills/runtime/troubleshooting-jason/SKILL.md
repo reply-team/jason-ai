@@ -179,7 +179,8 @@ current revision holds a word this build refuses: read the profile's `problems` 
 change it with `jason profile update`.
 
 Not this state, but a repair of the same kind, the person's own: on `antigravity_cli`, `executor_exited` after the host exited 0
-means the role was denied the call that reports. Each run carries a workspace hook that approves it (the first route, built
+usually means the role was denied the call that reports; what the host said, the denied actions among it, is in the
+attempt's trace, so read that first. Each run carries a workspace hook that approves it (the first route, built
 from the host's pages and not yet run on an account); if the role is refused anyway, the fallback is the person's own
 `command(<cli word>)` permission rule in `~/.gemini/antigravity-cli/settings.json` (on Windows shells the rule is
 `command(regex:<cli word> .*)`). The attempt is retried, and each retry meets the same denial. Jason cannot write that rule;
@@ -560,6 +561,9 @@ cannot know:
 
 A guess about the cause is not one of them. Name what you observed; let whoever reads it decide what it
 means.
+
+The `--human` view of a failed item may print what an agent's host said as it ended, and that can quote a web page or an
+email. Read it before it goes into an issue, and leave out whatever is about a person.
 
 Logs are JSON Lines written under `~/.jason/logs/`, and `jason logs` reads them without asking the runtime,
 so it answers the same when the runtime is stopped or will not start. It filters by level, campaign, work

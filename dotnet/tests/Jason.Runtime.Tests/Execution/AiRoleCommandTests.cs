@@ -514,6 +514,36 @@ public class AiRoleCommandTests
     }
 
     /// <summary>
+    /// A host that speaks more than once ends with what it said last: Codex prints an agent message for each remark along
+    /// the way and a failed turn after them, and the first remark must not stand in place of the error.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"the+second+remark"}}""", "the second remark")]
+    [InlineData("""{"type":"turn.failed","error":{"message":"the+turn+failed"}}""", "the turn failed")]
+    public async Task A_host_that_speaks_more_than_once_leaves_what_it_said_last(string later, string words)
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand(
+                "say",
+                "--stdout",
+                """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"the+first+remark"}}""",
+                "--then",
+                later,
+                "--exit",
+                "0"),
+            host: RegisteredHosts().Single(host => host.Kind == AgentHostKind.Codex));
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.StartsWith(words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
+        Assert.DoesNotContain("first remark", exited.Trace!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A host that reads a stream of lines is handed the envelope as one user event and then end of file: what the child
     /// reads is exactly one line, the envelope is its content, nothing of it is on the command line, the stream is
     /// closed behind it (a child that reads to the end would otherwise wait out the whole attempt), and a token placed

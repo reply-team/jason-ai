@@ -59,6 +59,16 @@ public class HostFinalMessageTests
     [InlineData("""{"type":"turn.failed","error":"words"}""")]
     public void A_line_that_is_not_codexs_final_message_says_nothing(string line) => Assert.Null(Codex.FinalMessage(line));
 
+    /// <summary>The line itself, not only a string in it, holds half of a surrogate pair: the parser refuses it, and that stops nothing.</summary>
+    [Fact]
+    public void A_line_that_holds_half_of_a_character_says_nothing()
+    {
+        var half = "\ud800";
+
+        Assert.Null(Claude.FinalMessage("""{"type":"result","result":"half """ + half + """ of one"}"""));
+        Assert.Null(Codex.FinalMessage("""{"type":"item.completed","item":{"type":"agent_message","text":"half """ + half + """ of one"}}"""));
+    }
+
     [Theory]
     [InlineData(AgentHostKind.GeminiCli)]
     [InlineData(AgentHostKind.CopilotCli)]

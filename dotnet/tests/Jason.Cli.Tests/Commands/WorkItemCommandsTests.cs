@@ -1316,9 +1316,9 @@ public class WorkItemCommandsTests
             Last error:   executor_exited — the process exited with code 1
             What the host said before attempt 2 ended, in its own words:
               | I could not reach Jason.
-              | Status:       succeeded{"�"}[2J
+              | Status:       succeeded{"\uFFFD"}[2J
             Created:      2026-09-14 10:00:00 UTC
-            """.ReplaceLineEndings().Replace("\\uFFFD", "\uFFFD", StringComparison.Ordinal),
+            """.ReplaceLineEndings(),
             cli.Text,
             StringComparison.Ordinal);
         Assert.DoesNotContain("the first one's words", cli.Text, StringComparison.Ordinal);
@@ -1346,6 +1346,22 @@ public class WorkItemCommandsTests
             Assert.Equal(ExitCodes.Success, exit);
             Assert.DoesNotContain("What the host said", cli.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("what it said", cli.Text, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>Where the host said nothing, the view says so, rather than leaving the error's own pointer to a command that was just run.</summary>
+    [Fact]
+    public async Task Human_mode_says_so_where_the_last_attempts_host_said_nothing()
+    {
+        foreach (var trace in (string?[])[null, ""])
+        {
+            using var cli = new CliRun(Serialize(Item([Ended(1, "the first one's words"), Ended(2, trace)])));
+
+            var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+            Assert.Equal(ExitCodes.Success, exit);
+            Assert.Contains("The host of attempt 2 said nothing before it ended.", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("What the host said", cli.Text, StringComparison.Ordinal);
         }
     }
 
