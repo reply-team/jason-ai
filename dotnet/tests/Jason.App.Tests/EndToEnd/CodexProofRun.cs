@@ -228,6 +228,19 @@ public sealed class CodexProofRun : IAsyncLifetime
 
         await JasonAsync("runtime", "start");
         var program = Path.Combine(AppContext.BaseDirectory, Windows ? "Jason.FakeAgentHost.exe" : "Jason.FakeAgentHost");
+        if (!Windows)
+        {
+            // On Linux the claim takes as Codex's own an executable image whose file is named codex (macOS makes no such check),
+            // so the stand-in is that file's copy beside itself, where its libraries are.
+            var named = Path.Combine(AppContext.BaseDirectory, "codex");
+            if (!File.Exists(named))
+            {
+                File.Copy(program, named);
+            }
+
+            program = named;
+        }
+
         string[] denied = Windows ? ["--deny", $"Read(//{char.ToLowerInvariant(DeniedFile[0])}/{DeniedFile[3..].Replace('\\', '/')})"] : [];
         await JasonAsync(["profile", "create", "codex", "--host", "codex", "--program", program, "--arg=--model=proof", .. denied]);
         var campaign = (string)(await JasonAsync("campaign", "create", "--name", "Proof"))["id"]!;

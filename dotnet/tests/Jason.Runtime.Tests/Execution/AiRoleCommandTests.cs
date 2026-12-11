@@ -514,6 +514,36 @@ public class AiRoleCommandTests
     }
 
     /// <summary>
+    /// A host with a reader of its final message that ended with no line saying it leaves the end of its standard error
+    /// alone: its standard output is a stream of events that holds what the agent last read, a page or an email. Any other
+    /// host keeps the raw end of its output, which is all there is.
+    /// </summary>
+    [Theory]
+    [InlineData(AgentHostKind.ClaudeCode, false)]
+    [InlineData(AgentHostKind.Codex, false)]
+    [InlineData(null, true)]
+    public async Task A_host_with_a_reader_that_ends_with_no_final_message_leaves_standard_error_alone(AgentHostKind? kind, bool keepsStdout)
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+        const string Event = """{"type":"user","message":{"content":"the+body+of+a+fetched+page"}}""";
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand("say", "--stdout", Event, "--stderr", "a+last+warning", "--exit", "0"),
+            host: kind is { } known ? RegisteredHosts().Single(host => host.Kind == known) : null);
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.EndsWith("a last warning", exited.Trace!, StringComparison.Ordinal);
+        Assert.Equal(keepsStdout, exited.Trace!.Contains("the body of a fetched page", StringComparison.Ordinal));
+        if (!keepsStdout)
+        {
+            Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + "fake-agent-host:", exited.Trace, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// A host that speaks more than once ends with what it said last: Codex prints an agent message for each remark along
     /// the way and a failed turn after them, and the first remark must not stand in place of the error.
     /// </summary>
@@ -541,6 +571,34 @@ public class AiRoleCommandTests
         var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
         Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
         Assert.DoesNotContain("first remark", exited.Trace!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A retry notice of Codex's stream is a top-level <c>error</c> event and says nothing of an end: where the agent has
+    /// spoken and the run goes on after the notice, what the agent said stays.
+    /// </summary>
+    [Fact]
+    public async Task A_retry_notice_after_what_the_agent_said_does_not_take_its_place()
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand(
+                "say",
+                "--stdout",
+                """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"the+agent+said+this"}}""",
+                "--then",
+                """{"type":"error","message":"Reconnecting...+2/5"}""",
+                "--exit",
+                "0"),
+            host: RegisteredHosts().Single(host => host.Kind == AgentHostKind.Codex));
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + "the agent said this", exited.Trace!, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reconnecting", exited.Trace!, StringComparison.Ordinal);
     }
 
     /// <summary>

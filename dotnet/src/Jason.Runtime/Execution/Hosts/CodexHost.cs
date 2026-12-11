@@ -77,6 +77,9 @@ namespace Jason.Runtime.Execution.Hosts;
 /// </param>
 /// <param name="sandboxProblem">Why this machine has no sandbox for a run, or null where it has one (<see cref="HostSandbox"/>).</param>
 /// <param name="folderProblem">Why a folder a role reads whole on Windows may not be, or null where each may; asked of no other system.</param>
+/// <param name="cameTo">
+/// The file a program comes to, whatever it is called, which a refusal names; null where it is unknown.
+/// </param>
 public sealed class CodexHost(
     string? runDirectory,
     string? executable,
@@ -86,7 +89,8 @@ public sealed class CodexHost(
     string? extractionBase = null,
     Func<string, string?>? ownExecutable = null,
     Func<string?>? sandboxProblem = null,
-    Func<string?>? folderProblem = null) : IAgentHost
+    Func<string?>? folderProblem = null,
+    Func<string, string?>? cameTo = null) : IAgentHost
 {
     /// <summary>The name of the permissions profile composed for every run.</summary>
     private const string Profile = "jason";
@@ -103,8 +107,8 @@ public sealed class CodexHost(
 
     /// <summary>
     /// <see cref="LaunchProblem()"/>, and where this host's sandbox starts Codex's own executable again inside itself
-    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager or a
-    /// link to one comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
+    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager, a
+    /// link to one or a copy of Codex's executable under a name Jason does not take comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
     /// named as one file. Either way no command of a role would start, so the launch is refused, naming the file.
     /// </summary>
     public string? LaunchProblem(string program)
@@ -122,10 +126,14 @@ public sealed class CodexHost(
 
         return ownExecutable(program) switch
         {
-            null => $"codex cannot be started from '{program}': it is not Codex's own executable, nor a link to it, nor the "
-                + "npm package's script that starts it, and Codex's sandbox starts that executable again inside itself, so "
-                + "no command of a role would run. Name Codex's own executable, the codex file of its package for this system, "
-                + "as the profile's program.",
+            null => $"codex cannot be started from '{program}': it comes to "
+                + (cameTo?.Invoke(program) is { } came ? $"'{came}'" : "no file")
+                + ", and Jason takes for Codex's own executable only a compiled executable (not a script) whose file is named codex, or "
+                + "begins with codex-, a link to one, or the npm package's script where the package for this system is beside "
+                + "it. Codex's sandbox starts its own executable again inside itself, so no command of a role would run. Name "
+                + "Codex's own executable as the profile's program with `jason profile update <profile> --program <path>`: "
+                + "the file named codex under bin/ in its package for this system (vendor/<triple>/bin/codex in npm's "
+                + "@openai/codex-linux-x64 or -arm64), or, where it came under another name, a copy of it named codex.",
             var own when own.IndexOfAny(PatternCharacters) is var at and >= 0 =>
                 $"codex cannot be given '{own}', its own executable, because it holds '{own[at]}', which codex reads in a "
                 + "path as a pattern rather than a name. Install Codex at a path that holds none of * ? [ ] { }.",
@@ -274,7 +282,8 @@ public sealed class CodexHost(
                 ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
                 : null,
             sandboxProblem: () => HostSandbox.Problem(AgentHostKind.Codex),
-            folderProblem: () => FolderProblemHere(paths, ProgramResolver.ExecutableDirectory, harnessRoot?.Invoke()));
+            folderProblem: () => FolderProblemHere(paths, ProgramResolver.ExecutableDirectory, harnessRoot?.Invoke()),
+            cameTo: program => CodexExecutable.CameTo(program, RuntimeInformation.OSArchitecture == Architecture.Arm64));
     }
 
     /// <summary>
@@ -452,7 +461,9 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The text of an agent message that is complete, and the error of a turn that failed, which is the last thing such a
-    /// run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is built from. A command the sandbox
+    /// run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is built from. The top-level <c>error</c>
+    /// event is not read: Codex sends every retry of a stream as one ("Reconnecting... 2/5"), and nothing in the line tells
+    /// it from an end, which <c>turn.failed</c> carries as well. A command the sandbox
     /// refused is not among them, because no event says so: the host reports it as <c>failed</c>, as it does any command
     /// that ended with an error, and its <c>declined</c> covers refusals of other kinds
     /// (<c>core/src/tools/events.rs</c>).
@@ -473,6 +484,9 @@ public sealed class CodexHost(
                 JsonWords.Is(line, "type", "turn.failed") && JsonWords.Object(line, "error") is { } error ? JsonWords.Text(error, "message") : null)
             : null;
     }
+
+    /// <summary>The words of this host's stream are its events, and its final message is read out of them.</summary>
+    public bool ReadsFinalMessage => true;
 
     /// <summary>
     /// The deny words this sandbox holds without an entry of its own: no write root is granted, a search is switched off,

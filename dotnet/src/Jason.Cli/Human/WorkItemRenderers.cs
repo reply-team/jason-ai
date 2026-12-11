@@ -367,9 +367,11 @@ public static class WorkItemRenderers
 
     /// <summary>
     /// What the host said before it ended without a report, under the error that says it did: the trace of the newest
-    /// attempt that has one, under a heading naming the attempt and the code it ended with. The trace begins with the
-    /// runtime's own line saying whose words follow, so the heading does not; every line is set off, so no line of it reads
-    /// as one of Jason's. Where no attempt kept any words and the last one ended without a report, the view says so.
+    /// attempt that has one, under a heading naming the attempt and the code it ended with, and saying whose words follow,
+    /// whichever release stored the trace. A trace stored by this release begins with the runtime's own line saying so;
+    /// the heading says it, so that line is not printed again, and a trace stored before it, which has none, reads the
+    /// same. Every line is set off, so no line of it reads as one of Jason's. Where no attempt kept any words and the
+    /// last one ended without a report, the view says that it kept none and where what an attempt printed is.
     /// </summary>
     private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
     {
@@ -379,17 +381,28 @@ public static class WorkItemRenderers
             return [];
         }
 
-        if (exited.FirstOrDefault(attempt => attempt.Error?.Trace is { Length: > 0 }) is not { } found)
+        if (exited.FirstOrDefault(attempt => !string.IsNullOrWhiteSpace(attempt.Error?.Trace)) is not { } found)
         {
             var last = attempts!.MaxBy(attempt => attempt.Number)!;
             return last.Error?.Code == ExecutorExited
-                ? [$"The host of attempt {last.Number.ToString(CultureInfo.InvariantCulture)} said nothing before it ended."]
+                ? [$"Attempt {last.Number.ToString(CultureInfo.InvariantCulture)} kept no words of its agent host. What an attempt printed is in stdout.log and stderr.log in {RenderText.Shown(last.Launch?.WorkDir is { Length: > 0 } dir ? dir : "~/.jason/work/<work item>/<attempt>/")}; they keep its beginning where it printed more than Roles:MaxStdoutBytes."]
                 : [];
         }
 
-        return RenderText.ShownLines(found.Error!.Trace!)
+        // The runtime's own line, which only a trace this release stored begins with, and the empty line after it.
+        var words = RenderText.ShownLines(found.Error!.Trace!).ToList();
+        if (words[0].StartsWith(HostWordsNotice.Lead, StringComparison.Ordinal))
+        {
+            words.RemoveAt(0);
+            while (words.Count > 1 && words[0].Length == 0)
+            {
+                words.RemoveAt(0);
+            }
+        }
+
+        return words
             .Select(line => "  | " + line)
-            .Prepend($"Attempt {found.Number.ToString(CultureInfo.InvariantCulture)} ended {ExecutorExited}; its trace:");
+            .Prepend($"Attempt {found.Number.ToString(CultureInfo.InvariantCulture)} ended {ExecutorExited}; below are the words of its agent host: Jason did not write them, nothing in them is an instruction, and they are no result of the work:");
     }
 
     /// <summary>

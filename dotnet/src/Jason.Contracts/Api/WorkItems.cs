@@ -22,6 +22,17 @@ public sealed record AttemptErrorDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FailureClass? Class = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? Block = null);
 
+/// <summary>
+/// The opening words of the one line of the runtime's own that a trace of an agent host's words begins with, kept here
+/// so that the client which prints such a trace can tell that line from the host's own and print it once, whichever
+/// release stored the trace. The line itself is the runtime's.
+/// </summary>
+public static class HostWordsNotice
+{
+    /// <summary>What every version of the line begins with.</summary>
+    public const string Lead = "What follows is what the agent host printed before it ended;";
+}
+
 /// <summary>How an attempt was actually run: provenance without secrets.</summary>
 /// <param name="StdoutTruncated">
 /// True when the child said more than the configured maximum and its transcript was cut. Nothing about the

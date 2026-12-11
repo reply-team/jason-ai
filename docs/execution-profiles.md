@@ -617,12 +617,13 @@ a setting the host does not know fails the start (`--strict-config`). Codex conf
 a list of commands: the runtime names a permissions profile of its own on the command line, and every command the role
 runs is held by it, whatever its name.
 
-**Where it works.** Proven with Codex 0.177.1, the CLI itself running a role, on macOS 26 (Apple silicon),
-Ubuntu 26.04 (x64) and Windows 11 25H2 (Arm):
+**Where it works.** Proven with Codex 0.177.1, the CLI itself running a role, on Ubuntu 26.04 (x64), macOS 26
+(Apple silicon) and Windows 11 25H2 (Arm). The proof builds its own `jason` executable, so the signed one a release
+carries is not what it ran:
 
 - **macOS and Linux: works,** on Linux where Codex's own sandbox works. A role completes its work item and reaches
   `127.0.0.1`; every other address, of this machine or another, a file outside the list below and a write are refused
-  it. 0.166.0 was seen to work the same. Codex's Linux sandbox needs a system that lets a person make user namespaces,
+  it. Codex's Linux sandbox needs a system that lets a person make user namespaces,
   and some refuse that as they come (WSL1, and systems with a rule of their own): there no command of a role starts, and
   the run ends without calling `workitem.complete`.
 - **Windows 11: works**, once Windows has its update of August 2026 or a later one. A role completes its work item, reads
@@ -662,14 +663,23 @@ Codex's own two, elevated and unelevated, refuse a role that may not read the wh
 single-file build is, as a release is, or the folder of any other build — the folder that build unpacked its libraries
 into (where it names none, the base a build unpacks under: `.net` in the home, and on Windows in the temporary folder),
 `<data>/run`, where the CLI finds the runtime, on Linux Codex's own executable, which its sandbox starts again inside
-itself before any command, and each memory file the launch names. That file is named only where it is Codex's own image, found
-through `program`, a link to it or the npm package's script, and its path holds no pattern character; where `program` is a
-shell script (the `codex` of pnpm or asdf) or a link to a manager (mise, Volta), the claim refuses the work with
-`host_not_available`, naming the file, and the person sets the profile's `program` to the path of Codex's own executable
-(the `bin/codex` file of the platform package, `@openai/codex-linux-x64`), which the claim then accepts. A test holds
-these installs: a plain executable, a link to it or to a folder above it, npm's global install with the link npm puts on
-the path, a hoisted package, and a script whose executable is in its own package; and that a script of a package manager
-is refused. macOS does not have the question: its sandbox names no such file, and the proof ran there with none named. A memory file whose path holds a
+itself before any command, and each memory file the launch names. That file is named only where it is Codex's own image,
+a compiled executable whose file is named `codex` or begins with `codex-`, found through `program`, a link to it or
+the npm package's script, and its path holds no pattern character. Where `program` is a shell script (the `codex` of pnpm or asdf), a link to a manager's own
+executable (mise's `mise`, Volta's `volta-shim`) or a copy of Codex's executable under a name that is neither (`my-codex`,
+say), the claim refuses the work with `host_not_available`, naming the file the program comes to, the rule and the verb, and the person sets the profile's program, `jason profile update <profile> --program <path>`, to the path of
+Codex's own executable, which the claim then accepts: the `bin/codex` file of Codex's `codex-package` archive or of the
+standalone installer, the `codex-<arch>-unknown-linux-musl` file of its release download as it is (it begins with `codex-`), or a copy of Codex's
+executable under either kind of name, or, in npm's platform package (`@openai/codex-linux-x64`, `@openai/codex-linux-arm64`), the file
+`vendor/<triple>/bin/codex` that Codex's own launcher starts (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`;
+under pnpm that package is deep in pnpm's store, in a folder named for Codex's version, so the next Codex update makes the
+path vanish and the claim refuses again; the npm package's own `codex.js` under pnpm's global `node_modules` is a path that
+stays, and the claim accepts it where the platform package is beside it, at the price of `node` on the runtime's path). Unit tests over built trees hold these installs, which are made for the
+tests and are not Codex's own: a plain executable, a link to it or to a folder above it, the standalone installer's layout
+(a link to a file reached through a linked folder), npm's global install with the link npm puts on the path, a hoisted
+package, and a script whose executable is in its own package; and that a script of a package manager, the image of a
+manager and a file under another name are refused, while the release's two names and a versioned one such as `codex-0.177.1`
+are found. The proof names the stand-in's own executable as the program, so it does not look for Codex's. macOS does not have the question: its sandbox names no such file, and the proof ran there with none named. A memory file whose path holds a
 character the sandbox reads as a pattern (`* ? [ ] { }`) is left unreadable. Where `<data>/run`, the executable or its
 unpack folder holds one, a role could not call the runtime back, so the claim refuses the work with
 `host_not_available`, naming the path, before a child exists. A path the profile denies reading is denied, even one
@@ -736,7 +746,7 @@ refused by every name Codex's parser gives it, including the ones its help never
 **What an attempt records.** Codex mints the id of its own run and takes none, so the attempt records none; the id Codex
 printed is in the attempt's `stdout.log`. An end without a report is read as any other end: Codex says nothing stable
 about a missing sign-in. What it said last is the attempt's trace, which `jason workitem get <id> --human` prints: its
-final message, or the error of a turn that failed. A command the sandbox refused is not told apart there, because Codex's
+final message, or the error of a turn that failed, and where there is none the end of its standard error alone. A command the sandbox refused is not told apart there, because Codex's
 output does not tell it apart: it is reported as failed, as any command that ended with an error is.
 
 ### GitHub Copilot CLI
@@ -1082,8 +1092,8 @@ no shell metacharacter reaches a shell, and the capability token and the envelop
 The host's hooks page says the person's own Deny and Ask rules still win over an approval, and that their Allow rules
 still add to it; that is the host's statement, not measured here (M3). A headless run that nothing approves is denied
 without stopping, except for what the CLI allows on its own, such as workspace files, and ends with an exit of 0 and the
-denied actions listed, so what is left out shows up as a role that ends without reporting; what the host said, the denied
-actions among it, is in the attempt's trace. Under proceed-in-sandbox and
+denied actions listed, so what is left out shows up as a role that ends without reporting; what the host printed last is
+in the attempt's trace, and whether its denials are among it has not been measured. Under proceed-in-sandbox and
 auto modes more is allowed without asking than that sentence says.
 
 **This host's callback is a file.** The result JSON on a command line would need characters the hook refuses, a double

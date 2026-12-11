@@ -5,17 +5,23 @@ namespace Jason.Runtime.Execution.Hosts;
 /// executable again inside itself, before any command, by the path the system knows it by, with every link followed; so
 /// a sandbox that cannot read that file starts no command at all.
 /// <para>
-/// Only an executable image is Codex's own file. The <c>codex</c> that pnpm or asdf places is a shell script, and
-/// mise's or Volta's a link to the manager: the file such a program comes to is the script or the manager, and one a
-/// sandbox has no use for reading, which a person's own script may hold a key in.
+/// Only an executable image is Codex's own file, and only one whose file name is <c>codex</c> or begins with
+/// <c>codex-</c>. <c>codex</c> is the name every layout of Codex but its release's download ends in (npm's
+/// <c>vendor/&lt;triple&gt;/bin/codex</c>, the <c>bin/codex</c> of the package archive and of the standalone installer,
+/// Homebrew's and Nix's); that download's Linux executables, <c>codex-x86_64-unknown-linux-musl</c> and
+/// <c>codex-aarch64-unknown-linux-musl</c>, and a versioned copy such as <c>codex-0.177.1</c>, begin with <c>codex-</c>.
+/// The <c>codex</c> that pnpm or asdf places is a shell script, and mise's or Volta's a link to the manager's own image
+/// (<c>mise</c>, <c>volta-shim</c>): the file such a program comes to is the script or the manager, and one a sandbox has
+/// no use for reading, which a person's own script may hold a key in. A copy of Codex's executable under any other name is
+/// refused as they are, with a sentence that says what it came to and the rule.
 /// </para>
 /// </summary>
 public static class CodexExecutable
 {
     /// <summary>
     /// The executable <paramref name="program"/> is, through every link on its path, or the one the npm package's script
-    /// starts; null where there is no such file, where what it comes to is no executable image, or where its links lead
-    /// nowhere within a bound.
+    /// starts; null where there is no such file, where what it comes to is no executable image whose file is named codex or begins with codex-, or
+    /// where its links lead nowhere within a bound.
     /// </summary>
     /// <param name="program">The file that starts Codex: the executable, a link to it, or the npm package's script.</param>
     /// <param name="arm">Whether this machine's processor is an ARM one.</param>
@@ -36,7 +42,35 @@ public static class CodexExecutable
             }
 
             var own = file.EndsWith(".js", StringComparison.Ordinal) ? StartedBy(file, arm) : file;
-            return own is not null && IsImage(own) ? own : null;
+            return own is not null && IsOwnName(Path.GetFileName(own)) && IsImage(own) ? own : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The file <paramref name="program"/> comes to, whatever it is called: where its links lead, or, for the npm package's
+    /// script, the executable it starts where there is one and the script itself where there is none; null where there is
+    /// no such file. It is what a refusal names.
+    /// </summary>
+    /// <param name="program">The file that starts Codex.</param>
+    /// <param name="arm">Whether this machine's processor is an ARM one.</param>
+    public static string? CameTo(string program, bool arm)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(program);
+        try
+        {
+            if (!File.Exists(program))
+            {
+                return null;
+            }
+
+            var links = 0;
+            return Real(program, ref links) is { } file
+                ? (file.EndsWith(".js", StringComparison.Ordinal) ? StartedBy(file, arm) : null) ?? file
+                : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -63,6 +97,14 @@ public static class CodexExecutable
         var links = 0;
         return candidates.FirstOrDefault(File.Exists) is { } found ? Real(found, ref links) : null;
     }
+
+    /// <summary>
+    /// Whether a file name is one Codex's own executable has: <c>codex</c>, in which every layout of Codex but its release's
+    /// download ends, or one that begins with <c>codex-</c>, as the names that download gives the Linux executable do
+    /// (<c>codex-x86_64-unknown-linux-musl</c> and <c>codex-aarch64-unknown-linux-musl</c>) and as a versioned copy of it
+    /// does. No list of names: a package manager's image has a name of its own.
+    /// </summary>
+    private static bool IsOwnName(string name) => name == "codex" || name.StartsWith("codex-", StringComparison.Ordinal);
 
     /// <summary>Whether the file begins as an executable image of a Linux system does (<c>ELF</c>).</summary>
     private static bool IsImage(string file)

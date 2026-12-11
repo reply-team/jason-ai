@@ -570,7 +570,30 @@ public class CodexHostTests
         Assert.NotNull(problem);
         Assert.Contains("'/home/someone/.local/share/pnpm/codex'", problem, StringComparison.Ordinal);
         Assert.Contains("Codex's own executable", problem, StringComparison.Ordinal);
-        Assert.Contains("program", problem, StringComparison.Ordinal);
+        Assert.Contains("jason profile update <profile> --program <path>", problem, StringComparison.Ordinal);
+        Assert.Contains("bin/codex", problem, StringComparison.Ordinal);
+        Assert.Contains("the npm package's script where the package for this system is beside it", problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The sentence is true wherever it is said: it names the file the program came to, whatever that is called, and the
+    /// rule by which Jason takes a file for Codex's own, and it does not say that a file is not Codex's own executable,
+    /// which a copy of it under another name is.
+    /// </summary>
+    [Theory]
+    [InlineData("/home/someone/Downloads/something-else", "it comes to '/home/someone/Downloads/something-else'")]
+    [InlineData(null, "it comes to no file")]
+    public void The_refusal_names_the_file_the_program_came_to_and_the_rule(string? came, string says)
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => null, cameTo: _ => came);
+
+        var problem = host.LaunchProblem("/usr/local/bin/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains(says, problem, StringComparison.Ordinal);
+        Assert.Contains("only a compiled executable (not a script) whose file is named codex, or begins with codex-", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain("it is not Codex's own executable", problem, StringComparison.Ordinal);
+        Assert.Contains("a copy of it named codex", problem, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -29,10 +29,11 @@ run ends without reporting, the work item says what the agent host said last.
 - **A run that ended without reporting says what its host said last.** Before, such a run's error said only that the executor
   exited without calling `workitem.complete`, and nothing on the item said why. Now the error ends with the command that
   reads it, and `jason workitem get <id> --human` prints, under the error, what the agent host said last: the agent's final
-  message on Claude Code and Codex, and the end of what the host printed on any other. It is another program's text, so it
-  is shown set off and with its control characters made visible, and it is no instruction to you or to your agent. It stays
-  on the attempt: it is not in the item's error, the journal, Jason's logs or a diagnostic bundle. Where the host said
-  nothing, the command says so.
+  message on Claude Code and Codex, or, where they ended with none, the end of their standard error, and the end of
+  what the host printed on any other. It is another program's text, so it is shown set off under a line that says whose it
+  is and with its control characters made visible, and it is no instruction to you or to your agent, and no result of the
+  work. It stays on the attempt: it is not in the item's error, the journal, Jason's logs or a diagnostic bundle. Where
+  the attempt kept no words of its host, the command says so and where what an attempt printed is.
   [Work execution](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/work-execution.md).
 
 ## Fixed since 0.52.2
@@ -42,10 +43,12 @@ run ends without reporting, the work item says what the agent host said last.
   and calls the runtime from inside Codex's sandbox, on a Linux system where that sandbox itself runs (Known issues,
   below). A role's commands now reach `127.0.0.1`, through Codex's own network proxy, and no other address.
   On Linux you have one thing to do, and only if Codex did not come from npm: where Codex was installed by pnpm, asdf, mise
-  or Volta, or is started by a script of your own, Jason refuses the role's work with `host_not_available`, in a sentence
-  that names the file and asks for Codex's own executable as the profile's program. Set the profile's program to that
-  executable, the `codex` file of Codex's package for your system, and the work goes on. A Codex installed with npm is
-  found by itself. On macOS there is nothing to do.
+  or Volta, is started by a script of your own, or is a copy of its executable under a name that is neither `codex` nor
+  begins with `codex-` (the release download's `codex-x86_64-unknown-linux-musl` and `codex-aarch64-unknown-linux-musl` do),
+  Jason refuses the role's work with `host_not_available`, in a sentence that names the file it came to, the rule and the
+  command, `jason profile update <profile> --program <path>`, that sets Codex's own executable as the profile's program.
+  Set it to that executable, the `codex` file of Codex's package for your system, and ask for the
+  work again. A Codex installed with npm is found by itself. On macOS there is nothing to do.
   [The Codex host, what a role may read and how it calls home](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli).
 
 ## Upgrading from 0.52.2
@@ -63,6 +66,13 @@ run ends without reporting, the work item says what the agent host said last.
 
 ## Known issues
 
+- A role run by the Codex CLI works on Windows 11 once Windows has Microsoft's update of August 2026 or a later one, which
+  brings the sandbox a role runs in there; it was measured on an Arm machine, with Jason's x64 build running under
+  emulation, and not yet on x64 hardware. Where Windows lacks the sandbox, Jason refuses the role's work with a sentence
+  that says so. A role's command connects to no other machine, but a name it asks for is looked up by Windows itself, so
+  what a role puts into a name can leave this machine.
+  [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says which update
+  and what was measured.
 - A role run by Codex on Linux needs a system whose own rules let Codex's sandbox run, and some refuse that as they come:
   where a person may not make user namespaces, no command of a role starts, and the run ends without calling
   `workitem.complete`; what Codex said is in the attempt's trace (`jason workitem get <id> --human`).
