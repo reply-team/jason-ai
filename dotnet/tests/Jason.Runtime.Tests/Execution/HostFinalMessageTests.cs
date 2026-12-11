@@ -34,6 +34,34 @@ public class HostFinalMessageTests
             Codex.FinalMessage("""{"type":"turn.failed","error":{"message":"unexpected status 401"}}"""));
     }
 
+    /// <summary>
+    /// The stream's own error is a <c>ThreadErrorEvent</c> under the tag <c>error</c>, its <c>message</c> in the event
+    /// itself (<c>exec/src/exec_events.rs</c> at rust-v0.166.0, <c>ThreadEvent::Error</c>, lines 34 to 36 and 90 to 94).
+    /// </summary>
+    [Fact]
+    public void Codex_says_the_error_the_stream_itself_ends_on()
+    {
+        Assert.Equal("stream disconnected", Codex.FinalMessage("""{"type":"error","message":"stream disconnected"}"""));
+        Assert.Null(Codex.FinalMessage("""{"type":"error","message":"  "}"""));
+        Assert.Null(Codex.FinalMessage("""{"type":"error","error":{"message":"not where the event keeps it"}}"""));
+        Assert.Null(Claude.FinalMessage("""{"type":"error","message":"stream disconnected"}"""));
+    }
+
+    /// <summary>Only Claude Code and Codex have a reader, so only theirs lose the raw end of a stream of events.</summary>
+    [Fact]
+    public void Only_claude_code_and_codex_have_a_reader_of_their_final_message()
+    {
+        Assert.True(Claude.ReadsFinalMessage);
+        Assert.True(Codex.ReadsFinalMessage);
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        Jason.Runtime.Hosting.Modules.DispatcherModule.AddDispatcherModule(services);
+        using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(services);
+        var readers = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetServices<IAgentHost>(provider)
+            .Where(host => host.ReadsFinalMessage).Select(host => host.Kind).Order().ToList();
+
+        Assert.Equal([AgentHostKind.ClaudeCode, AgentHostKind.Codex], readers);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("plain words about a result")]

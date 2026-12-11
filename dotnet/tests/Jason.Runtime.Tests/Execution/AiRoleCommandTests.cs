@@ -514,12 +514,43 @@ public class AiRoleCommandTests
     }
 
     /// <summary>
+    /// A host with a reader of its final message that ended with no line saying it leaves the end of its standard error
+    /// alone: its standard output is a stream of events that holds what the agent last read, a page or an email. Any other
+    /// host keeps the raw end of its output, which is all there is.
+    /// </summary>
+    [Theory]
+    [InlineData(AgentHostKind.ClaudeCode, false)]
+    [InlineData(AgentHostKind.Codex, false)]
+    [InlineData(null, true)]
+    public async Task A_host_with_a_reader_that_ends_with_no_final_message_leaves_standard_error_alone(AgentHostKind? kind, bool keepsStdout)
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+        const string Event = """{"type":"user","message":{"content":"the+body+of+a+fetched+page"}}""";
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand("say", "--stdout", Event, "--stderr", "a+last+warning", "--exit", "0"),
+            host: kind is { } known ? RegisteredHosts().Single(host => host.Kind == known) : null);
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.EndsWith("a last warning", exited.Trace!, StringComparison.Ordinal);
+        Assert.Equal(keepsStdout, exited.Trace!.Contains("the body of a fetched page", StringComparison.Ordinal));
+        if (!keepsStdout)
+        {
+            Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + "fake-agent-host:", exited.Trace, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// A host that speaks more than once ends with what it said last: Codex prints an agent message for each remark along
     /// the way and a failed turn after them, and the first remark must not stand in place of the error.
     /// </summary>
     [Theory]
     [InlineData("""{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"the+second+remark"}}""", "the second remark")]
     [InlineData("""{"type":"turn.failed","error":{"message":"the+turn+failed"}}""", "the turn failed")]
+    [InlineData("""{"type":"error","message":"the+stream+failed"}""", "the stream failed")]
     public async Task A_host_that_speaks_more_than_once_leaves_what_it_said_last(string later, string words)
     {
         using var directory = new TempDataDir();

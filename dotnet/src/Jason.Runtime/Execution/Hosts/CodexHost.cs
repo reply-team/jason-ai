@@ -341,8 +341,10 @@ public sealed class CodexHost(
     public string? Unavailable(int exitCode, string? stderrTail) => null;
 
     /// <summary>
-    /// The text of an agent message that is complete, and the error of a turn that failed, which is the last thing such a
-    /// run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is built from. A command the sandbox
+    /// The text of an agent message that is complete, the error of a turn that failed and the error the stream itself ends
+    /// on, which are the last things such a run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is
+    /// built from (<c>turn.failed</c> carries its error under <c>error</c>; the top-level <c>error</c> event is a
+    /// <c>ThreadErrorEvent</c> and carries its <c>message</c> in the event itself). A command the sandbox
     /// refused is not among them, because no event says so: the host reports it as <c>failed</c>, as it does any command
     /// that ended with an error, and its <c>declined</c> covers refusals of other kinds
     /// (<c>core/src/tools/events.rs</c>).
@@ -358,11 +360,17 @@ public sealed class CodexHost(
                     : null);
         }
 
-        return stdoutLine.Contains("\"turn.failed\"", StringComparison.Ordinal)
+        // Both ends a turn can have, a failed turn and the stream's own error, name the word "error": the line is parsed only then.
+        return stdoutLine.Contains("\"error\"", StringComparison.Ordinal)
             ? JsonWords.Read(stdoutLine, static line =>
-                JsonWords.Is(line, "type", "turn.failed") && JsonWords.Object(line, "error") is { } error ? JsonWords.Text(error, "message") : null)
+                JsonWords.Is(line, "type", "turn.failed") && JsonWords.Object(line, "error") is { } error ? JsonWords.Text(error, "message")
+                : JsonWords.Is(line, "type", "error") ? JsonWords.Text(line, "message")
+                : null)
             : null;
     }
+
+    /// <summary>The words of this host's stream are its events, and its final message is read out of them.</summary>
+    public bool ReadsFinalMessage => true;
 
     /// <summary>
     /// The deny words this sandbox holds without an entry of its own: no write root is granted, a search is switched off,

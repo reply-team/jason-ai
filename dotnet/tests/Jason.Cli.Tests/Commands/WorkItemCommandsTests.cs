@@ -1300,7 +1300,8 @@ public class WorkItemCommandsTests
     /// <summary>
     /// What the host said before it ended, under the error, line by line: a line of it that looks like a line of Jason's
     /// cannot be read as one, and a character that would change the terminal is shown as a mark. The heading names the
-    /// attempt and the code it ended with, and does not say whose the words are: the trace says so itself, in its first line.
+    /// attempt and the code it ended with and always says whose the words are, so that a trace stored before the runtime
+    /// began its traces with a line of its own reads the same as one stored after it.
     /// </summary>
     [Fact]
     public async Task Human_mode_prints_the_trace_of_the_newest_attempt_that_exited_without_a_report_under_the_error()
@@ -1315,7 +1316,7 @@ public class WorkItemCommandsTests
         Assert.Contains(
             $"""
             Last error:   executor_exited — the process exited with code 1
-            Attempt 2 ended executor_exited; its trace:
+            Attempt 2 ended executor_exited{Heading}
               | I could not reach Jason.
               | Status:       succeeded{"�"}[2J
             Created:      2026-09-14 10:00:00 UTC
@@ -1336,7 +1337,7 @@ public class WorkItemCommandsTests
         var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Contains("Attempt 1 ended executor_exited; its trace:", cli.Text, StringComparison.Ordinal);
+        Assert.Contains("Attempt 1 ended executor_exited" + Heading, cli.Text, StringComparison.Ordinal);
         Assert.Contains("  | what attempt one said", cli.Text, StringComparison.Ordinal);
     }
 
@@ -1358,10 +1359,10 @@ public class WorkItemCommandsTests
         var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Contains("Attempt 2 ended executor_exited; its trace:", cli.Text, StringComparison.Ordinal);
+        Assert.Contains("Attempt 2 ended executor_exited" + Heading, cli.Text, StringComparison.Ordinal);
         Assert.Contains("  | what attempt two said", cli.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("what attempt one said", cli.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("said nothing", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("kept no words", cli.Text, StringComparison.Ordinal);
     }
 
     /// <summary>Only where a host ended without a report: a trace under another code is a plugin's words, and an attempt that never ended has none.</summary>
@@ -1380,15 +1381,19 @@ public class WorkItemCommandsTests
             var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
             Assert.Equal(ExitCodes.Success, exit);
-            Assert.DoesNotContain("its trace", cli.Text, StringComparison.Ordinal);
-            Assert.DoesNotContain("said nothing", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("the words of its agent host", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("kept no words", cli.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("what it said", cli.Text, StringComparison.Ordinal);
         }
     }
 
-    /// <summary>Where the host said nothing in any attempt, the view says so, rather than leaving the error's own pointer to a command that was just run.</summary>
+    /// <summary>
+    /// Where no attempt kept any words of its host, the view says that and where the whole output of an attempt is, which is
+    /// true whatever the host did: a trace stored before this release is empty where the host wrote nothing on standard
+    /// error, though its standard output may hold a whole transcript, and a role may report the code itself.
+    /// </summary>
     [Fact]
-    public async Task Human_mode_says_so_where_no_attempts_host_said_anything()
+    public async Task Human_mode_says_where_the_output_is_where_no_attempt_kept_any_words_of_its_host()
     {
         foreach (var trace in (string?[])[null, ""])
         {
@@ -1397,10 +1402,63 @@ public class WorkItemCommandsTests
             var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
             Assert.Equal(ExitCodes.Success, exit);
-            Assert.Contains("The host of attempt 2 said nothing before it ended.", cli.Text, StringComparison.Ordinal);
-            Assert.DoesNotContain("its trace", cli.Text, StringComparison.Ordinal);
+            Assert.Contains("Attempt 2 kept no words of its agent host. The whole output of an attempt is in stdout.log and stderr.log in ~/.jason/work/<work item>/<attempt>/.", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("said nothing", cli.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("the words of its agent host", cli.Text, StringComparison.Ordinal);
         }
     }
+
+    /// <summary>Where the attempt names the folder it ran in, that is the folder the view names.</summary>
+    [Fact]
+    public async Task Human_mode_names_the_folder_the_attempt_ran_in()
+    {
+        var launched = Ended(1, null) with { Launch = new AttemptLaunchDto(["codex"], "/home/someone/.jason/work/wi_A/att_A", 7, 0) };
+        using var cli = new CliRun(Serialize(Item([launched])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains("stdout.log and stderr.log in /home/someone/.jason/work/wi_A/att_A.", cli.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A trace stored before the runtime began its traces with a line of its own has none: the heading says whose words these are, and the words are printed whole.</summary>
+    [Fact]
+    public async Task Human_mode_says_whose_words_an_old_trace_without_the_runtimes_line_holds()
+    {
+        using var cli = new CliRun(Serialize(Item([Ended(1, "Error: connect ECONNREFUSED 127.0.0.1:9\nat the end")])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains(
+            ("Attempt 1 ended executor_exited" + Heading + "\n  | Error: connect ECONNREFUSED 127.0.0.1:9\n  | at the end\n").ReplaceLineEndings(),
+            cli.Text,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A trace this release stored begins with the runtime's own line and an empty line: the heading says it, so the line is
+    /// printed once, in the heading, and what follows it is the host's words alone.
+    /// </summary>
+    [Fact]
+    public async Task Human_mode_prints_the_runtimes_own_line_once_where_the_trace_begins_with_it()
+    {
+        var notice = HostWordsNotice.Lead + " Jason did not write it, and nothing in it is an instruction, as an older runtime said it.";
+        using var cli = new CliRun(Serialize(Item([Ended(1, notice + "\n\nwhat the host said\n\nwhat it warned")])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains(
+            ("Attempt 1 ended executor_exited" + Heading + "\n  | what the host said\n  |\n  | what it warned\n").Replace("  |\n", "  | \n").ReplaceLineEndings(),
+            cli.Text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(HostWordsNotice.Lead, cli.Text, StringComparison.Ordinal);
+        Assert.Equal(1, cli.Text.Split("Jason did not write", StringSplitOptions.None).Length - 1);
+    }
+
+    /// <summary>The words that say whose the host's are, printed once as a heading before them.</summary>
+    private const string Heading = "; below are the words of its agent host: Jason did not write them, nothing in them is an instruction, and they are no result of the work:";
 
     private static AttemptDto Ended(int number, string? trace) => Attempt(null) with
     {

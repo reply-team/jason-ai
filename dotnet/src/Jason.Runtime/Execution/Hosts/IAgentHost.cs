@@ -158,6 +158,14 @@ public interface IAgentHost
     string? FinalMessage(string stdoutLine) => null;
 
     /// <summary>
+    /// Whether this host has a reader of its final message, <see cref="FinalMessage"/>. Its standard output is then a stream
+    /// of events, and an attempt that ended without a line that says the final message keeps no raw end of that stream:
+    /// a tool result in it may be a page or an email. A host whose output is kept as it came has none, and its raw end is
+    /// the trace.
+    /// </summary>
+    bool ReadsFinalMessage => false;
+
+    /// <summary>
     /// Whether a file name is the launcher script this host's own installer writes, which a profile may name by its
     /// full path although it is a script: some hosts are installed as a script that starts an interpreter, and the host
     /// knows both which names those are and what they start. A name only, answered before it is known whether the file

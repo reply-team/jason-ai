@@ -225,7 +225,7 @@ public sealed class AiRoleCommand(
                 process.ExitCode);
 
             var stderrTail = Kept(warned);
-            var trace = AttemptTrace.Of(Volatile.Read(ref finalMessage), Kept(said), stderrTail, redactor);
+            var trace = AttemptTrace.Of(Volatile.Read(ref finalMessage), Kept(said), stderrTail, redactor, host?.ReadsFinalMessage ?? false);
             if (context.Kill.IsCancellationRequested)
             {
                 return new CommandOutcome.Killed(launch, trace);
