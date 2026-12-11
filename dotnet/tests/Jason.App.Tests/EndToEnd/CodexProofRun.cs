@@ -396,14 +396,12 @@ public sealed class CodexProofRun : IAsyncLifetime
 
     /// <summary>
     /// The shell the commands are run in outside the sandbox: the one Codex takes where it is installed, PowerShell 7, which the
-    /// runner has and a fresh Windows has not, else the Windows PowerShell every Windows has.
+    /// runner has and a fresh Windows has not, else the Windows PowerShell every Windows has. PowerShell 7 is started by the
+    /// one start that gives it a start cache of its own, inside this run's folder.
     /// </summary>
-    private static string WindowsShell() =>
-        (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(folder => Path.Combine(folder, "pwsh.exe"))
-            .FirstOrDefault(File.Exists)
-        ?? Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+    private ProcessStartInfo WindowsShell() =>
+        ChildPwsh.StartInfoOrNull(root)
+        ?? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"));
 
     /// <summary>The control: the same commands with no sandbox, less the completion, which needs an attempt.</summary>
     private async Task OutsideAsync(string item)
@@ -412,9 +410,20 @@ public sealed class CodexProofRun : IAsyncLifetime
         Directory.CreateDirectory(folder);
         foreach (var (name, command) in steps.Where(step => step.Name != Complete))
         {
-            var start = Windows
-                ? new ProcessStartInfo(WindowsShell()) { ArgumentList = { "-NoProfile", "-Command", command } }
-                : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
+            ProcessStartInfo start;
+            if (Windows)
+            {
+                start = WindowsShell();
+                foreach (var argument in new[] { "-NoProfile", "-Command", command })
+                {
+                    start.ArgumentList.Add(argument);
+                }
+            }
+            else
+            {
+                start = new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
+            }
+
             Surround(start);
             start.WorkingDirectory = folder;
             start.Environment.Remove("PSModulePath");
