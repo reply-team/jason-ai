@@ -45,7 +45,7 @@ public sealed class DoctorComposerTests
     /// <summary>And those no bundle ever carries, whatever it was asked.</summary>
     private static readonly string[] NeverSentinels =
     [
-        Token, "SENTINEL_WI_CONTEXT", "SENTINEL_WI_RESULT", "SENTINEL_ERROR_MESSAGE", "SENTINEL_CREATOR", "SENTINEL_PROBLEM_MESSAGE", "SENTINEL_CONTACT_NAME",
+        Token, "SENTINEL_WI_CONTEXT", "SENTINEL_WI_RESULT", "SENTINEL_ERROR_MESSAGE", "SENTINEL_HOST_WORDS", "SENTINEL_CREATOR", "SENTINEL_PROBLEM_MESSAGE", "SENTINEL_CONTACT_NAME",
         "SENTINEL_SETTING_FEED", "SENTINEL_SETTING_COMMAND", "SENTINEL_ENV_FEED", "SENTINEL_ENV_NAME", "SENTINEL_ENVELOPE", "SENTINEL_HANDLER_NOTE",
     ];
 
@@ -4303,10 +4303,26 @@ internal sealed class StubRuntime(string dataDir) : HttpMessageHandler
             2,
             null,
             error,
-            null,
+            error is null ? null : [Ended(error)],
             null,
             Now.AddDays(-1).AddMinutes(n),
             Now.AddDays(-1).AddMinutes(n),
             finished);
     }
+
+    /// <summary>An attempt as <c>workitem.get</c> answers it, whose trace holds what its host said.</summary>
+    private static AttemptDto Ended(AttemptErrorDto error) => new(
+        "att_00000000000000000000000001",
+        1,
+        AttemptStatus.Failed,
+        WorkItemKind.AiRole,
+        null,
+        error with { Trace = "SENTINEL_HOST_WORDS" },
+        null,
+        Now.AddDays(-1),
+        null,
+        null,
+        null,
+        Now,
+        null);
 }

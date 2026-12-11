@@ -334,16 +334,16 @@ public static class AttemptHandler
                     item,
                     attempt,
                     AttemptErrors.ExecutorExited,
-                    string.Create(CultureInfo.InvariantCulture, $"The executor exited with code {exited.ExitCode} without calling workitem.complete."),
-                    exited.StderrTail,
+                    string.Create(CultureInfo.InvariantCulture, $"The executor exited with code {exited.ExitCode} without calling workitem.complete. {WhereItsWordsAre(item)}"),
+                    exited.Trace,
                     details: null,
                     Actors.Dispatcher);
                 break;
             case CommandOutcome.LaunchFailed failed:
                 Unanswered(services, outcomes, db, item, attempt, failed.Code, failed.Message);
                 break;
-            case CommandOutcome.Killed:
-                Unanswered(services, outcomes, db, item, attempt, AttemptErrors.ExecutorExited, "The executor was stopped.");
+            case CommandOutcome.Killed killed:
+                Unanswered(services, outcomes, db, item, attempt, AttemptErrors.ExecutorExited, $"The executor was stopped. {WhereItsWordsAre(item)}", killed.Trace);
                 break;
             default:
                 // Completed: the executor reported through the API and the attempt is already finished there.
@@ -363,6 +363,13 @@ public static class AttemptHandler
     }
 
     /// <summary>
+    /// Where what the host said is read, in the runtime's own words: never the host's, which stay on the attempt's trace,
+    /// because this sentence goes on the item and into the journal.
+    /// </summary>
+    private static string WhereItsWordsAre(WorkItem item) =>
+        $"What the host said, if anything, is read with: jason workitem get {item.PublicId} --human";
+
+    /// <summary>
     /// A1. The two ends where the command reported no answer at all: it could not be started, or it was
     /// stopped part-way. For provider work either one is ambiguous — a missing answer says nothing about
     /// whether the provider acted — and the operation's own contract decides what follows. For agent work the
@@ -375,7 +382,8 @@ public static class AttemptHandler
         WorkItem item,
         Attempt attempt,
         string code,
-        string message)
+        string message,
+        string? trace = null)
     {
         var end = services.GetRequiredService<UnansweredEnd>().Verdict(item, attempt);
         outcomes.Fail(
@@ -384,7 +392,7 @@ public static class AttemptHandler
             attempt,
             code,
             message,
-            trace: null,
+            trace,
             details: null,
             Actors.Dispatcher,
             failureClass: end?.Class,

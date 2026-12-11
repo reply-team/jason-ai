@@ -372,8 +372,8 @@ skill that says "write the file first" is teaching a role to fail in the middle 
 
 **The transcript is larger than the work.** A session that streams partial messages and runs verbose writes a
 great deal for very little: a nine-turn errand measured 129 KB and a twelve-turn one 203 KB, against the 1 MiB
-`Roles:MaxStdoutBytes` allows. Nothing is read from that stream — a result arrives through the API — but an
-installation running longer roles should know the bound is nearer than it sounds.
+`Roles:MaxStdoutBytes` allows. No result is read from that stream: it arrives through the API. Of a run that ended without
+reporting, the last words are kept as the attempt's trace. An installation running longer roles should know the bound is nearer than it sounds.
 
 **One thing is not confined, and it is larger than it sounds.** The host writes its own per-session
 **auto-memory** directory under the operator's user configuration, whatever the setting sources say — and what
@@ -382,7 +382,7 @@ thirteen-turn errand, holding **the launch envelope** — the runtime's descript
 campaign context and anything the role read or wrote, including its note. There is **no capability token** in
 it and no key; that much of the redaction holds wherever the session is written. Jason neither reads nor writes
 the file and nothing in the work directory points at it, but the runtime's own record of the same attempt keeps
-a byte count and a hash where this keeps the words. So an installation whose reason for running work through
+a byte count and a hash, and of a run that ended without reporting its last words, where this keeps all of them. So an installation whose reason for running work through
 Jason is that its logs hold no prompts should know that a launched session's conversation is kept in full, in
 the operator's home, by the host — and that a machine launching background roles accumulates one of these per
 attempt. None of the flags composed here prevents it, and no other flag was tried.
@@ -618,7 +618,8 @@ runs is held by it, whatever its name.
 
 **On Windows, first:** Codex's elevated sandbox must be set up once by an administrator
 ([Codex's Windows sandbox setup](https://learn.chatgpt.com/docs/windows/windows-sandbox)); until then every command a
-role runs is refused, so the role cannot report, and the attempt ends as `executor_exited` and is retried against the same refusal. Every Windows run names that sandbox
+role runs is refused, so the role cannot report, and the attempt ends as `executor_exited` and is retried against the same refusal; what
+Codex said is in the attempt's trace (`jason workitem get <id> --human`). Every Windows run names that sandbox
 (`windows.sandbox="elevated"`) rather than leaving it to the person's configuration: `--ignore-user-config` drops the
 person's own choice, and with none named Codex runs a command with no sandbox at all. Measured with 0.166.0-alpha.5.1,
 the sandbox that needs no administrator refused every command of this profile, since it reads the whole disk or nothing
@@ -665,7 +666,9 @@ refused by every name Codex's parser gives it, including the ones its help never
 
 **What an attempt records.** Codex mints the id of its own run and takes none, so the attempt records none; the id Codex
 printed is in the attempt's `stdout.log`. An end without a report is read as any other end: Codex says nothing stable
-about a missing sign-in.
+about a missing sign-in. What it said last is the attempt's trace, which `jason workitem get <id> --human` prints: its
+final message, or the error of a turn that failed. A command the sandbox refused is not told apart there, because Codex's
+output does not tell it apart: it is reported as failed, as any command that ended with an error is.
 
 ### GitHub Copilot CLI
 
@@ -791,7 +794,8 @@ thing that decides whether the host works at all.
    allow list, which is the command that calls the runtime back. Whether the host runs a command that is allow-listed
    without asking, in print mode and without `--force`, has not been seen on a signed-in run. Jason passes none of
    `--force`, `--yolo`, `--auto-review`, `--sandbox` or `--approve-mcps`, and none of them is the answer if the callback
-   is not run: a profile's arguments may not carry them, and a session that cannot call back cannot report, so the attempt ends as `executor_exited` and is retried against the same refusal.
+   is not run: a profile's arguments may not carry them, and a session that cannot call back cannot report, so the attempt ends as `executor_exited` and is retried against the same refusal;
+   what the host said is in the attempt's trace (`jason workitem get <id> --human`).
 2. **Reads are the widest of the hosts of the matrix.** Cursor takes the union of the allow and deny lists of every
    configuration layer it finds, the person's user level and the work directory's own, a deny winning over an allow, and
    it reads user-level skills. Note that the union holds for every kind of allow rule, not for reads only: what the person's own
@@ -1009,7 +1013,8 @@ no shell metacharacter reaches a shell, and the capability token and the envelop
 The host's hooks page says the person's own Deny and Ask rules still win over an approval, and that their Allow rules
 still add to it; that is the host's statement, not measured here (M3). A headless run that nothing approves is denied
 without stopping, except for what the CLI allows on its own, such as workspace files, and ends with an exit of 0 and the
-denied actions listed, so what is left out shows up as a role that ends without reporting. Under proceed-in-sandbox and
+denied actions listed, so what is left out shows up as a role that ends without reporting; what the host said, the denied
+actions among it, is in the attempt's trace. Under proceed-in-sandbox and
 auto modes more is allowed without asking than that sentence says.
 
 **This host's callback is a file.** The result JSON on a command line would need characters the hook refuses, a double
