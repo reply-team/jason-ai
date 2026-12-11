@@ -285,8 +285,19 @@ public class CodexHostTests
     {
         var host = new CodexHost(Run, Executable, Extraction, windows: false, extractionBase: "/home/someone/.net");
 
-        Assert.Equal([new KeyValuePair<string, string>(ExtractedLibraries.BaseVariable, "/home/someone/.net")], host.Environment);
-        Assert.Empty(Host().Environment);
+        Assert.Equal("/home/someone/.net", host.Environment[ExtractedLibraries.BaseVariable]);
+        Assert.DoesNotContain(ExtractedLibraries.BaseVariable, Host().Environment.Keys);
+    }
+
+    /// <summary>
+    /// The proxy is at <c>127.0.0.1</c>, and a macOS sandbox lets a command reach it there by that address alone. .NET
+    /// speaks to an IPv4 address over an IPv6 socket where it has one, which the sandbox reads as another address, so a
+    /// role's <c>jason</c> is told it has none.
+    /// </summary>
+    [Fact]
+    public void A_roles_jason_speaks_to_the_proxy_by_the_address_the_sandbox_lets_it_reach()
+    {
+        Assert.Equal([new KeyValuePair<string, string>("DOTNET_SYSTEM_NET_DISABLEIPV6", "1")], Host().Environment);
     }
 
     /// <summary>

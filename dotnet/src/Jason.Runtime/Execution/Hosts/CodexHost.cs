@@ -140,10 +140,23 @@ public sealed class CodexHost(
     /// looks under the home, and before it looks it asks that the home be readable and writable; in this sandbox it is
     /// neither, and the build ends before its first line. Told the base, it asks nothing and reads the folder the
     /// sandbox lets it read. The variable names a folder and gives access to nothing.
+    /// <para>
+    /// And that it speaks IPv4: .NET reaches an IPv4 address over an IPv6 socket where it has one, as
+    /// <c>::ffff:127.0.0.1</c>, which the macOS sandbox does not read as the <c>127.0.0.1</c> it lets the proxy be reached at.
+    /// </para>
     /// </summary>
-    public IReadOnlyDictionary<string, string> Environment { get; } = extractionBase is null
-        ? new Dictionary<string, string>()
-        : new Dictionary<string, string> { [ExtractedLibraries.BaseVariable] = extractionBase };
+    public IReadOnlyDictionary<string, string> Environment { get; } = Constants(extractionBase);
+
+    private static Dictionary<string, string> Constants(string? extractionBase)
+    {
+        var constants = new Dictionary<string, string> { ["DOTNET_SYSTEM_NET_DISABLEIPV6"] = "1" };
+        if (extractionBase is not null)
+        {
+            constants[ExtractedLibraries.BaseVariable] = extractionBase;
+        }
+
+        return constants;
+    }
 
     /// <summary>
     /// What a role that calls home must read of the build it calls, beside the descriptor. A single-file build is one

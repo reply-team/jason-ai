@@ -764,7 +764,7 @@ public partial class ExecutionProfileDocTests
         foreach (var sentence in new[]
                  {
                      "Commands are not confined by name: any program a role can read runs, inside the sandbox.",
-                     "Holding the network to loopback rests on Codex's network proxy, an experimental feature in 0.166.0.",
+                     "Holding the network to loopback rests on Codex's network proxy, an experimental feature in 0.177.1.",
                      "On Windows, the elevated sandbox may let a role read more than the list.",
                      "The person's global `AGENTS.md` and their skills reach every Codex role.",
                      "Whether `jason` reaches the runtime from inside the sandbox is not yet checked on Linux, macOS or Windows.",

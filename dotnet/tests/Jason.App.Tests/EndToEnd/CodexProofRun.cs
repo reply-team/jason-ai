@@ -290,6 +290,8 @@ public sealed class CodexProofRun : IAsyncLifetime
             start.WorkingDirectory = work;
             start.Environment["PATH"] = Path.GetDirectoryName(Jason) + Path.PathSeparator + start.Environment["PATH"];
             start.Environment[ExecutionEnvironment.WorkItemIdVariable] = item;
+            start.Environment["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = Path.Combine(Home, ".net");
+            start.Environment["DOTNET_SYSTEM_NET_DISABLEIPV6"] = "1";
             var (code, output, error) = await RunAsync(start);
             Say($"CODEX SANDBOX, {name}", command, $"{output}{error}{Environment.NewLine}exit code {code}");
         }
