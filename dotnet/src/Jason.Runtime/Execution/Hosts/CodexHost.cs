@@ -263,7 +263,7 @@ public sealed class CodexHost(
                 // host's proxy.
                 "-c", $"default_permissions={TomlText.BasicString(Profile)}",
                 "-c", $"permissions.{Profile}.filesystem={{{string.Join(", ", entries.Select(entry => $"{TomlText.BasicString(entry.Path)}={TomlText.BasicString(entry.Access)}"))}}}",
-                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=false, domains={{\"127.0.0.1\"=\"allow\"}}}}",
+                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=true}}",
                 "-c", "features.network_proxy=true",
 
                 // On Windows, the elevated sandbox, always. The person's own choice of it is in the configuration this
