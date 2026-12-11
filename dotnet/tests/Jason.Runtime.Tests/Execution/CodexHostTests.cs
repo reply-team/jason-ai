@@ -143,7 +143,10 @@ public class CodexHostTests
         Assert.All(Enum.GetValues<AgentHostKind>().Where(kind => kind != AgentHostKind.Codex), kind => Assert.Null(HostSandbox.Problem(kind, windows: true, () => false)));
 
         // Of this machine, whatever it is: the claim's answer is the one `jason status` gives, asked of the same function.
-        Assert.Equal(HostSandbox.Problem(AgentHostKind.Codex), CodexHost.ForThisProcess(paths: null).LaunchProblem());
+        // With no data directory, on Windows alone, the folder read whole cannot be judged, which refuses the run as well.
+        Assert.Equal(
+            HostSandbox.Problem(AgentHostKind.Codex) ?? (OperatingSystem.IsWindows() ? CodexHost.FolderProblemHere(null, null, null) : null),
+            CodexHost.ForThisProcess(paths: null).LaunchProblem());
     }
 
     /// <summary>What the folder read on Windows may not hold is asked at every claim, and refuses the run in its own sentence.</summary>
@@ -172,7 +175,12 @@ public class CodexHostTests
     [InlineData("shared/app", "data", "jason", null)]
     [InlineData("app", "data", "jason", null)]
     [InlineData("home/Programs/jason", "home/.jason", "home/Jason", null)]
-    [InlineData("data/bin", "data", "jason", null)]
+    [InlineData("data/bin", "data", "jason", "data directory")]
+    [InlineData("data/config", "data", "jason", "data directory")]
+    [InlineData("data/state", "data", "jason", "data directory")]
+    [InlineData("data/setup", "data", "jason", "data directory")]
+    [InlineData("jason/projects/p", "data", "jason", "harness root")]
+    [InlineData("jason/projects/p/campaigns/c", "data", "jason", "harness root")]
     public void A_folder_that_holds_what_a_role_may_not_read_is_named(string folder, string data, string root, string? named)
     {
         using var directory = new TempDirectory();
@@ -187,6 +195,103 @@ public class CodexHostTests
         else
         {
             Assert.Contains(named, problem, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A folder named by a share is never compared with the places it would open: Windows carries a share, and
+    /// <c>\\localhost\C$\...</c> leads to the home or the data directory by a name no comparison of paths sees through.
+    /// </summary>
+    [Theory]
+    [InlineData(@"\\localhost\C$\Users\someone\.jason\bin")]
+    [InlineData(@"\\localhost\C$\Users\someone")]
+    [InlineData(@"\\server\share\jason")]
+    [InlineData("//localhost/C$/Users/someone/.jason")]
+    [InlineData(@"\\?\UNC\server\share\jason")]
+    public void A_folder_named_by_a_share_is_named(string folder)
+    {
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+
+        var problem = CodexHost.FolderProblem(folder, [], At("data"), At("jason"), At("home"));
+
+        Assert.NotNull(problem);
+        Assert.Contains("share", problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>A link to the data directory, or to the home, is the place it leads to: the place a role would read whole.</summary>
+    [Theory]
+    [InlineData("data", "data directory")]
+    [InlineData("data/bin", "data directory")]
+    [InlineData("home", "home directory")]
+    [InlineData("jason/projects/p", "harness root")]
+    public void A_folder_that_is_a_link_to_what_a_role_may_not_read_is_named(string target, string named)
+    {
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+        var link = Path.Combine(At("apps"), "current");
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows() ? Plugins.ExecutableResolverTests.TryJunction(link, At(target)) : TrySymbolicLink(link, At(target)),
+            "this machine would not create a link to a folder.");
+
+        var problem = CodexHost.FolderProblem(link, [], At("data"), At("jason"), At("home"));
+
+        Assert.NotNull(problem);
+        Assert.Contains(named, problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>Where the file system ignores case, the same folder in another case is the same folder.</summary>
+    [Theory]
+    [InlineData("home", "home directory")]
+    [InlineData("data", "data directory")]
+    [InlineData("data/bin", "data directory")]
+    [InlineData("jason/projects/p", "harness root")]
+    public void A_folder_in_another_case_is_the_folder_it_is(string target, string named)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(), "This file system tells names apart by case.");
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+        var folder = At(target);
+
+        var problem = CodexHost.FolderProblem(folder.ToUpperInvariant(), [], At("data"), At("jason"), At("home"));
+
+        Assert.NotNull(problem);
+        Assert.Contains(named, problem, StringComparison.Ordinal);
+    }
+
+    private static bool TrySymbolicLink(string link, string target)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Where Windows cannot be asked what the folder opens, the run is refused, never let go.</summary>
+    [Fact]
+    [Critical(Family.S6, "a folder that cannot be judged is not read whole")]
+    public void Where_the_folder_cannot_be_asked_what_it_opens_the_run_is_refused()
+    {
+        using var directory = new TempDirectory();
+        var paths = new JasonPaths(Path.Combine(directory.Path, "data"), 1);
+        var folder = Path.Combine(directory.Path, "app");
+        var root = Path.Combine(directory.Path, "jason");
+
+        Assert.Null(CodexHost.FolderProblemHere(paths, folder, root));
+        foreach (var problem in new[]
+                 {
+                     CodexHost.FolderProblemHere(null, folder, root),
+                     CodexHost.FolderProblemHere(paths, null, root),
+                     CodexHost.FolderProblemHere(paths, folder, null),
+                 })
+        {
+            Assert.NotNull(problem);
+            Assert.Contains("cannot be told", problem, StringComparison.Ordinal);
         }
     }
 

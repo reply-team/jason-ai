@@ -164,8 +164,12 @@ public sealed class CodexHost(
 
     /// <summary>
     /// Why a role may not read whole what it reads whole on Windows, or null where it may: the folder the executable is in,
-    /// or one of the system's own that Codex reads for every run there (<paramref name="system"/>), is, or holds, what no
-    /// role may read. Compared where each path leads.
+    /// or one of the system's own that Codex reads for every run there (<paramref name="system"/>), is, holds or stands
+    /// inside what no role may read: the home, a drive's top, the data directory, the harness root. Compared where each
+    /// path leads. A folder named by a share is refused whatever it leads to, since Windows carries a share by a name no
+    /// comparison of paths sees through (<c>\\localhost\C$\...</c> is this machine's own disk). No folder of the data
+    /// directory is let through: nothing in a release puts an installation there, and its settings, its secrets and its
+    /// database stand beside any folder in it.
     /// </summary>
     public static string? FolderProblem(string folder, IEnumerable<string> system, string dataDirectory, string harnessRoot, string home)
     {
@@ -174,14 +178,21 @@ public sealed class CodexHost(
         ArgumentNullException.ThrowIfNull(dataDirectory);
         ArgumentNullException.ThrowIfNull(harnessRoot);
         ArgumentNullException.ThrowIfNull(home);
+        if (IsShare(FolderPaths.Undevice(folder)))
+        {
+            return $"codex lets a role read the whole folder Jason's executable is in, and '{folder}' is named by a share, which Windows "
+                + "carries to a disk by a name that cannot be compared with the home directory, the data directory or the harness root, "
+                + "so what it would open cannot be told. Run Jason from a folder named by a drive letter.";
+        }
+
         var at = FolderPaths.Real(folder);
         var root = FolderPaths.Real(harnessRoot);
         var held = HarnessRootRule.Where(folder, dataDirectory, home) switch
         {
             HarnessPlace.Home or HarnessPlace.HoldsHome => "the home directory",
             HarnessPlace.Top => "a whole drive",
-            HarnessPlace.Data or HarnessPlace.HoldsData => "the data directory",
-            _ => FolderPaths.Same(at, root) || FolderPaths.Inside(root, at) ? "the harness root" : null,
+            HarnessPlace.Data or HarnessPlace.InsideData or HarnessPlace.HoldsData => "the data directory",
+            _ => FolderPaths.Same(at, root) || FolderPaths.Inside(root, at) || FolderPaths.Inside(at, root) ? "the harness root" : null,
         };
         if (held is not null)
         {
@@ -204,6 +215,21 @@ public sealed class CodexHost(
 
         return null;
     }
+
+    /// <summary>Whether a path, with any device prefix already taken off, is one a share names: two separators of either kind, then the machine.</summary>
+    private static bool IsShare(string path) =>
+        path.Length >= 2 && (path[0] is '\\' or '/') && (path[1] is '\\' or '/');
+
+    /// <summary>
+    /// The folder problem of this process, which on Windows is a refusal where the folder it reads whole cannot be judged: with
+    /// no data directory of its own, no folder of the executable or no harness root, what it would open is not known, and a
+    /// run is not started on a guess.
+    /// </summary>
+    internal static string? FolderProblemHere(JasonPaths? paths, string? folder, string? harnessRoot) =>
+        paths is null || folder is null || harnessRoot is null
+            ? "codex lets a role read the whole folder Jason's executable is in, and where that folder, the data directory or the "
+                + "harness root cannot be told, what it would open cannot be told either. Run Jason from a folder of its own, with its data directory and harness root set."
+            : FolderProblem(folder, SystemFolders(), paths.Root, harnessRoot, System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile));
 
     /// <summary>The folders Codex lets every command read on Windows, as its <c>:minimal</c> names them there.</summary>
     private static IEnumerable<string> SystemFolders() =>
@@ -246,9 +272,7 @@ public sealed class CodexHost(
                 ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
                 : null,
             sandboxProblem: () => HostSandbox.Problem(AgentHostKind.Codex),
-            folderProblem: () => paths is not null && ProgramResolver.ExecutableDirectory is { } folder && harnessRoot?.Invoke() is { } root
-                ? FolderProblem(folder, SystemFolders(), paths.Root, root, System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile))
-                : null);
+            folderProblem: () => FolderProblemHere(paths, ProgramResolver.ExecutableDirectory, harnessRoot?.Invoke()));
     }
 
     /// <summary>
