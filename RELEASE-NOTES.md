@@ -42,10 +42,12 @@ run ends without reporting, the work item says what the agent host said last.
   and calls the runtime from inside Codex's sandbox, on a Linux system where that sandbox itself runs (Known issues,
   below). A role's commands now reach `127.0.0.1`, through Codex's own network proxy, and no other address.
   On Linux you have one thing to do, and only if Codex did not come from npm: where Codex was installed by pnpm, asdf, mise
-  or Volta, or is started by a script of your own, Jason refuses the role's work with `host_not_available`, in a sentence
-  that names the file and the command, `jason profile update <profile> --program <path>`, that sets Codex's own executable
-  as the profile's program. Set it to that executable, the `codex` file of Codex's package for your system, and ask for the work
-  again. A Codex installed with npm is found by itself. On macOS there is nothing to do.
+  or Volta, is started by a script of your own, or is a copy of its executable under a name that is neither `codex` nor
+  begins with `codex-` (the release download's `codex-x86_64-unknown-linux-musl` and `codex-aarch64-unknown-linux-musl` do),
+  Jason refuses the role's work with `host_not_available`, in a sentence that names the file it came to, the rule and the
+  command, `jason profile update <profile> --program <path>`, that sets Codex's own executable as the profile's program.
+  Set it to that executable, the `codex` file of Codex's package for your system, and ask for the
+  work again. A Codex installed with npm is found by itself. On macOS there is nothing to do.
   [The Codex host, what a role may read and how it calls home](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli).
 
 ## Upgrading from 0.52.2

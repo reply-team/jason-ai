@@ -71,6 +71,9 @@ namespace Jason.Runtime.Execution.Hosts;
 /// Codex's own executable, from the file that starts it, where its sandbox must read it, or null where the file comes
 /// to none; the function itself is null where no sandbox does.
 /// </param>
+/// <param name="cameTo">
+/// The file a program comes to, whatever it is called, which a refusal names; null where it is unknown.
+/// </param>
 public sealed class CodexHost(
     string? runDirectory,
     string? executable,
@@ -78,7 +81,8 @@ public sealed class CodexHost(
     bool windows,
     string? home = null,
     string? extractionBase = null,
-    Func<string, string?>? ownExecutable = null) : IAgentHost
+    Func<string, string?>? ownExecutable = null,
+    Func<string, string?>? cameTo = null) : IAgentHost
 {
     /// <summary>The name of the permissions profile composed for every run.</summary>
     private const string Profile = "jason";
@@ -95,8 +99,8 @@ public sealed class CodexHost(
 
     /// <summary>
     /// <see cref="LaunchProblem()"/>, and where this host's sandbox starts Codex's own executable again inside itself
-    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager or a
-    /// link to one comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
+    /// (Linux), whether <paramref name="program"/> comes to that executable: a shell script of a package manager, a
+    /// link to one or a copy of Codex's executable under a name Jason does not take comes to a file the sandbox has no use for, and where that file's path reads as a pattern it cannot be
     /// named as one file. Either way no command of a role would start, so the launch is refused, naming the file.
     /// </summary>
     public string? LaunchProblem(string program)
@@ -114,11 +118,14 @@ public sealed class CodexHost(
 
         return ownExecutable(program) switch
         {
-            null => $"codex cannot be started from '{program}': it is not Codex's own executable, nor a link to it, nor the "
-                + "npm package's script whose package for this system is beside it, and Codex's sandbox starts that executable again inside itself, so "
-                + "no command of a role would run. Name Codex's own executable, the file named codex under bin/ in its package for this "
-                + "system (vendor/<triple>/bin/codex in npm's @openai/codex-linux-x64 or -arm64), as the profile's program with "
-                + "`jason profile update <profile> --program <path>`.",
+            null => $"codex cannot be started from '{program}': it comes to "
+                + (cameTo?.Invoke(program) is { } came ? $"'{came}'" : "no file")
+                + ", and Jason takes for Codex's own executable only a compiled executable (not a script) whose file is named codex, or "
+                + "begins with codex-, a link to one, or the npm package's script where the package for this system is beside "
+                + "it. Codex's sandbox starts its own executable again inside itself, so no command of a role would run. Name "
+                + "Codex's own executable as the profile's program with `jason profile update <profile> --program <path>`: "
+                + "the file named codex under bin/ in its package for this system (vendor/<triple>/bin/codex in npm's "
+                + "@openai/codex-linux-x64 or -arm64), or, where it came under another name, a copy of it named codex.",
             var own when own.IndexOfAny(PatternCharacters) is var at and >= 0 =>
                 $"codex cannot be given '{own}', its own executable, because it holds '{own[at]}', which codex reads in a "
                 + "path as a pattern rather than a name. Install Codex at a path that holds none of * ? [ ] { }.",
@@ -175,7 +182,8 @@ public sealed class CodexHost(
             extractionBase: extracted is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(extracted)),
             ownExecutable: OperatingSystem.IsLinux()
                 ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
-                : null);
+                : null,
+            cameTo: program => CodexExecutable.CameTo(program, RuntimeInformation.OSArchitecture == Architecture.Arm64));
     }
 
     /// <summary>
