@@ -550,7 +550,6 @@ public class AiRoleCommandTests
     [Theory]
     [InlineData("""{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"the+second+remark"}}""", "the second remark")]
     [InlineData("""{"type":"turn.failed","error":{"message":"the+turn+failed"}}""", "the turn failed")]
-    [InlineData("""{"type":"error","message":"the+stream+failed"}""", "the stream failed")]
     public async Task A_host_that_speaks_more_than_once_leaves_what_it_said_last(string later, string words)
     {
         using var directory = new TempDataDir();
@@ -572,6 +571,34 @@ public class AiRoleCommandTests
         var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
         Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
         Assert.DoesNotContain("first remark", exited.Trace!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A retry notice of Codex's stream is a top-level <c>error</c> event and says nothing of an end: where the agent has
+    /// spoken and the run goes on after the notice, what the agent said stays.
+    /// </summary>
+    [Fact]
+    public async Task A_retry_notice_after_what_the_agent_said_does_not_take_its_place()
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand(
+                "say",
+                "--stdout",
+                """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"the+agent+said+this"}}""",
+                "--then",
+                """{"type":"error","message":"Reconnecting...+2/5"}""",
+                "--exit",
+                "0"),
+            host: RegisteredHosts().Single(host => host.Kind == AgentHostKind.Codex));
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + "the agent said this", exited.Trace!, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reconnecting", exited.Trace!, StringComparison.Ordinal);
     }
 
     /// <summary>

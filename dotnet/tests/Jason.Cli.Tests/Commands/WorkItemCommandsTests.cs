@@ -1365,6 +1365,23 @@ public class WorkItemCommandsTests
         Assert.DoesNotContain("kept no words", cli.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A trace stored by 0.52.2 may be only a line break: it is no words, so the heading is not printed over nothing and
+    /// an older attempt's real words are not hidden behind it.
+    /// </summary>
+    [Fact]
+    public async Task Human_mode_takes_a_blank_old_trace_for_no_words_and_shows_an_older_attempts()
+    {
+        using var cli = new CliRun(Serialize(Item([Ended(1, "real words of attempt one"), Ended(2, "\r\n")])));
+
+        var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Contains("Attempt 1 ended executor_exited" + Heading, cli.Text, StringComparison.Ordinal);
+        Assert.Contains("  | real words of attempt one", cli.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Attempt 2 ended executor_exited", cli.Text, StringComparison.Ordinal);
+    }
+
     /// <summary>Only where a host ended without a report: a trace under another code is a plugin's words, and an attempt that never ended has none.</summary>
     [Fact]
     public async Task Human_mode_prints_no_hosts_words_where_no_attempt_exited_without_a_report()
@@ -1388,21 +1405,21 @@ public class WorkItemCommandsTests
     }
 
     /// <summary>
-    /// Where no attempt kept any words of its host, the view says that and where the whole output of an attempt is, which is
-    /// true whatever the host did: a trace stored before this release is empty where the host wrote nothing on standard
-    /// error, though its standard output may hold a whole transcript, and a role may report the code itself.
+    /// Where no attempt kept any words of its host, the view says that and where what an attempt printed is, which is
+    /// true whatever the host did: a trace stored before this release is empty, or only a line break, where the host wrote
+    /// nothing on standard error, though its standard output may hold a transcript, and a role may report the code itself.
     /// </summary>
     [Fact]
     public async Task Human_mode_says_where_the_output_is_where_no_attempt_kept_any_words_of_its_host()
     {
-        foreach (var trace in (string?[])[null, ""])
+        foreach (var trace in (string?[])[null, "", "\r\n", "  "])
         {
             using var cli = new CliRun(Serialize(Item([Ended(1, null), Ended(2, trace)])));
 
             var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
             Assert.Equal(ExitCodes.Success, exit);
-            Assert.Contains("Attempt 2 kept no words of its agent host. The whole output of an attempt is in stdout.log and stderr.log in ~/.jason/work/<work item>/<attempt>/.", cli.Text, StringComparison.Ordinal);
+            Assert.Contains("Attempt 2 kept no words of its agent host. What an attempt printed is in stdout.log and stderr.log in ~/.jason/work/<work item>/<attempt>/; they keep its beginning where it printed more than Roles:MaxStdoutBytes.", cli.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("said nothing", cli.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("the words of its agent host", cli.Text, StringComparison.Ordinal);
         }
@@ -1418,7 +1435,7 @@ public class WorkItemCommandsTests
         var exit = await cli.RunAsync("workitem", "get", "wi_A", "--human");
 
         Assert.Equal(ExitCodes.Success, exit);
-        Assert.Contains("stdout.log and stderr.log in /home/someone/.jason/work/wi_A/att_A.", cli.Text, StringComparison.Ordinal);
+        Assert.Contains("stdout.log and stderr.log in /home/someone/.jason/work/wi_A/att_A;", cli.Text, StringComparison.Ordinal);
     }
 
     /// <summary>A trace stored before the runtime began its traces with a line of its own has none: the heading says whose words these are, and the words are printed whole.</summary>

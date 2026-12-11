@@ -7,7 +7,7 @@ namespace Jason.Runtime.Execution;
 /// after, so a secret the bound would cut in half is already gone. It is the host's own text, which may quote a web page
 /// or an email, so it stays on the attempt: never in a message, a journal line or a log. It begins with a line of the
 /// runtime's own, <see cref="Notice"/>, which says so, and the two parts, what was said and what was warned, are told
-/// apart by an empty line. Where the host said nothing there is no trace at all.
+/// apart by an empty line. Where nothing of it is kept there is no trace at all.
 /// </summary>
 public static class AttemptTrace
 {
@@ -52,8 +52,8 @@ public static class AttemptTrace
         // The notice is inside the bound: where both parts are full it is the oldest of what was said that gives way.
         var joined = warned.Length == 0 ? 0 : 2 * Environment.NewLine.Length;
         var room = Math.Min(PartLength, MaxLength - header.Length - joined - warned.Length);
-        // A host whose final message is read has a stream of events on its standard output, not words: where no line says
-        // the final message there is nothing of the agent's to keep from it.
+        // A host whose final message is read has a stream of events on its standard output, which holds what the agent last
+        // read: where no line says the final message, no raw end of it is kept.
         var said = End(finalMessage is not null ? redactor.Redact(finalMessage) : hostReadsFinalMessage ? string.Empty : stdout, room);
         return (said.Length, warned.Length) switch
         {

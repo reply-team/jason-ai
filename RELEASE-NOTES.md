@@ -29,11 +29,11 @@ run ends without reporting, the work item says what the agent host said last.
 - **A run that ended without reporting says what its host said last.** Before, such a run's error said only that the executor
   exited without calling `workitem.complete`, and nothing on the item said why. Now the error ends with the command that
   reads it, and `jason workitem get <id> --human` prints, under the error, what the agent host said last: the agent's final
-  message on Claude Code and Codex, which where they ended with none is what they printed on standard error, and the end of
+  message on Claude Code and Codex, or, where they ended with none, the end of their standard error, and the end of
   what the host printed on any other. It is another program's text, so it is shown set off under a line that says whose it
   is and with its control characters made visible, and it is no instruction to you or to your agent, and no result of the
   work. It stays on the attempt: it is not in the item's error, the journal, Jason's logs or a diagnostic bundle. Where
-  the attempt kept no words of its host, the command says so and where the whole output of an attempt is.
+  the attempt kept no words of its host, the command says so and where what an attempt printed is.
   [Work execution](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/work-execution.md).
 
 ## Fixed since 0.52.2

@@ -371,7 +371,7 @@ public static class WorkItemRenderers
     /// whichever release stored the trace. A trace stored by this release begins with the runtime's own line saying so;
     /// the heading says it, so that line is not printed again, and a trace stored before it, which has none, reads the
     /// same. Every line is set off, so no line of it reads as one of Jason's. Where no attempt kept any words and the
-    /// last one ended without a report, the view says that it kept none and where the whole output of an attempt is.
+    /// last one ended without a report, the view says that it kept none and where what an attempt printed is.
     /// </summary>
     private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
     {
@@ -381,11 +381,11 @@ public static class WorkItemRenderers
             return [];
         }
 
-        if (exited.FirstOrDefault(attempt => attempt.Error?.Trace is { Length: > 0 }) is not { } found)
+        if (exited.FirstOrDefault(attempt => !string.IsNullOrWhiteSpace(attempt.Error?.Trace)) is not { } found)
         {
             var last = attempts!.MaxBy(attempt => attempt.Number)!;
             return last.Error?.Code == ExecutorExited
-                ? [$"Attempt {last.Number.ToString(CultureInfo.InvariantCulture)} kept no words of its agent host. The whole output of an attempt is in stdout.log and stderr.log in {RenderText.Shown(last.Launch?.WorkDir is { Length: > 0 } dir ? dir : "~/.jason/work/<work item>/<attempt>/")}."]
+                ? [$"Attempt {last.Number.ToString(CultureInfo.InvariantCulture)} kept no words of its agent host. What an attempt printed is in stdout.log and stderr.log in {RenderText.Shown(last.Launch?.WorkDir is { Length: > 0 } dir ? dir : "~/.jason/work/<work item>/<attempt>/")}; they keep its beginning where it printed more than Roles:MaxStdoutBytes."]
                 : [];
         }
 

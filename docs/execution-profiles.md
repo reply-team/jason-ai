@@ -691,7 +691,7 @@ refused by every name Codex's parser gives it, including the ones its help never
 **What an attempt records.** Codex mints the id of its own run and takes none, so the attempt records none; the id Codex
 printed is in the attempt's `stdout.log`. An end without a report is read as any other end: Codex says nothing stable
 about a missing sign-in. What it said last is the attempt's trace, which `jason workitem get <id> --human` prints: its
-final message, or the error of a turn that failed or of the stream, and where there is none its standard error alone. A command the sandbox refused is not told apart there, because Codex's
+final message, or the error of a turn that failed, and where there is none the end of its standard error alone. A command the sandbox refused is not told apart there, because Codex's
 output does not tell it apart: it is reported as failed, as any command that ended with an error is.
 
 ### GitHub Copilot CLI

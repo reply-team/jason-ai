@@ -60,7 +60,7 @@ public class AttemptTraceTests
 
     /// <summary>
     /// A host whose output has a reader of the final message and no line says it: what is left of its standard output is
-    /// a stream of events, a page the agent fetched or a file it read, and is no words of the agent's. The trace is the
+    /// a stream of events, which holds a page the agent fetched or a file it read. The trace is the
     /// end of standard error alone, and none where that is empty too. Any other host keeps the raw end of its output.
     /// </summary>
     [Fact]

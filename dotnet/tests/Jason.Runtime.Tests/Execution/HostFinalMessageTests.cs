@@ -35,15 +35,15 @@ public class HostFinalMessageTests
     }
 
     /// <summary>
-    /// The stream's own error is a <c>ThreadErrorEvent</c> under the tag <c>error</c>, its <c>message</c> in the event
-    /// itself (<c>exec/src/exec_events.rs</c> at rust-v0.166.0, <c>ThreadEvent::Error</c>, lines 34 to 36 and 90 to 94).
+    /// The top-level <c>error</c> event is not read: Codex sends every retry of a stream as one (<c>ThreadEvent::Error</c>,
+    /// "Reconnecting... 2/5"), with nothing in the line to tell it from an end, and an error that ends a turn is carried by
+    /// <c>turn.failed</c> as well.
     /// </summary>
     [Fact]
-    public void Codex_says_the_error_the_stream_itself_ends_on()
+    public void Codex_does_not_take_its_top_level_error_event_for_a_final_message()
     {
-        Assert.Equal("stream disconnected", Codex.FinalMessage("""{"type":"error","message":"stream disconnected"}"""));
-        Assert.Null(Codex.FinalMessage("""{"type":"error","message":"  "}"""));
-        Assert.Null(Codex.FinalMessage("""{"type":"error","error":{"message":"not where the event keeps it"}}"""));
+        Assert.Null(Codex.FinalMessage("""{"type":"error","message":"Reconnecting... 2/5 (stream disconnected before completion)"}"""));
+        Assert.Null(Codex.FinalMessage("""{"type":"error","message":"stream disconnected"}"""));
         Assert.Null(Claude.FinalMessage("""{"type":"error","message":"stream disconnected"}"""));
     }
 
@@ -60,6 +60,29 @@ public class HostFinalMessageTests
             .Where(host => host.ReadsFinalMessage).Select(host => host.Kind).Order().ToList();
 
         Assert.Equal([AgentHostKind.ClaudeCode, AgentHostKind.Codex], readers);
+    }
+
+    /// <summary>
+    /// The two members go together: a registered host that reads its final message and does not say so would keep the raw
+    /// end of its event stream where no line said it, and one that says so and reads nothing would keep nothing of it.
+    /// </summary>
+    [Fact]
+    public void A_host_that_reads_its_final_message_says_so_and_a_host_that_says_so_reads_it()
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        Jason.Runtime.Hosting.Modules.DispatcherModule.AddDispatcherModule(services);
+        using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(services);
+        var hosts = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetServices<IAgentHost>(provider).ToList();
+        Assert.NotEmpty(hosts);
+
+        foreach (var host in hosts)
+        {
+            var map = host.GetType().GetInterfaceMap(typeof(IAgentHost));
+            var index = Array.FindIndex(map.InterfaceMethods, method => method.Name == nameof(IAgentHost.FinalMessage));
+            var reads = map.TargetMethods[index].DeclaringType != typeof(IAgentHost);
+
+            Assert.True(reads == host.ReadsFinalMessage, $"{host.Kind} {(reads ? "reads" : "does not read")} its final message and its ReadsFinalMessage says {host.ReadsFinalMessage}.");
+        }
     }
 
     [Theory]
