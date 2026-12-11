@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
+using Jason.Contracts.Harness;
 using Jason.Runtime.Persistence;
 
 namespace Jason.Runtime.Execution.Hosts;
@@ -10,10 +11,10 @@ namespace Jason.Runtime.Execution.Hosts;
 /// One headless Codex CLI run, started for one attempt with <c>codex exec</c>. Codex confines a run by a sandbox rather
 /// than by a list of the commands it may run, so what the runtime composes is the sandbox: a permissions profile of its
 /// own, named <c>jason</c> and given whole on the command line, that reads only what a role needs, writes nowhere, and
-/// reaches <c>127.0.0.1</c>, where the runtime listens, and no other address, of this machine or another. A command the
-/// role runs is confined by that sandbox, not by its name.
+/// reaches <c>127.0.0.1</c>, where the runtime listens, and no other address, of this machine or another; on Windows,
+/// any port of this machine, and no other machine. A command the role runs is confined by that sandbox, not by its name.
 /// <para>
-/// That one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
+/// On macOS and Linux that one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
 /// sandbox on Linux finds a loopback of its own, where no runtime listens, and one on macOS every address this machine
 /// has. The host names its proxy in the environment of every command, where the CLI's HTTP client, like any other,
 /// finds it.
@@ -35,15 +36,15 @@ namespace Jason.Runtime.Execution.Hosts;
 /// host's row, and not composed away: the switch for skills is a feature still under development in 0.166.0.
 /// </para>
 /// <para>
-/// Measured with the CLI bundled in the Codex app, 0.166.0-alpha.5.1, on Windows: the sandbox that needs no administrator
-/// refused every command of this profile, since it reads the whole disk or nothing and cannot hold the network to
-/// loopback. So a Windows run names the elevated sandbox, which an administrator sets up once.
+/// On Windows the sandbox is the one Windows itself brings, Microsoft eXecution Containers, which nobody sets up: Codex's
+/// own two take no profile that keeps a role from reading the whole disk. It takes no run that is to be held off this
+/// machine's own network, so on Windows alone that is open past the proxy, and a Windows that has not got it starts no run
+/// (<see cref="LaunchProblem"/>).
 /// </para>
 /// <para>
 /// Proven with the CLI itself, 0.177.1, by <c>.github/scripts/Test-CodexHost.ps1</c>: on macOS and Linux a role completes
 /// its work item, reaches <c>127.0.0.1</c>, and is refused every other address, a file outside the list and a write. On
-/// Windows Codex refuses this profile when the run starts, since its elevated sandbox takes none
-/// that cannot read the whole disk, so there no role's command runs.
+/// Windows 11 it does the same, and reaches this machine's own network address besides.
 /// </para>
 /// </summary>
 /// <param name="runDirectory">
@@ -52,7 +53,7 @@ namespace Jason.Runtime.Execution.Hosts;
 /// </param>
 /// <param name="executable">
 /// What of the executable the role calls home with must be readable for it to start: the one file a single-file build
-/// is, or the folder of a build of many files; null where it is unknown.
+/// is, or the folder of a build of many files and, on Windows, of any; null where it is unknown.
 /// </param>
 /// <param name="extractionDirectory">
 /// The folder that executable unpacks its native libraries into when it starts, which it reads again on every start;
@@ -67,6 +68,8 @@ namespace Jason.Runtime.Execution.Hosts;
 /// <param name="ownExecutable">
 /// Codex's own executable, from the file that starts it, where its sandbox must read it; null where no sandbox does.
 /// </param>
+/// <param name="sandboxed">Whether this Windows has the sandbox a run names; asked of no other system, and true where nothing says.</param>
+/// <param name="folderProblem">Why the folder <paramref name="executable"/> names on Windows may not be read whole, or null where it may.</param>
 public sealed class CodexHost(
     string? runDirectory,
     string? executable,
@@ -74,7 +77,9 @@ public sealed class CodexHost(
     bool windows,
     string? home = null,
     string? extractionBase = null,
-    Func<string, string?>? ownExecutable = null) : IAgentHost
+    Func<string, string?>? ownExecutable = null,
+    Func<bool>? sandboxed = null,
+    Func<string?>? folderProblem = null) : IAgentHost
 {
     /// <summary>The name of the permissions profile composed for every run.</summary>
     private const string Profile = "jason";
@@ -90,12 +95,21 @@ public sealed class CodexHost(
     public AgentHostKind Kind => AgentHostKind.Codex;
 
     /// <summary>
-    /// A path this installation runs from that holds a pattern character: the sandbox would read it as a pattern, and a
-    /// pattern may only deny, so a run could not read it and could not call the runtime back. Held to the same check as
-    /// the memory files, but a memory file left out costs the run one file, and these cost it the runtime.
+    /// A Windows with no sandbox for a run, where Codex would start and refuse every command. Then a path this installation
+    /// runs from that holds a pattern character: the sandbox would read it as a pattern, and a pattern may only deny, so a
+    /// run could not read it and could not call the runtime back. Held to the same check as the memory files, but a memory
+    /// file left out costs the run one file, and these cost it the runtime. Last, on Windows, a folder of the executable
+    /// that holds what a role may not read.
     /// </summary>
     public string? LaunchProblem()
     {
+        if (windows && sandboxed?.Invoke() == false)
+        {
+            return "codex keeps a role inside Microsoft eXecution Containers, a sandbox this Windows does not have. Windows 11 "
+                + "brings it with its update of August 2026, KB5120998 (KB5120996 on 26H1), and with every later one: install "
+                + "what Windows Update offers, or put another host in the profile.";
+        }
+
         foreach (var (path, what) in new[]
                  {
                      (runDirectory, "the folder of the data directory that tells a run how to reach the runtime"),
@@ -110,14 +124,40 @@ public sealed class CodexHost(
             }
         }
 
-        return null;
+        return windows ? folderProblem?.Invoke() : null;
+    }
+
+    /// <summary>
+    /// Why a role may not read the folder the executable is in, whole, as it must on Windows, or null where it may: the
+    /// folder is, or holds, what no role may read. Compared where each path leads.
+    /// </summary>
+    public static string? FolderProblem(string folder, string dataDirectory, string harnessRoot, string home)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(dataDirectory);
+        ArgumentNullException.ThrowIfNull(harnessRoot);
+        ArgumentNullException.ThrowIfNull(home);
+        var at = FolderPaths.Real(folder);
+        var root = FolderPaths.Real(harnessRoot);
+        var held = HarnessRootRule.Where(folder, dataDirectory, home) switch
+        {
+            HarnessPlace.Home or HarnessPlace.HoldsHome => "the home directory",
+            HarnessPlace.Top => "a whole drive",
+            HarnessPlace.Data or HarnessPlace.HoldsData => "the data directory",
+            _ => FolderPaths.Same(at, root) || FolderPaths.Inside(root, at) ? "the harness root" : null,
+        };
+        return held is null
+            ? null
+            : $"codex lets a role read the whole folder Jason's executable is in, '{folder}', and that would open {held} to it. "
+                + "Run Jason from a folder of its own.";
     }
 
     /// <summary>
     /// The host as this process registers it: the descriptor's folder of the data directory this runtime keeps, and what
-    /// calling home reads of this very build (<see cref="CallHomeReads"/>).
+    /// calling home reads of this very build (<see cref="CallHomeReads"/>). <paramref name="harnessRoot"/> is asked at each
+    /// claim, since the setting it answers by is read live.
     /// </summary>
-    public static CodexHost ForThisProcess(JasonPaths? paths)
+    public static CodexHost ForThisProcess(JasonPaths? paths, Func<string?>? harnessRoot = null)
     {
         var windows = OperatingSystem.IsWindows();
         var extracted = ExtractedLibraries.OfThisProcess();
@@ -129,7 +169,8 @@ public sealed class CodexHost(
                 System.Environment.GetEnvironmentVariable(ExtractedLibraries.BaseVariable),
                 windows,
                 System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile),
-                Path.GetTempPath()));
+                Path.GetTempPath()),
+            windows);
         return new CodexHost(
             paths?.RunDirectory,
             executable,
@@ -138,6 +179,10 @@ public sealed class CodexHost(
             extractionBase: extracted is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(extracted)),
             ownExecutable: OperatingSystem.IsLinux()
                 ? program => CodexExecutable.Of(program, RuntimeInformation.OSArchitecture == Architecture.Arm64)
+                : null,
+            sandboxed: windows ? () => WindowsApiSet.IsPresent(WindowsApiSet.SecurityEnvironment) : null,
+            folderProblem: () => paths is not null && ProgramResolver.ExecutableDirectory is { } folder && harnessRoot?.Invoke() is { } root
+                ? FolderProblem(folder, paths.Root, root, System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile))
                 : null);
     }
 
@@ -168,15 +213,19 @@ public sealed class CodexHost(
     /// What a role that calls home must read of the build it calls, beside the descriptor. A single-file build is one
     /// file, which unpacks its native libraries into a folder of its own and reads them there again on every start: that
     /// file and that folder, and nothing else in either place. Any other build is a folder of many files, read whole, and
-    /// where it would unpack is the base a build unpacks under by rule.
+    /// where it would unpack is the base a build unpacks under by rule. On Windows a single file's folder is read whole
+    /// too: PowerShell looks for <c>jason</c> by listing that folder, and finds nothing in one it may not list.
     /// </summary>
     /// <param name="image">The one file this build is installed as, or null where it is no single-file build.</param>
     /// <param name="executableDirectory">The folder of the file that carries this build.</param>
     /// <param name="extracted">The folder this running build unpacked into, as its host names it; null where none is named.</param>
     /// <param name="defaultExtraction">The base a build unpacks under where nothing names its own folder.</param>
+    /// <param name="windows">Whether the role runs on Windows.</param>
     public static (string? Executable, string Extraction) CallHomeReads(
-        string? image, string? executableDirectory, string? extracted, string defaultExtraction) =>
-        image is not null && extracted is not null ? (image, extracted) : (executableDirectory, defaultExtraction);
+        string? image, string? executableDirectory, string? extracted, string defaultExtraction, bool windows) =>
+        image is not null && extracted is not null
+            ? (windows ? executableDirectory ?? image : image, extracted)
+            : (executableDirectory, defaultExtraction);
 
     /// <summary>
     /// Everything that would change the shape composed below or undo the sandbox it rests on. <c>-c</c> is reserved whole:
@@ -222,11 +271,17 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The Windows sandbox every run names on Windows, and nothing elsewhere. Without <c>windows.sandbox</c> this host's
-    /// Windows sandbox is disabled and a command runs unconfined; the non-elevated one reads the whole disk and cannot
-    /// hold the network to loopback, so only the elevated one keeps the profile above. It is set up once by an
-    /// administrator, as Codex's Windows sandbox page says; before that, every command a role runs is refused.
+    /// Windows sandbox is disabled and a command runs unconfined; the elevated and the unelevated one both refuse a
+    /// profile that does not read the whole disk. <c>mxc</c>, Windows's own, keeps it, with nothing for anybody to set up,
+    /// and where it is missing Codex runs nothing in its place.
     /// </summary>
-    private string[] WindowsSandbox => windows ? ["-c", "windows.sandbox=\"elevated\""] : [];
+    private string[] WindowsSandbox => windows ? ["-c", "windows.sandbox=\"mxc\""] : [];
+
+    /// <summary>
+    /// Whether a command may reach this machine's own network past the host's proxy. On Windows it may: its sandbox runs no
+    /// command that is to be kept from it. What gets past the proxy is this machine alone, any of its ports and addresses.
+    /// </summary>
+    private string LocalNetwork => windows ? "true" : "false";
 
     public HostLaunch Compose(ExecutionProfileRevision revision, IReadOnlyList<string> launch, MemoryFileLocations memoryFiles)
     {
@@ -261,15 +316,14 @@ public sealed class CodexHost(
                 "-c", "approval_policy=\"never\"",
 
                 // The sandbox, as one named profile: what may be read, nothing written, and loopback only, through the
-                // host's proxy.
+                // host's proxy; on Windows this machine's own network, past it.
                 "-c", $"default_permissions={TomlText.BasicString(Profile)}",
                 "-c", $"permissions.{Profile}.filesystem={{{string.Join(", ", entries.Select(entry => $"{TomlText.BasicString(entry.Path)}={TomlText.BasicString(entry.Access)}"))}}}",
-                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding=false, domains={{\"127.0.0.1\"=\"allow\"}}}}",
+                "-c", $"permissions.{Profile}.network={{enabled=true, allow_local_binding={LocalNetwork}, domains={{\"127.0.0.1\"=\"allow\"}}}}",
                 "-c", "features.network_proxy=true",
 
-                // On Windows, the elevated sandbox, always. The person's own choice of it is in the configuration this
-                // run does not read, and with none named the host runs a command with no sandbox at all. Until an
-                // administrator has set that sandbox up, every command is refused, so the run fails closed.
+                // On Windows, Windows's own sandbox, always. The person's own choice of one is in the configuration this
+                // run does not read, and with none named the host runs a command with no sandbox at all.
                 .. WindowsSandbox,
                 "-c", $"web_search={TomlText.BasicString(search)}",
 
@@ -307,7 +361,7 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The deny words this sandbox holds without an entry of its own: no write root is granted, a search is switched off,
-    /// and the host has no tool that fetches a page while the network reaches loopback alone.
+    /// and the host has no tool that fetches a page while the network reaches no other machine.
     /// </summary>
     private static readonly HashSet<string> HeldDenies = new(StringComparer.Ordinal)
     {

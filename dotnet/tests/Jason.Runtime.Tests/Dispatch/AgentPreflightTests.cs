@@ -409,6 +409,31 @@ public class AgentPreflightTests
         Assert.Null(attempt.Launch);
     }
 
+    /// <summary>
+    /// On a Windows with no sandbox for a process, codex would start and every command of the role be refused, so the claim
+    /// ends the item before a child exists, and for good: no later attempt would find another Windows.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S6, "no child is started where the sandbox that would hold it is not on the machine")]
+    public async Task A_codex_run_on_a_windows_with_no_sandbox_is_refused_once_before_a_child_exists()
+    {
+        using var harness = new Harness(hosts: [new ClaudeCodeHost(), new CodexHost(
+            @"C:\data\run", @"C:\Programs\jason", @"C:\Temp\.net\jason\a1b2c3", windows: true, home: @"C:\home", sandboxed: () => false)]);
+        using var database = new TestDatabase();
+        await using var db = database.Open();
+        await SeedProfileAsync(db, "codex", "codex", host: AgentHostKind.Codex);
+        var item = await SeedItemAsync(db, configure: w => w.ExecutionProfile = "codex");
+
+        await harness.Claimer.ClaimAsync(db, 4, Ct);
+
+        await using var fresh = database.Open();
+        var stored = await fresh.WorkItems.AsNoTracking().SingleAsync(w => w.PublicId == item.PublicId, Ct);
+        Assert.Equal(WorkItemStatus.Failed, stored.Status);
+        Assert.Equal(AttemptErrors.HostNotAvailable, stored.LastError!.Code);
+        Assert.Contains("KB5120998", stored.LastError.Message, StringComparison.Ordinal);
+        Assert.Null((await fresh.Attempts.AsNoTracking().SingleAsync(Ct)).Launch);
+    }
+
     /// <summary>The same run from folders that hold none of those characters is claimed and started.</summary>
     [Fact]
     public async Task A_codex_run_from_plain_folders_is_claimed()
