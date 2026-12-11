@@ -374,7 +374,7 @@ public sealed class CodexProofRun : IAsyncLifetime
             read = await JasonAsync("workitem", "get", item);
             attempt = read["attempts"]!.AsArray().FirstOrDefault();
         }
-        while (DateTime.UtcNow < deadline && attempt?["launch"]?["exit_code"] is null && (string?)read["status"] is not ("failed" or "succeeded"));
+        while (DateTime.UtcNow < deadline && !Over((string?)read["status"], attempt));
 
         Attempts = read["attempts"]!.AsArray().Count;
         Started = read["attempts"]!.AsArray().Any(one => one?["launch"] is not null);
@@ -424,6 +424,14 @@ public sealed class CodexProofRun : IAsyncLifetime
             await DenialsAsync(attempt["launch"]!["entry_command"]!.AsArray(), item, work);
         }
     }
+
+    /// <summary>
+    /// Whether the proof stops waiting: the attempt's child has ended, which is when what it wrote is all there is, or the item
+    /// failed before a child was started, which says nothing more. An item that is <c>succeeded</c> is the role's own word
+    /// with Codex still running, and its logs and its trace are still being written.
+    /// </summary>
+    internal static bool Over(string? status, JsonNode? attempt) =>
+        attempt?["launch"]?["exit_code"] is not null || (status == "failed" && attempt?["launch"] is null);
 
     /// <summary>
     /// On macOS alone, in the sandbox's own words: Codex's sandbox command run on the settings the attempt was launched
