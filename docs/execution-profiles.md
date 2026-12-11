@@ -691,7 +691,7 @@ refused by every name Codex's parser gives it, including the ones its help never
 **What an attempt records.** Codex mints the id of its own run and takes none, so the attempt records none; the id Codex
 printed is in the attempt's `stdout.log`. An end without a report is read as any other end: Codex says nothing stable
 about a missing sign-in. What it said last is the attempt's trace, which `jason workitem get <id> --human` prints: its
-final message, or the error of a turn that failed. A command the sandbox refused is not told apart there, because Codex's
+final message, or the error of a turn that failed, and where there is none the end of its standard error alone. A command the sandbox refused is not told apart there, because Codex's
 output does not tell it apart: it is reported as failed, as any command that ended with an error is.
 
 ### GitHub Copilot CLI
@@ -1037,8 +1037,8 @@ no shell metacharacter reaches a shell, and the capability token and the envelop
 The host's hooks page says the person's own Deny and Ask rules still win over an approval, and that their Allow rules
 still add to it; that is the host's statement, not measured here (M3). A headless run that nothing approves is denied
 without stopping, except for what the CLI allows on its own, such as workspace files, and ends with an exit of 0 and the
-denied actions listed, so what is left out shows up as a role that ends without reporting; what the host said, the denied
-actions among it, is in the attempt's trace. Under proceed-in-sandbox and
+denied actions listed, so what is left out shows up as a role that ends without reporting; what the host printed last is
+in the attempt's trace, and whether its denials are among it has not been measured. Under proceed-in-sandbox and
 auto modes more is allowed without asking than that sentence says.
 
 **This host's callback is a file.** The result JSON on a command line would need characters the hook refuses, a double

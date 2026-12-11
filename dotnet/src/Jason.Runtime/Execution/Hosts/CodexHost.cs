@@ -342,7 +342,9 @@ public sealed class CodexHost(
 
     /// <summary>
     /// The text of an agent message that is complete, and the error of a turn that failed, which is the last thing such a
-    /// run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is built from. A command the sandbox
+    /// run says: the events of <c>exec/src/exec_events.rs</c> at the tag this host is built from. The top-level <c>error</c>
+    /// event is not read: Codex sends every retry of a stream as one ("Reconnecting... 2/5"), and nothing in the line tells
+    /// it from an end, which <c>turn.failed</c> carries as well. A command the sandbox
     /// refused is not among them, because no event says so: the host reports it as <c>failed</c>, as it does any command
     /// that ended with an error, and its <c>declined</c> covers refusals of other kinds
     /// (<c>core/src/tools/events.rs</c>).
@@ -363,6 +365,9 @@ public sealed class CodexHost(
                 JsonWords.Is(line, "type", "turn.failed") && JsonWords.Object(line, "error") is { } error ? JsonWords.Text(error, "message") : null)
             : null;
     }
+
+    /// <summary>The words of this host's stream are its events, and its final message is read out of them.</summary>
+    public bool ReadsFinalMessage => true;
 
     /// <summary>
     /// The deny words this sandbox holds without an entry of its own: no write root is granted, a search is switched off,

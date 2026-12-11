@@ -266,6 +266,9 @@ public sealed class ClaudeCodeHost(bool windows) : IAgentHost
     /// </summary>
     public string? Unavailable(int exitCode, string? stderrTail) => null;
 
+    /// <summary>This host's output is a stream of JSON events, and its <c>result</c> line says the final message.</summary>
+    public bool ReadsFinalMessage => true;
+
     /// <summary>The words of the run's <c>result</c> line, the last line of this host's stream of JSON.</summary>
     public string? FinalMessage(string stdoutLine)
     {
