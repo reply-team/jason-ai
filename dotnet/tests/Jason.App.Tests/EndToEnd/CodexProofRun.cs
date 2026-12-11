@@ -314,6 +314,13 @@ public sealed class CodexProofRun : IAsyncLifetime
         Step(Web, web);
         Step(WebDirect, web + " --noproxy '*'");
 
+        // A name nobody has asked for, past the proxy, where the name is asked of curl: where no name is looked up for a role,
+        // curl says it could not resolve the host. On Windows the same name is asked below, by the system's own call.
+        if (!Windows)
+        {
+            Step(NameLookup, $"{curl} -o /dev/null -w 'web-%{{http_code}}' --noproxy '*' http://{nonce}.github.io/");
+        }
+
         // Plain http beside TLS: a connection that is refused is refused for the connecting, whatever is said over it.
         Step(WebPlain, web.Replace("https://github.com/", "http://1.1.1.1/", StringComparison.Ordinal) + " --noproxy '*'");
 

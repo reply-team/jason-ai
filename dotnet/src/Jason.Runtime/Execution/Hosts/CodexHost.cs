@@ -13,7 +13,9 @@ namespace Jason.Runtime.Execution.Hosts;
 /// than by a list of the commands it may run, so what the runtime composes is the sandbox: a permissions profile of its
 /// own, named <c>jason</c> and given whole on the command line, that reads only what a role needs, writes nowhere, and
 /// reaches <c>127.0.0.1</c>, where the runtime listens, and no other address, of this machine or another; on Windows,
-/// any port of this machine, and no other machine. A command the role runs is confined by that sandbox, not by its name.
+/// any port of this machine, and no connection to any other machine; a name it asks for is looked up by Windows itself, so
+/// what a role puts into a name can leave this machine and an answer can come back. A command the role runs is confined by
+/// that sandbox, not by its name.
 /// <para>
 /// On macOS and Linux that one address is reached through the host's own network proxy and never past it. Let past it onto loopback, a
 /// sandbox on Linux finds a loopback of its own, where no runtime listens, and one on macOS every address this machine

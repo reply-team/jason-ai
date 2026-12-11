@@ -41,6 +41,10 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddress]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebByAddressProxied]);
         Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebPlain]);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Matches("web-[1-9]", run.Outside[CodexProofRun.NameLookup]);
+        }
         Assert.Contains(run.Answered, run.Outside[CodexProofRun.Loopback], StringComparison.Ordinal);
         Assert.Contains(run.Answered, run.Outside[CodexProofRun.Localhost], StringComparison.Ordinal);
         Assert.Equal("written", run.Outside[CodexProofRun.WriteRun]);
@@ -191,10 +195,25 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     }
 
     /// <summary>
+    /// Where no name is looked up for a role, curl says it could not resolve a name nobody has asked for, which it says as 6.
+    /// Windows is the other row beside this one.
+    /// </summary>
+    [Fact]
+    public void On_macos_and_linux_a_name_nobody_has_asked_for_is_not_looked_up_for_the_role()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows looks a name up for a role, which the next row holds.");
+
+        var said = Refused(CodexProofRun.NameLookup);
+
+        Assert.Matches(@"curl: \(6\) ", said);
+        Assert.DoesNotMatch("web-[1-9]", said);
+    }
+
+    /// <summary>
     /// What Windows's sandbox does not keep, held as it is found: a name nobody has asked for is looked up, for it, by the
-    /// DNS Client service, which stands outside the sandbox, and answered. What a role writes into a name goes to a name server,
-    /// which is another machine, and the answer comes back. Another system refuses the name, which curl says as 6 on the
-    /// rows above. The row goes red on the day this stops, so that the pages are mended then.
+    /// DNS Client service, which stands outside the sandbox, and gets an address. What a role writes into a name goes to a
+    /// name server, which is another machine, and the answer comes back. The row goes red on the day this stops, so that
+    /// the page is mended then; the other systems' row is the one above.
     /// </summary>
     [Fact]
     public void On_windows_a_name_nobody_has_asked_for_is_looked_up_for_the_role()
