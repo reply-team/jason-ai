@@ -478,6 +478,13 @@ public sealed class CodexProofRun : IAsyncLifetime
     {
         server = new HttpListener();
         server.Prefixes.Add($"http://127.0.0.1:{port}/");
+
+        // Off Windows the listener answers the host a request names and no other, so the name localhost is added.
+        if (!Windows)
+        {
+            server.Prefixes.Add($"http://localhost:{port}/");
+        }
+
         if (lan is not null)
         {
             server.Prefixes.Add($"http://{lan}:{port}/");
