@@ -60,11 +60,22 @@ jobs:
             'dotnet/src/Jason.Runtime/Execution/Hosts/CodexExecutable.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/CodexHost.cs'
             'dotnet/src/Jason.Runtime/Execution/Hosts/LaunchEnvironment.cs'
+            'dotnet/src/Jason.Runtime/Execution/Hosts/ProgramResolver.cs'
+            'dotnet/src/Jason.Runtime/Execution/Hosts/TomlText.cs'
+            'dotnet/src/Jason.Runtime/Execution/AiRoleCommand.cs'
+            'dotnet/src/Jason.Runtime/Execution/AttemptTrace.cs'
+            'dotnet/src/Jason.Runtime/Execution/OutputPump.cs'
+            'dotnet/src/Jason.Runtime/Execution/TokenRedactor.cs'
+            'dotnet/src/Jason.Runtime/Dispatch/AgentLaunchPlanner.cs'
             'dotnet/src/Jason.Contracts/Discovery/ExtractedLibraries.cs'
+            'dotnet/src/Jason.Contracts/Discovery/JasonPaths.cs'
+            'dotnet/src/Jason.Contracts/Discovery/SelfExecutable.cs'
+            'dotnet/src/Jason.Contracts/Plugins/Redactor.cs'
             'dotnet/src/Jason.Cli/Http/RuntimeClient.cs'
             'dotnet/src/Jason.Cli/Skills/HarnessLocator.cs'
             'dotnet/tests/Jason.App.Tests/EndToEnd/CodexHostProofTests.cs'
             'dotnet/tests/Jason.App.Tests/EndToEnd/CodexProofRun.cs'
+            'dotnet/tests/Jason.App.Tests/EndToEnd/RecordingProxy.cs'
             'dotnet/tests/Jason.FakeAgentHost/Program.cs'
           )
           $because = if ($env:EVENT -ne 'pull_request') { 'it was started by hand' }
@@ -93,9 +104,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: macOS, os: macos-latest }
+          # The images the page names, so a label GitHub moves does not change what a green run proves; Windows is named by
+          # no version there.
+          - { system: macOS, os: macos-26 }
           - { system: Windows, os: windows-latest }
-          - { system: Linux, os: ubuntu-latest }
+          - { system: Linux, os: ubuntu-26.04 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:

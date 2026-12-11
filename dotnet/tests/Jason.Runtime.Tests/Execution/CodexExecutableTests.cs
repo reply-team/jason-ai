@@ -87,8 +87,8 @@ public sealed class CodexExecutableTests : IDisposable
     }
 
     /// <summary>
-    /// The <c>codex</c> that pnpm and asdf place is a shell script, and Volta's and mise's is a link to the manager: neither
-    /// is Codex's own file, which a sandbox could read to start a command, so none is named.
+    /// The <c>codex</c> that pnpm and asdf place is a shell script: it is not Codex's own file, which a sandbox could read
+    /// to start a command, so none is named.
     /// </summary>
     [Fact]
     public void A_file_that_is_no_executable_image_is_none()
@@ -97,6 +97,121 @@ public sealed class CodexExecutableTests : IDisposable
         System.IO.File.WriteAllText(script, "#!/bin/sh\n");
 
         Assert.Null(CodexExecutable.Of(script, arm: false));
+    }
+
+    /// <summary>
+    /// Volta's <c>codex</c> is a link to <c>volta-shim</c> and mise's a link to <c>mise</c>, each an executable image of the
+    /// manager and not Codex's own file, which the sandbox starts again by the path the system knows it by: neither is named,
+    /// so the launch is refused before a child exists. Only an image whose file is named <c>codex</c> is Codex's own. This
+    /// is the image alone; the link to it is the next test.
+    /// </summary>
+    [Theory]
+    [Critical(Family.S6, "the image of a package manager is not taken for Codex's own, whose sandbox would start none")]
+    [InlineData("volta-shim", ".volta", "bin")]
+    [InlineData("mise", "mise", "bin")]
+    public void The_image_of_a_manager_is_none(string manager, params string[] folder)
+    {
+        Assert.Null(CodexExecutable.Of(File([.. folder, manager]), arm: false));
+    }
+
+    /// <summary>The same through the link a manager places as <c>codex</c>, which is the form a person meets it in.</summary>
+    [Theory]
+    [Critical(Family.S6, "the link a package manager places as codex is not taken for Codex's own")]
+    [InlineData("volta-shim", ".volta", "bin")]
+    [InlineData("mise", "mise", "bin")]
+    public void A_link_to_the_image_of_a_manager_is_none(string manager, params string[] folder)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
+        var image = File([.. folder, manager]);
+        var shims = Path.Combine(_tree.Root, "shims");
+        Directory.CreateDirectory(shims);
+        var link = Path.Combine(shims, "codex");
+        System.IO.File.CreateSymbolicLink(link, image);
+
+        Assert.Null(CodexExecutable.Of(link, arm: false));
+    }
+
+    /// <summary>
+    /// A file whose name begins with <c>codex-</c> is Codex's own, as one named <c>codex</c> is: the two names Codex's own
+    /// release gives its Linux executable, <c>codex-x86_64-unknown-linux-musl</c> and <c>codex-aarch64-unknown-linux-musl</c>,
+    /// which its README sends a person to, and a versioned copy of it (<c>codex-0.177.1</c>), are found, not refused.
+    /// </summary>
+    [Theory]
+    [InlineData("codex-x86_64-unknown-linux-musl")]
+    [InlineData("codex-aarch64-unknown-linux-musl")]
+    [InlineData("codex-0.177.1")]
+    public void An_executable_whose_name_begins_with_codex_and_a_hyphen_is_found(string name)
+    {
+        var program = File("downloads", name);
+
+        Assert.EndsWith(Path.Combine("downloads", name), CodexExecutable.Of(program, arm: false), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A name that is neither <c>codex</c> nor begins with <c>codex-</c> is not taken: a package manager's image, whose name
+    /// is its own, and a file that only holds the word.
+    /// </summary>
+    [Theory]
+    [InlineData("volta-shim")]
+    [InlineData("mise")]
+    [InlineData("codex.bak")]
+    [InlineData("codexx")]
+    [InlineData("my-codex")]
+    public void An_executable_under_any_other_name_is_none(string name) =>
+        Assert.Null(CodexExecutable.Of(File("downloads", name), arm: false));
+
+    /// <summary>The file a program comes to is where its links lead, and the npm package's script comes to the executable it starts.</summary>
+    [Fact]
+    public void The_file_a_program_comes_to_is_named_whatever_it_is()
+    {
+        var versioned = File("downloads", "something-else");
+        var script = File("codex", "bin", "codex.js");
+
+        Assert.EndsWith(Path.Combine("downloads", "something-else"), CodexExecutable.CameTo(versioned, arm: false), StringComparison.Ordinal);
+        Assert.EndsWith(Path.Combine("codex", "bin", "codex.js"), CodexExecutable.CameTo(script, arm: false), StringComparison.Ordinal);
+        Assert.Null(CodexExecutable.CameTo(Path.Combine(_tree.Root, "nothing"), arm: false));
+    }
+
+    /// <summary>The same through a link: the file is the one the link leads to, and its name is what is judged, not the link's.</summary>
+    [Fact]
+    [Critical(Family.S6, "a link named codex is judged by the file it leads to, and the file is named")]
+    public void A_link_named_codex_is_judged_by_the_file_it_leads_to()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
+        var versioned = File("downloads", "codex-0.177.1");
+        var other = File("downloads", "something-else");
+        Directory.CreateDirectory(Path.Combine(_tree.Root, "bin"));
+        var toVersioned = Path.Combine(_tree.Root, "bin", "codex");
+        System.IO.File.CreateSymbolicLink(toVersioned, versioned);
+        var toOther = Path.Combine(_tree.Root, "bin", "codex-link");
+        System.IO.File.CreateSymbolicLink(toOther, other);
+
+        Assert.EndsWith(Path.Combine("downloads", "codex-0.177.1"), CodexExecutable.Of(toVersioned, arm: false), StringComparison.Ordinal);
+        Assert.Null(CodexExecutable.Of(toOther, arm: false));
+        Assert.EndsWith(Path.Combine("downloads", "something-else"), CodexExecutable.CameTo(toOther, arm: false), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The standalone installer's layout: <c>~/.local/bin/codex</c> is a link to
+    /// <c>~/.codex/packages/standalone/current/bin/codex</c>, where <c>current</c> is itself a link to a folder of
+    /// <c>releases</c>, so the file is reached through a link on the way and is found, not refused.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S6, "the standalone installer's layout is found through its links, not refused")]
+    public void The_standalone_installers_layout_is_found_through_a_linked_folder()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A link is made without a right of its own off Windows alone.");
+        var standalone = Path.Combine(".codex", "packages", "standalone");
+        var executable = File(standalone, "releases", "0.177.1-x86_64-unknown-linux-musl", "bin", "codex");
+        File(standalone, "releases", "0.177.1-x86_64-unknown-linux-musl", "codex-resources", "bwrap");
+        Directory.CreateSymbolicLink(
+            Path.Combine(_tree.Root, standalone, "current"), "releases" + Path.DirectorySeparatorChar + "0.177.1-x86_64-unknown-linux-musl");
+        Directory.CreateDirectory(Path.Combine(_tree.Root, ".local", "bin"));
+        var link = Path.Combine(_tree.Root, ".local", "bin", "codex");
+        System.IO.File.CreateSymbolicLink(link, Path.Combine(_tree.Root, standalone, "current", "bin", "codex"));
+
+        Assert.Equal(Real(executable), CodexExecutable.Of(link, arm: false));
+        Assert.EndsWith(Path.Combine("0.177.1-x86_64-unknown-linux-musl", "bin", "codex"), CodexExecutable.Of(link, arm: false), StringComparison.Ordinal);
     }
 
     /// <summary>A file the npm package's script starts is held to the same rule as any other.</summary>
