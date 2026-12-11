@@ -89,7 +89,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: Windows, os: windows-latest, codex: measured }
+          # A Windows 11 new enough for MXC, which windows-latest, a Windows Server, is not.
+          - { system: Windows, os: windows-11-arm, codex: measured }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
@@ -112,10 +113,11 @@ jobs:
           "##### WINDOWS $($v.ProductName) $($v.DisplayVersion) $($v.CurrentBuild).$($v.UBR)"
           $jason = Join-Path $HOME '.cache/jason-codex-proof/jason/jason.exe'
           foreach ($one in @(
-              'current|asis', 'measured|mxc,binding', 'current|mxc,binding', 'current|mxc'
-              'measured|unelevated,root', 'current|unelevated,root'
-              'current|setup,drive', 'current|drive,descriptor', 'measured|drive,descriptor'
-              'current|drive,descriptor,deny,own', 'current|drive,descriptor,binding', 'current|root,descriptor', 'current|drive,descriptor,online')) {
+              'current|mxc', 'current|mxc,open', 'current|mxc,binding', 'measured|mxc,binding', 'current|mxc,binding,dir'
+              'measured|mxc,open,dir', 'current|mxc,binding,dir,deny'
+              'current|unelevated,root,online', 'measured|unelevated,root,online'
+              'current|setup,root,real,ace', 'current|tmpdir,descriptor,dir', 'measured|tmpdir,descriptor,dir'
+              'current|tmpdir,descriptor,dir,deny,own')) {
             $codex, $trial = $one -split '\|'
             "##### TRIAL $codex $trial $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
             $env:CODEX_PROOF_TRIAL = $trial

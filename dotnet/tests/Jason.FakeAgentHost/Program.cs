@@ -38,12 +38,15 @@ if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROG
             more += trial.Contains("drive") ? ", \"C:/\"=\"read\"" : string.Empty;
             more += trial.Contains("root") ? ", \":root\"=\"read\"" : string.Empty;
             more += trial.Contains("descriptor") ? $", \"{data}/run/runtime.json\"=\"read\"" : string.Empty;
+            more += trial.Contains("tmpdir") ? ", \":tmpdir\"=\"read\"" : string.Empty;
+            more += trial.Contains("dir") ? $", \"{Path.GetDirectoryName(Environment.GetEnvironmentVariable("CODEX_PROOF_JASON"))!.Replace('\\', '/')}\"=\"read\"" : string.Empty;
             more += trial.Contains("deny") ? $", \"{data}/config\"=\"deny\", \"C:/jason-trial\"=\"deny\"" : string.Empty;
             words[at] = word[..^1] + more + "}";
         }
         else if (word.StartsWith("permissions.jason.network=", StringComparison.Ordinal))
         {
             words[at] = trial.Contains("online") ? "permissions.jason.network={enabled=true}"
+                : trial.Contains("open") ? "permissions.jason.network={enabled=true, allow_local_binding=true}"
                 : trial.Contains("binding") ? word.Replace("allow_local_binding=false", "allow_local_binding=true", StringComparison.Ordinal) : word;
         }
         else if (word == "features.network_proxy=true" && trial.Contains("online"))
@@ -65,6 +68,11 @@ if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROG
         RedirectStandardOutput = true,
         RedirectStandardError = true,
     };
+    if (trial.Contains("tmpdir"))
+    {
+        relayed.Environment["TMPDIR"] = "C:\\";
+    }
+
     using var host = Process.Start(relayed) ?? throw new InvalidOperationException("The Codex CLI could not be started.");
     await using (var input = host.StandardInput.BaseStream)
     {

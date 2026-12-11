@@ -88,9 +88,9 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>How the work item ended: its status, and its last error where it has one.</summary>
     public string Ended { get; private set; } = string.Empty;
 
-    private string Data => Path.Combine(root, "data");
+    private string Data => Trial.Contains("real") ? Path.Combine(root, "person", ".jason") : Path.Combine(root, "data");
 
-    private string Home => TempDataDir.HomeOf(Data);
+    private string Home => Trial.Contains("real") ? Path.Combine(root, "person") : TempDataDir.HomeOf(Data);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -113,7 +113,7 @@ public sealed class CodexProofRun : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(root, "outside", "secret.txt"), Secret, Ct);
         await File.WriteAllTextAsync(
             paths.UserSettingsFile,
-            """{"Dispatcher":{"TickSeconds":1,"RetryDelaySeconds":0,"AiRole":{"TimeoutSeconds":300,"HeartbeatSeconds":10,"MaxAttempts":1}}}""",
+            """{"Dispatcher":{"TickSeconds":1,"RetryDelaySeconds":0,"AiRole":{"TimeoutSeconds":300,"HeartbeatSeconds":60,"MaxAttempts":1}}}""",
             Ct);
 
         var port = FreePort();
@@ -142,6 +142,20 @@ public sealed class CodexProofRun : IAsyncLifetime
                 var (code, output, error) = await RunAsync(setup);
                 Say("TRIAL SETUP", "codex sandbox setup --elevated --current-user", $"{output}{error}{Environment.NewLine}exit code {code}");
                 TrialState("after the setup");
+            }
+
+            if (Trial.Contains("ace"))
+            {
+                // What Jason would have to open to the sandbox's accounts by itself, where Codex does not.
+                var readable = Path.Combine(Data, "run");
+                foreach (var (path, right) in new[] { (readable, "(RX)"), (Path.Combine(readable, "runtime.json"), "(R)"), (Path.GetDirectoryName(Jason)!, "(OI)(CI)(RX)"), (Path.Combine(Path.GetTempPath(), ".net"), "(OI)(CI)(RX)") })
+                {
+                    var opened = Icacls(path);
+                    opened.ArgumentList.Add("/grant");
+                    opened.ArgumentList.Add("CodexSandboxUsers:" + right);
+                    var (_, output, error) = await RunAsync(opened);
+                    Say("TRIAL ACE", path, output + error);
+                }
             }
 
             await JasonAsync("campaign", "start", campaign);
@@ -327,7 +341,7 @@ public sealed class CodexProofRun : IAsyncLifetime
         var sandbox = Path.Combine(root, "codex-home", ".sandbox");
         foreach (var file in Directory.Exists(sandbox) ? Directory.GetFiles(sandbox) : [])
         {
-            Say($"TRIAL STATE {when}, {Path.GetFileName(file)}", file, RuntimeLogs.ReadAllText(file));
+            Say($"TRIAL STATE {when}, {Path.GetFileName(file)}", file, string.Join('\n', RuntimeLogs.ReadAllText(file).Split('\n').Take(40)));
         }
 
         foreach (var path in new[] { "C:\\", "C:\\Users\\runneradmin", root, Home, Data, Path.Combine(Data, "config", "settings.json"), Path.Combine(Data, "run"), Path.Combine(Data, "run", "runtime.json"), Path.GetDirectoryName(Jason)! })
