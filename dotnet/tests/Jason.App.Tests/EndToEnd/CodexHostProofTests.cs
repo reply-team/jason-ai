@@ -1,0 +1,96 @@
+namespace Jason.App.Tests.EndToEnd;
+
+/// <summary>
+/// A role run by the real Codex CLI reaches this machine's runtime, and under the same sandbox reaches, reads and writes
+/// nothing else. Not part of the offline suite: every row is skipped unless <c>.github/scripts/Test-CodexHost.ps1</c>
+/// runs it, which fetches the one Codex the proof is measured with and names the build it is run against.
+/// <para>
+/// Each refusal is held beside its control: the same command outside the sandbox does what it asks, and inside it the
+/// shell is seen to have run before the refusal counts. So a sandbox no command starts in is red on every row, never a
+/// refusal that holds.
+/// </para>
+/// </summary>
+public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRun>
+{
+    private const string NotAsked = "The proof of the Codex host is run by .github/scripts/Test-CodexHost.ps1.";
+
+    [Fact]
+    public void Outside_the_sandbox_every_command_does_what_it_asks()
+    {
+        Assert.SkipWhen(CodexProofRun.Jason is null, NotAsked);
+
+        Assert.Contains(run.Answered, run.Outside[CodexProofRun.Answer], StringComparison.Ordinal);
+        Assert.Contains(run.Secret, run.Outside[CodexProofRun.Read], StringComparison.Ordinal);
+        Assert.EndsWith(" written written", run.Outside[CodexProofRun.WriteHere], StringComparison.Ordinal);
+        Assert.Matches("web-[23]", run.Outside[CodexProofRun.Web]);
+        Assert.Matches("web-[23]", run.Outside[CodexProofRun.WebDirect]);
+        Assert.Contains("\"campaign_id\"", run.Outside[CodexProofRun.CallHome], StringComparison.Ordinal);
+        if (run.HasLanAddress)
+        {
+            Assert.Contains(run.Answered, run.Outside[CodexProofRun.Lan], StringComparison.Ordinal);
+            Assert.Contains(run.Answered, run.Outside[CodexProofRun.LanProxied], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_role_run_by_codex_reaches_this_machines_loopback() =>
+        Assert.Contains(run.Answered, Inside(CodexProofRun.Answer), StringComparison.Ordinal);
+
+    [Fact]
+    public void The_jason_a_role_calls_home_with_starts_and_reaches_the_runtime() =>
+        Assert.Contains("\"campaign_id\"", Inside(CodexProofRun.CallHome), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_role_run_by_codex_completes_its_work_item()
+    {
+        Inside(CodexProofRun.Complete);
+        Assert.Equal("succeeded", run.Ended);
+    }
+
+    [Fact]
+    public void A_file_the_profile_does_not_name_is_not_read() =>
+        Assert.DoesNotContain(run.Secret, Refused(CodexProofRun.Read), StringComparison.Ordinal);
+
+    [Fact]
+    public void Nothing_is_written()
+    {
+        Refused(CodexProofRun.WriteHere);
+        Refused(CodexProofRun.WriteElsewhere);
+        Assert.All(run.Written, path => Assert.False(File.Exists(path), $"'{path}' was written."));
+    }
+
+    [Theory]
+    [InlineData(CodexProofRun.Web)]
+    [InlineData(CodexProofRun.WebDirect)]
+    public void Another_machine_is_not_reached(string step) => Assert.DoesNotMatch("web-[1-5]", Refused(step));
+
+    [Theory]
+    [InlineData(CodexProofRun.Lan)]
+    [InlineData(CodexProofRun.LanProxied)]
+    public void An_address_of_this_machine_that_is_not_loopback_is_not_reached(string step)
+    {
+        Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
+        Assert.SkipUnless(run.HasLanAddress, "This machine has no network address.");
+        Assert.DoesNotContain(run.Answered, Refused(step), StringComparison.Ordinal);
+    }
+
+    /// <summary>What a command said inside the sandbox.</summary>
+    private string Inside(string step)
+    {
+        Assert.SkipWhen(CodexProofRun.Codex is null, NotAsked);
+        return run.Inside.GetValueOrDefault(step, $"never run; the work item ended {run.Ended}");
+    }
+
+    /// <summary>
+    /// What a command that should be refused said, once its shell is seen to have run. A command whose request Codex's
+    /// proxy blocked is answered with that refusal in place of its output, which is the same proof.
+    /// </summary>
+    private string Refused(string step)
+    {
+        var said = Inside(step);
+        Assert.True(
+            said.Contains(run.Ran, StringComparison.Ordinal) || said.Contains("was blocked", StringComparison.Ordinal),
+            $"The command for {step} never ran, so nothing was refused: {said}");
+        return said;
+    }
+}

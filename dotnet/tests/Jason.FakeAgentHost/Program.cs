@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Jason.Contracts.Execution;
@@ -17,6 +18,32 @@ var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInval
 Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8, detectEncodingFromByteOrderMarks: false));
 Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
 Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
+
+// Not a behaviour and not a host: this program standing between the runtime and the Codex CLI the proof of the Codex host
+// names. It starts that CLI on the command line and the standard input it was given, with one setting after them, the
+// model provider Codex asks, which is the test's own server; what Codex says and how it ends are handed on as they are.
+if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROGRAM") is { Length: > 0 } codex)
+{
+    var relayed = new ProcessStartInfo(codex, [.. args, "-c", "model_provider=\"lmstudio\""])
+    {
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+    };
+    using var host = Process.Start(relayed) ?? throw new InvalidOperationException("The Codex CLI could not be started.");
+    await using (var input = host.StandardInput.BaseStream)
+    {
+        await Console.OpenStandardInput().CopyToAsync(input);
+    }
+
+    await Task.WhenAll(
+        host.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput()),
+        host.StandardError.BaseStream.CopyToAsync(Console.OpenStandardError()));
+    await host.WaitForExitAsync();
+    return host.ExitCode;
+}
 
 // Not a behaviour and not a host: this program asked to hold a pipe open. It reads no envelope and answers
 // nothing, because what it is for is being something a finished host left behind.
