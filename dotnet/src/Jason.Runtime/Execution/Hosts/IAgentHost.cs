@@ -143,6 +143,14 @@ public interface IAgentHost
     string FrameStdin(string envelopeJson) => envelopeJson;
 
     /// <summary>
+    /// What the agent said, where one line of this host's standard output is the line that says it, and otherwise null:
+    /// the last such line of a run is the agent's final message, kept on an attempt that ended without a report. Read
+    /// for a person and never for an outcome, so a line that is not what it should be is null and never an error. A host
+    /// whose output is kept as it came says nothing here.
+    /// </summary>
+    string? FinalMessage(string stdoutLine) => null;
+
+    /// <summary>
     /// Whether a file name is the launcher script this host's own installer writes, which a profile may name by its
     /// full path although it is a script: some hosts are installed as a script that starts an interpreter, and the host
     /// knows both which names those are and what they start. A name only, answered before it is known whether the file

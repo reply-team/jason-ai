@@ -261,14 +261,14 @@ internal static class Behaviours
 
     /// <summary>
     /// One line of its own on stdout and one on stderr, as an agent writes them, and then gone with the crash's exit
-    /// code: what the launcher kept of either line, in the transcript or in the words the attempt ended with, can be
+    /// code, or the one <c>--exit</c> names: what the launcher kept of either line, in the transcript or in the words the attempt ended with, can be
     /// read against the text the test chose.
     /// </summary>
     private static async Task<int> SayAsync(IReadOnlyList<string> options)
     {
         await Console.Out.WriteLineAsync(Spaced(Option(options, "--stdout"))).ConfigureAwait(false);
         await Console.Error.WriteLineAsync(Spaced(Option(options, "--stderr"))).ConfigureAwait(false);
-        return Crashed;
+        return Option(options, "--exit") is { } code ? int.Parse(code, CultureInfo.InvariantCulture) : Crashed;
     }
 
     /// <summary>
