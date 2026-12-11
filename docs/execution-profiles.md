@@ -627,7 +627,7 @@ Ubuntu 26.04 (x64) and Windows 11 25H2 (Arm):
   the run ends without calling `workitem.complete`.
 - **Windows 11: works**, once Windows has its update of August 2026 or a later one. A role completes its work item, reads
   the list below, the parts of the registry the sandbox opens to it and whatever Windows's own permissions open to every
-  application package, whether the list names it or not, and writes nothing of the person's. It reaches any port of this
+  application package, whether the list names it or not, writes nothing of the person's and reaches no other machine. It reaches any port of this
   machine, by this machine's own network address too, and may listen on its loopback. Measured with the x64 `jason`, the
   one a release ships, on an Arm machine with Windows 11 25H2, build 26200.9974, and Codex's own Arm build; Microsoft names
   August's update, builds 26100.9278 and 26200.9278, as the first that has the sandbox, and says that reaching a
