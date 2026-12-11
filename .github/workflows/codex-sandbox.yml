@@ -1,0 +1,111 @@
+# Whether a role run by the Codex CLI reaches this machine's runtime, and reaches, reads and writes nothing else, on
+# macOS, Windows and Linux: .github/scripts/Test-CodexHost.ps1 says what is run and which Codex. The only workflow here
+# that runs a program of another vendor's, so it stands apart from CI. No ruleset requires any check of it.
+#
+# It runs by hand; on a pull request into any branch that changes the Codex host, the proof of it or this workflow; and
+# on every pull request into main from a release branch, whatever that changes. A paths filter cannot say the last, so
+# the first job decides, and where there is nothing to run it is the whole run, and green.
+#
+# A pull request from a fork runs this too, with the fork's own copy of it: the token reads the repository and nothing
+# more, no secret is handed to it, and no checkout keeps a credential.
+name: Codex sandbox
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+# A newer push makes an older run of the same pull request moot.
+concurrency:
+  group: codex-sandbox-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  POWERSHELL_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  decide:
+    name: Whether the Codex host is proven
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      sdk: ${{ steps.dotnet.outputs.sdk-version }}
+    steps:
+      # The pull request's merge with its base branch, two commits deep, so its change is the merge against its first
+      # parent.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Decide whether the Codex host is proven
+        id: decide
+        shell: pwsh
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          $proven = @(
+            '.github/scripts/Test-CodexHost.ps1'
+            '.github/workflows/codex-sandbox.yml'
+            'dotnet/src/Jason.Runtime/Execution/Hosts/CodexHost.cs'
+            'dotnet/tests/Jason.App.Tests/EndToEnd/CodexHostProofTests.cs'
+            'dotnet/tests/Jason.App.Tests/EndToEnd/CodexProofRun.cs'
+            'dotnet/tests/Jason.FakeAgentHost/Program.cs'
+          )
+          $because = if ($env:EVENT -ne 'pull_request') { 'it was started by hand' }
+            elseif ($env:BASE -eq 'main' -and $env:HEAD -clike 'release/*' -and $env:HEAD_REPOSITORY -eq $env:REPOSITORY) { 'this is a release' }
+            else {
+              # Without renames, a file renamed away is named as well as the one it became.
+              $changed = @(git diff --no-renames --name-only 'HEAD^1' HEAD)
+              if ($LASTEXITCODE -ne 0) { throw "git diff exited with $LASTEXITCODE" }
+              $changed | Where-Object { $proven -ccontains $_ } | Select-Object -First 1 | ForEach-Object { "this changes $_" }
+            }
+          "run=$($because ? 'true' : 'false')" >> $env:GITHUB_OUTPUT
+          Write-Host ($because ? "The Codex host is proven: $because." : 'Nothing the proof of the Codex host is made of changes.')
+
+      # One SDK for every leg, the newest of the channel, as CI's own version job resolves it.
+      - id: dotnet
+        if: steps.decide.outputs.run == 'true'
+        uses: ./.github/actions/setup-dotnet
+        with:
+          sdk-version: latest
+
+  proof:
+    name: A role run by Codex on ${{ matrix.system }}, Codex ${{ matrix.codex }}
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macOS, os: macos-latest, codex: measured }
+          - { system: macOS, os: macos-latest, codex: current }
+          - { system: Windows, os: windows-latest, codex: measured }
+          - { system: Linux, os: ubuntu-latest, codex: measured }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+        with:
+          sdk-version: ${{ needs.decide.outputs.sdk }}
+
+      # The runner is thrown away after the job, so Codex may set up its sandbox's accounts on a Windows one.
+      - name: A role run by Codex reaches the runtime and nothing else
+        shell: pwsh
+        run: ./.github/scripts/Test-CodexHost.ps1 -Codex ${{ matrix.codex }} -SetUpWindowsSandbox

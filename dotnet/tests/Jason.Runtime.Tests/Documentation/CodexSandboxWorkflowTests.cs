@@ -1,0 +1,92 @@
+using YamlDotNet.RepresentationModel;
+using static Jason.Runtime.Tests.Documentation.Workflows;
+
+namespace Jason.Runtime.Tests.Documentation;
+
+/// <summary>
+/// <c>codex-sandbox.yml</c>, which runs the proof of the Codex host with the Codex CLI itself: when it runs, decided by a
+/// step run here over git repositories these tests build, and that it holds a token that only reads and no secret.
+/// </summary>
+public sealed class CodexSandboxWorkflowTests
+{
+    internal static readonly string[] Workflow = [".github", "workflows", "codex-sandbox.yml"];
+
+    private const string Deciding = "Decide whether the Codex host is proven";
+
+    private const string Ours = "acme/jason";
+
+    [Theory]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "docs/plugins.md", false)]
+    [InlineData("pull_request", "release/0.15", "feature/the-change", Ours, "dotnet/src/Jason.Runtime/Execution/Hosts/CodexHost.cs", true)]
+    [InlineData("pull_request", "feature/another", "feature/the-change", Ours, "dotnet/tests/Jason.App.Tests/EndToEnd/CodexProofRun.cs", true)]
+    [InlineData("pull_request", "main", "feature/the-change", Ours, ".github/workflows/codex-sandbox.yml", true)]
+    [InlineData("pull_request", "main", "release/0.15", Ours, "docs/plugins.md", true)]
+    [InlineData("pull_request", "main", "release/0.15", "someone/jason", "docs/plugins.md", false)]
+    [InlineData("pull_request", "main", "feature/the-change", Ours, "docs/plugins.md", false)]
+    [InlineData("pull_request", "feature/another", "release/0.15", Ours, "docs/plugins.md", false)]
+    [InlineData("workflow_dispatch", "", "", "", "docs/plugins.md", true)]
+    public void It_runs_by_hand_on_a_change_of_the_host_or_its_proof_and_on_every_release(string @event, string into, string from, string repository, string path, bool runs) =>
+        Assert.Equal(runs ? "run=true" : "run=false", Decide(@event, into, from, repository, path));
+
+    /// <summary>The list the step reads names files the tree holds, so a file moved from under it is named here.</summary>
+    [Fact]
+    public void Every_file_whose_change_runs_it_is_in_the_tree()
+    {
+        var list = Step().Split("$proven = @(")[1].Split(")")[0].Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.NotEmpty(list);
+        Assert.All(list, path => Assert.True(File.Exists(Path.Combine(RepositoryRoot(), path.Trim('\''))), $"{path} is not in the tree"));
+    }
+
+    [Fact]
+    public void It_holds_a_token_that_only_reads_and_no_secret_and_keeps_no_credential()
+    {
+        var text = Read(Workflow);
+        var workflow = Parse(text);
+
+        Assert.Equal(["pull_request", "workflow_dispatch"], Mapping(workflow, "on").Children.Keys.Select(key => key.ToString()));
+        var jobs = Mapping(workflow, "jobs").Children.Values.Cast<YamlMappingNode>().ToList();
+        Assert.All(jobs.Prepend(workflow), node =>
+        {
+            var grant = Assert.Single(Mapping(node, "permissions").Children);
+            Assert.Equal("contents: read", $"{grant.Key}: {grant.Value}");
+        });
+        Assert.DoesNotContain("secrets.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("github.token", text, StringComparison.Ordinal);
+        var checkouts = jobs.SelectMany(job => Steps(job)).Where(step => Scalar(step, "uses")?.StartsWith("actions/checkout@", StringComparison.Ordinal) == true).ToList();
+        Assert.Equal(jobs.Count, checkouts.Count);
+        Assert.All(checkouts, step => Assert.Equal("false", Scalar(Mapping(step, "with"), "persist-credentials")));
+    }
+
+    private static string Decide(string @event, string into, string from, string repository, string path)
+    {
+        using var tree = new GitTrees();
+        var root = tree.NewDirectory("change");
+        Git(root, "init", "--quiet");
+        foreach (var file in new[] { "README.md", path })
+        {
+            GitTrees.Write(root, file, "changed\n");
+            Git(root, "add", "-A");
+            Git(root, "commit", "--quiet", "-m", "A change");
+        }
+
+        var output = Path.Combine(tree.Root, "output");
+        var step = Path.Combine(tree.Root, "step.ps1");
+        File.WriteAllText(step, $"Set-Location -LiteralPath '{root}'\n{Step()}");
+        var (exit, stdout, stderr) = Script(
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["EVENT"] = @event, ["BASE"] = into, ["HEAD"] = from, ["HEAD_REPOSITORY"] = repository, ["REPOSITORY"] = Ours,
+                ["GITHUB_OUTPUT"] = output,
+            },
+            step);
+        Assert.True(exit == 0, stdout + stderr);
+        return File.ReadAllText(output).Trim();
+    }
+
+    private static string Step() =>
+        Scalar(Assert.Single(Steps(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "decide")), step => Scalar(step, "name") == Deciding), "run")!;
+
+    private static IEnumerable<YamlMappingNode> Steps(YamlMappingNode job) =>
+        Assert.IsType<YamlSequenceNode>(Node(job, "steps")).Children.Cast<YamlMappingNode>();
+}

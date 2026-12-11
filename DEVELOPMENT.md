@@ -154,6 +154,14 @@ address's tests; every other check reports as skipped. A page is documentation, 
 gets the version check alone, and the tests run once. `.github/workflows/ci.yml` says which run each event gets,
 `CiRunsTests` holds the workflow to that rule, and `docs/release-and-update.md` is the release's contract.
 
+**The proof of the Codex host.** `pwsh .github/scripts/Test-CodexHost.ps1` runs a role with the real Codex CLI, with no
+sign-in and no model, and holds it to reaching this machine's runtime and to reading, writing and reaching nothing else;
+its own help says what it does, and what it changes on Windows. The versions of Codex it fetches and their checksums are
+pinned in it. `.github/workflows/codex-sandbox.yml` runs it on macOS, Windows and Linux: by hand, on a pull request into
+any branch that changes the Codex host, the proof or the workflow, and on every pull request into `main` from a release
+branch. No ruleset requires any check of `.github/workflows/codex-sandbox.yml`: a red one stops no merge, and is read by
+whoever leads the release.
+
 **A hotfix.** A hotfix is a small, local fix of what was released that cannot wait for the next release: no database
 migration, no contract document, no CLI verb or Runtime API change, nothing of the installers or of the update path.
 Anything wider is an ordinary patch, made through a release branch. A hotfix is made on a branch `hotfix/<name>` of this
