@@ -512,8 +512,13 @@ itself, before anything is read, written or asked, exit 1, the verbs that write 
 `uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
 `ui install`, `plugin install`, `session open`, and `runtime start`, `stop`, `restart`, `drain`, `resume` and
 `autostart enable` and `disable`. Every read stays, `status`, `runtime status`, `update check`, `logs`, `doctor` and
-`journal watch` among them. That is a higher bar, not a boundary, as the runtime's refusal of a run is. Outside a run
-nothing changes.
+`journal watch` among them. An option that reads a file's content into a request (`--file`, `--value-file`,
+`--note-file`, `--result-file`) reads standard input, the attempt's own work directory and a person's own files as
+ever, and never a file under the data directory's own entries (`state`, `config`, `run`, `plugins`, `logs`, `work` and
+the rest of what Jason puts there) but that work directory, judged by where its path leads; on Windows a file on a
+share, by a device path or from a named stream is not read either. Such a file is refused before it is opened, exit 1,
+by a sentence that names the option and nothing of the file. That is a higher bar, not a boundary, as the runtime's
+refusal of a run is. Outside a run nothing changes.
 
 A work item moves through one set of statuses: a dispatcher claims it under a lease, with at most one live
 attempt at a time, and whatever performs it reports what happened through the same API; `jason workitem get

@@ -383,6 +383,389 @@ public class InsideARunTests
 }
 
 /// <summary>
+/// Inside a run, a file option of an operation verb reads standard input, the attempt's own work directory and the
+/// person's own files as it always did, and never a file under one of the data directory's own entries but that work
+/// directory, however the path is spelled and wherever its links lead; on Windows, never one on a share, by a device path
+/// or from a named stream either. Such a file is refused before any request, exit 1, by a sentence that names the option
+/// and carries nothing of the file. Outside a run nothing changes.
+/// </summary>
+public class InsideARunFileOptionsTests
+{
+    private const string Attempt = "att_01K7QN0000000000000000000R";
+
+    private const string WorkItem = "wi_01K7QN0000000000000000000W";
+
+    private const string Secret = "planted-secret-key";
+
+    private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", Secret + "-token", DateTimeOffset.UnixEpoch);
+
+    private static readonly Dictionary<string, string> InsideARun = new()
+    {
+        ["JASON_ATTEMPT_ID"] = Attempt,
+        ["JASON_WORK_ITEM_ID"] = WorkItem,
+    };
+
+    /// <summary>What the refusal says for <paramref name="option"/>: the option, the rule, and nothing of the file.</summary>
+    private static string Refusal(string option) =>
+        $"{option} was not read: inside a run (JASON_ATTEMPT_ID names an attempt) this CLI reads no file under the data directory's own entries into a request but those in the attempt's own work directory"
+        + (OperatingSystem.IsWindows() ? ", and none on a share, by a device path or from a named stream." : ".");
+
+    /// <summary>Two of the installation's own files, by what each is.</summary>
+    public static TheoryData<string> OwnFiles => ["settings", "token"];
+
+    /// <summary>
+    /// Inside a run, a role note is never read from one of the installation's own files: the file is refused before anything
+    /// is sent, and the refusal says nothing of what it holds.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(OwnFiles))]
+    public async Task Inside_a_run_a_role_note_is_never_read_from_the_installation_s_own_files(string which)
+    {
+        using var run = new Run(InsideARun);
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", run.Own(which));
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>Every entry the installation puts directly in its data directory, by its name.</summary>
+    public static TheoryData<string> OwnEntries => [.. JasonPaths.OwnEntries];
+
+    /// <summary>
+    /// Inside a run, no file under any of the data directory's own entries is read into a request, the layout's stamp,
+    /// which is one file, among them; under <c>work</c>, a work directory that is not the attempt's own is one of them.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(OwnEntries))]
+    public async Task Inside_a_run_no_file_under_any_of_the_data_directory_s_own_entries_is_read(string entry)
+    {
+        using var run = new Run(InsideARun);
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", run.Plant(entry));
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>Each option that reads a file's content into a request, with a verb that takes it, the file's path last.</summary>
+    public static TheoryData<string, string[]> Readers => new()
+    {
+        { "--file", ["workitem", "create", "cmp_A", "--input", "{}", "--file"] },
+        { "--file", ["campaign", "add-contacts", "cmp_A", "--file"] },
+        { "--value-file", ["preference", "set", "tone_of_voice", "--actor", "human:Marta", "--value-file"] },
+        { "--note-file", ["rolenote", "set", "cmp_A", "researcher", "--note-file"] },
+        { "--result-file", ["workitem", "set-result", "wi_A", "--attempt", "att_A", "--result-file"] },
+    };
+
+    /// <summary>Inside a run, every option that reads a file's content into a request refuses the installation's settings file.</summary>
+    [Theory]
+    [MemberData(nameof(Readers))]
+    public async Task Inside_a_run_every_option_that_reads_a_file_into_a_request_refuses_the_installation_s_own(string option, string[] words)
+    {
+        using var run = new Run(InsideARun);
+
+        var exit = await run.RunAsync([.. words, run.Own("settings")]);
+
+        run.AssertRefused(exit, option);
+    }
+
+    /// <summary>Other spellings of the settings file's path, as this platform's file system reads them.</summary>
+    public static TheoryData<string> Spellings =>
+        OperatingSystem.IsWindows() ? ["parent", "dot", "upper", "forward", "short"]
+        : OperatingSystem.IsMacOS() ? ["parent", "dot", "upper"]
+        : ["parent", "dot"];
+
+    /// <summary>Inside a run the file is judged by where its path leads, not by how it is spelled.</summary>
+    [Theory]
+    [MemberData(nameof(Spellings))]
+    public async Task Inside_a_run_another_spelling_of_the_same_file_is_refused_too(string spelling)
+    {
+        using var run = new Run(InsideARun);
+        var settings = run.Own("settings");
+        Directory.CreateDirectory(run.Paths.WorkDirectory);
+        var path = spelling switch
+        {
+            "parent" => Path.Combine(run.Paths.WorkDirectory, "..", Path.GetFileName(Path.GetDirectoryName(settings))!, Path.GetFileName(settings)),
+            "dot" => Path.Combine(Path.GetDirectoryName(settings)!, ".", Path.GetFileName(settings)),
+            "upper" => settings.ToUpperInvariant(),
+            "forward" => settings.Replace('\\', '/'),
+            "short" => Jason.Cli.Doctor.ShortPaths.Of(Path.GetDirectoryName(settings)!) is { } folder
+                ? Path.Combine(folder, Path.GetFileName(settings))
+                : null,
+            _ => throw new ArgumentOutOfRangeException(nameof(spelling), spelling, "No such spelling."),
+        };
+        if (path is null)
+        {
+            Assert.Skip("This volume keeps no short names.");
+        }
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", path);
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>A link in the attempt's own work directory that leads to the installation's settings: a folder's and a file's.</summary>
+    public static TheoryData<string> Links => ["folder", "file"];
+
+    /// <summary>
+    /// Inside a run a link is followed before the file is judged: one in the attempt's own work directory that leads to the
+    /// installation's settings is refused as the settings are.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Links))]
+    public async Task Inside_a_run_a_link_that_leads_to_the_installation_s_own_files_is_refused(string kind)
+    {
+        using var run = new Run(InsideARun);
+        var settings = run.Own("settings");
+        var work = run.Paths.AttemptWorkDirectory(WorkItem, Attempt);
+        Directory.CreateDirectory(work);
+        var path = kind == "folder"
+            ? Path.Combine(await FolderLinkAsync(Path.Combine(work, "config"), Path.GetDirectoryName(settings)!), Path.GetFileName(settings))
+            : FileLink(Path.Combine(work, "settings.json"), settings);
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", path);
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>
+    /// Inside a run the attempt's own work directory is the one under the data directory's <c>work</c> folder that the
+    /// variables name: variables that name a folder above it make no other folder the attempt's own.
+    /// </summary>
+    [Fact]
+    public async Task Inside_a_run_the_attempt_s_own_work_directory_is_only_ever_one_under_the_work_folder()
+    {
+        using var run = new Run(new Dictionary<string, string> { ["JASON_ATTEMPT_ID"] = "..", ["JASON_WORK_ITEM_ID"] = ".." });
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", run.Own("settings"));
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>On Windows, the paths a run never reads, whatever they lead to.</summary>
+    public static TheoryData<string> NeverRead => ["share", "device", "device_share", "stream"];
+
+    /// <summary>
+    /// On Windows, inside a run, a path on a share, a device path and a named stream are never read, even where what they
+    /// name is a person's own file: each is refused before it is opened.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(NeverRead))]
+    public async Task On_Windows_inside_a_run_a_share_a_device_path_and_a_named_stream_are_never_read(string which)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("These are Windows' own spellings.");
+        }
+
+        using var run = new Run(InsideARun);
+        var person = run.PersonsFile("""{"voice":"plain words"}""");
+        var path = which switch
+        {
+            "share" => @"\\localhost\jason-not-a-share\note.json",
+            "device" => @"\\?\" + person,
+            "device_share" => @"\\?\UNC\localhost\jason-not-a-share\note.json",
+            "stream" => person + ":note",
+            _ => throw new ArgumentOutOfRangeException(nameof(which), which, "No such path."),
+        };
+        if (which == "stream")
+        {
+            File.WriteAllText(path, """{"voice":"in a stream"}""");
+        }
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", path);
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>Outside a run the same command reads the same file and sends it, as it always did: nothing changes for a person.</summary>
+    [Theory]
+    [MemberData(nameof(OwnFiles))]
+    public async Task Outside_a_run_the_same_file_is_read_as_before(string which)
+    {
+        using var run = new Run(new Dictionary<string, string>());
+        var file = run.Own(which);
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", file);
+
+        Assert.True((exit, run.Requests.Count) == (ExitCodes.Success, 1), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
+    }
+
+    /// <summary>On Windows, outside a run, a device path is read as it always was.</summary>
+    [Fact]
+    public async Task On_Windows_outside_a_run_a_device_path_is_read_as_before()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("A device path is Windows' own spelling.");
+        }
+
+        using var run = new Run(new Dictionary<string, string>());
+        var person = run.PersonsFile("""{"voice":"plain words"}""");
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", @"\\?\" + person);
+
+        Assert.True((exit, run.Requests.Count) == (ExitCodes.Success, 1), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
+        Assert.Contains("plain words", Assert.Single(run.Requests), StringComparison.Ordinal);
+    }
+
+    /// <summary>Inside a run the attempt's own work directory is read as it always was: a role's result is written there.</summary>
+    [Fact]
+    public async Task Inside_a_run_a_file_of_the_attempt_s_own_work_directory_is_read()
+    {
+        using var run = new Run(InsideARun);
+        var work = run.Paths.AttemptWorkDirectory(WorkItem, Attempt);
+        Directory.CreateDirectory(work);
+        var note = Path.Combine(work, "note.json");
+        File.WriteAllText(note, """{"voice":"short sentences"}""");
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", note);
+
+        Assert.True((exit, run.Requests.Count) == (ExitCodes.Success, 1), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
+        Assert.Contains("short sentences", Assert.Single(run.Requests), StringComparison.Ordinal);
+    }
+
+    /// <summary>Inside a run a person's own file, outside the installation, is read as it always was, and so is standard input.</summary>
+    [Fact]
+    public async Task Inside_a_run_a_person_s_own_file_and_standard_input_are_read()
+    {
+        using var run = new Run(InsideARun);
+        var note = run.PersonsFile("""{"voice":"plain words"}""");
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", note);
+        var piped = await run.RunAsync(new StringReader("""{"voice":"from a pipe"}"""), "rolenote", "set", "cmp_A", "researcher", "--note-file", "-");
+
+        Assert.True((exit, piped, run.Requests.Count) == (ExitCodes.Success, ExitCodes.Success, 2), $"exit {exit}, {piped}, {run.Requests.Count} requests: {run.Error}");
+        Assert.Contains("plain words", run.Requests[0], StringComparison.Ordinal);
+        Assert.Contains("from a pipe", run.Requests[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>A link to a folder: a junction on Windows, which asks for no privilege, and a symbolic link elsewhere.</summary>
+    private static async Task<string> FolderLinkAsync(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return link;
+        }
+
+        using var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe") { ArgumentList = { "/d", "/c", "mklink", "/J", link, target }, RedirectStandardOutput = true })!;
+        await make.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, make.ExitCode);
+        return link;
+    }
+
+    /// <summary>A symbolic link to a file, or a skip where this account may not make one.</summary>
+    private static string FileLink(string link, string target)
+    {
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception refused) when (refused is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("A file's symbolic link needs a privilege this account does not hold.");
+        }
+
+        return link;
+    }
+
+    /// <summary>One CLI call against a runtime that answers every request with an empty object, and the bodies it was sent.</summary>
+    private sealed class Run : IDisposable
+    {
+        private readonly TempPaths _paths = new();
+        private readonly string _person = Path.Combine(Path.GetTempPath(), "jason-cli-tests", Guid.NewGuid().ToString("N") + "-person");
+        private readonly IReadOnlyDictionary<string, string> _variables;
+
+        public Run(IReadOnlyDictionary<string, string> variables)
+        {
+            _variables = variables;
+            _paths.WriteDescriptor(Live);
+            Directory.CreateDirectory(Path.GetDirectoryName(_paths.Paths.UserSettingsFile)!);
+            File.WriteAllText(_paths.Paths.UserSettingsFile, "{\"Plugins\":{\"Config\":{\"reply\":{\"ApiKey\":\"" + Secret + "\"}}}}");
+        }
+
+        public JasonPaths Paths => _paths.Paths;
+
+        public StringWriter Output { get; } = new();
+
+        public StringWriter Error { get; } = new();
+
+        public List<string> Requests { get; } = [];
+
+        /// <summary>The installation's own file <paramref name="which"/> names.</summary>
+        public string Own(string which) => which switch
+        {
+            "settings" => _paths.Paths.UserSettingsFile,
+            "token" => _paths.Paths.DescriptorFile,
+            _ => throw new ArgumentOutOfRangeException(nameof(which), which, "No such file of the installation's."),
+        };
+
+        /// <summary>
+        /// A file holding the secret under the data directory's own entry <paramref name="entry"/>: the entry itself where it
+        /// is a file, another attempt's work directory under <c>work</c>, and a file in the folder otherwise.
+        /// </summary>
+        public string Plant(string entry)
+        {
+            var file = entry switch
+            {
+                LayoutStamp.FileName => Path.Combine(_paths.Paths.Root, entry),
+                "work" => Path.Combine(_paths.Paths.AttemptWorkDirectory(WorkItem, "att_01K7QN00000000000000000OTH"), "note.json"),
+                _ => Path.Combine(_paths.Paths.Root, entry, "note.json"),
+            };
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "{\"key\":\"" + Secret + "\"}");
+            return file;
+        }
+
+        /// <summary>A file of the person's own, beside the data directory and outside it, holding <paramref name="json"/>.</summary>
+        public string PersonsFile(string json)
+        {
+            Directory.CreateDirectory(_person);
+            var file = Path.Combine(_person, "note.json");
+            File.WriteAllText(file, json);
+            return file;
+        }
+
+        /// <summary>That the call was refused before any request, by the sentence for <paramref name="option"/> and nothing else.</summary>
+        public void AssertRefused(int exit, string option)
+        {
+            Assert.True((exit, Requests.Count) == (ExitCodes.ApiError, 0), $"exit {exit}, {Requests.Count} requests: {Error}");
+            Assert.Equal(Refusal(option) + Environment.NewLine, Error.ToString());
+            Assert.DoesNotContain(Secret, Output.ToString(), StringComparison.Ordinal);
+        }
+
+        public Task<int> RunAsync(params string[] args) => RunAsync(null, args);
+
+        public Task<int> RunAsync(TextReader? input, params string[] args) =>
+            CliApp.RunAsync(
+                args,
+                new CliEnvironment(
+                    Output,
+                    Error,
+                    _paths.Paths,
+                    new FakeHandler(request =>
+                    {
+                        Requests.Add(request.Content is null ? string.Empty : request.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                    }),
+                    Variables: _variables) { In = input },
+                TestContext.Current.CancellationToken);
+
+        public void Dispose()
+        {
+            _paths.Dispose();
+            try
+            {
+                Directory.Delete(_person, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+}
+
+/// <summary>
 /// Inside a run, the verbs that write this installation — its executable, its skills, its UI, its plugins, its runtime and
 /// its logon registration — or carry it off the machine or onto it, or start a program in a terminal, are refused before
 /// anything is read, written or asked, exit 1; every read stays. Outside a run nothing changes.
