@@ -1,5 +1,6 @@
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Harness;
+using Jason.Contracts.Ids;
 
 namespace Jason.Cli;
 
@@ -12,13 +13,14 @@ namespace Jason.Cli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A file is judged by where its path leads, not by how it is spelled: full, as the platform compares names, with every
-/// link on the way followed one at a time — and on Windows each step is held to the same rule before it is followed, so a
+/// A file is judged by more than how it is spelled: full, as the platform compares names, with every link on the way
+/// followed one at a time — and on Windows each step is held to the same rule before it is followed, so a
 /// link that leads to a share is refused without the share being reached.
 /// </para>
 /// <para>
 /// The attempt's own work directory is the one <c>work/&lt;work item&gt;/&lt;attempt&gt;</c> that the run's variables
-/// name, and only while it stays where that is: variables that name any other folder make none the attempt's own.
+/// name by a work item's id and an attempt's id, and only while it stays where that is: variables that are not such ids,
+/// or that name any other folder, make none the attempt's own.
 /// </para>
 /// <para>
 /// A higher bar, not a boundary, as the runtime's refusal of a run is.
@@ -28,6 +30,11 @@ internal static class RunFiles
 {
     /// <summary>How many links a path is followed through before it is judged as it was reached.</summary>
     private const int MaxLinks = 40;
+
+    /// <summary>The public-id prefixes of a work item and an attempt, the two ids the run's variables name.</summary>
+    private const string WorkItemPrefix = "wi";
+
+    private const string AttemptPrefix = "att";
 
     /// <summary>
     /// The sentence that refuses <paramref name="path"/> for <paramref name="option"/>, or null where it may be read: always
@@ -78,7 +85,9 @@ internal static class RunFiles
     /// <summary>The attempt's own work directory, where it leads, or null where the variables name none under the work folder.</summary>
     private static string? Own(CliEnvironment env, string attempt)
     {
-        if (env.WorkItemFromEnvironment() is not { Length: > 0 } workItem)
+        if (env.WorkItemFromEnvironment() is not { } workItem
+            || !PublicId.IsWellFormed(WorkItemPrefix, workItem)
+            || !PublicId.IsWellFormed(AttemptPrefix, attempt))
         {
             return null;
         }

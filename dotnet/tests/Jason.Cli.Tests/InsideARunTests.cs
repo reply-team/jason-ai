@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Jason.Cli;
 using Jason.Cli.Http;
+using Jason.Cli.Link;
 using Jason.Contracts.Discovery;
+using Jason.Contracts.Notifications;
 using Jason.Runtime.Tests;
 
 namespace Jason.Cli.Tests;
@@ -474,7 +476,7 @@ public class InsideARunFileOptionsTests
         : OperatingSystem.IsMacOS() ? ["parent", "dot", "upper"]
         : ["parent", "dot"];
 
-    /// <summary>Inside a run the file is judged by where its path leads, not by how it is spelled.</summary>
+    /// <summary>Inside a run the file is judged by more than how it is spelled: another spelling of the same path is refused too.</summary>
     [Theory]
     [MemberData(nameof(Spellings))]
     public async Task Inside_a_run_another_spelling_of_the_same_file_is_refused_too(string spelling)
@@ -537,6 +539,24 @@ public class InsideARunFileOptionsTests
         using var run = new Run(new Dictionary<string, string> { ["JASON_ATTEMPT_ID"] = "..", ["JASON_WORK_ITEM_ID"] = ".." });
 
         var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", run.Own("settings"));
+
+        run.AssertRefused(exit, "--note-file");
+    }
+
+    /// <summary>
+    /// The attempt's own work directory is one the run's variables name by a work item's id and an attempt's id: variables
+    /// that name any other folder two levels under the work folder, as a plugin invocation's, make none the attempt's own.
+    /// </summary>
+    [Fact]
+    public async Task Inside_a_run_variables_that_are_no_work_item_and_attempt_ids_make_no_folder_the_attempt_s_own()
+    {
+        const string Invocation = "inv_01K7QN0000000000000000000I";
+        using var run = new Run(new Dictionary<string, string> { ["JASON_ATTEMPT_ID"] = Invocation, ["JASON_WORK_ITEM_ID"] = "plugins" });
+        var file = Path.Combine(run.Paths.AttemptWorkDirectory("plugins", Invocation), "state.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{\"key\":\"" + Secret + "\"}");
+
+        var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", file);
 
         run.AssertRefused(exit, "--note-file");
     }
@@ -837,6 +857,40 @@ public class InsideARunInstallationVerbsTests
         Assert.Equal(before, run.Tree());
     }
 
+    /// <summary>An approval and a question, each by a well-formed id.</summary>
+    public static TheoryData<string> Items => ["apr_01K7QN0000000000000000000A", "dec_01K7QN0000000000000000000D"];
+
+    /// <summary>
+    /// The link that opens a session on an approval or a question, the one Jason's window and its notifications write, does
+    /// what the verb does, so inside a run it is refused as the verb is: before the runtime is asked anything, by the same
+    /// sentence, exit 1.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Items))]
+    public async Task Inside_a_run_the_link_that_opens_a_session_is_refused_before_anything_is_asked(string id)
+    {
+        using var run = new Run(InsideARun);
+
+        var exit = await run.LinkAsync(AttentionLinks.Session(id)!);
+
+        Assert.True((exit, run.Requests.Count) == (ExitCodes.ApiError, 0), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
+        Assert.Equal(Sentence + Environment.NewLine, run.Error.ToString());
+        Assert.Equal(string.Empty, run.Output.ToString());
+    }
+
+    /// <summary>Outside a run the same link reads its item from the runtime, as it always did.</summary>
+    [Theory]
+    [MemberData(nameof(Items))]
+    public async Task Outside_a_run_the_link_that_opens_a_session_reads_its_item_as_before(string id)
+    {
+        using var run = new Run(new Dictionary<string, string>());
+
+        await run.LinkAsync(AttentionLinks.Session(id)!);
+
+        Assert.DoesNotContain(Sentence, run.Error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(id.StartsWith("apr_", StringComparison.Ordinal) ? "/v1/approval.get" : "/v1/decision.get", Assert.Single(run.Requests));
+    }
+
     /// <summary>The table is these verbs and no more, so a write added to it is added here, and one taken out is seen.</summary>
     [Fact]
     public void The_bar_refuses_exactly_these_verbs()
@@ -941,6 +995,9 @@ public class InsideARunInstallationVerbsTests
                     .Order(StringComparer.Ordinal));
 
         public Task<int> RunAsync(string[] args) => CliApp.RunAsync(args, _environment, TestContext.Current.CancellationToken);
+
+        /// <summary>A link handed to the link handler as the shell hands it, in this call's environment.</summary>
+        public Task<int> LinkAsync(string link) => LinkHandler.RunAsync([link], _environment, TestContext.Current.CancellationToken);
 
         public void Dispose()
         {
