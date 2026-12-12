@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.3-rc.3
+# Jason 0.52.3
 
 Jason 0.52.3 is a small release about roles. A role run by the Codex CLI now works on macOS, on Linux and on
 Windows 11, and when a role's run ends without reporting, the work item says what the agent host said last.
@@ -38,6 +38,8 @@ Windows 11, and when a role's run ends without reporting, the work item says wha
 - **More is left to you from inside a run.** A role Jason launches may no longer make, change, disable or enable an
   execution profile, add a role or set its profile, reload the plugins, stop, drain or resume the runtime, clear a
   provider's block or rewind a subscription, as it may not grant a plugin or start a campaign. Outside a run nothing changes.
+  These refusals, and the two kinds below, are a higher bar, not a boundary.
+  [Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 - **Inside a run, `jason` refuses the verbs that write this installation.** Installing, uninstalling, exporting,
   importing, applying or rolling back an update, deploying skills, placing the UI or a plugin, opening a session, and
   starting, stopping, restarting, draining or resuming the runtime or its logon registration are refused there, exit 1,
