@@ -535,7 +535,8 @@ is read again after it, and only a list that names this installation's folder co
 the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude` program is not found
 nothing is registered and the skills are deployed all the same. Typing it is your word to register: where it could
 not finish, the next update or set-up finishes it. `--roles-only`, `--root`, a `--host` naming another host and a
-`--pack` naming the business pack register nothing, and nor does a chat turn or a launched run.
+`--pack` naming the business pack register nothing, and nor does a chat turn; inside a launched run the verb is refused
+before anything is written, as every verb that writes this installation is.
 
 **From a working tree.**
 A build from source knows no published tag. Its version names the release it is on its way to, so the repair

@@ -168,6 +168,13 @@ public static class DoctorCommand
             return Refuse(env, options.Human, CliErrors.DoctorOutputUnwritable, unnamed);
         }
 
+        // Inside a run a bundle is written where a file option may read, and so never under the data directory's own entries
+        // but the attempt's own work directory: refused before anything is collected. A dry run writes nothing and stays.
+        if (!options.DryRun && named is not null && RunFiles.WriteRefusal(env, "--output", named) is { } held)
+        {
+            return Refuse(env, options.Human, CliErrors.DoctorOutputUnwritable, held);
+        }
+
         var directory = named is null ? Path.Combine(env.Paths.LogsDirectory, DirectoryName) : Path.GetDirectoryName(named)!;
         var first = named ?? Candidate(directory, stem, 0);
 
@@ -822,7 +829,8 @@ public static class DoctorCommand
             JASON_DATA_DIR when that is set — as {NamePrefix}YYYYMMDDTHHMMSSZ{Extension}, the time in UTC. The directory is
             created. A name already taken, by two runs in one second, takes -1, -2 and so on, up to -{MaxNumber}; past that it
             refuses with {CliErrors.DoctorOutputUnwritable}, and nothing is ever overwritten. --output <file> writes there instead, and
-            refuses a path that is already there or one that names a directory rather than a file. Bundles in the data directory
+            refuses a path that is already there or one that names a directory rather than a file; inside a run, one under the
+            data directory's own entries but the attempt's own work directory. Bundles in the data directory
             are not rolled: they stay until 'jason uninstall --purge-data' or until a person deletes them — the files are the person's.
 
             Output: --dry-run prints would_write, contents, values_carried, never_carried, projected and warnings, and

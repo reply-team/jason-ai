@@ -81,7 +81,7 @@ public static class SubscriptionCommands
         var command = new Command(
             "rewind",
             "Move a subscribed kind's cursor back, so its chain hands its plugins again every line of the kind from --line, or from --since on. Exactly one of the two; a target after the cursor is refused, and a chain in flight for the kind ends superseded. Only a person may rewind. "
-            + ActorOption.NoDefault);
+            + ActorOption.NoDefault + " " + ActorOption.RefusedInsideARun);
         var kind = KindOption();
         var line = new Option<string?>("--line")
         {

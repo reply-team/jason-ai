@@ -186,6 +186,16 @@ public sealed record CliEnvironment(TextWriter Out, TextWriter Error, JasonPaths
             : Environment.GetEnvironmentVariable(ExecutionEnvironment.AttemptIdVariable);
 
     /// <summary>
+    /// The work item this CLI was launched for inside a run, as the launcher named it in <c>JASON_WORK_ITEM_ID</c>, read as
+    /// <see cref="AttemptFromEnvironment"/> reads its variable, or null: with the attempt, it names the attempt's own work
+    /// directory, the one place under the data directory's own entries a file option reads inside a run.
+    /// </summary>
+    public string? WorkItemFromEnvironment() =>
+        Variables is { } variables
+            ? variables.GetValueOrDefault(ExecutionEnvironment.WorkItemIdVariable)
+            : Environment.GetEnvironmentVariable(ExecutionEnvironment.WorkItemIdVariable);
+
+    /// <summary>
     /// Whether this call is confined (<see cref="Confinement"/>): <c>JASON_CONFINED</c> holds a value that is not empty,
     /// read from <see cref="Variables"/> when they are handed in, from the process otherwise.
     /// </summary>

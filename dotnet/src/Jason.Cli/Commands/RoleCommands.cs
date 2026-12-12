@@ -48,7 +48,7 @@ public static class RoleCommands
 
     private static Command Add(CliEnvironment env, Option<string?> actor)
     {
-        var command = new Command("add", "Register a role. Give it an entry command to make it launchable.");
+        var command = new Command("add", "Register a role. Give it an entry command to make it launchable. " + ActorOption.ChangesJasonInsideARun);
         var name = new Argument<string>("name") { Description = "The role name, as the work items will spell it — for example researcher." };
         var entryCommand = VerbOptions.Repeatable(
             "--entry-command",
@@ -93,7 +93,7 @@ public static class RoleCommands
     /// </summary>
     private static Command SetProfile(CliEnvironment env, Option<string?> actor)
     {
-        var command = new Command("set-profile", "Say which execution profile a role's work uses, or take the policy away. " + ActorOption.NoDefaultForAnAct);
+        var command = new Command("set-profile", "Say which execution profile a role's work uses, or take the policy away. " + ActorOption.NoDefaultForAnAct + " " + ActorOption.ChangesJasonInsideARun);
         var name = new Argument<string>("name") { Description = "The role whose policy changes — for example researcher." };
         var executionProfile = ExecutionProfileOption();
         var clear = new Option<bool>("--clear")
