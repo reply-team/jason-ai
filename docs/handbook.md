@@ -518,8 +518,9 @@ and `toast-host`, are refused there too, exit 3. Every read stays, `status`, `ru
 ever, and never a file under the data directory's own entries (`state`, `config`, `run`, `plugins`, `logs`, `work` and
 the rest of what Jason puts there) but that work directory, each link on the way followed; on Windows a file on a
 share, by a device path or from a named stream is not read either. Such a file is refused before it is opened, exit 1,
-by a sentence that names the option and nothing of the file. That is a higher bar, not a boundary, as the runtime's
-refusal of a run is. Outside a run nothing changes.
+by a sentence that names the option and nothing of the file. The file `doctor --output` writes is held to the same rule,
+refused before anything is collected; a dry run writes nothing and is not. That is a higher bar, not a boundary, as the
+runtime's refusal of a run is. Outside a run nothing changes.
 
 The CLI reaches the runtime at the address its descriptor names, on this machine's loopback. It takes the proxy the
 environment names (`http_proxy` and the rest, or the system's) only where that proxy is itself on loopback, as an agent

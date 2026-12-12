@@ -51,6 +51,22 @@ internal static class RunFiles
         return Readable(env, attempt, path) ? null : Sentence(option);
     }
 
+    /// <summary>
+    /// The sentence that refuses <paramref name="path"/> as the file <paramref name="option"/> writes, by the same rule as a
+    /// file read into a request, or null where it may be written: always outside a run.
+    /// </summary>
+    public static string? WriteRefusal(CliEnvironment env, string option, string path)
+    {
+        ArgumentNullException.ThrowIfNull(env);
+        if (env.AttemptFromEnvironment() is not { Length: > 0 } attempt || Readable(env, attempt, path))
+        {
+            return null;
+        }
+
+        return $"{option} was not written: inside a run (JASON_ATTEMPT_ID names an attempt) this CLI writes no bundle under the data directory's own entries but in the attempt's own work directory"
+            + (OperatingSystem.IsWindows() ? ", and none on a share, by a device path or to a named stream." : ".");
+    }
+
     /// <summary>What a refused file option is told, on standard error: the option and the rule, nothing of the file.</summary>
     public static string Sentence(string option) =>
         $"{option} was not read: inside a run (JASON_ATTEMPT_ID names an attempt) this CLI reads no file under the data directory's own entries into a request but those in the attempt's own work directory"

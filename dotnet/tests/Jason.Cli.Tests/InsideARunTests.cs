@@ -561,6 +561,36 @@ public class InsideARunFileOptionsTests
         run.AssertRefused(exit, "--note-file");
     }
 
+    /// <summary>
+    /// Inside a run the diagnostic bundle's <c>--output</c> is held to the same rule: a file under one of the data
+    /// directory's own entries is refused before anything is collected or written, and nothing is put there; the attempt's
+    /// own work directory is not refused, and nor is a dry run, which writes nothing.
+    /// </summary>
+    [Fact]
+    public async Task Inside_a_run_the_doctor_s_output_is_never_written_under_the_installation_s_own_entries()
+    {
+        using var run = new Run(InsideARun);
+        var held = Path.Combine(run.Paths.Root, "plugins", "jason-doctor.json");
+        var own = Path.Combine(run.Paths.AttemptWorkDirectory(WorkItem, Attempt), "jason-doctor.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+
+        var exit = await run.RunAsync("doctor", "--output", held);
+        var (refused, asked) = (run.Output.ToString(), run.Requests.Count);
+        await run.RunAsync("doctor", "--dry-run", "--output", held);
+        await run.RunAsync("doctor", "--output", own);
+
+        Assert.True((exit, asked) == (ExitCodes.ApiError, 0), $"exit {exit}, {asked} requests: {refused}{run.Error}");
+        Assert.Equal(DoctorRefusal, (string?)System.Text.Json.Nodes.JsonNode.Parse(refused)?["error"]?["message"]);
+        Assert.False(File.Exists(held), "The bundle was written under the installation's own entries.");
+        Assert.DoesNotContain("--output was not written", run.Output.ToString()[refused.Length..], StringComparison.Ordinal);
+        Assert.NotEqual(asked, run.Requests.Count);
+    }
+
+    /// <summary>What a refused <c>--output</c> says: the option and the rule, and nothing of the file.</summary>
+    private static string DoctorRefusal =>
+        "--output was not written: inside a run (JASON_ATTEMPT_ID names an attempt) this CLI writes no bundle under the data directory's own entries but in the attempt's own work directory"
+        + (OperatingSystem.IsWindows() ? ", and none on a share, by a device path or to a named stream." : ".");
+
     /// <summary>On Windows, the paths a run never reads, whatever they lead to.</summary>
     public static TheoryData<string> NeverRead => ["share", "device", "device_share", "stream"];
 
