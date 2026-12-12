@@ -91,8 +91,7 @@ profile by name, and a rename would quietly break every one of them.
 **Nothing inside a run makes, changes, disables or enables a profile.** A profile says what program agent work is
 started with, and that is the person's to choose: `profile.create`, `profile.update`, `profile.disable` and
 `profile.enable` sent from inside an attempt are refused `decided_inside_a_run` before the body is read, and nothing is
-written, as naming the default is (§3) and as pointing a role at a profile is. That is a higher bar, not a boundary: a
-run that dropped the header would not be told apart.
+written, as naming the default is (§3) and as pointing a role at a profile is. That is a higher bar, not a boundary.
 
 ## 3. Which profile runs a piece of work
 

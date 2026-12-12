@@ -787,7 +787,7 @@ public class InsideARunInstallationVerbsTests
         ["JASON_WORK_ITEM_ID"] = WorkItem,
     };
 
-    /// <summary>The runtime's controls and the installation's moves, which a run could reach before this bar: by their words.</summary>
+    /// <summary>Some of the verbs the bar refuses, the runtime's controls and the installation's moves, by their words.</summary>
     public static TheoryData<string> ControlsAndMoves => ["runtime drain", "runtime resume", "runtime stop", "update rollback", "export <file>", "import <file>"];
 
     /// <summary>

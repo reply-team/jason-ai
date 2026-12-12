@@ -10,9 +10,9 @@ namespace Jason.Cli;
 /// run nothing changes.
 /// </summary>
 /// <remarks>
-/// A higher bar, not a boundary, as the runtime's refusal is: the variable is a claim, not a proof. Most of these act on
-/// the machine without asking the runtime anything, so only the CLI can refuse them; the ones that ask it — the runtime's
-/// stop, drain and resume — are refused here before the request, as the runtime would refuse the request.
+/// A higher bar, not a boundary, as the runtime's refusal is. Most of these act on the machine without asking the runtime
+/// anything, so only the CLI can refuse them; the ones that ask it — the runtime's stop, drain and resume — are refused
+/// here before the request, as the runtime would refuse the request.
 /// </remarks>
 public static class RunVerbs
 {
