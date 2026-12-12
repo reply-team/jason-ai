@@ -140,3 +140,20 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Jason could not be built.' }
           }
           ./.github/scripts/Test-CodexHost.ps1 -Jason $jason -WithoutSandbox:($env:WITHOUT_SANDBOX -eq 'true')
+
+      # The two machines a person is likelier to have than this one: one with no PowerShell 7, as a fresh Windows is, so that
+      # Windows PowerShell 5.1 is the shell Codex finds, and one where Codex came from npm, as Codex's own page installs it.
+      # Each is the same proof again, against the build the first step made.
+      - name: A role run by Codex, with Windows PowerShell 5.1 the one shell on the search path
+        if: matrix.system == 'Windows'
+        shell: pwsh
+        run: |
+          $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason-desktop\resources\bundle\jason.exe'
+          ./.github/scripts/Test-CodexHost.ps1 -Jason $jason -WindowsPowerShellOnly
+
+      - name: A role run by Codex, installed by npm
+        if: matrix.system == 'Windows'
+        shell: pwsh
+        run: |
+          $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason-desktop\resources\bundle\jason.exe'
+          ./.github/scripts/Test-CodexHost.ps1 -Jason $jason -Npm

@@ -431,7 +431,7 @@ public class AgentPreflightTests
         var stored = await fresh.WorkItems.AsNoTracking().SingleAsync(w => w.PublicId == item.PublicId, Ct);
         Assert.Equal(WorkItemStatus.Failed, stored.Status);
         Assert.Equal(AttemptErrors.HostNotAvailable, stored.LastError!.Code);
-        Assert.Contains("KB5120998", stored.LastError.Message, StringComparison.Ordinal);
+        Assert.Contains("Windows 10 and Windows Server do not get it", stored.LastError.Message, StringComparison.Ordinal);
         Assert.Null((await fresh.Attempts.AsNoTracking().SingleAsync(Ct)).Launch);
     }
 

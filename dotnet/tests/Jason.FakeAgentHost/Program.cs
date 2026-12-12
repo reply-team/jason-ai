@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
+using Jason.Contracts.Programs;
 using Jason.FakeAgentHost;
 
 // A stand-in agent host. It is handed one JSON envelope on stdin, reads the descriptor named in it whenever it
@@ -26,7 +27,20 @@ Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush
 // CLI runs in, as a company's would be. What Codex says and how it ends are handed on as they are.
 if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROGRAM") is { Length: > 0 } codex)
 {
-    var relayed = new ProcessStartInfo(codex, [.. args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)), "-c", "model_provider=\"lmstudio\""])
+    // Codex as npm installs it on Windows is a `codex.cmd`, which Jason never starts: it reads the shim and starts what the shim
+    // starts, node and Codex's own script, as it does for a profile's program. The relay does the same, by the same lookup.
+    var start = codex;
+    IReadOnlyList<string> launch = [];
+    if (OperatingSystem.IsWindows() && codex.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+    {
+        var search = new ProgramSearchPath(Path.GetDirectoryName(codex), Environment.GetEnvironmentVariable("PATHEXT"));
+        var onPath = new ProgramSearchPath(Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATHEXT"));
+        var found = ProgramLookup.Find(Path.GetFileNameWithoutExtension(codex), search, onPath);
+        start = found.Path ?? throw new InvalidOperationException($"The shim {codex} comes to no program: {found.Outcome}.");
+        launch = found.Launch;
+    }
+
+    var relayed = new ProcessStartInfo(start, [.. launch, .. args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)), "-c", "model_provider=\"lmstudio\""])
     {
         UseShellExecute = false,
         CreateNoWindow = true,

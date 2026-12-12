@@ -539,8 +539,8 @@ The [host matrix](execution-profiles.md#12-the-hosts) says what was built from d
 been run on an account.
 
 Codex CLI is named the same way: install it from [its own page](https://github.com/openai/codex), sign in with
-`codex login`, then name it. On Windows a role run by Codex needs Windows 11 with its update of August 2026
-or a later one, as [the Codex section](execution-profiles.md#codex-cli) says.
+`codex login`, then name it. On Windows a role run by Codex works on Windows 11 with its update of August 2026
+or a later one; [the Codex section](execution-profiles.md#codex-cli) says what was measured.
 
 ```sh
 codex login

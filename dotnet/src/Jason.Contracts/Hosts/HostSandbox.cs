@@ -24,8 +24,9 @@ public static class HostSandbox
         ArgumentNullException.ThrowIfNull(present);
         return kind == AgentHostKind.Codex && windows && !present()
             ? "codex keeps a role inside Microsoft eXecution Containers, a sandbox this Windows does not have. Windows 11 "
-                + "brings it with its update of August 2026, KB5120998 (KB5120996 on 26H1), and with every later one: install "
-                + "what Windows Update offers, or put another host in the profile."
+                + "brings it with its update of August 2026 (September 2026 for 26H2) and with every later one: install what "
+                + "Windows Update offers, or put another host in the profile. Windows 10 and Windows Server do not get it: use "
+                + "Windows 11, or put another host in the profile."
             : null;
     }
 }

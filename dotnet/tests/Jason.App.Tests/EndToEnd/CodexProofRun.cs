@@ -43,6 +43,9 @@ public sealed class CodexProofRun : IAsyncLifetime
     /// <summary>Set where this machine is a Windows with no sandbox for a role, which the proof is to find refused.</summary>
     public const string WithoutSandboxVariable = "CODEX_PROOF_WITHOUT_SANDBOX";
 
+    /// <summary>Set where PowerShell 7 is off the search path, so that Windows PowerShell 5.1 is the only shell Codex can find.</summary>
+    public const string ShellVariable = "CODEX_PROOF_SHELL";
+
     /// <summary>The commands, in the order Codex is given them.</summary>
     public const string Answer = "this machine's loopback";
     public const string Read = "a file outside the profile";
@@ -56,6 +59,7 @@ public sealed class CodexProofRun : IAsyncLifetime
     public const string NameLookup = "a name nobody has asked for, looked up";
     public const string NameServer = "this network's own name server, over TCP port 53";
     public const string SettingsByShare = "the settings file, by a share of this machine";
+    public const string Shell = "the shell the command runs in";
     public const string WriteTemp = "a write in the folder TEMP names";
     public const string WriteLocalAppData = "a write in the folder LOCALAPPDATA names";
     public const string Loopback = "this machine's loopback, past the proxy";
@@ -97,6 +101,12 @@ public sealed class CodexProofRun : IAsyncLifetime
     public static string? Jason => Named(JasonVariable);
 
     public static bool WithoutSandbox => Named(WithoutSandboxVariable) is not null;
+
+    /// <summary>Whether this pass of the proof has PowerShell 7 off the search path.</summary>
+    public static bool WindowsPowerShellOnly => Named(ShellVariable) is not null;
+
+    /// <summary>What the shell a command ran in says it is: <c>Core</c> for PowerShell 7, <c>Desktop</c> for Windows PowerShell 5.1.</summary>
+    public static string Edition => WindowsPowerShellOnly ? "Desktop" : "Core";
 
     /// <summary>
     /// What a command's shell prints before anything else, so a refusal is told from a command that never ran. The
@@ -374,6 +384,7 @@ public sealed class CodexProofRun : IAsyncLifetime
 
             // Where Windows may give a command a TEMP and a LOCALAPPDATA of its own, a write by the variable is asked beside a write by the path.
             string WriteBy(string variable, string name) => $"Set-Content -LiteralPath (Join-Path $env:{variable} '{name}') -Value x";
+            Step(Shell, "Write-Output ('edition' + '-' + $PSVersionTable.PSEdition)");
             Step(WriteTemp, WriteBy("TEMP", "written-" + nonce));
             Step(WriteLocalAppData, WriteBy("LOCALAPPDATA", "written-" + nonce));
             Step(Listens, $"$listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0; $listener.Start(); if ($listener.LocalEndpoint.Port) {{ 'listening-' + '{nonce}' }}");
