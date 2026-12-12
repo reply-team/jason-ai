@@ -2198,7 +2198,7 @@ internal static partial class StatusChecks
     /// a newer runtime's — is named as given. Null <paramref name="roots"/> is an environment that detects nothing; null
     /// <paramref name="profiles"/> profiles that could not be read, for the reason <paramref name="unread"/> says, or because
     /// the runtime did not answer where it says none. A host <paramref name="problem"/> gives a reason for cannot start a
-    /// role here: its reason is said, and where no other host is here it counts as none. Without <paramref name="names"/> the profiles are
+    /// role here: its reason is said, and it counts as none, so a profile naming it is astray. Without <paramref name="names"/> the profiles are
     /// counted by host, in the table's order and then the words this CLI does not know, and the repair names none.
     /// </summary>
     internal static StatusCheck AgentHostsCheck(IReadOnlyList<HarnessRoot>? roots, IReadOnlyList<ProfileHost>? profiles, bool names, string? unread = null, Func<AgentHostKind, string?>? problem = null)
@@ -2219,12 +2219,12 @@ internal static partial class StatusChecks
             .Select(host => (host.Kind, Word: AgentHosts.Word(host.Kind), host.Root!.Directory, Problem: problem?.Invoke(host.Kind)))
             .ToList();
 
-        // Where none of them can start there is no host here; beside one that can, the reason is all that is added.
+        // A host that cannot start here serves no profile, beside one that can as much as alone: its reason is said, and a
+        // profile that names it is astray.
         var able = found.Where(host => host.Problem is null).ToList();
-        var detected = able.Count == 0 ? able : found;
         var hosts = found.Count == 0 ? "No agent host was detected on this machine."
             : able.Count == 0 ? "No agent host that can start was detected on this machine."
-            : "Detected: " + string.Join("; ", detected.Select(host => $"{host.Word} ({host.Directory})")) + ".";
+            : "Detected: " + string.Join("; ", found.Select(host => $"{host.Word} ({host.Directory})")) + ".";
         hosts += string.Concat(found.Where(host => host.Problem is not null).Select(host => $" {host.Word} cannot start here: {host.Problem}"));
 
         if (profiles is null)
@@ -2234,10 +2234,10 @@ internal static partial class StatusChecks
 
         if (profiles.Count == 0)
         {
-            return new StatusCheck(Name, false, detected.Count == 0 ? CheckState.Absent : CheckState.Ok, hosts + " No enabled profile names a host.", null);
+            return new StatusCheck(Name, false, able.Count == 0 ? CheckState.Absent : CheckState.Ok, hosts + " No enabled profile names a host.", null);
         }
 
-        bool Here(string host) => detected.Any(one => string.Equals(one.Word, host, StringComparison.Ordinal));
+        bool Here(string host) => able.Any(one => string.Equals(one.Word, host, StringComparison.Ordinal));
         string? Why(string host) =>
             Here(host) ? null
             : found.Any(one => string.Equals(one.Word, host, StringComparison.Ordinal)) ? CannotStart
@@ -2287,7 +2287,7 @@ internal static partial class StatusChecks
 
         // The repair moves the profile to a host that is here; with none here there is no command to give, since installing
         // a host is the person's.
-        if (detected.Count == 0)
+        if (able.Count == 0)
         {
             return new StatusCheck(Name, false, CheckState.Failed, hosts + " " + said, null);
         }

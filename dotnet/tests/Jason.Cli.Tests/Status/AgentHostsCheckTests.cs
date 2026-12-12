@@ -358,14 +358,15 @@ public sealed class AgentHostsCheckTests
     }
 
     /// <summary>
-    /// Beside a host that can start, the sentence is all that is added: the state and the repair are what they were, and a
-    /// repair that names a host names the one that can start.
+    /// Beside a host that can start, a profile that names the one that cannot is astray, whatever else is detected: the
+    /// check fails with the sentence and the repair moves the profile to the host that can. A profile that names a host that
+    /// can start, and no profile at all, leave the state and the repair what they were, with the sentence added to the fact.
     /// </summary>
     [Fact]
-    public void A_host_that_cannot_start_here_beside_one_that_can_adds_its_sentence_alone()
+    public void A_host_that_cannot_start_here_beside_one_that_can_is_astray_and_adds_its_sentence()
     {
         HarnessRoot[] both = [CodexRoot, .. Detected];
-        ProfileHost[][] each = [[], [new("local-claude", Claude)], [new("night-run", "codex")], [new("local-gemini", "gemini_cli")]];
+        ProfileHost[][] each = [[], [new("local-claude", Claude)], [new("local-gemini", "gemini_cli")]];
 
         Assert.All(each, profiles =>
         {
@@ -373,9 +374,22 @@ public sealed class AgentHostsCheckTests
             var after = StatusChecks.AgentHostsCheck(both, profiles, names: true, problem: NoCodex);
 
             Assert.Equal((before.State, before.Required), (after.State, after.Required));
+            Assert.Equal(before.Fix, after.Fix);
             Assert.Equal(before.Fact, after.Fact.Replace($" codex cannot start here: {NoSandbox}", string.Empty, StringComparison.Ordinal));
             Assert.Contains(NoSandbox, after.Fact, StringComparison.Ordinal);
         });
+
+        var astray = StatusChecks.AgentHostsCheck(both, [new("night-run", "codex")], names: true, problem: NoCodex);
+        Assert.Equal(CheckState.Failed, astray.State);
+        Assert.False(astray.Required);
+        Assert.Contains("night-run names codex, a host that cannot start here", astray.Fact, StringComparison.Ordinal);
+        Assert.Contains(NoSandbox, astray.Fact, StringComparison.Ordinal);
+        Assert.StartsWith("jason profile update night-run --host claude_code", astray.Fix, StringComparison.Ordinal);
+
+        var counted = StatusChecks.AgentHostsCheck(both, [new("night-run", "codex")], names: false, problem: NoCodex);
+        Assert.Equal(CheckState.Failed, counted.State);
+        Assert.Contains("codex 1, a host that cannot start here", counted.Fact, StringComparison.Ordinal);
+
         Assert.Equal(
             "jason profile update local-claude --host gemini_cli --program gemini",
             StatusChecks.AgentHostsCheck([CodexRoot, new([AgentHostKind.GeminiCli], "gemini")], each[1], names: true, problem: NoCodex).Fix);
