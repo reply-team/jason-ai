@@ -18,7 +18,8 @@ namespace Jason.Cli.Session;
 /// permission settings' to decide.
 /// </summary>
 /// <remarks>
-/// Exit codes are the CLI's: 0 the terminal started (or, for a dry run, would be), 1 refused — by the runtime, or because
+/// Exit codes are the CLI's: 0 the terminal started (or, for a dry run, would be), 1 refused — inside a run, as
+/// <c>session open</c> is (<see cref="RunVerbs"/>), by the runtime, or because
 /// nothing waits on the item, the host is unknown or not installed, the recorded folder is not there, no folder is
 /// recorded and no home folder is named, or no terminal is found or starts — and 3 no runtime to ask. Every refusal that
 /// leaves the item waiting says how to do the same by hand.
@@ -35,6 +36,14 @@ public static class SessionOpener
     {
         ArgumentNullException.ThrowIfNull(env);
         ArgumentException.ThrowIfNullOrEmpty(id);
+
+        // Inside a run nothing opens a session, by the verb or by the link that does what it does: refused here, which every
+        // door to it reaches, before the runtime is asked anything.
+        if (RunVerbs.Refuses(env, "session open"))
+        {
+            env.Error.WriteLine(RunVerbs.Sentence);
+            return ExitCodes.ApiError;
+        }
 
         var approval = kind == PromptKind.Approval;
         var noun = approval ? "approval" : "question";

@@ -179,7 +179,7 @@ public sealed class AgentLaunchPlanner(AgentPreflight preflight, ProgramResolver
         string? problem;
         try
         {
-            problem = host.LaunchProblem();
+            problem = host.LaunchProblem(startedAs[^1]);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

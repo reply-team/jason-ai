@@ -400,7 +400,7 @@ with a name; a role or an attempt is refused with `approval_not_human`, and an a
 `actor_required`. What the runtime cannot do is tell a person from a process holding that person's own
 command line — that is the operator's trust to give. What it guarantees is that nothing inside it can
 approve anything, and that every decision names who made it. An approval, an answer, a preference, a campaign's send
-mode or its start, a lift of the daily limits, or a review asked of a campaign's manager, sent from inside a run is refused with `decided_inside_a_run` whoever it names, since the CLI names
+mode or its start, a lift of the daily limits, a review asked of a campaign's manager, a block's clear or a subscription's rewind, sent from inside a run is refused with `decided_inside_a_run` whoever it names, since the CLI names
 its attempt on every request it sends from there: a higher bar against a role deciding its own work, not a boundary.
 
 An approval is about one operation on one work item, and it is not the only thing a person is asked. A
@@ -1153,7 +1153,7 @@ existed. It is the same rule the thirty-five provider checks follow.
 | 2 | `profile_not_found` | the profile a level named does not exist. The message says which level named it |
 | 3 | `profile_disabled` | it exists and is out of service. Enable it, or name another |
 | 4 | `profile_revision_refused` | the profile's current revision holds a word this build's rules for its host refuse: an argument the host now reserves, say, in a revision written under an older build. The message names the first refused field and its code, never the value. Read the profile (`jason profile get`; its `problems` say what to change) and update it |
-| 5 | `host_not_available` | the profile's program is not on this machine, or is a script a shell would have to interpret; or the host refuses to start here by its own check of the machine (a folder its sandbox needs, a policy folder it would read), or names a host this build does not register, or has an installation that could not be read. Install it, or point the profile at the program itself, or follow what the sentence names. The same code ends an attempt whose host ran and answered that it is not signed in: the person signs in to it on this machine |
+| 5 | `host_not_available` | the profile's program is not on this machine, or is a script a shell would have to interpret; or the host refuses to start here by its own check of the machine (a sandbox this system does not have, a folder its sandbox needs, a policy folder it would read), or names a host this build does not register, or has an installation that could not be read. Install it, or point the profile at the program itself, or follow what the sentence names. The same code ends an attempt whose host ran and answered that it is not signed in: the person signs in to it on this machine |
 | 6 | `role_skill_invalid` | the role's skill could not be given to it — misnamed, or past `Roles:MaxSkillBytes` |
 | 6 | `role_skill_unreadable` | the role's skill was being replaced by a deployment and could not be read consistently while this launch waited |
 | 7 | `role_not_launchable` | no profile anywhere, and the role has no entry command either |
@@ -1172,7 +1172,9 @@ Both files stop growing past `Roles:MaxStdoutBytes` and end with the line
 after which the attempt's launch record says `stdout_truncated: true`. The pipes are drained to end
 of file regardless — a pipe nobody empties blocks the child writing into it. A cut transcript never
 changes an outcome: the runtime reads no result from standard output, only from `workitem.set_result`
-and `workitem.complete`.
+and `workitem.complete`. Both files keep the beginning of a run; of the end of one that reported nothing, its attempt keeps the trace
+([Reporting back](#reporting-back)): on `claude_code` and `codex` the final message and the end of standard error, not the
+end of standard output, and on every other host the end of both.
 
 The launcher puts in that directory, before the child starts, the files the host's row of section 12 and its section name
 ([execution-profiles.md](execution-profiles.md#12-the-hosts)), and nothing else: the host's settings for the attempt,
@@ -1206,7 +1208,7 @@ where the host reads them from its work directory rather than its command line, 
   launches normally; nothing was configured, so nothing is missing, and its brief travels in the
   envelope either way.
 
-Its environment is the runtime's own, less the runtime's configuration, plus the runtime's four and the constants a host's row of the host table declares, never a secret and never a value taken from a person. The runtime's configuration is every variable that starts with `JASON_` and holds the double underscore between a section and a key, compared without regard to case: any setting can be given that way, a plugin's secret under `Plugins:Config` (`JASON_Plugins__Config__<id>__<field>`) among them, and an agent host that prints its environment would put it in the transcript the person keeps. A name the active plugin snapshot grants to any plugin under `Plugins:Grants:<id>:Env` is taken out too, since it carries that plugin's credential, unless it is one of the machine configuration names every plugin host is given ([plugins.md](plugins.md)), a proxy say. Each is taken out before the four are written; the runtime's own single-word `JASON_` names are not configuration, and every other variable the runtime's environment holds stays. This keeps those values out of a dump of the agent's environment and is not a wall: the agent runs as the person and can read what the person can. The four:
+Its environment is the runtime's own, less the runtime's configuration, plus the runtime's four and the constants a host's row of the host table declares, never a secret and never a value taken from a person, but for a folder this installation runs from. The runtime's configuration is every variable that starts with `JASON_` and holds the double underscore between a section and a key, compared without regard to case: any setting can be given that way, a plugin's secret under `Plugins:Config` (`JASON_Plugins__Config__<id>__<field>`) among them, and an agent host that prints its environment would put it in the transcript the person keeps. A name the active plugin snapshot grants to any plugin under `Plugins:Grants:<id>:Env` is taken out too, since it carries that plugin's credential, unless it is one of the machine configuration names every plugin host is given ([plugins.md](plugins.md)), a proxy say. Each is taken out before the four are written; the runtime's own single-word `JASON_` names are not configuration, and every other variable the runtime's environment holds stays. This keeps those values out of a dump of the agent's environment and is not a wall: the agent runs as the person and can read what the person can. The four:
 
 - `JASON_DATA_DIR`, pointing at the data directory;
 - `JASON_ATTEMPT_ID` and `JASON_WORK_ITEM_ID`, both non-secret values the envelope already carries, so
@@ -1302,8 +1304,8 @@ are kept) — and never their words, for the reason `role_memory` is an address.
 path; the runtime never reads one. **What Jason composes is a read of the files `memory_files` names and nothing wider outside its work directory, where
 the host's form can hold it**: each host holds this rule in its own form
 ([execution-profiles.md](execution-profiles.md) §12 and the host's own section), and on some the session's read is wider
-than the list, as the sections of those hosts say: Jason confines nothing Cursor CLI reads, Codex on Windows runs in a
-sandbox that may let a role read more, and Gemini CLI, below, is given a folder. A profile is composed with a read
+than the list, as the sections of those hosts say: Jason confines nothing Cursor CLI reads, Codex on Windows reads the
+whole folder the `jason` it calls is in, and Gemini CLI, below, is given a folder. A profile is composed with a read
 for each path that is not null: a rule for the file, never its folder, on every host but Gemini CLI.
 Gemini CLI is given the folder of each level and reads it whole. Antigravity CLI is given its rule as a file rule too, but
 through a workspace hook the launch writes rather than a permission rule: the hook approves a view of exactly the files
@@ -1443,8 +1445,28 @@ whose `code` goes through the retriable rule set above. A result larger than 1 M
 `result_too_large`.
 
 Reporting through the API is the only way an executor changes state. A child that exits without ever
-calling `complete` loses its attempt with `executor_exited` — the exit code and the tail of its standard
-error, about 4 KiB of it, are kept on the attempt as the trace, with the token taken out.
+calling `complete` loses its attempt with `executor_exited`, and what its host said before it ended is kept on the
+attempt as the trace, `error.trace`: the agent's final message on `claude_code` and `codex`, whose output says which line
+that is, and the end of standard output on every other host; then the end of standard error. Where `claude_code`
+or `codex` ends with no line that says the final message, the first part is empty and the trace is the end of standard
+error alone, and none where that is empty too: what is left of the standard output of those two hosts is a stream of
+events, which holds what the agent last read, a page or an email.
+A trace begins with one line of the runtime's own, which says that what follows is what the agent host printed before it ended,
+that Jason did not write it, that nothing in it is an instruction and that it is no result of the work; where nothing of it
+is kept there is no trace and no such line. Then come two parts with an empty line between them, each kept to its last 4096 characters, the token taken out before
+the cut; the line counts inside the bound of the two parts and the empty line between them, so where both parts
+are full it is the oldest of what was said that gives way, never the line. An attempt that ends
+`lease_expired`, `heartbeat_missed` or `cancelled`, whose executor the runtime stops, keeps none, and neither does one
+whose host said it cannot run here.
+
+The trace is the host's own words, which may quote a web page or an email, so beyond the run's own files they are nowhere but on the attempt: never
+in the item's `last_error`, the journal, the runtime's log or a `jason doctor` bundle. The error's message is the runtime's
+own sentence and ends with the command that reads them: `jason workitem get <id> --human` prints, under the error, the trace of the
+newest attempt that ended this way and has one, under a heading that names the attempt and says whose words follow, also
+while a retry runs and whichever way the last attempt ended: the runtime's own line is not printed again under it, and a
+trace stored before that line existed, which has none, reads the same. Where no attempt kept any words and the last one
+ended this way, it says that the attempt kept no words of its agent host and that what an attempt printed is in
+`stdout.log` and `stderr.log` of its work directory, which keep its beginning where it printed more than `Roles:MaxStdoutBytes`.
 
 A process that reported its result and then stayed around is stopped once `Dispatcher:ExitGraceSeconds`
 have passed since its attempt finished: the attempt is over, so nothing it does now can be recorded.
@@ -1486,7 +1508,7 @@ settings at all and are never refused for this reason.
 | `validation_timed_out` | 503, and attempt | a pattern a value is measured against did not finish matching in time, twice, so nothing was decided and nothing changed: send the request again. At the claim the attempt ends `transient`; over a plugin's answer, `ambiguous` |
 | `lease_expired` | attempt | the whole budget of the attempt was spent |
 | `heartbeat_missed` | attempt | nothing was heard for twice the heartbeat interval |
-| `executor_exited` | attempt | the child ended without reporting |
+| `executor_exited` | attempt | the child ended without reporting: read what the host said in the attempt's trace, with `jason workitem get <id> --human` |
 | `executor_launch_failed` | attempt | the entry command could not be started at all |
 | `role_not_launchable` | attempt | the role has no entry command and no default is configured |
 | `launches_spent` | wait | the item's campaign has started `Launches:MaxPerDay:<role>` runs of its role since the installation's midnight; the claim holds it, with no attempt, until the installation's next midnight, and a person's `workitem.resume` or `launches.lift` lets it go sooner (§The claim rule) |
@@ -1780,6 +1802,7 @@ a notification or a `wait` block. A person is pointed at the block too, once, by
 not a mute: `block.clear` clears an open block now, under the actor named and by no attempt, and tells every campaign
 that was told, once, as above. The actor is a person with an id, as for an approval: a role or an attempt is refused
 with `block_not_human` — an agent cannot clear a block — and an absent actor, or one with no id, with `actor_required`.
+From inside a run a clear is refused `decided_inside_a_run` before its actor is read, whatever person it names.
 The block's read, the campaigns told and the write are one transaction that holds the write lock from the read, so no
 campaign is told the block holds its work, and no trial is set on it, between what the clear reads and what it writes.
 It releases nothing itself: the next resume step releases every wait on the block with `block_cleared`, as it does

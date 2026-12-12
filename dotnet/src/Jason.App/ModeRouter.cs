@@ -4,6 +4,7 @@ using Jason.Cli.Cards;
 using Jason.Cli.Link;
 using Jason.Contracts;
 using Jason.Contracts.Discovery;
+using Jason.Contracts.Execution;
 using Jason.Contracts.Notifications;
 using Jason.Contracts.Update;
 using Jason.PluginHost;
@@ -107,9 +108,34 @@ public static class ModeRouter
         return mark;
     }
 
+    /// <summary>
+    /// Whether this process runs inside a run: the environment names an attempt in <c>JASON_ATTEMPT_ID</c>, as the launcher
+    /// names it for the role work a runtime launches, and as no start of a runtime or of its children ever does.
+    /// </summary>
+    internal static bool InsideARun() => Environment.GetEnvironmentVariable(ExecutionEnvironment.AttemptIdVariable) is { Length: > 0 };
+
+    /// <summary>
+    /// What a mode only a runtime starts — the plugin host, the toast host — says inside a run, in one line on standard
+    /// error, before it reads its arguments or its standard input: a runtime starts it from an environment that names no
+    /// attempt, so one started inside a run was started by something else.
+    /// </summary>
+    internal static string ChildRefusal(string mode) =>
+        $"jason {mode}: refused: inside a run ({ExecutionEnvironment.AttemptIdVariable} names an attempt) this mode is never started; only a runtime starts it, and nothing of it was read.";
+
+    /// <summary>The exit code of a refused child mode: rejected, the plugin host's and the toast host's code alike.</summary>
+    internal const int ChildRefused = 3;
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Task<int> RunRuntimeService(string[] args, CancellationToken cancellationToken)
     {
+        // Inside a run no runtime is started, as `runtime start` is refused there: before anything is parsed, prepared,
+        // detached or created.
+        if (InsideARun())
+        {
+            Console.Error.WriteLine(RunVerbs.Sentence);
+            return Task.FromResult(ExitCodes.ApiError);
+        }
+
         var updateLaunch = TakeUpdateLaunch();
 
         RuntimeRunArguments arguments;
@@ -159,7 +185,15 @@ public static class ModeRouter
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Task<int> RunPluginHost(string[] args, CancellationToken cancellationToken) =>
-        PluginHostMode.RunAsync(args[1..], Console.In, Console.Out, Console.Error, cancellationToken);
+        InsideARun()
+            ? RefuseChild(args[0])
+            : PluginHostMode.RunAsync(args[1..], Console.In, Console.Out, Console.Error, cancellationToken);
+
+    private static Task<int> RefuseChild(string mode)
+    {
+        Console.Error.WriteLine(ChildRefusal(mode));
+        return Task.FromResult(ChildRefused);
+    }
 
     /// <summary>
     /// The short-lived child that shows one toast on Windows: its payload on stdin, one outcome on stdout, and the
@@ -167,7 +201,9 @@ public static class ModeRouter
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Task<int> RunToastHost(string[] args, CancellationToken cancellationToken) =>
-        ToastHost.RunAsync(args[1..], Console.In, Console.Out, Console.Error, cancellationToken);
+        InsideARun()
+            ? RefuseChild(args[0])
+            : ToastHost.RunAsync(args[1..], Console.In, Console.Out, Console.Error, cancellationToken);
 
     /// <summary>
     /// The short-lived child an agent host starts to ask whether one tool call is allowed: the call on stdin, one answer

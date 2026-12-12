@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
+using Jason.Contracts.Programs;
 using Jason.FakeAgentHost;
 
 // A stand-in agent host. It is handed one JSON envelope on stdin, reads the descriptor named in it whenever it
@@ -17,6 +19,55 @@ var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInval
 Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8, detectEncodingFromByteOrderMarks: false));
 Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
 Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
+
+// Not a behaviour and not a host: this program standing between the runtime and the Codex CLI the proof of the Codex host
+// names. It starts that CLI on the command line and the standard input it was given, with one setting after them, the
+// model provider Codex asks, which is the test's own server, and with that CLI's path wherever the command line names
+// this program as the Codex it starts; and where the proof names an upstream proxy, that proxy in the environment the
+// CLI runs in, as a company's would be. What Codex says and how it ends are handed on as they are.
+if (args is ["exec", ..] && Environment.GetEnvironmentVariable("CODEX_PROOF_PROGRAM") is { Length: > 0 } codex)
+{
+    // Codex as npm installs it on Windows is a `codex.cmd`, which Jason never starts: it reads the shim and starts what the shim
+    // starts, node and Codex's own script, as it does for a profile's program. The relay does the same, by the same lookup.
+    var start = codex;
+    IReadOnlyList<string> launch = [];
+    if (OperatingSystem.IsWindows() && codex.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+    {
+        var search = new ProgramSearchPath(Path.GetDirectoryName(codex), Environment.GetEnvironmentVariable("PATHEXT"));
+        var onPath = new ProgramSearchPath(Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("PATHEXT"));
+        var found = ProgramLookup.Find(Path.GetFileNameWithoutExtension(codex), search, onPath);
+        start = found.Path ?? throw new InvalidOperationException($"The shim {codex} comes to no program: {found.Outcome}.");
+        launch = found.Launch;
+    }
+
+    var relayed = new ProcessStartInfo(start, [.. launch, .. args.Select(arg => arg.Replace(Environment.ProcessPath!, codex, StringComparison.Ordinal)), "-c", "model_provider=\"lmstudio\""])
+    {
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+    };
+    if (Environment.GetEnvironmentVariable("CODEX_PROOF_UPSTREAM") is { Length: > 0 } upstream)
+    {
+        foreach (var variable in new[] { "http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY" })
+        {
+            relayed.Environment[variable] = upstream;
+        }
+    }
+
+    using var host = Process.Start(relayed) ?? throw new InvalidOperationException("The Codex CLI could not be started.");
+    await using (var input = host.StandardInput.BaseStream)
+    {
+        await Console.OpenStandardInput().CopyToAsync(input);
+    }
+
+    await Task.WhenAll(
+        host.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput()),
+        host.StandardError.BaseStream.CopyToAsync(Console.OpenStandardError()));
+    await host.WaitForExitAsync();
+    return host.ExitCode;
+}
 
 // Not a behaviour and not a host: this program asked to hold a pipe open. It reads no envelope and answers
 // nothing, because what it is for is being something a finished host left behind.

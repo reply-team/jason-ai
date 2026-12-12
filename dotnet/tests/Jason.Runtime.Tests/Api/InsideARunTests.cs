@@ -131,15 +131,16 @@ public class InsideARunTests
     /// manager is among them: a run that asked for one would launch a check-in on no person's word, and a check-in that
     /// asked for its own successor would review for ever. The gate is by operation and never reads the body, so it holds a key nobody has
     /// written yet; refusing some keys in the service instead would be a second mechanism the next sensitive key had to
-    /// remember. The other verbs that take no default actor — a block's clear, a resume, a report and a subscription's
-    /// rewind — are not among them: a resume and a report are a run's to make, and the rest are a person's already by
-    /// their actor. Another is a decision of its own, made here on purpose.
+    /// remember. Of the other verbs that take no default actor, a block's clear and a subscription's rewind are among them:
+    /// each wants a person's name, and a name is what a run would claim, so the header refuses them before the body names
+    /// one (<see cref="RefusedToo"/>). A resume and a report are not: they are a run's to make. Another is a decision of its
+    /// own, made here on purpose.
     /// </summary>
     [Fact]
     public void Exactly_the_verbs_that_are_a_persons_own_word_refuse()
     {
         Assert.Equal(
-            PersonsVerbs.Select(row => row.Data).Order(StringComparer.Ordinal),
+            PersonsVerbs.Select(row => row.Data).Concat([Operations.BlockClear, Operations.SubscriptionRewind]).Order(StringComparer.Ordinal),
             Jason.Runtime.Api.InsideARun.PersonsWord.Order(StringComparer.Ordinal));
     }
 
@@ -168,8 +169,175 @@ public class InsideARunTests
         Assert.True(unread == HttpStatusCode.Forbidden, $"{operation} answered {(int)unread}: {unreadText}");
         Assert.Equal(before, File.ReadAllBytes(api.Paths.UserSettingsFile));
         Assert.Equal(
-            [Operations.NotificationDisable, Operations.NotificationEnable, Operations.PluginGrant, Operations.PluginRevoke, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault],
+            [
+                Operations.NotificationDisable, Operations.NotificationEnable, Operations.PluginGrant, Operations.PluginReload, Operations.PluginRevoke,
+                Operations.ProfileCreate, Operations.ProfileDisable, Operations.ProfileEnable, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault,
+                Operations.ProfileUpdate, Operations.RoleAdd, Operations.RoleSetProfile, Operations.SystemDrain, Operations.SystemResume, Operations.SystemShutdown,
+            ],
             Jason.Runtime.Api.InsideARun.ChangesJason.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// An execution profile names the program the runtime starts for agent work and what it starts it with, so a profile
+    /// made or changed changes what Jason starts, and a role Jason launches is not the person who chose the host: inside a
+    /// run a profile's create and its update are refused by the header alone, before the body is read, and no profile and
+    /// no revision is written. Sent again without the header, each is taken as it always was.
+    /// </summary>
+    [Theory]
+    [InlineData(Operations.ProfileCreate)]
+    [InlineData(Operations.ProfileUpdate)]
+    public async Task A_profile_made_or_changed_from_inside_a_run_is_refused_and_writes_nothing(string operation)
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+        if (operation == Operations.ProfileUpdate)
+        {
+            await api.PostOkAsync<ExecutionProfileDto>(Operations.ProfileCreate, new { name = "night-shift", host = "claude_code", program = "claude", actor = Ada }, Ct);
+        }
+
+        object body = operation == Operations.ProfileCreate
+            ? new { name = "night-shift", host = "claude_code", program = "claude", actor = Ada }
+            : new { name = "night-shift", program = "claude-elsewhere", actor = Ada };
+        var before = await ProfilesAsync(api);
+
+        var (status, text) = await api.PostAsync(operation, body, Inside, Ct);
+        var (unread, unreadText) = await api.PostRawAsync(operation, "{not json", Inside, Ct);
+
+        Assert.True(status == HttpStatusCode.Forbidden, $"{operation} answered {(int)status}: {text}");
+        var error = JsonSerializer.Deserialize<ErrorResponse>(text, JasonJson.Options)!.Error;
+        Assert.Equal("decided_inside_a_run", error.Code);
+        Assert.False(error.Retryable);
+        Assert.Equal(
+            $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and an execution profile, which says what program agent work is started with, is part of it: leave it to the person, or raise it as a decision.",
+            error.Message);
+        Assert.True(unread == HttpStatusCode.Forbidden, $"{operation} answered {(int)unread}: {unreadText}");
+        Assert.Equal(before, await ProfilesAsync(api));
+
+        var (plain, plainText) = await api.PostAsync(operation, body, Ct);
+
+        Assert.True(plain == HttpStatusCode.OK, $"{operation} without the header answered {(int)plain}: {plainText}");
+        Assert.NotEqual(before, await ProfilesAsync(api));
+    }
+
+    /// <summary>Every profile by name with each of its revisions' programs, and the chronicle's lines: what a refused write must leave as it was.</summary>
+    private static async Task<string> ProfilesAsync(RuntimeApiFixture api)
+    {
+        using var scope = api.Resolve<IServiceScopeFactory>().CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
+        var revisions = await db.ExecutionProfileRevisions.AsNoTracking()
+            .OrderBy(r => r.ProfileId).ThenBy(r => r.Number)
+            .Select(r => r.ProfileId + ":" + r.Number + ":" + r.Program)
+            .ToListAsync(Ct);
+        var profiles = await db.ExecutionProfiles.AsNoTracking().OrderBy(p => p.Id).Select(p => p.Name + "@" + p.CurrentRevision).ToListAsync(Ct);
+        var lines = await db.Journal.AsNoTracking().OrderBy(e => e.Id).Select(e => e.Kind).ToListAsync(Ct);
+        return string.Join(" | ", string.Join(",", profiles), string.Join(",", revisions), string.Join(",", lines));
+    }
+
+    /// <summary>
+    /// The other operations a run does not take. Four change what the runtime starts or what Jason is: a profile taken out
+    /// of service or put back, a role added or pointed at a profile, the plugins read again, the runtime stopped, drained or
+    /// resumed. Two are a person's own word, whose actor the body names: a provider's block cleared, and a subscription's
+    /// cursor moved back.
+    /// </summary>
+    public static TheoryData<string> RefusedToo =>
+    [
+        Operations.ProfileDisable,
+        Operations.ProfileEnable,
+        Operations.RoleAdd,
+        Operations.RoleSetProfile,
+        Operations.PluginReload,
+        Operations.SystemShutdown,
+        Operations.SystemDrain,
+        Operations.SystemResume,
+        Operations.BlockClear,
+        Operations.SubscriptionRewind,
+    ];
+
+    /// <summary>
+    /// Each is refused from inside a run by the header alone, before the body is read, so even a body nothing could read
+    /// is answered with the run's refusal and its sentence; the same body sent from outside a run is read, and refused for
+    /// what it is, so the refusal is the run's and nothing changes for a person.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RefusedToo))]
+    public async Task It_is_refused_from_inside_a_run_before_the_body_is_read_and_read_as_ever_from_outside_one(string operation)
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+
+        var (inside, insideText) = await api.PostRawAsync(operation, "{not json", Inside, Ct);
+        var (outside, outsideText) = await api.PostRawAsync(operation, "{not json", Ct);
+
+        Assert.True(inside == HttpStatusCode.Forbidden, $"{operation} from inside a run answered {(int)inside}: {insideText}");
+        var error = JsonSerializer.Deserialize<ErrorResponse>(insideText, JasonJson.Options)!.Error;
+        Assert.Equal("decided_inside_a_run", error.Code);
+        Assert.False(error.Retryable);
+        Assert.Equal(
+            operation switch
+            {
+                Operations.ProfileDisable or Operations.ProfileEnable =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and an execution profile, which says what program agent work is started with, is part of it: leave it to the person, or raise it as a decision.",
+                Operations.RoleAdd or Operations.RoleSetProfile =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and the roles work is given to, with what each one's work is started with, are part of it: leave it to the person, or raise it as a decision.",
+                Operations.PluginReload =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and what a plugin may use is part of it: leave it to the person, or raise it as a decision.",
+                Operations.SystemShutdown or Operations.SystemDrain or Operations.SystemResume =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and whether the runtime runs and claims work is part of it: leave it to the person, or raise it as a decision.",
+                Operations.BlockClear =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Clearing a provider's block is a person's own word that its cause is gone, given outside any run: a role leaves it to the person, or raises it as a decision.",
+                _ =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Moving a subscription's cursor back is a person's own word, given outside any run: a role leaves it to the person, or raises it as a decision.",
+            },
+            error.Message);
+        Assert.True(outside == HttpStatusCode.BadRequest, $"{operation} from outside a run answered {(int)outside}: {outsideText}");
+        Assert.Equal("invalid_request", JsonSerializer.Deserialize<ErrorResponse>(outsideText, JasonJson.Options)!.Error.Code);
+    }
+
+    /// <summary>
+    /// A role added, a profile taken out of service and the runtime drained, each sent from inside a run with a body that
+    /// reads: nothing is written, nothing is journaled and the runtime still claims; sent again from outside a run, each is
+    /// taken as it always was.
+    /// </summary>
+    [Fact]
+    public async Task A_role_a_profile_s_service_and_the_runtime_s_claiming_stay_as_they_were_when_a_run_asks()
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+        await api.PostOkAsync<ExecutionProfileDto>(Operations.ProfileCreate, new { name = "night-shift", host = "claude_code", program = "claude", actor = Ada }, Ct);
+        var requests = new (string Operation, object Body)[]
+        {
+            (Operations.RoleAdd, new { name = "night-writer", entry_command = new[] { "night-writer" }, actor = Ada }),
+            (Operations.ProfileDisable, new { name = "night-shift", actor = Ada, reason = "host being upgraded" }),
+            (Operations.SystemDrain, new { }),
+        };
+        var before = await RunsAsync(api);
+
+        foreach (var (operation, body) in requests)
+        {
+            var (status, text) = await api.PostAsync(operation, body, Inside, Ct);
+            Assert.True(status == HttpStatusCode.Forbidden, $"{operation} from inside a run answered {(int)status}: {text}");
+        }
+
+        Assert.Equal(before, await RunsAsync(api));
+
+        foreach (var (operation, body) in requests)
+        {
+            var (status, text) = await api.PostAsync(operation, body, Ct);
+            Assert.True(status == HttpStatusCode.OK, $"{operation} from outside a run answered {(int)status}: {text}");
+        }
+
+        Assert.NotEqual(before, await RunsAsync(api));
+    }
+
+    /// <summary>The roles, the profiles' service, the dispatcher's state and the chronicle's lines, as one line.</summary>
+    private static async Task<string> RunsAsync(RuntimeApiFixture api)
+    {
+        using var scope = api.Resolve<IServiceScopeFactory>().CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
+        var roles = await db.Roles.AsNoTracking().OrderBy(r => r.Id).Select(r => r.Name).ToListAsync(Ct);
+        var profiles = await db.ExecutionProfiles.AsNoTracking().OrderBy(p => p.Id)
+            .Select(p => p.Name + (p.DisabledAt == null ? ":in_service" : ":disabled"))
+            .ToListAsync(Ct);
+        var lines = await db.Journal.AsNoTracking().OrderBy(e => e.Id).Select(e => e.Kind).ToListAsync(Ct);
+        var dispatcher = api.Resolve<Jason.Runtime.Execution.DispatcherStatus>().State;
+        return string.Join(" | ", string.Join(",", roles), string.Join(",", profiles), dispatcher.ToString(), string.Join(",", lines));
     }
 
     /// <summary>

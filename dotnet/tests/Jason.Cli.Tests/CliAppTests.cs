@@ -1,4 +1,7 @@
+using System.Net;
 using Jason.Cli;
+using Jason.Cli.Doctor;
+using Jason.Cli.Http;
 using Jason.Runtime.Tests;
 
 namespace Jason.Cli.Tests;
@@ -130,5 +133,98 @@ public class CliAppTests
 
         Assert.Equal(ExitCodes.Success, exit);
         Assert.Contains("--actor", output.ToString(), StringComparison.Ordinal);
+    }
+}
+
+/// <summary>
+/// The proxy a call to the runtime takes: the one the environment or the system names, only where it is on this machine's
+/// loopback and does not bypass the runtime's address; otherwise none, so the call goes straight to the runtime.
+/// </summary>
+public class LoopbackProxyTests
+{
+    private static readonly Uri Runtime = new("http://127.0.0.1:5000/v1/workitem.get");
+
+    /// <summary>Proxies on this machine's loopback, as an agent host's own local proxy is.</summary>
+    public static TheoryData<string> OnLoopback => ["http://127.0.0.1:3128", "http://localhost:3128", "http://LOCALHOST:3128", "http://[::1]:3128", "http://127.0.0.2:3128"];
+
+    /// <summary>A proxy on loopback that does not bypass the runtime's address is taken.</summary>
+    [Theory]
+    [MemberData(nameof(OnLoopback))]
+    public void A_proxy_on_loopback_is_taken(string proxy)
+    {
+        var taken = new LoopbackProxy(new Named(new Uri(proxy)));
+
+        Assert.Equal(new Uri(proxy), taken.GetProxy(Runtime));
+        Assert.False(taken.IsBypassed(Runtime));
+    }
+
+    /// <summary>Proxies anywhere but this machine's loopback, by address or by a name that is not <c>localhost</c>.</summary>
+    public static TheoryData<string> Elsewhere => ["http://192.0.2.1:9", "http://10.0.0.1:8080", "http://0.0.0.0:8080", "http://proxy.example:3128", "http://localhost.example:3128", "http://[2001:db8::1]:3128"];
+
+    /// <summary>A proxy anywhere else is not taken: the call goes straight to the runtime.</summary>
+    [Theory]
+    [MemberData(nameof(Elsewhere))]
+    public void A_proxy_anywhere_else_is_not_taken_and_the_call_goes_straight_to_the_runtime(string proxy)
+    {
+        var taken = new LoopbackProxy(new Named(new Uri(proxy)));
+
+        Assert.Null(taken.GetProxy(Runtime));
+        Assert.True(taken.IsBypassed(Runtime));
+    }
+
+    /// <summary>A proxy that bypasses the runtime's address, as one told to reach this machine without it does, stays bypassed.</summary>
+    [Fact]
+    public void A_proxy_that_bypasses_the_runtime_s_address_is_bypassed_as_before()
+    {
+        var taken = new LoopbackProxy(new Named(new Uri("http://127.0.0.1:3128"), bypassed: true));
+
+        Assert.Null(taken.GetProxy(Runtime));
+        Assert.True(taken.IsBypassed(Runtime));
+    }
+
+    /// <summary>Where nothing names a proxy, there is none to take.</summary>
+    [Fact]
+    public void Where_no_proxy_is_named_the_call_goes_straight_to_the_runtime()
+    {
+        var taken = new LoopbackProxy(new Named(null));
+
+        Assert.Null(taken.GetProxy(Runtime));
+        Assert.True(taken.IsBypassed(Runtime));
+    }
+
+    /// <summary>The credentials are the named proxy's own, read and written through.</summary>
+    [Fact]
+    public void The_credentials_are_the_named_proxy_s_own()
+    {
+        var named = new Named(new Uri("http://127.0.0.1:3128"));
+        var credentials = new NetworkCredential("someone", "something");
+
+        _ = new LoopbackProxy(named) { Credentials = credentials };
+
+        Assert.Same(credentials, named.Credentials);
+    }
+
+    /// <summary>
+    /// The diagnostic bundle's requests take a proxy by the same rule: where the environment names no handler of its own,
+    /// the one they are sent through takes a proxy only on loopback.
+    /// </summary>
+    [Fact]
+    public void The_doctor_s_requests_take_a_proxy_by_the_same_rule()
+    {
+        using var paths = new TempPaths();
+
+        using var handler = DoctorComposer.Handler(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+
+        Assert.IsType<LoopbackProxy>(Assert.IsType<SocketsHttpHandler>(handler).Proxy);
+    }
+
+    /// <summary>A proxy as the environment or the system would name it: one address for every destination, bypassed or not.</summary>
+    private sealed class Named(Uri? proxy, bool bypassed = false) : IWebProxy
+    {
+        public ICredentials? Credentials { get; set; }
+
+        public Uri? GetProxy(Uri destination) => proxy;
+
+        public bool IsBypassed(Uri host) => bypassed;
     }
 }

@@ -67,8 +67,9 @@ public static class SkillsCommands
                         skills are deployed all the same. A line that fails is a problem and exits 1, with the
                         skills deployed. Typing this verb is your word to register: where it could not finish (no
                         claude program, or a refusal), the next update or set-up finishes it.
-        In a run:       in a chat turn (JASON_CHAT_TURN) or a launched run (JASON_ATTEMPT_ID) nothing is registered
-                        or taken off, and the line says so; the skills are deployed as ever.
+        In a run:       in a chat turn (JASON_CHAT_TURN) nothing is registered or taken off, and the line says so;
+                        the skills are deployed as ever. In a launched run (JASON_ATTEMPT_ID) the verb is refused
+                        before anything is written, as every verb that writes this installation is.
         One an account: Claude Code holds one registration of it for this account. One Claude Code lists reading
                         from another folder, or from none it could read, is another installation's: this one takes
                         its place, and the line names whose it was. The add points the marketplace jason-cards and

@@ -74,7 +74,8 @@ public interface IAgentHost
 
     /// <summary>
     /// The constants this host's child runs with beside the runtime's own four: a fact of the host class that a launch
-    /// cannot change, since no revision, memory file, setting or person is an input of it. Never a secret, never the
+    /// cannot change, since no revision, memory file, setting or person is an input of it, but for a folder this installation
+    /// runs from, which is the host's to name. Never a secret, never the
     /// token, and never a name of the runtime's own or one that starts with its prefix; <see cref="LaunchEnvironment"/>
     /// refuses such a name. The default adds nothing.
     /// </summary>
@@ -86,6 +87,12 @@ public interface IAgentHost
     /// sentence of the host's own that names the path it cannot use, never the host's own message about it.
     /// </summary>
     string? LaunchProblem() => null;
+
+    /// <summary>
+    /// <see cref="LaunchProblem()"/> for a host whose answer depends on the file that starts it: <paramref name="program"/>
+    /// is the last word of the launch, the file the machine starts. A host that has no use for it need not override this.
+    /// </summary>
+    string? LaunchProblem(string program) => LaunchProblem();
 
     /// <summary>
     /// The command one attempt of <paramref name="revision"/> is started with. Called once per attempt: the
@@ -141,6 +148,22 @@ public interface IAgentHost
     /// relies on that: an envelope written another way is not promised to arrive whole.
     /// </summary>
     string FrameStdin(string envelopeJson) => envelopeJson;
+
+    /// <summary>
+    /// What the agent said, where one line of this host's standard output is the line that says it, and otherwise null:
+    /// the last such line of a run is the agent's final message, kept on an attempt that ended without a report. Read
+    /// for a person and never for an outcome, so a line that is not what it should be is null and never an error. A host
+    /// whose output is kept as it came says nothing here.
+    /// </summary>
+    string? FinalMessage(string stdoutLine) => null;
+
+    /// <summary>
+    /// Whether this host has a reader of its final message, <see cref="FinalMessage"/>. Its standard output is then a stream
+    /// of events, and an attempt that ended without a line that says the final message keeps no raw end of that stream:
+    /// a tool result in it may be a page or an email. A host whose output is kept as it came has none, and its raw end is
+    /// the trace.
+    /// </summary>
+    bool ReadsFinalMessage => false;
 
     /// <summary>
     /// Whether a file name is the launcher script this host's own installer writes, which a profile may name by its

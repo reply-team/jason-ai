@@ -34,13 +34,24 @@ internal static class ChildPwsh
     /// </summary>
     internal static ProcessStartInfo StartInfo(string directory)
     {
+        var start = StartInfoOrNull(directory);
+        Assert.SkipWhen(start is null, "PowerShell 7 is not on this machine's PATH; every CI runner has it.");
+        return start!;
+    }
+
+    /// <summary>
+    /// The same start as <see cref="StartInfo"/>, or null where PowerShell 7 is not on the PATH, for a caller that has
+    /// another program to fall back to rather than a row to skip.
+    /// </summary>
+    internal static ProcessStartInfo? StartInfoOrNull(string directory)
+    {
         var program = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .SelectMany(folder => new[] { Path.Combine(folder, "pwsh.exe"), Path.Combine(folder, "pwsh") })
             .FirstOrDefault(File.Exists);
-        Assert.SkipWhen(program is null, "PowerShell 7 is not on this machine's PATH; every CI runner has it.");
-
-        return WithOwnCache(new ProcessStartInfo(program!) { UseShellExecute = false, CreateNoWindow = true }, directory);
+        return program is null
+            ? null
+            : WithOwnCache(new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true }, directory);
     }
 
     /// <summary>

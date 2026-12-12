@@ -54,13 +54,29 @@ public sealed class JasonPaths
 
     public static JasonPaths FromEnvironment() => new(RootFromEnvironment());
 
-    /// <summary>The data directory this environment names: <see cref="DataDirectoryVariable"/>, else <see cref="DefaultFolder"/> in the home directory. Nothing is read.</summary>
-    public static string RootFromEnvironment()
+    /// <summary>
+    /// The data directory this environment names: <see cref="DataDirectoryVariable"/>, else <see cref="DefaultFolder"/> in the
+    /// home directory. Nothing is read. The home is named whether or not it can be looked at, as in the sandbox an agent
+    /// host runs a role's commands in, where the system asked to verify it answers with nothing and the data directory
+    /// would be a folder of the current directory.
+    /// </summary>
+    public static string RootFromEnvironment() =>
+        RootFor(
+            Environment.GetEnvironmentVariable(DataDirectoryVariable),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify));
+
+    /// <summary>The root <paramref name="configured"/> names, else the default folder of <paramref name="home"/>, which must be named.</summary>
+    internal static string RootFor(string? configured, string home)
     {
-        var configured = Environment.GetEnvironmentVariable(DataDirectoryVariable);
-        return string.IsNullOrWhiteSpace(configured)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), DefaultFolder)
-            : configured;
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return configured;
+        }
+
+        return string.IsNullOrWhiteSpace(home)
+            ? throw new InvalidOperationException(
+                $"Jason cannot tell where its data directory is: this account has no home directory the system names, and {DataDirectoryVariable} is not set. Set {DataDirectoryVariable} to a folder.")
+            : Path.Combine(home, DefaultFolder);
     }
 
     public string Root { get; }

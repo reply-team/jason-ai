@@ -40,8 +40,10 @@ as yourself; Jason holds no key, and the profile you make for it is named the de
 `jason profile create <name> --host cursor_cli --program agent`. On Windows, where `agent` is not found by the runtime's
 search path, name the launcher by its full path: `--program <full path of agent.cmd>`.
 For Codex CLI, install it from [its own page](https://github.com/openai/codex), run `codex login` and
-`jason profile create <name> --host codex --program codex`. On Windows, Codex needs a one-time setup by an
-administrator first, which [the Codex section](execution-profiles.md#codex-cli) describes.
+`jason profile create <name> --host codex --program codex`. A role run by Codex works on macOS,
+on Linux, where Codex's sandbox works (some systems refuse it, as they come, to a person who makes a user namespace),
+and on Windows 11 with its update of August 2026 or a later one; on another Windows the work is refused, saying so.
+[The Codex section](execution-profiles.md#codex-cli) says what was measured and why.
 For GitHub Copilot CLI, install it from
 [GitHub's installation page](https://docs.github.com/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli),
 run `copilot login` and `jason profile create <name> --host copilot_cli --program copilot`.
@@ -533,7 +535,8 @@ is read again after it, and only a list that names this installation's folder co
 the account loads it from its next start. Jason edits no file of Claude Code's. Where the `claude` program is not found
 nothing is registered and the skills are deployed all the same. Typing it is your word to register: where it could
 not finish, the next update or set-up finishes it. `--roles-only`, `--root`, a `--host` naming another host and a
-`--pack` naming the business pack register nothing, and nor does a chat turn or a launched run.
+`--pack` naming the business pack register nothing, and nor does a chat turn; inside a launched run the verb is refused
+before anything is written, as every verb that writes this installation is.
 
 **From a working tree.**
 A build from source knows no published tag. Its version names the release it is on its way to, so the repair
@@ -724,6 +727,10 @@ the package, most often a program the plugin runs that is not on the PATH the ru
 a plugin fails at the claim, and a notification plugin delivers nothing; nothing else stops, so the check never decides
 `ready`. `jason plugin list` says what each problem is, and once it is repaired `jason plugin reload` reads the plugins
 again.
+
+`agent_hosts` says why a host it detected cannot start a role here, in the words the work would be refused with: today
+Codex, on a Windows without its sandbox. Where no other host is here the check answers as it does with no agent host at
+all, and like that it never decides `ready`.
 
 `plugin_subscriptions` names each plugin the settings grant journal kinds to, with those kinds —
 `forwarder handles workitem_failed, campaign_created.` — and is absent when no plugin is granted one. It quotes a
