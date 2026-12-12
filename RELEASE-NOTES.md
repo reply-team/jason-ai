@@ -40,11 +40,12 @@ Windows 11, and when a role's run ends without reporting, the work item says wha
   provider's block or rewind a subscription, as it may not grant a plugin or start a campaign. Outside a run nothing changes.
 - **Inside a run, `jason` refuses the verbs that write this installation.** Installing, uninstalling, exporting,
   importing, applying or rolling back an update, deploying skills, placing the UI or a plugin, opening a session, and
-  starting, stopping, restarting, draining or resuming the runtime or its logon registration are refused there, exit 1.
-  Every read stays.
-- **Inside a run, a file option never reads Jason's own files.** `--file`, `--value-file`, `--note-file` and
-  `--result-file` read standard input, the attempt's own work directory and your own files as before, and never one of
-  Jason's own files in its data directory; on Windows, not one on a share either.
+  starting, stopping, restarting, draining or resuming the runtime or its logon registration are refused there, exit 1,
+  and so are the plugin host and the toast host, which only the runtime starts. Every read stays, and
+  `jason status --provider-cli` runs only a program found on the search path.
+- **Inside a run, the CLI refuses to read into a request a file under Jason's own folders, other than the attempt's own
+  work folder;** a higher bar, not a boundary. `--file`, `--value-file`, `--note-file` and `--result-file` read standard
+  input and your own files as before; on Windows, not one on a share.
 - **A call to the runtime takes a proxy only where the proxy is on this machine.** A role's call home through its agent
   host's own local proxy, as Codex's is, works as before; a proxy named anywhere else is not taken, and the call goes
   straight to the runtime.

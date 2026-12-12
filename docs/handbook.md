@@ -333,7 +333,7 @@ or the executable its package ships, then `--version`. Which provider you use is
 be this product naming a vendor in its own sources, which it does not. In its own output it names the file the
 name resolved to and, for npm's shim, what that runs, and, whenever it read a PATH, whose it was: the CLI's,
 which the runtime's may differ from. It prints no credential — not the key, not a prefix of it, not its length.
-With `JASON_CONFINED` or `JASON_CHAT_TURN` set, only a bare name is run, looked up in the fully qualified entries of PATH alone: relative and
+With `JASON_CONFINED` or `JASON_CHAT_TURN` set, or inside a run, only a bare name is run, looked up in the fully qualified entries of PATH alone: relative and
 empty entries are skipped, so a working folder is never searched by name, and a value with a directory or a root in it,
 or on Windows a colon, as `C:acme` names `acme` in the current folder of drive C, is neither looked up nor started. The
 check says what it did not run and why, and names the cure: name a program on the search path, or run the check in a
@@ -510,12 +510,13 @@ Inside a run — the environment names an attempt in `JASON_ATTEMPT_ID`, as it d
 `jason` names the attempt on every request (`Jason-Attempt`, [docs/runtime-api.md](runtime-api.md)), and refuses by
 itself, before anything is read, written or asked, exit 1, the verbs that write this installation or move it: `install`,
 `uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
-`ui install`, `plugin install`, `session open`, and `runtime start`, `stop`, `restart`, `drain`, `resume` and
-`autostart enable` and `disable`. Every read stays, `status`, `runtime status`, `update check`, `logs`, `doctor` and
-`journal watch` among them. An option that reads a file's content into a request (`--file`, `--value-file`,
+`ui install`, `plugin install`, `session open` and the link that does what it does, and `runtime run`, `start`, `stop`,
+`restart`, `drain`, `resume` and `autostart enable` and `disable`; the two modes only a runtime starts, `plugin-host`
+and `toast-host`, are refused there too, exit 3. Every read stays, `status`, `runtime status`, `update check`, `logs`,
+`doctor` and `journal watch` among them, and `status --provider-cli` runs a bare name only, as under `JASON_CONFINED`. An option that reads a file's content into a request (`--file`, `--value-file`,
 `--note-file`, `--result-file`) reads standard input, the attempt's own work directory and a person's own files as
 ever, and never a file under the data directory's own entries (`state`, `config`, `run`, `plugins`, `logs`, `work` and
-the rest of what Jason puts there) but that work directory, judged by where its path leads; on Windows a file on a
+the rest of what Jason puts there) but that work directory, each link on the way followed; on Windows a file on a
 share, by a device path or from a named stream is not read either. Such a file is refused before it is opened, exit 1,
 by a sentence that names the option and nothing of the file. That is a higher bar, not a boundary, as the runtime's
 refusal of a run is. Outside a run nothing changes.
