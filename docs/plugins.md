@@ -1572,7 +1572,9 @@ The runtime starts the shipped executable in plugin-host mode, and you can do th
 jason plugin-host --protocol 1 --plugin <id> --operation <op> --correlation <id>
 ```
 
-All four are required, order does not matter, and nothing else is accepted. They are public values a
+All four are required, order does not matter, and nothing else is accepted. Inside a run, where the environment names
+an attempt in `JASON_ATTEMPT_ID`, the mode is refused, exit 3, before it reads either: the runtime starts it from an
+environment that names none. They are public values a
 process listing may show, and they are repeated inside the envelope — the child refuses a
 disagreement. Everything else, the input, the binding and the resolved grants included, is on stdin.
 
