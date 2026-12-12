@@ -445,7 +445,7 @@ public static partial class DoctorComposer
 
         // One latch for every request this bundle makes, the status checks' included: the first timeout closes it. The
         // status checks read system.info through a projection of it, so the facts they compose quote nothing it withholds.
-        var latch = new TimeoutLatch(env.HttpHandler ?? new SocketsHttpHandler());
+        var latch = new TimeoutLatch(env.HttpHandler ?? new SocketsHttpHandler { Proxy = LoopbackProxy.OverDefault() });
         var projected = new ProjectedSystemInfo(latch);
         try
         {

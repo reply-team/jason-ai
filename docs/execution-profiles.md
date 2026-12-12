@@ -713,7 +713,9 @@ cache too, beside the role's own, even with `--ignore-user-config`: `jason skill
 business skills to `~/.agents/skills`, so every Codex role is offered those and any skill the person keeps there.
 
 **Calling home.** The role runs `jason` in its shell, and the CLI reaches the runtime on loopback through Codex's network
-proxy, an experimental feature in 0.177.1, which Codex names in every command's environment. The proxy lets `127.0.0.1`
+proxy, an experimental feature in 0.177.1, which Codex names in every command's environment. The CLI takes a proxy the
+environment names only where that proxy is itself on loopback, as Codex's is, and calls the runtime directly otherwise.
+The proxy lets `127.0.0.1`
 through and no other address, and the sandbox lets a command reach nothing but the proxy, so a program that uses no
 proxy reaches nothing, loopback included. Every port of `127.0.0.1` is reached, because Codex's list takes a host and
 no port, so a program that listens there, a local proxy or an SSH tunnel among them, is reached too, and through it

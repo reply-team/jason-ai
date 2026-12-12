@@ -520,6 +520,11 @@ share, by a device path or from a named stream is not read either. Such a file i
 by a sentence that names the option and nothing of the file. That is a higher bar, not a boundary, as the runtime's
 refusal of a run is. Outside a run nothing changes.
 
+The CLI reaches the runtime at the address its descriptor names, on this machine's loopback. It takes the proxy the
+environment names (`http_proxy` and the rest, or the system's) only where that proxy is itself on loopback, as an agent
+host's own local proxy is, and where it does not bypass that address; a proxy anywhere else could never reach the
+runtime, so the call goes straight to the runtime instead, inside a run or not.
+
 A work item moves through one set of statuses: a dispatcher claims it under a lease, with at most one live
 attempt at a time, and whatever performs it reports what happened through the same API; `jason workitem get
 <id> --human` shows its attempts and how each ended.

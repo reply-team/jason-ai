@@ -78,10 +78,14 @@ public sealed class RuntimeClient : IDisposable
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(error);
         _clock = clock ?? TimeProvider.System;
-        // The environment's proxy is used on purpose, as the handler's default does: a role run in a sandbox that reaches
-        // nothing but its host's own proxy (the Codex CLI's) calls the runtime through it, and a handler that turned the
-        // proxy off would end that call. CallHomeThroughProxyTests holds it.
-        _http = handler is null ? new HttpClient(new SocketsHttpHandler { ConnectTimeout = ConnectTimeout }) : new HttpClient(handler, disposeHandler: false);
+        // The environment's proxy is taken on purpose where it is itself on this machine's loopback (LoopbackProxy): a role
+        // run in a sandbox that reaches nothing but its host's own local proxy (the Codex CLI's) calls the runtime through
+        // it, and a handler that turned every proxy off would end that call. A proxy anywhere else could never reach the
+        // runtime's address, which is this machine's own, so the call goes straight to the runtime instead.
+        // CallHomeThroughProxyTests holds both.
+        _http = handler is null
+            ? new HttpClient(new SocketsHttpHandler { ConnectTimeout = ConnectTimeout, Proxy = LoopbackProxy.OverDefault() })
+            : new HttpClient(handler, disposeHandler: false);
         _http.BaseAddress = new Uri(descriptor.BaseUrl, UriKind.Absolute);
 
         // Each request is bounded by its own operation's budget, below; the client's one bound would cut them all alike.
@@ -225,5 +229,52 @@ public sealed class RuntimeStream(WebSocket? socket, RuntimeResponse? refusal, I
     {
         Socket?.Dispose();
         connection?.Dispose();
+    }
+}
+
+/// <summary>
+/// The proxy a call to the runtime takes: the one this process's environment or system names for the runtime's address,
+/// and only where that proxy is itself on this machine's loopback, as an agent host's own local proxy is, and does not
+/// bypass the address; otherwise none, and the call goes straight to the runtime. Inside a run and outside one alike.
+/// </summary>
+internal sealed class LoopbackProxy(IWebProxy named) : IWebProxy
+{
+    /// <summary>Over the proxy this process names, as <see cref="HttpClient.DefaultProxy"/> reads it from the environment or the system.</summary>
+    public static LoopbackProxy OverDefault() => new(HttpClient.DefaultProxy);
+
+    /// <inheritdoc/>
+    public ICredentials? Credentials
+    {
+        get => named.Credentials;
+        set => named.Credentials = value;
+    }
+
+    /// <inheritdoc/>
+    public Uri? GetProxy(Uri destination) => Taken(destination);
+
+    /// <inheritdoc/>
+    public bool IsBypassed(Uri host) => Taken(host) is null;
+
+    /// <summary>
+    /// Whether a proxy's address is this machine's loopback: <c>localhost</c>, or an address of the loopback range, read
+    /// from its spelling and never looked up.
+    /// </summary>
+    internal static bool OnLoopback(Uri proxy)
+    {
+        ArgumentNullException.ThrowIfNull(proxy);
+        return string.Equals(proxy.IdnHost, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(proxy.DnsSafeHost, out var address) && IPAddress.IsLoopback(address));
+    }
+
+    /// <summary>The proxy taken for <paramref name="destination"/>, or null where the call goes straight to it.</summary>
+    private Uri? Taken(Uri destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        if (named.IsBypassed(destination))
+        {
+            return null;
+        }
+
+        return named.GetProxy(destination) is { } proxy && OnLoopback(proxy) ? proxy : null;
     }
 }
