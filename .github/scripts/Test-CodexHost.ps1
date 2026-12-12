@@ -57,7 +57,7 @@ $digests = @{
     'win-x64' = 'ac6037c1ffd4c3e9e6bd5681453db41816f94aabf59ebfe84c65ed1186530c90'
 }
 # The integrity npm's registry gives the package and, of the two Windows packages it points at, each one's own: written here so
-# that a package that is not the one this was measured with is refused whatever the registry says.
+# that a package that is not the one this was measured with is refused.
 $npmIntegrity = @{
     'main' = 'sha512-90tr4hE1orjRuEGOpDnnhZgKhD/pLd/bmHXo79ZCu1JwQy1P8r2iyIbC2ReOC/eHphW0s9rvMmtGSHmBCRQVYA=='
     'win32-arm64' = 'sha512-RZx+8fRCLE6Da1bUq4ZjmpuaE2N7s07VE0syr2BlRH5YeGiykDFJ52tTu9Sg8ZVe+dfhX3B2nDUT3v9JLBUj6A=='
@@ -86,25 +86,22 @@ $Into = (Resolve-Path $Into).Path
 
 $program = ''
 if ($Npm) {
-    # Codex as its own page installs it: the package npm fetches, with no install script run, started through the `codex.cmd` npm
-    # puts beside it, which starts node and Codex's own `codex.js`, which starts the executable of the platform's package.
+    # Codex as its own page installs it, globally: the package npm fetches, with no install script run, started through the
+    # `codex.cmd` npm puts in the prefix, which starts node and Codex's own `codex.js`, which starts the executable of the
+    # platform's package. A global install keeps no lock file, so the registry is asked first what it holds for each package
+    # and that is held to the integrity written here; npm then holds what it fetches to what the registry said.
+    foreach ($name in @($npmIntegrity.Keys)) {
+        $spec = $name -eq 'main' ? "@openai/codex@$version" : "@openai/codex@$version-$name"
+        $found = (npm view $spec dist.integrity).Trim()
+        if ($LASTEXITCODE -ne 0) { throw "npm could not say what it holds for $spec." }
+        if ($found -ne $npmIntegrity[$name]) { throw "npm's package $spec has the integrity $found, and $($npmIntegrity[$name]) is the one written here." }
+    }
     $folder = Join-Path $Into "codex-$version-npm"
     if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
     New-Item -ItemType Directory $folder | Out-Null
-    npm install --prefix $folder --ignore-scripts --no-audit --no-fund "@openai/codex@$version"
+    npm install --global --prefix $folder --ignore-scripts --no-audit --no-fund "@openai/codex@$version"
     if ($LASTEXITCODE -ne 0) { throw 'Codex could not be installed by npm.' }
-
-    $installed = Get-Content -Raw -LiteralPath (Join-Path $folder 'node_modules/.package-lock.json') | ConvertFrom-Json -AsHashtable
-    $held = 0
-    foreach ($name in @{ 'main' = 'codex'; 'win32-arm64' = 'codex-win32-arm64'; 'win32-x64' = 'codex-win32-x64' }.GetEnumerator()) {
-        $package = "node_modules/@openai/$($name.Value)"
-        if (-not (Test-Path (Join-Path $folder $package))) { continue }
-        $found = $installed.packages[$package].integrity
-        if ($found -ne $npmIntegrity[$name.Key]) { throw "npm's package $package has the integrity $found, and $($npmIntegrity[$name.Key]) is the one written here." }
-        $held++
-    }
-    if ($held -lt 2) { throw 'npm installed the package for no platform this script knows.' }
-    $program = Join-Path $folder 'node_modules/.bin/codex.cmd'
+    $program = Join-Path $folder 'codex.cmd'
     & $program --version
     if ($LASTEXITCODE -ne 0) { throw 'Codex could not be started.' }
 }
