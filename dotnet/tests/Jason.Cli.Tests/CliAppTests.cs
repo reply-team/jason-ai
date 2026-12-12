@@ -1,5 +1,6 @@
 using System.Net;
 using Jason.Cli;
+using Jason.Cli.Doctor;
 using Jason.Cli.Http;
 using Jason.Runtime.Tests;
 
@@ -201,6 +202,20 @@ public class LoopbackProxyTests
         _ = new LoopbackProxy(named) { Credentials = credentials };
 
         Assert.Same(credentials, named.Credentials);
+    }
+
+    /// <summary>
+    /// The diagnostic bundle's requests take a proxy by the same rule: where the environment names no handler of its own,
+    /// the one they are sent through takes a proxy only on loopback.
+    /// </summary>
+    [Fact]
+    public void The_doctor_s_requests_take_a_proxy_by_the_same_rule()
+    {
+        using var paths = new TempPaths();
+
+        using var handler = DoctorComposer.Handler(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+
+        Assert.IsType<LoopbackProxy>(Assert.IsType<SocketsHttpHandler>(handler).Proxy);
     }
 
     /// <summary>A proxy as the environment or the system would name it: one address for every destination, bypassed or not.</summary>

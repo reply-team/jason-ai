@@ -431,6 +431,13 @@ public static partial class DoctorComposer
     [GeneratedRegex("(__|:)", RegexOptions.CultureInvariant)]
     private static partial Regex VariableSeparator();
 
+    /// <summary>
+    /// What every request of the bundle is sent through: the environment's handler where it names one, a test's, and
+    /// otherwise one that takes a proxy as every call to the runtime does (<see cref="LoopbackProxy"/>).
+    /// </summary>
+    internal static HttpMessageHandler Handler(CliEnvironment env) =>
+        env.HttpHandler ?? new SocketsHttpHandler { Proxy = LoopbackProxy.OverDefault() };
+
     /// <summary>The bundle, composed now.</summary>
     public static Task<DoctorBundle> ComposeAsync(CliEnvironment env, bool includeJournal, CancellationToken cancellationToken) =>
         ComposeAsync(env, includeJournal, TimeProvider.System, cancellationToken);
@@ -445,7 +452,7 @@ public static partial class DoctorComposer
 
         // One latch for every request this bundle makes, the status checks' included: the first timeout closes it. The
         // status checks read system.info through a projection of it, so the facts they compose quote nothing it withholds.
-        var latch = new TimeoutLatch(env.HttpHandler ?? new SocketsHttpHandler { Proxy = LoopbackProxy.OverDefault() });
+        var latch = new TimeoutLatch(Handler(env));
         var projected = new ProjectedSystemInfo(latch);
         try
         {
