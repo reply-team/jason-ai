@@ -46,8 +46,9 @@ public static class ActorOption
     public const string RefusedInsideARun = "From inside a run (the environment names an attempt) this is refused: it is a person's word.";
 
     /// <summary>
-    /// The help of the verbs that change Jason itself, granting a plugin something and taking a grant back: the runtime
-    /// takes them from any actor outside a run and refuses them a request that names an attempt.
+    /// The help of the verbs that change Jason itself: what a plugin may use and which plugins are in force, the execution
+    /// profiles and the default, the roles and their profiles, when the runtime works, the channels, and the verbs that write
+    /// this installation's files. Outside a run they are taken as ever; a request that names an attempt is refused.
     /// </summary>
     public const string ChangesJasonInsideARun = "From inside a run (the environment names an attempt) this is refused: nothing inside a run changes Jason itself.";
 
@@ -63,8 +64,9 @@ public static class ActorOption
             + "and setting a role's execution profile take no default. "
             + "Inside a run every request also names its attempt in the Jason-Attempt header, whatever actor is named, "
             + "and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, "
-            + "setting a campaign's send mode, starting a campaign and asking its manager for a review are refused there, "
-            + "and so are granting or taking back a plugin's grant and setting or unsetting a route for every campaign, "
+            + "setting a campaign's send mode, starting a campaign, asking its manager for a review, clearing a block and rewinding a subscription are refused there, "
+            + "and so are granting or taking back a plugin's grant, reloading the plugins, making, changing, disabling or enabling an execution profile, "
+            + "adding a role or setting its execution profile, stopping, draining or resuming the runtime, and setting or unsetting a route for every campaign, "
             + "since nothing inside a run changes Jason itself. "
             + "Reopening an ended line is refused there too unless it names, with --decision, the question the person answered.",
         Recursive = true,

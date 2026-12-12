@@ -8,6 +8,7 @@ using Jason.Runtime.Journal;
 using Jason.Runtime.Execution;
 using Jason.Runtime.WorkItems;
 using Jason.Runtime.Execution.Hosts;
+using Jason.Runtime.Harness;
 using Jason.Runtime.Plugins.Registry;
 using Jason.Runtime.Plugins.Subscriptions;
 using Jason.Runtime.Routing;
@@ -71,7 +72,8 @@ public static class DispatcherModule
 
         // Codex's sandbox lists what a run may read, and calling home reads the descriptor in the data directory, the
         // executable and what it unpacks when it starts. A composition with no data directory of its own names none.
-        services.AddSingleton<IAgentHost>(provider => CodexHost.ForThisProcess(provider.GetService<JasonPaths>()));
+        services.AddSingleton<IAgentHost>(provider => CodexHost.ForThisProcess(
+            provider.GetService<JasonPaths>(), () => provider.GetService<HarnessFolders>()?.Root));
         services.AddSingleton<IAgentHost, CopilotCliHost>();
         services.AddSingleton<IAgentHost, CursorCliHost>();
 

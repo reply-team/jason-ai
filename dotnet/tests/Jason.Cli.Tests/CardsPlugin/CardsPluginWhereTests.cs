@@ -130,13 +130,13 @@ public class CardsPluginWhereTests
     }
 
     /// <summary>
-    /// A chat turn's run (<c>JASON_CHAT_TURN</c>) and a launched run (<c>JASON_ATTEMPT_ID</c>) deploy the skills as before
-    /// and register nothing, saying so in one line; an uninstall there takes nothing off and keeps the folder.
+    /// A chat turn's run (<c>JASON_CHAT_TURN</c>) deploys the skills as before and registers nothing, saying so in one line;
+    /// an uninstall there takes nothing off and keeps the folder. A launched run deploys nothing at all: the verb is refused
+    /// there (<see cref="Inside_a_launched_run_the_deployment_is_refused_before_anything_is_written"/>).
     /// </summary>
     [Theory]
     [InlineData("JASON_CHAT_TURN", "1", "a chat turn (JASON_CHAT_TURN)")]
-    [InlineData("JASON_ATTEMPT_ID", "att_01JATTEMPT", "a launched run (JASON_ATTEMPT_ID)")]
-    public async Task A_chat_turn_or_a_launched_run_registers_nothing_and_takes_nothing_off(string variable, string value, string said)
+    public async Task A_chat_turn_registers_nothing_and_takes_nothing_off(string variable, string value, string said)
     {
         using var dir = new TempPaths();
         var claude = new StandInClaudeCode();
@@ -163,13 +163,12 @@ public class CardsPluginWhereTests
     }
 
     /// <summary>
-    /// A dry run inside a chat turn or a launched run says the plugin would be neither registered nor taken off, and that
-    /// nothing was written or run: a dry run deploys no skill, so the real run's word that the skills are deployed is not its.
+    /// A dry run inside a chat turn says the plugin would be neither registered nor taken off, and that nothing was written
+    /// or run: a dry run deploys no skill, so the real run's word that the skills are deployed is not its.
     /// </summary>
     [Theory]
     [InlineData("JASON_CHAT_TURN", "1", "this runs in a chat turn (JASON_CHAT_TURN)")]
-    [InlineData("JASON_ATTEMPT_ID", "att_01JATTEMPT", "this runs inside a launched run (JASON_ATTEMPT_ID)")]
-    public async Task A_dry_run_in_a_chat_turn_or_a_launched_run_says_what_would_be_and_that_nothing_was_written(string variable, string value, string why)
+    public async Task A_dry_run_in_a_chat_turn_says_what_would_be_and_that_nothing_was_written(string variable, string value, string why)
     {
         using var dir = new TempPaths();
         var claude = new StandInClaudeCode();
@@ -186,11 +185,10 @@ public class CardsPluginWhereTests
         Assert.DoesNotContain(lines, line => line.Contains("deployed as ever", StringComparison.Ordinal));
     }
 
-    /// <summary>A real run inside a chat turn or a launched run keeps its sentence: the skills are deployed as ever.</summary>
+    /// <summary>A real run inside a chat turn keeps its sentence: the skills are deployed as ever.</summary>
     [Theory]
     [InlineData("JASON_CHAT_TURN", "1", "this runs in a chat turn (JASON_CHAT_TURN)")]
-    [InlineData("JASON_ATTEMPT_ID", "att_01JATTEMPT", "this runs inside a launched run (JASON_ATTEMPT_ID)")]
-    public async Task A_real_run_in_a_chat_turn_or_a_launched_run_says_the_skills_are_deployed_as_ever(string variable, string value, string why)
+    public async Task A_real_run_in_a_chat_turn_says_the_skills_are_deployed_as_ever(string variable, string value, string why)
     {
         using var dir = new TempPaths();
         var claude = new StandInClaudeCode();
@@ -203,6 +201,31 @@ public class CardsPluginWhereTests
         var lines = output.ToString().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
         Assert.Contains($"Claude Code's plugin jason was neither registered nor taken off: {why}, which never changes Claude Code's configuration. The skills are deployed as ever.", lines);
         Assert.DoesNotContain(lines, line => line.Contains("Nothing was written or run.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Inside a launched run the deployment is not run at all, a dry run or a real one: the verb is refused before anything
+    /// is written, Claude Code's program is not run, and the plugin's folder is not made.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inside_a_launched_run_the_deployment_is_refused_before_anything_is_written(bool dryRun)
+    {
+        using var dir = new TempPaths();
+        var claude = new StandInClaudeCode();
+        var (env, output, error) = CardsPluginSkillsTests.Machine(dir, claude);
+        var inside = env with { Variables = new Dictionary<string, string> { ["JASON_ATTEMPT_ID"] = "att_01JATTEMPT" } };
+        string[] words = dryRun
+            ? ["skills", "install", "--source", CardsPluginSkillsTests.Source(dir), "--dry-run"]
+            : ["skills", "install", "--source", CardsPluginSkillsTests.Source(dir)];
+
+        var exit = await CliApp.RunAsync(words, inside, Ct);
+
+        Assert.True(exit == ExitCodes.ApiError, $"exit {exit}: {output}{error}");
+        Assert.Equal(RunVerbs.Sentence + Environment.NewLine, error.ToString());
+        Assert.Empty(claude.Ran);
+        Assert.False(Directory.Exists(CardsPluginFolder.Of(dir.Paths)));
     }
 
     /// <summary>The home of the account's own installation in a row: its data directory is <c>~/.jason</c> under it.</summary>

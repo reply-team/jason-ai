@@ -153,7 +153,7 @@ These are the rules both verbs keep:
   where this installation's own record says a deployment placed it; where no record of it is here, an update places it for the account's own installation (its data directory is `~/.jason`) where that update redeploys Jason's runtime skills in Claude Code's root together with this installation's role skills, whichever installation put them there; an installation on another data directory gets it from `jason install` or a typed `jason skills install`, never from an update.
   One Claude Code no longer lists, or lists turned off, stays off until Claude Code lists it turned on again, or
   `jason skills install` registers it. A typed install that could not finish is finished by the next update. A chat
-  turn's run and a launched run register nothing and take nothing off.
+  turn's run registers nothing and takes nothing off, and inside a launched run the verbs that deploy are refused.
 
 ### What a pack has to look like
 

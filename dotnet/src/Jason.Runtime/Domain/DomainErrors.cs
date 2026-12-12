@@ -454,6 +454,18 @@ public static class DomainErrors
             "decided_inside_a_run",
             $"This request comes from inside attempt `{attempt}`. Asking a campaign's manager for a review is a person's own word, given outside any run: a role leaves it to the cadence and the chronicle, or raises it as a decision.");
 
+    /// <summary>Inside a run, a provider's block cleared: the code of a person's word, in a sentence of its own.</summary>
+    public static ForbiddenException BlockClearInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Clearing a provider's block is a person's own word that its cause is gone, given outside any run: a role leaves it to the person, or raises it as a decision.");
+
+    /// <summary>Inside a run, a subscription's cursor moved back: the code of a person's word, in a sentence of its own.</summary>
+    public static ForbiddenException RewindInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Moving a subscription's cursor back is a person's own word, given outside any run: a role leaves it to the person, or raises it as a decision.");
+
     /// <summary>
     /// Inside a run, a patch of a send's input that names anybody but the run: whoever writes the text is one of its
     /// authors, and a review is told apart from them by the name the edit was made under.
@@ -482,6 +494,34 @@ public static class DomainErrors
         new(
             "decided_inside_a_run",
             $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and what a plugin may use is part of it: leave it to the person, or raise it as a decision.");
+
+    /// <summary>
+    /// An execution profile made, changed, taken out of service or put back from inside a run, refused by the run's header with the code the run gate gives,
+    /// before the body is read: a profile says what program the runtime starts for agent work and what it starts it with,
+    /// and nothing inside a run changes Jason itself.
+    /// </summary>
+    public static ForbiddenException ProfileInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and an execution profile, which says what program agent work is started with, is part of it: leave it to the person, or raise it as a decision.");
+
+    /// <summary>
+    /// A role added, or pointed at an execution profile, from inside a run, refused by the run's header with the code the run
+    /// gate gives, before the body is read: a role's entry command and its profile say what its work is started with.
+    /// </summary>
+    public static ForbiddenException RoleInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and the roles work is given to, with what each one's work is started with, are part of it: leave it to the person, or raise it as a decision.");
+
+    /// <summary>
+    /// The runtime stopped, drained or resumed from inside a run, refused by the run's header with the code the run gate gives,
+    /// before the body is read: when the runtime works is the person's to say.
+    /// </summary>
+    public static ForbiddenException RuntimeInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and whether the runtime runs and claims work is part of it: leave it to the person, or raise it as a decision.");
 
     /// <summary>
     /// The configured default execution profile named or taken away from inside a run, refused by the run's header with the

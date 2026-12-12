@@ -54,6 +54,8 @@ responder marks for you. Your AI tells you first when a change would let more go
 
 `jason role add <name>` registers the role. Your AI then writes its folder and skill file, and, if the role should run
 on a particular agent host, names its execution profile with `jason role set-profile` ([profiles](execution-profiles.md)).
+A role Jason launches does neither: from inside a run both verbs are refused, since nothing inside a run changes Jason
+itself.
 A role nobody's work names is never launched: it runs when the manager is told to use it, which is a line in the
 manager's own skill, or when someone creates work for it with `jason workitem create --kind ai_role --role <name>`.
 A role's description and entry command cannot be changed after `role add`, and the role cannot be removed, so your AI

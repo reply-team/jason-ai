@@ -333,7 +333,7 @@ or the executable its package ships, then `--version`. Which provider you use is
 be this product naming a vendor in its own sources, which it does not. In its own output it names the file the
 name resolved to and, for npm's shim, what that runs, and, whenever it read a PATH, whose it was: the CLI's,
 which the runtime's may differ from. It prints no credential — not the key, not a prefix of it, not its length.
-With `JASON_CONFINED` or `JASON_CHAT_TURN` set, only a bare name is run, looked up in the fully qualified entries of PATH alone: relative and
+With `JASON_CONFINED` or `JASON_CHAT_TURN` set, or inside a run, only a bare name is run, looked up in the fully qualified entries of PATH alone: relative and
 empty entries are skipped, so a working folder is never searched by name, and a value with a directory or a root in it,
 or on Windows a colon, as `C:acme` names `acme` in the current folder of drive C, is neither looked up nor started. The
 check says what it did not run and why, and names the cure: name a program on the search path, or run the check in a
@@ -506,6 +506,27 @@ a send it creates, or whose text it edits, then waits for a person whatever the 
 that reads a file's content into a request takes only `-`, and `status --provider-cli` runs a bare name only. It refuses
 no verb and sends no header, and the same three starts drop it.
 
+Inside a run — the environment names an attempt in `JASON_ATTEMPT_ID`, as it does for the role work a runtime launches —
+`jason` names the attempt on every request (`Jason-Attempt`, [docs/runtime-api.md](runtime-api.md)), and refuses by
+itself, before anything is read, written or asked, exit 1, the verbs that write this installation or move it: `install`,
+`uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
+`ui install`, `plugin install`, `session open` and the link that does what it does, and `runtime run`, `start`, `stop`,
+`restart`, `drain`, `resume` and `autostart enable` and `disable`; the two modes only a runtime starts, `plugin-host`
+and `toast-host`, are refused there too, exit 3. Every read stays, `status`, `runtime status`, `update check`, `logs`,
+`doctor` and `journal watch` among them, and `status --provider-cli` runs a bare name only, as under `JASON_CONFINED`. An option that reads a file's content into a request (`--file`, `--value-file`,
+`--note-file`, `--result-file`) reads standard input, the attempt's own work directory and a person's own files as
+ever, and never a file under the data directory's own entries (`state`, `config`, `run`, `plugins`, `logs`, `work` and
+the rest of what Jason puts there) but that work directory, each link on the way followed; on Windows a file on a
+share, by a device path or from a named stream is not read either. Such a file is refused before it is opened, exit 1,
+by a sentence that names the option and nothing of the file. The file `doctor --output` writes is held to the same rule,
+refused before anything is collected; a dry run writes nothing and is not. That is a higher bar, not a boundary, as the
+runtime's refusal of a run is. Outside a run nothing changes.
+
+The CLI reaches the runtime at the address its descriptor names, on this machine's loopback. It takes the proxy the
+environment names (`http_proxy` and the rest, or the system's) only where that proxy is itself on loopback, as an agent
+host's own local proxy is, and where it does not bypass that address; a proxy anywhere else could never reach the
+runtime, so the call goes straight to the runtime instead, inside a run or not.
+
 A work item moves through one set of statuses: a dispatcher claims it under a lease, with at most one live
 attempt at a time, and whatever performs it reports what happened through the same API; `jason workitem get
 <id> --human` shows its attempts and how each ended.
@@ -539,8 +560,8 @@ The [host matrix](execution-profiles.md#12-the-hosts) says what was built from d
 been run on an account.
 
 Codex CLI is named the same way: install it from [its own page](https://github.com/openai/codex), sign in with
-`codex login`, then name it. On Windows, Codex needs a one-time setup by an administrator first, which
-[the Codex section](execution-profiles.md#codex-cli) describes.
+`codex login`, then name it. On Windows a role run by Codex works on Windows 11 with its update of August 2026
+or a later one; [the Codex section](execution-profiles.md#codex-cli) says what was measured.
 
 ```sh
 codex login

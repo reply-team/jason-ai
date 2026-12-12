@@ -70,7 +70,7 @@ public class AiRoleCommandTests
         var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
         Assert.Equal(3, exited.ExitCode);
         Assert.Equal(3, exited.Launch.ExitCode);
-        Assert.Contains("behaviour=crash", exited.StderrTail!, StringComparison.Ordinal);
+        Assert.Contains("behaviour=crash", exited.Trace!, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -88,7 +88,7 @@ public class AiRoleCommandTests
         var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
         Assert.Equal(3, exited.ExitCode);
         Assert.Equal(SentenceHost.Sentence, exited.Unavailable);
-        Assert.Contains("behaviour=crash", exited.StderrTail!, StringComparison.Ordinal);
+        Assert.Contains("behaviour=crash", exited.Trace!, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -272,8 +272,8 @@ public class AiRoleCommandTests
         Assert.Contains($"token={TokenRedactor.Mask}", stderr, StringComparison.Ordinal);
         Assert.DoesNotContain(Token, stdout, StringComparison.Ordinal);
         Assert.DoesNotContain(Token, stderr, StringComparison.Ordinal);
-        Assert.Contains(TokenRedactor.Mask, exited.StderrTail!, StringComparison.Ordinal);
-        Assert.DoesNotContain(Token, exited.StderrTail!, StringComparison.Ordinal);
+        Assert.Contains(TokenRedactor.Mask, exited.Trace!, StringComparison.Ordinal);
+        Assert.DoesNotContain(Token, exited.Trace!, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -483,6 +483,122 @@ public class AiRoleCommandTests
             "Roles:MaxStdoutBytes",
             await File.ReadAllTextAsync(Path.Combine(workDir, "stdout.log"), Ct),
             StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A host that exits 0 without a report leaves what it said: the agent's own words where its host's output says which
+    /// they are, and otherwise the end of everything it printed, standard output first. The words are read off the pipe, so
+    /// they are there although the transcript on disk, which keeps its beginning, was cut before them.
+    /// </summary>
+    [Theory]
+    [InlineData(AgentHostKind.ClaudeCode, """{"type":"result","result":"the+runtime+refused+me"}""", "the runtime refused me")]
+    [InlineData(AgentHostKind.Codex, """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"the+runtime+refused+me"}}""", "the runtime refused me")]
+    [InlineData(null, "the+runtime+refused+me", "the runtime refused me")]
+    public async Task A_host_that_exits_without_a_report_leaves_what_it_said(AgentHostKind? kind, string stdout, string words)
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand("say", "--stdout", stdout, "--stderr", "a+last+warning", "--exit", "0"),
+            roles: new RolesOptions { MaxStdoutBytes = 8 },
+            host: kind is { } known ? RegisteredHosts().Single(host => host.Kind == known) : null);
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.Equal(0, exited.ExitCode);
+        Assert.True(exited.Launch.StdoutTruncated);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
+        Assert.EndsWith("a last warning", exited.Trace!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A host with a reader of its final message that ended with no line saying it leaves the end of its standard error
+    /// alone: its standard output is a stream of events that holds what the agent last read, a page or an email. Any other
+    /// host keeps the raw end of its output, which is all there is.
+    /// </summary>
+    [Theory]
+    [InlineData(AgentHostKind.ClaudeCode, false)]
+    [InlineData(AgentHostKind.Codex, false)]
+    [InlineData(null, true)]
+    public async Task A_host_with_a_reader_that_ends_with_no_final_message_leaves_standard_error_alone(AgentHostKind? kind, bool keepsStdout)
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+        const string Event = """{"type":"user","message":{"content":"the+body+of+a+fetched+page"}}""";
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand("say", "--stdout", Event, "--stderr", "a+last+warning", "--exit", "0"),
+            host: kind is { } known ? RegisteredHosts().Single(host => host.Kind == known) : null);
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.EndsWith("a last warning", exited.Trace!, StringComparison.Ordinal);
+        Assert.Equal(keepsStdout, exited.Trace!.Contains("the body of a fetched page", StringComparison.Ordinal));
+        if (!keepsStdout)
+        {
+            Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + "fake-agent-host:", exited.Trace, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A host that speaks more than once ends with what it said last: Codex prints an agent message for each remark along
+    /// the way and a failed turn after them, and the first remark must not stand in place of the error.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"the+second+remark"}}""", "the second remark")]
+    [InlineData("""{"type":"turn.failed","error":{"message":"the+turn+failed"}}""", "the turn failed")]
+    public async Task A_host_that_speaks_more_than_once_leaves_what_it_said_last(string later, string words)
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand(
+                "say",
+                "--stdout",
+                """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"the+first+remark"}}""",
+                "--then",
+                later,
+                "--exit",
+                "0"),
+            host: RegisteredHosts().Single(host => host.Kind == AgentHostKind.Codex));
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + words + Environment.NewLine, exited.Trace!, StringComparison.Ordinal);
+        Assert.DoesNotContain("first remark", exited.Trace!, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A retry notice of Codex's stream is a top-level <c>error</c> event and says nothing of an end: where the agent has
+    /// spoken and the run goes on after the notice, what the agent said stays.
+    /// </summary>
+    [Fact]
+    public async Task A_retry_notice_after_what_the_agent_said_does_not_take_its_place()
+    {
+        using var directory = new TempDataDir();
+        var workDir = directory.Paths.AttemptWorkDirectory(WorkItemId, AttemptId);
+
+        var outcome = await RunAsync(
+            directory.Paths,
+            workDir,
+            FakeAgentHost.EntryCommand(
+                "say",
+                "--stdout",
+                """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"the+agent+said+this"}}""",
+                "--then",
+                """{"type":"error","message":"Reconnecting...+2/5"}""",
+                "--exit",
+                "0"),
+            host: RegisteredHosts().Single(host => host.Kind == AgentHostKind.Codex));
+
+        var exited = Assert.IsType<CommandOutcome.Exited>(outcome);
+        Assert.StartsWith(AttemptTrace.Notice + Environment.NewLine + Environment.NewLine + "the agent said this", exited.Trace!, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reconnecting", exited.Trace!, StringComparison.Ordinal);
     }
 
     /// <summary>

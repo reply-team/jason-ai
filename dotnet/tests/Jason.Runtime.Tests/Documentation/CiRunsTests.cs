@@ -2002,6 +2002,24 @@ public class CiRunsTests
     }
 
     /// <summary>
+    /// The proof of the Codex host, a workflow of its own, reports under no name <c>main</c>'s ruleset waits for, so it is
+    /// never taken for one of CI's checks, and DEVELOPMENT.md says that nothing requires it.
+    /// </summary>
+    [Fact]
+    [Pages]
+    public void The_proof_of_the_codex_host_is_no_check_a_merge_waits_for()
+    {
+        var names = Mapping(Parse(Read(CodexSandboxWorkflowTests.Workflow)), "jobs").Children.Values.Cast<YamlMappingNode>().Select(job => Scalar(job, "name")).ToList();
+
+        Assert.All(names, name => Assert.False(string.IsNullOrEmpty(name)));
+        Assert.Empty(names.Intersect([.. Required, "install.sh on macos"], StringComparer.Ordinal));
+        Assert.Contains(
+            "No ruleset requires any check of `.github/workflows/codex-sandbox.yml`",
+            Read(["DEVELOPMENT.md"]).ReplaceLineEndings(" "),
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// One job runs all of the UI's checks, in the order ui/README.md gives them: the install, the static checks, the unit
     /// and screen layers, the build and its package, and the browser smoke against the runtime the job built. None of
     /// them may fail without failing the job, and none may be skipped: the steps that run them carry no condition of

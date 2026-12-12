@@ -367,6 +367,8 @@ public sealed class PagesConventionTests
             "the page of its name is a page of a read's results, which it builds itself; it reads no file of the tree"),
         ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Dispatch.InboundSyncPagesTests",
             "the pages of its name are pages of a provider's read, which it makes itself; it reads no file of the tree"),
+        ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.CodexSandboxWorkflowTests",
+            "it runs the Codex proof's deciding step over repositories it makes itself; of the tree it reads the workflow alone"),
         ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.CompiledConsoleBytesTests",
             "it reads the text the programs compile, which is code, not a page"),
         ("Jason.Runtime.Tests", "Jason.Runtime.Tests.Documentation.HygieneWorkflowTests",

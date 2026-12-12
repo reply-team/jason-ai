@@ -47,7 +47,7 @@ internal static partial class CriticalTier
         //              App  Cli  Contracts  PluginHost  Runtime
         [Family.B1] =  [  9,   2,   4,   2,   9],
         [Family.B2] =  [  4,   2,   0,   0,   6],
-        [Family.B3] =  [  0,   0,   4,   1,  29],
+        [Family.B3] =  [  0,   0,   4,   1,  30],
         [Family.B4] =  [  0,   0,   0,   0,   7],
         [Family.B5] =  [  0,   0,   0,   0,   2],
         [Family.B6] =  [  0,   1,   2,   0,   3],
@@ -70,10 +70,10 @@ internal static partial class CriticalTier
         [Family.P3] =  [  0,   0,   0,   0,   3],
         [Family.S1] =  [  0,   1,   9,   0,  25],
         [Family.S2] =  [  2,   1,  10,   0,  94],
-        [Family.S3] =  [  0,   3,   3,   9,  27],
+        [Family.S3] =  [  0,   3,   3,   9,  28],
         [Family.S4] =  [  0,  30,   0,   0,   3],
         [Family.S5] =  [  0,   0,   0,   0,  23],
-        [Family.S6] =  [  0,   0,   0,   0, 133],
+        [Family.S6] =  [  0,   0,   0,   0, 144],
         [Family.R1] =  [  0,   0,  12,   9,  32],
         [Family.R2] =  [  0,  30,  10,   0,  22],
         [Family.R3] =  [  0,   1,  30,   0,  15],
@@ -120,7 +120,7 @@ internal static partial class CriticalTier
         (417, 3866, 6898, 912),   // Jason.Cli.Tests
         (108, 910, 4589, 138),    // Jason.Contracts.Tests
         (49, 307, 479, 54),       // Jason.PluginHost.Tests
-        (872, 6765, 13954, 1456), // Jason.Runtime.Tests
+        (883, 6806, 14163, 1466), // Jason.Runtime.Tests
     ];
 
     /// <summary>The ceiling of the tier's share of the suite, in per cent, of its methods and of its executed rows.</summary>

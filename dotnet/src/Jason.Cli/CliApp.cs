@@ -159,6 +159,14 @@ public static class CliApp
             return ExitCodes.ApiError;
         }
 
+        // The bar inside a run, once for every verb that writes this installation: local, before anything is read, written
+        // or asked, the layout's stamp included.
+        if (parseResult.Action is not System.CommandLine.Help.HelpAction && RunVerbs.Refuses(env, Verb(parseResult)))
+        {
+            env.Error.WriteLine(RunVerbs.Sentence);
+            return ExitCodes.ApiError;
+        }
+
         // A data directory a newer Jason laid out, or whose stamp cannot be read, once for every verb that touches a part
         // that moves: before anything is read, written, stopped or asked.
         if (LayoutGatedVerbs.Refusal(env, parseResult) is { } layout)
@@ -302,6 +310,7 @@ public static class CliApp
         root.Subcommands.Add(ExportCommand.Build(env));
         root.Subcommands.Add(ImportCommand.Build(env));
 
+        RunVerbs.Describe(root);
         ConfinedVerbs.Describe(root);
         LayoutGatedVerbs.Describe(root);
         return root;

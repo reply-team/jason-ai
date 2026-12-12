@@ -1498,7 +1498,7 @@ already running keeps what it was started with. Each change of what a plugin may
 `plugin_grants_updated`: the plugin, the capability, and what it may use of it before and after, as the reload froze
 them: names and directories, never a variable's value. A grant taken back from a plugin that is not loaded changes
 nothing it may use, so it is journaled only as the reload, `plugins_reloaded`. From inside a run both are refused with
-`decided_inside_a_run`: a role Jason launches never changes Jason itself.
+`decided_inside_a_run`, and so is `plugin.reload`: a role Jason launches never changes Jason itself.
 
 Two consequences worth knowing. A capability the manifest never requested is **absent** from the
 invocation rather than empty, which is a different thing from one that is present and always says no.
@@ -1572,7 +1572,9 @@ The runtime starts the shipped executable in plugin-host mode, and you can do th
 jason plugin-host --protocol 1 --plugin <id> --operation <op> --correlation <id>
 ```
 
-All four are required, order does not matter, and nothing else is accepted. They are public values a
+All four are required, order does not matter, and nothing else is accepted. Inside a run, where the environment names
+an attempt in `JASON_ATTEMPT_ID`, the mode is refused, exit 3, before it reads either: the runtime starts it from an
+environment that names none. They are public values a
 process listing may show, and they are repeated inside the envelope — the child refuses a
 disagreement. Everything else, the input, the binding and the resolved grants included, is on stdin.
 
