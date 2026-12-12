@@ -140,3 +140,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Jason could not be built.' }
           }
           ./.github/scripts/Test-CodexHost.ps1 -Jason $jason -WithoutSandbox:($env:WITHOUT_SANDBOX -eq 'true')
+
+      # The machine a person is likelier to have than this one's: Codex installed by npm, as Codex's own page says to. It is the
+      # same proof again, against the build the first step made.
+      - name: A role run by Codex, installed by npm
+        if: matrix.system == 'Windows'
+        shell: pwsh
+        run: |
+          $jason = Join-Path $env:LOCALAPPDATA 'Programs\jason-desktop\resources\bundle\jason.exe'
+          ./.github/scripts/Test-CodexHost.ps1 -Jason $jason -Npm

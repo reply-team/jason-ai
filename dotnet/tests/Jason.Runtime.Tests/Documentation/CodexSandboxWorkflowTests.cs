@@ -62,7 +62,7 @@ public sealed class CodexSandboxWorkflowTests
     public void The_matrix_names_the_images_the_page_names()
     {
         var page = System.Text.RegularExpressions.Regex.Replace(Read(["docs", "execution-profiles.md"]), @"\s+", " ");
-        var proven = System.Text.RegularExpressions.Regex.Match(page, @"Proven with Codex [\d.]+, the CLI itself running a role, on Ubuntu (\d+\.\d+) \([^)]*\), macOS (\d+) \([^)]*\) and Windows (\d+) \w+ \(Arm\)\.");
+        var proven = System.Text.RegularExpressions.Regex.Match(page, @"Proven with Codex [\d.]+, the CLI itself running a role, in the run of December 2026, on Ubuntu (\d+\.\d+) \([^)]*\), macOS (\d+) \([^)]*\) and Windows (\d+) \w+ \(Arm\)\.");
         Assert.True(proven.Success, "The page's \"Proven with\" sentence is not of the shape this test reads.");
         var matrix = Mapping(Mapping(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "proof"), "strategy"), "matrix");
         var systems = Assert.IsType<YamlSequenceNode>(Node(matrix, "include")).Children.Cast<YamlMappingNode>()
@@ -72,6 +72,23 @@ public sealed class CodexSandboxWorkflowTests
         Assert.Equal($"macos-{proven.Groups[2].Value}", systems["macOS"]);
         Assert.Equal($"windows-{proven.Groups[3].Value}-arm", systems["Windows"]);
         Assert.Equal("windows-latest", systems["a Windows without the sandbox"]);
+    }
+
+    /// <summary>
+    /// The further pass of the proof, with Codex installed by npm, is a step of the Windows leg alone, run against the build the
+    /// first step made; the leg of another system and the Windows without the sandbox do not run it.
+    /// </summary>
+    [Fact]
+    public void The_windows_leg_alone_runs_the_proof_again_with_codex_from_npm()
+    {
+        var steps = Steps(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "proof")).ToList();
+        var passes = steps.Where(step => Scalar(step, "run")?.Contains("Test-CodexHost.ps1", StringComparison.Ordinal) == true).ToList();
+
+        Assert.Equal(2, passes.Count);
+        Assert.Null(Scalar(passes[0], "if"));
+        Assert.Equal("matrix.system == 'Windows'", Scalar(passes[1], "if"));
+        Assert.Contains(" -Npm", Scalar(passes[1], "run"), StringComparison.Ordinal);
+        Assert.Contains("-Jason $jason", Scalar(passes[1], "run"), StringComparison.Ordinal);
     }
 
     [Fact]

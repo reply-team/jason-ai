@@ -28,13 +28,18 @@ Runs only the commands outside the sandbox, which show that each does what it as
 
 .PARAMETER WithoutSandbox
 Says this machine is a Windows with no sandbox for a role: it proves that the work is refused there.
+
+.PARAMETER Npm
+Windows only: Codex is the package npm installs at the version written below, started through its `codex.cmd`, where Codex's own
+page says to install it, and not the release's download. Both packages npm fetches are held to the integrity written here.
 #>
 [CmdletBinding()]
 param(
     [string] $Jason = '',
     [string] $Into = (Join-Path $HOME '.cache/jason-codex-proof'),
     [switch] $ControlsOnly,
-    [switch] $WithoutSandbox
+    [switch] $WithoutSandbox,
+    [switch] $Npm
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +56,13 @@ $digests = @{
     'win-arm64' = '3d59828d31262fc7018e126e3a61a9c0c537f18b722df768bfe7e8a5e81613d1'
     'win-x64' = 'ac6037c1ffd4c3e9e6bd5681453db41816f94aabf59ebfe84c65ed1186530c90'
 }
+# The integrity npm's registry gives the package and, of the two Windows packages it points at, each one's own: written here so
+# that a package that is not the one this was measured with is refused.
+$npmIntegrity = @{
+    'main' = 'sha512-90tr4hE1orjRuEGOpDnnhZgKhD/pLd/bmHXo79ZCu1JwQy1P8r2iyIbC2ReOC/eHphW0s9rvMmtGSHmBCRQVYA=='
+    'win32-arm64' = 'sha512-RZx+8fRCLE6Da1bUq4ZjmpuaE2N7s07VE0syr2BlRH5YeGiykDFJ52tTu9Sg8ZVe+dfhX3B2nDUT3v9JLBUj6A=='
+    'win32-x64' = 'sha512-o/nWFQg8XjCLOZh+VU4iISUlZcosDO1kxY3e58Jr7ZCzXi5NH8num7XjAUudzPsXtXOPTl1HPmzhmGMU9VrYmg=='
+}
 $targets = @{
     'osx-arm64' = 'aarch64-apple-darwin'
     'osx-x64' = 'x86_64-apple-darwin'
@@ -64,6 +76,8 @@ $system = if ($IsWindows) { 'win' } elseif ($IsMacOS) { 'osx' } else { 'linux' }
 $rid = "$system-$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())"
 if (-not $targets.ContainsKey($rid)) { throw "Codex $version publishes no package for $rid." }
 if ($WithoutSandbox -and -not $IsWindows) { throw '-WithoutSandbox says this is a Windows with no sandbox for a role, and this is no Windows.' }
+if ($Npm -and -not $IsWindows) { throw '-Npm is for Windows, and this is no Windows.' }
+if ($Npm -and $ControlsOnly) { throw '-Npm names the Codex that is started, and -ControlsOnly starts none.' }
 
 $root = Split-Path (Split-Path $PSScriptRoot)
 $suffix = if ($IsWindows) { '.exe' } else { '' }
@@ -71,7 +85,27 @@ New-Item -ItemType Directory -Force $Into | Out-Null
 $Into = (Resolve-Path $Into).Path
 
 $program = ''
-if (-not $ControlsOnly) {
+if ($Npm) {
+    # Codex as its own page installs it, globally: the package npm fetches, with no install script run, started through the
+    # `codex.cmd` npm puts in the prefix, which starts node and Codex's own `codex.js`, which starts the executable of the
+    # platform's package. A global install keeps no lock file, so the registry is asked first what it holds for each package
+    # and that is held to the integrity written here; npm then holds what it fetches to what the registry said.
+    foreach ($name in @($npmIntegrity.Keys)) {
+        $spec = $name -eq 'main' ? "@openai/codex@$version" : "@openai/codex@$version-$name"
+        $found = (npm view $spec dist.integrity).Trim()
+        if ($LASTEXITCODE -ne 0) { throw "npm could not say what it holds for $spec." }
+        if ($found -ne $npmIntegrity[$name]) { throw "npm's package $spec has the integrity $found, and $($npmIntegrity[$name]) is the one written here." }
+    }
+    $folder = Join-Path $Into "codex-$version-npm"
+    if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
+    New-Item -ItemType Directory $folder | Out-Null
+    npm install --global --prefix $folder --ignore-scripts --no-audit --no-fund "@openai/codex@$version"
+    if ($LASTEXITCODE -ne 0) { throw 'Codex could not be installed by npm.' }
+    $program = Join-Path $folder 'codex.cmd'
+    & $program --version
+    if ($LASTEXITCODE -ne 0) { throw 'Codex could not be started.' }
+}
+elseif (-not $ControlsOnly) {
     $target = $targets[$rid]
     $digest = $digests[$rid]
     $folder = Join-Path $Into "codex-$version-$target"
@@ -119,6 +153,7 @@ try {
     if ($ended -eq 0 -and -not $ControlsOnly) {
         # What the green means here: the role works, or the runtime refused it as it is to.
         $means = $WithoutSandbox ? 'Refused before Codex is started, as this Windows has no sandbox for it.' : "Works with Codex $version."
+        if ($Npm) { $means += ' Codex was the package npm installs, started through its codex.cmd.' }
         # A row that was skipped is not a row that held: the summary says so.
         if (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet) {
             $means += ' The two rows about this machine''s own network address were not run, since it has none.'

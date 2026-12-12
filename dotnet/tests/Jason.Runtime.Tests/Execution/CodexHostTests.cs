@@ -135,8 +135,10 @@ public class CodexHostTests
 
         Assert.NotNull(without);
         Assert.Contains("Windows 11", without, StringComparison.Ordinal);
-        Assert.Contains("KB5120998", without, StringComparison.Ordinal);
-        Assert.Contains("KB5120996", without, StringComparison.Ordinal);
+        Assert.Contains("August 2026", without, StringComparison.Ordinal);
+        Assert.Contains("26H2", without, StringComparison.Ordinal);
+        Assert.Contains("Windows 10 and Windows Server do not get it", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("KB5", without, StringComparison.Ordinal);
         Assert.Contains("another host", without, StringComparison.Ordinal);
         Assert.Null(Says(windows: true, present: true));
         Assert.Null(Says(windows: false, present: false));
