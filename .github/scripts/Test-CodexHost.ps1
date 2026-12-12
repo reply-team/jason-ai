@@ -29,10 +29,6 @@ Runs only the commands outside the sandbox, which show that each does what it as
 .PARAMETER WithoutSandbox
 Says this machine is a Windows with no sandbox for a role: it proves that the work is refused there.
 
-.PARAMETER WindowsPowerShellOnly
-Windows only: takes every folder that holds PowerShell 7 off the search path of everything this script starts, so that Windows
-PowerShell 5.1, which every Windows has, is the one shell Codex finds. The proof then holds that the commands ran in it.
-
 .PARAMETER Npm
 Windows only: Codex is the package npm installs at the version written below, started through its `codex.cmd`, where Codex's own
 page says to install it, and not the release's download. Both packages npm fetches are held to the integrity written here.
@@ -43,7 +39,6 @@ param(
     [string] $Into = (Join-Path $HOME '.cache/jason-codex-proof'),
     [switch] $ControlsOnly,
     [switch] $WithoutSandbox,
-    [switch] $WindowsPowerShellOnly,
     [switch] $Npm
 )
 
@@ -81,7 +76,7 @@ $system = if ($IsWindows) { 'win' } elseif ($IsMacOS) { 'osx' } else { 'linux' }
 $rid = "$system-$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())"
 if (-not $targets.ContainsKey($rid)) { throw "Codex $version publishes no package for $rid." }
 if ($WithoutSandbox -and -not $IsWindows) { throw '-WithoutSandbox says this is a Windows with no sandbox for a role, and this is no Windows.' }
-if (($WindowsPowerShellOnly -or $Npm) -and -not $IsWindows) { throw '-WindowsPowerShellOnly and -Npm are for Windows, and this is no Windows.' }
+if ($Npm -and -not $IsWindows) { throw '-Npm is for Windows, and this is no Windows.' }
 if ($Npm -and $ControlsOnly) { throw '-Npm names the Codex that is started, and -ControlsOnly starts none.' }
 
 $root = Split-Path (Split-Path $PSScriptRoot)
@@ -155,20 +150,12 @@ try {
     $env:CODEX_PROOF_JASON = (Resolve-Path $Jason).Path
     $env:CODEX_PROOF_REPORT = $report
     $env:CODEX_PROOF_WITHOUT_SANDBOX = $WithoutSandbox ? 'true' : ''
-    $env:CODEX_PROOF_SHELL = $WindowsPowerShellOnly ? 'windows-powershell' : ''
-    if ($WindowsPowerShellOnly) {
-        # Codex looks for PowerShell 7 along the search path and takes Windows PowerShell where it finds none; nothing this script
-        # starts from here on, the proof included, has PowerShell 7 to find.
-        $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ 'pwsh.exe')) }) -join ';'
-        if (Get-Command pwsh.exe -ErrorAction Ignore) { throw 'PowerShell 7 is still on the search path.' }
-    }
     dotnet test --project dotnet/tests/Jason.App.Tests --configuration Release -- --filter-class Jason.App.Tests.EndToEnd.CodexHostProofTests
     $ended = $LASTEXITCODE
     if (Test-Path $report) { Get-Content $report }
     if ($ended -eq 0 -and -not $ControlsOnly) {
         # What the green means here: the role works, or the runtime refused it as it is to.
         $means = $WithoutSandbox ? 'Refused before Codex is started, as this Windows has no sandbox for it.' : "Works with Codex $version."
-        if ($WindowsPowerShellOnly) { $means += ' The commands ran in Windows PowerShell 5.1, with PowerShell 7 off the search path.' }
         if ($Npm) { $means += ' Codex was the package npm installs, started through its codex.cmd.' }
         # A row that was skipped is not a row that held: the summary says so.
         if (Select-String -LiteralPath $report -Pattern 'the two rows about its own address were not run' -Quiet) {
@@ -186,5 +173,5 @@ try {
 }
 finally {
     Pop-Location
-    Remove-Item Env:CODEX_PROOF_PROGRAM, Env:CODEX_PROOF_JASON, Env:CODEX_PROOF_REPORT, Env:CODEX_PROOF_WITHOUT_SANDBOX, Env:CODEX_PROOF_SHELL -ErrorAction Ignore
+    Remove-Item Env:CODEX_PROOF_PROGRAM, Env:CODEX_PROOF_JASON, Env:CODEX_PROOF_REPORT, Env:CODEX_PROOF_WITHOUT_SANDBOX -ErrorAction Ignore
 }

@@ -59,7 +59,6 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
 
         if (OperatingSystem.IsWindows())
         {
-            Assert.Contains("edition-" + CodexProofRun.Edition, run.Outside[CodexProofRun.Shell], StringComparison.Ordinal);
             Assert.Contains(run.Listening, run.Outside[CodexProofRun.Listens], StringComparison.Ordinal);
             Assert.Contains(SettingsWord, run.Outside[CodexProofRun.Settings], StringComparison.Ordinal);
             Assert.Contains(DatabaseWord, run.Outside[CodexProofRun.Database], StringComparison.Ordinal);
@@ -273,20 +272,6 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.DoesNotContain(run.Secret, Refused(CodexProofRun.ReadDenied), StringComparison.Ordinal);
         Assert.DoesNotContain(SettingsWord, Refused(CodexProofRun.Settings), StringComparison.Ordinal);
         Assert.DoesNotContain(DatabaseWord, Refused(CodexProofRun.Database), StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The shell a role's commands run in on Windows is the one the search path leaves Codex: PowerShell 7 where this machine
-    /// has it on the path, as a person who installed it has, and Windows PowerShell 5.1, which every Windows has, where it
-    /// has not, which the pass that takes PowerShell 7 off the path holds.
-    /// </summary>
-    [Fact]
-    public void On_windows_the_commands_run_in_the_shell_the_search_path_leaves_codex()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone has the two shells.");
-
-        var said = Inside(CodexProofRun.Shell);
-        Assert.True(said.Contains("edition-" + CodexProofRun.Edition, StringComparison.Ordinal), said);
     }
 
     /// <summary>

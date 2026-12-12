@@ -646,11 +646,12 @@ carries is not what it ran:
   has the sandbox and it does not start, or a managed setting of Codex forbids it, Codex refuses every command and never
   runs one without it: the work item ends `executor_exited` after three attempts, with nothing in Jason's own words
   naming the cause, and `jason workitem get <id> --human` prints Codex's. The run's commands went through PowerShell 7,
-  which its machine has and a fresh Windows has not, and Codex takes Windows PowerShell 5.1 where it finds no other, so the
-  run was made twice more on the same machine: once with PowerShell 7 off the search path, the commands then run in 5.1, and
-  once with Codex installed by npm, as Codex's own page says to, and started through the `codex.cmd` npm puts beside it.
+  which its machine has and a fresh Windows has not, and the run was made once more on the same machine with Codex installed
+  by npm, as Codex's own page says to, and started through the `codex.cmd` npm puts beside it.
   Not measured: an x64 machine, Windows 11 24H2, 26H1 and 26H2, the builds between August's update and build 26200.9974
-  (that they have the sandbox is Microsoft's table, not a run), a person who is no administrator of theirs, UDP and a
+  (that they have the sandbox is Microsoft's table, not a run), Windows PowerShell 5.1 alone (a pass that took every folder
+  holding PowerShell 7 off the search path still ran the commands in PowerShell 7: Codex took it where it is installed,
+  even off the path, so no run has held the commands in 5.1), a person who is no administrator of theirs, UDP and a
   machine of the local network beside the name server the proof asks, and a real model.
 
 **The one step on Windows.** The sandbox a role runs in there is Windows's own, Microsoft eXecution Containers, which

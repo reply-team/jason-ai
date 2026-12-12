@@ -75,24 +75,20 @@ public sealed class CodexSandboxWorkflowTests
     }
 
     /// <summary>
-    /// The two further passes of the proof, one with Windows PowerShell 5.1 the only shell on the search path and one with
-    /// Codex installed by npm, are steps of the Windows leg alone, run against the build the first step made, and neither
-    /// leg of another system or of the Windows without the sandbox runs them.
+    /// The further pass of the proof, with Codex installed by npm, is a step of the Windows leg alone, run against the build the
+    /// first step made; the leg of another system and the Windows without the sandbox do not run it.
     /// </summary>
     [Fact]
-    public void The_windows_leg_alone_runs_the_proof_again_with_powershell_5_1_and_with_codex_from_npm()
+    public void The_windows_leg_alone_runs_the_proof_again_with_codex_from_npm()
     {
         var steps = Steps(Mapping(Mapping(Parse(Read(Workflow)), "jobs"), "proof")).ToList();
         var passes = steps.Where(step => Scalar(step, "run")?.Contains("Test-CodexHost.ps1", StringComparison.Ordinal) == true).ToList();
 
-        Assert.Equal(3, passes.Count);
+        Assert.Equal(2, passes.Count);
         Assert.Null(Scalar(passes[0], "if"));
-        foreach (var (pass, switchName) in new[] { (passes[1], "-WindowsPowerShellOnly"), (passes[2], "-Npm") })
-        {
-            Assert.Equal("matrix.system == 'Windows'", Scalar(pass, "if"));
-            Assert.Contains($" {switchName}", Scalar(pass, "run"), StringComparison.Ordinal);
-            Assert.Contains("-Jason $jason", Scalar(pass, "run"), StringComparison.Ordinal);
-        }
+        Assert.Equal("matrix.system == 'Windows'", Scalar(passes[1], "if"));
+        Assert.Contains(" -Npm", Scalar(passes[1], "run"), StringComparison.Ordinal);
+        Assert.Contains("-Jason $jason", Scalar(passes[1], "run"), StringComparison.Ordinal);
     }
 
     [Fact]

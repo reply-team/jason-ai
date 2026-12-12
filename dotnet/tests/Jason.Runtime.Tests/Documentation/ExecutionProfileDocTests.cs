@@ -787,6 +787,7 @@ public partial class ExecutionProfileDocTests
                      "It reaches any port of this machine, by this machine's own network address too",
                      "Not measured: an x64 machine, Windows 11 24H2, 26H1 and 26H2, the builds between August's update and build 26200.9974",
                      "Windows 10 and Windows Server do not get the sandbox",
+                     "Windows PowerShell 5.1 alone (a pass that took every folder holding PowerShell 7 off the search path still ran the commands in PowerShell 7",
                      "On Windows nothing a release does puts `jason` in the data directory",
                      "The run of December 2026 measured the x64 `jason`, the one a release ships, on an Arm machine with Windows 11 25H2, build 26200.9974, under PowerShell 7",
                      "the claim refuses the work with `host_not_available`, saying so, before a child exists",
