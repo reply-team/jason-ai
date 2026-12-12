@@ -88,6 +88,11 @@ the code `profile_revision_refused` (§9); the runtime's start log counts those 
 removed. **There is no rename** either: work items, campaigns, roles and the settings all point at a
 profile by name, and a rename would quietly break every one of them.
 
+**Nothing inside a run makes or changes a profile.** A profile says what program agent work is started with, and that is
+the person's to choose: `profile.create` and `profile.update` sent from inside an attempt are refused
+`decided_inside_a_run` before the body is read, and nothing is written, as naming the default is (§3). That is a higher
+bar, not a boundary: a run that dropped the header would not be told apart.
+
 ## 3. Which profile runs a piece of work
 
 Resolution happens when the work is claimed, before any child process exists, in this order:

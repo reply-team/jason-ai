@@ -7,8 +7,8 @@ namespace Jason.Runtime.Api;
 /// <summary>
 /// A request that says it comes from inside a run. The CLI sends <see cref="ExecutionEnvironment.AttemptHeader"/> on every
 /// request when its environment names the attempt it was launched for; the operations that are a person's own word,
-/// and the two that change what a plugin may use, refuse such a request with <c>decided_inside_a_run</c> before anything
-/// reads its body, so before its actor, whatever actor that is: inside a run, nothing changes Jason itself. Every other
+/// and the ones that change Jason itself (<see cref="ChangesJason"/>), refuse such a request with <c>decided_inside_a_run</c>
+/// before anything reads its body, so before its actor, whatever actor that is: inside a run, nothing changes Jason itself. Every other
 /// operation reads past the header, and the fenced ones keep their attempt in the body. One reads it as a fact about where
 /// a verdict came from: <c>reply.record</c> records a person named from inside a run as that run's verdict, checked to be
 /// an attempt of work in the verdict's campaign, so the person's word it would otherwise carry — the one that lifts an
@@ -47,14 +47,16 @@ public static class InsideARun
     };
 
     /// <summary>
-    /// The operations that change Jason itself: what a plugin may use, which profile agent work runs on by default, and which
-    /// channels tell the person. A role Jason launches is no person granting it, nor the person who chose the host its kind
-    /// of work runs on or how they are told.
+    /// The operations that change Jason itself: what a plugin may use, what program agent work is started with and which
+    /// profile it runs on by default, and which channels tell the person. A role Jason launches is no person granting it,
+    /// nor the person who chose the host its kind of work runs on, what that host is started with, or how they are told.
     /// </summary>
     public static IReadOnlySet<string> ChangesJason { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Operations.PluginGrant,
         Operations.PluginRevoke,
+        Operations.ProfileCreate,
+        Operations.ProfileUpdate,
         Operations.ProfileSetDefault,
         Operations.ProfileUnsetDefault,
         Operations.NotificationEnable,
@@ -67,6 +69,7 @@ public static class InsideARun
     /// <summary>The refusal an operation of <see cref="Refusing"/> answers a request from inside a run with, in its own sentence.</summary>
     public static Domain.ForbiddenException Refusal(string operation, string attempt) => operation switch
     {
+        Operations.ProfileCreate or Operations.ProfileUpdate => Domain.DomainErrors.ProfileInsideARun(attempt),
         Operations.ProfileSetDefault or Operations.ProfileUnsetDefault => Domain.DomainErrors.DefaultProfileInsideARun(attempt),
         Operations.NotificationEnable or Operations.NotificationDisable => Domain.DomainErrors.NotificationInsideARun(attempt),
         Operations.CampaignStart => Domain.DomainErrors.StartInsideARun(attempt),

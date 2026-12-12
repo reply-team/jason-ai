@@ -40,7 +40,7 @@ public static class ProfileCommands
 
     private static Command Create(CliEnvironment env, Option<string?> actor)
     {
-        var command = new Command("create", "Register an agent host: what starts it, what it may not do, and what it calls home with.");
+        var command = new Command("create", "Register an agent host: what starts it, what it may not do, and what it calls home with. " + ActorOption.ChangesJasonInsideARun);
         var name = new Argument<string>("name") { Description = "The profile name, as work will spell it — for example local-claude." };
         var fields = new Fields();
         var file = VerbOptions.File(FileShape);
@@ -71,7 +71,7 @@ public static class ProfileCommands
 
     private static Command Update(CliEnvironment env, Option<string?> actor)
     {
-        var command = new Command("update", "Edit a profile. The runtime appends a whole new revision; the one before it never changes.");
+        var command = new Command("update", "Edit a profile. The runtime appends a whole new revision; the one before it never changes. " + ActorOption.ChangesJasonInsideARun);
         var name = new Argument<string>("name") { Description = "The profile to edit. A profile is never renamed: work names it by this." };
         var fields = new Fields();
         var file = VerbOptions.File(FileShape);

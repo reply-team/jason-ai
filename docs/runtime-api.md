@@ -103,11 +103,12 @@ Jason-Attempt: att_...
 The header says where a request comes from; it is not a credential, it opens nothing, and it fences nothing: an
 operation an executor fences keeps its `attempt_id` in the body. Every operation reads past it but the ones that are a
 person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)), the two that change what
-a plugin may use, `plugin.grant` and `plugin.revoke`, the two that name the profile agent work runs on by default,
-`profile.set_default` and `profile.unset_default`, and the two that switch one notification channel,
-`notification.enable` and `notification.disable`, which answer it `403` with the code `decided_inside_a_run` before
-the body is read, and record nothing; the grants, the default and the channels say in a sentence of their own that
-nothing inside a run changes Jason itself. `route.set` and `route.unset` refuse the same way, with a sentence of their own,
+a plugin may use, `plugin.grant` and `plugin.revoke`, the two that make or change an execution profile, which says what
+program agent work is started with, `profile.create` and `profile.update`, the two that name the profile agent work
+runs on by default, `profile.set_default` and `profile.unset_default`, and the two that switch one notification
+channel, `notification.enable` and `notification.disable`, which answer it `403` with the code `decided_inside_a_run`
+before the body is read, and record nothing; the grants, the profiles, the default and the channels say in a sentence of
+their own that nothing inside a run changes Jason itself. `route.set` and `route.unset` refuse the same way, with a sentence of their own,
 the global scope alone, which the body names, since nothing inside a run changes Jason itself; they change a
 campaign's own route from inside a run as before. Nor does `reply.record` read past it: it records a verdict that names
 a `human` actor from there as that run's, so that it lifts no opt-out's lock. Nor does `campaign.reopen_contacts`: a
@@ -597,7 +598,9 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 ### `profile`
 
 - `profile.create`: a profile and the first revision of it, written together.
-- `profile.update`: an edit, which is a new revision.
+- `profile.update`: an edit, which is a new revision. Neither is taken from inside a run: a profile says what program
+  agent work is started with, so either one sent with `Jason-Attempt` is `403` `decided_inside_a_run` before the body is
+  read, and writes nothing.
 - `profile.get`: one profile, at the revision in force or at the one asked for.
 - `profile.list`: the profiles in the order they were added; a disabled one only when it is asked for. Beside `items` and
   `next_cursor`, every page carries `default_execution_profile`: the configured default in force, by name, or `null`

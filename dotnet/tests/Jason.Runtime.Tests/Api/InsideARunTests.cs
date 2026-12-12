@@ -168,8 +168,63 @@ public class InsideARunTests
         Assert.True(unread == HttpStatusCode.Forbidden, $"{operation} answered {(int)unread}: {unreadText}");
         Assert.Equal(before, File.ReadAllBytes(api.Paths.UserSettingsFile));
         Assert.Equal(
-            [Operations.NotificationDisable, Operations.NotificationEnable, Operations.PluginGrant, Operations.PluginRevoke, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault],
+            [Operations.NotificationDisable, Operations.NotificationEnable, Operations.PluginGrant, Operations.PluginRevoke, Operations.ProfileCreate, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault, Operations.ProfileUpdate],
             Jason.Runtime.Api.InsideARun.ChangesJason.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// An execution profile names the program the runtime starts for agent work and what it starts it with, so a profile
+    /// made or changed changes what Jason starts, and a role Jason launches is not the person who chose the host: inside a
+    /// run a profile's create and its update are refused by the header alone, before the body is read, and no profile and
+    /// no revision is written. Sent again without the header, each is taken as it always was.
+    /// </summary>
+    [Theory]
+    [InlineData(Operations.ProfileCreate)]
+    [InlineData(Operations.ProfileUpdate)]
+    public async Task A_profile_made_or_changed_from_inside_a_run_is_refused_and_writes_nothing(string operation)
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+        if (operation == Operations.ProfileUpdate)
+        {
+            await api.PostOkAsync<ExecutionProfileDto>(Operations.ProfileCreate, new { name = "night-shift", host = "claude_code", program = "claude", actor = Ada }, Ct);
+        }
+
+        object body = operation == Operations.ProfileCreate
+            ? new { name = "night-shift", host = "claude_code", program = "claude", actor = Ada }
+            : new { name = "night-shift", program = "claude-elsewhere", actor = Ada };
+        var before = await ProfilesAsync(api);
+
+        var (status, text) = await api.PostAsync(operation, body, Inside, Ct);
+        var (unread, unreadText) = await api.PostRawAsync(operation, "{not json", Inside, Ct);
+
+        Assert.True(status == HttpStatusCode.Forbidden, $"{operation} answered {(int)status}: {text}");
+        var error = JsonSerializer.Deserialize<ErrorResponse>(text, JasonJson.Options)!.Error;
+        Assert.Equal("decided_inside_a_run", error.Code);
+        Assert.False(error.Retryable);
+        Assert.Equal(
+            $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and an execution profile, which says what program agent work is started with, is part of it: leave it to the person, or raise it as a decision.",
+            error.Message);
+        Assert.True(unread == HttpStatusCode.Forbidden, $"{operation} answered {(int)unread}: {unreadText}");
+        Assert.Equal(before, await ProfilesAsync(api));
+
+        var (plain, plainText) = await api.PostAsync(operation, body, Ct);
+
+        Assert.True(plain == HttpStatusCode.OK, $"{operation} without the header answered {(int)plain}: {plainText}");
+        Assert.NotEqual(before, await ProfilesAsync(api));
+    }
+
+    /// <summary>Every profile by name with each of its revisions' programs, and the chronicle's lines: what a refused write must leave as it was.</summary>
+    private static async Task<string> ProfilesAsync(RuntimeApiFixture api)
+    {
+        using var scope = api.Resolve<IServiceScopeFactory>().CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<JasonDbContext>();
+        var revisions = await db.ExecutionProfileRevisions.AsNoTracking()
+            .OrderBy(r => r.ProfileId).ThenBy(r => r.Number)
+            .Select(r => r.ProfileId + ":" + r.Number + ":" + r.Program)
+            .ToListAsync(Ct);
+        var profiles = await db.ExecutionProfiles.AsNoTracking().OrderBy(p => p.Id).Select(p => p.Name + "@" + p.CurrentRevision).ToListAsync(Ct);
+        var lines = await db.Journal.AsNoTracking().OrderBy(e => e.Id).Select(e => e.Kind).ToListAsync(Ct);
+        return string.Join(" | ", string.Join(",", profiles), string.Join(",", revisions), string.Join(",", lines));
     }
 
     /// <summary>

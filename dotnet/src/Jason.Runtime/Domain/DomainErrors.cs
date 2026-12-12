@@ -484,6 +484,16 @@ public static class DomainErrors
             $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and what a plugin may use is part of it: leave it to the person, or raise it as a decision.");
 
     /// <summary>
+    /// An execution profile made or changed from inside a run, refused by the run's header with the code the run gate gives,
+    /// before the body is read: a profile says what program the runtime starts for agent work and what it starts it with,
+    /// and nothing inside a run changes Jason itself.
+    /// </summary>
+    public static ForbiddenException ProfileInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and an execution profile, which says what program agent work is started with, is part of it: leave it to the person, or raise it as a decision.");
+
+    /// <summary>
     /// The configured default execution profile named or taken away from inside a run, refused by the run's header with the
     /// code the run gate gives, before the body is read: it is Jason's own setting, and nothing inside a run changes Jason itself.
     /// </summary>
