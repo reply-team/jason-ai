@@ -506,6 +506,15 @@ a send it creates, or whose text it edits, then waits for a person whatever the 
 that reads a file's content into a request takes only `-`, and `status --provider-cli` runs a bare name only. It refuses
 no verb and sends no header, and the same three starts drop it.
 
+Inside a run — the environment names an attempt in `JASON_ATTEMPT_ID`, as it does for the role work a runtime launches —
+`jason` names the attempt on every request (`Jason-Attempt`, [docs/runtime-api.md](runtime-api.md)), and refuses by
+itself, before anything is read, written or asked, exit 1, the verbs that write this installation or move it: `install`,
+`uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
+`ui install`, `plugin install`, `session open`, and `runtime start`, `stop`, `restart`, `drain`, `resume` and
+`autostart enable` and `disable`. Every read stays, `status`, `runtime status`, `update check`, `logs`, `doctor` and
+`journal watch` among them. That is a higher bar, not a boundary, as the runtime's refusal of a run is. Outside a run
+nothing changes.
+
 A work item moves through one set of statuses: a dispatcher claims it under a lease, with at most one live
 attempt at a time, and whatever performs it reports what happened through the same API; `jason workitem get
 <id> --human` shows its attempts and how each ended.

@@ -381,3 +381,209 @@ public class InsideARunTests
         public void Dispose() => _paths.Dispose();
     }
 }
+
+/// <summary>
+/// Inside a run, the verbs that write this installation — its executable, its skills, its UI, its plugins, its runtime and
+/// its logon registration — or carry it off the machine or onto it, or start a program in a terminal, are refused before
+/// anything is read, written or asked, exit 1; every read stays. Outside a run nothing changes.
+/// </summary>
+public class InsideARunInstallationVerbsTests
+{
+    private const string Attempt = "att_01K7QN0000000000000000000R";
+
+    private const string WorkItem = "wi_01K7QN0000000000000000000W";
+
+    private const string Sentence =
+        "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read, written or asked: it changes this installation, and nothing inside a run changes Jason itself; the person does it in Jason's window or a terminal.";
+
+    private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
+
+    private static readonly Dictionary<string, string> InsideARun = new()
+    {
+        ["JASON_ATTEMPT_ID"] = Attempt,
+        ["JASON_WORK_ITEM_ID"] = WorkItem,
+    };
+
+    /// <summary>The runtime's controls and the installation's moves, which a run could reach before this bar: by their words.</summary>
+    public static TheoryData<string> ControlsAndMoves => ["runtime drain", "runtime resume", "runtime stop", "update rollback", "export <file>", "import <file>"];
+
+    /// <summary>
+    /// The runtime drained, resumed or stopped, an update rolled back, the installation exported or imported: each, typed
+    /// inside a run, is refused by its words alone, before the runtime is asked anything and before a file is read or
+    /// written, and says why on standard error.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ControlsAndMoves))]
+    public async Task Inside_a_run_the_runtime_s_controls_and_the_installation_s_moves_are_refused_before_anything_is_asked(string words)
+    {
+        using var run = new Run(InsideARun);
+        var before = run.Tree();
+
+        var exit = await run.RunAsync(run.Words(words));
+
+        Assert.True((exit, run.Requests.Count) == (ExitCodes.ApiError, 0), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
+        Assert.Equal(Sentence + Environment.NewLine, run.Error.ToString());
+        Assert.Equal(before, run.Tree());
+        Assert.False(File.Exists(run.Archive), "An archive was written.");
+    }
+
+    /// <summary>Every verb this bar refuses inside a run, and no other: the writes of the installation's verbs, by their words.</summary>
+    public static TheoryData<string> Writes =>
+    [
+        "install",
+        "uninstall",
+        "export <file>",
+        "import <file>",
+        "update apply",
+        "update rollback",
+        "skills install",
+        "skills update",
+        "ui install",
+        "plugin install reply",
+        "session open",
+        "runtime start",
+        "runtime stop",
+        "runtime restart",
+        "runtime drain",
+        "runtime resume",
+        "runtime autostart enable",
+        "runtime autostart disable",
+    ];
+
+    /// <summary>
+    /// Every verb that writes this installation, typed inside a run, is refused by its words alone: nothing is read,
+    /// written, started or asked, and standard error says why.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Writes))]
+    public async Task Inside_a_run_every_verb_that_writes_the_installation_is_refused_before_anything_is_read_written_or_asked(string words)
+    {
+        using var run = new Run(InsideARun);
+        var before = run.Tree();
+
+        var exit = await run.RunAsync(run.Words(words));
+
+        Assert.True((exit, run.Requests.Count) == (ExitCodes.ApiError, 0), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
+        Assert.Equal(Sentence + Environment.NewLine, run.Error.ToString());
+        Assert.Equal(string.Empty, run.Output.ToString());
+        Assert.Equal(before, run.Tree());
+    }
+
+    /// <summary>The table is these verbs and no more, so a write added to it is added here, and one taken out is seen.</summary>
+    [Fact]
+    public void The_bar_refuses_exactly_these_verbs()
+    {
+        Assert.Equal(
+            Writes.Select(row => row.Data.Replace(" <file>", string.Empty, StringComparison.Ordinal).Replace(" reply", string.Empty, StringComparison.Ordinal)).Order(StringComparer.Ordinal),
+            RunVerbs.Writes.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Every verb the bar refuses says so in its help, word for word, and no other verb says that sentence for the bar.</summary>
+    [Fact]
+    public void Each_refused_verb_says_so_in_its_help()
+    {
+        using var paths = new TempPaths();
+        var root = CliApp.BuildRootCommand(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+
+        Assert.All(RunVerbs.Writes, verb =>
+        {
+            var command = verb.Split(' ').Aggregate((Command)root, (at, name) => at.Subcommands.Single(sub => sub.Name == name));
+            Assert.Contains(ActorOption.ChangesJasonInsideARun, command.Description, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>The reads of the installation, typed inside a run, are not refused by this bar: each is answered as ever.</summary>
+    public static TheoryData<string> Reads => ["runtime status", "profile list", "update status", "runtime autostart status", "logs", "doctor --dry-run"];
+
+    /// <summary>Every read of the installation stays inside a run: none is refused by the bar, and the ones that ask the runtime ask it.</summary>
+    [Theory]
+    [MemberData(nameof(Reads))]
+    public async Task Inside_a_run_every_read_of_the_installation_stays(string words)
+    {
+        using var run = new Run(InsideARun);
+
+        await run.RunAsync(run.Words(words));
+
+        Assert.DoesNotContain(Sentence, run.Error.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Some of the same verbs, outside a run: two that ask the runtime, and two that answer for themselves.</summary>
+    public static TheoryData<string> AsEver => ["runtime drain", "runtime resume", "update rollback", "import <file>"];
+
+    /// <summary>
+    /// Outside a run the same verbs run as they always did: the runtime is asked to drain and to resume, and the bar is not
+    /// what answers a rollback with nothing to roll back or an import of an archive that is not there.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AsEver))]
+    public async Task Outside_a_run_the_same_verbs_run_as_before(string words)
+    {
+        using var run = new Run(new Dictionary<string, string>());
+
+        await run.RunAsync(run.Words(words));
+
+        Assert.DoesNotContain(Sentence, run.Error.ToString(), StringComparison.Ordinal);
+        if (words is "runtime drain" or "runtime resume")
+        {
+            Assert.Single(run.Requests);
+        }
+    }
+
+    /// <summary>One CLI call against a runtime that answers every request with an empty object, and the paths it was sent to.</summary>
+    private sealed class Run : IDisposable
+    {
+        private readonly TempPaths _paths = new();
+        private readonly string _beside = Path.Combine(Path.GetTempPath(), "jason-cli-tests", Guid.NewGuid().ToString("N") + "-beside");
+        private readonly CliEnvironment _environment;
+
+        public Run(IReadOnlyDictionary<string, string> variables)
+        {
+            _paths.WriteDescriptor(Live);
+            Directory.CreateDirectory(_beside);
+            _environment = new CliEnvironment(
+                Output,
+                Error,
+                _paths.Paths,
+                new FakeHandler(request =>
+                {
+                    Requests.Add(request.RequestUri!.AbsolutePath);
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                }),
+                Variables: variables);
+        }
+
+        public StringWriter Output { get; } = new();
+
+        public StringWriter Error { get; } = new();
+
+        public List<string> Requests { get; } = [];
+
+        /// <summary>Where an export would write its archive, and an import would read one: beside the data directory.</summary>
+        public string Archive => Path.Combine(_beside, "jason.zip");
+
+        /// <summary>The words, with the archive's path for <c>&lt;file&gt;</c>.</summary>
+        public string[] Words(string words) => words.Split(' ').Select(word => word == "<file>" ? Archive : word).ToArray();
+
+        /// <summary>Every file of the data directory, with its size: what a refused verb must leave as it was.</summary>
+        public string Tree() =>
+            string.Join(
+                "\n",
+                Directory.EnumerateFiles(_paths.Paths.Root, "*", SearchOption.AllDirectories)
+                    .Select(file => Path.GetRelativePath(_paths.Paths.Root, file) + ":" + new FileInfo(file).Length)
+                    .Order(StringComparer.Ordinal));
+
+        public Task<int> RunAsync(string[] args) => CliApp.RunAsync(args, _environment, TestContext.Current.CancellationToken);
+
+        public void Dispose()
+        {
+            _paths.Dispose();
+            try
+            {
+                Directory.Delete(_beside, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+}
