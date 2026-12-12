@@ -1,4 +1,6 @@
 using Jason.Cli;
+using Jason.Contracts.Api;
+using Jason.Contracts.Hosts;
 
 namespace Jason.Cli.Tests;
 
@@ -45,4 +47,12 @@ public class RealEnvironmentTests
             Assert.NotNull(real.Clipboard);
         }
     }
+
+    /// <summary>
+    /// And what the claim asks of a host before it starts one, by the same function: without it <c>jason status</c> would
+    /// find nothing wrong on a machine where every role's work is refused, while every test passed.
+    /// </summary>
+    [Fact]
+    public void The_environment_this_program_really_runs_with_asks_of_a_host_what_the_claim_asks() =>
+        Assert.Equal((Func<AgentHostKind, string?>)HostSandbox.Problem, CliEnvironment.Default().HostProblem);
 }

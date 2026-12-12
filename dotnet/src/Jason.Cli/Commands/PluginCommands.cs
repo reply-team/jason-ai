@@ -237,7 +237,7 @@ public static class PluginCommands
     {
         var command = new Command(
             "reload",
-            "Read every package again and swap the snapshot, or keep the old one and say what is wrong. " + HumanNeeds);
+            "Read every package again and swap the snapshot, or keep the old one and say what is wrong. " + HumanNeeds + " " + ActorOption.ChangesJasonInsideARun);
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();
         command.Options.Add(reason);

@@ -99,6 +99,10 @@ public static class StatusCommand
         since the last deployment is not known here: the next deployment finds it and says so. Cards are one way to
         see what waits and never the only one, so the check never decides readiness.
 
+        The agent hosts check says why a host it detected cannot start a role here, in the words the work would
+        be refused with: today Codex, on a Windows without the sandbox it keeps a role in. Where no other host
+        is here it answers as with no agent host at all, and like that it never decides readiness.
+
         The roles check reads the same profiles, and Roles:DefaultExecutionProfile as the runtime would:
         JASON_Roles__DefaultExecutionProfile over the settings file, the value as written, with nothing trimmed;
         a padded, capitalised or blank value is one the runtime refuses, and the check says so. It is ok only
@@ -154,10 +158,10 @@ public static class StatusCommand
         interpreter and script it names, and never a script only a shell could run. The check says which file
         it resolved to, and, when it looked the name up on a PATH, whose: the CLI's PATH; the runtime's PATH
         may differ, see the install page. Which provider you use is yours, so this build knows no vendor's
-        command by heart. With JASON_CONFINED or JASON_CHAT_TURN set, only a bare name is run, found in a fully qualified entry
-        of PATH; a path is not run. Relative and empty entries are skipped, so a working folder is never
-        searched by name, and the check says what was not run: name a program on the search path, or run
-        the check in a terminal.
+        command by heart. With JASON_CONFINED or JASON_CHAT_TURN set, or inside a run (JASON_ATTEMPT_ID set),
+        only a bare name is run, found in a fully qualified entry of PATH; a path is not run. Relative and
+        empty entries are skipped, so a working folder is never searched by name, and the check says what was
+        not run: name a program on the search path, or run the check in a terminal.
 
         In the JSON, the role_skills check alone carries details: the deployment its record names, as fields
         a program reads instead of the fact — ref, source, commit (empty where the record names none, a

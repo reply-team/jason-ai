@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
+using Jason.Contracts.Discovery;
 using Jason.Contracts.Hosts;
+using Jason.Runtime.Execution.Hosts;
+using Jason.Runtime.Harness;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jason.Runtime.Tests.Integration;
@@ -31,7 +34,15 @@ public class HostOnPathTests
                 var skill = Directory.CreateDirectory(Path.Combine(paths.RoleSkillsDirectory, Role)).FullName;
                 File.WriteAllText(Path.Combine(skill, "SKILL.md"), $"---\nname: {Role}\ndescription: finds the decision maker\n---\n\nAsk the runtime for the brief.\n");
             },
-            configureServices: services => services.AddSingleton(stub.SearchPath));
+            configureServices: services =>
+            {
+                services.AddSingleton(stub.SearchPath);
+                if (kind == AgentHostKind.Codex && HostSandbox.Problem(AgentHostKind.Codex) is not null)
+                {
+                    services.AddSingleton<IAgentHost>(provider => CodexWithItsSandbox(
+                        provider.GetRequiredService<JasonPaths>(), provider.GetService<HarnessFolders>()?.Root));
+                }
+            });
         var facts = AgentHosts.Of(kind);
         await host.Fixture.PostOkAsync<ExecutionProfileDto>(
             Operations.ProfileCreate,
@@ -52,5 +63,35 @@ public class HostOnPathTests
         Assert.Equal(stub.Program, agent.Program, ignoreCase: OperatingSystem.IsWindows());
         Assert.Equal(Role, (string?)done.Result!["taught_by"]);
         Assert.True(File.Exists(Path.Combine(AgentHosts.Under(attempt.Launch!.WorkDir, facts.WorkSkills), Role, "SKILL.md")));
+    }
+
+    /// <summary>
+    /// The Codex host as this process registers it on Windows (<see cref="CodexHost.ForThisProcess"/>), on a Windows that
+    /// has the sandbox a run names. A Windows without it, a CI runner's among them, refuses every Codex run before a child
+    /// exists, which <c>CodexHostTests</c> and <c>AgentPreflightTests</c> hold; the stand-in under Codex's word enters no
+    /// sandbox, so what this row proves of the launch does not rest on one. Every other check of the claim is the host's
+    /// own: the paths it is given, and the folder it reads whole on Windows. Registered last, so the runtime takes it.
+    /// </summary>
+    private static CodexHost CodexWithItsSandbox(JasonPaths paths, string? harnessRoot)
+    {
+        var extracted = ExtractedLibraries.OfThisProcess();
+        var (executable, extraction) = CodexHost.CallHomeReads(
+            SelfExecutable.InstalledImage,
+            ProgramResolver.ExecutableDirectory,
+            extracted,
+            ExtractedLibraries.DefaultBase(
+                Environment.GetEnvironmentVariable(ExtractedLibraries.BaseVariable),
+                windows: true,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                Path.GetTempPath()),
+            windows: true);
+        return new CodexHost(
+            paths.RunDirectory,
+            executable,
+            extraction,
+            windows: true,
+            extractionBase: extracted is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(extracted)),
+            sandboxProblem: () => null,
+            folderProblem: () => CodexHost.FolderProblemHere(paths, ProgramResolver.ExecutableDirectory, harnessRoot));
     }
 }

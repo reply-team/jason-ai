@@ -29,6 +29,13 @@ public sealed class RequestFileOption(string name) : Option<string?>(name);
 /// (<see cref="ConfinedVerbs"/>), as is every verb that takes a file option and is a person's word or changes this
 /// installation, before this rule is reached; and <c>logs</c> takes no path.
 /// </para>
+/// <para>
+/// Inside a run, where the environment names an attempt (<c>JASON_ATTEMPT_ID</c>), such an option reads standard input,
+/// the attempt's own work directory and a person's own files as ever, and never a file under one of the data directory's
+/// own entries but that work directory, nor on Windows one on a share, by a device path or from a named stream
+/// (<see cref="RunFiles"/>): refused before the file is opened and before any request, exit 1, by a sentence that names
+/// the option and nothing of the file. Outside a run nothing changes.
+/// </para>
 /// </remarks>
 public static class RequestFile
 {
@@ -57,6 +64,11 @@ public static class RequestFile
             throw new ConfinedRefusal(
                 $"{option} '{path}' was not read: with {variable} set, this CLI reads a request's content from "
                 + $"standard input only. Give it as {option} - < <path>, or in a here-document.");
+        }
+
+        if (RunFiles.Refusal(env, option, path) is { } refusal)
+        {
+            throw new ConfinedRefusal(refusal);
         }
 
         return (await ReadFileAsync(option, path, namesOption, cancellationToken).ConfigureAwait(false), $"'{path}'");
@@ -109,5 +121,5 @@ public static class RequestFile
     }
 }
 
-/// <summary>A local act the CLI refused under <c>JASON_CONFINED</c>: exit 1, its message on standard error.</summary>
+/// <summary>A local act the CLI refused under <c>JASON_CONFINED</c> or <c>JASON_CHAT_TURN</c>, or inside a run: exit 1, its message on standard error.</summary>
 public sealed class ConfinedRefusal(string message) : Exception(message);

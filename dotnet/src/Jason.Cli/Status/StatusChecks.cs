@@ -307,7 +307,7 @@ internal static partial class StatusChecks
             checks.Add(await ProviderCliAsync(env, providerCli, cancellationToken).ConfigureAwait(false));
             checks.Add(Harnesses(env));
             var profiles = client is null ? default : await ProfilesAsync(client, cancellationToken).ConfigureAwait(false);
-            checks.Add(AgentHostsCheck(env.Harnesses?.Detect(), profiles.Profiles, profileNames, profiles.Unread));
+            checks.Add(AgentHostsCheck(env.Harnesses?.Detect(), profiles.Profiles, profileNames, profiles.Unread, env.HostProblem));
             checks.Add(RolesLaunchableCheck(profiles.Profiles, profiles.Unread, env.Paths.UserSettingsFile, DefaultProfileOf(env), profileNames));
             checks.Add(Autostart(env));
             checks.Add(Notifications(info, env.ToastSetting));
@@ -1879,9 +1879,10 @@ internal static partial class StatusChecks
             return new StatusCheck("provider_cli", false, CheckState.Unknown, $"This environment cannot run programs, so '{command}' was not run.", null);
         }
 
-        // A confined call, or a chat turn's, runs a bare name only: a path, which on Windows takes in a value naming a drive, names a file
-        // anyone who can write there chose, so it is neither looked up nor started.
-        var variable = env.FileHalfVariable();
+        // A confined call, a chat turn's, or one inside a run runs a bare name only: a path, which on Windows takes in a value naming
+        // a drive, names a file anyone who can write there chose, so it is neither looked up nor started.
+        var variable = env.FileHalfVariable()
+            ?? (env.AttemptFromEnvironment() is { Length: > 0 } ? ExecutionEnvironment.AttemptIdVariable : null);
         var confined = variable is not null;
         if (confined && IsPath(providerCli))
         {
@@ -2197,28 +2198,35 @@ internal static partial class StatusChecks
     /// <c>host_not_available</c>, not the installation. A host the runtime wrote that this build of the CLI does not know —
     /// a newer runtime's — is named as given. Null <paramref name="roots"/> is an environment that detects nothing; null
     /// <paramref name="profiles"/> profiles that could not be read, for the reason <paramref name="unread"/> says, or because
-    /// the runtime did not answer where it says none. Without <paramref name="names"/> the profiles are
+    /// the runtime did not answer where it says none. A host <paramref name="problem"/> gives a reason for cannot start a
+    /// role here: its reason is said, and it counts as none, so a profile naming it is astray. Without <paramref name="names"/> the profiles are
     /// counted by host, in the table's order and then the words this CLI does not know, and the repair names none.
     /// </summary>
-    internal static StatusCheck AgentHostsCheck(IReadOnlyList<HarnessRoot>? roots, IReadOnlyList<ProfileHost>? profiles, bool names, string? unread = null)
+    internal static StatusCheck AgentHostsCheck(IReadOnlyList<HarnessRoot>? roots, IReadOnlyList<ProfileHost>? profiles, bool names, string? unread = null, Func<AgentHostKind, string?>? problem = null)
     {
         const string Name = "agent_hosts";
         const string Unknown = "a host this build of the CLI does not know";
         const string NotHere = "not detected";
+        const string CannotStart = "a host that cannot start here";
 
         if (roots is null)
         {
             return new StatusCheck(Name, false, CheckState.Unknown, "This environment does not detect agent hosts.", null);
         }
 
-        var detected = AgentHosts.All
+        var found = AgentHosts.All
             .Select(host => (host.Kind, Root: roots.FirstOrDefault(root => root.Hosts.Contains(host.Kind))))
-            .Where(found => found.Root is not null)
-            .Select(found => (found.Kind, Word: AgentHosts.Word(found.Kind), found.Root!.Directory))
+            .Where(host => host.Root is not null)
+            .Select(host => (host.Kind, Word: AgentHosts.Word(host.Kind), host.Root!.Directory, Problem: problem?.Invoke(host.Kind)))
             .ToList();
-        var hosts = detected.Count == 0
-            ? "No agent host was detected on this machine."
-            : "Detected: " + string.Join("; ", detected.Select(host => $"{host.Word} ({host.Directory})")) + ".";
+
+        // A host that cannot start here serves no profile, beside one that can as much as alone: its reason is said, and a
+        // profile that names it is astray.
+        var able = found.Where(host => host.Problem is null).ToList();
+        var hosts = found.Count == 0 ? "No agent host was detected on this machine."
+            : able.Count == 0 ? "No agent host that can start was detected on this machine."
+            : "Detected: " + string.Join("; ", found.Select(host => $"{host.Word} ({host.Directory})")) + ".";
+        hosts += string.Concat(found.Where(host => host.Problem is not null).Select(host => $" {host.Word} cannot start here: {host.Problem}"));
 
         if (profiles is null)
         {
@@ -2227,11 +2235,14 @@ internal static partial class StatusChecks
 
         if (profiles.Count == 0)
         {
-            return new StatusCheck(Name, false, detected.Count == 0 ? CheckState.Absent : CheckState.Ok, hosts + " No enabled profile names a host.", null);
+            return new StatusCheck(Name, false, able.Count == 0 ? CheckState.Absent : CheckState.Ok, hosts + " No enabled profile names a host.", null);
         }
 
-        bool Here(string host) => detected.Any(found => string.Equals(found.Word, host, StringComparison.Ordinal));
-        string? Why(string host) => Here(host) ? null : AgentHosts.Parse(host) is not null ? NotHere : Unknown;
+        bool Here(string host) => able.Any(one => string.Equals(one.Word, host, StringComparison.Ordinal));
+        string? Why(string host) =>
+            Here(host) ? null
+            : found.Any(one => string.Equals(one.Word, host, StringComparison.Ordinal)) ? CannotStart
+            : AgentHosts.Parse(host) is not null ? NotHere : Unknown;
 
         string said;
         if (names)
@@ -2277,13 +2288,13 @@ internal static partial class StatusChecks
 
         // The repair moves the profile to a host that is here; with none here there is no command to give, since installing
         // a host is the person's.
-        if (detected.Count == 0)
+        if (able.Count == 0)
         {
             return new StatusCheck(Name, false, CheckState.Failed, hosts + " " + said, null);
         }
 
         var profile = names ? astray.Name : "<name>";
-        var host = detected[0].Kind;
+        var host = able[0].Kind;
         return new StatusCheck(Name, false, CheckState.Failed, hosts + " " + said, Repair.MoveProfile(profile, host));
     }
 

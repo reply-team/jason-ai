@@ -85,7 +85,7 @@ public static class BlockCommands
             + "and the next scan releases what it held; this command releases nothing itself. A clear is not a mute: if "
             + "the provider refuses again, the account or sender is blocked again as a new block, and the campaigns are "
             + "told again. --actor is required: a block is cleared on a person's word, and it names one with an id. An agent "
-            + "cannot clear a block: a role or an attempt is refused with block_not_human. Only an open block can be cleared. " + ActorOption.NoDefault);
+            + "cannot clear a block: a role or an attempt is refused with block_not_human. Only an open block can be cleared. " + ActorOption.NoDefault + " " + ActorOption.RefusedInsideARun);
         var id = BlockId();
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();

@@ -159,6 +159,18 @@ Known issues). This is the first candidate, 0.53.0-rc.1: it is published as a pr
   item again without its files, and where it is then handed to you, add the files at the public place yourself, where a
   file is public too. Without the key, by which Reply answers the same item sent again with its first request, an item
   previewed again and sent again makes a second request. An item without files goes as it always would.
+- On Windows, a role run by Codex connects to no other machine, but a name it asks for is looked up by Windows itself,
+  outside the sandbox, so what a role puts into a name can leave this machine and an answer can come back. A role on
+  Windows is not yet tried on an x64 PC.
+  [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says which update
+  and what was measured.
+- A role run by Codex on Linux needs a system whose own rules let Codex's sandbox run, and some refuse that as they come:
+  where a person may not make user namespaces, no command of a role starts, and the run ends without calling
+  `workitem.complete`; what Codex said is in the attempt's trace (`jason workitem get <id> --human`).
+- A role run by Codex reaches every port of `127.0.0.1`, since Codex's list of addresses takes a host and no port: a
+  program that listens there, a local proxy or an SSH tunnel among them, is reached too, and through it whatever it reaches.
+  [The page](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/execution-profiles.md#codex-cli) says
+  the rest of what the proxy costs.
 - The Agents card tells your agent which view is on screen through your message box: where the jason plugin is not
   running in Claude Code, the view's words, such as "The card shows the list of agents.", stay in the box for you to
   delete or send. More than ten minutes after your agent drew the card, your messages say nothing of the view: name the
@@ -217,6 +229,6 @@ Known issues). This is the first candidate, 0.53.0-rc.1: it is published as a pr
   installer ends the cards' server, or close those sessions first and run `jason update apply` again.
 - On Windows, a card your agent asks for while Jason Desktop's installer runs may not be drawn, or may start the cards'
   server again from the version being replaced, and then the install may stop: once the installer has ended and the
-  server runs again (Reconnect, or a new session, as under Upgrading from 0.52.1), ask for the card again, and install
+  server runs again (Reconnect, or a new session, as under Upgrading from 0.52.2), ask for the card again, and install
   again by Jason Desktop's update item or its installer, which end the server again, rather than by the
   `jason update apply` of 0.52.1 and earlier (above).

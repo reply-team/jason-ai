@@ -23,7 +23,7 @@ namespace Jason.Runtime.Execution;
 /// <para>
 /// The envelope never carries the capability token — the child reads the descriptor file named in it — and
 /// neither does the environment, so a host that dumps its own environment leaks nothing. What the child writes
-/// is kept in its work directory with the token redacted line by line, and the last of its stderr travels back
+/// is kept in its work directory with the token redacted line by line, and the end of what it said travels back
 /// as the trace of a failed attempt.
 /// </para>
 /// </summary>
@@ -48,9 +48,6 @@ public sealed class AiRoleCommand(
 
     /// <summary>What the envelope names where the claim handed over no memory files: every level unknown.</summary>
     private static readonly MemoryFileLocations NoMemoryFiles = new(null, null, null);
-
-    /// <summary>How much of the child's stderr is worth keeping on the attempt: enough to explain, not enough to store a log.</summary>
-    public const int StderrTailBytes = 4096;
 
     /// <summary>
     /// How long the launcher waits for the child's pipes once the child itself has ended. A constant rather than
@@ -191,14 +188,16 @@ public sealed class AiRoleCommand(
 
             // The pipes are drained from the first moment. A child that talks before it reads would otherwise
             // fill its output buffer and wait forever for a reader that is itself waiting to finish writing.
-            var tail = new StringBuilder();
+            var said = new StringBuilder();
+            var warned = new StringBuilder();
+            string? finalMessage = null;
 
             // The same bound guards both files, because a file is a file; only the transcript's truncation is
-            // reported on the attempt, since that is what the launch record publishes. The stderr tail is cut
-            // to its own length either way, so what explains an exit is unaffected by what the file kept.
+            // reported on the attempt, since that is what the launch record publishes. What is kept of the end of either
+            // stream is cut to its own length either way, so what explains an exit is unaffected by what the file kept.
             var maxBytes = roles.Current.MaxStdoutBytes;
-            var transcript = OutputPump.PumpAsync(process.StandardOutput, Path.Combine(context.WorkDir, "stdout.log"), redactor, null, StderrTailBytes, maxBytes);
-            var diagnostics = OutputPump.PumpAsync(process.StandardError, Path.Combine(context.WorkDir, "stderr.log"), redactor, tail, StderrTailBytes, maxBytes);
+            var transcript = OutputPump.PumpAsync(process.StandardOutput, Path.Combine(context.WorkDir, "stdout.log"), redactor, said, AttemptTrace.PartLength, maxBytes, Heard);
+            var diagnostics = OutputPump.PumpAsync(process.StandardError, Path.Combine(context.WorkDir, "stderr.log"), redactor, warned, AttemptTrace.PartLength, maxBytes);
 
             await WriteEnvelopeAsync(process, context, memoryFiles, host, entry?.Entry).ConfigureAwait(false);
 
@@ -225,15 +224,25 @@ public sealed class AiRoleCommand(
                 context.WorkItemId,
                 process.ExitCode);
 
+            var stderrTail = Kept(warned);
+            var trace = AttemptTrace.Of(Volatile.Read(ref finalMessage), Kept(said), stderrTail, redactor, host?.ReadsFinalMessage ?? false);
             if (context.Kill.IsCancellationRequested)
             {
-                return new CommandOutcome.Killed(launch);
+                return new CommandOutcome.Killed(launch, trace);
             }
 
-            // The host reads its own end: an exit that says it cannot run here becomes its sentence, and the tail it
-            // wrote stays the trace of an ordinary exit only.
-            var stderrTail = tail.ToString();
-            return new CommandOutcome.Exited(process.ExitCode, stderrTail, launch, host?.Unavailable(process.ExitCode, stderrTail));
+            // The host reads its own end: an exit that says it cannot run here becomes its sentence, and what it said
+            // stays the trace of an ordinary exit only.
+            return new CommandOutcome.Exited(process.ExitCode, trace, launch, host?.Unavailable(process.ExitCode, stderrTail));
+
+            // The last line that says it wins: an agent may speak many times, and what it said last is what it ended with.
+            void Heard(string line)
+            {
+                if (host?.FinalMessage(line) is { } message)
+                {
+                    Volatile.Write(ref finalMessage, message);
+                }
+            }
         }
     }
 
@@ -255,6 +264,15 @@ public sealed class AiRoleCommand(
         Observe(diagnostics);
         Observe(both);
         return false;
+    }
+
+    /// <summary>What a pump kept of its stream's end; the pump may still be adding to it where its pipe was abandoned.</summary>
+    private static string Kept(StringBuilder tail)
+    {
+        lock (tail)
+        {
+            return tail.ToString();
+        }
     }
 
     private static void Observe(Task abandoned) =>

@@ -88,6 +88,11 @@ the code `profile_revision_refused` (§9); the runtime's start log counts those 
 removed. **There is no rename** either: work items, campaigns, roles and the settings all point at a
 profile by name, and a rename would quietly break every one of them.
 
+**Nothing inside a run makes, changes, disables or enables a profile.** A profile says what program agent work is
+started with, and that is the person's to choose: `profile.create`, `profile.update`, `profile.disable` and
+`profile.enable` sent from inside an attempt are refused `decided_inside_a_run` before the body is read, and nothing is
+written, as naming the default is (§3) and as pointing a role at a profile is. That is a higher bar, not a boundary.
+
 ## 3. Which profile runs a piece of work
 
 Resolution happens when the work is claimed, before any child process exists, in this order:
@@ -372,8 +377,8 @@ skill that says "write the file first" is teaching a role to fail in the middle 
 
 **The transcript is larger than the work.** A session that streams partial messages and runs verbose writes a
 great deal for very little: a nine-turn errand measured 129 KB and a twelve-turn one 203 KB, against the 1 MiB
-`Roles:MaxStdoutBytes` allows. Nothing is read from that stream — a result arrives through the API — but an
-installation running longer roles should know the bound is nearer than it sounds.
+`Roles:MaxStdoutBytes` allows. No result is read from that stream: it arrives through the API. Of a run that ended without
+reporting, the last words are kept as the attempt's trace. An installation running longer roles should know the bound is nearer than it sounds.
 
 **One thing is not confined, and it is larger than it sounds.** The host writes its own per-session
 **auto-memory** directory under the operator's user configuration, whatever the setting sources say — and what
@@ -382,7 +387,7 @@ thirteen-turn errand, holding **the launch envelope** — the runtime's descript
 campaign context and anything the role read or wrote, including its note. There is **no capability token** in
 it and no key; that much of the redaction holds wherever the session is written. Jason neither reads nor writes
 the file and nothing in the work directory points at it, but the runtime's own record of the same attempt keeps
-a byte count and a hash where this keeps the words. So an installation whose reason for running work through
+a byte count and a hash, and of a run that ended without reporting its last words, where this keeps all of them. So an installation whose reason for running work through
 Jason is that its logs hold no prompts should know that a launched session's conversation is kept in full, in
 the operator's home, by the host — and that a machine launching background roles accumulates one of these per
 attempt. None of the flags composed here prevents it, and no other flag was tried.
@@ -502,7 +507,7 @@ profile, so there is no level to name.
 | `profile_not_found` | the profile named does not exist |
 | `profile_disabled` | it exists and is out of service |
 | `profile_revision_refused` | the profile's current revision holds a word this build's rules for its host refuse (§2) |
-| `host_not_available` | its program is not on this machine, or is a script a shell would have to interpret; or the host ran and answered that it is not signed in (§12) |
+| `host_not_available` | its program is not on this machine, or is a script a shell would have to interpret; or the host refuses to start here by its own check of the machine (§12); or it ran and answered that it is not signed in (§12) |
 | `role_skill_invalid` | the role's skill could not be given to it |
 | `role_skill_unreadable` | the role's skill was being replaced while this launch tried to read it |
 | `role_not_launchable` | no profile at any level, and the role has no entry command either |
@@ -548,12 +553,13 @@ and the harness root carries `AGENTS.md`. `jason skills install --root <dir>` de
 name. A launched role runs on a host a profile names, and a profile can name only a host this build knows: the
 `host` column below is the vocabulary, and a profile naming any other word is refused when it is written. `jason
 status` says which of these hosts it detected on this machine and whether every enabled profile names one of them
-(`agent_hosts`).
+(`agent_hosts`). A host it detected that cannot start here, Codex on a Windows without its sandbox, is said there with the
+reason, and is no host where no other is here.
 
 | Host | `host` | Skills root `jason skills install` deploys to | Role's skill in the work directory | Reads in place of `AGENTS.md` | Background roles in this build | Checked against | Tools | Reads a memory file by | Takes the brief | Starts interactively with a first prompt | Takes a second folder in a person's session |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Claude Code | `claude_code` | `~/.claude/skills` | `.claude/skills/<role>/` | `CLAUDE.md` (`@AGENTS.md`) | yes | measured on 2.1.309 and 2.1.310 on Windows (§7) | `web_search` as `WebSearch`, `web_fetch` as `WebFetch`: each granted and denied by that word (§7) | one `Read(//…/AGENTS.md)` rule per file, on its command line (§7) | as its prompt, on standard input, in print mode (`-p`) | as its one positional argument, the session staying open after it ([CLI reference](https://code.claude.com/docs/en/cli-reference), which names no version; this build read 2.1.309) | after `--add-dir`, placed after the first prompt, since `--add-dir <directories...>` takes every bare word after it as one more folder (`claude --help`, read on 2.1.325) |
-| Codex CLI | `codex` | `~/.agents/skills` | `.agents/skills/<role>/` | — | yes | On Windows, first: Codex's elevated sandbox must be set up once by an administrator ([setup](https://learn.chatgpt.com/docs/windows/windows-sandbox)); until then every command a role runs is refused, so the role cannot report, and the attempt ends as `executor_exited` and is retried against the same refusal. Commands are not confined by name: any program a role can read runs, inside the sandbox. Holding the network to loopback rests on Codex's network proxy, an experimental feature in 0.166.0. On Windows, the elevated sandbox may let a role read more than the list. The person's global `AGENTS.md` and their skills reach every Codex role. Whether `jason` reaches the runtime from inside the sandbox is not yet checked on Linux, macOS or Windows. Built from the host's documentation and source for 0.166.0, npm's current release; measured on Windows with the CLI the Codex app bundles, 0.166.0-alpha.5.1; not yet run on an account ([Codex CLI](#codex-cli)) | `web_search` as `WebSearch`: granted as a live search, denied by that word; `web_fetch`: not on this host, so a grant is refused and a deny holds anyway | one `"<path>"="read"` entry per file in the permissions profile on its command line (`-c permissions.jason.filesystem=…`), 0.166.0 | as its prompt, on standard input, with no prompt word on the command line (`codex exec`: instructions are read from stdin when none is given, 0.166.0) | as its one positional argument ([CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli), which names no version; this build read the source at rust-v0.166.0) | after `--add-dir`, one folder each, documented as "writable alongside the primary workspace" (the source at rust-v0.122.0, the version the desktop's chat needs) |
+| Codex CLI | `codex` | `~/.agents/skills` | `.agents/skills/<role>/` | — | yes | A role run by Codex works on macOS, on Linux, where Codex's own sandbox works, and on Windows 11 with its update of August 2026 or a later one; the run of December 2026 held 0.177.1 on macOS 26 (Apple silicon), Ubuntu 26.04 (x64) and Windows 11 25H2 (Arm), and [the section below](#codex-cli) says what it did not. On a Windows without that sandbox, Windows 10 and Windows Server among them, the work is refused as `host_not_available`. Commands are not confined by name: any program a role can read runs, inside the sandbox. Holding the network to loopback rests on Codex's network proxy, an experimental feature in 0.177.1. A role's `jason` is given `DOTNET_SYSTEM_NET_DISABLEIPV6=1` and, as `DOTNET_BUNDLE_EXTRACT_BASE_DIR`, the folder a single-file build is unpacked under. On Windows a role reads the whole folder `jason` is in, and reaches any port of this machine. A name a role asks for there is looked up by Windows itself. The person's global `AGENTS.md` and their skills reach every Codex role. Built from the host's documentation and source for 0.166.0, with which the same composition was also seen to work on macOS and Linux; not yet run on an account ([Codex CLI](#codex-cli)) | `web_search` as `WebSearch`: granted as a live search, denied by that word; `web_fetch`: not on this host, so a grant is refused and a deny holds anyway | one `"<path>"="read"` entry per file in the permissions profile on its command line (`-c permissions.jason.filesystem=…`), 0.166.0 | as its prompt, on standard input, with no prompt word on the command line (`codex exec`: instructions are read from stdin when none is given, 0.166.0) | as its one positional argument ([CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli), which names no version; this build read the source at rust-v0.166.0) | after `--add-dir`, one folder each, documented as "writable alongside the primary workspace" (the source at rust-v0.122.0, the version the desktop's chat needs) |
 | Gemini CLI: `gemini_cli` runs on a Code Assist Standard or Enterprise sign-in; individual Google plans run `antigravity_cli` ([Google's notice](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)) | `gemini_cli` | `~/.agents/skills` | `.agents/skills/<role>/` | `GEMINI.md` (`@AGENTS.md`) | yes | built from the host's documentation and source for version 0.66.0; not yet run on an account; a signed-out run ends with exit 41, which the notes read as "could not authenticate" (notes below) | `web_search` as `google_web_search`, `web_fetch` as `web_fetch`: each granted by an allow rule of the policy file and denied by a deny rule of it (notes below) | one `--include-directories` folder for each level the launch names, the host reads that folder whole, and the client level's folder is the harness root (notes below) | as its prompt, on standard input, with no prompt flag, in a non-interactive run | after `-i` ([CLI reference](https://geminicli.com/docs/cli/cli-reference/), which names no version; this build read the source at v0.66.0) | no: not checked in this build, so `session open --setup` opens with no second folder |
 | Antigravity CLI: `gemini_cli` runs on a Code Assist Standard or Enterprise sign-in; individual Google plans run `antigravity_cli` ([Google's notice](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)) | `antigravity_cli` | `~/.gemini/antigravity-cli/skills` | `.agents/skills/<role>/` | — | yes | built from the host's documentation for version 1.4.10 (2026-10-29); not yet run on an account, the hook route least of all; the host's parser is not read, so a profile's arguments are only `--model=<name>` and `--effort=<level>`, the options its pages name for the person, read at 1.4.10, and the effort's range is not checked because its two pages disagree on it. No undocumented flag is taken in this release, harmless or not. A run that is not signed in is a non-zero exit whose last words of standard error hold "authentication required" or "Authentication expired" (the section says where each is read) | `web_fetch` as `read_url_content` and `web_search` as `search_web`, each approved by the work directory's hook where the profile grants it, and a tool the profile does not grant is refused, a deny is the host's own tool name, and the host's hooks page says the person's own deny and ask rules still win (the section says what is not measured, and that the hook route is not yet run on an account) | a view of exactly the memory files the launch names, approved by the same hook; no rule is written for the person's settings | as one stream-json user line on standard input | after `-i` ([CLI reference](https://antigravity.google/docs/cli/reference/), which names no version; this build read 1.4.10) | no: not checked in this build, so `session open --setup` opens with no second folder |
 | GitHub Copilot CLI | `copilot_cli` | `~/.agents/skills` | `.agents/skills/<role>/` | — | yes | built from the host's documentation for version 1.0.105, the version the allowlist was read at; parser not read, so a profile's arguments are only the documented options the person owns: `--model=`, `--effort=` (or `--reasoning-effort=`), `--max-ai-credits=`, `--no-color` and `--disable-client-telemetry`. No undocumented flag, however harmless, is taken this release. Not signed in is a non-zero exit whose stderr names `copilot login`. Not yet run on an account | `web_fetch` as `url`; the host documents no search tool, so a grant of `web_search` is refused and a deny of it is kept | one `read(<absolute path>)` rule per file in its `--allow-tool` list, on its command line (documented for version 1.0.105; not yet measured to reach outside the work directory) | as its prompt, on standard input, with no `-p`; nothing of the envelope on its command line | after `-i` ([CLI reference](https://docs.github.com/en/copilot/reference/cli-command-reference), which names no version; this build read 1.0.105) | no: not checked in this build, so `session open --setup` opens with no second folder |
@@ -616,41 +622,128 @@ a setting the host does not know fails the start (`--strict-config`). Codex conf
 a list of commands: the runtime names a permissions profile of its own on the command line, and every command the role
 runs is held by it, whatever its name.
 
-**On Windows, first:** Codex's elevated sandbox must be set up once by an administrator
-([Codex's Windows sandbox setup](https://learn.chatgpt.com/docs/windows/windows-sandbox)); until then every command a
-role runs is refused, so the role cannot report, and the attempt ends as `executor_exited` and is retried against the same refusal. Every Windows run names that sandbox
-(`windows.sandbox="elevated"`) rather than leaving it to the person's configuration: `--ignore-user-config` drops the
-person's own choice, and with none named Codex runs a command with no sandbox at all. Measured with 0.166.0-alpha.5.1,
-the sandbox that needs no administrator refused every command of this profile, since it reads the whole disk or nothing
-and cannot hold the network to loopback.
+**Where it works.** Proven with Codex 0.177.1, the CLI itself running a role, in the run of December 2026, on Ubuntu 26.04 (x64), macOS 26
+(Apple silicon) and Windows 11 25H2 (Arm). The proof builds its own `jason` executable, so the signed one a release
+carries is not what it ran:
+
+- **macOS and Linux: works,** on Linux where Codex's own sandbox works. A role completes its work item and reaches
+  `127.0.0.1`; every other address, of this machine or another, a file outside the list below and a write are refused
+  it. Codex's Linux sandbox needs a system that lets a person make user namespaces,
+  and some refuse that as they come (WSL1, and systems with a rule of their own): there no command of a role starts, and
+  the run ends without calling `workitem.complete`.
+- **Windows 11: works**, once Windows has its update of August 2026 or a later one. A role completes its work item, reads
+  the list below, the parts of the registry the sandbox opens to it and whatever Windows's own permissions open to every
+  application package, whether the list names it or not, and writes nothing of the person's. A role's command connects to no other machine. It reaches any port of this
+  machine, by this machine's own network address too, and may listen on its loopback. A name it asks for is another
+  matter: Windows's own DNS Client service, which stands outside the sandbox, looks the name up, so what a role puts into a
+  name can leave this machine, and an answer can come back. Whatever a role can read is in reach of that, the runtime's
+  token among it. macOS and Linux have no such road: there curl says it could not resolve the host. No setting of
+  Codex's sandbox or of Microsoft's stops the lookup (Codex's `mxc-sandbox/src/policy.rs` lists loopback as the one
+  address the container reaches, and Microsoft's rules apply to the container alone). The run of December 2026 measured
+  the x64 `jason`, the one a release ships, on an Arm machine with Windows 11 25H2, build 26200.9974, under PowerShell 7,
+  with Codex's own Arm build from its release download; Microsoft names
+  August's update, builds 26100.9278 and 26200.9278, as the first that has the sandbox, and says that reaching a
+  listener of low integrity and listening inside the sandbox come with September's, builds 26100.9550 and 26200.9550
+  ([Microsoft's guide to its networking](https://github.com/microsoft/mxc/blob/main/docs/backends/process-container/networking.md)),
+  so what the paragraph says of any port and of listening is measured on the later build, and read on the earlier one.
+  Windows may also give a command a `LOCALAPPDATA` of its own, in a folder of the sandbox under the person's profile; the
+  proof writes to the folders `TEMP` and `LOCALAPPDATA` name and finds nothing of it in the person's own. Where Windows
+  has the sandbox and it does not start, or a managed setting of Codex forbids it, Codex refuses every command and never
+  runs one without it: the work item ends `executor_exited` after three attempts, with nothing in Jason's own words
+  naming the cause, and `jason workitem get <id> --human` prints Codex's. The run's commands went through PowerShell 7,
+  which its machine has and a fresh Windows has not, and the run was made once more on the same machine with Codex installed
+  by npm, as Codex's own page says to, and started through the `codex.cmd` npm puts beside it.
+  Not measured: an x64 machine, Windows 11 24H2, 26H1 and 26H2, the builds between August's update and build 26200.9974
+  (that they have the sandbox is Microsoft's table, not a run), Windows PowerShell 5.1 alone (a pass that took every folder
+  holding PowerShell 7 off the search path still ran the commands in PowerShell 7: Codex took it where it is installed,
+  even off the path, so no run has held the commands in 5.1), a person who is no administrator of theirs, UDP and a
+  machine of the local network beside the name server the proof asks, and a real model.
+
+**The one step on Windows.** The sandbox a role runs in there is Windows's own, Microsoft eXecution Containers, which
+[Windows 11 brings with an update](https://github.com/microsoft/mxc/blob/main/docs/backends/process-container/os-version-support.md):
+its update of August 2026 and every later one, and for 26H2 September's, the first build of that release that has it.
+Install what Windows Update offers; no administrator sets anything up for Codex. Windows 10 and Windows Server do not get
+the sandbox: on either, put another host in the profile, or use Windows 11. On a Windows without that sandbox the claim refuses the work with
+`host_not_available`, saying so, before a child exists, and does not try again.
+
+Every run on Windows names that sandbox (`windows.sandbox="mxc"`) rather than leaving it to the person's configuration:
+`--ignore-user-config` drops the person's own choice, and with none named Codex runs a command with no sandbox at all.
+Codex's own two, elevated and unelevated, refuse a role that may not read the whole disk.
 
 **What a role may read.** The platform's libraries, the work directory, the `jason` executable — the one file a
 single-file build is, as a release is, or the folder of any other build — the folder that build unpacked its libraries
 into (where it names none, the base a build unpacks under: `.net` in the home, and on Windows in the temporary folder),
-`<data>/run`, where the CLI finds the runtime, and each memory file the launch names. A memory file whose path holds a
+`<data>/run`, where the CLI finds the runtime, on Linux Codex's own executable, which its sandbox starts again inside
+itself before any command, and each memory file the launch names. That file is named only where it is Codex's own image,
+a compiled executable whose file is named `codex` or begins with `codex-`, found through `program`, a link to it or
+the npm package's script, and its path holds no pattern character. Where `program` is a shell script (the `codex` of pnpm or asdf), a link to a manager's own
+executable (mise's `mise`, Volta's `volta-shim`) or a copy of Codex's executable under a name that is neither (`my-codex`,
+say), the claim refuses the work with `host_not_available`, naming the file the program comes to, the rule and the verb, and the person sets the profile's program, `jason profile update <profile> --program <path>`, to the path of
+Codex's own executable, which the claim then accepts: the `bin/codex` file of Codex's `codex-package` archive or of the
+standalone installer, the `codex-<arch>-unknown-linux-musl` file of its release download as it is (it begins with `codex-`), or a copy of Codex's
+executable under either kind of name, or, in npm's platform package (`@openai/codex-linux-x64`, `@openai/codex-linux-arm64`), the file
+`vendor/<triple>/bin/codex` that Codex's own launcher starts (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`;
+under pnpm that package is deep in pnpm's store, in a folder named for Codex's version, so the next Codex update makes the
+path vanish and the claim refuses again; the npm package's own `codex.js` under pnpm's global `node_modules` is a path that
+stays, and the claim accepts it where the platform package is beside it, at the price of `node` on the runtime's path). Unit tests over built trees hold these installs, which are made for the
+tests and are not Codex's own: a plain executable, a link to it or to a folder above it, the standalone installer's layout
+(a link to a file reached through a linked folder), npm's global install with the link npm puts on the path, a hoisted
+package, and a script whose executable is in its own package; and that a script of a package manager, the image of a
+manager and a file under another name are refused, while the release's two names and a versioned one such as `codex-0.177.1`
+are found. The proof names the stand-in's own executable as the program, so it does not look for Codex's. macOS does not have the question: its sandbox names no such file, and the proof ran there with none named. A memory file whose path holds a
 character the sandbox reads as a pattern (`* ? [ ] { }`) is left unreadable. Where `<data>/run`, the executable or its
 unpack folder holds one, a role could not call the runtime back, so the claim refuses the work with
 `host_not_available`, naming the path, before a child exists. A path the profile denies reading is denied, even one
-this list names: a deny wins over a read. On Windows every path of the list is written as a drive and forward slashes, as a
-deny's is, so a deny of a file the list names is the same key and replaces the read. Whether the elevated
-sandbox reads only this list is not yet checked; Codex documents the paths it denies there rather than a list of the
-paths it reads, so a role may read more than this list. What no flag reaches: Codex reads its own global `AGENTS.md`
+this list names: a deny of the same path wins over a read, while Codex lets the more specific path win, so a deny of a
+folder above one the list names leaves that one readable. On Windows every path of the list is written as a drive and
+forward slashes, as a deny's is, so a deny of a file the list names is the same key and replaces the read, and a deny of
+a folder that holds the folder `jason` is in leaves that folder readable: `Read(//d/work)` denied, with `jason` in
+`D:\work\jason`. There the list names the whole folder the `jason` executable is in, and not the one file, since
+PowerShell finds `jason` by listing that folder. Where that folder is, holds or is inside the data directory or the harness
+root, is or holds the home directory, is a whole drive, or is named by a share (`\\localhost\C$\...` leads to this
+machine's own disk by a name no comparison of paths sees through), or where the data directory, the harness root or that
+folder cannot be told, the claim refuses the work with `host_not_available`, naming the folder, before a child exists.
+On Windows nothing a release does puts `jason` in the data directory, so a folder of it is refused whole. The platform's libraries on Windows are
+the Windows folder, `Program Files` and `ProgramData`, each read whole: a data directory or a harness root in one of
+them is refused the same way. What no flag reaches: Codex reads its own global `AGENTS.md`
 (in `~/.codex`, or `$CODEX_HOME`) for every run, so that file reaches every Codex role and should carry nothing a role
 must not read. Codex offers every role the skills in `~/.agents/skills`, in `$CODEX_HOME/skills` and in its own system
 cache too, beside the role's own, even with `--ignore-user-config`: `jason skills install` deploys the runtime and
 business skills to `~/.agents/skills`, so every Codex role is offered those and any skill the person keeps there.
 
-**Calling home.** The role runs `jason` in its shell, and the CLI reaches the runtime on loopback. The sandbox's network
-is on with loopback allowed, and every other address is kept out by Codex's network proxy, an experimental feature in
-0.166.0. On Linux, whether `jason` reaches the runtime from inside the sandbox is not yet checked; the sandbox may route
-loopback through its proxy, which the CLI does not use. On macOS, whether `jason` reaches the runtime from inside the
-sandbox is not yet checked. On Windows, whether `jason` reaches the runtime from inside the elevated sandbox is not yet
-checked.
+**Calling home.** The role runs `jason` in its shell, and the CLI reaches the runtime on loopback through Codex's network
+proxy, an experimental feature in 0.177.1, which Codex names in every command's environment. The CLI takes a proxy the
+environment names only where that proxy is itself on loopback, as Codex's is, and calls the runtime directly otherwise.
+The proxy lets `127.0.0.1`
+through and no other address, and the sandbox lets a command reach nothing but the proxy, so a program that uses no
+proxy reaches nothing, loopback included. Every port of `127.0.0.1` is reached, because Codex's list takes a host and
+no port, so a program that listens there, a local proxy or an SSH tunnel among them, is reached too, and through it
+whatever it reaches. A role's calls home go through the agent host's own local proxy, and that process sees them whole. Inside a role `jason journal watch` ends in
+exit 1 with `websocket_required`, since the proxy takes the upgrade off, and a runtime that is gone is exit 1, "The
+runtime answered 502 with a body that is not JSON", where it is exit 3, `runtime_unreachable`, anywhere else. Codex runs a
+role's command in a login shell, so a file of `/etc/profile.d` that exports `http_proxy`, or `no_proxy=127.0.0.1`,
+replaces what Codex named and takes the call home away.
+
+That is macOS and Linux. On Windows a program that uses no proxy reaches this machine, any port of any of its addresses,
+since Windows's sandbox runs no command that is to be kept from it; a program that listens there, a local proxy or an
+SSH tunnel among them, one that listens on this machine's network address as well, is reached too, and through it
+whatever it reaches; it connects to no other machine by either road, and a name it asks for is looked up by Windows
+itself, as the paragraph on where it works says. Nor do a
+role's calls home pass the proxy there. On Windows they go straight to the runtime, since Codex tells a program there to
+reach this machine without its proxy (`NO_PROXY`).
+
+The CLI is given two variables for calling home. `DOTNET_BUNDLE_EXTRACT_BASE_DIR` is the folder a single-file build
+is unpacked under, given where Jason is one: told nothing, the build asks that the home be writable before it starts, and
+in the sandbox it is not. `DOTNET_SYSTEM_NET_DISABLEIPV6=1` has it reach `127.0.0.1` over IPv4, the one way the macOS
+sandbox lets it.
 
 **What a deny means.** Nothing is writable, so `Write`, `Edit`, `MultiEdit` and `NotebookEdit` hold already. `WebSearch`
 turns the search off, even where `tools` grants it. `Read(//…)`, `Read(//d/…)` on Windows and `Read(~/…)` deny that
-path in the sandbox; a `Read` of any other form names no path the sandbox can hold, and is refused. `WebFetch` holds
-already, since Codex has no tool that fetches a page and the network reaches loopback alone, and is kept as written.
+path in the sandbox; a `Read` of any other form names no path the sandbox can hold, and is refused. On Windows Codex makes
+the folders missing above a denied path itself, as the person and outside the sandbox, with a file `.chatgptcreated` in
+each, and leaves them; where it cannot, for a drive the machine has not (`Read(//d/private)` with no drive D:), it
+refuses every command, and the role never reports. `WebFetch` holds
+already, since Codex has no tool that fetches a page and the network reaches no other machine, and is kept as written.
 Codex reads no rule by any other word: it confines a run by its sandbox, not by a list of tools. So a deny of a command
 by its name (`Bash(…)`, `PowerShell(…)`, `Shell(…)`), of a tool Codex does not have (`Glob`, `Grep`, `Task`), of an MCP
 tool or of a fetch of one domain (`WebFetch(domain:…)`) is refused when the profile is written or moved to Codex, naming
@@ -665,7 +758,9 @@ refused by every name Codex's parser gives it, including the ones its help never
 
 **What an attempt records.** Codex mints the id of its own run and takes none, so the attempt records none; the id Codex
 printed is in the attempt's `stdout.log`. An end without a report is read as any other end: Codex says nothing stable
-about a missing sign-in.
+about a missing sign-in. What it said last is the attempt's trace, which `jason workitem get <id> --human` prints: its
+final message, or the error of a turn that failed, and where there is none the end of its standard error alone. A command the sandbox refused is not told apart there, because Codex's
+output does not tell it apart: it is reported as failed, as any command that ended with an error is.
 
 ### GitHub Copilot CLI
 
@@ -791,7 +886,8 @@ thing that decides whether the host works at all.
    allow list, which is the command that calls the runtime back. Whether the host runs a command that is allow-listed
    without asking, in print mode and without `--force`, has not been seen on a signed-in run. Jason passes none of
    `--force`, `--yolo`, `--auto-review`, `--sandbox` or `--approve-mcps`, and none of them is the answer if the callback
-   is not run: a profile's arguments may not carry them, and a session that cannot call back cannot report, so the attempt ends as `executor_exited` and is retried against the same refusal.
+   is not run: a profile's arguments may not carry them, and a session that cannot call back cannot report, so the attempt ends as `executor_exited` and is retried against the same refusal;
+   what the host said is in the attempt's trace (`jason workitem get <id> --human`).
 2. **Reads are the widest of the hosts of the matrix.** Cursor takes the union of the allow and deny lists of every
    configuration layer it finds, the person's user level and the work directory's own, a deny winning over an allow, and
    it reads user-level skills. Note that the union holds for every kind of allow rule, not for reads only: what the person's own
@@ -1009,7 +1105,8 @@ no shell metacharacter reaches a shell, and the capability token and the envelop
 The host's hooks page says the person's own Deny and Ask rules still win over an approval, and that their Allow rules
 still add to it; that is the host's statement, not measured here (M3). A headless run that nothing approves is denied
 without stopping, except for what the CLI allows on its own, such as workspace files, and ends with an exit of 0 and the
-denied actions listed, so what is left out shows up as a role that ends without reporting. Under proceed-in-sandbox and
+denied actions listed, so what is left out shows up as a role that ends without reporting; what the host printed last is
+in the attempt's trace, and whether its denials are among it has not been measured. Under proceed-in-sandbox and
 auto modes more is allowed without asking than that sentence says.
 
 **This host's callback is a file.** The result JSON on a command line would need characters the hook refuses, a double

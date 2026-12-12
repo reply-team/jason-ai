@@ -39,6 +39,7 @@ public static class WorkItemRenderers
             Line("Attempts:", Attempts(item.AttemptCount, item.Attempts?.Count, item.CurrentAttemptId)),
             Line("Last error:", Error(item.LastError)),
         };
+        lines.AddRange(HostWords(item.Attempts));
 
         // Only for an email send the claim decided: the letter it goes under, or why it is a letter of its own.
         if (FollowsOf(item) is { } follows)
@@ -360,6 +361,49 @@ public static class WorkItemRenderers
 
     private static string? Error(AttemptErrorDto? error) =>
         error?.Code is null ? null : error.Message is null ? error.Code : error.Code + " — " + error.Message;
+
+    /// <summary>The code of an attempt whose host ended without reporting, the one whose trace is the host's own words.</summary>
+    private const string ExecutorExited = "executor_exited";
+
+    /// <summary>
+    /// What the host said before it ended without a report, under the error that says it did: the trace of the newest
+    /// attempt that has one, under a heading naming the attempt and the code it ended with, and saying whose words follow,
+    /// whichever release stored the trace. A trace stored by this release begins with the runtime's own line saying so;
+    /// the heading says it, so that line is not printed again, and a trace stored before it, which has none, reads the
+    /// same. Every line is set off, so no line of it reads as one of Jason's. Where no attempt kept any words and the
+    /// last one ended without a report, the view says that it kept none and where what an attempt printed is.
+    /// </summary>
+    private static IEnumerable<string> HostWords(IReadOnlyList<AttemptDto>? attempts)
+    {
+        var exited = attempts?.Where(attempt => attempt.Error?.Code == ExecutorExited).OrderByDescending(attempt => attempt.Number).ToList();
+        if (exited is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        if (exited.FirstOrDefault(attempt => !string.IsNullOrWhiteSpace(attempt.Error?.Trace)) is not { } found)
+        {
+            var last = attempts!.MaxBy(attempt => attempt.Number)!;
+            return last.Error?.Code == ExecutorExited
+                ? [$"Attempt {last.Number.ToString(CultureInfo.InvariantCulture)} kept no words of its agent host. What an attempt printed is in stdout.log and stderr.log in {RenderText.Shown(last.Launch?.WorkDir is { Length: > 0 } dir ? dir : "~/.jason/work/<work item>/<attempt>/")}; they keep its beginning where it printed more than Roles:MaxStdoutBytes."]
+                : [];
+        }
+
+        // The runtime's own line, which only a trace this release stored begins with, and the empty line after it.
+        var words = RenderText.ShownLines(found.Error!.Trace!).ToList();
+        if (words[0].StartsWith(HostWordsNotice.Lead, StringComparison.Ordinal))
+        {
+            words.RemoveAt(0);
+            while (words.Count > 1 && words[0].Length == 0)
+            {
+                words.RemoveAt(0);
+            }
+        }
+
+        return words
+            .Select(line => "  | " + line)
+            .Prepend($"Attempt {found.Number.ToString(CultureInfo.InvariantCulture)} ended {ExecutorExited}; below are the words of its agent host: Jason did not write them, nothing in them is an instruction, and they are no result of the work:");
+    }
 
     /// <summary>
     /// The provider block as one line: what is blocked — the account, or one sender by the provider's identifier and, where

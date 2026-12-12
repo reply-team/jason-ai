@@ -74,11 +74,12 @@ public abstract record CommandOutcome
     public sealed record Completed(AttemptLaunchDto? Launch) : CommandOutcome;
 
     /// <summary>The process ended while the attempt was still running — nobody told the runtime how it went.</summary>
+    /// <param name="Trace">What the host said before it ended (<see cref="AttemptTrace"/>), null where it said nothing.</param>
     /// <param name="Unavailable">
     /// The host's own sentence where it read this end as "cannot run on this machine", and null otherwise; never any of
     /// the words the child wrote.
     /// </param>
-    public sealed record Exited(int ExitCode, string? StderrTail, AttemptLaunchDto Launch, string? Unavailable = null) : CommandOutcome;
+    public sealed record Exited(int ExitCode, string? Trace, AttemptLaunchDto Launch, string? Unavailable = null) : CommandOutcome;
 
     /// <summary>
     /// The command could not be started at all. <paramref name="Code"/> is the attempt error it ends with: a
@@ -88,7 +89,8 @@ public abstract record CommandOutcome
     public sealed record LaunchFailed(string Message, AttemptLaunchDto Launch, string Code = AttemptErrors.ExecutorLaunchFailed) : CommandOutcome;
 
     /// <summary>The kill signal was given and honoured.</summary>
-    public sealed record Killed(AttemptLaunchDto? Launch) : CommandOutcome;
+    /// <param name="Trace">What the host said before it was stopped (<see cref="AttemptTrace"/>), null where it said nothing.</param>
+    public sealed record Killed(AttemptLaunchDto? Launch, string? Trace = null) : CommandOutcome;
 
     /// <summary>
     /// A plugin was invoked and the invocation ended — with an answer, with a declared failure, or with the

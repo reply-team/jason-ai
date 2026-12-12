@@ -1,6 +1,7 @@
 using Jason.Contracts.Api;
 using Jason.Contracts.Discovery;
 using Jason.Contracts.Execution;
+using Jason.Contracts.Hosts;
 using Jason.Runtime.Execution.Hosts;
 using Jason.Runtime.Hosting.Modules;
 using Jason.Runtime.Persistence;
@@ -46,7 +47,7 @@ public class CodexHostTests
                 "-c", "approval_policy=\"never\"",
                 "-c", "default_permissions=\"jason\"",
                 "-c", "permissions.jason.filesystem={\":minimal\"=\"read\", \":workspace_roots\"=\"read\", \"/home/someone/.local/bin/jason\"=\"read\", \"/home/someone/.net/jason/a1b2c3\"=\"read\", \"/home/someone/.jason/run\"=\"read\"}",
-                "-c", "permissions.jason.network={enabled=true, allow_local_binding=true}",
+                "-c", "permissions.jason.network={enabled=true, allow_local_binding=false, domains={\"127.0.0.1\"=\"allow\"}}",
                 "-c", "features.network_proxy=true",
                 "-c", "web_search=\"disabled\"",
                 "-c", "project_root_markers=[]",
@@ -82,22 +83,237 @@ public class CodexHostTests
     }
 
     /// <summary>
-    /// On Windows the sandbox is the elevated one, named on every run: the person's own choice of Windows sandbox is in
-    /// the configuration the run does not read, and with none named this host runs a command with no sandbox at all.
-    /// Until an administrator has set that sandbox up, every command a role runs is refused, and the run fails closed.
+    /// On Windows the sandbox is Windows's own, named on every run: the person's own choice of Windows sandbox is in the
+    /// configuration the run does not read, and with none named this host runs a command with no sandbox at all.
     /// </summary>
     [Fact]
     [Critical(Family.S6, "a run with no sandbox named runs a command with none at all")]
-    public void On_windows_every_run_names_the_elevated_sandbox_and_elsewhere_none()
+    public void On_windows_every_run_names_windowss_own_sandbox_and_elsewhere_none()
     {
         var windows = new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true).Compose(Revision(args: ["--model=made-up-model"]), ["codex"], NoFiles).Command;
         var elsewhere = Host().Compose(Revision(), ["codex"], NoFiles).Command;
 
-        var at = windows.ToList().IndexOf("windows.sandbox=\"elevated\"");
-        Assert.True(at > 0, "The elevated sandbox is not named.");
+        var at = windows.ToList().IndexOf("windows.sandbox=\"mxc\"");
+        Assert.True(at > 0, "Windows's own sandbox is not named.");
         Assert.Equal("-c", windows[at - 1]);
         Assert.Equal("--model=made-up-model", windows[^1]);
         Assert.DoesNotContain(elsewhere, word => word.StartsWith("windows.", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// On Windows the sandbox lets a command onto this machine's own network past the host's proxy, or runs none: it
+    /// refuses a run that asks it not to. So the line says what it gives there, and the proxy still lets
+    /// <c>127.0.0.1</c> alone through; on every other system the line is the narrow one.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S6, "the looser network line is Windows's alone")]
+    public void Only_on_windows_is_this_machines_own_network_open_past_the_proxy()
+    {
+        var windows = Network(new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true));
+        var elsewhere = Network(Host());
+
+        Assert.Equal("permissions.jason.network={enabled=true, allow_local_binding=true, domains={\"127.0.0.1\"=\"allow\"}}", windows);
+        Assert.Equal("permissions.jason.network={enabled=true, allow_local_binding=false, domains={\"127.0.0.1\"=\"allow\"}}", elsewhere);
+
+        static string Network(CodexHost host) => Assert.Single(
+            host.Compose(Revision(), ["codex"], NoFiles).Command,
+            word => word.StartsWith("permissions.jason.network", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A Windows with no sandbox of its own is one this host starts nothing on, said as what the person does about it: the
+    /// update that brings the sandbox, or another host. With the sandbox there, and on a system that is not Windows, it starts.
+    /// </summary>
+    [Fact]
+    [Critical(Family.S6, "with no sandbox on this machine no role is started")]
+    public void On_a_windows_without_its_sandbox_no_run_starts_and_the_sentence_names_the_update()
+    {
+        string? Says(bool windows, bool present) =>
+            new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows, sandboxProblem: () => HostSandbox.Problem(AgentHostKind.Codex, windows, () => present)).LaunchProblem();
+
+        var without = Says(windows: true, present: false);
+
+        Assert.NotNull(without);
+        Assert.Contains("Windows 11", without, StringComparison.Ordinal);
+        Assert.Contains("August 2026", without, StringComparison.Ordinal);
+        Assert.Contains("26H2", without, StringComparison.Ordinal);
+        Assert.Contains("Windows 10 and Windows Server do not get it", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("KB5", without, StringComparison.Ordinal);
+        Assert.Contains("another host", without, StringComparison.Ordinal);
+        Assert.Null(Says(windows: true, present: true));
+        Assert.Null(Says(windows: false, present: false));
+        Assert.All(Enum.GetValues<AgentHostKind>().Where(kind => kind != AgentHostKind.Codex), kind => Assert.Null(HostSandbox.Problem(kind, windows: true, () => false)));
+
+        // Of this machine, whatever it is: the claim's answer is the one `jason status` gives, asked of the same function.
+        // With no data directory, on Windows alone, the folder read whole cannot be judged, which refuses the run as well.
+        Assert.Equal(
+            HostSandbox.Problem(AgentHostKind.Codex) ?? (OperatingSystem.IsWindows() ? CodexHost.FolderProblemHere(null, null, null) : null),
+            CodexHost.ForThisProcess(paths: null).LaunchProblem());
+    }
+
+    /// <summary>What the folder read on Windows may not hold is asked at every claim, and refuses the run in its own sentence.</summary>
+    [Fact]
+    [Critical(Family.S6, "the folder a run reads opens no file the sandbox keeps from it")]
+    public void On_windows_a_folder_that_would_open_too_much_starts_no_run()
+    {
+        Assert.Equal("too much", new CodexHost(@"C:\j", @"C:\x", @"C:\t", windows: true, folderProblem: () => "too much").LaunchProblem());
+        Assert.Null(new CodexHost(Run, Executable, Extraction, windows: false, folderProblem: () => "too much").LaunchProblem());
+    }
+
+    /// <summary>
+    /// The folder the executable is in is read whole on Windows, so where it is, or holds, the data directory, the harness
+    /// root or the home, the run would read the settings, the database or the memory files of another campaign; and so it
+    /// would where either stands in a folder of the system's that every run there reads.
+    /// </summary>
+    [Theory]
+    [InlineData("app", "app/data", "jason", "data directory")]
+    [InlineData("app", "app", "jason", "data directory")]
+    [InlineData("app", "data", "app/jason", "harness root")]
+    [InlineData("app", "data", "app", "harness root")]
+    [InlineData("home", "data", "jason", "home directory")]
+    [InlineData(".", "data", "jason", "home directory")]
+    [InlineData("app", "shared/jason", "jason", "data directory")]
+    [InlineData("app", "data", "shared/jason", "harness root")]
+    [InlineData("shared/app", "data", "jason", null)]
+    [InlineData("app", "data", "jason", null)]
+    [InlineData("home/Programs/jason", "home/.jason", "home/Jason", null)]
+    [InlineData("data/bin", "data", "jason", "data directory")]
+    [InlineData("data/config", "data", "jason", "data directory")]
+    [InlineData("data/state", "data", "jason", "data directory")]
+    [InlineData("data/setup", "data", "jason", "data directory")]
+    [InlineData("jason/projects/p", "data", "jason", "harness root")]
+    [InlineData("jason/projects/p/campaigns/c", "data", "jason", "harness root")]
+    public void A_folder_that_holds_what_a_role_may_not_read_is_named(string folder, string data, string root, string? named)
+    {
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+
+        var problem = CodexHost.FolderProblem(At(folder), [At("shared")], At(data), At(root), At("home"));
+
+        if (named is null)
+        {
+            Assert.Null(problem);
+        }
+        else
+        {
+            Assert.Contains(named, problem, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A folder named by a share is never compared with the places it would open: Windows carries a share, and
+    /// <c>\\localhost\C$\...</c> leads to the home or the data directory by a name no comparison of paths sees through.
+    /// </summary>
+    [Theory]
+    [InlineData(@"\\localhost\C$\Users\someone\.jason\bin")]
+    [InlineData(@"\\localhost\C$\Users\someone")]
+    [InlineData(@"\\server\share\jason")]
+    [InlineData("//localhost/C$/Users/someone/.jason")]
+    [InlineData(@"\\?\UNC\server\share\jason")]
+    public void A_folder_named_by_a_share_is_named(string folder)
+    {
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+
+        var problem = CodexHost.FolderProblem(folder, [], At("data"), At("jason"), At("home"));
+
+        Assert.NotNull(problem);
+        Assert.Contains("share", problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>A link to the data directory, or to the home, is the place it leads to: the place a role would read whole.</summary>
+    [Theory]
+    [InlineData("data", "data directory")]
+    [InlineData("data/bin", "data directory")]
+    [InlineData("home", "home directory")]
+    [InlineData("jason/projects/p", "harness root")]
+    public void A_folder_that_is_a_link_to_what_a_role_may_not_read_is_named(string target, string named)
+    {
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+        var link = Path.Combine(At("apps"), "current");
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows() ? Plugins.ExecutableResolverTests.TryJunction(link, At(target)) : TrySymbolicLink(link, At(target)),
+            "this machine would not create a link to a folder.");
+
+        var problem = CodexHost.FolderProblem(link, [], At("data"), At("jason"), At("home"));
+
+        Assert.NotNull(problem);
+        Assert.Contains(named, problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>Where the file system ignores case, the same folder in another case is the same folder.</summary>
+    [Theory]
+    [InlineData("home", "home directory")]
+    [InlineData("data", "data directory")]
+    [InlineData("data/bin", "data directory")]
+    [InlineData("jason/projects/p", "harness root")]
+    public void A_folder_in_another_case_is_the_folder_it_is(string target, string named)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(), "This file system tells names apart by case.");
+        using var directory = new TempDirectory();
+        string At(string path) => Directory.CreateDirectory(Path.Combine(directory.Path, path)).FullName;
+        var folder = At(target);
+
+        var problem = CodexHost.FolderProblem(folder.ToUpperInvariant(), [], At("data"), At("jason"), At("home"));
+
+        Assert.NotNull(problem);
+        Assert.Contains(named, problem, StringComparison.Ordinal);
+    }
+
+    private static bool TrySymbolicLink(string link, string target)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Where Windows cannot be asked what the folder opens, the run is refused, never let go.</summary>
+    [Fact]
+    [Critical(Family.S6, "a folder that cannot be judged is not read whole")]
+    public void Where_the_folder_cannot_be_asked_what_it_opens_the_run_is_refused()
+    {
+        using var directory = new TempDirectory();
+        var paths = new JasonPaths(Path.Combine(directory.Path, "data"), 1);
+        var folder = Path.Combine(directory.Path, "app");
+        var root = Path.Combine(directory.Path, "jason");
+
+        Assert.Null(CodexHost.FolderProblemHere(paths, folder, root));
+        foreach (var problem in new[]
+                 {
+                     CodexHost.FolderProblemHere(null, folder, root),
+                     CodexHost.FolderProblemHere(paths, null, root),
+                     CodexHost.FolderProblemHere(paths, folder, null),
+                 })
+        {
+            Assert.NotNull(problem);
+            Assert.Contains("cannot be told", problem, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The top of a drive would be the whole of it.</summary>
+    [Fact]
+    public void A_folder_that_is_the_top_of_a_drive_is_named()
+    {
+        using var directory = new TempDirectory();
+
+        Assert.NotNull(CodexHost.FolderProblem(Path.GetPathRoot(directory.Path)!, [], directory.Path, directory.Path, directory.Path));
+    }
+
+    /// <summary>The question asked of Windows is one it answers, for a name it has and for one it has not.</summary>
+    [Fact]
+    public void Windows_is_asked_by_the_name_of_what_it_has()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows alone is asked.");
+
+        Assert.True(WindowsApiSet.IsPresent("api-ms-win-core-file-l1-1-0"));
+        Assert.False(WindowsApiSet.IsPresent("api-ms-win-no-such-thing-l1-1-0"));
     }
 
     [Fact]
@@ -270,19 +486,153 @@ public class CodexHostTests
     public void Calling_home_from_a_single_file_build_reads_its_file_and_the_folder_it_unpacked_into()
     {
         var reads = CodexHost.CallHomeReads(
-            "/home/someone/.local/bin/jason", "/home/someone/.local/bin", "/home/someone/.net/jason/a1b2c3", "/home/someone/.net");
+            "/home/someone/.local/bin/jason", "/home/someone/.local/bin", "/home/someone/.net/jason/a1b2c3", "/home/someone/.net", windows: false);
 
         Assert.Equal(("/home/someone/.local/bin/jason", "/home/someone/.net/jason/a1b2c3"), reads);
+    }
+
+    /// <summary>
+    /// On Windows the shell looks for <c>jason</c> by listing the folder it is in, which the sandbox lets it do only where
+    /// that folder is read, so there the folder is read and not the one file.
+    /// </summary>
+    [Fact]
+    public void Calling_home_on_windows_reads_the_folder_the_shell_finds_jason_in()
+    {
+        Assert.Equal(
+            ("C:/Programs/jason", "C:/Temp/.net/jason/a1b2c3"),
+            CodexHost.CallHomeReads("C:/Programs/jason/jason.exe", "C:/Programs/jason", "C:/Temp/.net/jason/a1b2c3", "C:/Temp/.net", windows: true));
+        Assert.Equal(
+            ("C:/Programs/jason/jason.exe", "C:/Temp/.net/jason/a1b2c3"),
+            CodexHost.CallHomeReads("C:/Programs/jason/jason.exe", null, "C:/Temp/.net/jason/a1b2c3", "C:/Temp/.net", windows: true));
+    }
+
+    /// <summary>
+    /// A single-file build looks for what it unpacked under the home unless it is told where, and asks that the home be
+    /// readable and writable before it looks, which no sandbox of a role's makes it. So the child is told the base the
+    /// folder it may read stands under, and a host that knows no such base tells it nothing.
+    /// </summary>
+    [Fact]
+    public void A_role_is_told_where_the_jason_it_calls_home_with_is_already_unpacked()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, extractionBase: "/home/someone/.net");
+
+        Assert.Equal("/home/someone/.net", host.Environment[ExtractedLibraries.BaseVariable]);
+        Assert.DoesNotContain(ExtractedLibraries.BaseVariable, Host().Environment.Keys);
+    }
+
+    /// <summary>
+    /// The host's proxy is at <c>127.0.0.1</c>, and .NET speaks to an IPv4 address over an IPv6 socket where it has one,
+    /// which the macOS sandbox reads as another address and refuses, so a role's <c>jason</c> is told it has none.
+    /// </summary>
+    [Fact]
+    public void A_roles_jason_speaks_to_the_proxy_by_the_address_the_sandbox_lets_it_reach()
+    {
+        Assert.Equal([new KeyValuePair<string, string>("DOTNET_SYSTEM_NET_DISABLEIPV6", "1")], Host().Environment);
+    }
+
+    /// <summary>
+    /// Where the sandbox starts Codex's own executable again inside itself, as on Linux, that one file is readable; a
+    /// person's deny of it still wins, and a path the sandbox would read as a pattern is left out.
+    /// </summary>
+    [Theory]
+    [InlineData("/opt/codex/bin/codex", new string[0], ", \"/opt/codex/bin/codex\"=\"read\"}")]
+    [InlineData("/opt/codex/bin/codex", new[] { "Read(//opt/codex/bin/codex)" }, ", \"/opt/codex/bin/codex\"=\"deny\"}")]
+    [InlineData("/opt/[codex]/bin/codex", new string[0], "/.jason/run\"=\"read\"}")]
+    [InlineData(null, new string[0], "/.jason/run\"=\"read\"}")]
+    public void Codexs_own_executable_is_readable_where_its_sandbox_starts_it_again(string? own, string[] deny, string ends)
+    {
+        var asked = new List<string>();
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: program =>
+        {
+            asked.Add(program);
+            return own;
+        });
+
+        var filesystem = Assert.Single(
+            host.Compose(Revision(deny: deny), ["/usr/bin/node", "/opt/codex/codex.js"], NoFiles).Command,
+            word => word.StartsWith("permissions.jason.filesystem=", StringComparison.Ordinal));
+
+        Assert.EndsWith(ends, filesystem, StringComparison.Ordinal);
+        Assert.Equal(["/opt/codex/codex.js"], asked);
+    }
+
+    /// <summary>
+    /// A sandbox that starts Codex's own executable again inside itself starts no command where that file cannot be read,
+    /// and the file it starts is the one the program comes to. Where the program comes to no such image, a shell script
+    /// of a package manager say, the launch is refused before a child exists, naming the file and asking for the
+    /// executable; where it comes to one the sandbox would read as a pattern, it is refused as the other paths are.
+    /// </summary>
+    [Fact]
+    public void A_program_that_is_not_codexs_own_executable_refuses_the_launch_where_its_sandbox_starts_it_again()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => null);
+
+        var problem = host.LaunchProblem("/home/someone/.local/share/pnpm/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains("'/home/someone/.local/share/pnpm/codex'", problem, StringComparison.Ordinal);
+        Assert.Contains("Codex's own executable", problem, StringComparison.Ordinal);
+        Assert.Contains("jason profile update <profile> --program <path>", problem, StringComparison.Ordinal);
+        Assert.Contains("bin/codex", problem, StringComparison.Ordinal);
+        Assert.Contains("the npm package's script where the package for this system is beside it", problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The sentence is true wherever it is said: it names the file the program came to, whatever that is called, and the
+    /// rule by which Jason takes a file for Codex's own, and it does not say that a file is not Codex's own executable,
+    /// which a copy of it under another name is.
+    /// </summary>
+    [Theory]
+    [InlineData("/home/someone/Downloads/something-else", "it comes to '/home/someone/Downloads/something-else'")]
+    [InlineData(null, "it comes to no file")]
+    public void The_refusal_names_the_file_the_program_came_to_and_the_rule(string? came, string says)
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => null, cameTo: _ => came);
+
+        var problem = host.LaunchProblem("/usr/local/bin/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains(says, problem, StringComparison.Ordinal);
+        Assert.Contains("only a compiled executable (not a script) whose file is named codex, or begins with codex-", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain("it is not Codex's own executable", problem, StringComparison.Ordinal);
+        Assert.Contains("a copy of it named codex", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Codexs_own_executable_at_a_path_that_reads_as_a_pattern_refuses_the_launch()
+    {
+        var host = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: _ => "/opt/[codex]/bin/codex");
+
+        var problem = host.LaunchProblem("/usr/local/bin/codex");
+
+        Assert.NotNull(problem);
+        Assert.Contains("'/opt/[codex]/bin/codex'", problem, StringComparison.Ordinal);
+        Assert.Contains("'['", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_program_that_comes_to_codexs_own_executable_refuses_nothing_and_a_host_with_no_such_sandbox_asks_nothing()
+    {
+        var asked = new List<string>();
+        var linux = new CodexHost(Run, Executable, Extraction, windows: false, ownExecutable: program =>
+        {
+            asked.Add(program);
+            return "/opt/codex/bin/codex";
+        });
+
+        Assert.Null(linux.LaunchProblem("/usr/local/bin/codex"));
+        Assert.Equal(["/usr/local/bin/codex"], asked);
+        Assert.Null(Host().LaunchProblem("/usr/local/bin/codex"));
     }
 
     /// <summary>Any other build is a folder of many files, read whole, beside the base a build unpacks under by rule.</summary>
     [Fact]
     public void Calling_home_from_a_build_of_many_files_reads_its_folder_and_the_base_by_rule()
     {
-        Assert.Equal(("/src/bin/Debug", "/home/someone/.net"), CodexHost.CallHomeReads(null, "/src/bin/Debug", null, "/home/someone/.net"));
+        Assert.Equal(("/src/bin/Debug", "/home/someone/.net"), CodexHost.CallHomeReads(null, "/src/bin/Debug", null, "/home/someone/.net", windows: false));
         Assert.Equal(
             ("/home/someone/.local/bin", "/home/someone/.net"),
-            CodexHost.CallHomeReads("/home/someone/.local/bin/jason", "/home/someone/.local/bin", null, "/home/someone/.net"));
+            CodexHost.CallHomeReads("/home/someone/.local/bin/jason", "/home/someone/.local/bin", null, "/home/someone/.net", windows: false));
     }
 
     /// <summary>
@@ -551,6 +901,23 @@ public class CodexHostTests
     public void An_end_without_a_report_is_read_as_any_other()
     {
         Assert.Null(Host().Unavailable(1, "Error: unexpected status 401 Unauthorized"));
+    }
+
+    private sealed class TempDirectory : IDisposable
+    {
+        public string Path { get; } = Directory.CreateTempSubdirectory("jason-codex-tests-").FullName;
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The temporary tree is the machine's to clear.
+            }
+        }
     }
 
     private static ExecutionProfileRevision Revision(string[]? args = null, string[]? deny = null, AgentTool[]? tools = null) => new()

@@ -9,8 +9,8 @@ namespace Jason.Cli.Tests.Status;
 /// <summary>
 /// <c>status --provider-cli</c> looks a bare name up in the fully qualified entries of the search path alone, with
 /// <c>JASON_CONFINED</c> and without it: a relative or drive-relative entry is skipped, so a working folder is never searched
-/// by name. Under the variable it also runs a program named by a bare name only: a path, a value naming a drive among
-/// them, is not looked up and nothing is started. The check says so in the body and <c>status</c> keeps its contract.
+/// by name. Under the variable, and inside a run, it also runs a program named by a bare name only: a path, a value naming
+/// a drive among them, is not looked up and nothing is started. The check says so in the body and <c>status</c> keeps its contract.
 /// Unset and empty are the same.
 /// </summary>
 public class ConfinedProviderCliTests
@@ -20,6 +20,8 @@ public class ConfinedProviderCliTests
     private static readonly Dictionary<string, string> Unset = [];
 
     private static Dictionary<string, string> Set(string value) => new() { [Confinement.Variable] = value };
+
+    private static readonly Dictionary<string, string> InsideARun = new() { [ExecutionEnvironment.AttemptIdVariable] = "att_01K7QN0000000000000000000R" };
 
     public static TheoryData<bool> Separators() => [false, true];
 
@@ -66,6 +68,32 @@ public class ConfinedProviderCliTests
             $"This environment cannot run a program named by a path, so '{value} --version' was not run: {Confinement.ChatTurnVariable} is set. "
                 + "Name a program on the search path, or run it in a terminal.",
             turn.Check.Fact);
+    }
+
+    /// <summary>
+    /// Inside a run, where the environment names an attempt in <c>JASON_ATTEMPT_ID</c>, a path starts nothing either, and
+    /// the check names the run's variable; a bare name on a fully qualified entry runs as before.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Separators))]
+    public async Task Inside_a_run_a_path_starts_nothing_and_the_check_says_why(bool alternate)
+    {
+        using var dir = new TempPaths();
+        using var programs = new TestPrograms();
+        var program = programs.AddProgram("acme-sdr");
+        var value = alternate ? program.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : program;
+
+        var inside = await StatusAsync(dir, value, programs.Root, InsideARun);
+        var bare = await StatusAsync(dir, "acme-sdr", programs.Root, InsideARun);
+
+        Assert.Empty(inside.Runner.Requested);
+        Assert.Equal(CheckState.Unknown, inside.Check.State);
+        Assert.Equal(
+            $"This environment cannot run a program named by a path, so '{value} --version' was not run: {ExecutionEnvironment.AttemptIdVariable} is set. "
+                + "Name a program on the search path, or run it in a terminal.",
+            inside.Check.Fact);
+        Assert.Equal(program, Assert.Single(bare.Runner.Requested).Program);
+        Assert.Equal(CheckState.Ok, bare.Check.State);
     }
 
     /// <summary>
@@ -296,7 +324,7 @@ public class ConfinedProviderCliTests
 
         var text = string.Join(' ', output.ToString().Split((char[])[' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains(
-            $"With {Confinement.Variable} or {Confinement.ChatTurnVariable} set, only a bare name is run, found in a fully qualified entry of PATH; a path is not run.",
+            $"With {Confinement.Variable} or {Confinement.ChatTurnVariable} set, or inside a run ({ExecutionEnvironment.AttemptIdVariable} set), only a bare name is run, found in a fully qualified entry of PATH; a path is not run.",
             text,
             StringComparison.Ordinal);
     }

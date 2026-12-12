@@ -330,6 +330,114 @@ public sealed class AgentHostsCheckTests
         Assert.DoesNotContain("local-claude is refused", check.Fact, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Codex alone, on a machine it can start no role on: the check says the sentence the claim refuses the work with, and
+    /// otherwise answers as it does with no host at all, whether a profile names Codex, none does, or none could be read.
+    /// </summary>
+    [Fact]
+    public void A_host_that_cannot_start_here_and_no_other_is_no_host()
+    {
+        var named = OnlyCodex([new("night-run", "codex")]);
+        var counted = OnlyCodex([new("night-run", "codex")], names: false);
+        var none = OnlyCodex([]);
+        var unread = OnlyCodex(profiles: null);
+
+        const string Hosts = "No agent host that can start was detected on this machine. codex cannot start here: ";
+        Assert.Equal(CheckState.Failed, named.State);
+        Assert.Equal($"{Hosts}{NoSandbox} Profiles: night-run names codex, a host that cannot start here.", named.Fact);
+        Assert.Null(named.Fix);
+        Assert.False(named.Required);
+        Assert.Equal($"{Hosts}{NoSandbox} Profiles by host: codex 1, a host that cannot start here.", counted.Fact);
+        Assert.Equal(CheckState.Absent, none.State);
+        Assert.StartsWith(Hosts + NoSandbox, none.Fact, StringComparison.Ordinal);
+        Assert.Equal(CheckState.Unknown, unread.State);
+        Assert.StartsWith(Hosts + NoSandbox, unread.Fact, StringComparison.Ordinal);
+
+        StatusCheck OnlyCodex(IReadOnlyList<ProfileHost>? profiles, bool names = true) =>
+            StatusChecks.AgentHostsCheck([CodexRoot], profiles, names, problem: NoCodex);
+    }
+
+    /// <summary>
+    /// Beside a host that can start, a profile that names the one that cannot is astray, whatever else is detected: the
+    /// check fails with the sentence and the repair moves the profile to the host that can. A profile that names a host that
+    /// can start, and no profile at all, leave the state and the repair what they were, with the sentence added to the fact.
+    /// </summary>
+    [Fact]
+    public void A_host_that_cannot_start_here_beside_one_that_can_is_astray_and_adds_its_sentence()
+    {
+        HarnessRoot[] both = [CodexRoot, .. Detected];
+        ProfileHost[][] each = [[], [new("local-claude", Claude)], [new("local-gemini", "gemini_cli")]];
+
+        Assert.All(each, profiles =>
+        {
+            var before = StatusChecks.AgentHostsCheck(both, profiles, names: true);
+            var after = StatusChecks.AgentHostsCheck(both, profiles, names: true, problem: NoCodex);
+
+            Assert.Equal((before.State, before.Required), (after.State, after.Required));
+            Assert.Equal(before.Fix, after.Fix);
+            Assert.Equal(before.Fact, after.Fact.Replace($" codex cannot start here: {NoSandbox}", string.Empty, StringComparison.Ordinal));
+            Assert.Contains(NoSandbox, after.Fact, StringComparison.Ordinal);
+        });
+
+        var astray = StatusChecks.AgentHostsCheck(both, [new("night-run", "codex")], names: true, problem: NoCodex);
+        Assert.Equal(CheckState.Failed, astray.State);
+        Assert.False(astray.Required);
+        Assert.Contains("night-run names codex, a host that cannot start here", astray.Fact, StringComparison.Ordinal);
+        Assert.Contains(NoSandbox, astray.Fact, StringComparison.Ordinal);
+        Assert.StartsWith("jason profile update night-run --host claude_code", astray.Fix, StringComparison.Ordinal);
+
+        var counted = StatusChecks.AgentHostsCheck(both, [new("night-run", "codex")], names: false, problem: NoCodex);
+        Assert.Equal(CheckState.Failed, counted.State);
+        Assert.Contains("codex 1, a host that cannot start here", counted.Fact, StringComparison.Ordinal);
+
+        Assert.Equal(
+            "jason profile update local-claude --host gemini_cli --program gemini",
+            StatusChecks.AgentHostsCheck([CodexRoot, new([AgentHostKind.GeminiCli], "gemini")], each[1], names: true, problem: NoCodex).Fix);
+    }
+
+    /// <summary>Where every host can start, a Windows with Codex's sandbox say, the check is what it was.</summary>
+    [Fact]
+    public void Where_every_host_can_start_the_check_is_unchanged()
+    {
+        ProfileHost[] profiles = [new("night-run", "codex")];
+
+        Assert.Equal(
+            StatusChecks.AgentHostsCheck([CodexRoot], profiles, names: true),
+            StatusChecks.AgentHostsCheck([CodexRoot], profiles, names: true, problem: kind => HostSandbox.Problem(kind, windows: true, present: () => true)));
+    }
+
+    /// <summary>
+    /// Through the verb, which asks its environment: with Codex alone and unable to start, <c>ready</c> and the check's state
+    /// are what they are with no host on the machine.
+    /// </summary>
+    [Fact]
+    public async Task Status_with_no_host_that_can_start_answers_as_with_no_host_at_all()
+    {
+        using var dir = new TempPaths();
+        StatusCommandTests.Running(dir);
+        StatusCommandTests.Profiles(dir, ("night-run", "codex"));
+
+        var bare = await ReadAsync(new Roots([]), problem: null);
+        var without = await ReadAsync(new Roots([CodexRoot]), NoCodex);
+
+        Assert.Equal(bare.Ready, without.Ready);
+        Assert.Equal(bare.Checks.Select(check => (check.Name, check.Required, check.State)), without.Checks.Select(check => (check.Name, check.Required, check.State)));
+        Assert.Contains(NoSandbox, Assert.Single(without.Checks, check => check.Name == "agent_hosts").Fact, StringComparison.Ordinal);
+
+        async Task<StatusReport> ReadAsync(IHarnessLocator hosts, Func<AgentHostKind, string?>? problem)
+        {
+            var output = new StringWriter();
+            await CliApp.RunAsync(["status"], StatusCommandTests.Machine(dir, output, harnesses: hosts) with { HostProblem = problem }, Ct);
+            return StatusCommandTests.Read(output);
+        }
+    }
+
+    private static HarnessRoot CodexRoot => new([AgentHostKind.Codex], Path.Combine("home", ".agents", "skills"));
+
+    private static string? NoCodex(AgentHostKind kind) => HostSandbox.Problem(kind, windows: true, present: () => false);
+
+    private static string NoSandbox => NoCodex(AgentHostKind.Codex)!;
+
     private sealed class Roots(IReadOnlyList<HarnessRoot> roots) : IHarnessLocator
     {
         public IReadOnlyList<HarnessRoot> Detect() => roots;
