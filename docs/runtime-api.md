@@ -112,8 +112,9 @@ that stop the runtime, or stop and start again its claiming of work, `system.shu
 `system.resume`; and the two that switch one notification channel, `notification.enable` and `notification.disable`;
 which answer it `403` with the code `decided_inside_a_run` before the body is read, and record nothing; each says, in a
 sentence of its own or the one the plugins share, that nothing inside a run changes Jason itself. `jason` refuses more
-there by itself, before any request: the verbs that write this installation's files, and a file of the installation's
-own read into a request ([handbook](handbook.md#using-it)). `route.set` and `route.unset` refuse the same way, with a sentence of their own,
+there by itself, before any request, as a higher bar of the same kind: the verbs that write this installation or move
+it, and a file read into a request from under the data directory's own entries but the attempt's own work directory,
+or on Windows from a share, by a device path or from a named stream ([handbook](handbook.md#using-it)). `route.set` and `route.unset` refuse the same way, with a sentence of their own,
 the global scope alone, which the body names, since nothing inside a run changes Jason itself; they change a
 campaign's own route from inside a run as before. Nor does `reply.record` read past it: it records a verdict that names
 a `human` actor from there as that run's, so that it lifts no opt-out's lock. Nor does `campaign.reopen_contacts`: a
@@ -228,7 +229,8 @@ command (`campaign.list_contacts` is `jason campaign list-contacts`), and `--hel
   `jason update apply` and `jason install` before they stop a runtime.
 - `system.resume`: claim again. `jason runtime resume` sends it, which is how a runtime an update or an install left
   draining, because it ended part-way, is given back its work; `jason install` sends it to a runtime it drained and
-  could not stop.
+  could not stop. None of the three is taken from inside a run: whether the runtime runs and claims work is part of
+  Jason itself, so one sent with `Jason-Attempt` is `403` `decided_inside_a_run` before the body is read.
 
 ### `campaign`
 
@@ -592,7 +594,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 
 - `role.list`: the seeded roster first, and every later role in the order it was added.
 - `role.add`
-- `role.set_profile`: points a role at an execution profile, or takes the policy away.
+- `role.set_profile`: points a role at an execution profile, or takes the policy away. Neither it nor `role.add` is
+  taken from inside a run: `403` `decided_inside_a_run` before the body is read, and nothing is written.
 
 ### `rolenote`
 

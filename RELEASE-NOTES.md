@@ -35,6 +35,19 @@ Windows 11, and when a role's run ends without reporting, the work item says wha
   work. It stays on the attempt: it is not in the item's error, the journal, Jason's logs or a diagnostic bundle. Where
   the attempt kept no words of its host, the command says so and where what an attempt printed is.
   [Work execution](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/work-execution.md).
+- **More is left to you from inside a run.** A role Jason launches may no longer make, change, disable or enable an
+  execution profile, add a role or set its profile, reload the plugins, stop, drain or resume the runtime, clear a
+  provider's block or rewind a subscription, as it may not grant a plugin or start a campaign. Outside a run nothing changes.
+- **Inside a run, `jason` refuses the verbs that write this installation.** Installing, uninstalling, exporting,
+  importing, applying or rolling back an update, deploying skills, placing the UI or a plugin, opening a session, and
+  starting, stopping, restarting, draining or resuming the runtime or its logon registration are refused there, exit 1.
+  Every read stays.
+- **Inside a run, a file option never reads Jason's own files.** `--file`, `--value-file`, `--note-file` and
+  `--result-file` read standard input, the attempt's own work directory and your own files as before, and never one of
+  Jason's own files in its data directory; on Windows, not one on a share either.
+- **A call to the runtime takes a proxy only where the proxy is on this machine.** A role's call home through its agent
+  host's own local proxy, as Codex's is, works as before; a proxy named anywhere else is not taken, and the call goes
+  straight to the runtime.
 
 ## Fixed since 0.52.2
 
