@@ -519,7 +519,7 @@ public class InsideARunFileOptionsTests
         var work = run.Paths.AttemptWorkDirectory(WorkItem, Attempt);
         Directory.CreateDirectory(work);
         var path = kind == "folder"
-            ? Path.Combine(await FolderLinkAsync(Path.Combine(work, "config"), Path.GetDirectoryName(settings)!), Path.GetFileName(settings))
+            ? Path.Combine(await FolderLinks.MakeAsync(Path.Combine(work, "config"), Path.GetDirectoryName(settings)!), Path.GetFileName(settings))
             : FileLink(Path.Combine(work, "settings.json"), settings);
 
         var exit = await run.RunAsync("rolenote", "set", "cmp_A", "researcher", "--note-file", path);
@@ -637,21 +637,6 @@ public class InsideARunFileOptionsTests
         Assert.True((exit, piped, run.Requests.Count) == (ExitCodes.Success, ExitCodes.Success, 2), $"exit {exit}, {piped}, {run.Requests.Count} requests: {run.Error}");
         Assert.Contains("plain words", run.Requests[0], StringComparison.Ordinal);
         Assert.Contains("from a pipe", run.Requests[1], StringComparison.Ordinal);
-    }
-
-    /// <summary>A link to a folder: a junction on Windows, which asks for no privilege, and a symbolic link elsewhere.</summary>
-    private static async Task<string> FolderLinkAsync(string link, string target)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Directory.CreateSymbolicLink(link, target);
-            return link;
-        }
-
-        using var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe") { ArgumentList = { "/d", "/c", "mklink", "/J", link, target }, RedirectStandardOutput = true })!;
-        await make.WaitForExitAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(0, make.ExitCode);
-        return link;
     }
 
     /// <summary>A symbolic link to a file, or a skip where this account may not make one.</summary>
