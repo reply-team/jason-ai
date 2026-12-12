@@ -102,13 +102,18 @@ Jason-Attempt: att_...
 
 The header says where a request comes from; it is not a credential, it opens nothing, and it fences nothing: an
 operation an executor fences keeps its `attempt_id` in the body. Every operation reads past it but the ones that are a
-person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)), the two that change what
-a plugin may use, `plugin.grant` and `plugin.revoke`, the two that make or change an execution profile, which says what
-program agent work is started with, `profile.create` and `profile.update`, the two that name the profile agent work
-runs on by default, `profile.set_default` and `profile.unset_default`, and the two that switch one notification
-channel, `notification.enable` and `notification.disable`, which answer it `403` with the code `decided_inside_a_run`
-before the body is read, and record nothing; the grants, the profiles, the default and the channels say in a sentence of
-their own that nothing inside a run changes Jason itself. `route.set` and `route.unset` refuse the same way, with a sentence of their own,
+person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the ones that change
+Jason itself: the three that change what a plugin may use and which plugins are in force, `plugin.grant`,
+`plugin.revoke` and `plugin.reload`; the four that make, change, take out of service or put back an execution profile,
+which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
+`profile.enable`; the two that name the profile agent work runs on by default, `profile.set_default` and
+`profile.unset_default`; the two that add a role or point one at a profile, `role.add` and `role.set_profile`; the three
+that stop the runtime, or stop and start again its claiming of work, `system.shutdown`, `system.drain` and
+`system.resume`; and the two that switch one notification channel, `notification.enable` and `notification.disable`;
+which answer it `403` with the code `decided_inside_a_run` before the body is read, and record nothing; each says, in a
+sentence of its own or the one the plugins share, that nothing inside a run changes Jason itself. `jason` refuses more
+there by itself, before any request: the verbs that write this installation's files, and a file of the installation's
+own read into a request ([handbook](handbook.md#using-it)). `route.set` and `route.unset` refuse the same way, with a sentence of their own,
 the global scope alone, which the body names, since nothing inside a run changes Jason itself; they change a
 campaign's own route from inside a run as before. Nor does `reply.record` read past it: it records a verdict that names
 a `human` actor from there as that run's, so that it lifts no opt-out's lock. Nor does `campaign.reopen_contacts`: a
@@ -606,7 +611,7 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   `next_cursor`, every page carries `default_execution_profile`: the configured default in force, by name, or `null`
   where none is named, said even where the name answers no profile.
 - `profile.disable`: out of service; the revisions stay, and new work no longer resolves to them.
-- `profile.enable`
+- `profile.enable`: back in service. Neither is taken from inside a run, as a profile's create and update are not.
 - `profile.set_default`: names the profile agent work runs on when nothing more specific names one, the setting
   `Roles:DefaultExecutionProfile`, written to `settings.json` and in force at once.
 - `profile.unset_default`: takes it away, the same way.
@@ -764,7 +769,8 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
 - `subscription.rewind`: a person moves a kind's cursor back, to just before a line of the kind or to just before the
   first line written at or after a moment, so the chain hands those lines to its plugins again; never forward, and each
   rewind is a `subscription_cursor_rewound` line. A line is stamped before it is saved, so a line stamped before the
-  moment but saved after one at it is handed again too: a rewind may repeat a line and never skips one.
+  moment but saved after one at it is handed again too: a rewind may repeat a line and never skips one. A rewind is a
+  person's word, refused from inside a run before its actor is read.
 
 ## What a program can read
 
@@ -856,7 +862,9 @@ interrupted.
   `launches.lift`, which needs a person by name: a run that lifted the daily limits would let every role in every
   campaign past them for the rest of the day on no person's word. So is `campaign.review`, which needs a person by name
   too: a run that asked a campaign's manager for a review would launch a check-in on no person's word, and a check-in
-  that asked for its own successor would review for ever.
+  that asked for its own successor would review for ever. So are `block.clear` and `subscription.rewind`, which need a
+  person by name as well: a clear is the person's word that a provider's block's cause is gone, after which the work it
+  held runs again, and a rewind hands a plugin again what it was already handed.
 - **Work**: `workitem.create`, with `kind` `ai_role` for a role's work or `provider_op` for an operation a plugin
   performs, its arguments in the context's `input` and checked against the operation's contract
   ([docs/contracts/](contracts/README.md)). Work that reaches a real person waits for a person's approval, however it

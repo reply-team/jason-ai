@@ -196,7 +196,7 @@ public class DefaultActorTests
         Assert.Contains("where that name cannot be read, as a person who gave no name", description, StringComparison.Ordinal);
         Assert.Contains("rewinding a subscription", description, StringComparison.Ordinal);
         Assert.Contains("lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, and setting a role's execution profile take no default.", description, StringComparison.Ordinal);
-        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign and asking its manager for a review are refused there, and so are granting or taking back a plugin's grant, making or changing an execution profile, and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
+        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign, asking its manager for a review, clearing a block and rewinding a subscription are refused there, and so are granting or taking back a plugin's grant, reloading the plugins, making, changing, disabling or enabling an execution profile, adding a role or setting its execution profile, stopping, draining or resuming the runtime, and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
     }
 
     /// <summary>

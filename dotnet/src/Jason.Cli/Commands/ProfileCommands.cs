@@ -155,7 +155,7 @@ public static class ProfileCommands
     /// <summary>Disable and enable take the same three things and differ only in which operation they call.</summary>
     private static Command Toggle(CliEnvironment env, Option<string?> actor, string verb, string description, string operation)
     {
-        var command = new Command(verb, description);
+        var command = new Command(verb, description + " " + ActorOption.ChangesJasonInsideARun);
         var name = new Argument<string>("name") { Description = "The profile, as profile list shows it." };
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();

@@ -29,7 +29,9 @@ public static class InsideARun
     /// would write a start that is not its own line, and that start would summon its successor. A lift of the daily limits
     /// of launches is one: a run that lifted them would let every role in every campaign run past them for the rest of the
     /// day on no person's word. A review asked of a campaign's manager is one: a run that asked for one would launch a check-in
-    /// on no person's word, and a check-in that asked for its own successor would review for ever.
+    /// on no person's word, and a check-in that asked for its own successor would review for ever. A provider's block cleared
+    /// is one: a clear is the person's word that the block's cause is gone, and the work it holds then runs again. A
+    /// subscription's cursor moved back is one: a plugin is handed again what it was already handed.
     /// </summary>
     public static IReadOnlySet<string> PersonsWord { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -44,21 +46,33 @@ public static class InsideARun
         Operations.CampaignStart,
         Operations.LaunchesLift,
         Operations.CampaignReview,
+        Operations.BlockClear,
+        Operations.SubscriptionRewind,
     };
 
     /// <summary>
-    /// The operations that change Jason itself: what a plugin may use, what program agent work is started with and which
-    /// profile it runs on by default, and which channels tell the person. A role Jason launches is no person granting it,
-    /// nor the person who chose the host its kind of work runs on, what that host is started with, or how they are told.
+    /// The operations that change Jason itself: what a plugin may use and which plugins are in force, what program agent
+    /// work is started with, which profiles are in service and which one work runs on by default, which roles there are and
+    /// what each one's work is started with, whether the runtime runs and claims work, and which channels tell the person.
+    /// A role Jason launches is no person granting it, nor the person who chose the host its kind of work runs on, what that
+    /// host is started with, when the runtime works, or how they are told.
     /// </summary>
     public static IReadOnlySet<string> ChangesJason { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         Operations.PluginGrant,
         Operations.PluginRevoke,
+        Operations.PluginReload,
         Operations.ProfileCreate,
         Operations.ProfileUpdate,
+        Operations.ProfileDisable,
+        Operations.ProfileEnable,
         Operations.ProfileSetDefault,
         Operations.ProfileUnsetDefault,
+        Operations.RoleAdd,
+        Operations.RoleSetProfile,
+        Operations.SystemShutdown,
+        Operations.SystemDrain,
+        Operations.SystemResume,
         Operations.NotificationEnable,
         Operations.NotificationDisable,
     };
@@ -69,12 +83,16 @@ public static class InsideARun
     /// <summary>The refusal an operation of <see cref="Refusing"/> answers a request from inside a run with, in its own sentence.</summary>
     public static Domain.ForbiddenException Refusal(string operation, string attempt) => operation switch
     {
-        Operations.ProfileCreate or Operations.ProfileUpdate => Domain.DomainErrors.ProfileInsideARun(attempt),
+        Operations.ProfileCreate or Operations.ProfileUpdate or Operations.ProfileDisable or Operations.ProfileEnable => Domain.DomainErrors.ProfileInsideARun(attempt),
+        Operations.RoleAdd or Operations.RoleSetProfile => Domain.DomainErrors.RoleInsideARun(attempt),
+        Operations.SystemShutdown or Operations.SystemDrain or Operations.SystemResume => Domain.DomainErrors.RuntimeInsideARun(attempt),
         Operations.ProfileSetDefault or Operations.ProfileUnsetDefault => Domain.DomainErrors.DefaultProfileInsideARun(attempt),
         Operations.NotificationEnable or Operations.NotificationDisable => Domain.DomainErrors.NotificationInsideARun(attempt),
         Operations.CampaignStart => Domain.DomainErrors.StartInsideARun(attempt),
         Operations.LaunchesLift => Domain.DomainErrors.LiftInsideARun(attempt),
         Operations.CampaignReview => Domain.DomainErrors.ReviewInsideARun(attempt),
+        Operations.BlockClear => Domain.DomainErrors.BlockClearInsideARun(attempt),
+        Operations.SubscriptionRewind => Domain.DomainErrors.RewindInsideARun(attempt),
         _ when ChangesJason.Contains(operation) => Domain.DomainErrors.ChangesJasonInsideARun(attempt),
         _ => Domain.DomainErrors.DecidedInsideARun(attempt),
     };

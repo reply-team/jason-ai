@@ -400,7 +400,7 @@ with a name; a role or an attempt is refused with `approval_not_human`, and an a
 `actor_required`. What the runtime cannot do is tell a person from a process holding that person's own
 command line — that is the operator's trust to give. What it guarantees is that nothing inside it can
 approve anything, and that every decision names who made it. An approval, an answer, a preference, a campaign's send
-mode or its start, a lift of the daily limits, or a review asked of a campaign's manager, sent from inside a run is refused with `decided_inside_a_run` whoever it names, since the CLI names
+mode or its start, a lift of the daily limits, a review asked of a campaign's manager, a block's clear or a subscription's rewind, sent from inside a run is refused with `decided_inside_a_run` whoever it names, since the CLI names
 its attempt on every request it sends from there: a higher bar against a role deciding its own work, not a boundary.
 
 An approval is about one operation on one work item, and it is not the only thing a person is asked. A
@@ -1802,6 +1802,7 @@ a notification or a `wait` block. A person is pointed at the block too, once, by
 not a mute: `block.clear` clears an open block now, under the actor named and by no attempt, and tells every campaign
 that was told, once, as above. The actor is a person with an id, as for an approval: a role or an attempt is refused
 with `block_not_human` — an agent cannot clear a block — and an absent actor, or one with no id, with `actor_required`.
+From inside a run a clear is refused `decided_inside_a_run` before its actor is read, whatever person it names.
 The block's read, the campaigns told and the write are one transaction that holds the write lock from the read, so no
 campaign is told the block holds its work, and no trial is set on it, between what the clear reads and what it writes.
 It releases nothing itself: the next resume step releases every wait on the block with `block_cleared`, as it does
