@@ -250,8 +250,12 @@ internal static class PluginCatalogCommands
     private static string Skipping(int skipped) =>
         $"{skipped} {(skipped == 1 ? "entry it lists" : "entries it lists")} could not be read and {(skipped == 1 ? "was" : "were")} skipped";
 
-    /// <summary>Text the file gave, as a terminal may be handed it: a control character as its escape.</summary>
-    private static string Shown(string text) => RenderText.Escaped(text);
+    /// <summary>
+    /// Text the file gave, as a terminal may be handed it: by the one rule the human views hold for a person's text
+    /// (<see cref="RenderText.Shown"/>), so a control character, a direction override or a line separator is a mark that can
+    /// be seen.
+    /// </summary>
+    private static string Shown(string text) => RenderText.Shown(text)!;
 
     private static string Listed(PluginCatalogDocument catalog, PluginSearchResponse response, bool filtered)
     {

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Jason.Cli.Human;
 using Jason.Cli.Update;
 using Jason.Contracts.Plugins;
@@ -102,13 +103,13 @@ public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IRe
 {
     /// <summary>
     /// The form the store publishes for listing a plugin it does not list yet (<c>links.submit</c>), or null where the
-    /// catalog names none that is an https address on github.com with no user in it.
+    /// catalog names none that is a repository's new-issue form on github.com (see <see cref="PluginCatalog"/>).
     /// </summary>
     public Uri? SubmitForm { get; init; }
 
     /// <summary>
     /// The form the store publishes for a new version of a plugin it lists (<c>links.update</c>), or null where the catalog
-    /// names none that is an https address on github.com with no user in it.
+    /// names none that is a repository's new-issue form on github.com (see <see cref="PluginCatalog"/>).
     /// </summary>
     public Uri? UpdateForm { get; init; }
 }
@@ -122,7 +123,7 @@ public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IRe
 /// <c>jason/&lt;version&gt;</c>. No query, no body, nothing about the machine, and none of the words a person searched for,
 /// which are matched against the entries after the file arrived.
 /// </remarks>
-public static class PluginCatalog
+public static partial class PluginCatalog
 {
     /// <summary>The catalog the store publishes, at the address the store's site has on the product's domain.</summary>
     public static Uri Default { get; } = new("https://plugins.jasonharness.ai/catalog.json");
@@ -229,6 +230,7 @@ public static class PluginCatalog
     private static PluginCatalogDocument Parse(Uri address, string text)
     {
         Wire? wire;
+        List<JsonElement>? elements;
         try
         {
             using var document = JsonDocument.Parse(text);
@@ -252,33 +254,51 @@ public static class PluginCatalog
                 throw Invalid(address, $"it is written in version {version} of its format, older than the version {SchemaVersion} this Jason reads");
             }
 
+            // The document's own fields are read whole, and a value of the wrong type there refuses the file; the list of
+            // plugins is read element by element below, so one entry cannot.
             wire = document.RootElement.Deserialize<Wire>(Read);
+            elements = wire?.Plugins is { ValueKind: JsonValueKind.Array } list ? [.. list.EnumerateArray().Select(element => element.Clone())] : null;
         }
         catch (JsonException error)
         {
             throw Invalid(address, $"it is not JSON this Jason reads ({error.Message})");
         }
 
-        if (wire?.Plugins is not { } plugins)
+        if (elements is null)
         {
             throw Invalid(address, "it lists no plugins");
         }
 
-        // One entry that is no entry (an id that is no plugin's, a field missing) is left out and counted, and the rest
-        // answers: a bad merge in the store does not break every installation's search.
-        var entries = new List<PluginCatalogEntry>(plugins.Count);
-        foreach (var plugin in plugins)
+        // One entry that is no entry (an element that is no object, an id that is no plugin's, a field missing or of the
+        // wrong type, a null in one of its lists) is left out and counted, and the rest answers: a bad merge in the store
+        // does not break every installation's search. An id listed twice cannot say which of the two is the plugin, so
+        // both are left out and counted.
+        var read = elements.Select(EntryOf).OfType<PluginCatalogEntry>().ToList();
+        var twice = read.GroupBy(entry => entry.Id, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        var entries = read.Where(entry => !twice.Contains(entry.Id)).ToList();
+        return new PluginCatalogDocument(address, wire!.GeneratedAt, entries, elements.Count - entries.Count)
         {
-            if (Entry(plugin) is { } entry)
-            {
-                entries.Add(entry);
-            }
+            SubmitForm = Form(wire.Links?.Submit),
+            UpdateForm = Form(wire.Links?.Update),
+        };
+    }
+
+    /// <summary>The entry the file's one is, or null where it is no entry this Jason reads.</summary>
+    private static PluginCatalogEntry? EntryOf(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
         }
 
-        var twice = entries.GroupBy(entry => entry.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
-        return twice is null
-            ? new PluginCatalogDocument(address, wire.GeneratedAt, entries, plugins.Count - entries.Count) { SubmitForm = Form(wire.Links?.Submit), UpdateForm = Form(wire.Links?.Update) }
-            : throw Invalid(address, $"it lists '{twice.Key}' twice");
+        try
+        {
+            return Entry(element.Deserialize<WireEntry>(Read));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The entry the file's one is, or null where it is no entry this Jason reads.</summary>
@@ -289,7 +309,9 @@ public static class PluginCatalog
             || string.IsNullOrWhiteSpace(plugin.Description)
             || string.IsNullOrWhiteSpace(plugin.Kind)
             || string.IsNullOrWhiteSpace(plugin.Availability)
-            || plugin.Tags is not { } tags || tags.Any(string.IsNullOrWhiteSpace))
+            || plugin.Tags is not { } tags || tags.Any(string.IsNullOrWhiteSpace)
+            || HasNull(plugin.Operations)
+            || plugin.Capabilities is { } asked && (HasNull(asked.Http) || HasNull(asked.Exec) || HasNull(asked.Env) || HasNull(asked.Api) || HasNull(asked.Subscriptions)))
         {
             return null;
         }
@@ -317,10 +339,15 @@ public static class PluginCatalog
                 : null);
     }
 
+    /// <summary>A list of the file's in which an element is null: no list this Jason prints or matches.</summary>
+    private static bool HasNull(List<string>? list) => list is not null && list.Any(item => item is null);
+
     /// <summary>
-    /// A form's address as the catalog names it, kept only where it is an https address on github.com itself, on its own
-    /// port and with no user in it: the store's forms are GitHub issue forms, and <c>plugin submit</c> hands this address to
-    /// the person's browser, where they are signed in, so whatever a catalog says, no other page is opened.
+    /// A form's address as the catalog names it, kept only where it is a repository's new-issue form on github.com,
+    /// <c>https://github.com/&lt;owner&gt;/&lt;repository&gt;/issues/new</c> with its query: on github.com's own port, with no user
+    /// in it and nothing after the query. The store's forms are GitHub issue forms, and <c>plugin submit</c> hands this
+    /// address to the person's browser, where they are signed in, so whatever a catalog says, no other page is opened: not
+    /// another page of github.com (an app's consent page, a repository's settings), and not another site.
     /// </summary>
     private static Uri? Form(string? named) =>
         Uri.TryCreate(named, UriKind.Absolute, out var form)
@@ -328,13 +355,22 @@ public static class PluginCatalog
         && string.Equals(form.IdnHost, "github.com", StringComparison.OrdinalIgnoreCase)
         && form.IsDefaultPort
         && form.UserInfo.Length == 0
+        && form.Fragment.Length == 0
+        && IssueForm().IsMatch(form.AbsolutePath)
             ? form
             : null;
+
+    /// <summary>
+    /// The path of a repository's new-issue form: an owner as GitHub names one (letters, digits and dashes) and a repository
+    /// (letters, digits, dots, dashes and underscores), with nothing escaped and no other segment.
+    /// </summary>
+    [GeneratedRegex(@"\A/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}/issues/new\z", RegexOptions.CultureInvariant)]
+    private static partial Regex IssueForm();
 
     private static PluginCatalogException Invalid(Uri address, string why) =>
         new(PluginCatalogException.Invalid, $"What {address} answered is not a plugin catalog this Jason reads: {RenderText.Escaped(why)}.");
 
-    private sealed record Wire(string? GeneratedAt, List<WireEntry?>? Plugins, WireLinks? Links);
+    private sealed record Wire(string? GeneratedAt, JsonElement? Plugins, WireLinks? Links);
 
     private sealed record WireLinks(string? Submit, string? Update);
 

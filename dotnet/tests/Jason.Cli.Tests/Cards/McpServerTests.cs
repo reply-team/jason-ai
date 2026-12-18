@@ -1323,7 +1323,7 @@ public sealed class PluginsCardTests
             Entry("acme-crm", "Acme CRM", "installable", "community", version: "0.3.0", digest: "sha256:beef", stars: 42, author: "acme-dev"),
             Entry("beta-thing", "Beta thing", "beta", "official"),
             new JsonObject { ["id"] = "broken", ["description"] = "No name, no kind.", ["availability"] = "installable", ["tags"] = new JsonArray() },
-            Entry("noisy", "Noisy\u001b[2J\nname", "coming-soon", "official", description: "Clears your screen\u0007 " + new string('x', 900))),
+            Entry("noisy", "Noisy\u001b[2J\nname\u202E", "coming-soon", "official", description: "Clears your screen\u0007 " + new string('x', 900))),
     }.ToJsonString();
 
     private static JsonObject Entry(
@@ -1567,7 +1567,7 @@ public sealed class PluginsCardTests
     }
 
     [Fact]
-    public async Task Catalog_text_is_escaped_as_the_cli_escapes_it_and_cut_to_its_bound()
+    public async Task Catalog_text_is_shown_as_the_cli_shows_it_and_cut_to_its_bound()
     {
         using var runtime = Holding();
 
@@ -1575,13 +1575,13 @@ public sealed class PluginsCardTests
         var one = await CardAsync(runtime, One("noisy"));
 
         var row = Row(list, "noisy");
-        Assert.Equal("Noisy\\u001b[2J\\u000aname", row["name"]!.GetValue<string>());
+        Assert.Equal("Noisy\uFFFD[2J\uFFFDname\uFFFD", row["name"]!.GetValue<string>());
         Assert.Equal(PluginsCard.RowDescriptionLength, row["description"]!.GetValue<string>().Length);
-        Assert.StartsWith("Clears your screen\\u0007 xxx", row["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.StartsWith("Clears your screen\uFFFD xxx", row["description"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.EndsWith("...", row["description"]!.GetValue<string>(), StringComparison.Ordinal);
 
         var plugin = one["plugin"]!;
-        Assert.Equal("Noisy\\u001b[2J\\u000aname", plugin["name"]!.GetValue<string>());
+        Assert.Equal("Noisy\uFFFD[2J\uFFFDname\uFFFD", plugin["name"]!.GetValue<string>());
         Assert.Equal(PluginsCard.DescriptionLength, plugin["description"]!.GetValue<string>().Length);
         Assert.DoesNotContain(plugin.ToJsonString(), character => char.IsControl(character));
         Assert.DoesNotContain("Noisy", one["summary"]!.GetValue<string>(), StringComparison.Ordinal);

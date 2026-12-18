@@ -331,6 +331,10 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     [InlineData("{\"schemaVersion\": 2}")]
     [InlineData("{\"schemaVersion\": 1, \"plugins\": []}")]
     [InlineData("{\"schemaVersion\": \"2\", \"plugins\": []}")]
+    [InlineData("{\"schemaVersion\": 2, \"plugins\": {}}")]
+    [InlineData("{\"schemaVersion\": 2, \"generatedAt\": 5, \"plugins\": []}")]
+    [InlineData("{\"schemaVersion\": 2, \"plugins\": [], \"links\": {\"submit\": 5}}")]
+    [InlineData("{\"schemaVersion\": 2, \"plugins\": [], \"links\": \"none\"}")]
     public async Task A_file_that_is_not_a_catalog_this_Jason_reads_is_refused(string body)
     {
         var exit = await RunAsync(Serving(body), "plugin", "search");
@@ -409,6 +413,72 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack"));
     }
 
+    /// <summary>
+    /// A value of the wrong type in one entry, a null in one of its lists, or an element that is no object leaves that entry
+    /// out, counted, and the rest answers: only the document's own fields refuse the whole file. An entry left out is no
+    /// entry, so <c>plugin info</c> on it says the catalog does not list it, in either form, rather than failing.
+    /// </summary>
+    [Theory]
+    [InlineData("stars", "\"12\"")]
+    [InlineData("tags", "\"crm\"")]
+    [InlineData("tags", "[null]")]
+    [InlineData("operations", "[null]")]
+    [InlineData("capabilities", "{\"http\": [null]}")]
+    [InlineData("capabilities", "{\"env\": [\"TOKEN\", null]}")]
+    [InlineData("capabilities", "{\"httpAnyGrantedHost\": null}")]
+    [InlineData("capabilities", "{\"files\": \"yes\"}")]
+    [InlineData("name", "7")]
+    public async Task One_entry_with_a_value_it_cannot_hold_is_left_out_and_the_rest_answers(string field, string value)
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "slack")![field] = JsonNode.Parse(value);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search"));
+        Assert.Equal(29, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(1, (int?)Printed()["skipped"]);
+        Assert.DoesNotContain(Printed()["plugins"]!.AsArray(), entry => (string?)entry!["id"] == "slack");
+
+        foreach (var form in new[] { "--json", "--human" })
+        {
+            _out.GetStringBuilder().Clear();
+            _error.GetStringBuilder().Clear();
+            var args = form == "--human" ? new[] { "plugin", "info", "slack", "--human" } : ["plugin", "info", "slack"];
+            Assert.Equal(ExitCodes.ApiError, await RunAsync(Serving(catalog.ToJsonString()), args));
+            Assert.Contains("plugin_not_in_catalog", _out.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("cannot be null", _out.ToString() + _error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>An element of the list that is no entry at all, a string or a number, is left out as a malformed entry is.</summary>
+    [Fact]
+    public async Task An_element_that_is_no_object_is_left_out_and_the_rest_answers()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["plugins"]!.AsArray().Add("slack");
+        catalog["plugins"]!.AsArray().Add(12);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search"));
+        Assert.Equal(30, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(2, (int?)Printed()["skipped"]);
+    }
+
+    /// <summary>
+    /// An id listed twice cannot say which of the two entries is the plugin, so both are left out and counted, and every other
+    /// entry answers; the file is not refused whole for it.
+    /// </summary>
+    [Fact]
+    public async Task An_id_listed_twice_leaves_out_both_entries_and_the_rest_answers()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        var plugins = catalog["plugins"]!.AsArray();
+        plugins.Add(plugins.Single(entry => (string?)entry!["id"] == "slack")!.DeepClone());
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search"));
+        Assert.Equal(29, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(2, (int?)Printed()["skipped"]);
+        Assert.DoesNotContain(Printed()["plugins"]!.AsArray(), entry => (string?)entry!["id"] == "slack");
+    }
+
     [Fact]
     public async Task A_catalog_with_no_malformed_entry_says_none_were_skipped()
     {
@@ -436,37 +506,38 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     }
 
     /// <summary>
-    /// The catalog is text from the web: a control character in a name, a description, a tag, a link or what a package asks
-    /// for reaches a terminal as its escape, never as itself, or a line could be rewritten or hidden.
+    /// The catalog is text from the web, and a human view prints it by the one rule it holds for a person's text
+    /// (<see cref="Jason.Cli.Human.RenderText.Shown"/>): a control character in a name, a description, a tag, a link or what a
+    /// package asks for, a right-to-left override and a line or paragraph separator reach a terminal as a mark that can be
+    /// seen, never as themselves, or a line could be rewritten, reordered or split.
     /// </summary>
     [Fact]
-    public async Task Catalog_text_is_escaped_before_it_reaches_a_terminal_in_human_form()
+    public async Task Catalog_text_is_shown_by_the_one_rule_for_a_person_s_text_in_human_form()
     {
         var catalog = JsonNode.Parse(Fixture())!;
         var slack = catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "slack")!;
         slack["name"] = "Sl\u001b[2Kack";
-        slack["description"] = "Line one.\u001b[1A\u001b[2Kcoming soon";
+        slack["description"] = "Line one.\u001b[1A\u001b[2Kcoming soon \u202Ecod.exe\u2028second line";
         slack["author"] = "A\u001b]0;title\u0007";
         slack["category"] = "cat\u001bc";
-        slack["tags"] = new JsonArray("t\u001b[31mag");
+        slack["tags"] = new JsonArray("t\u001b[31mag", "rtl\u202Egat");
         slack["url"] = "https://example.test/\u001b[8m";
         slack["version"] = "1.0.0\u001b[2J";
         slack["capabilities"]!["env"] = new JsonArray("TOKEN\u001b[0m");
 
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack", "--human"));
         var info = _out.ToString();
-        Assert.DoesNotContain('\u001b', info);
-        Assert.DoesNotContain('\u0007', info);
-        Assert.Contains("Sl\\u001b[2Kack", info, StringComparison.Ordinal);
-        Assert.Contains("Line one.\\u001b[1A\\u001b[2Kcoming soon", info, StringComparison.Ordinal);
-        Assert.Contains("TOKEN\\u001b[0m", info, StringComparison.Ordinal);
+        Assert.All(new[] { '\u001b', '\u0007', '\u202E', '\u2028' }, character => Assert.DoesNotContain(character, info));
+        Assert.Contains("Sl\uFFFD[2Kack", info, StringComparison.Ordinal);
+        Assert.Contains("Line one.\uFFFD[1A\uFFFD[2Kcoming soon \uFFFDcod.exe\uFFFDsecond line", info, StringComparison.Ordinal);
+        Assert.Contains("TOKEN\uFFFD[0m", info, StringComparison.Ordinal);
 
         _out.GetStringBuilder().Clear();
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search", "--human"));
         var listed = _out.ToString();
-        Assert.DoesNotContain('\u001b', listed);
-        Assert.Contains("Sl\\u001b[2Kack", listed, StringComparison.Ordinal);
-        Assert.Contains("t\\u001b[31mag", listed, StringComparison.Ordinal);
+        Assert.All(new[] { '\u001b', '\u202E', '\u2028' }, character => Assert.DoesNotContain(character, listed));
+        Assert.Contains("Sl\uFFFD[2Kack", listed, StringComparison.Ordinal);
+        Assert.Contains("rtl\uFFFDgat", listed, StringComparison.Ordinal);
     }
 
     /// <summary>
