@@ -118,7 +118,7 @@ public sealed class PluginLoader(
                 continue;
             }
 
-            var (loaded, plugin) = await LoadCandidateAsync(candidate, bounds, settings, environment, probeTimeoutsHoldOnlyThePlugin, startsPrograms: true, cancellationToken).ConfigureAwait(false);
+            var (loaded, plugin) = await LoadCandidateAsync(candidate, bounds, settings, environment, probeTimeoutsHoldOnlyThePlugin, startsPrograms: true, bounded: false, cancellationToken).ConfigureAwait(false);
             candidates.Add(loaded);
             if (plugin is not null)
             {
@@ -175,7 +175,7 @@ public sealed class PluginLoader(
         }
 
         var bounds = new ManifestBounds(settings.Limits.MaxTimeoutMs, settings.Limits.MaxMemoryMb);
-        return await LoadCandidateAsync(candidate, bounds, settings, CurrentEnvironment(), probeTimeoutsHoldOnlyThePlugin: false, startsPrograms: false, cancellationToken).ConfigureAwait(false);
+        return await LoadCandidateAsync(candidate, bounds, settings, CurrentEnvironment(), probeTimeoutsHoldOnlyThePlugin: false, startsPrograms: false, bounded: true, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -240,16 +240,45 @@ public sealed class PluginLoader(
         Dictionary<string, string> environment,
         bool probeTimeoutsHoldOnlyThePlugin,
         bool startsPrograms,
+        bool bounded,
         CancellationToken cancellationToken)
     {
+        // A validation reads a folder a request named, so it walks it bounded before it reads a byte (BoundedPackageRead):
+        // the files it hashes are the ones that walk found, and the manifest is read from among them, up to its size.
+        IReadOnlyList<PackageFile>? walked = null;
         string yaml;
-        try
+        if (bounded)
         {
-            yaml = await File.ReadAllTextAsync(Path.Combine(candidate.Path, PackageScanner.ManifestFileName), cancellationToken).ConfigureAwait(false);
+            var location = "(package)";
+            try
+            {
+                walked = BoundedPackageRead.Files(candidate.Path);
+                location = PackageScanner.ManifestFileName;
+                yaml = BoundedPackageRead.Manifest(walked, PackageScanner.ManifestFileName, PluginValidation.MaxManifestBytes);
+            }
+            catch (PackageTooLargeException exception)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageTooLarge, location, exception.Message), null);
+            }
+            catch (PackageEntryRefusedException exception)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, location, exception.Message), null);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, location, Unread(exception)), null);
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        else
         {
-            return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, PackageScanner.ManifestFileName, exception.Message), null);
+            try
+            {
+                yaml = await File.ReadAllTextAsync(Path.Combine(candidate.Path, PackageScanner.ManifestFileName), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, PackageScanner.ManifestFileName, exception.Message), null);
+            }
         }
 
         var read = ManifestReader.Read(yaml, candidate.Name, candidate.Path, bounds, _timing, probeTimeoutsHoldOnlyThePlugin);
@@ -262,20 +291,27 @@ public sealed class PluginLoader(
         PackageDigestResult digest;
         try
         {
-            digest = PackageDigest.Compute(candidate.Path);
+            digest = walked is null ? PackageDigest.Compute(candidate.Path) : PackageDigest.Compute(walked);
         }
         catch (PackageTooLargeException exception)
         {
             return (Invalid(candidate, manifest.Id, ProblemCodes.PackageTooLarge, "(package)", exception.Message), null);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (PackageEntryRefusedException exception)
         {
             return (Invalid(candidate, manifest.Id, ProblemCodes.PackageUnreadable, "(package)", exception.Message), null);
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (Invalid(candidate, manifest.Id, ProblemCodes.PackageUnreadable, "(package)", bounded ? Unread(exception) : exception.Message), null);
+        }
 
         var grants = GrantResolver.Resolve(manifest, settings.Grants.GetValueOrDefault(manifest.Id));
-        GrantsResolved(logger, manifest.Id, grants.Exec.Count, grants.Http.Count, grants.Env.Count, null);
-        SubscriptionsGranted(logger, manifest.Id, grants.Subscriptions.Count, null);
+        if (!bounded)
+        {
+            GrantsResolved(logger, manifest.Id, grants.Exec.Count, grants.Http.Count, grants.Env.Count, null);
+            SubscriptionsGranted(logger, manifest.Id, grants.Subscriptions.Count, null);
+        }
 
         // A directory is frozen as written and as it leads, so the door can tell a path it was given from one that has
         // moved since. Each that may not stand is named, and one that may does not save the load.
@@ -388,6 +424,15 @@ public sealed class PluginLoader(
 
     private static CandidateReport Invalid(CandidateDirectory candidate, string? id, string code, string path, string message) =>
         new(candidate.Name, id, CandidateStatus.Invalid, [new ManifestProblem(code, path, message)]);
+
+    /// <summary>
+    /// What a validation says of a file or folder the system would not let it read: the kind of failure, never the path
+    /// the system's own message carries, which a request named and is not said back.
+    /// </summary>
+    private static string Unread(Exception exception) =>
+        exception is UnauthorizedAccessException
+            ? "a file or folder of the package could not be read: this account may not read it."
+            : $"a file or folder of the package could not be read ({exception.GetType().Name}).";
 
     private static int Clamp(int asked, int ceiling) => Math.Min(asked, ceiling);
 

@@ -27,6 +27,18 @@ public sealed class PluginValidateTests : IDisposable
     {
         if (Directory.Exists(_workspace))
         {
+            // The links a test made in a package are taken off first, each by itself, so the delete never goes through one.
+            foreach (var package in new DirectoryInfo(_workspace).EnumerateDirectories())
+            {
+                foreach (var entry in package.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }))
+                {
+                    if (entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        entry.Delete();
+                    }
+                }
+            }
+
             Directory.Delete(_workspace, recursive: true);
         }
     }
@@ -149,6 +161,135 @@ public sealed class PluginValidateTests : IDisposable
         Assert.DoesNotContain("sha256:", body, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A link inside the folder is not followed: a junction back to the package itself is refused as a link, at once, so
+    /// a walk never descends into it.
+    /// </summary>
+    [Fact]
+    public async Task A_link_inside_the_package_back_to_itself_is_refused_without_being_followed()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("loops", TestPlugins.Manifest("loops"));
+        MakeLink(Path.Combine(folder, "a"), folder);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal("package_unreadable", detail.Code);
+        Assert.Contains("'a'", detail.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_workspace, detail.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Two links back to the package, which a walk that followed them would double at every level, are refused as quickly as one.</summary>
+    [Fact]
+    public async Task Two_links_back_to_the_package_are_refused_at_once()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("doubles", TestPlugins.Manifest("doubles"));
+        MakeLink(Path.Combine(folder, "a"), folder);
+        MakeLink(Path.Combine(folder, "b"), folder);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        Assert.Equal("package_unreadable", Assert.Single(refused.Details!).Code);
+    }
+
+    /// <summary>A link inside the package that leads into the data directory is refused, and nothing of what it leads to is read.</summary>
+    [Fact]
+    public async Task A_link_inside_the_package_into_the_data_directory_is_refused()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("reaches-in", TestPlugins.Manifest("reaches-in"));
+        MakeLink(Path.Combine(folder, "config"), api.Paths.ConfigDirectory);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal("package_unreadable", detail.Code);
+        Assert.DoesNotContain(api.Paths.Root, detail.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A manifest larger than any a plugin needs is refused by its size, before a byte of it is read.</summary>
+    [Fact]
+    public async Task A_manifest_over_its_size_is_refused_before_it_is_read()
+    {
+        await using var api = await StartAsync();
+        var manifest = TestPlugins.Manifest("vast") + "# " + new string('x', (int)PluginValidation.MaxManifestBytes) + "\n";
+        var folder = Package("vast", manifest);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal("package_too_large", detail.Code);
+        Assert.Equal("vast/plugin.yaml#plugin.yaml", detail.Field);
+    }
+
+    /// <summary>A manifest that is a link to a file elsewhere is refused as a link, where the platform lets this account make one.</summary>
+    [Fact]
+    public async Task A_manifest_that_is_a_link_is_refused()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("linked-manifest", TestPlugins.Manifest("linked-manifest"));
+        var elsewhere = Path.Combine(_workspace, "elsewhere.yaml");
+        File.Move(Path.Combine(folder, "plugin.yaml"), elsewhere);
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(folder, "plugin.yaml"), elsewhere);
+        }
+        catch (Exception exception) when (OperatingSystem.IsWindows() && exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("This account may not make a symbolic link to a file (Windows without Developer Mode).");
+        }
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal("package_unreadable", detail.Code);
+        Assert.Contains("'plugin.yaml'", detail.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A hidden entry is outside the package, as the digest has it: it is neither counted nor walked into, so a link there
+    /// is never followed and refuses nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_hidden_entry_is_not_walked_into_and_a_link_there_refuses_nothing()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("keeps-git", TestPlugins.Manifest("keeps-git"));
+        Directory.CreateDirectory(Path.Combine(folder, ".git"));
+        File.WriteAllText(Path.Combine(folder, ".git", "HEAD"), "ref: refs/heads/main\n");
+        MakeLink(Path.Combine(folder, ".loop"), folder);
+
+        var plugin = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = folder }, Ct);
+
+        Assert.Equal(PluginStatus.Valid, plugin.Status);
+        Assert.Equal(
+            PackageDigest.Compute([.. new[] { "main.js", "plugin.yaml" }.Select(name =>
+            {
+                var full = Path.Combine(folder, name);
+                return new PackageFile(name, new FileInfo(full).Length, () => File.OpenRead(full));
+            })]).Digest,
+            plugin.Digest);
+    }
+
+    /// <summary>The walk counts the folders it enters as it goes, and stops past the most a package may hold, with no file in any.</summary>
+    [Fact]
+    public async Task A_package_of_more_folders_than_a_package_may_hold_is_refused()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("many-folders", TestPlugins.Manifest("many-folders"));
+        for (var made = 0; made <= PackageDigest.MaxFiles; made++)
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "d" + made.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("package_too_large", Assert.Single(refused.Details!).Code);
+    }
+
     [Fact]
     public async Task A_folder_that_is_not_there_is_refused_and_nothing_is_made()
     {
@@ -267,6 +408,18 @@ public sealed class PluginValidateTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "plugin.yaml"), manifest, new UTF8Encoding(false));
         File.WriteAllText(Path.Combine(folder, "main.js"), "export function invoke() { return { result: {} }; }", new UTF8Encoding(false));
         return folder;
+    }
+
+    /// <summary>A link to a folder: a junction on Windows, which an account without the link privilege may still make.</summary>
+    private static void MakeLink(string link, string target)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(ExecutableResolverTests.TryJunction(link, target), "a junction could not be made.");
+            return;
+        }
+
+        Directory.CreateSymbolicLink(link, target);
     }
 
     private static Task<Page<JournalEntryDto>> ReloadedAsync(RuntimeApiFixture api) =>

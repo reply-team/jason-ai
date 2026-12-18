@@ -28,6 +28,9 @@ namespace Jason.Runtime.Plugins.Registry;
 /// </remarks>
 public sealed class PluginValidation(PluginLoader loader, JasonPaths paths, HarnessFolders folders)
 {
+    /// <summary>The most bytes a validated <c>plugin.yaml</c> may hold; a larger one is refused by its size before it is read.</summary>
+    public const long MaxManifestBytes = 1024 * 1024;
+
     public async Task<PluginDto> ValidateAsync(PluginValidateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
