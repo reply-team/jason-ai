@@ -698,9 +698,10 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   where it is not absolute; `not_found` where no folder is there; and `not_allowed` for a folder on a share, on Windows,
   spelt as one or on a drive mapped to one (elsewhere no path names a share, and a share is read as the folder it is
   mounted at), the home directory, a folder holding it, the top of a drive, the data directory, a folder holding it, or a
-  folder inside the data directory other than its plugins directory, each compared where the path leads; the sentence
-  never says the path back. `not_found` is answered before the places are compared, as `project.link` answers it, so it
-  says whether a folder is there to any caller of the API. Inside the folder, a link, a junction or another reparse point
+  folder inside the data directory that is not below its plugins directory (the plugins directory itself is refused),
+  each compared where the path leads; the sentence never says the path back. `not_found` is answered before the places
+  are compared, as `project.link` answers it, so it says whether a folder is there to any caller of the API; a share, on
+  Windows, is refused `not_allowed` before even that. Inside the folder, a link, a junction or another reparse point
   is refused `package_unreadable` where the walk meets it, `plugin.yaml` among them, and never followed; a name that
   starts with a dot is neither entered nor counted; the walk stops at the first file or folder past 1024 and the first
   byte past 16 MiB (`package_too_large`), and a `plugin.yaml` over 1 MiB is refused by its size before it is read. A file

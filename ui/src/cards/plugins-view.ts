@@ -49,11 +49,16 @@ function pluginRow(row: PluginRow): Html {
     </tr>`;
 }
 
-/** What is placed here that the catalog does not list: its ids and versions, on one line. */
-function elsewhereView(elsewhere: PluginsFacts['elsewhere']): Html | null {
+/**
+ * What is placed here that the catalog does not list: its ids and versions, on one line. Where the catalog was not
+ * read, nothing is known of what it lists, so the line says only that these are placed here.
+ */
+function elsewhereView(elsewhere: PluginsFacts['elsewhere'], catalogRead: boolean): Html | null {
     if (elsewhere === null || elsewhere.length === 0) return null;
     const named = elsewhere.map((each) => (each.version === null ? each.id : `${each.id} ${each.version}`)).join(', ');
-    return html`<div class="card-line meta">Placed here, not in the catalog: ${named}</div>`;
+    return catalogRead
+        ? html`<div class="card-line meta">Placed here, not in the catalog: ${named}</div>`
+        : html`<div class="card-line meta">Placed here: ${named}</div>`;
 }
 
 /** A refusal as the other cards draw one: its code, then its words. */
@@ -101,7 +106,8 @@ export function pluginsView(facts: PluginsFacts): Html {
                   </div>`
         }
         ${skipped === null ? null : html`<div class="card-line meta">${skipped}</div>`}
-        ${shown === null ? null : html`<div class="card-line meta">${shown}</div>`} ${elsewhereView(facts.elsewhere)}
+        ${shown === null ? null : html`<div class="card-line meta">${shown}</div>`}
+        ${elsewhereView(facts.elsewhere, facts.catalogError === null)}
         ${facts.placedUnread === null ? null : html`<div class="card-line meta">${facts.placedUnread}</div>`}
         <div class="card-line meta jcards-foot">The card installs nothing.</div>`;
 }

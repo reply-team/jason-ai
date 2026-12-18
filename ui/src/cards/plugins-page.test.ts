@@ -147,7 +147,8 @@ describe('the Plugins card', () => {
         );
         expect(page).toContain('<code>plugin_catalog_unreachable</code>');
         expect(page).toContain('this machine may be offline');
-        expect(page).toContain('Placed here, not in the catalog: reply 1.4.0');
+        expect(page).toContain('Placed here: reply 1.4.0');
+        expect(page).not.toContain('not in the catalog');
         expect(page).not.toContain('<table');
     });
 
