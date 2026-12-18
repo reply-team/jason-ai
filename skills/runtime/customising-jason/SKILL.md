@@ -147,7 +147,8 @@ the two commands above.
 A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one the
 catalog does not have, write it or copy it into the plugins folder; `jason plugin new <id> --kind
 provider|notification|subscriber` writes a skeleton there to start from, as a new folder, never over one. Check it,
-which loads nothing and answers what a reload would, then load it:
+which loads nothing and answers what a reload would, and refuses a little more (a link inside the folder, an entry
+module under a name that starts with a dot), then load it:
 
 ```
 jason plugin validate <folder>

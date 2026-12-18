@@ -55,7 +55,10 @@ path has no segment starting with `.`, sorted ordinally by its forward-slashed r
 contributing its path, a zero byte, its decimal byte length, a zero byte, then its bytes. Line
 endings are not normalised — the bytes that will run are the bytes that are hashed, so a digest is
 the identity of *this* package on *this* machine. It is shown by `plugin list`, carried in every
-invocation, and recomputed by the child before it runs a line of JavaScript.
+invocation, and recomputed by the child before it runs a line of JavaScript. The one exception is
+code under a hidden name — an `entry.module` or an imported module with a segment that starts with `.` — which
+a reload still loads and runs and the digest leaves out; `plugin validate` refuses such an entry module, so keep
+a package's code under names without a leading dot.
 
 **A package's version is its content:** change any file of a package, its README and its changelog included, and the
 version changes with it, because the runtime compares an installed package's digest with the package its own release
@@ -1837,13 +1840,16 @@ jason plugin list --human          # status, granted-over-requested, digest
 **Without loading it.** `jason plugin validate <dir>` has the runtime hold one package to the checks a reload makes,
 and hash it, while the plugins in force stay as they are: the operation `plugin.validate`
 ([the Runtime API](runtime-api.md)). The folder is named by the plugin's id, as a package in the plugins directory is,
-and may be anywhere on this machine but on a share (on Windows, where a path names one; elsewhere a share is the folder
-it is mounted at), the home directory, the data directory or a folder holding either, or a folder inside the data
-directory other than its plugins directory. Inside it, a link or a junction is refused where it is met, `plugin.yaml`
-among them, and never followed; a hidden name is neither entered nor counted; the walk stops at a package's size, and a
-`plugin.yaml` over 1 MiB is refused before it is read ([the Runtime API](runtime-api.md) says each rule). A package a reload would load is answered as
-`plugin list` shows one, its digest among it; one a reload would refuse exits 1 with `plugin_invalid` and the reload's
-own codes, located as a rejected reload locates them. Nothing is loaded, written or journaled, and no program is
+and may be anywhere on this machine but on a share (on Windows, where a path names one or a link in it leads to one;
+elsewhere a share is the folder it is mounted at), the home directory, the data directory or a folder holding either, or
+a folder inside the data directory other than its plugins directory. Inside it, a link or a junction is refused where it
+is met, `plugin.yaml` among them, and never followed; a hidden name is neither entered nor counted; the walk stops at a
+package's size, a `plugin.yaml` over 1 MiB is refused before it is read, and an `entry.module` under a hidden name is
+refused, since the digest would not cover the code that runs ([the Runtime API](runtime-api.md) says each rule). Those
+are the validation's own refusals, stricter than a reload's, since a validation reads a folder anyone may name: a reload
+of the same package refuses none of them. A package that passes is answered as `plugin list` shows one, its digest among
+it; one that does not exits 1 with `plugin_invalid`, each problem either one a reload gives it, with the reload's own code
+and located as a rejected reload locates it, or one of the validation's own. Nothing is loaded, written or journaled, and no program is
 started, so a granted program's version is left unread: `executable_incompatible` and
 `executable_version_check_failed` are a reload's to say.
 
