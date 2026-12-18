@@ -306,6 +306,31 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
             _out.ToString().Trim());
     }
 
+    /// <summary>
+    /// A site that answers with a certificate this machine cannot trust is no machine offline: the refusal says what
+    /// happened, in the same code as one that could not be reached, and never sends the person to their own network.
+    /// </summary>
+    [Theory]
+    [InlineData("search")]
+    [InlineData("info")]
+    public async Task A_certificate_that_cannot_be_trusted_is_said_as_such_and_not_as_offline(string verb)
+    {
+        var untrusted = new FakeHandler(_ => throw new HttpRequestException(
+            HttpRequestError.SecureConnectionError,
+            "The SSL connection could not be established, see inner exception.",
+            new System.Security.Authentication.AuthenticationException("The remote certificate is invalid according to the validation procedure.")));
+
+        var exit = await RunAsync(untrusted, verb == "info" ? ["plugin", "info", "slack"] : ["plugin", "search"]);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        var error = Printed()["error"]!;
+        Assert.Equal(PluginCatalogException.Unreachable, (string?)error["code"]);
+        Assert.Equal(
+            "The plugin catalog at https://plugins.jasonharness.ai/catalog.json could not be read: its site answered with a certificate this machine could not trust, so nothing it sent was read. This is the site's to mend, not this machine's network. Nothing else needs the catalog: every other verb works as before.",
+            (string?)error["message"]);
+        Assert.DoesNotContain("offline", _out.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_catalog_that_answers_an_error_status_is_unreachable()
     {

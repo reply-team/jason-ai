@@ -186,6 +186,15 @@ public static partial class PluginCatalog
 
             text = await BoundedAsync(response, address, deadline.Token).ConfigureAwait(false);
         }
+        catch (HttpRequestException untrusted) when (Untrusted(untrusted) && !cancellationToken.IsCancellationRequested)
+        {
+            // The site answered, and with a certificate this machine cannot trust: no network of the person's is at fault,
+            // so the sentence sends nobody to look at it.
+            throw new PluginCatalogException(
+                PluginCatalogException.Unreachable,
+                $"The plugin catalog at {address} could not be read: its site answered with a certificate this machine could not trust, so nothing it sent was read. This is the site's to mend, not this machine's network. Nothing else needs the catalog: every other verb works as before.",
+                retryable: true);
+        }
         catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException
                                       && !cancellationToken.IsCancellationRequested)
         {
@@ -197,6 +206,14 @@ public static partial class PluginCatalog
 
         return Parse(address, text);
     }
+
+    /// <summary>
+    /// A request that failed at the TLS handshake: the certificate could not be trusted, or the secure connection could not
+    /// be made with the server that answered.
+    /// </summary>
+    private static bool Untrusted(HttpRequestException error) =>
+        error.HttpRequestError == HttpRequestError.SecureConnectionError
+        || error.InnerException is System.Security.Authentication.AuthenticationException;
 
     /// <summary>The entries every one of <paramref name="words"/> occurs in, in any case: in the id, name, description, kind, category or a tag.</summary>
     public static IReadOnlyList<PluginCatalogEntry> Matching(IReadOnlyList<PluginCatalogEntry> entries, IReadOnlyList<string> words)
