@@ -301,7 +301,8 @@ the current one-liner, moves it, and the executable that arrives asks `get.jason
 `jason plugin install` read no settings and ask the address they were built with unless `--feed` names another.
 `jason plugin search` and `jason plugin info` read the plugin store's catalog the same way: no settings, and the
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another; it is a
-file of its own, not a release's, and neither `jason status` nor the runtime's check ever reads it
+file of its own, not a release's, and neither `jason status` nor the runtime's check ever reads it; the cards
+`show_plugins` and `show_plugin` read it from the compiled address alone ([docs/cards.md](cards.md))
 ([docs/plugins.md](plugins.md) §4).
 
 A check that fails — offline, a page that answers 500, something that is not a manifest — is a log line at

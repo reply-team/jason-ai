@@ -339,7 +339,9 @@ that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and
 catalog written in a newer version of its format than the one this Jason reads, 2, is refused
 (`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
 publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
-which says whether a newer release publishes it.
+which says whether a newer release publishes it. In Claude Code's desktop app the agent shows the same catalog on two
+cards, `show_plugins` for every entry and `show_plugin` for the one it offers, read by the same code from the compiled
+address alone; neither installs anything ([docs/cards.md](cards.md)).
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
 with `JASON_DATA_DIR`). Five packages of this repository are also published with every release: the Reply
