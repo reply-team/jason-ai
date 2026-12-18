@@ -140,14 +140,17 @@ namespace Jason.Cli;
 /// placed here that the running release publishes to that release's, through the installer <c>install</c> uses, and leaves a
 /// package the release's record does not know as it is. <c>remove</c> moves a package aside, asks the reload, and deletes
 /// it only once the runtime has loaded its plugins without it; a refused reload, or no runtime answering, puts it back,
-/// since a route that names a plugin no package is placed for keeps the runtime's next start from loading any plugin. Of
-/// the runtime both ask only the reload <c>plugin reload</c> asks; neither reads the catalog or writes a setting, and
-/// <c>remove</c> reads the settings file only to name, by key and never by value, the grants and configuration it leaves.
+/// since a route that names a plugin no package is placed for keeps the runtime's next start from loading any plugin,
+/// unless the plugins in force do not hold it. Of the runtime both ask the reload <c>plugin reload</c> asks, and
+/// <c>remove</c>, when it is refused, <c>plugin.list</c>; neither reads the catalog or writes a setting, and <c>remove</c>
+/// reads the settings file only to name, by key and never by value, the grants, configuration and notification channel it
+/// leaves.
 /// </para>
 /// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
 /// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's five operations,
-/// <c>install</c>, <c>search</c>, <c>info</c>, <c>new</c>, <c>submit</c>, <c>update</c> and <c>remove</c>, and the
+/// <c>install</c>, <c>search</c>, <c>info</c>, <c>new</c>, <c>submit</c>, <c>update</c> and <c>remove</c>, held by name and,
+/// for <c>validate</c> and <c>new</c>, by what they send, and the
 /// <c>session</c> noun's one verb,
 /// <c>open</c>. A twentieth has to be added in the open rather than arriving as one more verb somebody thought was
 /// obviously fine.

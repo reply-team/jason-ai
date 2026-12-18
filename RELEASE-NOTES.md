@@ -41,8 +41,10 @@ Your agent can offer a plugin from the conversation when you ask for something J
   updated, was already current, was left or failed. A package you built or edited here is left as it is. After a package
   manager's upgrade, which runs no `jason update apply`, it is the command that brings the packages along. `jason plugin
   remove <id>` takes a placed package off: the runtime reloads without it, and only then is the folder deleted; where the
-  runtime refuses, for a route that still names the plugin say, or nobody answers, the package is put back as it was.
-  Neither touches a grant, a configuration or a route, and the answer names the settings that are left.
+  runtime refuses, for a route that still names the plugin say, or nobody answers, the package is put back as it was,
+  unless the plugins the runtime runs do not hold it: such a package is taken off whatever the reload answers, so two
+  broken packages never keep each other in. Neither touches a grant, a configuration, a notification channel or a route,
+  and the answer names the settings that are left; a notification channel left there stops delivering.
   [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md).
 - **For a plugin's author: `jason plugin validate`, `jason plugin new` and `jason plugin submit`.** `jason plugin
   validate <dir>` holds a package in a folder of this machine to the checks a reload makes and gives its digest, and loads

@@ -221,21 +221,22 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   and `plugin install` are verbs under nouns whose other verbs are operations, `plugin install` asks only the reload
   `plugin reload` asks and never starts a runtime, and the verb-map tests hold the `ui` group to its three
   operations, `install` and `open`, by what each verb sends, and the `plugin` group to its five operations, `install`,
-  `search`, `info`, `new`, `submit`, `update` and `remove`, the same way); `jason plugin search` and `jason plugin info` read the plugin
+  `search`, `info`, `new`, `submit`, `update` and `remove` by name, and `validate` and `new` by what they send); `jason plugin search` and `jason plugin info` read the plugin
   store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another
   (refused in a chat of Jason Desktop and inside a run), as `plugin install` reads the release feed — they read no settings,
   ask the runtime nothing, and `search` filters on this machine, so the words it is given are never sent; `jason plugin new` writes a new plugin's skeleton, one of those the
   executable carries for each kind, each of which passes `plugin.validate`, as a new folder in the plugins directory and
   never over one, and asks the runtime nothing; `jason plugin submit` asks only what `jason plugin validate` asks, reads
   the catalog as `plugin search` does, and opens the form the catalog publishes for an update where it lists the
-  package's id from the package's own repository, or for a submission otherwise, or prints its address — a form on
-  github.com alone, over https and with no user in its address — and sends nothing;
+  package's id from the package's own repository, or for a submission otherwise, or prints its address — a repository's
+  new-issue form on github.com alone, over https and with no user in its address — and sends nothing;
   `jason plugin update` brings the packages placed here that the running release publishes to that release's, through the
   installer `plugin install` uses, leaving a package the release's record does not know as it is, and `jason plugin remove`
   takes a placed package off only once the runtime has reloaded without it, putting it back when the reload is refused
-  or nobody answers — of the runtime both ask only the reload `plugin reload` asks, neither reads the catalog or writes
-  a setting, `remove` reads the settings file only to name, by key and never by value, the grants and configuration it
-  leaves for the id, and neither touches a grant, a configuration or a route;
+  or nobody answers, unless the plugins in force do not hold it — of the runtime both ask the reload `plugin reload`
+  asks, and `remove`, when it is refused, `plugin.list`; neither reads the catalog or writes a setting, `remove` reads
+  the settings file only to name, by key and never by value, the grants, configuration and notification channel it
+  leaves for the id, and neither touches a grant, a configuration, a notification channel or a route;
   `jason ui open` opens Jason Desktop at what waits or at one item by the desktop's own `jason-desktop:` link, a window
   the runtime never knows exists, so it asks the runtime nothing, and only under `--web`, where a build of one's own is
   installed, what `jason ui pair` asks; `jason logs` reads the
