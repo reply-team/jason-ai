@@ -137,7 +137,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Plugin,
                 "Plugin",
-                "Show the card of one plugin of the plugin store's catalog: its name and one-line description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here, and for a ready plugin of Jason's own the one command that installs it. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing, and the person's yes is still asked in words. After it, say one sentence; the card shows the rest.",
+                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here, and for a ready plugin of Jason's own the one command that installs it. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing, and the person's yes is still asked in words. After it, say one sentence; the card shows the rest.",
                 new JsonObject { ["plugin_id"] = Property("The plugin's id, as the catalog names it, such as reply.") },
                 openWorld: true,
                 "plugin_id"),

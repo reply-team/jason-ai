@@ -81,7 +81,7 @@ internal static class PluginsCard
             card["plugins"] = null;
             card["entries"] = new JsonArray();
             card["elsewhere"] = Elsewhere(placed, []);
-            card["summary"] = $"The plugin catalog could not be read: {failed!.Code}. {PlacedSaid(placed)} {NoAct}";
+            card["summary"] = $"The plugin catalog could not be read: {failed!.Code}. {PlacedOffline(placed)} {NoAct}";
             return CardAnswer.Of(card);
         }
 
@@ -190,7 +190,7 @@ internal static class PluginsCard
 
         var state = entry.State switch
         {
-            PluginCatalogState.Ready when install is not null => $"{entry.Id} is ready and one of Jason's own: `{install}` installs it.",
+            PluginCatalogState.Ready when install is not null => $"{entry.Id} is ready and one of Jason's own: `{install}` places it where this release publishes it.",
             PluginCatalogState.Ready => $"{entry.Id} is ready in the catalog and is not one of Jason's own: no command of this release installs it.",
             PluginCatalogState.ComingSoon => $"{entry.Id} is coming soon: planned, not installable yet.",
             _ => $"{entry.Id} cannot be installed: the catalog gives it a state this Jason does not know.",
@@ -293,6 +293,30 @@ internal static class PluginsCard
                 .Select(plugin => (JsonNode)new JsonObject { ["id"] = plugin.Id, ["version"] = plugin.Version, ["status"] = plugin.Status })]);
 
     private static string PlacedSaid(Placed placed) => placed.Unread ?? PlacedFailed;
+
+    /// <summary>
+    /// What is placed here, said where the catalog was not read: the plugins as the runtime lists them, with no word on
+    /// which of them the catalog holds, which is not known; or why what is placed was not read.
+    /// </summary>
+    private static string PlacedOffline(Placed placed)
+    {
+        if (placed.ById is not { } byId)
+        {
+            return PlacedSaid(placed);
+        }
+
+        if (byId.Count == 0)
+        {
+            return "No plugin is placed here.";
+        }
+
+        var named = string.Join(
+            ", ",
+            byId.Values
+                .OrderBy(plugin => plugin.Id, StringComparer.Ordinal)
+                .Select(plugin => plugin.Version is null ? plugin.Id : $"{plugin.Id} {Shown(plugin.Version, WordLength)}"));
+        return $"Placed here: {named}. The catalog was not read, so which of them it lists is not known.";
+    }
 
     /// <summary>Official is the catalog's word for an entry of the Reply team's own.</summary>
     private static bool IsOfficial(PluginCatalogEntry entry) => entry.SourceType == "official";

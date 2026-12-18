@@ -23,7 +23,8 @@ package is the JavaScript you ship in it. Official and community plugins use exa
 there is no private extension path. What is **not** here yet: a command that installs a package
 no release publishes (`plugin install` and `plugin update` place only a release's own, `plugin remove` takes any
 package off, and any other is a directory copied in); signing and trust.
-The plugin store's catalog lists Jason's own plugins and the ones the Reply team plans; `jason plugin search` and
+The plugin store's catalog lists Jason's own plugins, the ones the Reply team plans, and plugins of outside authors once
+accepted; `jason plugin search` and
 `jason plugin info` read it (§4).
 
 ## 2. The package
@@ -320,9 +321,9 @@ manifest could name the arguments, a version check would be a way to run anythin
 ## 4. Installing, reloading and listing
 
 **Finding one: the catalog.** The plugin store at `plugins.jasonharness.ai` publishes one file, `catalog.json`, that
-lists each plugin it knows: Jason's own, which a release publishes, and the ones the Reply team plans, marked Coming soon,
-which have no package and cannot be installed. `jason plugin search [<words>]` reads it and prints each entry brief — its
-`id`, `name`, `state` (`ready`, or `coming_soon`), `kind` and `tags` — every entry with no words, and with words the
+lists each plugin it knows: Jason's own, which a release publishes, the ones the Reply team plans, marked Coming soon,
+which have no package and cannot be installed, and plugins of outside authors once accepted. `jason plugin search [<words>]` reads it and prints each entry brief — its
+`id`, `name`, `state` (`ready`, `coming_soon` or `not_installable`), `kind` and `tags` — every entry with no words, and with words the
 entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
 this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
 state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
@@ -413,7 +414,7 @@ that id is placed again or the entry is taken out, and `--human` says so. Neithe
 setting, and neither starts a runtime; of the runtime `update` asks only the reload, and `remove` the reload and, when
 that is refused, `plugin.list`; `remove` reads the settings file only to name, by key and never by value, the grants,
 configuration and notification channel it leaves for the id.
-Step 3 of [the wiring check](golden-path.md) runs the verb.
+Step 3 of [the wiring check](golden-path.md) runs `jason plugin install reply`.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
 by a package manager's upgrade, or by an update that could not replace it. Before the update, `jason update check`
@@ -1854,8 +1855,9 @@ jason plugin list --human          # status, granted-over-requested, digest
 and hash it, while the plugins in force stay as they are: the operation `plugin.validate`
 ([the Runtime API](runtime-api.md)). The folder is named by the plugin's id, as a package in the plugins directory is,
 and may be anywhere on this machine but on a share (on Windows, where a path names one; elsewhere a share is the folder
-it is mounted at), the home directory, the data directory or a folder holding either, or a folder inside the data
-directory other than its plugins directory. Inside it, a link or a junction is refused where it is met, `plugin.yaml`
+it is mounted at), the home directory, the top of a drive, the data directory or a folder holding any of them, or a
+folder inside the data directory that is not below its plugins directory (the plugins directory itself is refused).
+Inside it, a link or a junction is refused where it is met, `plugin.yaml`
 among them, and never followed; a hidden name is neither entered nor counted; the walk stops at a package's size, and a
 `plugin.yaml` over 1 MiB is refused before it is read ([the Runtime API](runtime-api.md) says each rule). A package a reload would load is answered as
 `plugin list` shows one, its digest among it; one a reload would refuse exits 1 with `plugin_invalid` and the reload's

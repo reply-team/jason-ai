@@ -9,7 +9,7 @@ metadata:
 
 A person says what they want Jason to work with: a channel it does not send on for them yet, a CRM, a data source, a
 messenger. Jason's plugins are listed in the plugin store's catalog, which holds Jason's own plugins, ready to install,
-and the ones the Reply team plans, marked Coming soon. This skill reads that catalog when the moment comes, decides
+the ones the Reply team plans, marked Coming soon, and plugins of outside authors once accepted. This skill reads that catalog when the moment comes, decides
 whether one entry truly answers what the person asked, and offers it in one sentence. **Status: draft.** Its commands
 parse against this build.
 
@@ -29,7 +29,7 @@ work already under way ("they moved to HubSpot last year"), is not that moment: 
 jason plugin search
 ```
 
-With no words it lists every entry, brief: its `id`, `name`, `state` (`ready`, or `coming_soon`), `kind` (`provider`,
+With no words it lists every entry, brief: its `id`, `name`, `state` (`ready`, `coming_soon` or `not_installable`), `kind` (`provider`,
 `notification` or `subscriber`) and `tags`. Read it whole, and look for an entry that could do what the person named,
 by its name and by its tags: an entry may be named for a product while the person named the channel, or the other way
 round. The search runs on this machine after the catalog has arrived, so nothing the person said is sent anywhere.
@@ -82,6 +82,8 @@ the one sentence below. Where the tool is not there, the sentence alone.
   Jason does not install an outside author's plugin in this release; give its page, the entry's `url`. Offer no command
   for it.
 - **Coming soon**: say the Reply team plans it and it cannot be installed. Nothing more: no command, no date, no promise.
+- **Not installable** (`state` is `not_installable`, with no `install_command`): say the catalog lists it but no command
+  here can install it. Never call it ready, and offer no command and no date for it.
 
 Where the chat's mode only reads and proposes, you install nothing: make the offer, and say that this mode does not
 install it.

@@ -99,7 +99,7 @@
         <td>${ir(e.state)}</td>
         <td><span class="acct-chan">${e.kind??``}</span></td>
         <td class="meta">${e.tags.join(`, `)}</td>
-    </tr>`}function cr(e){return e===null||e.length===0?null:o`<div class="card-line meta">Placed here, not in the catalog: ${e.map(e=>e.version===null?e.id:`${e.id} ${e.version}`).join(`, `)}</div>`}var lr=e=>o`<div class="note am card-said" role="alert">
+    </tr>`}function cr(e,t){if(e===null||e.length===0)return null;let n=e.map(e=>e.version===null?e.id:`${e.id} ${e.version}`).join(`, `);return t?o`<div class="card-line meta">Placed here, not in the catalog: ${n}</div>`:o`<div class="card-line meta">Placed here: ${n}</div>`}var lr=e=>o`<div class="note am card-said" role="alert">
         ${e.code===null?null:o`<code>${e.code}</code> `}${e.message}
     </div>`;function ur(e){let t=or(e),n=e.skipped!==null&&e.skipped>0?e.skipped===1?`1 entry of the catalog could not be read and was left out.`:`${e.skipped} entries of the catalog could not be read and were left out.`:null,r=e.rowsMore&&e.plugins!==null?`${e.rows.length} of ${e.plugins} are listed.`:null;return o`${t===null?null:o`<div class="card-status">${t}</div>`}
         ${e.catalogError===null?null:lr(e.catalogError)}
@@ -119,7 +119,8 @@
                       </table>
                   </div>`}
         ${n===null?null:o`<div class="card-line meta">${n}</div>`}
-        ${r===null?null:o`<div class="card-line meta">${r}</div>`} ${cr(e.elsewhere)}
+        ${r===null?null:o`<div class="card-line meta">${r}</div>`}
+        ${cr(e.elsewhere,e.catalogError===null)}
         ${e.placedUnread===null?null:o`<div class="card-line meta">${e.placedUnread}</div>`}
         <div class="card-line meta jcards-foot">The card installs nothing.</div>`}var V=(e,t)=>t===null||t===``?null:o`<div class="proposal-row">
               <dt>${e}</dt>
