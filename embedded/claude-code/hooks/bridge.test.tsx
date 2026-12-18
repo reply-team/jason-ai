@@ -8,7 +8,7 @@ import { armedForMs, pollMs, rowWaitMs, sendGapMs, storeWaitMs, WHISPER } from '
 // own acts are the events the engine raises for them.
 
 const TODAY_TOOL = 'mcp__plugin_jason_jason__show_today'
-const CARD_TOOLS = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start'].map(name => `mcp__plugin_jason_jason__${name}`)
+const CARD_TOOLS = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start', 'show_plugins', 'show_plugin'].map(name => `mcp__plugin_jason_jason__${name}`)
 const CMP = 'cmp_01ARZ3NDEKTSV4RRFFQ69G5FAV'
 const TODAY = 'Show the Today card again.'
 const GO = `Go: start the agent ${CMP}.`
@@ -256,14 +256,14 @@ test('after a card\'s call on the desktop app, a fill of exactly one sentence is
   expect(ran).toEqual([])
 })
 
-test('each of the five cards\' tools arms it, and the Agents card\'s two sentences are sent, one for each card\'s call', async ($, on) => {
+test('each of the seven cards\' tools arms it, and the Agents card\'s two sentences are sent, one for each card\'s call', async ($, on) => {
   const { clock, box, submitted, press } = setUp(on)
   for (const [place, tool] of CARD_TOOLS.entries()) {
     await card($, tool, `toolu_${place}`)
   }
   box.text = press(NEW)
   await clock.advance(2 * pollMs)
-  await card($, 'mcp__plugin_jason_jason__show_agents', 'toolu_5')
+  await card($, 'mcp__plugin_jason_jason__show_agents', 'toolu_7')
   box.text = press('Show the Agents card again.')
   await clock.advance(sendGapMs + 2 * pollMs)
   expect(submitted.map(each => each.text)).toEqual([NEW, 'Show the Agents card again.'])
