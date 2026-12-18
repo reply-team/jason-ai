@@ -8,13 +8,19 @@ namespace Jason.Cli.Plugins;
 /// <summary>
 /// What the runtime answered the reload a verb that changes the plugins directory asks: it loaded the plugins on disk
 /// (<see cref="Registry"/>, its answer), it refused and kept the ones it had (<see cref="Refusal"/>, its envelope, and
-/// <see cref="RefusalText"/>, as the CLI prints it), or none answered or one refused the descriptor's token
-/// (<see cref="Unreached"/>, the envelope the CLI would have printed).
+/// <see cref="RefusalText"/>, as the CLI prints it), or none answered, one refused the descriptor's token, or one took the
+/// reload and did not answer it in time (<see cref="Unreached"/>, the envelope the CLI would have printed).
 /// </summary>
 internal sealed record PluginReloadAnswer(PluginLoad Load, ErrorBody? Refusal, string? RefusalText, string? Registry, ErrorBody? Unreached)
 {
     /// <summary>A runtime answered at the descriptor's address and refused the descriptor's capability token.</summary>
     public bool TokenRefused => Unreached?.Code == CliErrors.Unauthorized;
+
+    /// <summary>
+    /// A runtime took the reload and did not answer it within its budget and a margin: reachable, and it may have reloaded,
+    /// so this is no runtime that could not be asked (<c>request_timed_out</c>, exit 1).
+    /// </summary>
+    public bool TimedOut => Unreached?.Code == CliErrors.RequestTimedOut;
 }
 
 /// <summary>

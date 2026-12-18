@@ -327,8 +327,9 @@ entries every word occurs in, in the id, name, description, kind, category or a 
 this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
 state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
 that installs it where this release publishes that plugin (the catalog runs ahead of releases, so a ready plugin of Jason's
-own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field null and is said
-to be planned and not installable. An entry whose availability is neither of the two is `not_installable`. An entry of the
+own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field (version, digest,
+licence, stars) null whatever the file says and is said to be planned and not installable, and a ready entry of Jason's own
+has no stars, Official standing in their place, as on the catalog card. An entry whose availability is neither of the two is `not_installable`. An entry of the
 file that is no entry this Jason reads (an id that is no plugin's, a name, description, kind, availability or tags missing)
 is left out and counted, as `skipped` in `plugin search`'s answer, and the others answer; `plugin info` names the count
 when it finds no entry of the id asked for. Under `--human` every word the catalog gave reaches the terminal with a control
@@ -378,7 +379,8 @@ publishes, and its body says of each its `installed` and `published` versions an
 release does not publish is refused (`plugin_not_published`), naming those it does publish, and so is one that is not
 placed (`plugin_not_placed`), naming `jason plugin install <id>`. Where a package was replaced it asks the reload
 once, as `plugin install` does, and a reload the runtime refuses leaves the packages placed and exits 1 with
-`load: rejected`. A package that could not be fetched, checked or moved in is left as it was (`failed`), and the verb
+`load: rejected`; one it took and did not answer in time leaves them placed too and exits 1 with `request_timed_out`
+under `error` and no `load`, and `jason plugin list` says what it loaded. A package that could not be fetched, checked or moved in is left as it was (`failed`), and the verb
 exits 1. `jason plugin remove <id>` takes the package placed as `<id>` off, the release's or one of your own: it moves
 `~/.jason/plugins/<id>` aside, asks the runtime to reload without it, and deletes it once the runtime has loaded its
 plugins without it. A runtime that refuses — a route still names the plugin (`route_plugin_unknown`,
@@ -386,10 +388,17 @@ plugins without it. A runtime that refuses — a route still names the plugin (`
 exits 1 with `removed: false`, `load: rejected`, the refusal under `error` and each such route under `routes`, and
 `jason route unset` takes one away. With no runtime answering nothing is removed and the verb exits 3: only the
 runtime can say whether a route names the plugin, and a route that names a plugin no package is placed for keeps the
-next start from loading any plugin. Its grants and configuration under `Plugins:Grants:<id>` and
+next start from loading any plugin. A runtime that takes the reload and does not answer it in time is
+`request_timed_out`, exit 1: the package is put back, since only an answer says the runtime loaded its plugins
+without it; it may have, so `jason plugin list` says what it loaded, and `jason plugin reload` loads the package again.
+A remove stopped between the move and the runtime's answer (its console closed, say) can leave the package as
+`~/.jason/plugins/.old-<id>-<n>` with nothing at `~/.jason/plugins/<id>`, which a route that still names the plugin
+keeps the next start from loading any plugin with: move it back as `~/.jason/plugins/<id>`, and run
+`jason plugin remove <id>` again if it is to go. Its grants and configuration under `Plugins:Grants:<id>` and
 `Plugins:Config:<id>`, its routes and the data are never touched; the body's `settings_kept` names the keys the
 settings file still holds for the id, never a value, and a package placed again under that id is granted and
-configured by them. Neither verb reads the catalog or a setting, and neither starts a runtime.
+configured by them. Neither verb reads the catalog or writes a setting, and neither starts a runtime; `remove` reads
+the settings file only to name, by key and never by value, the grants and configuration it leaves for the id.
 Step 3 of [the wiring check](golden-path.md) runs the verb.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
@@ -407,7 +416,8 @@ not at all, and never over a folder already there, which exits 1 and is left as 
 `main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
 validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
 under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
-runtime nothing and loads nothing: the next reload does.
+runtime nothing and loads nothing: the next reload does. Inside a run it is refused before anything is written, as
+`plugin install` is.
 
 `jason plugin submit <dir> [--repo <url>]` checks a package as `plugin validate` does (§12), then reads the plugin
 store's catalog as `jason plugin search` does, and opens in the default browser one of the two forms the catalog
@@ -420,8 +430,9 @@ package is published in, and the author fills it in and sends it there. Whatever
 printed only where it is an https address on github.com itself, on its own port and with no user in the address: the
 store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to. A package the
 check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
-or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop or
-inside a run it is refused before any request, as for `plugin search`. Under `JASON_CONFINED`, set on a chat turn that
+or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop it
+is refused before any request, as for `plugin search`. Inside a run the verb is refused whole before anything is read or
+asked, as `plugin install` is: nothing inside a run opens a page in the person's browser. Under `JASON_CONFINED`, set on a chat turn that
 can only read and propose, the verb is refused whole before any request, as `ui` and `session` are: such a turn opens no
 page in the person's browser. There is no verb that takes a listing away.
 

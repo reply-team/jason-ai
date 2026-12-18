@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Jason.Cli.Doctor;
+using Jason.Cli.Http;
 using Jason.Cli.Plugins;
 using Jason.Cli.Tests.Update;
 using Jason.Contracts.Api;
@@ -258,6 +259,35 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
         Assert.Contains("A runtime that refuses that reload keeps the plugins it had, and the package is put back as it was", help, StringComparison.Ordinal);
         Assert.Contains("With no runtime answering nothing is removed and the verb exits 3", help, StringComparison.Ordinal);
         Assert.Contains("Its grants and configuration under Plugins:Grants:<id> and Plugins:Config:<id>, its routes and the data are never touched", help, StringComparison.Ordinal);
+        Assert.Contains("A runtime that takes the reload and does not answer it in time is request_timed_out: the package is put back and the verb exits 1", help, StringComparison.Ordinal);
+        Assert.Contains("plugins/.old-<id>-", help, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A runtime that took the reload and did not answer within its budget is no unreachable runtime: the request timed out,
+    /// exit 1 and not retryable, as every verb says it. The package is put back, since only an answer says the runtime
+    /// loaded its plugins without it, and the message names the list that says what it loaded.
+    /// </summary>
+    [Fact]
+    public async Task A_reload_that_times_out_puts_the_package_back_and_says_the_request_timed_out()
+    {
+        var before = Place("example", "1.2.0");
+        _paths.WriteDescriptor(Live);
+
+        var exit = await TimingOutAsync(null, "plugin", "remove", "example");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal([false], _placedAtReload);
+        Assert.Equal(before, PackageDigest.Compute(_paths.Paths.PluginPackageDirectory("example")).Digest);
+        Assert.Equal(["example"], Directory.EnumerateFileSystemEntries(_paths.Paths.PluginsDirectory).Select(Path.GetFileName));
+        using var answer = JsonDocument.Parse(_out.ToString());
+        var error = answer.RootElement.GetProperty("error");
+        Assert.Equal((CliErrors.RequestTimedOut, false), (error.GetProperty("code").GetString(), error.GetProperty("retryable").GetBoolean()));
+        var message = error.GetProperty("message").GetString()!;
+        Assert.StartsWith("Nothing was removed", message, StringComparison.Ordinal);
+        Assert.Contains("put back", message, StringComparison.Ordinal);
+        Assert.Contains("jason plugin list", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("jason runtime start", message, StringComparison.Ordinal);
     }
 
     // ----- plugin update -----
@@ -429,6 +459,28 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
         Assert.Equal("at_next_start", answer.RootElement.GetProperty("load").GetString());
     }
 
+    /// <summary>
+    /// A reload the runtime took and did not answer in time is said as that, exit 1, with no load claimed: the packages are
+    /// placed, and <c>jason plugin list</c> says what the runtime loaded.
+    /// </summary>
+    [Fact]
+    public async Task A_reload_that_times_out_after_an_update_is_said_as_a_request_that_timed_out()
+    {
+        var release = Release();
+        Place("example", "1.1.0");
+        _paths.WriteDescriptor(Live);
+
+        var exit = await TimingOutAsync(release, "plugin", "update");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(Digest("example", "1.2.0"), PackageDigest.Compute(_paths.Paths.PluginPackageDirectory("example")).Digest);
+        using var answer = JsonDocument.Parse(_out.ToString());
+        Assert.False(answer.RootElement.TryGetProperty("load", out _), _out.ToString());
+        Assert.Equal(CliErrors.RequestTimedOut, answer.RootElement.GetProperty("error").GetProperty("code").GetString());
+        Assert.Contains("jason plugin list", _error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("No runtime answered", _out.ToString() + _error.ToString(), StringComparison.Ordinal);
+    }
+
     /// <summary>A package the release's file fails to replace is left as it was, its line says why, and the verb exits 1.</summary>
     [Fact]
     public async Task A_package_that_cannot_be_fetched_is_left_and_the_update_exits_1()
@@ -518,6 +570,7 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
         Assert.Contains("A package already at the published digest is left, and said so", help, StringComparison.Ordinal);
         Assert.Contains("an id the release does not publish is refused, saying why", help, StringComparison.Ordinal);
         Assert.Contains("A runtime that answers and refuses the reload leaves the packages placed, and the verb exits 1 with load: rejected in its body", help, StringComparison.Ordinal);
+        Assert.Contains("one that takes the reload and does not answer it in time leaves them placed too, and the verb exits 1 with request_timed_out under error", help, StringComparison.Ordinal);
     }
 
     // ----- helpers -----
@@ -599,6 +652,40 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
         });
 
         return CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, HttpHandler: handler, BuildVersion: version, AccountName: _account), Ct);
+    }
+
+    /// <summary>
+    /// Runs the verb against a runtime that takes the reload and never answers it, the clock moved past the reload's budget
+    /// once the request is made.
+    /// </summary>
+    private async Task<int> TimingOutAsync(FakeRelease? release, params string[] args)
+    {
+        _out.GetStringBuilder().Clear();
+        _error.GetStringBuilder().Clear();
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new TakingTheReload(release, asked, () => _placedAtReload.Add(Directory.Exists(_paths.Paths.PluginPackageDirectory("example"))));
+        var run = CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, HttpHandler: handler, BuildVersion: Version, AccountName: _account, Clock: clock), Ct);
+        await asked.Task.WaitAsync(Ct);
+        clock.Advance(RuntimeClient.Budget(Operations.PluginReload));
+        return await run.WaitAsync(Ct);
+    }
+
+    /// <summary>The release's files as the release answers them, and a runtime that takes the reload and never answers it.</summary>
+    private sealed class TakingTheReload(FakeRelease? release, TaskCompletionSource asked, Action reloadAsked) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.Port != 5000)
+            {
+                return release?.Answer(request) ?? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new ByteArrayContent([]) };
+            }
+
+            reloadAsked();
+            asked.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("unreachable");
+        }
     }
 
     public void Dispose()

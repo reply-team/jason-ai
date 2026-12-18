@@ -77,7 +77,8 @@ public sealed record PluginUpdateResponse(string Release, IReadOnlyList<PluginUp
 /// <c>plugin remove</c> and <c>plugin update</c>: the two verbs besides <c>install</c> that change the plugins directory, and
 /// with it two more of the declared exceptions of the verb map. The runtime reads its plugins from disk and is never asked to
 /// place or take away a package, so no operation stands behind either; of the runtime each asks only the reload
-/// <c>plugin reload</c> asks. Neither reads the plugin catalog, a setting, or a package that is not the release's.
+/// <c>plugin reload</c> asks. Neither reads the plugin catalog or a package that is not the release's, nor writes a setting;
+/// <c>remove</c> reads the settings file only to name, by key and never by value, the grants and configuration it leaves.
 /// </summary>
 internal static class PluginPackageCommands
 {
@@ -103,10 +104,14 @@ internal static class PluginPackageCommands
             + "rejected in its body, the runtime's refusal under error, and under routes each route that still names the plugin; "
             + "jason route unset takes one away. With no runtime answering nothing is removed and the verb exits 3, since only "
             + "the runtime can say whether a route still names the plugin, and a route that names a plugin no package is placed "
-            + "for keeps the runtime's next start from loading any plugin; no runtime is started. Any package placed as <id> is "
-            + "removed, the release's or one of your own. Its grants and configuration under Plugins:Grants:<id> and "
-            + "Plugins:Config:<id>, its routes and the data are never touched, and other packages are not; the body names the "
-            + "grants and configuration the settings file still holds for the id, by their keys and never their values.");
+            + "for keeps the runtime's next start from loading any plugin; no runtime is started. A runtime that takes the reload "
+            + "and does not answer it in time is request_timed_out: the package is put back and the verb exits 1, and jason "
+            + "plugin list says what the runtime loaded. Any package placed as <id> is removed, the release's or one of your "
+            + "own. Its grants and configuration under Plugins:Grants:<id> and Plugins:Config:<id>, its routes and the data are "
+            + "never touched, and other packages are not; the body names the grants and configuration the settings file still "
+            + "holds for the id, by their keys and never their values, the one reason the settings file is read. A remove "
+            + "stopped between the move and the runtime's answer (its console closed, say) can leave the package as "
+            + "plugins/.old-<id>-<n> with nothing at plugins/<id>: move it back as plugins/<id>, and run this again if it is to go.");
         var id = new Argument<string>("id") { Description = "The plugin's id: its directory's name in the plugins directory." };
         var reason = VerbOptions.Reason();
         var human = VerbOptions.Human();
@@ -136,7 +141,8 @@ internal static class PluginPackageCommands
             + "read. No runtime is started: where a package was replaced, one that answers is asked once to reload, and "
             + "otherwise the packages load at the runtime's next start. A runtime that answers and refuses the reload leaves "
             + "the packages placed, and the verb exits 1 with load: rejected in its body and the runtime's refusal under error; "
-            + "a package that could not be replaced exits 1 too, left as it was.");
+            + "one that takes the reload and does not answer it in time leaves them placed too, and the verb exits 1 with "
+            + "request_timed_out under error; a package that could not be replaced exits 1 too, left as it was.");
         var id = new Argument<string?>("id")
         {
             Description = "The plugin's id, as the release's manifest names it. None looks at every package the release publishes.",
@@ -240,6 +246,21 @@ internal static class PluginPackageCommands
         }
 
         var unreached = answer.Unreached;
+        if (answer.TimedOut)
+        {
+            CliErrors.Print(
+                env.Out,
+                human,
+                ExitCodes.ApiError,
+                CliErrors.Serialize(
+                    CliErrors.RequestTimedOut,
+                    $"Nothing was removed: the runtime took the reload and did not answer it in time, so {id} was put back in {target}. "
+                    + $"It may have reloaded without it: jason plugin list says what it loaded, and jason plugin reload loads {id} again."
+                    + (unreached?.Message is { Length: > 0 } timedOut ? $" ({timedOut})" : string.Empty),
+                    retryable: false));
+            return ExitCodes.ApiError;
+        }
+
         var why = answer.TokenRefused
             ? "the runtime at the descriptor's address refused the descriptor's capability token"
             : "no runtime answered";
@@ -323,10 +344,17 @@ internal static class PluginPackageCommands
         if (looked.Any(plugin => plugin.State == PluginUpdateState.Updated))
         {
             answer = await PluginReload.AskAsync(env, reason, actor, cancellationToken).ConfigureAwait(false);
-            response = response with { Load = answer.Load, Error = answer.Refusal is { } refusal && answer.Load == PluginLoad.Rejected ? refusal : null };
+            response = answer.TimedOut
+                ? response with { Error = answer.Unreached }
+                : response with { Load = answer.Load, Error = answer.Refusal is { } refusal && answer.Load == PluginLoad.Rejected ? refusal : null };
             if (answer.Load == PluginLoad.Rejected)
             {
                 env.Error.WriteLine($"The packages are placed, and the runtime refused to reload: {answer.RefusalText}");
+                exit = ExitCodes.ApiError;
+            }
+            else if (answer.TimedOut)
+            {
+                env.Error.WriteLine($"The packages are placed, and the runtime took the reload and did not answer it in time; it may still load them. jason plugin list says what it loaded. ({answer.Unreached?.Message})");
                 exit = ExitCodes.ApiError;
             }
         }
@@ -494,6 +522,7 @@ internal static class PluginPackageCommands
             {
                 PluginLoad.Activated => "The runtime has loaded them.",
                 PluginLoad.Rejected => CliErrors.Sentence(answer.RefusalText ?? string.Empty, ExitCodes.ApiError),
+                _ when answer.TimedOut => "The runtime took the reload and did not answer it in time; jason plugin list says what it loaded.",
                 _ when answer.TokenRefused => "The runtime at the descriptor's address refused the descriptor's capability token, so they load at the runtime's next start.",
                 _ => "No runtime answered, so they load at the runtime's next start.",
             });
