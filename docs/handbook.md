@@ -36,8 +36,9 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 >
 > **What leaves your machine:** what the plugins you install send to their providers, and what the AI agents you
 > configure Jason to start send to theirs; the requests you start yourself — the install scripts, `jason update`, `jason ui install`,
-> `jason plugin install` and `update`, `jason skills install` and `update`, `jason plugin search` and `info`, and the two
-> cards of the plugin store's catalog; and what Jason does by itself:
+> `jason plugin install` and `update`, `jason skills install` and `update`, `jason plugin search` and `info`,
+> `jason plugin submit`, which reads the catalog too and opens a form on github.com in your browser that you fill in and
+> send yourself, Jason sending nothing, and the two cards of the plugin store's catalog; and what Jason does by itself:
 >
 > - **The runtime's check for a newer release:** five minutes after it starts and then once a day, at the default
 >   settings, a single `GET` that identifies only the runtime's version, including its build (`Update:CheckEnabled` set
@@ -520,7 +521,8 @@ Inside a run — the environment names an attempt in `JASON_ATTEMPT_ID`, as it d
 `jason` names the attempt on every request (`Jason-Attempt`, [docs/runtime-api.md](runtime-api.md)), and refuses by
 itself, before anything is read, written or asked, exit 1, the verbs that write this installation or move it: `install`,
 `uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
-`ui install`, `plugin install`, `plugin update` and `plugin remove`, `session open` and the link that does what it does,
+`ui install`, `plugin install`, `plugin update`, `plugin remove`, `plugin new` and `plugin submit`, `session open` and
+the link that does what it does,
 and `runtime run`, `start`, `stop`,
 `restart`, `drain`, `resume` and `autostart enable` and `disable`; the two modes only a runtime starts, `plugin-host`
 and `toast-host`, are refused there too, exit 3. Every read stays, `status`, `runtime status`, `update check`, `logs`,
