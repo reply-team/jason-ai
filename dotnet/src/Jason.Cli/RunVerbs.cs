@@ -52,11 +52,11 @@ public static class RunVerbs
     /// words, that it hands the person's browser the plugin store's form.
     /// </summary>
     public const string SubmitSentence =
-        "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read or asked: it opens the person's browser on the plugin store's form, or prints that form's address for them to open, and nothing inside a run opens a page in the person's browser; the person does it in a terminal.";
+        "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read or asked: it hands the person's browser the plugin store's form, or prints that form's address for them to open, which is the person's to open and send, not a run's; the person does it in a terminal.";
 
     /// <summary>What the help of <c>plugin submit</c> says of the bar, in its own words as its refusal is.</summary>
     public const string SubmitHelp =
-        "From inside a run (the environment names an attempt) this is refused: nothing inside a run opens a page in the person's browser.";
+        "From inside a run (the environment names an attempt) this is refused: the store's form is the person's to open, not a run's.";
 
     /// <summary>The sentence <paramref name="verb"/> is refused with: <see cref="SubmitSentence"/> for <c>plugin submit</c>, else <see cref="Sentence"/>.</summary>
     public static string SentenceFor(string verb) => verb == "plugin submit" ? SubmitSentence : Sentence;

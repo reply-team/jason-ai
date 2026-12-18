@@ -321,6 +321,7 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     public async Task A_certificate_that_cannot_be_trusted_is_said_as_such_and_not_as_offline(string verb)
     {
         using var server = new LoopbackTls(LoopbackTls.Answer.UntrustedCertificate);
+        Assert.SkipWhen(HttpClient.DefaultProxy.GetProxy(server.Address) is not null, "A proxy in this environment takes loopback too, so the socket this row serves is never reached.");
 
         var exit = await RunRealAsync(verb == "info"
             ? ["plugin", "info", "slack", "--catalog", server.Address.ToString()]
@@ -346,6 +347,7 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     public async Task A_handshake_that_was_closed_or_answered_in_plain_text_is_said_as_not_reached(LoopbackTls.Answer answer)
     {
         using var server = new LoopbackTls(answer);
+        Assert.SkipWhen(HttpClient.DefaultProxy.GetProxy(server.Address) is not null, "A proxy in this environment takes loopback too, so the socket this row serves is never reached.");
 
         var exit = await RunRealAsync(["plugin", "search", "--catalog", server.Address.ToString()]);
 

@@ -141,6 +141,31 @@ public sealed class PluginSubmitCommandTests : IDisposable
     }
 
     /// <summary>
+    /// The repository the catalog names is catalog text, said to the person as every other catalog text is, with a control
+    /// character shown as the replacement character: in the refusal under --human, and in the warning on standard error.
+    /// </summary>
+    [Fact]
+    public async Task The_repository_a_catalog_names_is_shown_with_no_control_character_in_the_refusal_and_the_warning()
+    {
+        var catalog = Fixture().Replace("\"repo\": \"https://github.com/reply-team/jason-ai\"", "\"repo\": \"https://github.com/reply-team/jason-ai\\u001b[31m\"", StringComparison.Ordinal);
+        Assert.Contains("\\u001b[31m", catalog, StringComparison.Ordinal);
+
+        var refused = await RunAsync(Serving(Validated("journal-forwarder"), catalog: catalog), "plugin", "submit", Folder("journal-forwarder"), "--human");
+
+        Assert.Equal(ExitCodes.ApiError, refused);
+        Assert.Contains("from https://github.com/reply-team/jason-ai\uFFFD[31m,", _out.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', _out.ToString() + _error.ToString());
+
+        _out.GetStringBuilder().Clear();
+        _error.GetStringBuilder().Clear();
+        var warned = await RunAsync(Serving(Validated("journal-forwarder", "https://github.com/someone/journal-forwarder"), catalog: catalog), "plugin", "submit", Folder("journal-forwarder"));
+
+        Assert.Equal(ExitCodes.Success, warned);
+        Assert.Contains("from https://github.com/reply-team/jason-ai\uFFFD[31m,", _error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', _out.ToString() + _error.ToString());
+    }
+
+    /// <summary>
     /// A homepage that points into a repository's tree, as the manifests Jason's release publishes do
     /// (<c>https://github.com/&lt;owner&gt;/&lt;repo&gt;/tree/&lt;ref&gt;/&lt;path&gt;</c>), names that repository: such a package listed
     /// from it gets the update form.

@@ -819,7 +819,7 @@ public class InsideARunInstallationVerbsTests
     /// plugin store's form, or prints that form's address for them.
     /// </summary>
     private const string SubmitSentence =
-        "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read or asked: it opens the person's browser on the plugin store's form, or prints that form's address for them to open, and nothing inside a run opens a page in the person's browser; the person does it in a terminal.";
+        "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read or asked: it hands the person's browser the plugin store's form, or prints that form's address for them to open, which is the person's to open and send, not a run's; the person does it in a terminal.";
 
     private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
 
@@ -916,7 +916,7 @@ public class InsideARunInstallationVerbsTests
         var root = CliApp.BuildRootCommand(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
         var help = root.Subcommands.Single(sub => sub.Name == "plugin").Subcommands.Single(sub => sub.Name == "submit").Description!;
         Assert.Contains(RunVerbs.SubmitHelp, help, StringComparison.Ordinal);
-        Assert.Equal("From inside a run (the environment names an attempt) this is refused: nothing inside a run opens a page in the person's browser.", RunVerbs.SubmitHelp);
+        Assert.Equal("From inside a run (the environment names an attempt) this is refused: the store's form is the person's to open, not a run's.", RunVerbs.SubmitHelp);
         Assert.DoesNotContain(ActorOption.ChangesJasonInsideARun, help, StringComparison.Ordinal);
         Assert.DoesNotContain("changes this installation", run.Error.ToString(), StringComparison.Ordinal);
     }

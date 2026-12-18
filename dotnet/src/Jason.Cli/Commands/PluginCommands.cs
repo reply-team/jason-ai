@@ -277,7 +277,7 @@ public static class PluginCommands
             + "validation's own, stricter than a reload's: a link inside the folder, more than 1024 folders, a plugin.yaml over "
             + "1 MiB, an entry module under a name that starts with a dot. The folder is named as the plugin's id, as a package "
             + "in the plugins directory is, and is a folder of this machine. The validation refuses, where a reload would not, "
-            + "a folder on a share (on Windows, where a path names one), the home directory, the top of a drive, the data "
+            + "a folder on a share (on Windows, where a path names one or a link in it leads to one), the home directory, the top of a drive, the data "
             + "directory or a folder holding any of them, and a folder inside the data directory that is not below its plugins "
             + "directory, the plugins directory itself included. " + HumanNeeds);
         var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
@@ -449,7 +449,7 @@ public static class PluginCommands
         {
             CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(
                 RepositoryUnknown,
-                $"The catalog already lists '{listed.Id}' from {listed.Repo ?? "a repository it does not name"}, and this package names no "
+                $"The catalog already lists '{listed.Id}' from {RenderText.Shown(listed.Repo) ?? "a repository it does not name"}, and this package names no "
                 + "repository on github.com, neither by --repo nor by the manifest's homepage, so neither form fits: the catalog refuses a "
                 + "second listing of an id, and a new version of a listing is an update from its own repository. Pass the repository "
                 + "the package is published in with --repo https://github.com/<owner>/<name>. Nothing was opened or sent.",
@@ -460,7 +460,7 @@ public static class PluginCommands
         if (listed is not null && !update)
         {
             env.Error.WriteLine(
-                $"The catalog already lists '{listed.Id}' from {listed.Repo ?? "a repository it does not name"}, and "
+                $"The catalog already lists '{listed.Id}' from {RenderText.Shown(listed.Repo) ?? "a repository it does not name"}, and "
                 + $"this package is published in {repository}"
                 + ": a new version of a listing is an update from its own repository, and the catalog refuses a second listing of an id.");
         }
@@ -496,7 +496,7 @@ public static class PluginCommands
     /// A repository's address as the store compares it: an https GitHub repository, its owner and name in lower case, with
     /// no <c>.git</c> and no trailing slash; null for anything else, which no listing matches. An address in a repository's
     /// tree, <c>https://github.com/&lt;owner&gt;/&lt;repo&gt;/tree/&lt;ref&gt;[/&lt;path&gt;]</c>, names that repository: the
-    /// homepage of a package published from a folder of a repository, as Jason's own are, is written so.
+    /// homepage of a package published from a folder of a repository, as those of most of Jason's own are, is written so.
     /// </summary>
     internal static string? Repository(string? named)
     {
