@@ -35,4 +35,17 @@ public partial class InteractiveSkillTests
         var skill = Flattened("customising-jason");
         Assert.Contains("Claude Code's plugin jason and its folder, `<data>/claude-code`, are Jason's:", skill, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Where the host draws Jason's cards the catalog is shown, the Plugins card and the card of the one entry offered, and
+    /// neither card is the person's yes. Without it an agent reads the catalog out as text, or takes a card drawn for a yes.
+    /// </summary>
+    [Fact]
+    public void The_customising_skill_shows_the_catalog_on_its_two_cards_and_still_asks_in_words()
+    {
+        var skill = Flattened("customising-jason");
+        Assert.Contains("`show_plugins` (in Claude Code, `mcp__plugin_jason_jason__show_plugins`), which takes nothing, draws the Plugins card", skill, StringComparison.Ordinal);
+        Assert.Contains("`show_plugin` (`mcp__plugin_jason_jason__show_plugin`) with `plugin_id`", skill, StringComparison.Ordinal);
+        Assert.Contains("Neither installs anything, and neither is the person's yes: you still ask in words", skill, StringComparison.Ordinal);
+    }
 }

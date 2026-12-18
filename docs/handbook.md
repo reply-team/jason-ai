@@ -36,8 +36,8 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 >
 > **What leaves your machine:** what the plugins you install send to their providers, and what the AI agents you
 > configure Jason to start send to theirs; the requests you start yourself — the install scripts, `jason update`, `jason ui install`,
-> `jason plugin install` and `update`, `jason skills install` and `update`, and `jason plugin search` and `info`; and
-> what Jason does by itself:
+> `jason plugin install` and `update`, `jason skills install` and `update`, `jason plugin search` and `info`, and the two
+> cards of the plugin store's catalog; and what Jason does by itself:
 >
 > - **The runtime's check for a newer release:** five minutes after it starts and then once a day, at the default
 >   settings, a single `GET` that identifies only the runtime's version, including its build (`Update:CheckEnabled` set
@@ -93,7 +93,8 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 >
 > `jason plugin search` and `jason plugin info` read one file, the plugin store's catalog, from `plugins.jasonharness.ai`,
 > with a single `GET` that identifies only the version, as the check does; the words you search for are matched on your
-> machine and never sent.
+> machine and never sent. The Plugins card and the card of one plugin, which your agent draws in Claude Code's desktop
+> app ([docs/cards.md](cards.md)), read the same file the same way, from that address alone.
 
 ## Installing
 

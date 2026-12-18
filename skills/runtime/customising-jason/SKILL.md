@@ -132,6 +132,15 @@ update check` says whether a newer one does. A `ready` entry whose `install_comm
 places (it is an outside author's): say so, and do not offer a command for it. A `coming_soon` entry is planned and cannot
 be installed: say so, and do not offer it as something to install. If the catalog cannot be read, say so and go on; nothing else needs it.
 
+**Where your host draws Jason's cards**, show the catalog rather than list it. `show_plugins` (in Claude Code,
+`mcp__plugin_jason_jason__show_plugins`), which takes nothing, draws the Plugins card: every entry with its state, kind
+and tags, Official where it is Jason's own, and which plugins are placed here. `show_plugin`
+(`mcp__plugin_jason_jason__show_plugin`) with `plugin_id`, an id `jason plugin search` gave, draws the card of one entry
+when you offer it: its description, its state, whether it is placed here, and for a ready plugin of Jason's own the one
+command that installs it. Neither installs anything, and neither is the person's yes: you still ask in words, and run
+the command only on their yes. After either, say one sentence; the card shows the rest. Where they are not there, use
+the two commands above.
+
 A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one the
 catalog does not have, write it or copy it into the plugins folder; `jason plugin new <id> --kind
 provider|notification|subscriber` writes a skeleton there to start from, as a new folder, never over one. Check it,
