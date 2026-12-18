@@ -307,7 +307,7 @@ public static class PluginCommands
             "Write the skeleton of a new plugin package as plugins/<id> in the data directory: plugin.yaml, main.js, a README "
             + "and a changelog, named by the id, from the skeletons this jason carries, each of which passes jason plugin "
             + "validate; its vendor calls are placeholders to replace. Only a new folder is written, whole or not at all: a "
-            + "folder already there under the id is refused with exit 1 and left as it is. No runtime is asked anything and "
+            + "folder already there under the id is refused with exit 1 and plugin_folder_exists, and left as it is. No runtime is asked anything and "
             + "nothing is loaded: jason plugin validate checks the package, and jason plugin reload loads it.");
         var id = new Argument<string>("id") { Description = "The plugin's id, which is also the folder's name: a lowercase letter, then lowercase letters, digits or dashes. A plugin for the catalog carries its author's name, as yourname-crm." };
         var kind = new Option<string>("--kind")
@@ -337,7 +337,7 @@ public static class PluginCommands
             }
             catch (PluginTemplateException refused)
             {
-                env.Error.WriteLine(refused.Message);
+                CliErrors.Print(env.Out, parseResult.GetValue(human), ExitCodes.ApiError, CliErrors.Serialize(PluginTemplates.FolderExists, refused.Message, retryable: false));
                 return ExitCodes.ApiError;
             }
 
@@ -345,7 +345,7 @@ public static class PluginCommands
                 ? RenderText.Lines(
                 [
                     $"Wrote the {chosen} skeleton {named} in {folder}: {string.Join(", ", files)}.",
-                    $"Nothing is loaded. Replace its placeholders, then check it with `jason plugin validate {folder}` and load it with `jason plugin reload`.",
+                    $"Nothing is loaded. Replace its placeholders, then check it with `jason plugin validate \"{folder}\"` and load it with `jason plugin reload`.",
                 ])
                 : JsonSerializer.Serialize(new { id = named, kind = chosen, directory = folder, files }, JasonJson.Options));
             return ExitCodes.Success;
@@ -358,8 +358,8 @@ public static class PluginCommands
     /// What <c>validate</c> asks, then the catalog read as <c>plugin search</c> reads it, and the form it publishes handed to
     /// the browser or printed: the update form where the catalog lists the package's id from the package's own repository,
     /// the submission form otherwise. Nothing is sent anywhere: the form is filled in and sent by the person, on the
-    /// catalog's page. No form's address is written here; the catalog names both, and a form anywhere but on github.com is
-    /// none this verb opens or prints (<see cref="PluginCatalog"/>). Under <c>JASON_CONFINED</c> the verb is refused whole
+    /// catalog's page. No form's address is written here; the catalog names both, and a page other than a repository's new-issue
+    /// form on github.com is none this verb opens or prints (<see cref="PluginCatalog"/>). Under <c>JASON_CONFINED</c> the verb is refused whole
     /// (<see cref="ConfinedVerbs"/>), since a turn that only reads and proposes opens no page in the person's browser.
     /// </summary>
     private static Command Submit(CliEnvironment env, Option<string?> actor)
@@ -373,7 +373,8 @@ public static class PluginCommands
             + "repository the package is published in, and the person fills it in and sends it on the catalog's page. The "
             + "package's repository is --repo, else the manifest's homepage. A package a reload would refuse exits 1 with the "
             + "runtime's refusal and opens nothing, and so does a catalog that cannot be read or that names its form anywhere "
-            + "but on github.com, over https and with no user in the address; a runtime that cannot be asked exits 3.");
+            + "but as a repository's new-issue form on github.com, https://github.com/<owner>/<repository>/issues/new with its "
+            + "query and no user in the address; a runtime that cannot be asked exits 3.");
         var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
         var repo = new Option<string?>("--repo") { Description = "The public repository the package is published in, https://github.com/<owner>/<name>. Default: the manifest's homepage." };
         var noOpen = new Option<bool>("--no-open") { Description = "Print the form's address and open nothing." };
@@ -432,7 +433,7 @@ public static class PluginCommands
         {
             PluginCatalogCommands.Refuse(env, human, new PluginCatalogException(
                 PluginCatalogException.Invalid,
-                $"What {catalog.Address.AbsoluteUri} answered is not a plugin catalog this Jason reads: it publishes no form on github.com, over https and with no user in its address, to {(update ? "update a listing" : "submit a plugin")}."));
+                $"What {catalog.Address.AbsoluteUri} answered is not a plugin catalog this Jason reads: it publishes no new-issue form of a repository on github.com, https://github.com/<owner>/<repository>/issues/new with its query and no user in its address, to {(update ? "update a listing" : "submit a plugin")}."));
             return ExitCodes.ApiError;
         }
 

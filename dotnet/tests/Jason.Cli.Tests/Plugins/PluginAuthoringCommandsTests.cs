@@ -132,10 +132,28 @@ public class PluginAuthoringCommandsTests
         var exit = await cli.RunAsync("plugin", "new", "acme-crm");
 
         Assert.Equal(ExitCodes.ApiError, exit);
-        Assert.Contains("is there already", cli.Error.ToString(), StringComparison.Ordinal);
+        var error = JsonNode.Parse(cli.Text)!["error"]!;
+        Assert.Equal("plugin_folder_exists", (string?)error["code"]);
+        Assert.False((bool?)error["retryable"]);
+        Assert.Contains("is there already", (string?)error["message"], StringComparison.Ordinal);
         Assert.Equal(["plugin.yaml"], Directory.GetFiles(folder).Select(Path.GetFileName));
         Assert.Equal("mine", File.ReadAllText(Path.Combine(folder, "plugin.yaml")));
         Assert.Equal(0, cli.Requests);
+    }
+
+    /// <summary>
+    /// The lines <c>plugin new</c> prints for a person to copy name the folder in double quotes, so a data directory under a
+    /// home with a space in its name is still one argument when the line is pasted.
+    /// </summary>
+    [Fact]
+    public async Task New_in_human_form_quotes_the_folder_in_the_line_it_suggests()
+    {
+        using var cli = new CliRun();
+
+        Assert.Equal(ExitCodes.Success, await cli.RunAsync("plugin", "new", "acme-crm", "--human"));
+
+        var folder = cli.Environment.Paths.PluginPackageDirectory("acme-crm");
+        Assert.Contains($"`jason plugin validate \"{folder}\"`", cli.Text, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -156,7 +174,7 @@ public class PluginAuthoringCommandsTests
         var exit = await cli.RunAsync("plugin", "new", "acme-crm");
 
         Assert.Equal(ExitCodes.ApiError, exit);
-        Assert.Contains("is there already", cli.Error.ToString(), StringComparison.Ordinal);
+        Assert.Equal("plugin_folder_exists", (string?)JsonNode.Parse(cli.Text)!["error"]!["code"]);
         Assert.NotNull(new DirectoryInfo(folder).LinkTarget);
         Assert.Equal([folder], Directory.EnumerateFileSystemEntries(cli.Environment.Paths.PluginsDirectory));
         Assert.Equal(0, cli.Requests);
