@@ -1,14 +1,14 @@
 manifest_version: 1
-id: yourname-provider           # <your name>-<plugin name>; must equal the folder's name
+id: yourname-provider           # <your GitHub name>-<plugin name>; must equal the folder's name
 version: 0.1.0
 kind: provider
 name: My provider
 description: Jason's canonical operations, performed against a My provider account through its HTTP API.
-homepage: https://example.com/jason-plugin-provider
+homepage: https://github.com/yourname/jason-plugin-provider
 contracts:
   protocol: [1]
   operations: [1]
-# Only the operations you really implement; each has a contract under docs/contracts/operations/ in Jason's repository.
+# Only the operations you really implement; each has a contract under docs/contracts/operations/ in reply-team/jason-ai.
 operations: [sender.list]
 capabilities:
   http:

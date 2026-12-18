@@ -105,6 +105,22 @@ public class PluginAuthoringCommandsTests
         Assert.Contains($"kind: {kind}", manifest, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A skeleton's homepage is the public repository the catalog's own templates name, a placeholder on github.com that
+    /// <c>plugin submit</c> reads as the package's repository once the author puts their own name in it.
+    /// </summary>
+    [Theory]
+    [InlineData("notification")]
+    [InlineData("subscriber")]
+    [InlineData("provider")]
+    public void Each_skeleton_names_its_repository_on_github_as_its_homepage(string kind)
+    {
+        var manifest = PluginTemplates.Files(kind, "acme-" + kind).Single(file => file.Path == "plugin.yaml").Text;
+        var homepage = System.Text.RegularExpressions.Regex.Match(manifest, @"(?m)^homepage: (?<url>\S+)").Groups["url"].Value;
+
+        Assert.Equal($"https://github.com/yourname/jason-plugin-{kind}", Jason.Cli.Commands.PluginCommands.Repository(homepage));
+    }
+
     [Fact]
     public async Task New_refuses_a_folder_that_is_there_and_changes_nothing_in_it()
     {

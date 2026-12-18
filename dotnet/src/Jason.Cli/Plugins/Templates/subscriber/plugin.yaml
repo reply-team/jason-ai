@@ -1,10 +1,10 @@
 manifest_version: 1
-id: yourname-subscriber         # <your name>-<plugin name>; must equal the folder's name
+id: yourname-subscriber         # <your GitHub name>-<plugin name>; must equal the folder's name
 version: 0.1.0
 kind: subscriber
 name: My subscriber
 description: Sends each journal line of a kind it was granted to My service.
-homepage: https://example.com/jason-plugin-subscriber
+homepage: https://github.com/yourname/jason-plugin-subscriber
 contracts:
   protocol: [1]
 capabilities:

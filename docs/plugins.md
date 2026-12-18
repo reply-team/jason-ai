@@ -378,7 +378,8 @@ every other package as it is.
 kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
 not at all, and never over a folder already there, which exits 1 and is left as it is. It holds `plugin.yaml`,
 `main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
-validate`, and its vendor's address and the variable that holds its token are placeholders to replace. It asks the
+validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
+under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
 runtime nothing and loads nothing: the next reload does.
 
 `jason plugin submit <dir> [--repo <url>]` checks a package as `plugin validate` does (§12), then reads the plugin
