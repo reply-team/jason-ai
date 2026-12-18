@@ -338,6 +338,17 @@ asks for and the `jason plugin grant` command that grants it, in force at once. 
 `.staging-<id>-…` or `.old-<id>-…` directory beside the
 packages is what an interrupted install left: the runtime never reads it, and an `.old-` one holds the package
 the install replaced. Every other package is installed by copying its directory in.
+
+`jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
+kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
+not at all, and never over a folder already there, which exits 1 and is left as it is. It holds `plugin.yaml`,
+`main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
+validate`, and its vendor's address and the variable that holds its token are placeholders to replace. It asks the
+runtime nothing and loads nothing: the next reload does. `jason plugin submit <dir>` checks a package as
+`plugin validate` does (§12) and then opens the plugin catalog's submission form in the default browser, or prints its
+address, with `--no-open` or where no browser can be started. It sends nothing: the form asks for the public
+repository the package is published in, and the author fills it in and sends it there. A package the check refuses
+opens nothing, and the verb exits 1 with the refusal.
 Step 3 of [the wiring check](golden-path.md) runs the verb.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
@@ -1543,7 +1554,7 @@ family, or in none:
 | `journal.append` | `journal.append` |
 
 No grant opens the rest: the installation's and the UI's own doors (every `system.` and `ui.` operation,
-`plugin.reload`, `plugin.grant`, `plugin.revoke`, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
+`plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.validate`, which reads a folder of the machine, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
 `preference.unset`, `role.add`, `role.set_profile`, `rolenote.set`, the profiles' writes, `notification.enable`,
 `notification.disable`, `events.backfill`, `events.signal`, `subscription.rewind`), a person's decisions (`approval.approve`, `approval.reject`, `approval.set_standing`,
 `approval.unset_standing`, `decision.raise`, `decision.answer`, `block.clear`, `reply.record`, `workitem.resume`,
@@ -1745,6 +1756,20 @@ every problem with its location and code, and changes nothing.
 cp -r ./my-plugin ~/.jason/plugins/
 jason plugin reload --human        # exit 1 and the 409 body if any package is broken
 jason plugin list --human          # status, granted-over-requested, digest
+```
+
+**Without loading it.** `jason plugin validate <dir>` has the runtime hold one package to the checks a reload makes,
+and hash it, while the plugins in force stay as they are: the operation `plugin.validate`
+([the Runtime API](runtime-api.md)). The folder is named by the plugin's id, as a package in the plugins directory is,
+and may be anywhere on this machine but on a share, the home directory, the data directory or a folder holding either,
+or a folder inside the data directory other than its plugins directory. A package a reload would load is answered as
+`plugin list` shows one, its digest among it; one a reload would refuse exits 1 with `plugin_invalid` and the reload's
+own codes, located as a rejected reload locates them. Nothing is loaded, written or journaled, and no program is
+started, so a granted program's version is left unread: `executable_incompatible` and
+`executable_version_check_failed` are a reload's to say.
+
+```sh
+jason plugin validate ./my-plugin --human
 ```
 
 **By hand.** The plugin host is a mode of the same executable and the envelope is public, so you can

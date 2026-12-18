@@ -118,15 +118,20 @@ which is a change of an existing role's instruction like the first.
 ### A plugin
 
 A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one, write it
-or copy it into the plugins folder, then load it:
+or copy it into the plugins folder; `jason plugin new <id> --kind provider|notification|subscriber` writes a skeleton
+there to start from, as a new folder, never over one. Check it, which loads nothing and answers what a reload would,
+then load it:
 
 ```
+jason plugin validate <folder>
 jason plugin reload --reason 'added the plugin the person asked for'
 jason plugin list --human
 ```
 
 The reload reads every package again and swaps the snapshot, or keeps the old one and says what is wrong; fix what it
-names and reload again. A package built here is yours: an update and `jason plugin install` leave it as it is unless
+names and reload again. Where the person wants their package listed in the plugin catalog, `jason plugin submit
+<folder>` checks it as `validate` does and opens the catalog's submission form; it sends nothing, and the person fills
+the form in and sends it. A package built here is yours: an update and `jason plugin install` leave it as it is unless
 the person says otherwise. The plugin guide is `docs/plugins.md`
 (<https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md>). For an example, read a package already in the plugins folder: the smallest one a
 release publishes is `ntfy`, which `jason plugin install ntfy` places there if it is not, and `reply` is the one
