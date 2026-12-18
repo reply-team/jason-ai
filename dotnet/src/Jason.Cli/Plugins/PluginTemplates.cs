@@ -1,3 +1,4 @@
+using Jason.Cli.Files;
 using System.Text;
 
 namespace Jason.Cli.Plugins;
@@ -95,7 +96,7 @@ public static class PluginTemplates
         {
             if (Directory.Exists(staging))
             {
-                Directory.Delete(staging, recursive: true);
+                DirectoryTrees.Delete(staging);
             }
         }
 
