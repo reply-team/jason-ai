@@ -155,7 +155,7 @@ public static class PluginRenderers
 
     /// <summary>
     /// What a validation found: the package, its kind and status as a reload would load it, its digest in full, and each
-    /// problem with the runtime's message, then that nothing was loaded. A package a reload would refuse never reaches here:
+    /// problem with the runtime's message, then that nothing was loaded. A package the validation refuses never reaches here:
     /// it is an API error, printed verbatim with exit code 1.
     /// </summary>
     /// <param name="json">The body <c>plugin.validate</c> answered.</param>

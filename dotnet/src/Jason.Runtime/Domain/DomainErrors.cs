@@ -207,14 +207,18 @@ public static class DomainErrors
             details);
 
     /// <summary>
-    /// A package <c>plugin.validate</c> held to the checks a reload makes, which a reload would refuse: each detail is a
-    /// problem the reload gives it, located in the same words. Nothing was loaded either way.
+    /// A package <c>plugin.validate</c> refused: each detail is a problem a reload gives it, located in the same words, or one
+    /// of the validation's own, stricter checks of a folder a request named, which a reload of the same package does not
+    /// make (a link, more folders than a package may hold, a manifest over its size, an entry module under a hidden name).
+    /// So the sentence is the validation's, never that a reload would refuse it. Nothing was loaded either way.
     /// </summary>
     public static DomainException PluginInvalid(IReadOnlyList<ErrorDetail> details) =>
         new(
             StatusCodes.Status409Conflict,
             "plugin_invalid",
-            string.Create(CultureInfo.InvariantCulture, $"A reload would refuse this package: {details.Count} problem(s). Nothing was loaded."),
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"The validation refuses this package: {details.Count} problem(s), each one a reload gives it or one of the validation's own (a link, more than {Jason.Contracts.Plugins.PackageDigest.MaxFiles} folders, a plugin.yaml over 1 MiB, an entry module under a hidden name). Nothing was loaded."),
             retryable: false,
             details);
 

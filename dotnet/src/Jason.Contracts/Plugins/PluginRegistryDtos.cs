@@ -135,8 +135,8 @@ public sealed record PluginReloadRequest(ActorRef? Actor, string? Reason);
 /// <summary>
 /// A folder of this machine to hold to the checks a reload makes of one package, and to hash: an absolute path, named
 /// exactly as the plugin's id as a package in the plugins directory is. Nothing is loaded, placed or written, and no
-/// program is started; the answer is the plugin as a reload would load it (<see cref="PluginDto"/>), or the refusal a
-/// reload would give the package.
+/// program is started; the answer is the plugin as a reload would load it (<see cref="PluginDto"/>), or the problems a
+/// reload would give the package and the validation's own refusals, which a reload does not make.
 /// </summary>
 public sealed record PluginValidateRequest(string? Path);
 
