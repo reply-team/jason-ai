@@ -431,11 +431,13 @@ the packages the check names with the new release's, held to the same two checks
 every other package as it is.
 
 `jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
-kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
-not at all, and never over a folder already there, which exits 1 with `plugin_folder_exists` and is left as it is. It holds `plugin.yaml`,
-`main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
-validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
-under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
+kind this release carries, `provider` by default, as the new folder `~/.jason/plugins/<id>` — whole or not at all, and
+never over a folder already there, which exits 1 with `plugin_folder_exists` and is left as it is. The id names the
+folder and the manifest's `id`, and nothing else. It holds `plugin.yaml`, `main.js`, a README and a changelog, with the
+provider's calls in `modules/api.js`; each skeleton passes `plugin validate`, and its name, its description, its
+vendor's address, the variable that holds its token, its `homepage`, a repository on github.com under `yourname`, which
+`plugin submit` reads as the package's own, and its README, which says so under its title, are placeholders to replace.
+It asks the
 runtime nothing and loads nothing: the next reload does. Inside a run it is refused before anything is written, as
 `plugin install` is.
 
@@ -444,8 +446,12 @@ store's catalog as `jason plugin search` does, and opens in the default browser 
 publishes, or prints its address, with `--no-open` or where no browser can be started: the update form where the
 catalog already lists the package's id from the package's own repository, the submission form otherwise. The package's
 repository is `--repo`, else the manifest's `homepage`, each compared as `https://github.com/<owner>/<name>` in any
-case; where the catalog lists the id from another repository, or the package names none, the verb says so on stderr,
-since the catalog refuses a second listing of an id. It sends nothing: the form asks for the public repository the
+case, where an address in a repository's tree, `https://github.com/<owner>/<name>/tree/<ref>/<path>` as the homepage of
+each package Jason's release publishes is, names that repository. Where the catalog lists the id from another
+repository the verb says so on stderr, since the catalog refuses a second listing of an id; where it lists the id and
+neither `--repo` nor the homepage names a repository on github.com, no form fits, so the verb opens and prints none and
+exits 1 with `plugin_repository_unknown`, saying to pass `--repo`. Under `--human` the form's address is said once, in
+the text on stdout; beside the JSON document a line on stderr says it for a person. It sends nothing: the form asks for the public repository the
 package is published in, and the author fills it in and sends it there. Whatever a catalog says, a form is opened or
 printed only where it is a repository's new-issue form on github.com, `https://github.com/<owner>/<repository>/issues/new`
 with its query, over https, on github.com's own port, with no user in the address and nothing after the query: the

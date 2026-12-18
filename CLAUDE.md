@@ -230,7 +230,8 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   executable carries for each kind, each of which passes `plugin.validate`, as a new folder in the plugins directory and
   never over one, and asks the runtime nothing; `jason plugin submit` asks only what `jason plugin validate` asks, reads
   the catalog as `plugin search` does, and opens the form the catalog publishes for an update where it lists the
-  package's id from the package's own repository, or for a submission otherwise, or prints its address — a repository's
+  package's id from the package's own repository, or for a submission otherwise, none where it lists the id and no
+  repository is known, or prints its address — a repository's
   new-issue form on github.com alone, over https and with no user in its address — and sends nothing;
   `jason plugin update` brings the packages placed here that the running release publishes to that release's, through the
   installer `plugin install` uses, leaving a package the release's record does not know as it is, and `jason plugin remove`

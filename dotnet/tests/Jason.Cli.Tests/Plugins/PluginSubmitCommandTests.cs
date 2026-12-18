@@ -101,18 +101,60 @@ public sealed class PluginSubmitCommandTests : IDisposable
         Assert.Equal(UpdateForm, (string?)Printed()["address"]);
     }
 
-    [Theory]
-    [InlineData(null, "this package names no repository")]
-    [InlineData("https://github.com/someone/journal-forwarder", "this package is published in https://github.com/someone/journal-forwarder")]
-    public async Task A_listed_id_from_another_or_no_repository_gets_the_submission_form_and_is_told_why(string? homepage, string said)
+    [Fact]
+    public async Task A_listed_id_from_another_repository_gets_the_submission_form_and_is_told_why()
     {
-        var exit = await RunAsync(Serving(Validated("journal-forwarder", homepage)), "plugin", "submit", Folder("journal-forwarder"));
+        var exit = await RunAsync(Serving(Validated("journal-forwarder", "https://github.com/someone/journal-forwarder")), "plugin", "submit", Folder("journal-forwarder"));
 
         Assert.Equal(ExitCodes.Success, exit);
         Assert.Equal(SubmitForm, (string?)Printed()["address"]);
         var error = _error.ToString();
         Assert.Contains("The catalog already lists 'journal-forwarder' from https://github.com/reply-team/jason-ai", error, StringComparison.Ordinal);
-        Assert.Contains(said, error, StringComparison.Ordinal);
+        Assert.Contains("this package is published in https://github.com/someone/journal-forwarder", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Where the catalog already lists the id and neither --repo nor the homepage names a repository, neither form is one the
+    /// catalog would take: a submission of a listed id is refused there, and an update is only from the listing's own
+    /// repository. So the verb hands out no form, opens nothing and exits 1 with a code of its own, saying to pass --repo.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://example.com/docs")]
+    public async Task A_listed_id_with_no_repository_known_is_refused_and_opens_nothing(string? homepage)
+    {
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Validated("journal-forwarder", homepage)), opener, null, "plugin", "submit", Folder("journal-forwarder"));
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        var error = Printed()["error"]!;
+        Assert.Equal(PluginCommands.RepositoryUnknown, (string?)error["code"]);
+        Assert.Equal("plugin_repository_unknown", PluginCommands.RepositoryUnknown);
+        Assert.False((bool)error["retryable"]!);
+        var message = (string?)error["message"];
+        Assert.Contains("The catalog already lists 'journal-forwarder' from https://github.com/reply-team/jason-ai", message, StringComparison.Ordinal);
+        Assert.Contains("--repo", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(SubmitForm, _out.ToString() + _error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(UpdateForm, _out.ToString() + _error.ToString(), StringComparison.Ordinal);
+        Assert.Empty(opener.Urls);
+    }
+
+    /// <summary>
+    /// A homepage that points into a repository's tree, as the manifests Jason's release publishes do
+    /// (<c>https://github.com/&lt;owner&gt;/&lt;repo&gt;/tree/&lt;ref&gt;/&lt;path&gt;</c>), names that repository: such a package listed
+    /// from it gets the update form.
+    /// </summary>
+    [Fact]
+    public async Task A_homepage_in_a_repository_s_tree_names_the_repository_and_gets_the_update_form()
+    {
+        var exit = await RunAsync(
+            Serving(Validated("journal-forwarder", "https://github.com/reply-team/jason-ai/tree/main/plugins/journal-forwarder")),
+            "plugin", "submit", Folder("journal-forwarder"));
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal("update", (string?)Printed()["form"]);
+        Assert.Equal(UpdateForm, (string?)Printed()["address"]);
     }
 
     [Fact]
@@ -139,6 +181,28 @@ public sealed class PluginSubmitCommandTests : IDisposable
         Assert.Contains("acme-crm 0.1.0 passes the checks a reload makes.", text, StringComparison.Ordinal);
         Assert.Contains("Open the submission form: " + SubmitForm, text, StringComparison.Ordinal);
         Assert.Contains("nothing has been sent", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Under --human the form's address is said once, in the human text on standard output; the line on standard error that
+    /// names it beside the JSON document is not written, whether the form was opened or only printed.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Human_mode_says_the_address_once(bool open)
+    {
+        var opener = new Link.HandingOpener();
+        string[] args = open
+            ? ["plugin", "submit", Folder("acme-crm"), "--human"]
+            : ["plugin", "submit", Folder("acme-crm"), "--human", "--no-open"];
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Validated("acme-crm")), opener, null, args));
+
+        var said = _out.ToString() + _error.ToString();
+        Assert.Equal(1, said.Split(SubmitForm).Length - 1);
+        Assert.Contains((open ? "Opened" : "Open") + " the submission form: " + SubmitForm, _out.ToString(), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, _error.ToString());
     }
 
     [Fact]
@@ -282,7 +346,13 @@ public sealed class PluginSubmitCommandTests : IDisposable
     [InlineData("http://github.com/reply-team/jason-ai", null)]
     [InlineData("https://gitlab.com/reply-team/jason-ai", null)]
     [InlineData("https://github.com/reply-team", null)]
-    [InlineData("https://github.com/reply-team/jason-ai/tree/main/plugins/x", null)]
+    [InlineData("https://github.com/reply-team/jason-ai/tree/main/plugins/x", "https://github.com/reply-team/jason-ai")]
+    [InlineData("https://github.com/Reply-Team/Jason-AI/tree/v0.52.4/plugins/telegram/", "https://github.com/reply-team/jason-ai")]
+    [InlineData("https://github.com/reply-team/jason-ai/tree/main", "https://github.com/reply-team/jason-ai")]
+    [InlineData("https://github.com/reply-team/jason-ai/tree", null)]
+    [InlineData("https://github.com/reply-team/jason-ai/tree//plugins/x", null)]
+    [InlineData("https://github.com/reply-team/jason-ai/blob/main/README.md", null)]
+    [InlineData("https://github.com/reply-team/jason-ai/issues/1", null)]
     [InlineData("https://github.com/reply-team/.git", null)]
     [InlineData("not an address", null)]
     [InlineData(null, null)]
