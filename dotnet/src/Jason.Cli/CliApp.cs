@@ -16,7 +16,7 @@ namespace Jason.Cli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Fifteen names are not one-to-one with anything, and they are named here because this is where the rule is
+/// <b>Seventeen names are not one-to-one with anything, and they are named here because this is where the rule is
 /// written.</b> <c>status</c> is a verb rather than a noun, because half of what it reports is not the
 /// runtime's to know: an executable on PATH, another vendor's CLI and whether it answers, files in a folder in
 /// the operator's home directory. No API operation can answer "am I ready to work?", because the runtime is
@@ -120,10 +120,20 @@ namespace Jason.Cli;
 /// behind them. <c>search</c> filters the catalog on this machine, so the words it is given are never sent.
 /// </para>
 /// <para>
+/// <c>plugin update</c> and <c>plugin remove</c> are the sixteenth and seventeenth, made as <c>plugin install</c> is: they
+/// change the plugins directory, which the runtime reads and is never asked to change. <c>update</c> brings the packages
+/// placed here that the running release publishes to that release's, through the installer <c>install</c> uses, and leaves a
+/// package the release's record does not know as it is. <c>remove</c> moves a package aside, asks the reload, and deletes
+/// it only once the runtime has loaded its plugins without it; a refused reload, or no runtime answering, puts it back,
+/// since a route that names a plugin no package is placed for keeps the runtime's next start from loading any plugin. Of
+/// the runtime both ask only the reload <c>plugin reload</c> asks; neither reads the catalog or a setting.
+/// </para>
+/// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
 /// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's four operations,
-/// <c>install</c>, <c>search</c> and <c>info</c>, and the <c>session</c> noun's one verb, <c>open</c>. A sixteenth has to be
-/// added in the open rather than arriving as one more verb somebody thought was obviously fine.
+/// <c>install</c>, <c>search</c>, <c>info</c>, <c>update</c> and <c>remove</c>, and the <c>session</c> noun's one verb,
+/// <c>open</c>. An eighteenth has to be added in the open rather than arriving as one more verb somebody thought was
+/// obviously fine.
 /// </para>
 /// </remarks>
 public static class CliApp

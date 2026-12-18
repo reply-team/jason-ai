@@ -141,8 +141,15 @@ jason plugin list --human
 ```
 
 The reload reads every package again and swaps the snapshot, or keeps the old one and says what is wrong; fix what it
-names and reload again. A package built here is yours: an update and `jason plugin install` leave it as it is unless
-the person says otherwise. The plugin guide is `docs/plugins.md`
+names and reload again. A package built here is yours: an update, `jason plugin update` and `jason plugin install` leave
+it as it is unless the person says otherwise.
+
+`jason plugin update` brings the packages this release publishes that are placed here to the release's version and says
+what became of each; one edited here is left. `jason plugin remove <id>` takes a package off, Jason's own or one built
+here, which no command puts back, so it is run only on the person's word for that package. The runtime is asked to
+reload without it first: when a route still names the plugin, the runtime refuses, the package is put back, and the
+answer names the route under `routes`; unset that route on the person's word (`jason route unset`) and run the remove
+again. Its grants and configuration stay in the settings file, and `settings_kept` names them. The plugin guide is `docs/plugins.md`
 (<https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md>). For an example, read a package already in the plugins folder: the smallest one a
 release publishes is `ntfy`, which `jason plugin install ntfy` places there if it is not, and `reply` is the one
 provider.

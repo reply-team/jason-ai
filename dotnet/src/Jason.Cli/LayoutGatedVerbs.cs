@@ -29,6 +29,8 @@ public static class LayoutGatedVerbs
         ("runtime start", null),
         ("runtime restart", null),
         ("plugin install", null),
+        ("plugin update", null),
+        ("plugin remove", null),
         ("plugin reload", null),
         ("skills install", null),
         ("skills update", null),

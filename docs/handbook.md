@@ -35,9 +35,9 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 > only in a provider account you keep for testing, never in the one your company sells from.
 >
 > **What leaves your machine:** what the plugins you install send to their providers, and what the AI agents you
-> configure Jason to start send to theirs; the requests you start yourself — the install scripts, `jason update` and
-> `jason ui install`, `jason skills install` and `update`, and `jason plugin search` and `info`; and what Jason does by
-> itself:
+> configure Jason to start send to theirs; the requests you start yourself — the install scripts, `jason update`, `jason ui install`,
+> `jason plugin install` and `update`, `jason skills install` and `update`, and `jason plugin search` and `info`; and
+> what Jason does by itself:
 >
 > - **The runtime's check for a newer release:** five minutes after it starts and then once a day, at the default
 >   settings, a single `GET` that identifies only the runtime's version, including its build (`Update:CheckEnabled` set
@@ -82,7 +82,8 @@ The reasoning behind this, and who Jason is for and who it is not for, is in [do
 > What the programs Jason runs (the Reply CLI, npm, the agent programs, git, apt, your shell's profile) ask of the network,
 > and what the Chromium inside Electron asks, this page cannot say.
 >
-> The check, the install scripts, `jason update` and `jason ui install` go to `get.jasonharness.ai`, an address Reply.io
+> The check, the install scripts, `jason update`, `jason ui install`, and `jason plugin install` and `update` go to
+> `get.jasonharness.ai`, an address Reply.io
 > operates, which redirects them to this repository's releases; the skills come from this repository's releases on
 > GitHub directly. What that address keeps, and for how long, is in
 > [docs/responsible-use.md](responsible-use.md#update-check-and-downloads). The first-start step reads the release's
@@ -291,9 +292,8 @@ would later refuse to launch, rather than writing one.
 [`skills/README.md`](../skills/README.md) is the contract both verbs keep. `jason ui install` places this release's
 UI, the build Jason Desktop draws; a runtime works without it.
 
-One question, answered check by check. It is one of fifteen names in this CLI with no API operation behind
-it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and
-`plugin install`, which change this installation's files as those two do, `session open`, which starts your own
+One question, answered check by check. It is one of seventeen names in this CLI with no API operation behind
+it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `session open`, which starts your own
 agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog — and it cannot be otherwise: half of what it reports is not the runtime's to know — an executable on PATH,
 another vendor's CLI and whether it answers, files in a folder in your home directory. No API operation can
 answer "am I ready to work?", because the runtime is not the authority on the machine it runs on.
@@ -515,7 +515,8 @@ Inside a run — the environment names an attempt in `JASON_ATTEMPT_ID`, as it d
 `jason` names the attempt on every request (`Jason-Attempt`, [docs/runtime-api.md](runtime-api.md)), and refuses by
 itself, before anything is read, written or asked, exit 1, the verbs that write this installation or move it: `install`,
 `uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
-`ui install`, `plugin install`, `session open` and the link that does what it does, and `runtime run`, `start`, `stop`,
+`ui install`, `plugin install`, `plugin update` and `plugin remove`, `session open` and the link that does what it does,
+and `runtime run`, `start`, `stop`,
 `restart`, `drain`, `resume` and `autostart enable` and `disable`; the two modes only a runtime starts, `plugin-host`
 and `toast-host`, are refused there too, exit 3. Every read stays, `status`, `runtime status`, `update check`, `logs`,
 `doctor` and `journal watch` among them, and `status --provider-cli` runs a bare name only, as under `JASON_CONFINED`. An option that reads a file's content into a request (`--file`, `--value-file`,

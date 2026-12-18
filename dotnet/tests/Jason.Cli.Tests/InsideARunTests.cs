@@ -858,6 +858,8 @@ public class InsideARunInstallationVerbsTests
         "skills update",
         "ui install",
         "plugin install reply",
+        "plugin update",
+        "plugin remove reply",
         "session open",
         "runtime start",
         "runtime stop",

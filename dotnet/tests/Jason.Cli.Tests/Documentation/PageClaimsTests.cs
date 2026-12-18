@@ -313,20 +313,21 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
-    /// Fifteen names have no API operation behind them — <c>status</c>, <c>uninstall</c>, <c>install</c>, <c>logs</c>, <c>doctor</c>, <c>export</c> and <c>import</c>,
-    /// the <c>skills</c> and <c>update</c> nouns, <c>ui install</c> and <c>plugin install</c>, verbs of nouns whose
+    /// Seventeen names have no API operation behind them — <c>status</c>, <c>uninstall</c>, <c>install</c>, <c>logs</c>, <c>doctor</c>, <c>export</c> and <c>import</c>,
+    /// the <c>skills</c> and <c>update</c> nouns, <c>ui install</c>, <c>plugin install</c>, <c>plugin update</c> and <c>plugin remove</c>, verbs of nouns whose
     /// other verbs are operations, <c>session open</c>, <c>ui open</c>, and <c>plugin search</c> and <c>plugin info</c> — and no page says two, the four it said before the two verbs
     /// that read the installation's files arrived, the six it said before the UI was placed by a command, the seven it said
     /// before a plugin package was, the eight it said before a person's own agent host was started by one, the nine it
     /// said before an installation was written into one archive, the ten it said before one was placed from it, the
     /// eleven it said before the machine was set up for the application by one, the twelve it said before Jason Desktop
-    /// was opened by one, or the thirteen it said before the plugin store's catalog was read by two.
+    /// was opened by one, the thirteen it said before the plugin store's catalog was read by two, or the fifteen it said before
+    /// a placed package was updated and taken off by two more.
     /// </summary>
     [Theory]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
-    [InlineData("docs/handbook.md", "It is one of fifteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
-    [InlineData("docs/INSTALL.md", "It is one of fifteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
-    [InlineData("CLAUDE.md", "The verb map is one-to-one with API operations, held both ways — every operation is sent by a verb, as a guard reads off what the verbs post, or declared with its reason as sent by none — with **fifteen declared exceptions**")]
+    [InlineData("docs/handbook.md", "It is one of seventeen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
+    [InlineData("docs/INSTALL.md", "It is one of seventeen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
+    [InlineData("CLAUDE.md", "The verb map is one-to-one with API operations, held both ways — every operation is sent by a verb, as a guard reads off what the verbs post, or declared with its reason as sent by none — with **seventeen declared exceptions**")]
     public void No_page_counts_fewer_names_without_an_operation_than_the_code_declares(string page, string said)
     {
         var text = Flat(Page(page.Split('/')));
@@ -350,6 +351,8 @@ public partial class PageClaimsTests
         Assert.DoesNotContain("twelve declared exceptions", text, StringComparison.Ordinal);
         Assert.DoesNotContain("one of thirteen names", text, StringComparison.Ordinal);
         Assert.DoesNotContain("thirteen declared exceptions", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("one of fifteen names", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("fifteen declared exceptions", text, StringComparison.Ordinal);
         Assert.Contains(said, text, StringComparison.Ordinal);
     }
 
@@ -750,13 +753,13 @@ public partial class PageClaimsTests
     /// </summary>
     [Theory]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
-    [InlineData("docs/handbook.md", "The check, the install scripts, `jason update` and `jason ui install` go to `get.jasonharness.ai`, an address Reply.io operates, which redirects them to this repository's releases; the skills come from this repository's releases on GitHub directly.")]
+    [InlineData("docs/handbook.md", "The check, the install scripts, `jason update`, `jason ui install`, and `jason plugin install` and `update` go to `get.jasonharness.ai`, an address Reply.io operates, which redirects them to this repository's releases; the skills come from this repository's releases on GitHub directly.")]
     [InlineData("docs/INSTALL.md", "The skills are the exception: their package is read from this repository's releases on GitHub directly, by the install scripts' last step, by `jason update apply`'s skills step and by `jason skills`.")]
     [InlineData("docs/INSTALL.md", "That request, and the downloads the install scripts, `jason update apply` and `jason ui install` make, go to `get.jasonharness.ai`, an address Reply.io operates, which redirects them to this repository's releases on GitHub.")]
     [InlineData("docs/release-and-update.md", "**Where it goes.** The default feed is on `get.jasonharness.ai`, an address Reply.io operates, which redirects every request under `/releases/` to the same path in the public repository's releases on GitHub.")]
     [InlineData("docs/release-and-update.md", "An installation built before 0.7.0 asks GitHub directly; both answer with the same file.")]
     [InlineData("docs/release-and-update.md", "An installation from 0.7.0 to 0.23.x asks the earlier address, `jasonharness.ai`, which keeps redirecting the same paths; if it ever stops, `jason update apply --feed https://get.jasonharness.ai/releases/latest/download/manifest.json`, or a reinstall with the current one-liner, moves it, and the executable that arrives asks `get.jasonharness.ai` from then on.")]
-    [InlineData("docs/release-and-update.md", "`Update:FeedUrl` set to that address moves only that runtime's own check: `jason update`, `jason ui install` and `jason plugin install` read no settings and ask the address they were built with unless `--feed` names another.")]
+    [InlineData("docs/release-and-update.md", "`Update:FeedUrl` set to that address moves only that runtime's own check: `jason update`, `jason ui install`, `jason plugin install` and `jason plugin update` read no settings and ask the address they were built with unless `--feed` names another.")]
     public void The_pages_say_where_a_release_request_goes_and_who_operates_the_address(string page, string said) =>
         Assert.Contains(said, Flat(Unquoted(Page(page.Split('/')))), StringComparison.Ordinal);
 

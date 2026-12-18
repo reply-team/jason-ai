@@ -29,6 +29,8 @@ public static class RunVerbs
         "skills update",
         "ui install",
         "plugin install",
+        "plugin update",
+        "plugin remove",
         "session open",
         "runtime start",
         "runtime stop",

@@ -1344,10 +1344,10 @@ asks only about a change and about a few of Jason's own commands:
 - **A change to a file outside the chat's folders is one card,** "Change a file outside the chat's folders", for a new
   file and for an edit alike, lines added at the end of a file among them; inside the chat's folders, as before.
 - **Every `jason` command runs with no card but these,** which keep a card in every form and spelling, in a compound
-  too: `jason uninstall`, `jason import`, `jason export`, `jason update rollback` and `jason plugin grant`, in every
-  form; and a verb that changes the installation in a form that names another source, place, ref or version, while its
+  too: `jason uninstall`, `jason import`, `jason export`, `jason update rollback`, `jason plugin grant` and
+  `jason plugin remove`, which may take off a package of your own that no release puts back, in every form; and a verb that changes the installation in a form that names another source, place, ref or version, while its
   plain form, which takes the release's own, runs with no card: `jason update apply` with `--version` or `--feed`;
-  `jason plugin install` with `--feed` or `--replace`; `jason skills install` and `jason skills update` with `--source`,
+  `jason plugin install` with `--feed` or `--replace`; `jason plugin update` with `--feed`; `jason skills install` and `jason skills update` with `--source`,
   `--feed`, `--root` or `--ref`; `jason ui install` with `--feed`; and `jason install` with `--retire`. The program or
   the command a role will be run by is such a source too: `jason profile create` and `jason profile update` keep a card
   with `--program`, `--cli-command` or `--file`. A `jason` whose words do not begin with a verb of the CLI, or with a
@@ -1409,7 +1409,7 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   preference, a campaign's send mode, reopening an ended line, clearing a block, resuming work, lifting today's launch
   limits, reviewing a send, a
   report, rewinding a subscription), everything that changes the installation, follows it without end or carries it off the machine
-  (`runtime`, `plugin install`, `plugin reload`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
+  (`runtime`, `plugin install`, `plugin update`, `plugin remove`, `plugin reload`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
   `journal watch`, `export`, `import`), and eight more that decide who is reached or what runs (`suppression remove`,
   `route set`, `route unset`, `plugin grant`, `plugin revoke`, `role set-profile`, `notification enable`,
   `notification disable`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that

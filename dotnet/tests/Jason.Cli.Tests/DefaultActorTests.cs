@@ -441,6 +441,8 @@ public class DefaultActorTests
         ["runtime autostart disable"] = "changes this machine's logon registration and asks the runtime nothing",
         ["runtime autostart status"] = "reads this machine's logon registration and asks the runtime nothing",
         ["plugin install"] = "reads a release before it asks for a reload; PluginInstallCommandTests holds the reload's actor",
+        ["plugin update"] = "reads a release before it asks for a reload; PluginRemoveUpdateCommandTests holds the reload it asks",
+        ["plugin remove"] = "moves a package aside before it asks for a reload; PluginRemoveUpdateCommandTests holds the reload's actor",
         ["plugin search"] = "reads the plugin catalog and asks the runtime nothing; PluginCatalogCommandTests holds the one request it makes",
         ["plugin info"] = "reads the plugin catalog and asks the runtime nothing; PluginCatalogCommandTests holds the one request it makes",
         ["ui install"] = "places a release's build and asks the runtime nothing",

@@ -32,6 +32,8 @@ subscription rewind
 # The verbs that change the installation, follow it without end, or carry it off the machine:
 runtime
 plugin install
+plugin update
+plugin remove
 plugin reload
 profile
 skills

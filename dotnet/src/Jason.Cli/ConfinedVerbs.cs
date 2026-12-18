@@ -62,6 +62,8 @@ public static class ConfinedVerbs
         (Kind.PersonsWord, "subscription rewind"),
         (Kind.Installation, "runtime"),
         (Kind.Installation, "plugin install"),
+        (Kind.Installation, "plugin update"),
+        (Kind.Installation, "plugin remove"),
         (Kind.Installation, "plugin reload"),
         (Kind.Installation, "profile"),
         (Kind.Installation, "skills"),

@@ -33,6 +33,8 @@ public class ConfinedVerbsTests
         ["subscription rewind"] = ["subscription", "rewind", "--kind", "campaign_created", "--since", "2026-10-12T00:00:00Z"],
         ["runtime"] = ["runtime", "status"],
         ["plugin install"] = ["plugin", "install", "fake-provider"],
+        ["plugin update"] = ["plugin", "update"],
+        ["plugin remove"] = ["plugin", "remove", "fake-provider"],
         ["plugin reload"] = ["plugin", "reload"],
         ["profile"] = ["profile", "list"],
         ["skills"] = ["skills", "update", "--dry-run"],
