@@ -431,11 +431,13 @@ the packages the check names with the new release's, held to the same two checks
 every other package as it is.
 
 `jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
-kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
-not at all, and never over a folder already there, which exits 1 with `plugin_folder_exists` and is left as it is. It holds `plugin.yaml`,
-`main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
-validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
-under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
+kind this release carries, `provider` by default, as the new folder `~/.jason/plugins/<id>` — whole or not at all, and
+never over a folder already there, which exits 1 with `plugin_folder_exists` and is left as it is. The id names the
+folder, the manifest's `id` and where the README mentions it. It holds `plugin.yaml`, `main.js`, a README and a changelog, with the
+provider's calls in `modules/api.js`; each skeleton passes `plugin validate`, and its name, its description, its
+vendor's address, the variable that holds its token, its `homepage`, a repository on github.com under `yourname`, which
+`plugin submit` reads as the package's own, and its README, which says so under its title, are placeholders to replace.
+It asks the
 runtime nothing and loads nothing: the next reload does. Inside a run it is refused before anything is written, as
 `plugin install` is.
 
@@ -444,8 +446,13 @@ store's catalog as `jason plugin search` does, and opens in the default browser 
 publishes, or prints its address, with `--no-open` or where no browser can be started: the update form where the
 catalog already lists the package's id from the package's own repository, the submission form otherwise. The package's
 repository is `--repo`, else the manifest's `homepage`, each compared as `https://github.com/<owner>/<name>` in any
-case; where the catalog lists the id from another repository, or the package names none, the verb says so on stderr,
-since the catalog refuses a second listing of an id. It sends nothing: the form asks for the public repository the
+case, where an address in a repository's tree, `https://github.com/<owner>/<name>/tree/<ref>/<path>` as the homepage of
+most packages Jason's release publishes is, names that repository; a homepage that is no repository's address, as
+`reply`'s `https://reply.io` is, names none, so for such a package the verb needs `--repo` wherever the catalog lists the id. Where the catalog lists the id from another
+repository the verb says so on stderr, since the catalog refuses a second listing of an id; where it lists the id and
+neither `--repo` nor the homepage names a repository on github.com, no form fits, so the verb opens and prints none and
+exits 1 with `plugin_repository_unknown`, saying to pass `--repo`. Under `--human` the form's address is said once, in
+the text on stdout; beside the JSON document a line on stderr says it for a person. It sends nothing: the form asks for the public repository the
 package is published in, and the author fills it in and sends it there. Whatever a catalog says, a form is opened or
 printed only where it is a repository's new-issue form on github.com, `https://github.com/<owner>/<repository>/issues/new`
 with its query, over https, on github.com's own port, with no user in the address and nothing after the query: the
@@ -454,7 +461,7 @@ of github.com, an app's consent page say, is opened either. A package the
 check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
 or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop it
 is refused before any request, as for `plugin search`. Inside a run the verb is refused whole before anything is read or
-asked, as `plugin install` is: nothing inside a run opens a page in the person's browser. Under `JASON_CONFINED`, set on a chat turn that
+asked, as `plugin install` is: the store's form it hands the person's browser is the person's to open and send, not a run's. Under `JASON_CONFINED`, set on a chat turn that
 can only read and propose, the verb is refused whole before any request, as `ui` and `session` are: such a turn opens no
 page in the person's browser. There is no verb that takes a listing away.
 

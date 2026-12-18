@@ -121,6 +121,42 @@ public class PluginAuthoringCommandsTests
         Assert.Equal($"https://github.com/yourname/jason-plugin-{kind}", Jason.Cli.Commands.PluginCommands.Repository(homepage));
     }
 
+    /// <summary>
+    /// What <c>plugin new</c> names by the id is the folder and the manifest's <c>id</c>, and its help says so; the name, the
+    /// description, the homepage and the README stay the skeleton's placeholders, and the help says they are to be replaced.
+    /// </summary>
+    [Fact]
+    public void New_s_help_says_what_the_id_names_and_what_is_a_placeholder()
+    {
+        using var paths = new TempPaths();
+        var root = CliApp.BuildRootCommand(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+        var help = root.Subcommands.Single(command => command.Name == "plugin").Subcommands.Single(command => command.Name == "new").Description!;
+
+        Assert.DoesNotContain("named by the id,", help, StringComparison.Ordinal);
+        Assert.Contains("The id names the folder and the manifest's id", help, StringComparison.Ordinal);
+        Assert.Contains("its name, description and homepage in plugin.yaml, and its README, are placeholders to replace with your own", help, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A skeleton written for an id keeps the placeholder name and README of its kind, so its README says, under its title,
+    /// which parts carry the id and which are placeholders to replace before the package is submitted.
+    /// </summary>
+    [Theory]
+    [InlineData("notification")]
+    [InlineData("subscriber")]
+    [InlineData("provider")]
+    public void Each_skeleton_s_readme_says_its_name_homepage_and_readme_are_placeholders(string kind)
+    {
+        var readme = PluginTemplates.Files(kind, "acme-" + kind).Single(file => file.Path == "README.md").Text;
+        var lines = readme.ReplaceLineEndings("\n").Split('\n');
+
+        Assert.StartsWith("# ", lines[0], StringComparison.Ordinal);
+        Assert.Equal(
+            "The folder and the manifest's `id` carry this plugin's id, `acme-" + kind + "`. The name, the description and the "
+            + "`homepage` in `plugin.yaml`, and this README, are placeholders: replace them with your own before you submit the plugin.",
+            lines[2]);
+    }
+
     [Fact]
     public async Task New_refuses_a_folder_that_is_there_and_changes_nothing_in_it()
     {

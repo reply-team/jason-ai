@@ -814,6 +814,13 @@ public class InsideARunInstallationVerbsTests
     private const string Sentence =
         "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read, written or asked: it changes this installation, and nothing inside a run changes Jason itself; the person does it in Jason's window or a terminal.";
 
+    /// <summary>
+    /// The refusal of <c>plugin submit</c>, in its own words: it changes nothing here, it opens the person's browser on the
+    /// plugin store's form, or prints that form's address for them.
+    /// </summary>
+    private const string SubmitSentence =
+        "Inside a run (JASON_ATTEMPT_ID names an attempt) this is refused before anything is read or asked: it hands the person's browser the plugin store's form, or prints that form's address for them to open, which is the person's to open and send, not a run's; the person does it in a terminal.";
+
     private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
 
     private static readonly Dictionary<string, string> InsideARun = new()
@@ -886,9 +893,32 @@ public class InsideARunInstallationVerbsTests
         var exit = await run.RunAsync(run.Words(words));
 
         Assert.True((exit, run.Requests.Count) == (ExitCodes.ApiError, 0), $"exit {exit}, {run.Requests.Count} requests: {run.Error}");
-        Assert.Equal(Sentence + Environment.NewLine, run.Error.ToString());
+        Assert.Equal((words.StartsWith("plugin submit", StringComparison.Ordinal) ? SubmitSentence : Sentence) + Environment.NewLine, run.Error.ToString());
         Assert.Equal(string.Empty, run.Output.ToString());
         Assert.Equal(before, run.Tree());
+    }
+
+    /// <summary>
+    /// <c>plugin submit</c> changes nothing on this machine, so its refusal inside a run, and its help, say why in their own
+    /// words, that a run opens no page in the person's browser, and never that it changes this installation or Jason itself.
+    /// </summary>
+    [Fact]
+    public async Task Inside_a_run_submit_is_refused_in_its_own_words()
+    {
+        using var run = new Run(InsideARun);
+
+        Assert.Equal(ExitCodes.ApiError, await run.RunAsync(["plugin", "submit", "acme-crm"]));
+
+        Assert.Equal(SubmitSentence + Environment.NewLine, run.Error.ToString());
+        Assert.Equal(SubmitSentence, RunVerbs.SentenceFor("plugin submit"));
+        Assert.Equal(Sentence, RunVerbs.SentenceFor("plugin new"));
+        using var paths = new TempPaths();
+        var root = CliApp.BuildRootCommand(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+        var help = root.Subcommands.Single(sub => sub.Name == "plugin").Subcommands.Single(sub => sub.Name == "submit").Description!;
+        Assert.Contains(RunVerbs.SubmitHelp, help, StringComparison.Ordinal);
+        Assert.Equal("From inside a run (the environment names an attempt) this is refused: the store's form is the person's to open, not a run's.", RunVerbs.SubmitHelp);
+        Assert.DoesNotContain(ActorOption.ChangesJasonInsideARun, help, StringComparison.Ordinal);
+        Assert.DoesNotContain("changes this installation", run.Error.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>An approval and a question, each by a well-formed id.</summary>
@@ -944,7 +974,7 @@ public class InsideARunInstallationVerbsTests
         Assert.All(RunVerbs.Writes, verb =>
         {
             var command = verb.Split(' ').Aggregate((Command)root, (at, name) => at.Subcommands.Single(sub => sub.Name == name));
-            Assert.Contains(ActorOption.ChangesJasonInsideARun, command.Description, StringComparison.Ordinal);
+            Assert.Contains(RunVerbs.HelpFor(verb), command.Description, StringComparison.Ordinal);
         });
     }
 

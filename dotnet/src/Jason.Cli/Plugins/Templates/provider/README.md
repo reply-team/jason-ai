@@ -1,5 +1,7 @@
 # My provider plugin for Jason
 
+The folder and the manifest's `id` carry this plugin's id, `yourname-provider`. The name, the description and the `homepage` in `plugin.yaml`, and this README, are placeholders: replace them with your own before you submit the plugin.
+
 One sentence: what it does and for which product.
 
 ## What it does

@@ -277,7 +277,7 @@ public static class PluginCommands
             + "validation's own, stricter than a reload's: a link inside the folder, more than 1024 folders, a plugin.yaml over "
             + "1 MiB, an entry module under a name that starts with a dot. The folder is named as the plugin's id, as a package "
             + "in the plugins directory is, and is a folder of this machine. The validation refuses, where a reload would not, "
-            + "a folder on a share (on Windows, where a path names one), the home directory, the top of a drive, the data "
+            + "a folder on a share (on Windows, where a path names one or a link in it leads to one), the home directory, the top of a drive, the data "
             + "directory or a folder holding any of them, and a folder inside the data directory that is not below its plugins "
             + "directory, the plugins directory itself included. " + HumanNeeds);
         var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
@@ -309,8 +309,9 @@ public static class PluginCommands
         var command = new Command(
             "new",
             "Write the skeleton of a new plugin package as plugins/<id> in the data directory: plugin.yaml, main.js, a README "
-            + "and a changelog, named by the id, from the skeletons this jason carries, each of which passes jason plugin "
-            + "validate; its vendor calls are placeholders to replace. Only a new folder is written, whole or not at all: a "
+            + "and a changelog, from the skeletons this jason carries, each of which passes jason plugin validate. The id names "
+            + "the folder and the manifest's id; its name, description and homepage in plugin.yaml, and its README, are "
+            + "placeholders to replace with your own, as are its vendor calls. Only a new folder is written, whole or not at all: a "
             + "folder already there under the id is refused with exit 1 and plugin_folder_exists, and left as it is. No runtime is asked anything and "
             + "nothing is loaded: jason plugin validate checks the package, and jason plugin reload loads it.");
         var id = new Argument<string>("id") { Description = "The plugin's id, which is also the folder's name: a lowercase letter, then lowercase letters, digits or dashes. A plugin for the catalog carries its author's name, as yourname-crm." };
@@ -375,7 +376,10 @@ public static class PluginCommands
             + "already lists the package's id from the package's own repository, the submission form otherwise. With --no-open, "
             + "or where no browser can be started, it prints the form's address. It sends nothing: the form asks for the public "
             + "repository the package is published in, and the person fills it in and sends it on the catalog's page. The "
-            + "package's repository is --repo, else the manifest's homepage. A package the validation refuses exits 1 with the "
+            + "package's repository is --repo, else the manifest's homepage, where an address in a repository's tree, "
+            + "https://github.com/<owner>/<repository>/tree/<ref>/<path>, names that repository. Where the catalog already lists "
+            + "the package's id and neither names a repository on github.com, no form fits, so it opens and prints none and exits 1 "
+            + "with plugin_repository_unknown: pass --repo. A package the validation refuses exits 1 with the "
             + "runtime's refusal and opens nothing, and so does a catalog that cannot be read or that names its form anywhere "
             + "but as a repository's new-issue form on github.com, https://github.com/<owner>/<repository>/issues/new with its "
             + "query and no user in the address; a runtime that cannot be asked exits 3.");
@@ -441,20 +445,37 @@ public static class PluginCommands
             return ExitCodes.ApiError;
         }
 
+        if (listed is not null && repository is null)
+        {
+            CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(
+                RepositoryUnknown,
+                $"The catalog already lists '{listed.Id}' from {RenderText.Shown(listed.Repo) ?? "a repository it does not name"}, and this package names no "
+                + "repository on github.com, neither by --repo nor by the manifest's homepage, so neither form fits: the catalog refuses a "
+                + "second listing of an id, and a new version of a listing is an update from its own repository. Pass the repository "
+                + "the package is published in with --repo https://github.com/<owner>/<name>. Nothing was opened or sent.",
+                retryable: false));
+            return ExitCodes.ApiError;
+        }
+
         if (listed is not null && !update)
         {
             env.Error.WriteLine(
-                $"The catalog already lists '{listed.Id}' from {listed.Repo ?? "a repository it does not name"}, and "
-                + (repository is null ? "this package names no repository (--repo, or the manifest's homepage)" : $"this package is published in {repository}")
+                $"The catalog already lists '{listed.Id}' from {RenderText.Shown(listed.Repo) ?? "a repository it does not name"}, and "
+                + $"this package is published in {repository}"
                 + ": a new version of a listing is an update from its own repository, and the catalog refuses a second listing of an id.");
         }
 
         var which = update ? "update" : "submit";
         var named = update ? "update form" : "submission form";
         var opened = !noOpen && env.Opener is { } opener && opener.Open(form.AbsoluteUri);
-        env.Error.WriteLine(opened
-            ? $"Opened the catalog's {named} in your browser: {form.AbsoluteUri}"
-            : $"Open the catalog's {named} in your browser: {form.AbsoluteUri}");
+        if (!human)
+        {
+            // Beside the JSON document a person reads this line; under --human the text below says the address, once.
+            env.Error.WriteLine(opened
+                ? $"Opened the catalog's {named} in your browser: {form.AbsoluteUri}"
+                : $"Open the catalog's {named} in your browser: {form.AbsoluteUri}");
+        }
+
         env.Out.WriteLine(human
             ? RenderText.Lines(
             [
@@ -468,9 +489,14 @@ public static class PluginCommands
         return ExitCodes.Success;
     }
 
+    /// <summary>The code of the refusal of <c>plugin submit</c> where the catalog lists the id and no repository is known.</summary>
+    public const string RepositoryUnknown = "plugin_repository_unknown";
+
     /// <summary>
     /// A repository's address as the store compares it: an https GitHub repository, its owner and name in lower case, with
-    /// no <c>.git</c> and no trailing slash; null for anything else, which no listing matches.
+    /// no <c>.git</c> and no trailing slash; null for anything else, which no listing matches. An address in a repository's
+    /// tree, <c>https://github.com/&lt;owner&gt;/&lt;repo&gt;/tree/&lt;ref&gt;[/&lt;path&gt;]</c>, names that repository: the
+    /// homepage of a package published from a folder of a repository, as those of most of Jason's own are, is written so.
     /// </summary>
     internal static string? Repository(string? named)
     {
@@ -481,6 +507,12 @@ public static class PluginCommands
         }
 
         var parts = address.AbsolutePath.Trim('/').Split('/');
+        var inTree = parts.Length > 3 && parts[2] == "tree" && parts[3].Length > 0;
+        if (inTree)
+        {
+            parts = parts[..2];
+        }
+
         if (parts.Length != 2 || parts.Any(string.IsNullOrEmpty))
         {
             return null;

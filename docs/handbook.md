@@ -521,10 +521,11 @@ Inside a run — the environment names an attempt in `JASON_ATTEMPT_ID`, as it d
 `jason` names the attempt on every request (`Jason-Attempt`, [docs/runtime-api.md](runtime-api.md)), and refuses by
 itself, before anything is read, written or asked, exit 1, the verbs that write this installation or move it: `install`,
 `uninstall`, `export`, `import`, `update apply` and `update rollback`, `skills install` and `skills update`,
-`ui install`, `plugin install`, `plugin update`, `plugin remove`, `plugin new` and `plugin submit`, `session open` and
+`ui install`, `plugin install`, `plugin update`, `plugin remove` and `plugin new`, `session open` and
 the link that does what it does,
 and `runtime run`, `start`, `stop`,
-`restart`, `drain`, `resume` and `autostart enable` and `disable`; the two modes only a runtime starts, `plugin-host`
+`restart`, `drain`, `resume` and `autostart enable` and `disable`, and `plugin submit`, which writes nothing here and is
+refused in words of its own: the store's form it hands the person's browser is the person's to open and send, not a run's; the two modes only a runtime starts, `plugin-host`
 and `toast-host`, are refused there too, exit 3. Every read stays, `status`, `runtime status`, `update check`, `logs`,
 `doctor` and `journal watch` among them, and `status --provider-cli` runs a bare name only, as under `JASON_CONFINED`. An option that reads a file's content into a request (`--file`, `--value-file`,
 `--note-file`, `--result-file`) reads standard input, the attempt's own work directory and a person's own files as

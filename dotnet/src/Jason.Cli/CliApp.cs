@@ -200,7 +200,7 @@ public static class CliApp
         // or asked, the layout's stamp included.
         if (parseResult.Action is not System.CommandLine.Help.HelpAction && RunVerbs.Refuses(env, Verb(parseResult)))
         {
-            env.Error.WriteLine(RunVerbs.Sentence);
+            env.Error.WriteLine(RunVerbs.SentenceFor(Verb(parseResult)));
             return ExitCodes.ApiError;
         }
 
