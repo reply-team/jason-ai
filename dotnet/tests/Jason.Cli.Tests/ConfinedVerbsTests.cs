@@ -34,6 +34,7 @@ public class ConfinedVerbsTests
         ["runtime"] = ["runtime", "status"],
         ["plugin install"] = ["plugin", "install", "fake-provider"],
         ["plugin reload"] = ["plugin", "reload"],
+        ["plugin new"] = ["plugin", "new", "acme-crm"],
         ["profile"] = ["profile", "list"],
         ["skills"] = ["skills", "update", "--dry-run"],
         ["update"] = ["update", "check"],

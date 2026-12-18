@@ -33,6 +33,7 @@ subscription rewind
 runtime
 plugin install
 plugin reload
+plugin new
 profile
 skills
 update

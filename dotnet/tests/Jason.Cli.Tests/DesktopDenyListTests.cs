@@ -95,19 +95,23 @@ public class DesktopDenyListTests
         "campaign get", "campaign list", "campaign list-contacts", "campaign summary", "contact get", "contact list",
         "contact thread", "contact threads", "decision get", "decision list", "events sources", "journal kinds", "journal list",
         "launches list",
-        "logs", "operation describe", "plugin list", "preference list", "project get", "project list", "reply count", "report get",
+        "logs", "operation describe", "plugin list", "plugin validate", "preference list", "project get", "project list", "reply count", "report get",
         "report list", "role list", "rolenote get", "rolenote list", "route list", "route resolve", "sender list", "status",
         "subscription list", "subscription runs", "suppression list", "workitem count", "workitem get", "workitem list",
         "workitem wait",
     ];
 
-    /// <summary>The allow list's verbs that change something: a chat in Plan only never runs them.</summary>
+    /// <summary>
+    /// The allow list's verbs that change something: a chat in Plan only never runs them. <c>plugin submit</c> changes
+    /// nothing of Jason's, and is here because it opens a page in the person's browser, which a turn that only reads and
+    /// proposes does not do.
+    /// </summary>
     private static readonly string[] ChangesTheAgentMakes =
     [
         "campaign add-contacts", "campaign continue-contacts", "campaign create", "campaign finish-contacts", "campaign pause",
         "campaign remove-contacts",
         "campaign update", "campaign update-context", "contact archive", "contact create", "contact update",
-        "decision raise", "events backfill", "events signal", "journal append", "project create", "project update",
+        "decision raise", "events backfill", "events signal", "journal append", "plugin submit", "project create", "project update",
         "reply record", "rolenote set", "suppression add", "workitem cancel", "workitem complete", "workitem create",
         "workitem heartbeat", "workitem set-result", "workitem update",
     ];

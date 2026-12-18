@@ -32,6 +32,7 @@ launches list
 logs
 operation describe
 plugin list
+plugin validate
 preference list
 project get
 project list

@@ -235,7 +235,7 @@ export const cliCommandTree: readonly string[] = [
     'contact list', 'contact thread', 'contact threads', 'contact update', 'decision answer', 'decision get', 'decision list', 'decision raise',
     'doctor', 'events backfill', 'events signal', 'events sources', 'export', 'import', 'install', 'journal append', 'journal kinds', 'journal list',
     'journal watch', 'launches lift', 'launches list', 'logs', 'notification disable', 'notification enable', 'operation describe', 'plugin grant', 'plugin install', 'plugin list',
-    'plugin reload', 'plugin revoke', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
+    'plugin new', 'plugin reload', 'plugin revoke', 'plugin submit', 'plugin validate', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
     'profile get', 'profile list', 'profile set-default', 'profile unset-default', 'profile update', 'project create', 'project get', 'project link',
     'project list', 'project update', 'reply count', 'reply record', 'report get', 'report list', 'report submit', 'role add', 'role list',
     'role set-profile', 'rolenote get', 'rolenote list', 'rolenote set', 'route list', 'route resolve', 'route set', 'route unset',

@@ -619,11 +619,12 @@ jason status
 jason status --human
 ```
 
-One question — "can this installation start work?" — answered check by check. It is one of thirteen names in
+One question — "can this installation start work?" — answered check by check. It is one of fifteen names in
 this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and
 `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do,
-`session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`, which opens Jason
-Desktop — and it cannot be otherwise: half of what it reports is not the runtime's to know.
+`plugin new`, which writes a new plugin's skeleton, `plugin submit`, which checks a package and opens the catalog's
+submission form, `session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`,
+which opens Jason Desktop — and it cannot be otherwise: half of what it reports is not the runtime's to know.
 
 | Required — a failure exits 1 | Optional — absent never fails |
 |---|---|

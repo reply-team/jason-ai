@@ -313,20 +313,21 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
-    /// Thirteen names have no API operation behind them — <c>status</c>, <c>uninstall</c>, <c>install</c>, <c>logs</c>, <c>doctor</c>, <c>export</c> and <c>import</c>,
+    /// Fifteen names have no API operation behind them — <c>status</c>, <c>uninstall</c>, <c>install</c>, <c>logs</c>, <c>doctor</c>, <c>export</c> and <c>import</c>,
     /// the <c>skills</c> and <c>update</c> nouns, <c>ui install</c> and <c>plugin install</c>, verbs of nouns whose
-    /// other verbs are operations, <c>session open</c> and <c>ui open</c> — and no page says two, the four it said before the two verbs
+    /// other verbs are operations, <c>plugin new</c> and <c>plugin submit</c>, <c>session open</c> and <c>ui open</c> — and no page says two, the four it said before the two verbs
     /// that read the installation's files arrived, the six it said before the UI was placed by a command, the seven it said
     /// before a plugin package was, the eight it said before a person's own agent host was started by one, the nine it
     /// said before an installation was written into one archive, the ten it said before one was placed from it, the
-    /// eleven it said before the machine was set up for the application by one, or the twelve it said before Jason Desktop
-    /// was opened by one.
+    /// eleven it said before the machine was set up for the application by one, the twelve it said before Jason Desktop
+    /// was opened by one, or the thirteen it said before a plugin's skeleton was written and its submission form opened by
+    /// two.
     /// </summary>
     [Theory]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
-    [InlineData("docs/handbook.md", "It is one of thirteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`, which opens Jason Desktop")]
-    [InlineData("docs/INSTALL.md", "It is one of thirteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`, which opens Jason Desktop")]
-    [InlineData("CLAUDE.md", "The verb map is one-to-one with API operations, held both ways — every operation is sent by a verb, as a guard reads off what the verbs post, or declared with its reason as sent by none — with **thirteen declared exceptions**")]
+    [InlineData("docs/handbook.md", "It is one of fifteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do, `plugin new`, which writes a new plugin's skeleton, `plugin submit`, which checks a package and opens the catalog's submission form, `session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`, which opens Jason Desktop")]
+    [InlineData("docs/INSTALL.md", "It is one of fifteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do, `plugin new`, which writes a new plugin's skeleton, `plugin submit`, which checks a package and opens the catalog's submission form, `session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`, which opens Jason Desktop")]
+    [InlineData("CLAUDE.md", "The verb map is one-to-one with API operations, held both ways — every operation is sent by a verb, as a guard reads off what the verbs post, or declared with its reason as sent by none — with **fifteen declared exceptions**")]
     public void No_page_counts_fewer_names_without_an_operation_than_the_code_declares(string page, string said)
     {
         var text = Flat(Page(page.Split('/')));
@@ -348,6 +349,8 @@ public partial class PageClaimsTests
         Assert.DoesNotContain("ten declared exceptions", text, StringComparison.Ordinal);
         Assert.DoesNotContain("one of twelve names", text, StringComparison.Ordinal);
         Assert.DoesNotContain("twelve declared exceptions", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("one of thirteen names", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("thirteen declared exceptions", text, StringComparison.Ordinal);
         Assert.Contains(said, text, StringComparison.Ordinal);
     }
 
