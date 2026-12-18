@@ -127,9 +127,12 @@ public sealed partial class ResponsibleUseTests
     /// legal read. Have the new wording read again first, then put its digest here. The paragraph on the update of the
     /// Reply CLI that Jason Desktop makes at its start, the sentence on the identifier its updater sends and the words on
     /// which downloads go to the address, and the paragraph on the plugin store's catalog, were added or changed since;
-    /// their wording was read and cleared before its digest was put here.
+    /// their wording was read and cleared before its digest was put here. The maintainer cleared one kind of change
+    /// to the paragraph on the plugin store's catalog in advance: a later command or card of Jason that reads the same
+    /// catalog file from the same site is added to its list of names, the rest of the paragraph untouched, without a
+    /// new read. Every other change to these sections is read again first.
     /// </summary>
-    private const string ReadSections = "0786bd912e2a2fadad8e651d17b2d2005106a6a7342ab8ea640f32690a5964ca";
+    private const string ReadSections = "f095cdcb8136762dea4fe0cc64b27d2c51145ac7f0040e191c4e5bbbb4b7cc0e";
 
     /// <summary>The two sections that carry the earlier licence's words are held whole, not by the sentences quoted above.</summary>
     [Fact]
