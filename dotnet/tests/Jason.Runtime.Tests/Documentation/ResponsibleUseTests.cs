@@ -129,7 +129,7 @@ public sealed partial class ResponsibleUseTests
     /// which downloads go to the address, and the paragraph on the plugin store's catalog, were added or changed since;
     /// their wording was read and cleared before its digest was put here.
     /// </summary>
-    private const string ReadSections = "6dca0ad7834770497a634725c15f8e1dd0e33338b5d29d3106fec77b43d944ed";
+    private const string ReadSections = "0786bd912e2a2fadad8e651d17b2d2005106a6a7342ab8ea640f32690a5964ca";
 
     /// <summary>The two sections that carry the earlier licence's words are held whole, not by the sentences quoted above.</summary>
     [Fact]
