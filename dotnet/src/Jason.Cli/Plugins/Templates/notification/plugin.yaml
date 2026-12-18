@@ -1,0 +1,24 @@
+manifest_version: 1
+id: yourname-notification       # <your name>-<plugin name>; must equal the folder's name
+version: 0.1.0
+kind: notification
+name: My channel
+description: Delivers Jason's notifications to My channel - the pointer the runtime composes, and nothing else.
+homepage: https://example.com/jason-plugin-notification
+contracts:
+  protocol: [1]
+  operations: [1]               # the delivery contract, notification.send version 1
+capabilities:
+  http:
+    hosts: [api.example.com]    # exact hosts, no wildcards
+  env:
+    variables: [MYCHANNEL_TOKEN] # read with host.env; never part of the binding
+binding:
+  type: object
+  additionalProperties: false
+  required: [channel]
+  properties:
+    channel:
+      type: string
+      minLength: 1
+      maxLength: 80

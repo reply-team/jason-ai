@@ -30,6 +30,12 @@
     <CardsPluginFile Include="$(MSBuildThisFileDirectory)../../../embedded/claude-code/**/*" Exclude="$(MSBuildThisFileDirectory)../../../embedded/claude-code/**/*.test.ts;$(MSBuildThisFileDirectory)../../../embedded/claude-code/**/*.test.tsx" />
     <EmbeddedResource Include="@(CardsPluginFile)" LogicalName="Jason.Cli.CardsPlugin/$([System.String]::Copy('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))" />
   </ItemGroup>
+  <!-- The skeletons `jason plugin new` writes, one folder per kind under Plugins/Templates/, embedded so the executable
+       carries them. Each is named by its kind and its path in the folder, with forward slashes. -->
+  <ItemGroup>
+    <PluginTemplateFile Include="Plugins/Templates/**/*" />
+    <EmbeddedResource Include="@(PluginTemplateFile)" LogicalName="Jason.Cli.PluginTemplates/$([System.String]::Copy('%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))" />
+  </ItemGroup>
   <!-- The plugins this repository ships, by their directories under plugins/, read from the tree at build time: a
        diagnostic bundle carries their ids by name and writes any other id as an alias. Read rather than typed, so the
        sources name no plugin and the list cannot drift from the directory. -->

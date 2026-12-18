@@ -1,0 +1,19 @@
+manifest_version: 1
+id: yourname-subscriber         # <your name>-<plugin name>; must equal the folder's name
+version: 0.1.0
+kind: subscriber
+name: My subscriber
+description: Sends each journal line of a kind it was granted to My service.
+homepage: https://example.com/jason-plugin-subscriber
+contracts:
+  protocol: [1]
+capabilities:
+  http:
+    hosts: [api.example.com]    # exact hosts, no wildcards
+  env:
+    variables: [MYSERVICE_TOKEN] # read with host.env
+# Every journal kind this package can handle. A person narrows them by the grant.
+subscriptions:
+  - inbound_reply_observed
+  - reply_classified
+  - message_sent_observed

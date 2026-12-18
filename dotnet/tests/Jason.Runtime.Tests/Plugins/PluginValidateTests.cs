@@ -228,6 +228,38 @@ public sealed class PluginValidateTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, status);
     }
 
+    /// <summary>
+    /// Every skeleton <c>jason plugin new</c> writes passes the checks a reload makes, written for an id of the author's
+    /// own: valid, with no problem, its kind the kind it was written as.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(SkeletonKinds))]
+    public async Task Each_skeleton_plugin_new_writes_passes_the_checks_a_reload_makes(string kind)
+    {
+        await using var api = await StartAsync();
+        var id = "acme-" + kind;
+        var folder = Path.Combine(_workspace, id);
+        Cli.Plugins.PluginTemplates.Write(folder, kind, id);
+
+        var plugin = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = folder }, Ct);
+
+        Assert.Equal(id, plugin.Id);
+        Assert.Equal(kind, Jason.Runtime.Persistence.SnakeCase.Convert(plugin.Kind.ToString()));
+        Assert.Equal(PluginStatus.Valid, plugin.Status);
+        Assert.Empty(plugin.Problems);
+    }
+
+    /// <summary>A skeleton is carried for every kind a manifest declares, and for nothing else.</summary>
+    [Fact]
+    public void A_skeleton_is_carried_for_every_kind_of_plugin()
+    {
+        Assert.Equal(
+            Enum.GetNames<PluginKind>().Select(Jason.Runtime.Persistence.SnakeCase.Convert).Order(StringComparer.Ordinal),
+            Cli.Plugins.PluginTemplates.Kinds);
+    }
+
+    public static TheoryData<string> SkeletonKinds() => [.. Cli.Plugins.PluginTemplates.Kinds];
+
     private string Package(string folderName, string manifest)
     {
         var folder = Path.Combine(_workspace, folderName);
