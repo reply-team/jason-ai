@@ -242,7 +242,7 @@ const carded = [
     'jason plugin update --feed https://example.com/manifest.json',
     'jason plugin update reply --feed=https://example.com/manifest.json',
     'jason plugin remove reply',
-    'jason plugin remove reply --reason 'not used'',
+    "jason plugin remove reply --reason 'not used'",
     'jason skills install --source packs',
     'jason skills install --feed https://example.com/manifest.json',
     'jason skills install --root harness',

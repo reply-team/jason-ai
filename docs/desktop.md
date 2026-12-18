@@ -1417,7 +1417,8 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   above names run with no card; every other one, a standing approval, another preference and a campaign's send mode
   among them, is a card in Ask first and Auto-edit on an older Claude Code and runs in Full access, as any `jason`
   command that no allowed verb begins does; from 2.1.322 on, in Ask first and Auto-edit every `jason` command runs with
-  no card but `jason uninstall`, `jason import`, `jason export`, `jason update rollback` and `jason plugin grant`, and a
+  no card but `jason uninstall`, `jason import`, `jason export`, `jason update rollback`, `jason plugin grant` and
+  `jason plugin remove`, and a
   form of a verb that changes the installation that names another source, place, ref or version, each named above; the
   plain form of such a verb, which takes the release's own, runs with no card. Pausing an agent, adding
   someone to the do-not-contact register and cancelling work are the AI's, since each stops reaching a person. Recording
