@@ -500,6 +500,10 @@ and, where a Full access turn could follow in this run, that only a Full access 
     `chat-plan-list.txt`): they read one file, the plugin store's catalog, from the address the CLI was compiled with, and
     in a chat the CLI itself refuses `--catalog` (`JASON_CONFINED` or `JASON_CHAT_TURN`) before any request, so the
     desktop adds no rule for it;
+  - `plugin validate` runs with no card, in Plan too (it is in both lists as well), on a folder outside the chat's
+    folders too: it is a `jason` verb that reads, so the card a read of a folder there is does not apply to it. The
+    runtime walks that folder and refuses the home directory, the data directory and shares itself (`not_allowed`),
+    and says `not_found` of a folder that is not there, to any caller;
   - a pipeline or a sequence whose every part is such a `jason` or a program of `noCardFilters` (`jq`, `grep`, `head`,
     `tail`, `wc`, `sort`, `uniq` with one file at most, `cut`, `tr`, `cat`, `ls`, `echo`), each with only the options of
     its own table (`optionTables`: none that descends, reads a file it is told of on its input or by another file,
@@ -523,7 +527,8 @@ and, where a Full access turn could follow in this run, that only a Full access 
   rule, and the allow list is replaced by `chat-plan-list.txt`: the allow list's verbs that change nothing, written by
   the CLI's tests, where each verb of the allow list is declared a read or a change. The desktop refuses every other
   request, with no card, but two kinds of card: reading a file or a folder outside the chat's folders, and opening a web
-  page. Every deny rule stays. It carries no hook: no verb of `chat-plan-list.txt` takes a request on standard input,
+  page, `plugin validate` aside, which is in `chat-plan-list.txt` and runs with no card on any folder (above). Every
+  deny rule stays. It carries no hook: no verb of `chat-plan-list.txt` takes a request on standard input,
   which the CLI's tests hold (`DesktopDenyListTests`), so a redirection into one is neither stored nor printed back;
   every other command is refused already; and a redirection's target meets the host's own rules for the data directory
   (`dataRules`), which every mode carries. That those rules hold a redirection's target, here and below the floor for a

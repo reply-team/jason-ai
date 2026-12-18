@@ -120,7 +120,7 @@ which is a change of an existing role's instruction like the first.
 Where the person only asks whether Jason works with a service, or what it connects to, `offering-a-plugin` says
 what the catalog holds for it and offers it.
 
-Before writing one, look in the plugin store's catalog, which lists Jason's own plugins and the ones the Reply team plans:
+Before writing one, look in the plugin store's catalog, which lists Jason's own plugins, the ones the Reply team plans, and plugins of outside authors once accepted:
 
 ```
 jason plugin search crm
@@ -166,7 +166,8 @@ repository means the catalog will refuse it: say so, and offer a different id. A
 
 `jason plugin update` brings the packages this release publishes that are placed here to the release's version and says
 what became of each; one edited here is left. `jason plugin remove <id>` takes a package off, Jason's own or one built
-here, which no command puts back, so it is run only on the person's word for that package. The runtime is asked to
+here: a package of Jason's own is put back by `jason plugin install <id>`, one built here by no command, so it is run
+only on the person's word for that package. The runtime is asked to
 reload without it first: when a route still names the plugin, the runtime refuses, the package is put back, and the
 answer names the route under `routes`; unset that route on the person's word (`jason route unset`) and run the remove
 again. Its grants and configuration stay in the settings file, and `settings_kept` names them. The plugin guide is `docs/plugins.md`

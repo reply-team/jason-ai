@@ -702,9 +702,10 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   spelt as one, on a drive mapped to one, or reached through a link that leads to one, which is read part by part from
   the top for where it leads and never followed before it is judged (elsewhere no path names a share, and a share is
   read as the folder it is mounted at), the home directory, a folder holding it, the top of a drive, the data directory,
-  a folder holding it, or a folder inside the data directory other than its plugins directory, each compared where the
-  path leads; the sentence never says the path back. `not_found` is answered before the places are compared, as
-  `project.link` answers it, so it says whether a folder is there to any caller of the API. The validation's own
+  a folder holding it, or a folder inside the data directory that is not below its plugins directory (the plugins
+  directory itself is refused), each compared where the path leads; the sentence never says the path back. `not_found`
+  is answered before the places are compared, as `project.link` answers it, so it says whether a folder is there to any
+  caller of the API; a share, on Windows, is refused `not_allowed` before even that. The validation's own
   refusals: inside the folder, a link, a junction or another reparse point is refused `package_unreadable` where the
   walk meets it, `plugin.yaml` among them, and never followed; a name that starts with a dot is neither entered nor
   counted; the walk stops at the first folder past 1024 (`package_too_large`), as at the first file past 1024 and the

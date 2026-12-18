@@ -1466,7 +1466,9 @@ public sealed class PluginsCardTests
         Assert.Empty(card["entries"]!.AsArray());
         Assert.Null(card["plugins"]);
         Assert.Equal(["handmade", "reply"], card["elsewhere"]!.AsArray().Select(each => each!["id"]!.GetValue<string>()));
-        Assert.StartsWith("The plugin catalog could not be read: plugin_catalog_unreachable.", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(
+            "The plugin catalog could not be read: plugin_catalog_unreachable. Placed here: handmade 0.0.1, reply 1.4.0. The catalog was not read, so which of them it lists is not known. The card installs nothing.",
+            card["summary"]!.GetValue<string>());
     }
 
     [Fact]
@@ -1502,7 +1504,7 @@ public sealed class PluginsCardTests
         Assert.True(card["placed"]!.GetValue<bool>());
         Assert.Equal("1.4.0", card["placed_version"]!.GetValue<string>());
         Assert.Equal(
-            "reply is ready and one of Jason's own: `jason plugin install reply` installs it. It is placed here. The card installs nothing.",
+            "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is placed here. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 

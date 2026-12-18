@@ -27,10 +27,10 @@ namespace Jason.Runtime.Plugins.Registry;
 /// system whose paths name one, spelt as one or reached through a link, which is read and never followed before it is
 /// judged), and none of the places no level of the harness may be (the home directory, a folder
 /// holding it, the top of a drive, the data directory and a folder holding it), each compared where the path leads;
-/// inside the data directory only its plugins directory, where a reload reads packages, and none of its other entries,
-/// which are the runtime's own. The harness root's own rule is not applied: the memory files there are read by nothing
-/// here, which writes nothing. A refusal never says the path back. Whether a folder is there is answered first, as
-/// <c>project.link</c> answers it.
+/// inside the data directory only a folder below its plugins directory, where a reload reads packages, and none of its
+/// other entries, which are the runtime's own. The harness root's own rule is not applied: the memory files there are read by nothing
+/// here, which writes nothing. A refusal never says the path back. Whether a folder is there is answered before the
+/// places are compared, as <c>project.link</c> answers it, and after a share is refused.
 /// </para>
 /// <para>
 /// The rules hold the folder the request names; what is inside it is walked by <see cref="BoundedPackageRead"/>, which

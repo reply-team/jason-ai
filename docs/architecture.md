@@ -452,10 +452,11 @@ exists for the application, and a runtime with no desktop is unchanged.
 **Jason's cards** ([cards.md](cards.md)) are one more consumer of the Runtime API. `jason mcp-server` is a mode of the
 one executable, routed before the CLI is reached as `plugin-host` and `host-hook` are, so it is no verb: an agent host
 starts it, nobody types it. Its code lives in `Jason.Cli`, inside the CLI's boundary, and it reads the runtime through
-the descriptor as a verb does, over the Model Context Protocol on standard input and output: five read-only tools whose
+the descriptor as a verb does, over the Model Context Protocol on standard input and output: seven read-only tools whose
 answers the host draws as cards, and the one page that draws them. Every fact on a card comes from an operation that has
-a CLI verb, and the one read that is not the runtime's, Reply's sign-in and accounts, is the connect strip's, read from
-Reply's own program. The server never acts, starts no runtime and keeps nothing; the buttons under a card are the hooks
+a CLI verb, and the two reads that are not the runtime's are the connect strip's, Reply's sign-in and accounts, read from
+Reply's own program, and the plugin catalog of the two plugin cards, one `GET` of the store's published file, the only
+read of a card that leaves the machine. The server never acts, starts no runtime and keeps nothing; the buttons under a card are the hooks
 of Claude Code's plugin jason, which run the CLI's own verbs as the person. It lists no tool inside a run Jason launched,
 a confined call or a chat turn of Jason Desktop. The runtime is unchanged whether it runs or not.
 
