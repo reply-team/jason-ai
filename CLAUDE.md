@@ -221,14 +221,14 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   `plugin reload` asks and never starts a runtime, and the verb-map tests hold the `ui` group to its three
   operations, `install` and `open`, by what each verb sends, and the `plugin` group to its five operations, `install`,
   `search`, `info`, `new` and `submit`, the same way); `jason plugin search` and `jason plugin info` read the plugin
-  store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another, as
-  `plugin install` reads the release feed — they read no settings, ask the runtime nothing, and `search` filters on this
-  machine, so the words it is given are never sent; `jason plugin new` writes a new plugin's skeleton, one of those the
+  store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another
+  (refused in a chat of Jason Desktop and inside a run), as `plugin install` reads the release feed — they read no settings,
+  ask the runtime nothing, and `search` filters on this machine, so the words it is given are never sent; `jason plugin new` writes a new plugin's skeleton, one of those the
   executable carries for each kind, each of which passes `plugin.validate`, as a new folder in the plugins directory and
   never over one, and asks the runtime nothing; `jason plugin submit` asks only what `jason plugin validate` asks, reads
   the catalog as `plugin search` does, and opens the form the catalog publishes for an update where it lists the
-  package's id from the package's own repository, or for a submission otherwise, or prints its address, and sends
-  nothing;
+  package's id from the package's own repository, or for a submission otherwise, or prints its address — a form on
+  github.com alone, over https and with no user in its address — and sends nothing;
   `jason ui open` opens Jason Desktop at what waits or at one item by the desktop's own `jason-desktop:` link, a window
   the runtime never knows exists, so it asks the runtime nothing, and only under `--web`, where a build of one's own is
   installed, what `jason ui pair` asks; `jason logs` reads the

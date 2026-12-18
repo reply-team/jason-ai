@@ -19,8 +19,8 @@ namespace Jason.Cli.Tests.Plugins;
 /// </summary>
 public sealed class PluginSubmitCommandTests : IDisposable
 {
-    private const string SubmitForm = "https://example.test/jason-plugins/issues/new?template=submit-plugin.yml";
-    private const string UpdateForm = "https://example.test/jason-plugins/issues/new?template=update-plugin.yml";
+    private const string SubmitForm = "https://github.com/example-owner/jason-plugins/issues/new?template=submit-plugin.yml";
+    private const string UpdateForm = "https://github.com/example-owner/jason-plugins/issues/new?template=update-plugin.yml";
     private const string Catalog = "https://plugins.jasonharness.ai/catalog.json";
 
     private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
@@ -205,19 +205,64 @@ public sealed class PluginSubmitCommandTests : IDisposable
         Assert.Equal("https://example.test/catalog.json", (string?)Printed()["catalog"]);
     }
 
-    /// <summary>As for <c>plugin search</c>: in a chat of Jason Desktop only the compiled catalog is read, and another is refused before any request.</summary>
+    /// <summary>
+    /// As for <c>plugin search</c>: in a chat of Jason Desktop or inside a run only the compiled catalog is read, and another
+    /// is refused before any request.
+    /// </summary>
     [Theory]
-    [InlineData("JASON_CONFINED")]
     [InlineData("JASON_CHAT_TURN")]
-    public async Task In_a_chat_another_catalog_address_is_refused_before_any_request(string variable)
+    [InlineData("JASON_ATTEMPT_ID")]
+    public async Task In_a_chat_or_a_run_another_catalog_address_is_refused_before_any_request(string variable)
     {
-        var chat = new Dictionary<string, string> { [variable] = "1" };
+        var chat = new Dictionary<string, string> { [variable] = variable == "JASON_ATTEMPT_ID" ? "att_01JBZ3X7Q9K2M4N6P8R0S2T4V6" : "1" };
 
         var exit = await RunAsync(Serving(Validated("acme-crm")), null, chat, "plugin", "submit", Folder("acme-crm"), "--catalog", "https://example.test/catalog.json");
 
         Assert.Equal(ExitCodes.ApiError, exit);
         Assert.Equal("plugin_catalog_option_refused", (string?)Printed()["error"]!["code"]);
         Assert.Empty(_requests);
+    }
+
+    /// <summary>
+    /// A turn that can only read and propose opens no page in the person's browser: under <c>JASON_CONFINED</c> the verb is
+    /// refused as <c>ui</c> and <c>session</c> are, before the check, the catalog or the browser.
+    /// </summary>
+    [Fact]
+    public async Task Confined_submit_is_refused_before_any_request_and_opens_nothing()
+    {
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Validated("acme-crm")), opener, new Dictionary<string, string> { ["JASON_CONFINED"] = "1" }, "plugin", "submit", Folder("acme-crm"));
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(ConfinedVerbs.Sentence + Environment.NewLine, _error.ToString());
+        Assert.Empty(_requests);
+        Assert.Empty(opener.Urls);
+    }
+
+    /// <summary>
+    /// Whatever a catalog says, the browser is handed only a form on github.com, over https, with no user in the address:
+    /// any other is no form this Jason opens or prints, and the verb exits 1.
+    /// </summary>
+    [Theory]
+    [InlineData("https://github.com@evil.example/jason-plugins/issues/new")]
+    [InlineData("https://someone@github.com/example-owner/jason-plugins/issues/new")]
+    [InlineData("https://evil.example/jason-plugins/issues/new")]
+    [InlineData("https://github.com.evil.example/jason-plugins/issues/new")]
+    [InlineData("https://github.com:8443/example-owner/jason-plugins/issues/new")]
+    [InlineData("https://gist.github.com/example-owner/form")]
+    public async Task A_form_anywhere_but_github_com_is_neither_opened_nor_printed(string form)
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["links"]!["submit"] = form;
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Validated("acme-crm"), catalog: catalog.ToJsonString()), opener, null, "plugin", "submit", Folder("acme-crm"));
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal("plugin_catalog_invalid", (string?)Printed()["error"]!["code"]);
+        Assert.Empty(opener.Urls);
+        Assert.DoesNotContain("evil.example", _error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]

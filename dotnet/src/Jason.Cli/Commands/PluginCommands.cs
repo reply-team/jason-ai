@@ -377,7 +377,9 @@ public static class PluginCommands
     /// What <c>validate</c> asks, then the catalog read as <c>plugin search</c> reads it, and the form it publishes handed to
     /// the browser or printed: the update form where the catalog lists the package's id from the package's own repository,
     /// the submission form otherwise. Nothing is sent anywhere: the form is filled in and sent by the person, on the
-    /// catalog's page. No form's address is written here; the catalog names both.
+    /// catalog's page. No form's address is written here; the catalog names both, and a form anywhere but on github.com is
+    /// none this verb opens or prints (<see cref="PluginCatalog"/>). Under <c>JASON_CONFINED</c> the verb is refused whole
+    /// (<see cref="ConfinedVerbs"/>), since a turn that only reads and proposes opens no page in the person's browser.
     /// </summary>
     private static Command Submit(CliEnvironment env, Option<string?> actor)
     {
@@ -389,8 +391,8 @@ public static class PluginCommands
             + "or where no browser can be started, it prints the form's address. It sends nothing: the form asks for the public "
             + "repository the package is published in, and the person fills it in and sends it on the catalog's page. The "
             + "package's repository is --repo, else the manifest's homepage. A package a reload would refuse exits 1 with the "
-            + "runtime's refusal and opens nothing, and so does a catalog that cannot be read; a runtime that cannot be asked "
-            + "exits 3.");
+            + "runtime's refusal and opens nothing, and so does a catalog that cannot be read or that names its form anywhere "
+            + "but on github.com, over https and with no user in the address; a runtime that cannot be asked exits 3.");
         var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
         var repo = new Option<string?>("--repo") { Description = "The public repository the package is published in, https://github.com/<owner>/<name>. Default: the manifest's homepage." };
         var noOpen = new Option<bool>("--no-open") { Description = "Print the form's address and open nothing." };
@@ -419,11 +421,8 @@ public static class PluginCommands
 
     private static async Task<int> SubmitAsync(CliEnvironment env, string folder, string? repo, string? catalogNamed, bool noOpen, bool human, CancellationToken cancellationToken)
     {
-        if (catalogNamed is not null && env.FileHalfVariable() is { } chat)
+        if (PluginCatalogCommands.RefusesOption(env, catalogNamed, human))
         {
-            PluginCatalogCommands.Refuse(env, human, new PluginCatalogException(
-                PluginCatalogException.OptionRefused,
-                $"Under {chat} the plugin catalog is read only from {PluginCatalog.Default}, so --catalog is refused, before any request."));
             return ExitCodes.ApiError;
         }
 
@@ -452,7 +451,7 @@ public static class PluginCommands
         {
             PluginCatalogCommands.Refuse(env, human, new PluginCatalogException(
                 PluginCatalogException.Invalid,
-                $"What {catalog.Address.AbsoluteUri} answered is not a plugin catalog this Jason reads: it publishes no https form to {(update ? "update a listing" : "submit a plugin")}."));
+                $"What {catalog.Address.AbsoluteUri} answered is not a plugin catalog this Jason reads: it publishes no form on github.com, over https and with no user in its address, to {(update ? "update a listing" : "submit a plugin")}."));
             return ExitCodes.ApiError;
         }
 

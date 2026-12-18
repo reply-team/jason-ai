@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Text.Json;
 using Jason.Cli.Human;
 using Jason.Cli.Plugins;
+using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
 using Jason.Contracts.Plugins;
 
@@ -113,7 +114,7 @@ internal static class PluginCatalogCommands
     internal static Option<string?> CatalogOption() => new("--catalog")
     {
         Description = $"Read a different catalog: the https address of its catalog.json, or http on this machine. Default: {PluginCatalog.Default}. "
-            + "Refused in a chat of Jason Desktop (JASON_CONFINED or JASON_CHAT_TURN), where only the default is read.",
+            + "Refused in a chat of Jason Desktop (JASON_CONFINED or JASON_CHAT_TURN) and inside a run (JASON_ATTEMPT_ID), where only the default is read.",
     };
 
     private static async Task<int> SearchAsync(CliEnvironment env, string? named, IReadOnlyList<string> words, bool human, CancellationToken cancellationToken)
@@ -179,15 +180,13 @@ internal static class PluginCatalogCommands
 
     /// <summary>
     /// The catalog, or null after its refusal is printed. In a chat of Jason Desktop, where these verbs run without a card,
-    /// another address is refused before any request: an address the chat's agent chose could carry anything to anywhere.
+    /// and inside a run, where no person reads the command, another address is refused before any request: an address an
+    /// agent chose could carry anything to anywhere, and name the form <c>plugin submit</c> hands the person's browser.
     /// </summary>
     internal static async Task<PluginCatalogDocument?> ReadAsync(CliEnvironment env, string? named, bool human, CancellationToken cancellationToken)
     {
-        if (named is not null && env.FileHalfVariable() is { } chat)
+        if (RefusesOption(env, named, human))
         {
-            Refuse(env, human, new PluginCatalogException(
-                PluginCatalogException.OptionRefused,
-                $"Under {chat} the plugin catalog is read only from {PluginCatalog.Default}, so --catalog is refused, before any request."));
             return null;
         }
 
@@ -201,6 +200,31 @@ internal static class PluginCatalogCommands
             return null;
         }
     }
+
+    /// <summary>
+    /// Whether <c>--catalog</c> is refused for this call, its refusal printed: where it names an address and the call is a
+    /// chat's or a run's (<see cref="KeptToTheDefault"/>). Asked before any request.
+    /// </summary>
+    internal static bool RefusesOption(CliEnvironment env, string? named, bool human)
+    {
+        if (named is null || KeptToTheDefault(env) is not { } variable)
+        {
+            return false;
+        }
+
+        Refuse(env, human, new PluginCatalogException(
+            PluginCatalogException.OptionRefused,
+            $"Under {variable} the plugin catalog is read only from {PluginCatalog.Default}, so --catalog is refused, before any request."));
+        return true;
+    }
+
+    /// <summary>
+    /// The variable that keeps this call to the catalog compiled in: a chat's (<c>JASON_CONFINED</c>, <c>JASON_CHAT_TURN</c>),
+    /// else <c>JASON_ATTEMPT_ID</c> where it names a run, the marker the CLI's other run refusals read; or null.
+    /// </summary>
+    private static string? KeptToTheDefault(CliEnvironment env) =>
+        env.FileHalfVariable()
+        ?? (Confinement.Confines(env.AttemptFromEnvironment()) ? ExecutionEnvironment.AttemptIdVariable : null);
 
     internal static void Refuse(CliEnvironment env, bool human, PluginCatalogException refused) =>
         CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(refused.Code, refused.Message, refused.Retryable));

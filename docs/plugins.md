@@ -334,8 +334,8 @@ when it finds no entry of the id asked for. Under `--human` every word the catal
 character as its `\uXXXX` escape. A catalog's answer of 404 is not retryable. Both read the
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
 or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
-and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) `--catalog` is refused, so a chat reads only
-that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
+and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) or inside a run (`JASON_ATTEMPT_ID` set)
+`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
 catalog written in a newer version of its format than the one this Jason reads, 2, is refused
 (`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
 publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
@@ -388,10 +388,14 @@ catalog already lists the package's id from the package's own repository, the su
 repository is `--repo`, else the manifest's `homepage`, each compared as `https://github.com/<owner>/<name>` in any
 case; where the catalog lists the id from another repository, or the package names none, the verb says so on stderr,
 since the catalog refuses a second listing of an id. It sends nothing: the form asks for the public repository the
-package is published in, and the author fills it in and sends it there. A package the check refuses opens nothing and
-reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read exits 1 too. `--catalog` reads
-another catalog, and in a chat of Jason Desktop it is refused before any request, as for `plugin search`. There is no
-verb that takes a listing away.
+package is published in, and the author fills it in and sends it there. Whatever a catalog says, a form is opened or
+printed only where it is an https address on github.com itself, on its own port and with no user in the address: the
+store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to. A package the
+check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
+or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop or
+inside a run it is refused before any request, as for `plugin search`. Under `JASON_CONFINED`, set on a chat turn that
+can only read and propose, the verb is refused whole before any request, as `ui` and `session` are: such a turn opens no
+page in the person's browser. There is no verb that takes a listing away.
 
 ```sh
 cp -r ./fake-provider ~/.jason/plugins/

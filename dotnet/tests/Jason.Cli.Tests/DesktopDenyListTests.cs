@@ -24,12 +24,13 @@ public class DesktopDenyListTests
 {
     /// <summary>
     /// The verbs that ask the runtime nothing, or only to stop and start (<c>DefaultActorTests.NotRun</c>), which the chat's
-    /// agent keeps: reads of this installation that change nothing, the two reads of the plugin catalog, which in a chat
-    /// read only the address the CLI was built with, and <c>plugin submit</c>, which reads what those read and what
-    /// <c>plugin validate</c> reads, changes nothing and sends nothing, and opens a form the person sends or does not. The
-    /// reads under <c>runtime</c> and <c>update</c> are not among them: the deny list takes those nouns away whole.
+    /// agent keeps: reads of this installation that change nothing, and the two reads of the plugin catalog, which in a chat
+    /// read only the address the CLI was built with. <c>plugin submit</c> is not among them: it opens a page in the person's
+    /// browser, which a turn that only reads and proposes does not do, so the deny list takes it as it takes <c>ui</c> and
+    /// <c>session</c>. The reads under <c>runtime</c> and <c>update</c> are not among them either: the deny list takes
+    /// those nouns away whole.
     /// </summary>
-    private static readonly string[] ReadsTheAgentKeeps = ["status", "logs", "doctor", "plugin search", "plugin info", "plugin submit"];
+    private static readonly string[] ReadsTheAgentKeeps = ["status", "logs", "doctor", "plugin search", "plugin info"];
 
     /// <summary>
     /// The verbs the chat refuses beyond the CLI's table of verbs that take no default actor: adding a role, whose entry
@@ -103,17 +104,13 @@ public class DesktopDenyListTests
         "workitem wait",
     ];
 
-    /// <summary>
-    /// The allow list's verbs that change something: a chat in Plan only never runs them. <c>plugin submit</c> changes
-    /// nothing of Jason's, and is here because it opens a page in the person's browser, which a turn that only reads and
-    /// proposes does not do.
-    /// </summary>
+    /// <summary>The allow list's verbs that change something: a chat in Plan only never runs them.</summary>
     private static readonly string[] ChangesTheAgentMakes =
     [
         "campaign add-contacts", "campaign continue-contacts", "campaign create", "campaign finish-contacts", "campaign pause",
         "campaign remove-contacts",
         "campaign update", "campaign update-context", "contact archive", "contact create", "contact update",
-        "decision raise", "events backfill", "events signal", "journal append", "plugin submit", "project create", "project update",
+        "decision raise", "events backfill", "events signal", "journal append", "project create", "project update",
         "reply record", "rolenote set", "suppression add", "workitem cancel", "workitem complete", "workitem create",
         "workitem heartbeat", "workitem set-result", "workitem update",
     ];

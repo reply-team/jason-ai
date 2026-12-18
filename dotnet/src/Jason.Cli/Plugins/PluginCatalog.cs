@@ -102,13 +102,13 @@ public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IRe
 {
     /// <summary>
     /// The form the store publishes for listing a plugin it does not list yet (<c>links.submit</c>), or null where the
-    /// catalog names none that is an https address.
+    /// catalog names none that is an https address on github.com with no user in it.
     /// </summary>
     public Uri? SubmitForm { get; init; }
 
     /// <summary>
     /// The form the store publishes for a new version of a plugin it lists (<c>links.update</c>), or null where the catalog
-    /// names none that is an https address.
+    /// names none that is an https address on github.com with no user in it.
     /// </summary>
     public Uri? UpdateForm { get; init; }
 }
@@ -317,9 +317,19 @@ public static class PluginCatalog
                 : null);
     }
 
-    /// <summary>A form's address as the catalog names it, kept only where it is an absolute https address.</summary>
+    /// <summary>
+    /// A form's address as the catalog names it, kept only where it is an https address on github.com itself, on its own
+    /// port and with no user in it: the store's forms are GitHub issue forms, and <c>plugin submit</c> hands this address to
+    /// the person's browser, where they are signed in, so whatever a catalog says, no other page is opened.
+    /// </summary>
     private static Uri? Form(string? named) =>
-        Uri.TryCreate(named, UriKind.Absolute, out var form) && form.Scheme == Uri.UriSchemeHttps ? form : null;
+        Uri.TryCreate(named, UriKind.Absolute, out var form)
+        && form.Scheme == Uri.UriSchemeHttps
+        && string.Equals(form.IdnHost, "github.com", StringComparison.OrdinalIgnoreCase)
+        && form.IsDefaultPort
+        && form.UserInfo.Length == 0
+            ? form
+            : null;
 
     private static PluginCatalogException Invalid(Uri address, string why) =>
         new(PluginCatalogException.Invalid, $"What {address} answered is not a plugin catalog this Jason reads: {RenderText.Escaped(why)}.");

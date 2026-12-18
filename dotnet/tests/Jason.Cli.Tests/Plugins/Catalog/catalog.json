@@ -8,8 +8,8 @@
   "notification": "https://github.com/reply-team/jason-ai/blob/main/docs/contracts/notifications/notification.send.md",
   "subscription": "https://github.com/reply-team/jason-ai/blob/main/docs/contracts/subscriptions/subscription.handle.md",
   "authoring": "https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md",
-  "submit": "https://example.test/jason-plugins/issues/new?template=submit-plugin.yml",
-  "update": "https://example.test/jason-plugins/issues/new?template=update-plugin.yml"
+  "submit": "https://github.com/example-owner/jason-plugins/issues/new?template=submit-plugin.yml",
+  "update": "https://github.com/example-owner/jason-plugins/issues/new?template=update-plugin.yml"
  },
  "categories": [
   "Outreach",
