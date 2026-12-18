@@ -24,10 +24,11 @@ public class DesktopDenyListTests
 {
     /// <summary>
     /// The verbs that ask the runtime nothing, or only to stop and start (<c>DefaultActorTests.NotRun</c>), which the chat's
-    /// agent keeps: reads of this installation that change nothing. The reads under <c>runtime</c> and <c>update</c> are
-    /// not among them: the deny list takes those nouns away whole.
+    /// agent keeps: reads of this installation that change nothing, and the two reads of the plugin catalog, which in a chat
+    /// read only the address the CLI was built with. The reads under <c>runtime</c> and <c>update</c> are not among them:
+    /// the deny list takes those nouns away whole.
     /// </summary>
-    private static readonly string[] ReadsTheAgentKeeps = ["status", "logs", "doctor"];
+    private static readonly string[] ReadsTheAgentKeeps = ["status", "logs", "doctor", "plugin search", "plugin info"];
 
     /// <summary>
     /// The verbs the chat refuses beyond the CLI's table of verbs that take no default actor: adding a role, whose entry
@@ -95,7 +96,7 @@ public class DesktopDenyListTests
         "campaign get", "campaign list", "campaign list-contacts", "campaign summary", "contact get", "contact list",
         "contact thread", "contact threads", "decision get", "decision list", "events sources", "journal kinds", "journal list",
         "launches list",
-        "logs", "operation describe", "plugin list", "preference list", "project get", "project list", "reply count", "report get",
+        "logs", "operation describe", "plugin info", "plugin list", "plugin search", "preference list", "project get", "project list", "reply count", "report get",
         "report list", "role list", "rolenote get", "rolenote list", "route list", "route resolve", "sender list", "status",
         "subscription list", "subscription runs", "suppression list", "workitem count", "workitem get", "workitem list",
         "workitem wait",

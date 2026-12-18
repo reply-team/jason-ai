@@ -441,6 +441,8 @@ public class DefaultActorTests
         ["runtime autostart disable"] = "changes this machine's logon registration and asks the runtime nothing",
         ["runtime autostart status"] = "reads this machine's logon registration and asks the runtime nothing",
         ["plugin install"] = "reads a release before it asks for a reload; PluginInstallCommandTests holds the reload's actor",
+        ["plugin search"] = "reads the plugin catalog and asks the runtime nothing; PluginCatalogCommandTests holds the one request it makes",
+        ["plugin info"] = "reads the plugin catalog and asks the runtime nothing; PluginCatalogCommandTests holds the one request it makes",
         ["ui install"] = "places a release's build and asks the runtime nothing",
         ["ui open"] = "opens Jason Desktop and asks the runtime nothing; under --web, only with a build of one's own, it asks what ui pair asks; UiCommandsTests holds both",
         ["journal watch"] = "holds the journal's stream open until interrupted, only reads and sends no actor; JournalWatchTests holds what it prints",
