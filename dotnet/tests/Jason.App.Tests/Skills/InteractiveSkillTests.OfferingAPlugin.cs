@@ -82,7 +82,7 @@ public partial class InteractiveSkillTests
     /// The offer is one sentence with the entry's state, and each state is said for what it is: Jason's own ready plugin is
     /// installed on a yes and its grants, and a provider's route or a notification plugin's channel, follow by customising-jason; an outside author's is not installed by
     /// Jason in this release and its page is given; a Coming soon entry is planned and not installable, with no command, no
-    /// date and no promise. The card of one entry is shown where the host draws it, and it is not the person's yes.
+    /// date and no promise; one the catalog lists as not installable is never called ready. The card of one entry is shown where the host draws it, and it is not the person's yes.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
@@ -96,6 +96,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("**Ready, and an outside author's** (`install_command` is null)", skill, StringComparison.Ordinal);
         Assert.Contains("Jason does not install an outside author's plugin in this release; give its page, the entry's `url`", skill, StringComparison.Ordinal);
         Assert.Contains("**Coming soon**: say the Reply team plans it and it cannot be installed. Nothing more: no command, no date, no promise.", skill, StringComparison.Ordinal);
+        Assert.Contains("**Not installable** (`state` is `not_installable`, with no `install_command`): say the catalog lists it but no command here can install it. Never call it ready, and offer no command and no date for it.", skill, StringComparison.Ordinal);
         Assert.Contains("`show_plugin` (in Claude Code, `mcp__plugin_jason_jason__show_plugin`) with `plugin_id`", skill, StringComparison.Ordinal);
         Assert.Contains("The card is not the person's yes, and it installs nothing", skill, StringComparison.Ordinal);
     }
