@@ -33,6 +33,8 @@ public class ConfinedVerbsTests
         ["subscription rewind"] = ["subscription", "rewind", "--kind", "campaign_created", "--since", "2026-10-12T00:00:00Z"],
         ["runtime"] = ["runtime", "status"],
         ["plugin install"] = ["plugin", "install", "fake-provider"],
+        ["plugin update"] = ["plugin", "update"],
+        ["plugin remove"] = ["plugin", "remove", "fake-provider"],
         ["plugin reload"] = ["plugin", "reload"],
         ["plugin new"] = ["plugin", "new", "acme-crm"],
         ["plugin submit"] = ["plugin", "submit", Path.Combine(Path.GetTempPath(), "acme-crm"), "--no-open"],

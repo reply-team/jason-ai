@@ -160,8 +160,15 @@ names and reload again. Where the person wants their package listed in the plugi
 <folder> --repo <its public GitHub repository>` checks it as `validate` does, reads the catalog, and opens the
 catalog's update form where it already lists the id from that repository, its submission form otherwise; it sends
 nothing, and the person fills the form in and sends it. A warning on stderr that the catalog lists the id from another
-repository means the catalog will refuse it: say so, and offer a different id. A package built here is yours: an update and `jason plugin install` leave it as it is unless
-the person says otherwise. The plugin guide is `docs/plugins.md`
+repository means the catalog will refuse it: say so, and offer a different id. A package built here is yours: an update,
+`jason plugin update` and `jason plugin install` leave it as it is unless the person says otherwise.
+
+`jason plugin update` brings the packages this release publishes that are placed here to the release's version and says
+what became of each; one edited here is left. `jason plugin remove <id>` takes a package off, Jason's own or one built
+here, which no command puts back, so it is run only on the person's word for that package. The runtime is asked to
+reload without it first: when a route still names the plugin, the runtime refuses, the package is put back, and the
+answer names the route under `routes`; unset that route on the person's word (`jason route unset`) and run the remove
+again. Its grants and configuration stay in the settings file, and `settings_kept` names them. The plugin guide is `docs/plugins.md`
 (<https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md>). For an example, read a package already in the plugins folder: the smallest one a
 release publishes is `ntfy`, which `jason plugin install ntfy` places there if it is not, and `reply` is the one
 provider.

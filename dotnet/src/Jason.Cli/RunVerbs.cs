@@ -5,8 +5,8 @@ namespace Jason.Cli;
 /// <summary>
 /// The verbs the CLI refuses inside a run, where the environment names an attempt (<c>JASON_ATTEMPT_ID</c>), as the
 /// runtime refuses a run the operations that change Jason itself: the ones that write this installation — its executable,
-/// its skills, its UI, its plugins, its runtime and its logon registration — carry it off the machine or onto it, or start
-/// a program in a terminal. Refused locally, before anything is read, written or asked; every read stays, and outside a
+/// its skills, its UI, its plugins, its runtime and its logon registration — carry it off the machine or onto it, start
+/// a program in a terminal, or open the person's browser on a form. Refused locally, before anything is read, written or asked; every read stays, and outside a
 /// run nothing changes.
 /// </summary>
 /// <remarks>
@@ -29,6 +29,10 @@ public static class RunVerbs
         "skills update",
         "ui install",
         "plugin install",
+        "plugin update",
+        "plugin remove",
+        "plugin new",
+        "plugin submit",
         "session open",
         "runtime start",
         "runtime stop",

@@ -56,7 +56,7 @@ Jason's notifications to the person's own chat, so it is no answer to "can Jason
 nothing answers, say so in one sentence: the catalog lists nothing that does it.
 
 Where one entry might be on this machine already, `jason plugin list` shows the plugins placed here; a placed plugin is
-not offered again, and what it still needs, its grants and its route, is `customising-jason`'s.
+not offered again, and what it still needs, its grants and its route or channel, is `customising-jason`'s.
 
 ## 3. The offer, in one sentence with its state
 
@@ -72,8 +72,10 @@ the one sentence below. Where the tool is not there, the sentence alone.
   jason plugin install slack
   ```
 
-  Then the plugin still has nothing granted and no operation goes to it: its grants and its route follow, each on the
-  person's word, as `customising-jason` says, and a secret it needs is the person's own to type. If the install answers
+  Then the plugin still has nothing granted and nothing goes to it: its grants follow, and then, for a provider, its
+  route, as `customising-jason` says, or, for a notification plugin such as Slack, never a route but its channel in the
+  settings file, as `operating-the-installation` says; each on the person's word, and a secret it needs is the
+  person's own to type. If the install answers
   that this release publishes no such package, the catalog is ahead of this release: say so, and `jason update check`
   says whether a newer one is out.
 - **Ready, and an outside author's** (`install_command` is null): say it is its author's plugin, not Jason's, and that

@@ -20,8 +20,9 @@ The runtime starts the shipped executable in plugin-host mode, which runs exactl
 and exits**: globals do not survive, there is no plugin-local state and no warm pool. The engine is
 Jint, embedded in that host, so there is no Node, no npm install step and no native module — a
 package is the JavaScript you ship in it. Official and community plugins use exactly this mechanism;
-there is no private extension path. What is **not** here yet: `plugin update|remove` (`plugin install`
-places only a package a release publishes, and any other is a directory copied in); signing and trust.
+there is no private extension path. What is **not** here yet: a command that installs a package
+no release publishes (`plugin install` and `plugin update` place only a release's own, `plugin remove` takes any
+package off, and any other is a directory copied in); signing and trust.
 The plugin store's catalog lists Jason's own plugins and the ones the Reply team plans; `jason plugin search` and
 `jason plugin info` read it (§4).
 
@@ -326,8 +327,9 @@ entries every word occurs in, in the id, name, description, kind, category or a 
 this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
 state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
 that installs it where this release publishes that plugin (the catalog runs ahead of releases, so a ready plugin of Jason's
-own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field null and is said
-to be planned and not installable. An entry whose availability is neither of the two is `not_installable`. An entry of the
+own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field (version, digest,
+licence, stars) null whatever the file says and is said to be planned and not installable, and a ready entry of Jason's own
+has no stars, Official standing in their place, as on the catalog card. An entry whose availability is neither of the two is `not_installable`. An entry of the
 file that is no entry this Jason reads (an id that is no plugin's, a name, description, kind, availability or tags missing)
 is left out and counted, as `skipped` in `plugin search`'s answer, and the others answer; `plugin info` names the count
 when it finds no entry of the id asked for. Under `--human` every word the catalog gave reaches the terminal with a control
@@ -363,8 +365,40 @@ capability — and `settings_file`, the settings file this CLI uses; with `--hum
 with its message and, for each capability the plugin asks for and is granted nothing of, one sentence naming what it
 asks for and the `jason plugin grant` command that grants it, in force at once. A
 `.staging-<id>-…` or `.old-<id>-…` directory beside the
-packages is what an interrupted install left: the runtime never reads it, and an `.old-` one holds the package
-the install replaced. Every other package is installed by copying its directory in.
+packages is what an interrupted install, update or remove left: the runtime never reads it, and an `.old-` one holds
+the package an install or an update replaced, or the one a remove was taking off. Every other package is installed by
+copying its directory in.
+
+**Keeping one current, taking one off.** `jason plugin update [<id>]` brings the packages placed here that the release
+you run publishes to the version it publishes, from the release `plugin install` reads and through the same two
+checks. A package at an earlier version the release's record holds is replaced whole; one already at the published
+digest is left, and said so (`current`); one the record does not know — built or edited on this machine, or older
+than the record — a later one, and one that cannot be read are left as they are (`left`), and
+`jason plugin install <id> --replace` swaps one. With no id it looks at every package placed here that the release
+publishes, and its body says of each its `installed` and `published` versions and its `state`; with an id, an id the
+release does not publish is refused (`plugin_not_published`), naming those it does publish, and so is one that is not
+placed (`plugin_not_placed`), naming `jason plugin install <id>`. Where a package was replaced it asks the reload
+once, as `plugin install` does, and a reload the runtime refuses leaves the packages placed and exits 1 with
+`load: rejected`; one it took and did not answer in time leaves them placed too and exits 1 with `request_timed_out`
+under `error` and no `load`, and `jason plugin list` says what it loaded. A package that could not be fetched, checked or moved in is left as it was (`failed`), and the verb
+exits 1. `jason plugin remove <id>` takes the package placed as `<id>` off, the release's or one of your own: it moves
+`~/.jason/plugins/<id>` aside, asks the runtime to reload without it, and deletes it once the runtime has loaded its
+plugins without it. A runtime that refuses — a route still names the plugin (`route_plugin_unknown`,
+[docs/routing.md](routing.md) §6), say — keeps the plugins it had, and the package is put back as it was: the verb
+exits 1 with `removed: false`, `load: rejected`, the refusal under `error` and each such route under `routes`, and
+`jason route unset` takes one away. With no runtime answering nothing is removed and the verb exits 3: only the
+runtime can say whether a route names the plugin, and a route that names a plugin no package is placed for keeps the
+next start from loading any plugin. A runtime that takes the reload and does not answer it in time is
+`request_timed_out`, exit 1: the package is put back, since only an answer says the runtime loaded its plugins
+without it; it may have, so `jason plugin list` says what it loaded, and `jason plugin reload` loads the package again.
+A remove stopped between the move and the runtime's answer (its console closed, say) can leave the package as
+`~/.jason/plugins/.old-<id>-<n>` with nothing at `~/.jason/plugins/<id>`, which a route that still names the plugin
+keeps the next start from loading any plugin with: move it back as `~/.jason/plugins/<id>`, and run
+`jason plugin remove <id>` again if it is to go. Its grants and configuration under `Plugins:Grants:<id>` and
+`Plugins:Config:<id>`, its routes and the data are never touched; the body's `settings_kept` names the keys the
+settings file still holds for the id, never a value, and a package placed again under that id is granted and
+configured by them. Neither verb reads the catalog or writes a setting, and neither starts a runtime; `remove` reads
+the settings file only to name, by key and never by value, the grants and configuration it leaves for the id.
 Step 3 of [the wiring check](golden-path.md) runs the verb.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
@@ -382,7 +416,8 @@ not at all, and never over a folder already there, which exits 1 and is left as 
 `main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
 validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
 under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
-runtime nothing and loads nothing: the next reload does.
+runtime nothing and loads nothing: the next reload does. Inside a run it is refused before anything is written, as
+`plugin install` is.
 
 `jason plugin submit <dir> [--repo <url>]` checks a package as `plugin validate` does (§12), then reads the plugin
 store's catalog as `jason plugin search` does, and opens in the default browser one of the two forms the catalog
@@ -395,8 +430,9 @@ package is published in, and the author fills it in and sends it there. Whatever
 printed only where it is an https address on github.com itself, on its own port and with no user in the address: the
 store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to. A package the
 check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
-or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop or
-inside a run it is refused before any request, as for `plugin search`. Under `JASON_CONFINED`, set on a chat turn that
+or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop it
+is refused before any request, as for `plugin search`. Inside a run the verb is refused whole before anything is read or
+asked, as `plugin install` is: nothing inside a run opens a page in the person's browser. Under `JASON_CONFINED`, set on a chat turn that
 can only read and propose, the verb is refused whole before any request, as `ui` and `session` are: such a turn opens no
 page in the person's browser. There is no verb that takes a listing away.
 
@@ -1908,8 +1944,8 @@ are the operations' own examples; §7 says how to drive one through the host by 
   through a role; nothing in this version follows a cause further back, or bounds how often a kind's chains run.
 - **Notification plugins are not routed**: a route to one is refused at activation with
   `route_plugin_kind_not_invocable`; they are reached through the `Notifications` settings instead (§14).
-- **One install verb, for a release's own packages; no signing, no trust model.** Any other package is
-  installed by copying a directory.
+- **A release's own packages are installed and updated by a command; no signing, no trust model.** Any other package
+  is installed, and updated, by copying a directory; `jason plugin remove` takes any package off.
 - **The catalog is read, not installed from.** `plugin search` and `plugin info` say what the plugin store lists; an
   entry that is not a package a release publishes, an outside author's or one coming soon, is installed by no command.
 

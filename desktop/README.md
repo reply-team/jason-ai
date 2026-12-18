@@ -482,9 +482,9 @@ and, where a Full access turn could follow in this run, that only a Full access 
   - a change outside the chat's folders is one card, "Change a file outside the chat's folders", for Write and Edit
     alike, an append among them, a `~` of the home folder taken as the file tools take it; inside them as before;
   - every `jason` verb runs with no card but the forms of `askingCardedForms`: `uninstall`, `import`, `export`,
-    `update rollback` and `plugin grant` in every form, and a verb that changes the installation in a form that names
+    `update rollback`, `plugin grant` and `plugin remove` in every form, and a verb that changes the installation in a form that names
     another source, place, ref or version, while its plain form, which takes the release's own, runs with no card:
-    `update apply` with `--version` or `--feed`; `plugin install` with `--feed` or `--replace`; `skills install` and
+    `update apply` with `--version` or `--feed`; `plugin install` with `--feed` or `--replace`; `plugin update` with `--feed`; `skills install` and
     `skills update` with `--source`, `--feed`, `--root` or `--ref`; `ui install` with `--feed`; and `install` with
     `--retire`. The program or the command a role will be run by is such a source too: `profile create` and
     `profile update` keep a card with `--program`, `--cli-command` or `--file`. Each is a card, its words told in any

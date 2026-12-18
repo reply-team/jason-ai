@@ -858,6 +858,10 @@ public class InsideARunInstallationVerbsTests
         "skills update",
         "ui install",
         "plugin install reply",
+        "plugin update",
+        "plugin remove reply",
+        "plugin new acme-crm",
+        "plugin submit acme-crm",
         "session open",
         "runtime start",
         "runtime stop",
@@ -926,7 +930,7 @@ public class InsideARunInstallationVerbsTests
     public void The_bar_refuses_exactly_these_verbs()
     {
         Assert.Equal(
-            Writes.Select(row => row.Data.Replace(" <file>", string.Empty, StringComparison.Ordinal).Replace(" reply", string.Empty, StringComparison.Ordinal)).Order(StringComparer.Ordinal),
+            Writes.Select(row => row.Data.Replace(" <file>", string.Empty, StringComparison.Ordinal).Replace(" reply", string.Empty, StringComparison.Ordinal).Replace(" acme-crm", string.Empty, StringComparison.Ordinal)).Order(StringComparer.Ordinal),
             RunVerbs.Writes.Order(StringComparer.Ordinal));
     }
 

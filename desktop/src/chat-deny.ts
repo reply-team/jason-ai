@@ -190,10 +190,12 @@ export interface CardedForm {
 /**
  * The forms that keep a card in Ask first and Auto-edit where the turn's hook rides them, from Claude Code's floor of Full
  * access on: taking the installation off the machine, placing an archive over it, writing it into an archive, putting
- * back the executable an update replaced and granting a plugin what it may reach, in every form; and every verb that
+ * back the executable an update replaced, granting a plugin what it may reach and taking a plugin package off, which may
+ * be one of the person's own that no release can put back, in every form; and every verb that
  * changes the installation in a form that names another source, place, ref or version, by one rule: the plain form,
  * which takes the release's own, runs with no card, and a form that names another keeps one. So `update apply` with a
- * version or a feed, `plugin install` from another feed or over the package there, `skills install` and `skills update`
+ * version or a feed, `plugin install` from another feed or over the package there, `plugin update` from another feed,
+ * `skills install` and `skills update`
  * from another source, feed, root or ref, `ui install` from another feed, and `install` told an executable to retire;
  * the search path a terminal has, which `install --terminal-path` gives, names no source and runs with no card. A
  * program a role will be run by is a source of code too: an option of `profile create` and `profile update` that names
@@ -210,6 +212,8 @@ export const askingCardedForms: readonly CardedForm[] = [
     { verb: 'update apply', options: ['--version', '--feed'] },
     { verb: 'plugin grant' },
     { verb: 'plugin install', options: ['--feed', '--replace'] },
+    { verb: 'plugin update', options: ['--feed'] },
+    { verb: 'plugin remove' },
     { verb: 'skills install', options: ['--source', '--feed', '--root', '--ref'] },
     { verb: 'skills update', options: ['--source', '--feed', '--root', '--ref'] },
     { verb: 'ui install', options: ['--feed'] },
@@ -235,7 +239,7 @@ export const cliCommandTree: readonly string[] = [
     'contact list', 'contact thread', 'contact threads', 'contact update', 'decision answer', 'decision get', 'decision list', 'decision raise',
     'doctor', 'events backfill', 'events signal', 'events sources', 'export', 'import', 'install', 'journal append', 'journal kinds', 'journal list',
     'journal watch', 'launches lift', 'launches list', 'logs', 'notification disable', 'notification enable', 'operation describe', 'plugin grant', 'plugin info', 'plugin install', 'plugin list',
-    'plugin new', 'plugin reload', 'plugin revoke', 'plugin search', 'plugin submit', 'plugin validate', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
+    'plugin new', 'plugin reload', 'plugin remove', 'plugin revoke', 'plugin search', 'plugin submit', 'plugin update', 'plugin validate', 'preference list', 'preference set', 'preference unset', 'profile create', 'profile disable', 'profile enable',
     'profile get', 'profile list', 'profile set-default', 'profile unset-default', 'profile update', 'project create', 'project get', 'project link',
     'project list', 'project update', 'reply count', 'reply record', 'report get', 'report list', 'report submit', 'role add', 'role list',
     'role set-profile', 'rolenote get', 'rolenote list', 'rolenote set', 'route list', 'route resolve', 'route set', 'route unset',

@@ -206,13 +206,12 @@ public sealed class PluginSubmitCommandTests : IDisposable
     }
 
     /// <summary>
-    /// As for <c>plugin search</c>: in a chat of Jason Desktop or inside a run only the compiled catalog is read, and another
-    /// is refused before any request.
+    /// As for <c>plugin search</c>: in a chat of Jason Desktop only the compiled catalog is read, and another is refused
+    /// before any request. Inside a run the verb is refused whole (InsideARunTests).
     /// </summary>
     [Theory]
     [InlineData("JASON_CHAT_TURN")]
-    [InlineData("JASON_ATTEMPT_ID")]
-    public async Task In_a_chat_or_a_run_another_catalog_address_is_refused_before_any_request(string variable)
+    public async Task In_a_chat_another_catalog_address_is_refused_before_any_request(string variable)
     {
         var chat = new Dictionary<string, string> { [variable] = variable == "JASON_ATTEMPT_ID" ? "att_01JBZ3X7Q9K2M4N6P8R0S2T4V6" : "1" };
 

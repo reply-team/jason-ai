@@ -13,12 +13,14 @@ namespace Jason.Cli.Commands;
 
 /// <summary>
 /// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, an author's check of a
-/// package, and five verbs that are no operation. <c>install</c> places a package the release publishes in the plugins
+/// package, and seven verbs that are no operation. <c>install</c> places a package the release publishes in the plugins
 /// directory and then asks for the same reload <c>reload</c> asks for. <c>search</c> and <c>info</c> read the plugin
 /// store's catalog (<see cref="PluginCatalogCommands"/>) and ask the runtime nothing. <c>new</c> writes a skeleton as a
 /// new folder in the plugins directory and asks the runtime nothing. <c>submit</c> asks what <c>validate</c> asks, reads
-/// the catalog, and opens, or prints, the catalog's update or submission form, sending nothing. A package of a person's
-/// own is still a directory copied in by hand, and a reload that finds a broken package changes nothing.
+/// the catalog, and opens, or prints, the catalog's update or submission form, sending nothing. <c>update</c> and
+/// <c>remove</c> bring the placed packages to the release's or take one off (<see cref="PluginPackageCommands"/>), and ask
+/// only that reload. A package of a person's own is still a directory copied in by hand, and a reload that finds a broken
+/// package changes nothing.
 /// </summary>
 public static class PluginCommands
 {
@@ -27,10 +29,12 @@ public static class PluginCommands
         ArgumentNullException.ThrowIfNull(env);
         ArgumentNullException.ThrowIfNull(actor);
 
-        var plugin = new Command("plugin", "Look a plugin up in the plugin store's catalog, place a plugin package the release publishes, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back; and, for an author, write a new package's skeleton, check a package as a reload would, and open the catalog's form to list it.");
+        var plugin = new Command("plugin", "Look a plugin up in the plugin store's catalog, place a plugin package the release publishes, bring the placed ones to the release's or take one off, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back; and, for an author, write a new package's skeleton, check a package as a reload would, and open the catalog's form to list it.");
         plugin.Subcommands.Add(PluginCatalogCommands.Search(env));
         plugin.Subcommands.Add(PluginCatalogCommands.Info(env));
         plugin.Subcommands.Add(Install(env, actor));
+        plugin.Subcommands.Add(PluginPackageCommands.Update(env, actor));
+        plugin.Subcommands.Add(PluginPackageCommands.Remove(env, actor));
         plugin.Subcommands.Add(List(env, actor));
         plugin.Subcommands.Add(Reload(env, actor));
         plugin.Subcommands.Add(Grant(env, actor, revoke: false));
@@ -157,44 +161,21 @@ public static class PluginCommands
     /// </summary>
     private static async Task<(PluginLoad Load, int Exit, ErrorBody? Refusal, PluginDto? Loaded)> LoadAsync(CliEnvironment env, PluginPlaced placed, InstallRequest request, CancellationToken cancellationToken)
     {
-        var body = RequestBody.Empty()
-            .Set("reason", request.Reason)
-            .SetActor(request.Actor);
-
-        // The envelope of a runtime that could not be asked is read here, not printed: it is an answer to this verb.
-        using var unasked = new StringWriter();
-        var (_, response) = await OperationRunner.SendAsync(env with { Out = unasked }, Operations.PluginReload, body, cancellationToken).ConfigureAwait(false);
-        if (response is null)
+        var answer = await PluginReload.AskAsync(env, request.Reason, request.Actor, cancellationToken).ConfigureAwait(false);
+        switch (answer.Load)
         {
-            env.Error.WriteLine(Envelope(unasked.ToString())?.Code == CliErrors.Unauthorized
-                ? $"The runtime at the descriptor's address refused the descriptor's capability token, so {placed.Id} loads at the runtime's next start."
-                : $"No runtime answered, so {placed.Id} loads at the runtime's next start, or at `jason plugin reload` once one runs; then `jason plugin list --human` says what it asks for and what it is granted.");
-            return (PluginLoad.AtNextStart, ExitCodes.Success, null, null);
-        }
-
-        if (!response.IsSuccess)
-        {
-            var refusal = OperationRunner.ErrorText(response);
-            env.Error.WriteLine($"{placed.Id} is placed, and the runtime refused to reload: {refusal}");
-            return (PluginLoad.Rejected, ExitCodes.ApiError, Envelope(refusal), null);
-        }
-
-        // The runtime answers a reload it performs with 200 and a reload it refuses with an error envelope; there is no
-        // third answer to read.
-        var registry = RenderText.Read<PluginRegistryDto>(response.Body);
-        var loaded = registry?.Plugins?.FirstOrDefault(plugin => string.Equals(plugin.Id, placed.Id, StringComparison.Ordinal));
-        return (PluginLoad.Activated, ExitCodes.Success, null, loaded);
-    }
-
-    private static ErrorBody? Envelope(string text)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<ErrorResponse>(text, JasonJson.Options)?.Error;
-        }
-        catch (JsonException)
-        {
-            return null;
+            case PluginLoad.AtNextStart:
+                env.Error.WriteLine(answer.TokenRefused
+                    ? $"The runtime at the descriptor's address refused the descriptor's capability token, so {placed.Id} loads at the runtime's next start."
+                    : $"No runtime answered, so {placed.Id} loads at the runtime's next start, or at `jason plugin reload` once one runs; then `jason plugin list --human` says what it asks for and what it is granted.");
+                return (PluginLoad.AtNextStart, ExitCodes.Success, null, null);
+            case PluginLoad.Rejected:
+                env.Error.WriteLine($"{placed.Id} is placed, and the runtime refused to reload: {answer.RefusalText}");
+                return (PluginLoad.Rejected, ExitCodes.ApiError, answer.Refusal, null);
+            default:
+                var registry = RenderText.Read<PluginRegistryDto>(answer.Registry!);
+                var loaded = registry?.Plugins?.FirstOrDefault(plugin => string.Equals(plugin.Id, placed.Id, StringComparison.Ordinal));
+                return (PluginLoad.Activated, ExitCodes.Success, null, loaded);
         }
     }
 

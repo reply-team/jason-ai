@@ -22,8 +22,9 @@ namespace Jason.App.Tests;
 /// <summary>
 /// A plugin through the shipped executable and nothing else: a package copied into the data directory, a
 /// runtime started in the background, the package listed with its digest, a reload that refuses a broken
-/// manifest and leaves the running snapshot exactly as it was, the repaired package activated, and one
-/// invocation that actually runs.
+/// manifest and leaves the running snapshot exactly as it was, the repaired package activated, one
+/// invocation that actually runs, and the package taken off by <c>jason plugin remove</c>: put back while a route
+/// still names it, since the runtime refuses the reload without it, and gone once the route is.
 /// </summary>
 /// <remarks>
 /// Every step is a child <c>jason</c> process except the invocation itself, which the test performs by building
@@ -137,6 +138,27 @@ public class PluginFlowEndToEndTests
             var status = await Ok(JasonAsync(root, "runtime", "status", "--human"));
             Assert.Contains("Plugins:    1 active", status.Output, StringComparison.Ordinal);
             Assert.Contains(reloadedSnapshot, status.Output, StringComparison.Ordinal);
+
+            // Taking the package off while a route still names it: the runtime refuses the reload without it, so the
+            // package is put back as it was and the plugin stays loaded; with the route gone, the same verb takes it off.
+            await Ok(JasonAsync(root, "route", "set", "--global", "--plugin", PluginId, "--binding", """{"workspace":"ws"}""", "--actor", "human:tester"));
+            var kept = await JasonAsync(root, "plugin", "remove", PluginId);
+            Assert.True(kept.ExitCode == ExitCodes.ApiError, $"stdout: {kept.Output}{Environment.NewLine}stderr: {kept.Error}");
+            var refusedRemove = Json(kept);
+            Assert.False((bool)refusedRemove["removed"]!);
+            Assert.Equal("rejected", (string?)refusedRemove["load"]);
+            Assert.Equal("Routes:Default", (string?)Assert.Single(refusedRemove["routes"]!.AsArray()));
+            Assert.Equal(digest, PackageDigest.Compute(package).Digest);
+            Assert.Equal(PluginId, (string?)Assert.Single(Json(await Ok(JasonAsync(root, "plugin", "list")))["plugins"]!.AsArray())!["id"]);
+
+            await Ok(JasonAsync(root, "route", "unset", "--global", "--actor", "human:tester"));
+            var removed = Json(await Ok(JasonAsync(root, "plugin", "remove", PluginId)));
+            Assert.True((bool)removed["removed"]!);
+            Assert.Equal("activated", (string?)removed["load"]);
+            Assert.Equal(["Plugins:Grants:fake-provider"], removed["settings_kept"]!.AsArray().Select(key => (string?)key));
+            Assert.False(Directory.Exists(package));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(paths.PluginsDirectory));
+            Assert.Empty(Json(await Ok(JasonAsync(root, "plugin", "list")))["plugins"]!.AsArray());
 
             AssertSuccess(await JasonAsync(root, "runtime", "stop"));
             Assert.False(File.Exists(paths.DescriptorFile));
