@@ -80,7 +80,7 @@ public partial class InteractiveSkillTests
 
     /// <summary>
     /// The offer is one sentence with the entry's state, and each state is said for what it is: Jason's own ready plugin is
-    /// installed on a yes and its grants and route follow by customising-jason; an outside author's is not installed by
+    /// installed on a yes and its grants, and a provider's route or a notification plugin's channel, follow by customising-jason; an outside author's is not installed by
     /// Jason in this release and its page is given; a Coming soon entry is planned and not installable, with no command, no
     /// date and no promise. The card of one entry is shown where the host draws it, and it is not the person's yes.
     /// </summary>
@@ -92,7 +92,7 @@ public partial class InteractiveSkillTests
         Assert.Contains("## 3. The offer, in one sentence with its state", skill, StringComparison.Ordinal);
         Assert.Contains("**Ready, and Jason's own** (`install_command` is not null)", skill, StringComparison.Ordinal);
         Assert.Contains("On their yes, run its `install_command`", skill, StringComparison.Ordinal);
-        Assert.Contains("its grants and its route follow, each on the person's word, as `customising-jason` says", skill, StringComparison.Ordinal);
+        Assert.Contains("its grants follow, and then, for a provider, its route, as `customising-jason` says, or, for a notification plugin such as Slack, never a route but its channel in the settings file, as `operating-the-installation` says; each on the person's word", skill, StringComparison.Ordinal);
         Assert.Contains("**Ready, and an outside author's** (`install_command` is null)", skill, StringComparison.Ordinal);
         Assert.Contains("Jason does not install an outside author's plugin in this release; give its page, the entry's `url`", skill, StringComparison.Ordinal);
         Assert.Contains("**Coming soon**: say the Reply team plans it and it cannot be installed. Nothing more: no command, no date, no promise.", skill, StringComparison.Ordinal);

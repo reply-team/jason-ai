@@ -220,7 +220,7 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   files, placing the release's UI as the default build, placing a plugin package the release publishes — rather than ask the runtime anything (`ui install`
   and `plugin install` are verbs under nouns whose other verbs are operations, `plugin install` asks only the reload
   `plugin reload` asks and never starts a runtime, and the verb-map tests hold the `ui` group to its three
-  operations, `install` and `open`, by what each verb sends, and the `plugin` group to its seven operations, `install`,
+  operations, `install` and `open`, by what each verb sends, and the `plugin` group to its five operations, `install`,
   `search`, `info`, `new`, `submit`, `update` and `remove`, the same way); `jason plugin search` and `jason plugin info` read the plugin
   store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another
   (refused in a chat of Jason Desktop and inside a run), as `plugin install` reads the release feed — they read no settings,
@@ -233,8 +233,9 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   `jason plugin update` brings the packages placed here that the running release publishes to that release's, through the
   installer `plugin install` uses, leaving a package the release's record does not know as it is, and `jason plugin remove`
   takes a placed package off only once the runtime has reloaded without it, putting it back when the reload is refused
-  or nobody answers — of the runtime both ask only the reload `plugin reload` asks, neither reads the catalog or a
-  setting, and neither touches a grant, a configuration or a route;
+  or nobody answers — of the runtime both ask only the reload `plugin reload` asks, neither reads the catalog or writes
+  a setting, `remove` reads the settings file only to name, by key and never by value, the grants and configuration it
+  leaves for the id, and neither touches a grant, a configuration or a route;
   `jason ui open` opens Jason Desktop at what waits or at one item by the desktop's own `jason-desktop:` link, a window
   the runtime never knows exists, so it asks the runtime nothing, and only under `--web`, where a build of one's own is
   installed, what `jason ui pair` asks; `jason logs` reads the
