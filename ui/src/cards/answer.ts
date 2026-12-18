@@ -4,10 +4,10 @@
 // that is missing or of another type is absent, and the card draws a dash where Desktop's Dashboard would.
 import type { CampaignSummaryRow, ModeInForce } from '../api/types';
 
-/** The five cards the page draws, named by the tool that answers with them. */
-export type CardName = 'today' | 'agent' | 'needs' | 'start' | 'agents';
+/** The seven cards the page draws, named by the tool that answers with them. */
+export type CardName = 'today' | 'agent' | 'needs' | 'start' | 'agents' | 'plugins' | 'plugin';
 
-const cardNames: readonly CardName[] = ['today', 'agent', 'needs', 'start', 'agents'];
+const cardNames: readonly CardName[] = ['today', 'agent', 'needs', 'start', 'agents', 'plugins', 'plugin'];
 
 /** One daily point of a series: the moment its day starts, and its count. */
 export interface Point {
@@ -274,12 +274,72 @@ export interface NeedsFacts {
     settled: { kind: 'approval' | 'question'; id: string; status: string | null; by: Actor | null } | null;
 }
 
+/** Where an entry of the plugin store's catalog stands: ready, planned and not installable yet, or a state not known. */
+export type PluginState = 'ready' | 'coming_soon' | 'not_installable';
+
+/** One entry of the catalog as the Plugins card lists it: never a version, a digest, stars or a command. */
+export interface PluginRow {
+    id: string;
+    name: string;
+    description: string | null;
+    state: PluginState;
+    kind: string | null;
+    tags: string[];
+    official: boolean;
+    /** Whether it is placed here; null where what is placed was not read. */
+    placed: boolean | null;
+}
+
+/** The Plugins card: the catalog's entries, and what is placed here. */
+export interface PluginsFacts {
+    /** Why the catalog was not read, in the CLI's words: offline, said plainly. */
+    catalogError: Refusal | null;
+    plugins: number | null;
+    ready: number | null;
+    comingSoon: number | null;
+    notInstallable: number | null;
+    skipped: number | null;
+    placed: number | null;
+    rows: PluginRow[];
+    rowsMore: boolean;
+    /** The plugins placed here that the catalog does not list; null where what is placed was not read. */
+    elsewhere: { id: string; version: string | null }[] | null;
+    /** Why what is placed here was not read. */
+    placedUnread: string | null;
+}
+
+/** The card of one entry of the catalog. */
+export interface PluginFacts {
+    id: string | null;
+    plugin: {
+        id: string;
+        name: string;
+        description: string | null;
+        state: PluginState;
+        kind: string | null;
+        tags: string[];
+        official: boolean;
+        author: string | null;
+        category: string | null;
+        version: string | null;
+        digest: string | null;
+        license: string | null;
+        stars: number | null;
+        installCommand: string | null;
+    } | null;
+    placed: boolean | null;
+    placedVersion: string | null;
+    placedUnread: string | null;
+}
+
 export type Answer =
     | (Common & { card: 'today'; today: TodayFacts })
     | (Common & { card: 'needs'; needs: NeedsFacts })
     | (Common & { card: 'agent'; agent: AgentFacts })
     | (Common & { card: 'start'; start: StartFacts })
-    | (Common & { card: 'agents'; agents: AgentsFacts });
+    | (Common & { card: 'agents'; agents: AgentsFacts })
+    | (Common & { card: 'plugins'; plugins: PluginsFacts })
+    | (Common & { card: 'plugin'; plugin: PluginFacts });
 
 type Bag = Readonly<Record<string, unknown>>;
 
@@ -694,6 +754,92 @@ function agentsCardOf(read: Bag): AgentsFacts {
     };
 }
 
+const pluginStates: readonly PluginState[] = ['ready', 'coming_soon', 'not_installable'];
+
+/** A state as the server writes it; any other word is a state this page does not know, never one to install. */
+const pluginStateOf = (value: unknown): PluginState => pluginStates.find((each) => each === value) ?? 'not_installable';
+
+const tagsOf = (value: unknown): string[] => list(value).flatMap((each) => (text(each) === null ? [] : [text(each)!]));
+
+/** A refusal as a card carries one: its code and its sentence; null where it carries none. */
+function refusalOf(value: unknown): Refusal | null {
+    const read = bag(value);
+    const message = text(read?.['message']);
+    return read === null || message === null ? null : { code: text(read['code']), message };
+}
+
+function pluginRowOf(value: unknown): PluginRow[] {
+    const read = bag(value);
+    const id = text(read?.['id']);
+    if (read === null || id === null) return [];
+    return [
+        {
+            id,
+            name: text(read['name']) ?? id,
+            description: text(read['description']),
+            state: pluginStateOf(read['state']),
+            kind: text(read['kind']),
+            tags: tagsOf(read['tags']),
+            official: read['official'] === true,
+            placed: flag(read['placed']),
+        },
+    ];
+}
+
+function pluginsOf(read: Bag): PluginsFacts {
+    return {
+        catalogError: refusalOf(read['catalog_error']),
+        plugins: count(read['plugins']),
+        ready: count(read['ready']),
+        comingSoon: count(read['coming_soon']),
+        notInstallable: count(read['not_installable']),
+        skipped: count(read['skipped']),
+        placed: count(read['placed']),
+        rows: list(read['entries']).flatMap(pluginRowOf),
+        rowsMore: read['entries_more'] === true,
+        elsewhere: Array.isArray(read['elsewhere'])
+            ? read['elsewhere'].flatMap((each) => {
+                  const id = text(bag(each)?.['id']);
+                  return id === null ? [] : [{ id, version: text(bag(each)?.['version']) }];
+              })
+            : null,
+        placedUnread: text(read['placed_unread']),
+    };
+}
+
+function pluginOf(read: Bag): PluginFacts {
+    const plugin = bag(read['plugin']);
+    const id = text(plugin?.['id']);
+    const state = pluginStateOf(plugin?.['state']);
+    const ready = state === 'ready';
+    return {
+        id: text(read['id']),
+        plugin:
+            plugin === null || id === null
+                ? null
+                : {
+                      id,
+                      name: text(plugin['name']) ?? id,
+                      description: text(plugin['description']),
+                      state,
+                      kind: text(plugin['kind']),
+                      tags: tagsOf(plugin['tags']),
+                      official: plugin['official'] === true,
+                      author: text(plugin['author']),
+                      category: text(plugin['category']),
+                      // What a package gives stands on a ready entry alone, whatever arrived.
+                      version: ready ? text(plugin['version']) : null,
+                      digest: ready ? text(plugin['digest']) : null,
+                      license: ready ? text(plugin['license']) : null,
+                      stars: ready && plugin['official'] !== true ? count(plugin['stars']) : null,
+                      installCommand: ready ? text(plugin['install_command']) : null,
+                  },
+        placed: flag(read['placed']),
+        placedVersion: text(read['placed_version']),
+        placedUnread: text(read['placed_unread']),
+    };
+}
+
 /** The answer a tool's result carries, or null for one that names no card the page draws. */
 export function readAnswer(structured: unknown): Answer | null {
     const read = bag(structured);
@@ -712,5 +858,7 @@ export function readAnswer(structured: unknown): Answer | null {
     if (card === 'needs') return { ...common, card, needs: needsCardOf(read) };
     if (card === 'agent') return { ...common, card, agent: agentOf(read) };
     if (card === 'agents') return { ...common, card, agents: agentsCardOf(read) };
+    if (card === 'plugins') return { ...common, card, plugins: pluginsOf(read) };
+    if (card === 'plugin') return { ...common, card, plugin: pluginOf(read) };
     return { ...common, card: 'start', start: startOf(read) };
 }

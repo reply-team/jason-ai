@@ -432,3 +432,32 @@ body {
         padding-right: 7px;
     }
 }
+
+/* The Plugins card: the catalog's entries as the Agents card draws its rows, a name over its one-line description. */
+.jc-console .chat-data .card-tbl.jcards-plugins {
+    font-size: 13px;
+}
+.jc-console .chat-data .jcards-plugins th {
+    padding-top: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.jc-console .chat-data .jcards-plugins td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    vertical-align: top;
+}
+.jc-console .chat-data .jcards-plugins .acct-name {
+    font-weight: 600;
+}
+.jc-console .chat-data .jcards-plugins td.jcards-plugin {
+    min-width: 9em;
+    overflow-wrap: break-word;
+}
+.jc-console .jcards-official {
+    margin-left: 6px;
+    vertical-align: middle;
+}
