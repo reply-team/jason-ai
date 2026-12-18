@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -162,7 +163,8 @@ public static partial class PluginCatalog
             throw new PluginCatalogException(PluginCatalogException.Insecure, $"The plugin catalog must be read from an https address, or http on this machine; '{address}' is not one.");
         }
 
-        using var client = UpdateHttp.Client(env);
+        var certificate = new CertificateVerdict();
+        using var client = certificate.Client(env);
         client.Timeout = Deadline;
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         UpdateFeed.SayWhoAsks(request);
@@ -186,13 +188,13 @@ public static partial class PluginCatalog
 
             text = await BoundedAsync(response, address, deadline.Token).ConfigureAwait(false);
         }
-        catch (HttpRequestException untrusted) when (Untrusted(untrusted) && !cancellationToken.IsCancellationRequested)
+        catch (HttpRequestException) when (certificate.Refused && !cancellationToken.IsCancellationRequested)
         {
-            // The site answered, and with a certificate this machine cannot trust: no network of the person's is at fault,
-            // so the sentence sends nobody to look at it.
+            // The handshake's own judgement refused the certificate that came: that is what is said, and where such a
+            // certificate comes from, since a network between that intercepts secure connections gives one too.
             throw new PluginCatalogException(
                 PluginCatalogException.Unreachable,
-                $"The plugin catalog at {address} could not be read: its site answered with a certificate this machine could not trust, so nothing it sent was read. This is the site's to mend, not this machine's network. Nothing else needs the catalog: every other verb works as before.",
+                $"The plugin catalog at {address} could not be read: it was answered with a certificate this machine does not trust, so nothing that came was read. Such a certificate comes from the site, or from a network between that intercepts secure connections, such as a public Wi-Fi's sign-in page. Nothing else needs the catalog: every other verb works as before.",
                 retryable: true);
         }
         catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException
@@ -208,12 +210,41 @@ public static partial class PluginCatalog
     }
 
     /// <summary>
-    /// A request that failed at the TLS handshake: the certificate could not be trusted, or the secure connection could not
-    /// be made with the server that answered.
+    /// Whether the handshake refused a certificate: the platform's own judgement of each certificate the catalog's
+    /// connections are answered with, recorded as it is made and never changed. The shape of the exception a failed
+    /// handshake gives cannot say it — a closed connection, an answer in plain text and an untrusted certificate all come
+    /// as one failure of the secure connection, the last two with the same inner exception — so the verdict is taken
+    /// where it is made. A handler a caller gave (a test's) makes no handshake, and nothing it fails with is a certificate.
     /// </summary>
-    private static bool Untrusted(HttpRequestException error) =>
-        error.HttpRequestError == HttpRequestError.SecureConnectionError
-        || error.InnerException is System.Security.Authentication.AuthenticationException;
+    private sealed class CertificateVerdict
+    {
+        private volatile bool _refused;
+
+        /// <summary>A certificate was judged and refused on one of the request's connections.</summary>
+        public bool Refused => _refused;
+
+        /// <summary>The client the catalog is read with: the caller's handler, or one whose handshakes report here.</summary>
+        public HttpClient Client(CliEnvironment env)
+        {
+            if (env.HttpHandler is not null)
+            {
+                return UpdateHttp.Client(env);
+            }
+
+            var handler = new SocketsHttpHandler();
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, errors) =>
+            {
+                // The platform's verdict is kept as it is: a certificate it trusts is taken, and no other.
+                if (errors != SslPolicyErrors.None)
+                {
+                    _refused = true;
+                }
+
+                return errors == SslPolicyErrors.None;
+            };
+            return new HttpClient(handler, disposeHandler: true);
+        }
+    }
 
     /// <summary>The entries every one of <paramref name="words"/> occurs in, in any case: in the id, name, description, kind, category or a tag.</summary>
     public static IReadOnlyList<PluginCatalogEntry> Matching(IReadOnlyList<PluginCatalogEntry> entries, IReadOnlyList<string> words)

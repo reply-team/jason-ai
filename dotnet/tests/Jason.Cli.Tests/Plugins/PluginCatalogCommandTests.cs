@@ -46,6 +46,10 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     private Task<int> RunAsync(HttpMessageHandler handler, IReadOnlyDictionary<string, string>? variables, params string[] args) =>
         CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, HttpHandler: handler, Variables: variables ?? new Dictionary<string, string>()), Ct);
 
+    /// <summary>The verb with no handler standing in for the network: the CLI's own client, as a person's machine runs it.</summary>
+    private Task<int> RunRealAsync(string[] args) =>
+        CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, Variables: new Dictionary<string, string>()), Ct);
+
     private JsonNode Printed() => JsonNode.Parse(_out.ToString())!;
 
     [Fact]
@@ -307,28 +311,75 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     }
 
     /// <summary>
-    /// A site that answers with a certificate this machine cannot trust is no machine offline: the refusal says what
-    /// happened, in the same code as one that could not be reached, and never sends the person to their own network.
+    /// Through a real socket: a certificate this machine cannot trust is no machine offline. The refusal says what
+    /// happened, in the same code as one that could not be reached, and names both places such a certificate comes from:
+    /// the site, or a network between that intercepts secure connections.
     /// </summary>
     [Theory]
     [InlineData("search")]
     [InlineData("info")]
     public async Task A_certificate_that_cannot_be_trusted_is_said_as_such_and_not_as_offline(string verb)
     {
-        var untrusted = new FakeHandler(_ => throw new HttpRequestException(
-            HttpRequestError.SecureConnectionError,
-            "The SSL connection could not be established, see inner exception.",
-            new System.Security.Authentication.AuthenticationException("The remote certificate is invalid according to the validation procedure.")));
+        using var server = new LoopbackTls(LoopbackTls.Answer.UntrustedCertificate);
 
-        var exit = await RunAsync(untrusted, verb == "info" ? ["plugin", "info", "slack"] : ["plugin", "search"]);
+        var exit = await RunRealAsync(verb == "info"
+            ? ["plugin", "info", "slack", "--catalog", server.Address.ToString()]
+            : ["plugin", "search", "--catalog", server.Address.ToString()]);
 
         Assert.Equal(ExitCodes.ApiError, exit);
         var error = Printed()["error"]!;
         Assert.Equal(PluginCatalogException.Unreachable, (string?)error["code"]);
         Assert.Equal(
-            "The plugin catalog at https://plugins.jasonharness.ai/catalog.json could not be read: its site answered with a certificate this machine could not trust, so nothing it sent was read. This is the site's to mend, not this machine's network. Nothing else needs the catalog: every other verb works as before.",
+            $"The plugin catalog at {server.Address} could not be read: it was answered with a certificate this machine does not trust, so nothing that came was read. Such a certificate comes from the site, or from a network between that intercepts secure connections, such as a public Wi-Fi's sign-in page. Nothing else needs the catalog: every other verb works as before.",
             (string?)error["message"]);
         Assert.DoesNotContain("offline", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Through a real socket: a handshake the network closed, and an answer in plain text where a secure one was asked
+    /// (a captive portal's page, say), are no certificate. They are said as a catalog that could not be reached, which
+    /// sends the person to their own network, where the fault is.
+    /// </summary>
+    [Theory]
+    [InlineData(LoopbackTls.Answer.PlainText)]
+    [InlineData(LoopbackTls.Answer.Closed)]
+    public async Task A_handshake_that_was_closed_or_answered_in_plain_text_is_said_as_not_reached(LoopbackTls.Answer answer)
+    {
+        using var server = new LoopbackTls(answer);
+
+        var exit = await RunRealAsync(["plugin", "search", "--catalog", server.Address.ToString()]);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        var error = Printed()["error"]!;
+        Assert.Equal(PluginCatalogException.Unreachable, (string?)error["code"]);
+        Assert.Equal(
+            $"The plugin catalog at {server.Address} could not be reached: this machine may be offline. Nothing else needs the catalog: every other verb works as before.",
+            (string?)error["message"]);
+    }
+
+    /// <summary>
+    /// A secure connection that failed for a reason the handshake's own judgement of the certificate did not give — the
+    /// transport closed under it, or a frame that was no TLS — is said as not reached, whatever the exception's shape.
+    /// </summary>
+    [Theory]
+    [InlineData("io")]
+    [InlineData("frame")]
+    public async Task A_secure_connection_that_failed_without_a_certificate_judged_is_said_as_not_reached(string inner)
+    {
+        Exception cause = inner == "io"
+            ? new IOException("Received an unexpected EOF or 0 bytes from the transport stream.")
+            : new System.Security.Authentication.AuthenticationException("Cannot determine the frame size or a corrupted frame was received.");
+        var failing = new FakeHandler(_ => throw new HttpRequestException(
+            HttpRequestError.SecureConnectionError,
+            "The SSL connection could not be established, see inner exception.",
+            cause));
+
+        var exit = await RunAsync(failing, "plugin", "search", "--human");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(
+            "Refused (plugin_catalog_unreachable): The plugin catalog at https://plugins.jasonharness.ai/catalog.json could not be reached: this machine may be offline. Nothing else needs the catalog: every other verb works as before. It can be tried again.",
+            _out.ToString().Trim());
     }
 
     [Fact]

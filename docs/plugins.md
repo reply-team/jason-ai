@@ -341,8 +341,10 @@ a direction override or a line separator is shown as U+FFFD, a mark that can be 
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
 or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
 and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) or inside a run (`JASON_ATTEMPT_ID` set)
-`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and a site that answers with a certificate this machine
-cannot trust is said as that, under the same code, never as a machine offline; nothing else needs the catalog; a
+`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and a certificate this machine
+does not trust is said as that, under the same code, never as a machine offline, with the two places it comes from: the
+site, or a network between that intercepts secure connections. A connection closed during the handshake, or an answer in
+plain text where a secure one was asked, is said as offline. Nothing else needs the catalog; a
 catalog written in a newer version of its format than the one this Jason reads, 2, is refused
 (`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
 publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
