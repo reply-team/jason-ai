@@ -28,6 +28,14 @@ public sealed class PluginValidateTests : IDisposable
         if (Directory.Exists(_workspace))
         {
             // The links a test made in a package are taken off first, each by itself, so the delete never goes through one.
+            foreach (var top in new DirectoryInfo(_workspace).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }))
+            {
+                if (top.LinkTarget is not null || top.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    top.Delete();
+                }
+            }
+
             foreach (var package in new DirectoryInfo(_workspace).EnumerateDirectories())
             {
                 foreach (var entry in package.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0 }))
@@ -338,8 +346,9 @@ public sealed class PluginValidateTests : IDisposable
             Path.Combine(api.Paths.Root, "logs"),
         };
 
-        foreach (var place in refusedPlaces.Where(Directory.Exists))
+        foreach (var place in refusedPlaces)
         {
+            Assert.True(Directory.Exists(place), $"The place this test holds is not there: {place}");
             var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = place }, HttpStatusCode.BadRequest, Ct);
             var detail = Assert.Single(refused.Details!);
             Assert.Equal(("path", "not_allowed"), (detail.Field, detail.Code));
@@ -349,6 +358,47 @@ public sealed class PluginValidateTests : IDisposable
         var placed = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = api.Paths.PluginPackageDirectory(TestPlugins.FakeProviderId) }, Ct);
         Assert.Equal(TestPlugins.FakeProviderId, placed.Id);
         Assert.Equal(api.Resolve<PluginRegistry>().Snapshot.Find(TestPlugins.FakeProviderId)!.Digest, placed.Digest);
+    }
+
+    /// <summary>
+    /// A share is refused on Windows in every spelling, decided from the spelling before anything is reached: the host's
+    /// name is one no resolver answers, so nothing is asked of a network either way.
+    /// </summary>
+    [Theory]
+    [InlineData(@"\\host.invalid\share\x")]
+    [InlineData("//host.invalid/share/x")]
+    [InlineData(@"\\?\UNC\host.invalid\share\x")]
+    [InlineData(@"\\.\UNC\host.invalid\share\x")]
+    public async Task A_share_is_refused_on_windows_in_every_spelling(string path)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows names a share in a path; elsewhere a share is a folder it is mounted at.");
+        await using var api = await StartAsync();
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path }, HttpStatusCode.BadRequest, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal(("path", "not_allowed"), (detail.Field, detail.Code));
+        Assert.DoesNotContain("host.invalid", detail.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A folder named through a link is held to the rules where it leads: one that leads into the data directory, to an
+    /// entry other than its plugins directory, is refused as that entry is.
+    /// </summary>
+    [Fact]
+    public async Task A_folder_that_is_a_link_into_the_data_directory_is_refused_where_it_leads()
+    {
+        await using var api = await StartAsync();
+        Directory.CreateDirectory(_workspace);
+        var link = Path.Combine(_workspace, "config");
+        MakeLink(link, api.Paths.ConfigDirectory);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = link }, HttpStatusCode.BadRequest, Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal(("path", "not_allowed"), (detail.Field, detail.Code));
+        Assert.DoesNotContain(_workspace, detail.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
