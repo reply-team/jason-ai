@@ -67,7 +67,8 @@ The two cards of the catalog read it by the same code as `jason plugin search`, 
 with, `https://plugins.jasonharness.ai/catalog.json`, never another: one `GET` with no query and no body, so nothing you
 or the agent said is sent. Every word of the catalog is shown as the CLI shows it, a control character as its escape,
 and cut to a bound. Offline, or where the store answers something that is not a catalog this Jason reads, the card says
-so plainly in the CLI's own sentence, and the Plugins card still lists what is placed here. With no runtime running the
+so plainly in the CLI's own sentence, and the Plugins card still lists what is placed here, saying no more of it than that
+it is placed, since which of it the catalog holds was not read. With no runtime running the
 catalog is still shown, and only what is placed here is left unknown, which the card says.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.

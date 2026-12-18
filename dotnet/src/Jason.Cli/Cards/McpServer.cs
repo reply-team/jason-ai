@@ -8,7 +8,7 @@ namespace Jason.Cli.Cards;
 
 /// <summary>
 /// <c>jason mcp-server</c>: a Model Context Protocol server over standard input and output, one JSON-RPC 2.0 message a
-/// line, written by hand so that no package stands between the protocol and what is written. It offers five read-only
+/// line, written by hand so that no package stands between the protocol and what is written. It offers seven read-only
 /// tools whose answers an agent host draws as Jason's cards (<see cref="CardTools"/>) and the one page that draws them
 /// (<see cref="CardsPage"/>). A mode of the executable, never a verb: an agent host starts it, nobody types it.
 /// </summary>
@@ -16,7 +16,9 @@ namespace Jason.Cli.Cards;
 /// Nothing but protocol lines is ever written to <c>output</c>; a diagnostic goes to the environment's stderr and names
 /// what happened, never a line it was handed or a word a person or a letter holds. It is a client of the Runtime API as a
 /// verb is, through the descriptor of the data directory its environment names, and it starts nothing: with no runtime a
-/// tool says so. It reads until its input ends, then exits 0.
+/// tool says so. Two reads are not the runtime's: Reply's sign-in and accounts, from Reply's own program, and the plugin
+/// catalog, one <c>GET</c> of the store's published file, which is the only read of a card that leaves the machine.
+/// It reads until its input ends, then exits 0.
 /// <para>
 /// Limits, named and not mended: a line is read whole whatever its length, and a runtime's response too, both writers
 /// being local and trusted; and it answers one request at a time, so a ping or a cancel sent during a call waits for that

@@ -55,7 +55,7 @@ public partial class InteractiveSkillTests
         }
 
         var skill = Flattened(OfferingAPlugin);
-        Assert.Contains("With no words it lists every entry, brief: its `id`, `name`, `state` (`ready`, or `coming_soon`), `kind`", skill, StringComparison.Ordinal);
+        Assert.Contains("With no words it lists every entry, brief: its `id`, `name`, `state` (`ready`, `coming_soon` or `not_installable`), `kind`", skill, StringComparison.Ordinal);
         Assert.Contains("nothing the person said is sent anywhere", skill, StringComparison.Ordinal);
         Assert.Contains("## 2. Only on a hint: the entry itself", skill, StringComparison.Ordinal);
         Assert.Contains("A plugin about something else is not offered, even under the name they used", skill, StringComparison.Ordinal);
