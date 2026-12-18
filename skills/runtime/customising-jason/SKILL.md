@@ -117,8 +117,23 @@ which is a change of an existing role's instruction like the first.
 
 ### A plugin
 
-A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one, write it
-or copy it into the plugins folder, then load it:
+Before writing one, look in the plugin store's catalog, which lists Jason's own plugins and the ones the Reply team plans:
+
+```
+jason plugin search crm
+jason plugin info hubspot
+```
+
+`search` with no words lists every entry, brief: its id, name, state, kind and tags; with words, only the entries every
+word occurs in. The words are matched on this machine and never sent. `info` says one entry whole. A `ready` entry of
+Jason's own names its `install_command`, `jason plugin install <id>`: run it on the person's yes, then grant what it asks
+for as below; if it answers that this release publishes no such package, the catalog is ahead of this release, and `jason
+update check` says whether a newer one does. A `ready` entry whose `install_command` is null is no package this release
+places (it is an outside author's): say so, and do not offer a command for it. A `coming_soon` entry is planned and cannot
+be installed: say so, and do not offer it as something to install. If the catalog cannot be read, say so and go on; nothing else needs it.
+
+A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one the
+catalog does not have, write it or copy it into the plugins folder, then load it:
 
 ```
 jason plugin reload --reason 'added the plugin the person asked for'

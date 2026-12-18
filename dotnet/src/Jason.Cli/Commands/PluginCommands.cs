@@ -12,11 +12,12 @@ using Jason.Contracts.Update;
 namespace Jason.Cli.Commands;
 
 /// <summary>
-/// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, and the one verb that
-/// is no operation. <c>install</c> places a package the release publishes in the plugins directory — the only verb here that
-/// writes files, and the eighth name in this client with no operation behind it — and then asks for the same reload
-/// <c>reload</c> asks for. A package of a person's own is still a directory copied in by hand, and a reload that finds a
-/// broken package changes nothing.
+/// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, and three verbs that
+/// are no operation. <c>install</c> places a package the release publishes in the plugins directory — the only verb here
+/// that writes files, and the eighth name in this client with no operation behind it — and then asks for the same reload
+/// <c>reload</c> asks for. <c>search</c> and <c>info</c>, the fourteenth and fifteenth, read the plugin store's catalog
+/// (<see cref="PluginCatalogCommands"/>) and ask the runtime nothing. A package of a person's own is still a directory
+/// copied in by hand, and a reload that finds a broken package changes nothing.
 /// </summary>
 public static class PluginCommands
 {
@@ -25,7 +26,9 @@ public static class PluginCommands
         ArgumentNullException.ThrowIfNull(env);
         ArgumentNullException.ThrowIfNull(actor);
 
-        var plugin = new Command("plugin", "Place a plugin package the release publishes, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back.");
+        var plugin = new Command("plugin", "Look a plugin up in the plugin store's catalog, place a plugin package the release publishes, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back.");
+        plugin.Subcommands.Add(PluginCatalogCommands.Search(env));
+        plugin.Subcommands.Add(PluginCatalogCommands.Info(env));
         plugin.Subcommands.Add(Install(env, actor));
         plugin.Subcommands.Add(List(env, actor));
         plugin.Subcommands.Add(Reload(env, actor));

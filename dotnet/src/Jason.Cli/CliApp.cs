@@ -16,7 +16,7 @@ namespace Jason.Cli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Thirteen names are not one-to-one with anything, and they are named here because this is where the rule is
+/// <b>Fifteen names are not one-to-one with anything, and they are named here because this is where the rule is
 /// written.</b> <c>status</c> is a verb rather than a noun, because half of what it reports is not the
 /// runtime's to know: an executable on PATH, another vendor's CLI and whether it answers, files in a folder in
 /// the operator's home directory. No API operation can answer "am I ready to work?", because the runtime is
@@ -113,10 +113,17 @@ namespace Jason.Cli;
 /// <c>ui pair</c> asks.
 /// </para>
 /// <para>
+/// <c>plugin search</c> and <c>plugin info</c> are the fourteenth and fifteenth, the second and third verbs of the
+/// <c>plugin</c> group that are no operation. They read the plugin store's catalog, one file on the web, from the address
+/// this CLI was built with, or the one <c>--catalog</c> names, as <c>plugin install</c> reads the release feed: they read
+/// no settings and ask the runtime nothing, since the catalog is not the runtime's to know, and no runtime route stands
+/// behind them. <c>search</c> filters the catalog on this machine, so the words it is given are never sent.
+/// </para>
+/// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
-/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's two operations and
-/// <c>install</c>, and the <c>session</c> noun's one verb, <c>open</c>. A fourteenth has to be added in the open rather
-/// than arriving as one more verb somebody thought was obviously fine.
+/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's four operations,
+/// <c>install</c>, <c>search</c> and <c>info</c>, and the <c>session</c> noun's one verb, <c>open</c>. A sixteenth has to be
+/// added in the open rather than arriving as one more verb somebody thought was obviously fine.
 /// </para>
 /// </remarks>
 public static class CliApp

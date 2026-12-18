@@ -106,7 +106,7 @@ public class VerbMapTests
     /// without one is the map drifting from the rule its own doc comment states.
     /// </summary>
     [Fact]
-    [Critical(Family.R2, "the thirteen declared exceptions")]
+    [Critical(Family.R2, "the fifteen declared exceptions")]
     public void Exactly_the_declared_names_have_no_api_operation_behind_them()
     {
         var operations = typeof(Contracts.Api.Operations)
@@ -122,7 +122,7 @@ public class VerbMapTests
 
         // And the verbs stand for none either. Each says it never will, and nothing held that: an
         // `uninstall.*`, `install.*`, `status.*`, `logs.*`, `doctor.*`, `export.*` or `import.*` operation arriving in the contracts would have kept
-        // this test green while the thirteen declared exceptions quietly became twelve.
+        // this test green while the fifteen declared exceptions quietly became fourteen.
         Assert.All(DeclaredExceptions, exception => Assert.DoesNotContain(exception, operations));
     }
 
@@ -235,12 +235,14 @@ public class VerbMapTests
     }
 
     /// <summary>
-    /// The <c>plugin</c> group is its four operations and one verb that is none: <c>install</c>, which places the package
-    /// the release names in the plugins directory, as <c>ui install</c> places the release's UI, and asks the runtime only
-    /// the reload <c>plugin reload</c> asks. The eighth exception, made here in the open.
+    /// The <c>plugin</c> group is its four operations and three verbs that are none: <c>install</c>, which places the
+    /// package the release names in the plugins directory, as <c>ui install</c> places the release's UI, and asks the
+    /// runtime only the reload <c>plugin reload</c> asks, the eighth exception; and <c>search</c> and <c>info</c>, which read
+    /// the plugin catalog from the address this CLI was built with and ask the runtime nothing, the fourteenth and the
+    /// fifteenth. Each made here in the open.
     /// </summary>
     [Fact]
-    public void The_plugin_verb_group_is_its_four_operations_and_install()
+    public void The_plugin_verb_group_is_its_four_operations_install_search_and_info()
     {
         using var paths = new TempPaths();
         var group = Jason.Cli.Commands.PluginCommands.Build(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths), new System.CommandLine.Option<string?>("--actor"));
@@ -252,9 +254,12 @@ public class VerbMapTests
             .Where(name => name.StartsWith("plugin.", StringComparison.Ordinal))
             .Select(name => name["plugin.".Length..]);
 
-        Assert.Equal(["grant", "install", "list", "reload", "revoke"], verbs);
-        Assert.Equal(["install"], verbs.Except(operations, StringComparer.Ordinal));
+        Assert.Equal(["grant", "info", "install", "list", "reload", "revoke", "search"], verbs);
+        Assert.Equal(["info", "install", "search"], verbs.Except(operations, StringComparer.Ordinal));
         Assert.DoesNotContain("install", operations);
+        Assert.DoesNotContain("search", operations);
+        Assert.DoesNotContain("info", operations);
+        Assert.DoesNotContain("catalog", operations);
     }
 
     /// <summary>
