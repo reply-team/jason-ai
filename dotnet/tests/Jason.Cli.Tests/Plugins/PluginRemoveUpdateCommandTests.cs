@@ -49,6 +49,9 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
     /// <summary>What the runtime answers <c>plugin.list</c> with: the plugins in force, <c>example</c> among them unless a test says.</summary>
     private string _list = """{"plugins":[{"id":"example"},{"id":"other"}]}""";
 
+    /// <summary>The status the runtime answers <c>plugin.list</c> with.</summary>
+    private HttpStatusCode _listStatus = HttpStatusCode.OK;
+
     /// <summary>The envelope the runtime answers a reload with when another package, <c>broken</c>, has a package problem.</summary>
     private const string AnotherPackageIsBroken = """{"error":{"code":"plugin_reload_rejected","message":"The plugin reload was rejected: 1 problem(s) in the candidate set; the previous snapshot stays active.","retryable":false,"details":[{"field":"broken/plugin.yaml#kind","code":"manifest_field_invalid","message":"kind must be provider, notification or subscriber."}]}}""";
 
@@ -401,6 +404,34 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
         var said = Flat(_out.ToString());
         Assert.Contains("Nothing was removed: the runtime refused to reload for another package: broken, not for example", said, StringComparison.Ordinal);
         Assert.Contains("jason plugin validate", said, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether the plugins in force hold the package is the runtime's <c>plugin.list</c> to say, and an answer that does not
+    /// say it plainly — a status that is no success, or a body with no list of plugins — is taken as yes: the safe order
+    /// holds, the package is put back as it was, and nothing is removed.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"internal_error","message":"Something failed.","retryable":true}}""")]
+    [InlineData(HttpStatusCode.OK, """{"snapshot":{}}""")]
+    public async Task A_list_of_the_plugins_in_force_that_says_nothing_plain_puts_the_package_back(HttpStatusCode status, string list)
+    {
+        var before = Place("example", "1.2.0");
+        Place("broken", "1.0.0");
+        _paths.WriteDescriptor(Live);
+        _listStatus = status;
+        _list = list;
+        _reload = () => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(AnotherPackageIsBroken, Encoding.UTF8, "application/json") };
+
+        var exit = await RunAsync(null, "plugin", "remove", "example");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal([Operations.PluginReload, Operations.PluginList], _posted);
+        Assert.Equal(before, PackageDigest.Compute(_paths.Paths.PluginPackageDirectory("example")).Digest);
+        Assert.Equal(["broken", "example"], Directory.EnumerateFileSystemEntries(_paths.Paths.PluginsDirectory).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        using var answer = JsonDocument.Parse(_out.ToString());
+        Assert.False(answer.RootElement.GetProperty("removed").GetBoolean());
+        Assert.Equal("rejected", answer.RootElement.GetProperty("load").GetString());
     }
 
     /// <summary>
@@ -846,7 +877,7 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
             _bodies.Add(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult());
             if (operation == Operations.PluginList)
             {
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(_list, Encoding.UTF8, "application/json") };
+                return new HttpResponseMessage(_listStatus) { Content = new StringContent(_list, Encoding.UTF8, "application/json") };
             }
 
             _placedAtReload.Add(Directory.Exists(_paths.Paths.PluginPackageDirectory("example")));
