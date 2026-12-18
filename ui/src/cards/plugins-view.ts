@@ -1,8 +1,9 @@
 // The catalog's two cards: the Plugins card, every entry of the plugin store's catalog and what is placed here, and the
 // card of one entry, which an agent shows when it offers a plugin. Pure markup from the answer alone, made with the
 // console's `html` tag, which escapes every value it interpolates: every word of the catalog is the store's text, and
-// the server has already shown each control character as its escape. Nothing here installs: the one command a ready
-// plugin of Jason's own is installed by is shown as text, and the only buttons put fixed words into the composer.
+// the server has already shown each control character, direction override or line separator as U+FFFD. Nothing here
+// installs: the one command a ready plugin of Jason's own is installed by is shown as text, and the only buttons put
+// fixed words into the composer.
 import { act } from '../console/actions';
 import { html, type Html } from '../console/html';
 import type { PluginFacts, PluginRow, PluginsFacts, PluginState } from './answer';

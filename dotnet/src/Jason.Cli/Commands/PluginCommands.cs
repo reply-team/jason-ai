@@ -274,8 +274,11 @@ public static class PluginCommands
             + "give its id and looks for the programs it declares; it starts none of them, writes nothing, and changes neither "
             + "the plugins in force nor the journal. A package a reload would load is answered as plugin list shows a plugin; one "
             + "it would refuse exits 1 with plugin_invalid and the reload's own problem codes. The folder is named as the "
-            + "plugin's id, as a package in the plugins directory is, and is a folder of this machine apart from the home "
-            + "directory and the data directory, its plugins directory aside. " + HumanNeeds);
+            + "plugin's id, as a package in the plugins directory is, and is a folder of this machine. The validation refuses, "
+            + "where a reload would not, a folder on a share (on Windows, where a path names one), the home directory, the top "
+            + "of a drive, the data directory or a folder holding any of them, and a folder inside the data directory that is "
+            + "not below its plugins directory, the plugins directory itself included; inside the folder it follows no link, "
+            + "enters no hidden name and stops at a package's size. " + HumanNeeds);
         var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
         var human = VerbOptions.Human();
         command.Arguments.Add(folder);

@@ -17,7 +17,8 @@ namespace Jason.Cli.Cards;
 /// what happened, never a line it was handed or a word a person or a letter holds. It is a client of the Runtime API as a
 /// verb is, through the descriptor of the data directory its environment names, and it starts nothing: with no runtime a
 /// tool says so. Two reads are not the runtime's: Reply's sign-in and accounts, from Reply's own program, and the plugin
-/// catalog, one <c>GET</c> of the store's published file, which is the only read of a card that leaves the machine.
+/// catalog, one <c>GET</c> of the store's published file, which is the only request the cards' server itself sends off
+/// the machine.
 /// It reads until its input ends, then exits 0.
 /// <para>
 /// Limits, named and not mended: a line is read whole whatever its length, and a runtime's response too, both writers

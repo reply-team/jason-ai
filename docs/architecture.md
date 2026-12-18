@@ -456,7 +456,7 @@ the descriptor as a verb does, over the Model Context Protocol on standard input
 answers the host draws as cards, and the one page that draws them. Every fact on a card comes from an operation that has
 a CLI verb, and the two reads that are not the runtime's are the connect strip's, Reply's sign-in and accounts, read from
 Reply's own program, and the plugin catalog of the two plugin cards, one `GET` of the store's published file, the only
-read of a card that leaves the machine. The server never acts, starts no runtime and keeps nothing; the buttons under a card are the hooks
+request the cards' server itself sends off the machine. The server never acts, starts no runtime and keeps nothing; the buttons under a card are the hooks
 of Claude Code's plugin jason, which run the CLI's own verbs as the person. It lists no tool inside a run Jason launched,
 a confined call or a chat turn of Jason Desktop. The runtime is unchanged whether it runs or not.
 

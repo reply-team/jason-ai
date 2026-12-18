@@ -65,9 +65,9 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 
 The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built
 with, `https://plugins.jasonharness.ai/catalog.json`, never another: one `GET` with no query and no body, so nothing you
-or the agent said is sent. Every word of the catalog is shown as the CLI shows it, a control character as its escape,
-and cut to a bound. Offline, or where the store answers something that is not a catalog this Jason reads, the card says
-so plainly in the CLI's own sentence, and the Plugins card still lists what is placed here, saying no more of it than that
+or the agent said is sent. Every word of the catalog is shown as the CLI shows it, a control character, a direction
+override or a line separator as U+FFFD, a mark that can be seen, and cut to a bound. Offline, or where the store
+answers something that is not a catalog this Jason reads, the card says so plainly in the CLI's own sentence, and the Plugins card still lists what is placed here, saying no more of it than that
 it is placed, since which of it the catalog holds was not read. With no runtime running the
 catalog is still shown, and only what is placed here is left unknown, which the card says.
 
