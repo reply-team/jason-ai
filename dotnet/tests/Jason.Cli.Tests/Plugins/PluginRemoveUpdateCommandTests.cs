@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Jason.Cli.Commands;
 using Jason.Cli.Doctor;
 using Jason.Cli.Http;
 using Jason.Cli.Plugins;
@@ -44,6 +45,15 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
 
     /// <summary>What the runtime answers the reload with, when a test says; otherwise the registry of an activated reload.</summary>
     private Func<HttpResponseMessage>? _reload;
+
+    /// <summary>What the runtime answers <c>plugin.list</c> with: the plugins in force, <c>example</c> among them unless a test says.</summary>
+    private string _list = """{"plugins":[{"id":"example"},{"id":"other"}]}""";
+
+    /// <summary>The status the runtime answers <c>plugin.list</c> with.</summary>
+    private HttpStatusCode _listStatus = HttpStatusCode.OK;
+
+    /// <summary>The envelope the runtime answers a reload with when another package, <c>broken</c>, has a package problem.</summary>
+    private const string AnotherPackageIsBroken = """{"error":{"code":"plugin_reload_rejected","message":"The plugin reload was rejected: 1 problem(s) in the candidate set; the previous snapshot stays active.","retryable":false,"details":[{"field":"broken/plugin.yaml#kind","code":"manifest_field_invalid","message":"kind must be provider, notification or subscriber."}]}}""";
 
     /// <summary>The envelope the runtime answers a reload with when a route still names a plugin no package is placed for.</summary>
     private const string RouteStillNamesIt = """{"error":{"code":"plugin_reload_rejected","message":"The plugin reload was rejected: 1 problem(s) in the candidate set; the previous snapshot stays active.","retryable":false,"details":[{"field":"Routes:Default","code":"route_plugin_unknown","message":"no plugin with id 'example' is in the candidate set, so nothing would perform this work."}]}}""";
@@ -258,9 +268,11 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
 
         Assert.Contains("A runtime that refuses that reload keeps the plugins it had, and the package is put back as it was", help, StringComparison.Ordinal);
         Assert.Contains("With no runtime answering nothing is removed and the verb exits 3", help, StringComparison.Ordinal);
-        Assert.Contains("Its grants and configuration under Plugins:Grants:<id> and Plugins:Config:<id>, its routes and the data are never touched", help, StringComparison.Ordinal);
+        Assert.Contains("Its grants and configuration under Plugins:Grants:<id> and Plugins:Config:<id>, a notification channel under Notifications:Plugins:<id>, its routes and the data are never touched", help, StringComparison.Ordinal);
         Assert.Contains("A runtime that takes the reload and does not answer it in time is request_timed_out: the package is put back and the verb exits 1", help, StringComparison.Ordinal);
         Assert.Contains("plugins/.old-<id>-", help, StringComparison.Ordinal);
+        Assert.Contains("Notifications:Plugins:<id>", help, StringComparison.Ordinal);
+        Assert.Contains("A package the plugins in force do not hold is removed whatever the reload answers", help, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -288,6 +300,222 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
         Assert.Contains("put back", message, StringComparison.Ordinal);
         Assert.Contains("jason plugin list", message, StringComparison.Ordinal);
         Assert.DoesNotContain("jason runtime start", message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A notification plugin is reached through <c>Notifications:Plugins:&lt;id&gt;</c> and never a route, so no reload refuses
+    /// its removal: the body names that key among what the settings file keeps, and the person is told the channel stops
+    /// delivering.
+    /// </summary>
+    [Fact]
+    public async Task Remove_names_the_notification_channel_it_leaves_and_says_that_channel_stops_delivering()
+    {
+        Place("example", "1.2.0");
+        const string WithChannel = """
+            {
+              "Plugins": { "Grants": { "example": { "Http": ["api.example.com"] } } },
+              "notifications": { "plugins": { "example": { "Binding": { "chat": "a-secret-chat" } } } }
+            }
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(_paths.Paths.UserSettingsFile)!);
+        File.WriteAllText(_paths.Paths.UserSettingsFile, WithChannel);
+        _paths.WriteDescriptor(Live);
+
+        var exit = await RunAsync(null, "plugin", "remove", "example");
+
+        Assert.True(exit == ExitCodes.Success, _out.ToString() + _error.ToString());
+        using (var answer = JsonDocument.Parse(_out.ToString()))
+        {
+            Assert.Equal(
+                ["Plugins:Grants:example", "Notifications:Plugins:example"],
+                answer.RootElement.GetProperty("settings_kept").EnumerateArray().Select(key => key.GetString()));
+        }
+
+        Assert.DoesNotContain("a-secret-chat", _out.ToString() + _error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(WithChannel, File.ReadAllText(_paths.Paths.UserSettingsFile));
+
+        Place("example", "1.2.0");
+        Assert.Equal(ExitCodes.Success, await RunAsync(null, "plugin", "remove", "example", "--human"));
+        var said = Flat(_out.ToString());
+        Assert.Contains("Plugins:Grants:example and Notifications:Plugins:example stay in", said, StringComparison.Ordinal);
+        Assert.Contains("The notification channel Notifications:Plugins:example names stops delivering: no package of that id is placed to deliver it", said, StringComparison.Ordinal);
+        Assert.DoesNotContain("a-secret-chat", said, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Two broken packages must not lock each other in: a package the plugins in force do not hold is taken off whatever the
+    /// reload answers, and the body carries the refusal with the package it names. The verb exits 1, since the runtime still
+    /// refuses, and says so.
+    /// </summary>
+    [Fact]
+    public async Task A_package_the_plugins_in_force_do_not_hold_is_removed_whatever_the_reload_answers()
+    {
+        Place("example", "1.2.0");
+        Place("broken", "1.0.0");
+        _paths.WriteDescriptor(Live);
+        _list = """{"plugins":[]}""";
+        _reload = () => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(AnotherPackageIsBroken, Encoding.UTF8, "application/json") };
+
+        var exit = await RunAsync(null, "plugin", "remove", "example");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal([Operations.PluginReload, Operations.PluginList], _posted);
+        Assert.Equal(["broken"], Directory.EnumerateFileSystemEntries(_paths.Paths.PluginsDirectory).Select(Path.GetFileName));
+        using var answer = JsonDocument.Parse(_out.ToString());
+        Assert.True(answer.RootElement.GetProperty("removed").GetBoolean());
+        Assert.Equal("rejected", answer.RootElement.GetProperty("load").GetString());
+        Assert.Equal("plugin_reload_rejected", answer.RootElement.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(["broken"], answer.RootElement.GetProperty("refused_packages").EnumerateArray().Select(name => name.GetString()));
+        Assert.Contains("broken", _error.ToString(), StringComparison.Ordinal);
+
+        Place("example", "1.2.0");
+        Assert.Equal(ExitCodes.ApiError, await RunAsync(null, "plugin", "remove", "example", "--human"));
+        var said = Flat(_out.ToString());
+        Assert.Contains("Removed example from", said, StringComparison.Ordinal);
+        Assert.Contains("the plugins in force did not hold it", said, StringComparison.Ordinal);
+        Assert.Contains("refused for another package: broken", said, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A package the plugins in force hold keeps the safe order and is put back, and a refusal that is about another package
+    /// says so by that package's id, so the person is not sent looking at the one they named.
+    /// </summary>
+    [Fact]
+    public async Task A_package_in_force_is_put_back_and_a_refusal_for_another_package_says_which()
+    {
+        var before = Place("example", "1.2.0");
+        Place("broken", "1.0.0");
+        _paths.WriteDescriptor(Live);
+        _reload = () => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(AnotherPackageIsBroken, Encoding.UTF8, "application/json") };
+
+        var exit = await RunAsync(null, "plugin", "remove", "example");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(before, PackageDigest.Compute(_paths.Paths.PluginPackageDirectory("example")).Digest);
+        using (var answer = JsonDocument.Parse(_out.ToString()))
+        {
+            Assert.False(answer.RootElement.GetProperty("removed").GetBoolean());
+            Assert.Equal(["broken"], answer.RootElement.GetProperty("refused_packages").EnumerateArray().Select(name => name.GetString()));
+        }
+
+        Assert.Contains("refused for another package: broken", Flat(_error.ToString()), StringComparison.Ordinal);
+
+        Assert.Equal(ExitCodes.ApiError, await RunAsync(null, "plugin", "remove", "example", "--human"));
+        var said = Flat(_out.ToString());
+        Assert.Contains("Nothing was removed: the runtime refused to reload for another package: broken, not for example", said, StringComparison.Ordinal);
+        Assert.Contains("jason plugin validate", said, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether the plugins in force hold the package is the runtime's <c>plugin.list</c> to say, and an answer that does not
+    /// say it plainly — a status that is no success, or a body with no list of plugins — is taken as yes: the safe order
+    /// holds, the package is put back as it was, and nothing is removed.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"internal_error","message":"Something failed.","retryable":true}}""")]
+    [InlineData(HttpStatusCode.OK, """{"snapshot":{}}""")]
+    public async Task A_list_of_the_plugins_in_force_that_says_nothing_plain_puts_the_package_back(HttpStatusCode status, string list)
+    {
+        var before = Place("example", "1.2.0");
+        Place("broken", "1.0.0");
+        _paths.WriteDescriptor(Live);
+        _listStatus = status;
+        _list = list;
+        _reload = () => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(AnotherPackageIsBroken, Encoding.UTF8, "application/json") };
+
+        var exit = await RunAsync(null, "plugin", "remove", "example");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal([Operations.PluginReload, Operations.PluginList], _posted);
+        Assert.Equal(before, PackageDigest.Compute(_paths.Paths.PluginPackageDirectory("example")).Digest);
+        Assert.Equal(["broken", "example"], Directory.EnumerateFileSystemEntries(_paths.Paths.PluginsDirectory).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        using var answer = JsonDocument.Parse(_out.ToString());
+        Assert.False(answer.RootElement.GetProperty("removed").GetBoolean());
+        Assert.Equal("rejected", answer.RootElement.GetProperty("load").GetString());
+    }
+
+    /// <summary>
+    /// A package taken off that could not be deleted (a file held open on Windows, say) is no package removed without a trace:
+    /// the body says where it was left, and so does the human form.
+    /// </summary>
+    [Fact]
+    public async Task A_package_that_could_not_be_deleted_is_named_where_it_was_left()
+    {
+        Place("example", "1.2.0");
+        _paths.WriteDescriptor(Live);
+        PluginPackageCommands.BeforeDelete.Value = _ => throw new IOException("The test holds a file open.");
+
+        try
+        {
+            var exit = await RunAsync(null, "plugin", "remove", "example");
+
+            Assert.True(exit == ExitCodes.Success, _out.ToString() + _error.ToString());
+            var aside = Assert.Single(Directory.EnumerateDirectories(_paths.Paths.PluginsDirectory));
+            Assert.StartsWith(".old-example-", Path.GetFileName(aside), StringComparison.Ordinal);
+            using (var answer = JsonDocument.Parse(_out.ToString()))
+            {
+                Assert.True(answer.RootElement.GetProperty("removed").GetBoolean());
+                Assert.Equal(aside, answer.RootElement.GetProperty("left_at").GetString());
+            }
+
+            Directory.Delete(aside, recursive: true);
+            Place("example", "1.2.0");
+            Assert.Equal(ExitCodes.Success, await RunAsync(null, "plugin", "remove", "example", "--human"));
+            var said = Flat(_out.ToString());
+            Assert.Contains("could not be deleted", said, StringComparison.Ordinal);
+            Assert.Contains(Assert.Single(Directory.EnumerateDirectories(_paths.Paths.PluginsDirectory)), said, StringComparison.Ordinal);
+        }
+        finally
+        {
+            PluginPackageCommands.BeforeDelete.Value = null;
+        }
+    }
+
+    /// <summary>A package that could not be put back is said so in the body and the human form, never "put back as it was".</summary>
+    [Fact]
+    public async Task A_package_that_could_not_be_put_back_is_not_said_to_be_put_back()
+    {
+        Place("example", "1.2.0");
+        _paths.WriteDescriptor(Live);
+        var target = _paths.Paths.PluginPackageDirectory("example");
+        _reload = () => new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(RouteStillNamesIt, Encoding.UTF8, "application/json") };
+        PluginInstaller.BeforeMove.Value = (_, to) =>
+        {
+            if (to == target)
+            {
+                throw new IOException("The test refuses this rename.");
+            }
+        };
+
+        try
+        {
+            Assert.Equal(ExitCodes.ApiError, await RunAsync(null, "plugin", "remove", "example"));
+            var aside = Assert.Single(Directory.EnumerateDirectories(_paths.Paths.PluginsDirectory));
+            using (var answer = JsonDocument.Parse(_out.ToString()))
+            {
+                Assert.False(answer.RootElement.GetProperty("removed").GetBoolean());
+                Assert.Equal(aside, answer.RootElement.GetProperty("left_at").GetString());
+            }
+
+            Directory.Delete(aside, recursive: true);
+            Place("example", "1.2.0");
+            Assert.Equal(ExitCodes.ApiError, await RunAsync(null, "plugin", "remove", "example", "--human"));
+            var said = Flat(_out.ToString());
+            Assert.DoesNotContain("put back as it was", said, StringComparison.Ordinal);
+            Assert.Contains($"could not be put back: it is in {Assert.Single(Directory.EnumerateDirectories(_paths.Paths.PluginsDirectory))}; move it back to {target}", said, StringComparison.Ordinal);
+
+            Directory.Delete(Assert.Single(Directory.EnumerateDirectories(_paths.Paths.PluginsDirectory)), recursive: true);
+            Place("example", "1.2.0");
+            Assert.Equal(ExitCodes.ApiError, await TimingOutAsync(null, "plugin", "remove", "example"));
+            using var timedOut = JsonDocument.Parse(_out.ToString());
+            var message = timedOut.RootElement.GetProperty("error").GetProperty("message").GetString()!;
+            Assert.DoesNotContain("was put back", message, StringComparison.Ordinal);
+            Assert.Contains("could not be put back", message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            PluginInstaller.BeforeMove.Value = null;
+        }
     }
 
     // ----- plugin update -----
@@ -644,8 +872,14 @@ public sealed class PluginRemoveUpdateCommandTests : IDisposable
                 return release?.Answer(request) ?? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new ByteArrayContent([]) };
             }
 
-            _posted.Add(request.RequestUri.AbsolutePath["/v1/".Length..]);
+            var operation = request.RequestUri.AbsolutePath["/v1/".Length..];
+            _posted.Add(operation);
             _bodies.Add(request.Content!.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult());
+            if (operation == Operations.PluginList)
+            {
+                return new HttpResponseMessage(_listStatus) { Content = new StringContent(_list, Encoding.UTF8, "application/json") };
+            }
+
             _placedAtReload.Add(Directory.Exists(_paths.Paths.PluginPackageDirectory("example")));
             const string Registry = """{"snapshot":{"id":"snp_A","loaded_at":"2026-10-26T00:00:00Z","source":"reload","plugin_count":1},"routing_snapshot_id":"rsn_A","plugins":[],"last_reload":null,"activated":true}""";
             return _reload?.Invoke() ?? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Registry, Encoding.UTF8, "application/json") };

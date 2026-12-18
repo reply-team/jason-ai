@@ -16,8 +16,9 @@ namespace Jason.Cli.Cards;
 /// </summary>
 /// <remarks>
 /// What is sent is what <c>plugin search</c> sends: one GET of the catalog, with no query and no body, and nothing of what
-/// a person said. Every text the catalog gives is shown as the CLI shows it, a control character as its escape
-/// (<see cref="RenderText.Escaped"/>), and cut to a bound, since the file is not this machine's. The model's sentence names
+/// a person said. Every text the catalog gives is shown as the CLI shows it, by the one rule the human views hold for a
+/// person's text (<see cref="RenderText.Shown"/>: a control character, a direction override or a line separator as a mark
+/// that can be seen), and cut to a bound, since the file is not this machine's. The model's sentence names
 /// entries by id alone, which the catalog's reader holds to a plugin id's shape. The catalog unreachable is said plainly,
 /// and the card still shows what is placed here; the runtime not running leaves only "placed here" unknown.
 /// </remarks>
@@ -347,7 +348,7 @@ internal static class PluginsCard
     /// <summary>Text the catalog gave, as the CLI shows it, cut to <paramref name="length"/> characters with three dots where it was cut.</summary>
     internal static string Shown(string text, int length)
     {
-        var escaped = RenderText.Escaped(text);
+        var escaped = RenderText.Shown(text)!;
         if (escaped.Length <= length)
         {
             return escaped;

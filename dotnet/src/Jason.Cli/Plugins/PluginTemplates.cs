@@ -14,6 +14,9 @@ public sealed class PluginTemplateException(string message) : Exception(message)
 /// </summary>
 public static class PluginTemplates
 {
+    /// <summary>The code of the refusal <c>plugin new</c> prints when the folder is there already.</summary>
+    public const string FolderExists = "plugin_folder_exists";
+
     /// <summary>The prefix every embedded file of a skeleton is named under, before its kind.</summary>
     internal const string ResourcePrefix = "Jason.Cli.PluginTemplates/";
 

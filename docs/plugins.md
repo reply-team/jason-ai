@@ -334,14 +334,20 @@ that installs it where this release publishes that plugin (the catalog runs ahea
 own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field (version, digest,
 licence, stars) null whatever the file says and is said to be planned and not installable, and a ready entry of Jason's own
 has no stars, Official standing in their place, as on the catalog card. An entry whose availability is neither of the two is `not_installable`. An entry of the
-file that is no entry this Jason reads (an id that is no plugin's, a name, description, kind, availability or tags missing)
-is left out and counted, as `skipped` in `plugin search`'s answer, and the others answer; `plugin info` names the count
-when it finds no entry of the id asked for. Under `--human` every word the catalog gave reaches the terminal with a control
-character as its `\uXXXX` escape. A catalog's answer of 404 is not retryable. Both read the
+file that is no entry this Jason reads (an element that is no object, an id that is no plugin's, a name, description,
+kind, availability or tags missing, a field of the wrong type, a null in one of its lists) is left out and counted, as
+`skipped` in `plugin search`'s answer, and the others answer; so are both entries of an id listed twice. Only the file's
+own fields (`schemaVersion`, `generatedAt`, `links`, a `plugins` that is a list) refuse the whole file, as
+`plugin_catalog_invalid`. `plugin info` names the count when it finds no entry of the id asked for. Under `--human` every
+word the catalog gave reaches the terminal by the one rule the human views hold for a person's text: a control character,
+a direction override or a line separator is shown as U+FFFD, a mark that can be seen. A catalog's answer of 404 is not retryable. Both read the
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
 or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
 and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) or inside a run (`JASON_ATTEMPT_ID` set)
-`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
+`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and a certificate this machine
+does not trust is said as that, under the same code, never as a machine offline, with the two places it comes from: the
+site, or a network between that intercepts secure connections. A connection closed during the handshake, or an answer in
+plain text where a secure one was asked, is said as offline. Nothing else needs the catalog; a
 catalog written in a newer version of its format than the one this Jason reads, 2, is refused
 (`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
 publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
@@ -389,8 +395,12 @@ exits 1. `jason plugin remove <id>` takes the package placed as `<id>` off, the 
 `~/.jason/plugins/<id>` aside, asks the runtime to reload without it, and deletes it once the runtime has loaded its
 plugins without it. A runtime that refuses — a route still names the plugin (`route_plugin_unknown`,
 [docs/routing.md](routing.md) §6), say — keeps the plugins it had, and the package is put back as it was: the verb
-exits 1 with `removed: false`, `load: rejected`, the refusal under `error` and each such route under `routes`, and
-`jason route unset` takes one away. With no runtime answering nothing is removed and the verb exits 3: only the
+exits 1 with `removed: false`, `load: rejected`, the refusal under `error`, each such route under `routes` and each
+package the refusal names under `refused_packages`, and `jason route unset` takes a route away; a refusal for another
+package than `<id>` says so in words, by that package's id. After a refused reload the verb asks `plugin.list` whether the
+plugins in force hold `<id>`, and a package they do not hold — one the load that started the runtime refused, or one
+placed since — is taken off whatever the reload answered, since taking it off changes nothing they run: the verb exits 1
+with `removed: true`, `load: rejected` and the refusal, so two broken packages never keep each other in. With no runtime answering nothing is removed and the verb exits 3: only the
 runtime can say whether a route names the plugin, and a route that names a plugin no package is placed for keeps the
 next start from loading any plugin. A runtime that takes the reload and does not answer it in time is
 `request_timed_out`, exit 1: the package is put back, since only an answer says the runtime loaded its plugins
@@ -398,11 +408,17 @@ without it; it may have, so `jason plugin list` says what it loaded, and `jason 
 A remove stopped between the move and the runtime's answer (its console closed, say) can leave the package as
 `~/.jason/plugins/.old-<id>-<n>` with nothing at `~/.jason/plugins/<id>`, which a route that still names the plugin
 keeps the next start from loading any plugin with: move it back as `~/.jason/plugins/<id>`, and run
-`jason plugin remove <id>` again if it is to go. Its grants and configuration under `Plugins:Grants:<id>` and
-`Plugins:Config:<id>`, its routes and the data are never touched; the body's `settings_kept` names the keys the
-settings file still holds for the id, never a value, and a package placed again under that id is granted and
-configured by them. Neither verb reads the catalog or writes a setting, and neither starts a runtime; `remove` reads
-the settings file only to name, by key and never by value, the grants and configuration it leaves for the id.
+`jason plugin remove <id>` again if it is to go. A package taken off that could not be deleted (a file a plugin child
+still holds on Windows, say), or one refused that could not be put back, is named where it now is, under `left_at`.
+Its grants and configuration under `Plugins:Grants:<id>` and `Plugins:Config:<id>`, a notification channel under
+`Notifications:Plugins:<id>`, its routes and the data are never touched; the body's `settings_kept` names the keys the
+settings file still holds for the id, never a value, and a package placed again under that id is granted, configured
+and delivered through by them. A notification plugin is never routed, so no reload refuses its removal: a channel left
+under `Notifications:Plugins:<id>` stops delivering, each notification saying it was not attempted, until a package of
+that id is placed again or the entry is taken out, and `--human` says so. Neither verb reads the catalog or writes a
+setting, and neither starts a runtime; of the runtime `update` asks only the reload, and `remove` the reload and, when
+that is refused, `plugin.list`; `remove` reads the settings file only to name, by key and never by value, the grants,
+configuration and notification channel it leaves for the id.
 Step 3 of [the wiring check](golden-path.md) runs `jason plugin install reply`.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
@@ -416,7 +432,7 @@ every other package as it is.
 
 `jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
 kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
-not at all, and never over a folder already there, which exits 1 and is left as it is. It holds `plugin.yaml`,
+not at all, and never over a folder already there, which exits 1 with `plugin_folder_exists` and is left as it is. It holds `plugin.yaml`,
 `main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
 validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
 under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
@@ -431,8 +447,10 @@ repository is `--repo`, else the manifest's `homepage`, each compared as `https:
 case; where the catalog lists the id from another repository, or the package names none, the verb says so on stderr,
 since the catalog refuses a second listing of an id. It sends nothing: the form asks for the public repository the
 package is published in, and the author fills it in and sends it there. Whatever a catalog says, a form is opened or
-printed only where it is an https address on github.com itself, on its own port and with no user in the address: the
-store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to. A package the
+printed only where it is a repository's new-issue form on github.com, `https://github.com/<owner>/<repository>/issues/new`
+with its query, over https, on github.com's own port, with no user in the address and nothing after the query: the
+store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to, so no other page
+of github.com, an app's consent page say, is opened either. A package the
 check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
 or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop it
 is refused before any request, as for `plugin search`. Inside a run the verb is refused whole before anything is read or

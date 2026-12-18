@@ -242,7 +242,9 @@ public class VerbMapTests
     /// <c>new</c>, which writes a skeleton the executable carries as a new folder there and asks the runtime nothing, the
     /// sixteenth; <c>submit</c>, which asks only what <c>validate</c> asks and then opens, or prints, a form the catalog
     /// publishes, the seventeenth; and <c>update</c> and <c>remove</c>, which bring a placed package to the release's or
-    /// take one off and ask the runtime only that same reload, the eighteenth and the nineteenth. Each made here in the open.
+    /// take one off and ask the runtime that same reload (<c>remove</c>, when it is refused, <c>plugin.list</c> too), the
+    /// eighteenth and the nineteenth. Each made here in the open. This test holds the group by its names, and <c>validate</c>
+    /// and <c>new</c> by what they send; what each other verb sends is held in its own test class.
     /// </summary>
     [Fact]
     public async Task The_plugin_verb_group_is_its_five_operations_install_search_info_new_submit_update_and_remove()

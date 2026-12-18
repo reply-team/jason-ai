@@ -46,6 +46,10 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     private Task<int> RunAsync(HttpMessageHandler handler, IReadOnlyDictionary<string, string>? variables, params string[] args) =>
         CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, HttpHandler: handler, Variables: variables ?? new Dictionary<string, string>()), Ct);
 
+    /// <summary>The verb with no handler standing in for the network: the CLI's own client, as a person's machine runs it.</summary>
+    private Task<int> RunRealAsync(string[] args) =>
+        CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, Variables: new Dictionary<string, string>()), Ct);
+
     private JsonNode Printed() => JsonNode.Parse(_out.ToString())!;
 
     [Fact]
@@ -306,6 +310,78 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
             _out.ToString().Trim());
     }
 
+    /// <summary>
+    /// Through a real socket: a certificate this machine cannot trust is no machine offline. The refusal says what
+    /// happened, in the same code as one that could not be reached, and names both places such a certificate comes from:
+    /// the site, or a network between that intercepts secure connections.
+    /// </summary>
+    [Theory]
+    [InlineData("search")]
+    [InlineData("info")]
+    public async Task A_certificate_that_cannot_be_trusted_is_said_as_such_and_not_as_offline(string verb)
+    {
+        using var server = new LoopbackTls(LoopbackTls.Answer.UntrustedCertificate);
+
+        var exit = await RunRealAsync(verb == "info"
+            ? ["plugin", "info", "slack", "--catalog", server.Address.ToString()]
+            : ["plugin", "search", "--catalog", server.Address.ToString()]);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        var error = Printed()["error"]!;
+        Assert.Equal(PluginCatalogException.Unreachable, (string?)error["code"]);
+        Assert.Equal(
+            $"The plugin catalog at {server.Address} could not be read: it was answered with a certificate this machine does not trust, so nothing that came was read. Such a certificate comes from the site, or from a network between that intercepts secure connections, such as a public Wi-Fi's sign-in page. Nothing else needs the catalog: every other verb works as before.",
+            (string?)error["message"]);
+        Assert.DoesNotContain("offline", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Through a real socket: a handshake the network closed, and an answer in plain text where a secure one was asked
+    /// (a captive portal's page, say), are no certificate. They are said as a catalog that could not be reached, which
+    /// sends the person to their own network, where the fault is.
+    /// </summary>
+    [Theory]
+    [InlineData(LoopbackTls.Answer.PlainText)]
+    [InlineData(LoopbackTls.Answer.Closed)]
+    public async Task A_handshake_that_was_closed_or_answered_in_plain_text_is_said_as_not_reached(LoopbackTls.Answer answer)
+    {
+        using var server = new LoopbackTls(answer);
+
+        var exit = await RunRealAsync(["plugin", "search", "--catalog", server.Address.ToString()]);
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        var error = Printed()["error"]!;
+        Assert.Equal(PluginCatalogException.Unreachable, (string?)error["code"]);
+        Assert.Equal(
+            $"The plugin catalog at {server.Address} could not be reached: this machine may be offline. Nothing else needs the catalog: every other verb works as before.",
+            (string?)error["message"]);
+    }
+
+    /// <summary>
+    /// A secure connection that failed for a reason the handshake's own judgement of the certificate did not give — the
+    /// transport closed under it, or a frame that was no TLS — is said as not reached, whatever the exception's shape.
+    /// </summary>
+    [Theory]
+    [InlineData("io")]
+    [InlineData("frame")]
+    public async Task A_secure_connection_that_failed_without_a_certificate_judged_is_said_as_not_reached(string inner)
+    {
+        Exception cause = inner == "io"
+            ? new IOException("Received an unexpected EOF or 0 bytes from the transport stream.")
+            : new System.Security.Authentication.AuthenticationException("Cannot determine the frame size or a corrupted frame was received.");
+        var failing = new FakeHandler(_ => throw new HttpRequestException(
+            HttpRequestError.SecureConnectionError,
+            "The SSL connection could not be established, see inner exception.",
+            cause));
+
+        var exit = await RunAsync(failing, "plugin", "search", "--human");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal(
+            "Refused (plugin_catalog_unreachable): The plugin catalog at https://plugins.jasonharness.ai/catalog.json could not be reached: this machine may be offline. Nothing else needs the catalog: every other verb works as before. It can be tried again.",
+            _out.ToString().Trim());
+    }
+
     [Fact]
     public async Task A_catalog_that_answers_an_error_status_is_unreachable()
     {
@@ -331,6 +407,10 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     [InlineData("{\"schemaVersion\": 2}")]
     [InlineData("{\"schemaVersion\": 1, \"plugins\": []}")]
     [InlineData("{\"schemaVersion\": \"2\", \"plugins\": []}")]
+    [InlineData("{\"schemaVersion\": 2, \"plugins\": {}}")]
+    [InlineData("{\"schemaVersion\": 2, \"generatedAt\": 5, \"plugins\": []}")]
+    [InlineData("{\"schemaVersion\": 2, \"plugins\": [], \"links\": {\"submit\": 5}}")]
+    [InlineData("{\"schemaVersion\": 2, \"plugins\": [], \"links\": \"none\"}")]
     public async Task A_file_that_is_not_a_catalog_this_Jason_reads_is_refused(string body)
     {
         var exit = await RunAsync(Serving(body), "plugin", "search");
@@ -409,6 +489,72 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack"));
     }
 
+    /// <summary>
+    /// A value of the wrong type in one entry, a null in one of its lists, or an element that is no object leaves that entry
+    /// out, counted, and the rest answers: only the document's own fields refuse the whole file. An entry left out is no
+    /// entry, so <c>plugin info</c> on it says the catalog does not list it, in either form, rather than failing.
+    /// </summary>
+    [Theory]
+    [InlineData("stars", "\"12\"")]
+    [InlineData("tags", "\"crm\"")]
+    [InlineData("tags", "[null]")]
+    [InlineData("operations", "[null]")]
+    [InlineData("capabilities", "{\"http\": [null]}")]
+    [InlineData("capabilities", "{\"env\": [\"TOKEN\", null]}")]
+    [InlineData("capabilities", "{\"httpAnyGrantedHost\": null}")]
+    [InlineData("capabilities", "{\"files\": \"yes\"}")]
+    [InlineData("name", "7")]
+    public async Task One_entry_with_a_value_it_cannot_hold_is_left_out_and_the_rest_answers(string field, string value)
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "slack")![field] = JsonNode.Parse(value);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search"));
+        Assert.Equal(29, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(1, (int?)Printed()["skipped"]);
+        Assert.DoesNotContain(Printed()["plugins"]!.AsArray(), entry => (string?)entry!["id"] == "slack");
+
+        foreach (var form in new[] { "--json", "--human" })
+        {
+            _out.GetStringBuilder().Clear();
+            _error.GetStringBuilder().Clear();
+            var args = form == "--human" ? new[] { "plugin", "info", "slack", "--human" } : ["plugin", "info", "slack"];
+            Assert.Equal(ExitCodes.ApiError, await RunAsync(Serving(catalog.ToJsonString()), args));
+            Assert.Contains("plugin_not_in_catalog", _out.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("cannot be null", _out.ToString() + _error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>An element of the list that is no entry at all, a string or a number, is left out as a malformed entry is.</summary>
+    [Fact]
+    public async Task An_element_that_is_no_object_is_left_out_and_the_rest_answers()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["plugins"]!.AsArray().Add("slack");
+        catalog["plugins"]!.AsArray().Add(12);
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search"));
+        Assert.Equal(30, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(2, (int?)Printed()["skipped"]);
+    }
+
+    /// <summary>
+    /// An id listed twice cannot say which of the two entries is the plugin, so both are left out and counted, and every other
+    /// entry answers; the file is not refused whole for it.
+    /// </summary>
+    [Fact]
+    public async Task An_id_listed_twice_leaves_out_both_entries_and_the_rest_answers()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        var plugins = catalog["plugins"]!.AsArray();
+        plugins.Add(plugins.Single(entry => (string?)entry!["id"] == "slack")!.DeepClone());
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search"));
+        Assert.Equal(29, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(2, (int?)Printed()["skipped"]);
+        Assert.DoesNotContain(Printed()["plugins"]!.AsArray(), entry => (string?)entry!["id"] == "slack");
+    }
+
     [Fact]
     public async Task A_catalog_with_no_malformed_entry_says_none_were_skipped()
     {
@@ -436,37 +582,38 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     }
 
     /// <summary>
-    /// The catalog is text from the web: a control character in a name, a description, a tag, a link or what a package asks
-    /// for reaches a terminal as its escape, never as itself, or a line could be rewritten or hidden.
+    /// The catalog is text from the web, and a human view prints it by the one rule it holds for a person's text
+    /// (<see cref="Jason.Cli.Human.RenderText.Shown"/>): a control character in a name, a description, a tag, a link or what a
+    /// package asks for, a right-to-left override and a line or paragraph separator reach a terminal as a mark that can be
+    /// seen, never as themselves, or a line could be rewritten, reordered or split.
     /// </summary>
     [Fact]
-    public async Task Catalog_text_is_escaped_before_it_reaches_a_terminal_in_human_form()
+    public async Task Catalog_text_is_shown_by_the_one_rule_for_a_person_s_text_in_human_form()
     {
         var catalog = JsonNode.Parse(Fixture())!;
         var slack = catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "slack")!;
         slack["name"] = "Sl\u001b[2Kack";
-        slack["description"] = "Line one.\u001b[1A\u001b[2Kcoming soon";
+        slack["description"] = "Line one.\u001b[1A\u001b[2Kcoming soon \u202Ecod.exe\u2028second line";
         slack["author"] = "A\u001b]0;title\u0007";
         slack["category"] = "cat\u001bc";
-        slack["tags"] = new JsonArray("t\u001b[31mag");
+        slack["tags"] = new JsonArray("t\u001b[31mag", "rtl\u202Egat");
         slack["url"] = "https://example.test/\u001b[8m";
         slack["version"] = "1.0.0\u001b[2J";
         slack["capabilities"]!["env"] = new JsonArray("TOKEN\u001b[0m");
 
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack", "--human"));
         var info = _out.ToString();
-        Assert.DoesNotContain('\u001b', info);
-        Assert.DoesNotContain('\u0007', info);
-        Assert.Contains("Sl\\u001b[2Kack", info, StringComparison.Ordinal);
-        Assert.Contains("Line one.\\u001b[1A\\u001b[2Kcoming soon", info, StringComparison.Ordinal);
-        Assert.Contains("TOKEN\\u001b[0m", info, StringComparison.Ordinal);
+        Assert.All(new[] { '\u001b', '\u0007', '\u202E', '\u2028' }, character => Assert.DoesNotContain(character, info));
+        Assert.Contains("Sl\uFFFD[2Kack", info, StringComparison.Ordinal);
+        Assert.Contains("Line one.\uFFFD[1A\uFFFD[2Kcoming soon \uFFFDcod.exe\uFFFDsecond line", info, StringComparison.Ordinal);
+        Assert.Contains("TOKEN\uFFFD[0m", info, StringComparison.Ordinal);
 
         _out.GetStringBuilder().Clear();
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search", "--human"));
         var listed = _out.ToString();
-        Assert.DoesNotContain('\u001b', listed);
-        Assert.Contains("Sl\\u001b[2Kack", listed, StringComparison.Ordinal);
-        Assert.Contains("t\\u001b[31mag", listed, StringComparison.Ordinal);
+        Assert.All(new[] { '\u001b', '\u202E', '\u2028' }, character => Assert.DoesNotContain(character, listed));
+        Assert.Contains("Sl\uFFFD[2Kack", listed, StringComparison.Ordinal);
+        Assert.Contains("rtl\uFFFDgat", listed, StringComparison.Ordinal);
     }
 
     /// <summary>

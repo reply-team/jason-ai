@@ -240,10 +240,21 @@ public sealed class PluginSubmitCommandTests : IDisposable
     }
 
     /// <summary>
-    /// Whatever a catalog says, the browser is handed only a form on github.com, over https, with no user in the address:
-    /// any other is no form this Jason opens or prints, and the verb exits 1.
+    /// Whatever a catalog says, the browser is handed only a repository's new-issue form on github.com,
+    /// <c>https://github.com/&lt;owner&gt;/&lt;repository&gt;/issues/new</c> with its query, over https, on its own port and with no
+    /// user in the address: any other page there (an app's consent page, a repository's settings) is no form this Jason
+    /// opens or prints, and the verb exits 1.
     /// </summary>
     [Theory]
+    [InlineData("https://github.com/login/oauth/authorize?client_id=an-app&scope=repo")]
+    [InlineData("https://github.com/example-owner/jason-plugins/settings")]
+    [InlineData("https://github.com/example-owner/jason-plugins/issues")]
+    [InlineData("https://github.com/example-owner/jason-plugins/issues/new/choose")]
+    [InlineData("https://github.com/example-owner/issues/new")]
+    [InlineData("https://github.com/example-owner/jason-plugins/pulls/new?template=x")]
+    [InlineData("https://github.com/example-owner/jason-plugins/issues/new#fragment")]
+    [InlineData("https://github.com/example-owner/jason-plugins/issues/new/../../settings")]
+    [InlineData("https://github.com/example%2Fowner/jason-plugins/issues/new")]
     [InlineData("https://github.com@evil.example/jason-plugins/issues/new")]
     [InlineData("https://someone@github.com/example-owner/jason-plugins/issues/new")]
     [InlineData("https://evil.example/jason-plugins/issues/new")]
