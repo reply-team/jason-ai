@@ -335,8 +335,8 @@ when it finds no entry of the id asked for. Under `--human` every word the catal
 character as its `\uXXXX` escape. A catalog's answer of 404 is not retryable. Both read the
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
 or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
-and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) `--catalog` is refused, so a chat reads only
-that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
+and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) or inside a run (`JASON_ATTEMPT_ID` set)
+`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
 catalog written in a newer version of its format than the one this Jason reads, 2, is refused
 (`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
 publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
@@ -398,6 +398,30 @@ does not know: built or edited on that machine, or, for Reply's package, a versi
 0.3.2. Whether that one is behind is `jason status`'s to say, by its version. `jason update apply` replaces exactly
 the packages the check names with the new release's, held to the same two checks before anything moves, and leaves
 every other package as it is.
+
+`jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
+kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
+not at all, and never over a folder already there, which exits 1 and is left as it is. It holds `plugin.yaml`,
+`main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
+validate`, and its vendor's address, the variable that holds its token and its `homepage`, a repository on github.com
+under `yourname`, which `plugin submit` reads as the package's own, are placeholders to replace. It asks the
+runtime nothing and loads nothing: the next reload does.
+
+`jason plugin submit <dir> [--repo <url>]` checks a package as `plugin validate` does (§12), then reads the plugin
+store's catalog as `jason plugin search` does, and opens in the default browser one of the two forms the catalog
+publishes, or prints its address, with `--no-open` or where no browser can be started: the update form where the
+catalog already lists the package's id from the package's own repository, the submission form otherwise. The package's
+repository is `--repo`, else the manifest's `homepage`, each compared as `https://github.com/<owner>/<name>` in any
+case; where the catalog lists the id from another repository, or the package names none, the verb says so on stderr,
+since the catalog refuses a second listing of an id. It sends nothing: the form asks for the public repository the
+package is published in, and the author fills it in and sends it there. Whatever a catalog says, a form is opened or
+printed only where it is an https address on github.com itself, on its own port and with no user in the address: the
+store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to. A package the
+check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
+or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop or
+inside a run it is refused before any request, as for `plugin search`. Under `JASON_CONFINED`, set on a chat turn that
+can only read and propose, the verb is refused whole before any request, as `ui` and `session` are: such a turn opens no
+page in the person's browser. There is no verb that takes a listing away.
 
 ```sh
 cp -r ./fake-provider ~/.jason/plugins/
@@ -1593,7 +1617,7 @@ family, or in none:
 | `journal.append` | `journal.append` |
 
 No grant opens the rest: the installation's and the UI's own doors (every `system.` and `ui.` operation,
-`plugin.reload`, `plugin.grant`, `plugin.revoke`, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
+`plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.validate`, which reads a folder of the machine, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
 `preference.unset`, `role.add`, `role.set_profile`, `rolenote.set`, the profiles' writes, `notification.enable`,
 `notification.disable`, `events.backfill`, `events.signal`, `subscription.rewind`), a person's decisions (`approval.approve`, `approval.reject`, `approval.set_standing`,
 `approval.unset_standing`, `decision.raise`, `decision.answer`, `block.clear`, `reply.record`, `workitem.resume`,
@@ -1795,6 +1819,23 @@ every problem with its location and code, and changes nothing.
 cp -r ./my-plugin ~/.jason/plugins/
 jason plugin reload --human        # exit 1 and the 409 body if any package is broken
 jason plugin list --human          # status, granted-over-requested, digest
+```
+
+**Without loading it.** `jason plugin validate <dir>` has the runtime hold one package to the checks a reload makes,
+and hash it, while the plugins in force stay as they are: the operation `plugin.validate`
+([the Runtime API](runtime-api.md)). The folder is named by the plugin's id, as a package in the plugins directory is,
+and may be anywhere on this machine but on a share (on Windows, where a path names one; elsewhere a share is the folder
+it is mounted at), the home directory, the data directory or a folder holding either, or a folder inside the data
+directory other than its plugins directory. Inside it, a link or a junction is refused where it is met, `plugin.yaml`
+among them, and never followed; a hidden name is neither entered nor counted; the walk stops at a package's size, and a
+`plugin.yaml` over 1 MiB is refused before it is read ([the Runtime API](runtime-api.md) says each rule). A package a reload would load is answered as
+`plugin list` shows one, its digest among it; one a reload would refuse exits 1 with `plugin_invalid` and the reload's
+own codes, located as a rejected reload locates them. Nothing is loaded, written or journaled, and no program is
+started, so a granted program's version is left unread: `executable_incompatible` and
+`executable_version_check_failed` are a reload's to say.
+
+```sh
+jason plugin validate ./my-plugin --human
 ```
 
 **By hand.** The plugin host is a mode of the same executable and the envelope is public, so you can

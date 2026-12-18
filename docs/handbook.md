@@ -292,9 +292,13 @@ would later refuse to launch, rather than writing one.
 [`skills/README.md`](../skills/README.md) is the contract both verbs keep. `jason ui install` places this release's
 UI, the build Jason Desktop draws; a runtime works without it.
 
-One question, answered check by check. It is one of seventeen names in this CLI with no API operation behind
-it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `session open`, which starts your own
-agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog — and it cannot be otherwise: half of what it reports is not the runtime's to know — an executable on PATH,
+One question, answered check by check. It is one of nineteen names in this CLI with no API operation behind
+it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`,
+`plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `plugin new`,
+which writes a new plugin's skeleton, `plugin submit`, which checks a package and opens the catalog's form to list it,
+`session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop,
+and `plugin search` and `plugin info`, which read the plugin store's catalog — and it cannot be otherwise: half of what
+it reports is not the runtime's to know — an executable on PATH,
 another vendor's CLI and whether it answers, files in a folder in your home directory. No API operation can
 answer "am I ready to work?", because the runtime is not the authority on the machine it runs on.
 

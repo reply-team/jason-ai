@@ -65,6 +65,8 @@ public static class ConfinedVerbs
         (Kind.Installation, "plugin update"),
         (Kind.Installation, "plugin remove"),
         (Kind.Installation, "plugin reload"),
+        (Kind.Installation, "plugin new"),
+        (Kind.Installation, "plugin submit"),
         (Kind.Installation, "profile"),
         (Kind.Installation, "skills"),
         (Kind.Installation, "update"),

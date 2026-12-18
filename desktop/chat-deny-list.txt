@@ -35,6 +35,8 @@ plugin install
 plugin update
 plugin remove
 plugin reload
+plugin new
+plugin submit
 profile
 skills
 update

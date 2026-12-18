@@ -32,6 +32,7 @@ public static class LayoutGatedVerbs
         ("plugin update", null),
         ("plugin remove", null),
         ("plugin reload", null),
+        ("plugin new", null),
         ("skills install", null),
         ("skills update", null),
         ("ui install", null),

@@ -313,21 +313,22 @@ public partial class PageClaimsTests
     }
 
     /// <summary>
-    /// Seventeen names have no API operation behind them — <c>status</c>, <c>uninstall</c>, <c>install</c>, <c>logs</c>, <c>doctor</c>, <c>export</c> and <c>import</c>,
+    /// Nineteen names have no API operation behind them — <c>status</c>, <c>uninstall</c>, <c>install</c>, <c>logs</c>, <c>doctor</c>, <c>export</c> and <c>import</c>,
     /// the <c>skills</c> and <c>update</c> nouns, <c>ui install</c>, <c>plugin install</c>, <c>plugin update</c> and <c>plugin remove</c>, verbs of nouns whose
-    /// other verbs are operations, <c>session open</c>, <c>ui open</c>, and <c>plugin search</c> and <c>plugin info</c> — and no page says two, the four it said before the two verbs
+    /// other verbs are operations, <c>plugin new</c> and <c>plugin submit</c>, <c>session open</c>, <c>ui open</c>, and <c>plugin search</c> and <c>plugin info</c> — and no page says two, the four it said before the two verbs
     /// that read the installation's files arrived, the six it said before the UI was placed by a command, the seven it said
     /// before a plugin package was, the eight it said before a person's own agent host was started by one, the nine it
     /// said before an installation was written into one archive, the ten it said before one was placed from it, the
     /// eleven it said before the machine was set up for the application by one, the twelve it said before Jason Desktop
-    /// was opened by one, the thirteen it said before the plugin store's catalog was read by two, or the fifteen it said before
-    /// a placed package was updated and taken off by two more.
+    /// was opened by one, the thirteen it said before the plugin store's catalog was read by two, the fifteen it said
+    /// before a plugin's skeleton was written and the catalog's form to list it opened by two more, or the seventeen it
+    /// said before a placed package was updated and taken off by two more.
     /// </summary>
     [Theory]
     [Critical(Family.D3, "a page says what the tree has outgrown")]
-    [InlineData("docs/handbook.md", "It is one of seventeen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
-    [InlineData("docs/INSTALL.md", "It is one of seventeen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
-    [InlineData("CLAUDE.md", "The verb map is one-to-one with API operations, held both ways — every operation is sent by a verb, as a guard reads off what the verbs post, or declared with its reason as sent by none — with **seventeen declared exceptions**")]
+    [InlineData("docs/handbook.md", "It is one of nineteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `plugin new`, which writes a new plugin's skeleton, `plugin submit`, which checks a package and opens the catalog's form to list it, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
+    [InlineData("docs/INSTALL.md", "It is one of nineteen names in this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and `update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's files as those two do, `plugin new`, which writes a new plugin's skeleton, `plugin submit`, which checks a package and opens the catalog's form to list it, `session open`, which starts your own agent host, or a plain shell, in a terminal, `ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog")]
+    [InlineData("CLAUDE.md", "The verb map is one-to-one with API operations, held both ways — every operation is sent by a verb, as a guard reads off what the verbs post, or declared with its reason as sent by none — with **nineteen declared exceptions**")]
     public void No_page_counts_fewer_names_without_an_operation_than_the_code_declares(string page, string said)
     {
         var text = Flat(Page(page.Split('/')));
@@ -353,6 +354,8 @@ public partial class PageClaimsTests
         Assert.DoesNotContain("thirteen declared exceptions", text, StringComparison.Ordinal);
         Assert.DoesNotContain("one of fifteen names", text, StringComparison.Ordinal);
         Assert.DoesNotContain("fifteen declared exceptions", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("one of seventeen names", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("seventeen declared exceptions", text, StringComparison.Ordinal);
         Assert.Contains(said, text, StringComparison.Ordinal);
     }
 
