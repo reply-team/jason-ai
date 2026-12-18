@@ -19,12 +19,21 @@ namespace Jason.Runtime.Plugins.Registry;
 /// reload gives it, located in the same words.
 /// </summary>
 /// <remarks>
-/// The folder is read as a reload reads a package — its <c>plugin.yaml</c>, and every file hashed — so it is held first to
-/// where a package may be read from: an absolute path, a folder that is there and on this machine, and none of the places
-/// no level of the harness may be (the home directory, a folder holding it, the top of a drive, the data directory and a
-/// folder holding it); inside the data directory only its plugins directory, where a reload reads packages, and none of its
-/// other entries, which are the runtime's own. The harness root's own rule is not applied: the memory files there are
-/// read by nothing here, which writes nothing. A refusal never says the path back.
+/// <para>
+/// The folder is read as a package — its <c>plugin.yaml</c>, and every file hashed — so it is held first to where a package
+/// may be read from: an absolute path, a folder that is there and on this machine (a share is refused on Windows, the one
+/// system whose paths name one), and none of the places no level of the harness may be (the home directory, a folder
+/// holding it, the top of a drive, the data directory and a folder holding it), each compared where the path leads;
+/// inside the data directory only its plugins directory, where a reload reads packages, and none of its other entries,
+/// which are the runtime's own. The harness root's own rule is not applied: the memory files there are read by nothing
+/// here, which writes nothing. A refusal never says the path back. Whether a folder is there is answered first, as
+/// <c>project.link</c> answers it.
+/// </para>
+/// <para>
+/// The rules hold the folder the request names; what is inside it is walked by <see cref="BoundedPackageRead"/>, which
+/// follows no link, enters no hidden name and stops at a package's size, and the manifest is read only up to
+/// <see cref="MaxManifestBytes"/>.
+/// </para>
 /// </remarks>
 public sealed class PluginValidation(PluginLoader loader, JasonPaths paths, HarnessFolders folders)
 {
@@ -87,7 +96,7 @@ public sealed class PluginValidation(PluginLoader loader, JasonPaths paths, Harn
             HarnessPlace.Data => "path must not be the data directory, which is the runtime's own.",
             HarnessPlace.HoldsData => "path must not hold the data directory, which is the runtime's own.",
             HarnessPlace.InsideData when !InsidePlugins(folder) =>
-                "path must not be inside the data directory, which is the runtime's own, but in its plugins directory, where a reload reads packages.",
+                "path must not be inside the data directory, which is the runtime's own, other than in its plugins directory, where a reload reads packages.",
             _ => null,
         };
 

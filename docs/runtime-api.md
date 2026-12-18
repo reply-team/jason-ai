@@ -695,9 +695,18 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   `unavailable`, and its `problems` — and one a reload would refuse is refused `409` `plugin_invalid`, each detail a
   problem the reload gives it, located in the same words (`<folder>/plugin.yaml#<place>`); a folder with no
   `plugin.yaml` is refused so with `manifest_missing`. The path is refused `validation_failed` on `path`: `not_absolute`
-  where it is not absolute; `not_found` where no folder is there; and `not_allowed` for a folder on a share, the home
-  directory, a folder holding it, the top of a drive, the data directory, a folder holding it, or a folder inside it but
-  in its plugins directory, the sentence never saying the path back. A request from inside a run is answered as any other.
+  where it is not absolute; `not_found` where no folder is there; and `not_allowed` for a folder on a share, on Windows,
+  spelt as one or on a drive mapped to one (elsewhere no path names a share, and a share is read as the folder it is
+  mounted at), the home directory, a folder holding it, the top of a drive, the data directory, a folder holding it, or a
+  folder inside the data directory other than its plugins directory, each compared where the path leads; the sentence
+  never says the path back. `not_found` is answered before the places are compared, as `project.link` answers it, so it
+  says whether a folder is there to any caller of the API. Inside the folder, a link, a junction or another reparse point
+  is refused `package_unreadable` where the walk meets it, `plugin.yaml` among them, and never followed; a name that
+  starts with a dot is neither entered nor counted; the walk stops at the first file or folder past 1024 and the first
+  byte past 16 MiB (`package_too_large`), and a `plugin.yaml` over 1 MiB is refused by its size before it is read. A file
+  with no bytes is never opened, and every other is read only up to the length the walk saw. A hard link is a file to
+  every system and is read as one, so the problems may name the keys of a file one leads to, never more of it than the
+  manifest's checks name. A request from inside a run is answered as any other.
   `jason plugin validate <dir>` sends it, and `jason plugin submit <dir>` asks it before it opens the submission form.
 
 ### `ui`

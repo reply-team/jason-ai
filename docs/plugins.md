@@ -1798,8 +1798,11 @@ jason plugin list --human          # status, granted-over-requested, digest
 **Without loading it.** `jason plugin validate <dir>` has the runtime hold one package to the checks a reload makes,
 and hash it, while the plugins in force stay as they are: the operation `plugin.validate`
 ([the Runtime API](runtime-api.md)). The folder is named by the plugin's id, as a package in the plugins directory is,
-and may be anywhere on this machine but on a share, the home directory, the data directory or a folder holding either,
-or a folder inside the data directory other than its plugins directory. A package a reload would load is answered as
+and may be anywhere on this machine but on a share (on Windows, where a path names one; elsewhere a share is the folder
+it is mounted at), the home directory, the data directory or a folder holding either, or a folder inside the data
+directory other than its plugins directory. Inside it, a link or a junction is refused where it is met, `plugin.yaml`
+among them, and never followed; a hidden name is neither entered nor counted; the walk stops at a package's size, and a
+`plugin.yaml` over 1 MiB is refused before it is read ([the Runtime API](runtime-api.md) says each rule). A package a reload would load is answered as
 `plugin list` shows one, its digest among it; one a reload would refuse exits 1 with `plugin_invalid` and the reload's
 own codes, located as a rejected reload locates them. Nothing is loaded, written or journaled, and no program is
 started, so a granted program's version is left unread: `executable_incompatible` and
