@@ -39,6 +39,12 @@ or in Jason Desktop's own environment (a settings file it cannot read stops it t
 the registry it is set to use, whose own terms and privacy statement apply, and which, like any web server, receives
 your IP address and the standard headers of npm's requests.
 
+`jason plugin search` and `jason plugin info`, when you or your agent run them, fetch one file, the plugin store's
+catalog, from the plugin store's site, which GitHub Pages serves on a domain of ReplyApp Inc. GitHub's terms and privacy
+statement apply to those requests, and GitHub, like any web server, receives your IP address, the time of the request
+and the standard headers of the program that makes it. The words you search for are never sent: they are matched on your
+machine after the file has arrived.
+
 ### Your providers and AI agents
 
 When you configure the runtime to act at third-party providers through plugins, to start an AI agent, or to send

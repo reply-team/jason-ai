@@ -321,8 +321,8 @@ with `EACCES`, npm's global prefix is a directory this account does not own: ins
 account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin` on the search path the runtime
 sees.
 
-`search`, `info`, `install`, `list`, `reload`, `grant` and `revoke` are the whole plugin vocabulary, and **there is no
-`jason plugin get`**. One plugin by name is that listing read down to its row — `--human` for a person, or the default
+`search`, `info`, `install`, `list`, `reload`, `grant` and `revoke`, with `validate`, `new` and `submit` for an author,
+are the whole plugin vocabulary, and **there is no `jason plugin get`**. One plugin by name is that listing read down to its row — `--human` for a person, or the default
 JSON for a session that is going to pick the row out itself. `jason plugin search` and `jason plugin info <id>` read the
 plugin store's catalog, not this installation: what the store lists, and whether an entry is ready or coming soon.
 

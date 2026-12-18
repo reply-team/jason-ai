@@ -450,13 +450,18 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     /// a chat's agent chose would be a request to anywhere carrying whatever it put in the address.
     /// </summary>
     [Theory]
-    [InlineData("JASON_CONFINED")]
-    [InlineData("JASON_CHAT_TURN")]
-    public async Task In_a_chat_another_catalog_address_is_refused_before_any_request(string variable)
+    [InlineData("JASON_CONFINED", "search")]
+    [InlineData("JASON_CHAT_TURN", "search")]
+    [InlineData("JASON_ATTEMPT_ID", "search")]
+    [InlineData("JASON_CONFINED", "info")]
+    [InlineData("JASON_CHAT_TURN", "info")]
+    [InlineData("JASON_ATTEMPT_ID", "info")]
+    public async Task In_a_chat_or_a_run_another_catalog_address_is_refused_before_any_request(string variable, string verb)
     {
-        var chat = new Dictionary<string, string> { [variable] = "1" };
+        var chat = new Dictionary<string, string> { [variable] = variable == "JASON_ATTEMPT_ID" ? "att_01JBZ3X7Q9K2M4N6P8R0S2T4V6" : "1" };
+        string[] args = verb == "search" ? ["plugin", "search"] : ["plugin", "info", "slack"];
 
-        var exit = await RunAsync(Serving(Fixture()), chat, "plugin", "search", "--catalog", "https://example.test/catalog.json");
+        var exit = await RunAsync(Serving(Fixture()), chat, [.. args, "--catalog", "https://example.test/catalog.json"]);
 
         Assert.Equal(ExitCodes.ApiError, exit);
         Assert.Equal("plugin_catalog_option_refused", (string?)Printed()["error"]!["code"]);
@@ -464,7 +469,7 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         Assert.Empty(_requests);
 
         _out.GetStringBuilder().Clear();
-        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), chat, "plugin", "search"));
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), chat, args));
         Assert.Single(_requests);
     }
 

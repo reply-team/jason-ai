@@ -122,7 +122,7 @@ test('in Plan only a Claude turn is denied adding a role and linking a project\'
     assert.ok(!allowed.includes('Bash(jason project link:*)'));
     assert.ok(allowed.includes('Bash(jason role list:*)'));
     assert.ok(allowed.includes('Bash(jason project list:*)'));
-    assert.equal(allowed.length, 50);
+    assert.equal(allowed.length, 51);
 });
 
 test('each noun with a verb on the allow list or the plan list has its help allowed, exactly and in every mode, and the deny rules are the same as before but where the hook rides', () => {

@@ -16,7 +16,7 @@ namespace Jason.Cli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Fifteen names are not one-to-one with anything, and they are named here because this is where the rule is
+/// <b>Seventeen names are not one-to-one with anything, and they are named here because this is where the rule is
 /// written.</b> <c>status</c> is a verb rather than a noun, because half of what it reports is not the
 /// runtime's to know: an executable on PATH, another vendor's CLI and whether it answers, files in a folder in
 /// the operator's home directory. No API operation can answer "am I ready to work?", because the runtime is
@@ -120,10 +120,26 @@ namespace Jason.Cli;
 /// behind them. <c>search</c> filters the catalog on this machine, so the words it is given are never sent.
 /// </para>
 /// <para>
+/// <c>plugin new</c> is the sixteenth. It writes the skeleton of a new plugin package — one of those this executable
+/// carries, one per kind, each of which passes <c>plugin validate</c> — as a new folder in the plugins directory, whole or
+/// not at all and never over a folder that is there. It changes this installation's files as <c>plugin install</c> does
+/// and asks the runtime nothing: a skeleton is loaded only by the next reload. The manifest's rules stay the runtime's:
+/// <c>plugin validate</c>, one to one with <c>plugin.validate</c>, is how an author learns what a reload would say of a
+/// package, and the CLI reads no manifest.
+/// </para>
+/// <para>
+/// <c>plugin submit</c> is the seventeenth. It asks only what <c>plugin validate</c> asks, then reads the catalog as
+/// <c>plugin search</c> does, and where the runtime takes the package it opens in the default browser, or prints, the
+/// form the catalog publishes for an update of a listing — where the catalog lists the package's id from the package's
+/// own repository — or for a new one. The person fills the form in and sends it; the verb sends nothing, so no operation
+/// can stand behind it.
+/// </para>
+/// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
-/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's four operations,
-/// <c>install</c>, <c>search</c> and <c>info</c>, and the <c>session</c> noun's one verb, <c>open</c>. A sixteenth has to be
-/// added in the open rather than arriving as one more verb somebody thought was obviously fine.
+/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's five operations,
+/// <c>install</c>, <c>search</c>, <c>info</c>, <c>new</c> and <c>submit</c>, and the <c>session</c> noun's one verb,
+/// <c>open</c>. An eighteenth has to be added in the open rather than arriving as one more verb somebody thought was
+/// obviously fine.
 /// </para>
 /// </remarks>
 public static class CliApp

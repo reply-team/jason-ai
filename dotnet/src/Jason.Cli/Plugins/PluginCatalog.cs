@@ -98,7 +98,20 @@ public sealed record PluginCatalogCapabilities(
 /// The catalog: where it was read from, when the store built it, its entries, and how many entries of the file were no
 /// entry this Jason reads and were left out.
 /// </summary>
-public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IReadOnlyList<PluginCatalogEntry> Plugins, int Skipped);
+public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IReadOnlyList<PluginCatalogEntry> Plugins, int Skipped)
+{
+    /// <summary>
+    /// The form the store publishes for listing a plugin it does not list yet (<c>links.submit</c>), or null where the
+    /// catalog names none that is an https address on github.com with no user in it.
+    /// </summary>
+    public Uri? SubmitForm { get; init; }
+
+    /// <summary>
+    /// The form the store publishes for a new version of a plugin it lists (<c>links.update</c>), or null where the catalog
+    /// names none that is an https address on github.com with no user in it.
+    /// </summary>
+    public Uri? UpdateForm { get; init; }
+}
 
 /// <summary>
 /// The plugin store's catalog: one file, <c>catalog.json</c>, read with one GET from the address this CLI was built with or
@@ -264,7 +277,7 @@ public static class PluginCatalog
 
         var twice = entries.GroupBy(entry => entry.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
         return twice is null
-            ? new PluginCatalogDocument(address, wire.GeneratedAt, entries, plugins.Count - entries.Count)
+            ? new PluginCatalogDocument(address, wire.GeneratedAt, entries, plugins.Count - entries.Count) { SubmitForm = Form(wire.Links?.Submit), UpdateForm = Form(wire.Links?.Update) }
             : throw Invalid(address, $"it lists '{twice.Key}' twice");
     }
 
@@ -304,10 +317,26 @@ public static class PluginCatalog
                 : null);
     }
 
+    /// <summary>
+    /// A form's address as the catalog names it, kept only where it is an https address on github.com itself, on its own
+    /// port and with no user in it: the store's forms are GitHub issue forms, and <c>plugin submit</c> hands this address to
+    /// the person's browser, where they are signed in, so whatever a catalog says, no other page is opened.
+    /// </summary>
+    private static Uri? Form(string? named) =>
+        Uri.TryCreate(named, UriKind.Absolute, out var form)
+        && form.Scheme == Uri.UriSchemeHttps
+        && string.Equals(form.IdnHost, "github.com", StringComparison.OrdinalIgnoreCase)
+        && form.IsDefaultPort
+        && form.UserInfo.Length == 0
+            ? form
+            : null;
+
     private static PluginCatalogException Invalid(Uri address, string why) =>
         new(PluginCatalogException.Invalid, $"What {address} answered is not a plugin catalog this Jason reads: {RenderText.Escaped(why)}.");
 
-    private sealed record Wire(string? GeneratedAt, List<WireEntry?>? Plugins);
+    private sealed record Wire(string? GeneratedAt, List<WireEntry?>? Plugins, WireLinks? Links);
+
+    private sealed record WireLinks(string? Submit, string? Update);
 
     private sealed record WireEntry(
         string? Id,

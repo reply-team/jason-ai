@@ -34,6 +34,8 @@ public class ConfinedVerbsTests
         ["runtime"] = ["runtime", "status"],
         ["plugin install"] = ["plugin", "install", "fake-provider"],
         ["plugin reload"] = ["plugin", "reload"],
+        ["plugin new"] = ["plugin", "new", "acme-crm"],
+        ["plugin submit"] = ["plugin", "submit", Path.Combine(Path.GetTempPath(), "acme-crm"), "--no-open"],
         ["profile"] = ["profile", "list"],
         ["skills"] = ["skills", "update", "--dry-run"],
         ["update"] = ["update", "check"],
