@@ -587,7 +587,7 @@ public partial class InteractiveSkillTests
             "Where `npm install -g` is refused with `EACCES`, npm's global prefix is a directory this account does not own: install it under a prefix of the account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin` on the search path the runtime sees.",
             skill,
             StringComparison.Ordinal);
-        Assert.Contains("`install`, `list`, `reload`, `grant` and `revoke` are the whole plugin vocabulary, and **there is no `jason plugin get`**.", skill, StringComparison.Ordinal);
+        Assert.Contains("`install`, `list`, `reload`, `grant` and `revoke`, with `validate`, `new` and `submit` for an author, are the whole plugin vocabulary, and **there is no `jason plugin get`**.", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
