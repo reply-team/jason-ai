@@ -14,7 +14,7 @@ namespace Jason.Runtime.Plugins.Manifest;
 /// appends its own problem and carries on, so an author who got three things wrong is told all three at once
 /// rather than made to fix them one reload at a time.
 /// </summary>
-internal sealed partial class ManifestRules(JsonObject root, string directoryName, string packageRoot, ManifestBounds bounds, PatternTiming timing, SubscribableKinds kinds)
+internal sealed partial class ManifestRules(JsonObject root, string directoryName, string packageRoot, ManifestBounds bounds, PatternTiming timing, SubscribableKinds kinds, IReadOnlySet<string>? walked = null)
 {
     private const int MaxNameLength = 100;
     private const int MaxDescriptionLength = 1000;
@@ -1052,6 +1052,17 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return;
         }
 
+        // A validation's own refusal: a hidden name is left out of the digest, so code there would run unhashed. A reload
+        // reads with no walked list and keeps such a module, as it always has.
+        if (walked is not null && module.Split('/', '\\').Any(segment => segment.Length > 1 && segment[0] == '.'))
+        {
+            Add(
+                ProblemCodes.FieldInvalid,
+                "entry.module",
+                "entry.module is under a name that starts with a dot, which the digest leaves out, so the code that ran would not be the code that was hashed; a validation refuses it: move the module to a name without a leading dot.");
+            return;
+        }
+
         string full;
         var enclosing = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageRoot)) + Path.DirectorySeparatorChar;
         try
@@ -1071,7 +1082,11 @@ internal sealed partial class ManifestRules(JsonObject root, string directoryNam
             return;
         }
 
-        if (!File.Exists(full))
+        // A validation looks for the module among the files its walk listed, a walk that followed no link; a reload asks the disk.
+        var present = walked is null
+            ? File.Exists(full)
+            : walked.Contains(Path.GetRelativePath(enclosing, full).Replace(Path.DirectorySeparatorChar, '/'));
+        if (!present)
         {
             Add(ProblemCodes.EntryModuleMissing, "entry.module", $"entry.module '{module}' is not in the package.");
         }

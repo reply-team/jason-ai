@@ -12,7 +12,9 @@ namespace Jason.Runtime.Tests.Plugins;
 /// <summary>
 /// <c>plugin.validate</c>: the checks a reload makes of one package, run on a folder of this machine, and its digest. It
 /// loads nothing — the snapshot, the last reload's report and the journal stay as they were — and it answers a package a
-/// reload would refuse with the problem codes the reload gives it. The folder is held to where a package may be read from:
+/// reload would refuse with the problem codes the reload gives it, and adds refusals of its own that a reload does not make
+/// (a link, too many folders, a manifest over its size, an entry module under a hidden name). The folder is held to where a
+/// package may be read from:
 /// an absolute path, a folder that is there, and none of the account's or the runtime's own places but the plugins
 /// directory.
 /// </summary>
@@ -123,6 +125,78 @@ public sealed class PluginValidateTests : IDisposable
         Assert.Contains(refused.Details!, detail => detail.Code == "kind_invalid");
     }
 
+    /// <summary>
+    /// The refusal says it is the validation's: some of its problems are a reload's, and some are the validation's own,
+    /// stricter checks of a folder anyone may name (a link, a package's folders past the most, a manifest past its size, an
+    /// entry module under a hidden name), which a reload of the same package does not make. It never says a reload would
+    /// refuse a package a reload loads.
+    /// </summary>
+    [Fact]
+    public async Task The_refusal_is_the_validations_own_and_never_says_a_reload_would_refuse_the_package()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("linked-one", TestPlugins.Manifest("linked-one"));
+        MakeLink(Path.Combine(folder, "shared"), _workspace);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("plugin_invalid", refused.Code);
+        Assert.Equal("package_unreadable", Assert.Single(refused.Details!).Code);
+        Assert.DoesNotContain("reload would refuse", refused.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("The validation refuses this package: 1 problem(s)", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("the validation's own", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An entry module under a hidden name would run and never be hashed, since the digest leaves out every path with a
+    /// segment that starts with a dot: a validation refuses it at <c>entry.module</c>, as one of its own refusals, whether
+    /// the hidden folder is a plain one or a link, which it never follows to look for the module. A reload is not changed by
+    /// it: the same package placed in the plugins directory still loads.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_entry_module_under_a_hidden_name_is_refused_by_a_validation_and_a_reload_still_loads_it(bool linked)
+    {
+        const string code = "export function invoke() { return { result: {} }; }";
+        var manifest = TestPlugins.Manifest("hides-code", extra: "entry:\n  module: .dist/main.js\n");
+        await using var api = await StartAsync(paths => TestPlugins.Write(paths, "hides-code", manifest, code, new Dictionary<string, string> { [".dist/main.js"] = code }));
+        Assert.NotNull(api.Resolve<PluginRegistry>().Snapshot.Find("hides-code"));
+        var folder = Package("hides-code", manifest);
+        var hidden = Path.Combine(folder, ".dist");
+        if (linked)
+        {
+            var elsewhere = Path.Combine(_workspace, "elsewhere");
+            Directory.CreateDirectory(elsewhere);
+            File.WriteAllText(Path.Combine(elsewhere, "main.js"), code);
+            MakeLink(hidden, elsewhere);
+        }
+        else
+        {
+            Directory.CreateDirectory(hidden);
+            File.WriteAllText(Path.Combine(hidden, "main.js"), code);
+        }
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("plugin_invalid", refused.Code);
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal(("hides-code/plugin.yaml#entry.module", "field_invalid"), (detail.Field, detail.Code));
+        Assert.Contains("dot", detail.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>An entry module named from the package's own folder, <c>./main.js</c>, is no hidden name: it is hashed, and valid.</summary>
+    [Fact]
+    public async Task An_entry_module_named_from_the_package_folder_is_not_a_hidden_name()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("dot-slash", TestPlugins.Manifest("dot-slash", extra: "entry:\n  module: ./main.js\n"));
+
+        var plugin = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = folder }, Ct);
+
+        Assert.Equal(PluginStatus.Valid, plugin.Status);
+    }
+
     [Fact]
     public async Task A_folder_named_other_than_its_id_is_refused_as_a_reload_refuses_it()
     {
@@ -133,6 +207,25 @@ public sealed class PluginValidateTests : IDisposable
 
         Assert.Equal("plugin_invalid", refused.Code);
         Assert.Contains(refused.Details!, detail => detail.Code == "id_mismatch");
+    }
+
+    /// <summary>
+    /// The id is compared with the folder's name as it is on disk, as a reload, which reads the name from the directory,
+    /// compares it: where the file system ignores case (Windows, and macOS by default), a folder named in another case is
+    /// the same folder and passes.
+    /// </summary>
+    [Fact]
+    public async Task The_id_is_compared_with_the_folders_name_as_it_is_on_disk()
+    {
+        await using var api = await StartAsync();
+        Package("acme-crm", TestPlugins.Manifest("acme-crm"));
+        var spelt = Path.Combine(_workspace, "ACME-CRM");
+        Assert.SkipUnless(Directory.Exists(spelt), "This file system tells names apart by case, so a folder is named only one way.");
+
+        var plugin = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = spelt }, Ct);
+
+        Assert.Equal("acme-crm", plugin.Id);
+        Assert.Equal(PluginStatus.Valid, plugin.Status);
     }
 
     /// <summary>A folder with no manifest is no package: a reload passes it by, and a validation says why it is none.</summary>
@@ -203,9 +296,12 @@ public sealed class PluginValidateTests : IDisposable
         Assert.Equal("package_unreadable", Assert.Single(refused.Details!).Code);
     }
 
-    /// <summary>A link inside the package that leads into the data directory is refused, and nothing of what it leads to is read.</summary>
+    /// <summary>
+    /// A link inside the package that leads into the data directory is refused at the link itself, by its name inside the
+    /// package, and the refusal names neither where it leads nor anything there.
+    /// </summary>
     [Fact]
-    public async Task A_link_inside_the_package_into_the_data_directory_is_refused()
+    public async Task A_link_inside_the_package_into_the_data_directory_is_refused_at_the_link_and_names_nothing_there()
     {
         await using var api = await StartAsync();
         var folder = Package("reaches-in", TestPlugins.Manifest("reaches-in"));
@@ -215,16 +311,23 @@ public sealed class PluginValidateTests : IDisposable
 
         var detail = Assert.Single(refused.Details!);
         Assert.Equal("package_unreadable", detail.Code);
+        Assert.Contains("'config' is a link", detail.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(api.Paths.Root, detail.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Path.GetFileName(api.Paths.UserSettingsFile), detail.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Path.GetFileName(api.Paths.UserSettingsFile), refused.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>A manifest larger than any a plugin needs is refused by its size, before a byte of it is read.</summary>
+    /// <summary>
+    /// A manifest larger than any a plugin needs is refused by its size, before a byte of it is read: the file is held open
+    /// by another handle that lets nobody read it, so a validation that opened it would be refused it as unreadable instead.
+    /// </summary>
     [Fact]
     public async Task A_manifest_over_its_size_is_refused_before_it_is_read()
     {
         await using var api = await StartAsync();
         var manifest = TestPlugins.Manifest("vast") + "# " + new string('x', (int)PluginValidation.MaxManifestBytes) + "\n";
         var folder = Package("vast", manifest);
+        using var held = new FileStream(Path.Combine(folder, "plugin.yaml"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
         var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
 
@@ -380,6 +483,71 @@ public sealed class PluginValidateTests : IDisposable
         var detail = Assert.Single(refused.Details!);
         Assert.Equal(("path", "not_allowed"), (detail.Field, detail.Code));
         Assert.DoesNotContain("host.invalid", detail.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A folder named through a symbolic link that leads to a share is refused as a share is, before anything is reached:
+    /// the link is read where the path names it or a folder above it, never followed, and the share's address is one on
+    /// this machine that holds no such share, so nothing would be read from it either way.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("pkg")]
+    public async Task A_symbolic_link_to_a_share_is_refused_on_windows_before_it_is_followed(string below)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows names a share in a path; elsewhere a share is a folder it is mounted at.");
+        await using var api = await StartAsync();
+        Directory.CreateDirectory(_workspace);
+        var link = Path.Combine(_workspace, "to-share");
+        try
+        {
+            Directory.CreateSymbolicLink(link, @"\\127.0.0.1\jason-no-such-share\x");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("This account may not make a symbolic link (Windows without Developer Mode).");
+        }
+
+        var path = below.Length == 0 ? link : Path.Combine(link, below);
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path }, HttpStatusCode.BadRequest, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal(("path", "not_allowed"), (detail.Field, detail.Code));
+        Assert.DoesNotContain("127.0.0.1", detail.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// How a path is judged before anything is reached through it, with the links a machine would hold given by hand: each
+    /// part is read for where it leads, nearest the top first, and a link is replaced by its target and judged again, so a
+    /// link to a share, a folder below one, a link that leads to another that leads to a share, a relative link and a
+    /// device-spelt target are each refused, and a path whose links all stay on this machine is not.
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:\work\to-share", true)]
+    [InlineData(@"C:\work\to-share\pkg", true)]
+    [InlineData(@"C:\work\to-local\pkg", true)]
+    [InlineData(@"C:\work\relative\pkg", true)]
+    [InlineData(@"C:\work\device\pkg", true)]
+    [InlineData(@"C:\work\round\pkg", true)]
+    [InlineData(@"C:\work\stays\pkg", false)]
+    [InlineData(@"C:\work\plain\pkg", false)]
+    public void A_path_is_judged_by_where_each_link_in_it_leads_before_it_is_followed(string path, bool elsewhere)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows names a share in a path; elsewhere a share is a folder it is mounted at.");
+        var links = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"C:\work\to-share"] = @"\\host.invalid\share\x",
+            [@"C:\work\to-local"] = @"C:\other",
+            [@"C:\other\pkg"] = @"\\host.invalid\share\y",
+            [@"C:\work\relative"] = @"..\hop",
+            [@"C:\hop"] = @"\\host.invalid\share\z",
+            [@"C:\work\device"] = @"\??\UNC\host.invalid\share\w",
+            [@"C:\work\round"] = @"C:\work\round",
+            [@"C:\work\stays"] = @"C:\kept",
+        };
+
+        Assert.Equal(elsewhere, PluginValidation.LeadsElsewhere(path, at => links.GetValueOrDefault(at)));
     }
 
     /// <summary>

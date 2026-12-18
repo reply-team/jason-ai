@@ -10,6 +10,7 @@ using Jason.Contracts.Plugins;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Harness;
 using Jason.Runtime.Plugins.Manifest;
+using Jason.Runtime.Plugins.Subscriptions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -164,7 +165,7 @@ public sealed class PluginLoader(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         var settings = options.CurrentValue;
-        var candidate = new CandidateDirectory(Path.GetFileName(folder), folder, File.Exists(Path.Combine(folder, PackageScanner.ManifestFileName)));
+        var candidate = new CandidateDirectory(OnDiskName(folder), folder, File.Exists(Path.Combine(folder, PackageScanner.ManifestFileName)));
         if (!candidate.HasManifest)
         {
             return (new CandidateReport(
@@ -176,6 +177,45 @@ public sealed class PluginLoader(
 
         var bounds = new ManifestBounds(settings.Limits.MaxTimeoutMs, settings.Limits.MaxMemoryMb);
         return await LoadCandidateAsync(candidate, bounds, settings, CurrentEnvironment(), probeTimeoutsHoldOnlyThePlugin: false, startsPrograms: false, bounded: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The name a folder has on disk, which is the name a reload reads from the directory that holds it. A request's
+    /// spelling can differ from it only in case, and only where the file system ignores case (Windows, and macOS by
+    /// default); that difference is taken from the disk, so the id is compared as a reload compares it. Only the names in
+    /// the folder that holds it are read, never what they hold.
+    /// </summary>
+    private static string OnDiskName(string folder)
+    {
+        var spelt = Path.GetFileName(folder);
+        if (Path.GetDirectoryName(folder) is not { } parent)
+        {
+            return spelt;
+        }
+
+        try
+        {
+            string? found = null;
+            var names = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true, RecurseSubdirectories = false };
+            foreach (var entry in new DirectoryInfo(parent).EnumerateDirectories("*", names))
+            {
+                if (string.Equals(entry.Name, spelt, StringComparison.Ordinal))
+                {
+                    return spelt;
+                }
+
+                if (string.Equals(entry.Name, spelt, StringComparison.OrdinalIgnoreCase))
+                {
+                    found ??= entry.Name;
+                }
+            }
+
+            return found ?? spelt;
+        }
+        catch (Exception unread) when (unread is IOException or UnauthorizedAccessException)
+        {
+            return spelt;
+        }
     }
 
     /// <summary>
@@ -281,7 +321,18 @@ public sealed class PluginLoader(
             }
         }
 
-        var read = ManifestReader.Read(yaml, candidate.Name, candidate.Path, bounds, _timing, probeTimeoutsHoldOnlyThePlugin);
+        // A validation looks for the entry module among the files its walk found, and refuses one under a hidden name.
+        var read = walked is null
+            ? ManifestReader.Read(yaml, candidate.Name, candidate.Path, bounds, _timing, probeTimeoutsHoldOnlyThePlugin)
+            : ManifestReader.Read(
+                yaml,
+                candidate.Name,
+                candidate.Path,
+                bounds,
+                _timing,
+                probeTimeoutsHoldOnlyThePlugin,
+                SubscribableKinds.Catalog,
+                walked.Select(file => file.Path).ToHashSet(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase));
         if (read.Manifest is null)
         {
             return (new CandidateReport(candidate.Name, null, CandidateStatus.Invalid, read.Problems), null);
