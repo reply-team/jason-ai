@@ -149,10 +149,11 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   that repeating it is safe or that a recovery read makes it safe. An activated load journals
   `plugins_reloaded`; there is no `plugin.invoke` operation. `plugin.validate` holds one package, in a folder of this
   machine, to the checks a reload makes and hashes it, for an author: it loads nothing, writes nothing, starts no program
-  — not a granted program's version command — and is refused a folder on a share (on Windows, where a path names one),
-  the home directory, the top of a drive, the data directory or a folder holding any of them, and a folder inside the
-  data directory that is not below its plugins directory (the plugins directory itself is refused); inside the folder
-  it follows no link, enters no hidden name, and stops at a package's size.
+  — not a granted program's version command — and is refused a folder on a share (on Windows, where a path names one or
+  a link in it leads to one), the home directory, the top of a drive, the data directory or a folder holding any of them,
+  and a folder inside the data directory that is not below its plugins directory (the plugins directory itself is
+  refused); inside the folder it follows no link, enters no hidden name, stops at a package's size and refuses an entry
+  module under a hidden name, its own refusals, which a reload does not make.
   `docs/plugins.md` is the contract.
 - Inbound sync: a scan step between the lease enforcer and the summon reads each active campaign routed to a plugin
   that reads conversations, and linked there, once per cadence — one `conversation.list` work item per page — and

@@ -272,13 +272,14 @@ public static class PluginCommands
             "Check a package as a reload would, and give its digest, without loading it. The runtime reads the folder's "
             + "plugin.yaml against every rule a reload holds a package to, hashes the package, resolves the grants the settings "
             + "give its id and looks for the programs it declares; it starts none of them, writes nothing, and changes neither "
-            + "the plugins in force nor the journal. A package a reload would load is answered as plugin list shows a plugin; one "
-            + "it would refuse exits 1 with plugin_invalid and the reload's own problem codes. The folder is named as the "
-            + "plugin's id, as a package in the plugins directory is, and is a folder of this machine. The validation refuses, "
-            + "where a reload would not, a folder on a share (on Windows, where a path names one), the home directory, the top "
-            + "of a drive, the data directory or a folder holding any of them, and a folder inside the data directory that is "
-            + "not below its plugins directory, the plugins directory itself included; inside the folder it follows no link, "
-            + "enters no hidden name and stops at a package's size. " + HumanNeeds);
+            + "the plugins in force nor the journal. A package that passes is answered as plugin list shows a plugin; one that does "
+            + "not exits 1 with plugin_invalid, each problem one a reload gives it, with the reload's own code, or one of the "
+            + "validation's own, stricter than a reload's: a link inside the folder, more than 1024 folders, a plugin.yaml over "
+            + "1 MiB, an entry module under a name that starts with a dot. The folder is named as the plugin's id, as a package "
+            + "in the plugins directory is, and is a folder of this machine. The validation refuses, where a reload would not, "
+            + "a folder on a share (on Windows, where a path names one), the home directory, the top of a drive, the data "
+            + "directory or a folder holding any of them, and a folder inside the data directory that is not below its plugins "
+            + "directory, the plugins directory itself included. " + HumanNeeds);
         var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
         var human = VerbOptions.Human();
         command.Arguments.Add(folder);
@@ -374,7 +375,7 @@ public static class PluginCommands
             + "already lists the package's id from the package's own repository, the submission form otherwise. With --no-open, "
             + "or where no browser can be started, it prints the form's address. It sends nothing: the form asks for the public "
             + "repository the package is published in, and the person fills it in and sends it on the catalog's page. The "
-            + "package's repository is --repo, else the manifest's homepage. A package a reload would refuse exits 1 with the "
+            + "package's repository is --repo, else the manifest's homepage. A package the validation refuses exits 1 with the "
             + "runtime's refusal and opens nothing, and so does a catalog that cannot be read or that names its form anywhere "
             + "but as a repository's new-issue form on github.com, https://github.com/<owner>/<repository>/issues/new with its "
             + "query and no user in the address; a runtime that cannot be asked exits 3.");

@@ -290,7 +290,7 @@ public sealed class PluginSubmitCommandTests : IDisposable
         Assert.Equal(compared, PluginCommands.Repository(named));
 
     private const string Invalid =
-        """{"error":{"code":"plugin_invalid","message":"A reload would refuse this package: 1 problem(s). Nothing was loaded.","retryable":false,"details":[{"field":"acme-crm/plugin.yaml#colour","code":"unknown_field","message":"colour is not a field."}]}}""";
+        """{"error":{"code":"plugin_invalid","message":"The validation refuses this package: 1 problem(s), each one a reload gives it or one of the validation's own (a link, more than 1024 folders, a plugin.yaml over 1 MiB, an entry module under a hidden name). Nothing was loaded.","retryable":false,"details":[{"field":"acme-crm/plugin.yaml#colour","code":"unknown_field","message":"colour is not a field."}]}}""";
 
     private static string Validated(string id, string? homepage = null) => JsonSerializer.Serialize(
         new PluginDto(
