@@ -65,7 +65,9 @@ one piece of work for the new role to see it run; it says what that work will do
 ### A plugin
 
 A plugin is a package in the plugins folder: a directory with its manifest and `main.js`. Your AI writes or copies it
-there and runs `jason plugin reload`, which loads every package again or keeps the old ones and says what is wrong.
+there — `jason plugin new <id>` writes a skeleton to start from — checks it with `jason plugin validate <folder>`, which
+loads nothing and says what a reload would, and runs `jason plugin reload`, which loads every package again or keeps
+the old ones and says what is wrong.
 `jason plugin list` shows the result. [The plugin guide](plugins.md#4-installing-reloading-and-listing) is the
 contract. For an example, read a package already in your plugins folder: the smallest one a release publishes is
 [`ntfy`](../plugins/ntfy/README.md), which `jason plugin install ntfy` places there, and

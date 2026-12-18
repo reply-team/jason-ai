@@ -48,6 +48,7 @@ operation describe
 plugin info
 plugin list
 plugin search
+plugin validate
 preference list
 project create
 project get

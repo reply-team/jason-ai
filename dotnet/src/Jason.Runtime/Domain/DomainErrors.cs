@@ -207,6 +207,18 @@ public static class DomainErrors
             details);
 
     /// <summary>
+    /// A package <c>plugin.validate</c> held to the checks a reload makes, which a reload would refuse: each detail is a
+    /// problem the reload gives it, located in the same words. Nothing was loaded either way.
+    /// </summary>
+    public static DomainException PluginInvalid(IReadOnlyList<ErrorDetail> details) =>
+        new(
+            StatusCodes.Status409Conflict,
+            "plugin_invalid",
+            string.Create(CultureInfo.InvariantCulture, $"A reload would refuse this package: {details.Count} problem(s). Nothing was loaded."),
+            retryable: false,
+            details);
+
+    /// <summary>
     /// A campaign route write refused because it would leave searches still followed with no route to the account each
     /// ran under. The details name each search; nothing was written and the routes in force stay active.
     /// </summary>

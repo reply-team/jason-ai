@@ -1409,7 +1409,7 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   preference, a campaign's send mode, reopening an ended line, clearing a block, resuming work, lifting today's launch
   limits, reviewing a send, a
   report, rewinding a subscription), everything that changes the installation, follows it without end or carries it off the machine
-  (`runtime`, `plugin install`, `plugin reload`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
+  (`runtime`, `plugin install`, `plugin reload`, `plugin new`, `plugin submit`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
   `journal watch`, `export`, `import`), and eight more that decide who is reached or what runs (`suppression remove`,
   `route set`, `route unset`, `plugin grant`, `plugin revoke`, `role set-profile`, `notification enable`,
   `notification disable`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that
