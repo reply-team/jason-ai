@@ -19,7 +19,8 @@ public sealed record PluginSearchResponse(string Catalog, string? GeneratedAt, I
 
 /// <summary>
 /// What <c>jason plugin info</c> prints: one entry of the catalog, its state, and the line that installs it where this
-/// release does. On a Coming soon entry every field a package would give is null.
+/// release does. On an entry that is not ready a package's fields (version, digest, licence, stars) are null whatever the
+/// file says, and on a ready one of Jason's own the stars are, Official standing in their place.
 /// </summary>
 public sealed record PluginInfoResponse(
     string Catalog,
@@ -153,6 +154,7 @@ internal static class PluginCatalogCommands
             return ExitCodes.ApiError;
         }
 
+        found = Given(found);
         var response = new PluginInfoResponse(
             catalog.Address.AbsoluteUri,
             found.Id,
@@ -177,6 +179,15 @@ internal static class PluginCatalogCommands
         env.Out.WriteLine(human ? Described(found) : JsonSerializer.Serialize(response, JasonJson.Options));
         return ExitCodes.Success;
     }
+
+    /// <summary>
+    /// The entry as these verbs give it, as the catalog card does: what a package gives (a version, a digest, a licence,
+    /// stars) only on a ready entry, whatever the file says of a Coming soon one, and on Jason's own Official in place of
+    /// stars.
+    /// </summary>
+    private static PluginCatalogEntry Given(PluginCatalogEntry entry) => entry.State == PluginCatalogState.Ready
+        ? entry with { Stars = entry.SourceType == "official" ? null : entry.Stars }
+        : entry with { Version = null, Digest = null, License = null, Stars = null };
 
     /// <summary>
     /// The catalog, or null after its refusal is printed. In a chat of Jason Desktop, where these verbs run without a card,

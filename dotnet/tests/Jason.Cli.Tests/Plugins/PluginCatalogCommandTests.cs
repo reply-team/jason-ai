@@ -199,6 +199,56 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         Assert.Contains("Apollo (apollo) is coming soon: the Reply team plans it, and it cannot be installed yet.", _out.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A Coming soon entry has no package, so whatever the file says of one (a version, a digest, a licence, stars) is
+    /// given neither in JSON nor to a person, as the catalog card does.
+    /// </summary>
+    [Fact]
+    public async Task Info_on_a_coming_soon_entry_gives_no_package_field_whatever_the_file_says()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        var apollo = catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "apollo")!;
+        apollo["version"] = "9.9.9";
+        apollo["digest"] = "sha256:" + new string('a', 64);
+        apollo["license"] = "MIT";
+        apollo["stars"] = 4200;
+
+        var exit = await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "apollo");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        var printed = Printed();
+        Assert.Equal("coming_soon", (string?)printed["state"]);
+        Assert.Null(printed["version"]);
+        Assert.Null(printed["digest"]);
+        Assert.Null(printed["license"]);
+        Assert.Null(printed["stars"]);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "apollo", "--human"));
+        Assert.DoesNotContain("9.9.9", _out.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("MIT", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Official in place of stars: a ready entry of Jason's own gives none; an outside author's gives the repository's.</summary>
+    [Fact]
+    public async Task Info_gives_no_stars_on_an_official_entry_and_an_outside_author_s_stars_on_theirs()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        var plugins = catalog["plugins"]!.AsArray();
+        plugins.Single(entry => (string?)entry!["id"] == "journal-forwarder")!["stars"] = 4200;
+        var slack = plugins.Single(entry => (string?)entry!["id"] == "slack")!;
+        slack["sourceType"] = "community";
+        slack["stars"] = 17;
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "journal-forwarder"));
+        Assert.Equal("official", (string?)Printed()["source_type"]);
+        Assert.Null(Printed()["stars"]);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack"));
+        Assert.Equal(17, (int?)Printed()["stars"]);
+    }
+
     [Fact]
     public async Task Info_for_a_person_on_a_ready_entry_names_the_install_line_and_what_it_asks_for()
     {
