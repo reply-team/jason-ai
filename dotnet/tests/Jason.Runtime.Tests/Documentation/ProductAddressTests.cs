@@ -41,7 +41,9 @@ public sealed partial class ProductAddressTests : IDisposable
     /// is the address's own, answered by <c>get/</c>: the install page, and a desktop download by system, with or without
     /// the source a link names; the files those redirect to are held by <c>DownloadPathsTests</c>. The apt repository is
     /// the path <c>/apt/</c>, which the address redirects, file by file, to the latest release's downloads: the source
-    /// the deb writes names it with its slash, and a file under it is a release's asset.
+    /// the deb writes names it with its slash, and a file under it is a release's asset. One address on the product's domain
+    /// is no path of the redirect's: the plugin store's catalog, <c>catalog.json</c> on the store's own site, which
+    /// <c>jason plugin search</c> and <c>jason plugin info</c> read; that file and no other path of that site.
     /// </summary>
     internal static readonly IReadOnlyList<(string Shape, Regex Pattern)> Shapes =
     [
@@ -52,6 +54,7 @@ public sealed partial class ProductAddressTests : IDisposable
         ("the releases index", ReleasesIndex()),
         ("a short path", ShortPath()),
         ("the apt repository", AptRepository()),
+        ("the plugin store's catalog", PluginCatalog()),
     ];
 
     /// <summary>
@@ -227,6 +230,10 @@ public sealed partial class ProductAddressTests : IDisposable
     [InlineData("https://get.jasonharness.ai/apt", null)]
     [InlineData("https://get.jasonharness.ai/apt/dists/stable/InRelease", null)]
     [InlineData("https://get.jasonharness.ai/apt/jason-desktop.deb", null)]
+    [InlineData("from `https://plugins.jasonharness.ai/catalog.json`, the store's", "the plugin store's catalog")]
+    [InlineData("https://plugins.jasonharness.ai/", null)]
+    [InlineData("https://plugins.jasonharness.ai/catalog.json?q=crm", null)]
+    [InlineData("https://get.jasonharness.ai/catalog.json", null)]
     public void The_address_detector_reads_the_shape_a_line_names(string line, string? shape)
     {
         var address = Assert.Single(Address().Matches(line)).Value.TrimEnd('.', ',', ';', ':', '!', '?');
@@ -487,6 +494,9 @@ public sealed partial class ProductAddressTests : IDisposable
 
     [GeneratedRegex(@"^https://get\.jasonharness\.ai/apt/(?<asset>[^/?#]+)?$")]
     private static partial Regex AptRepository();
+
+    [GeneratedRegex(@"^https://plugins\.jasonharness\.ai/catalog\.json$")]
+    private static partial Regex PluginCatalog();
 
     private sealed record Finding(string File, int Line, string What)
     {

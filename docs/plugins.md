@@ -22,6 +22,8 @@ Jint, embedded in that host, so there is no Node, no npm install step and no nat
 package is the JavaScript you ship in it. Official and community plugins use exactly this mechanism;
 there is no private extension path. What is **not** here yet: `plugin update|remove` (`plugin install`
 places only a package a release publishes, and any other is a directory copied in); signing and trust.
+The plugin store's catalog lists Jason's own plugins and the ones the Reply team plans; `jason plugin search` and
+`jason plugin info` read it (§4).
 
 ## 2. The package
 
@@ -316,6 +318,23 @@ manifest could name the arguments, a version check would be a way to run anythin
 
 ## 4. Installing, reloading and listing
 
+**Finding one: the catalog.** The plugin store at `plugins.jasonharness.ai` publishes one file, `catalog.json`, that
+lists each plugin it knows: Jason's own, which a release publishes, and the ones the Reply team plans, marked Coming soon,
+which have no package and cannot be installed. `jason plugin search [<words>]` reads it and prints each entry brief — its
+`id`, `name`, `state` (`ready`, or `coming_soon`), `kind` and `tags` — every entry with no words, and with words the
+entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
+this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
+state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
+that installs it where it is a ready plugin of Jason's own; a Coming soon entry has every package field null and is said
+to be planned and not installable. An entry whose availability is neither of the two is `not_installable`. Both read the
+address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
+or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
+and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) `--catalog` is refused, so a chat reads only
+that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
+catalog written in a newer version of its format than the one this Jason reads, 2, is refused
+(`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
+publishes, and for an id the release does not publish its refusal names `jason plugin info <id>`.
+
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
 with `JASON_DATA_DIR`). Five packages of this repository are also published with every release: the Reply
 plugin from 0.11.0 on as `jason-plugin-reply.zip`, the journal forwarder from 0.30.0 on as
@@ -338,17 +357,6 @@ asks for and the `jason plugin grant` command that grants it, in force at once. 
 `.staging-<id>-…` or `.old-<id>-…` directory beside the
 packages is what an interrupted install left: the runtime never reads it, and an `.old-` one holds the package
 the install replaced. Every other package is installed by copying its directory in.
-
-`jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
-kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
-not at all, and never over a folder already there, which exits 1 and is left as it is. It holds `plugin.yaml`,
-`main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
-validate`, and its vendor's address and the variable that holds its token are placeholders to replace. It asks the
-runtime nothing and loads nothing: the next reload does. `jason plugin submit <dir>` checks a package as
-`plugin validate` does (§12) and then opens the plugin catalog's submission form in the default browser, or prints its
-address, with `--no-open` or where no browser can be started. It sends nothing: the form asks for the public
-repository the package is published in, and the author fills it in and sends it there. A package the check refuses
-opens nothing, and the verb exits 1 with the refusal.
 Step 3 of [the wiring check](golden-path.md) runs the verb.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
@@ -359,6 +367,25 @@ does not know: built or edited on that machine, or, for Reply's package, a versi
 0.3.2. Whether that one is behind is `jason status`'s to say, by its version. `jason update apply` replaces exactly
 the packages the check names with the new release's, held to the same two checks before anything moves, and leaves
 every other package as it is.
+
+`jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
+kind this release carries, `provider` by default, named by the id, as the new folder `~/.jason/plugins/<id>` — whole or
+not at all, and never over a folder already there, which exits 1 and is left as it is. It holds `plugin.yaml`,
+`main.js`, a README and a changelog, with the provider's calls in `modules/api.js`; each skeleton passes `plugin
+validate`, and its vendor's address and the variable that holds its token are placeholders to replace. It asks the
+runtime nothing and loads nothing: the next reload does.
+
+`jason plugin submit <dir> [--repo <url>]` checks a package as `plugin validate` does (§12), then reads the plugin
+store's catalog as `jason plugin search` does, and opens in the default browser one of the two forms the catalog
+publishes, or prints its address, with `--no-open` or where no browser can be started: the update form where the
+catalog already lists the package's id from the package's own repository, the submission form otherwise. The package's
+repository is `--repo`, else the manifest's `homepage`, each compared as `https://github.com/<owner>/<name>` in any
+case; where the catalog lists the id from another repository, or the package names none, the verb says so on stderr,
+since the catalog refuses a second listing of an id. It sends nothing: the form asks for the public repository the
+package is published in, and the author fills it in and sends it there. A package the check refuses opens nothing and
+reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read exits 1 too. `--catalog` reads
+another catalog, and in a chat of Jason Desktop it is refused before any request, as for `plugin search`. There is no
+verb that takes a listing away.
 
 ```sh
 cp -r ./fake-provider ~/.jason/plugins/
@@ -1867,6 +1894,8 @@ are the operations' own examples; §7 says how to drive one through the host by 
   `route_plugin_kind_not_invocable`; they are reached through the `Notifications` settings instead (§14).
 - **One install verb, for a release's own packages; no signing, no trust model.** Any other package is
   installed by copying a directory.
+- **The catalog is read, not installed from.** `plugin search` and `plugin info` say what the plugin store lists; an
+  entry that is not a package a release publishes, an outside author's or one coming soon, is installed by no command.
 
 The operations themselves, with their schemas, fixtures and the dialect they are written in, are in
 [docs/contracts/](contracts/README.md). Nothing else is part of the contract: Jason's own design notes are

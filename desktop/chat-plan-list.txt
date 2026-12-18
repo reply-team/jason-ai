@@ -31,7 +31,9 @@ journal list
 launches list
 logs
 operation describe
+plugin info
 plugin list
+plugin search
 plugin validate
 preference list
 project get

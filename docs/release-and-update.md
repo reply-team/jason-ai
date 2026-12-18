@@ -299,6 +299,10 @@ earlier address, `jasonharness.ai`, which keeps redirecting the same paths; if i
 the current one-liner, moves it, and the executable that arrives asks `get.jasonharness.ai` from then on.
 `Update:FeedUrl` set to that address moves only that runtime's own check: `jason update`, `jason ui install` and
 `jason plugin install` read no settings and ask the address they were built with unless `--feed` names another.
+`jason plugin search` and `jason plugin info` read the plugin store's catalog the same way: no settings, and the
+address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another; it is a
+file of its own, not a release's, and neither `jason status` nor the runtime's check ever reads it
+([docs/plugins.md](plugins.md) §4).
 
 A check that fails — offline, a page that answers 500, something that is not a manifest — is a log line at
 warning and never an error to any caller. An offline machine is a normal machine. A feed that has not answered

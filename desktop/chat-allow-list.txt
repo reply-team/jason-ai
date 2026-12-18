@@ -45,7 +45,9 @@ journal list
 launches list
 logs
 operation describe
+plugin info
 plugin list
+plugin search
 plugin submit
 plugin validate
 preference list

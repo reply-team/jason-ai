@@ -1,0 +1,259 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Jason.Cli.Commands;
+using Jason.Contracts.Api;
+using Jason.Contracts.Json;
+using Jason.Contracts.Plugins;
+using Jason.Contracts.Discovery;
+
+namespace Jason.Cli.Tests.Plugins;
+
+/// <summary>
+/// <c>jason plugin submit</c>: what <c>plugin validate</c> asks, then the plugin store's catalog read as <c>plugin
+/// search</c> reads it, and the form the catalog publishes handed to the browser or printed — the update form where the
+/// catalog lists the package's id from the package's own repository, the submission form otherwise. Every test reads the
+/// catalog fixture <c>plugin search</c> is tested on, whose forms are on <c>example.test</c>, through a handler that stands
+/// where the runtime and the network would be; no test opens a browser.
+/// </summary>
+public sealed class PluginSubmitCommandTests : IDisposable
+{
+    private const string SubmitForm = "https://example.test/jason-plugins/issues/new?template=submit-plugin.yml";
+    private const string UpdateForm = "https://example.test/jason-plugins/issues/new?template=update-plugin.yml";
+    private const string Catalog = "https://plugins.jasonharness.ai/catalog.json";
+
+    private static readonly RuntimeDescriptor Live = new("v1", "0.1.0-dev", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly TempPaths _paths = new();
+    private readonly StringWriter _out = new();
+    private readonly StringWriter _error = new();
+
+    /// <summary>Every request sent, in order: the method and the address.</summary>
+    private readonly List<string> _requests = [];
+
+    public PluginSubmitCommandTests() => _paths.WriteDescriptor(Live);
+
+    public void Dispose() => _paths.Dispose();
+
+    private static string Fixture() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Plugins", "Catalog", "catalog.json"));
+
+    /// <summary>The runtime answers <paramref name="validated"/>; any other address answers <paramref name="catalog"/>.</summary>
+    private FakeHandler Serving(string validated, HttpStatusCode runtimeStatus = HttpStatusCode.OK, string? catalog = null, HttpStatusCode catalogStatus = HttpStatusCode.OK) => new(request =>
+    {
+        _requests.Add($"{request.Method} {request.RequestUri!.AbsoluteUri}");
+        return request.RequestUri.Host == "127.0.0.1"
+            ? new HttpResponseMessage(runtimeStatus) { Content = new StringContent(validated, Encoding.UTF8, "application/json") }
+            : new HttpResponseMessage(catalogStatus) { Content = new StringContent(catalog ?? Fixture(), Encoding.UTF8, "application/json") };
+    });
+
+    private Task<int> RunAsync(HttpMessageHandler handler, params string[] args) => RunAsync(handler, null, null, args);
+
+    private Task<int> RunAsync(HttpMessageHandler handler, Jason.Cli.Process.IUrlOpener? opener, IReadOnlyDictionary<string, string>? variables, params string[] args) =>
+        CliApp.RunAsync(args, new CliEnvironment(_out, _error, _paths.Paths, HttpHandler: handler, Opener: opener, Variables: variables ?? new Dictionary<string, string>()), Ct);
+
+    private JsonNode Printed() => JsonNode.Parse(_out.ToString())!;
+
+    private static string Folder(string id) => Path.Combine(Path.GetTempPath(), id);
+
+    [Fact]
+    public async Task A_package_the_catalog_does_not_list_gets_the_submission_form_printed_and_nothing_is_opened()
+    {
+        var exit = await RunAsync(Serving(Validated("acme-crm")), "plugin", "submit", Folder("acme-crm"));
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(["POST http://127.0.0.1:5000/v1/" + Operations.PluginValidate, "GET " + Catalog], _requests);
+        var printed = Printed();
+        Assert.Equal("acme-crm", (string?)printed["id"]);
+        Assert.Equal("sha256:" + new string('a', 64), (string?)printed["digest"]);
+        Assert.Equal(Catalog, (string?)printed["catalog"]);
+        Assert.Equal("submit", (string?)printed["form"]);
+        Assert.Equal(SubmitForm, (string?)printed["address"]);
+        Assert.False((bool)printed["opened"]!);
+        Assert.Contains("Open the catalog's submission form in your browser: " + SubmitForm, _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/reply-team/jason-ai")]
+    [InlineData("https://github.com/Reply-Team/jason-ai.git")]
+    [InlineData("https://github.com/reply-team/jason-ai/")]
+    public async Task A_listed_id_from_its_own_repository_gets_the_update_form_and_the_homepage_names_the_repository(string homepage)
+    {
+        var exit = await RunAsync(Serving(Validated("journal-forwarder", homepage)), "plugin", "submit", Folder("journal-forwarder"));
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal("update", (string?)Printed()["form"]);
+        Assert.Equal(UpdateForm, (string?)Printed()["address"]);
+        Assert.Contains("update form", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Repo_names_the_repository_over_the_homepage()
+    {
+        var exit = await RunAsync(
+            Serving(Validated("journal-forwarder", "https://example.com/docs")),
+            "plugin", "submit", Folder("journal-forwarder"), "--repo", "https://github.com/reply-team/jason-ai");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(UpdateForm, (string?)Printed()["address"]);
+    }
+
+    [Theory]
+    [InlineData(null, "this package names no repository")]
+    [InlineData("https://github.com/someone/journal-forwarder", "this package is published in https://github.com/someone/journal-forwarder")]
+    public async Task A_listed_id_from_another_or_no_repository_gets_the_submission_form_and_is_told_why(string? homepage, string said)
+    {
+        var exit = await RunAsync(Serving(Validated("journal-forwarder", homepage)), "plugin", "submit", Folder("journal-forwarder"));
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(SubmitForm, (string?)Printed()["address"]);
+        var error = _error.ToString();
+        Assert.Contains("The catalog already lists 'journal-forwarder' from https://github.com/reply-team/jason-ai", error, StringComparison.Ordinal);
+        Assert.Contains(said, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_form_is_handed_to_the_opener_and_with_no_open_it_is_not()
+    {
+        var opener = new Link.HandingOpener();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Validated("acme-crm")), opener, null, "plugin", "submit", Folder("acme-crm")));
+        Assert.Equal([SubmitForm], opener.Urls);
+        Assert.True((bool)Printed()["opened"]!);
+
+        _out.GetStringBuilder().Clear();
+        var unopened = new Link.HandingOpener();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Validated("acme-crm")), unopened, null, "plugin", "submit", Folder("acme-crm"), "--no-open"));
+        Assert.Empty(unopened.Urls);
+        Assert.False((bool)Printed()["opened"]!);
+    }
+
+    [Fact]
+    public async Task Human_mode_says_the_check_passed_which_form_and_that_nothing_was_sent()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Validated("acme-crm")), "plugin", "submit", Folder("acme-crm"), "--human"));
+
+        var text = _out.ToString();
+        Assert.Contains("acme-crm 0.1.0 passes the checks a reload makes.", text, StringComparison.Ordinal);
+        Assert.Contains("Open the submission form: " + SubmitForm, text, StringComparison.Ordinal);
+        Assert.Contains("nothing has been sent", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_package_a_reload_would_refuse_opens_nothing_and_reads_no_catalog()
+    {
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Invalid, HttpStatusCode.Conflict), opener, null, "plugin", "submit", Folder("acme-crm"));
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal("plugin_invalid", (string?)Printed()["error"]!["code"]);
+        Assert.Single(_requests);
+        Assert.Empty(opener.Urls);
+    }
+
+    [Fact]
+    public async Task A_runtime_that_cannot_be_asked_exits_3_and_reads_no_catalog()
+    {
+        File.Delete(_paths.Paths.DescriptorFile);
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Validated("acme-crm")), opener, null, "plugin", "submit", Folder("acme-crm"));
+
+        Assert.Equal(ExitCodes.RuntimeUnavailable, exit);
+        Assert.DoesNotContain(_requests, request => request.Contains(Catalog, StringComparison.Ordinal));
+        Assert.Empty(opener.Urls);
+    }
+
+    [Fact]
+    public async Task A_catalog_that_cannot_be_read_exits_1_and_opens_nothing()
+    {
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Validated("acme-crm"), catalogStatus: HttpStatusCode.ServiceUnavailable), opener, null, "plugin", "submit", Folder("acme-crm"));
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal("plugin_catalog_unreachable", (string?)Printed()["error"]!["code"]);
+        Assert.Empty(opener.Urls);
+    }
+
+    [Theory]
+    [InlineData("submit", "acme-crm", null)]
+    [InlineData("update", "journal-forwarder", "https://github.com/reply-team/jason-ai")]
+    public async Task A_catalog_that_publishes_no_https_form_exits_1_and_opens_nothing(string link, string id, string? homepage)
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["links"]![link] = "http://example.test/form";
+        var opener = new Link.HandingOpener();
+
+        var exit = await RunAsync(Serving(Validated(id, homepage), catalog: catalog.ToJsonString()), opener, null, "plugin", "submit", Folder(id));
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal("plugin_catalog_invalid", (string?)Printed()["error"]!["code"]);
+        Assert.Empty(opener.Urls);
+    }
+
+    [Fact]
+    public async Task Catalog_names_the_catalog_it_reads()
+    {
+        var exit = await RunAsync(Serving(Validated("acme-crm")), "plugin", "submit", Folder("acme-crm"), "--catalog", "https://example.test/catalog.json");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal("GET https://example.test/catalog.json", _requests[^1]);
+        Assert.Equal("https://example.test/catalog.json", (string?)Printed()["catalog"]);
+    }
+
+    /// <summary>As for <c>plugin search</c>: in a chat of Jason Desktop only the compiled catalog is read, and another is refused before any request.</summary>
+    [Theory]
+    [InlineData("JASON_CONFINED")]
+    [InlineData("JASON_CHAT_TURN")]
+    public async Task In_a_chat_another_catalog_address_is_refused_before_any_request(string variable)
+    {
+        var chat = new Dictionary<string, string> { [variable] = "1" };
+
+        var exit = await RunAsync(Serving(Validated("acme-crm")), null, chat, "plugin", "submit", Folder("acme-crm"), "--catalog", "https://example.test/catalog.json");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Equal("plugin_catalog_option_refused", (string?)Printed()["error"]!["code"]);
+        Assert.Empty(_requests);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/reply-team/jason-ai", "https://github.com/reply-team/jason-ai")]
+    [InlineData("https://GitHub.com/Reply-Team/Jason-AI.git", "https://github.com/reply-team/jason-ai")]
+    [InlineData(" https://github.com/reply-team/jason-ai/ ", "https://github.com/reply-team/jason-ai")]
+    [InlineData("http://github.com/reply-team/jason-ai", null)]
+    [InlineData("https://gitlab.com/reply-team/jason-ai", null)]
+    [InlineData("https://github.com/reply-team", null)]
+    [InlineData("https://github.com/reply-team/jason-ai/tree/main/plugins/x", null)]
+    [InlineData("https://github.com/reply-team/.git", null)]
+    [InlineData("not an address", null)]
+    [InlineData(null, null)]
+    public void A_repository_is_compared_as_the_store_compares_it(string? named, string? compared) =>
+        Assert.Equal(compared, PluginCommands.Repository(named));
+
+    private const string Invalid =
+        """{"error":{"code":"plugin_invalid","message":"A reload would refuse this package: 1 problem(s). Nothing was loaded.","retryable":false,"details":[{"field":"acme-crm/plugin.yaml#colour","code":"unknown_field","message":"colour is not a field."}]}}""";
+
+    private static string Validated(string id, string? homepage = null) => JsonSerializer.Serialize(
+        new PluginDto(
+            id,
+            "0.1.0",
+            PluginKind.Provider,
+            "My provider",
+            null,
+            homepage,
+            Folder(id),
+            "sha256:" + new string('a', 64),
+            new PluginContractsDto([1], [1], []),
+            ["sender.list"],
+            new PluginEntry("main.js", "invoke"),
+            new PluginCapabilitiesDto(null, new ListCapabilityDto(["api.example.com"], []), null),
+            new PluginLimitsDto(20000, 64),
+            null,
+            PluginStatus.Valid,
+            []),
+        JasonJson.Options);
+}

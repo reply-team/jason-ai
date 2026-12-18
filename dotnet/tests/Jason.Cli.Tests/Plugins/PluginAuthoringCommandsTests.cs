@@ -12,12 +12,11 @@ namespace Jason.Cli.Tests.Plugins;
 /// <summary>
 /// The three verbs an author uses: <c>plugin validate</c>, which sends <c>plugin.validate</c> for a folder, full; <c>plugin
 /// new</c>, which writes a skeleton as a new folder in the plugins directory and asks the runtime nothing; and <c>plugin
-/// submit</c>, which asks what <c>validate</c> asks and then opens, or prints, the catalog's submission form, sending nothing.
+/// submit</c>, which asks what <c>validate</c> asks and then opens, or prints, a form the catalog publishes, sending
+/// nothing: <see cref="PluginSubmitCommandTests"/> holds it.
 /// </summary>
 public class PluginAuthoringCommandsTests
 {
-    private const string Form = "https://github.com/reply-team/jason-plugins/issues/new?template=submit-plugin.yml";
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -141,69 +140,6 @@ public class PluginAuthoringCommandsTests
         using var cli = new CliRun();
 
         Assert.Equal(ExitCodes.Usage, await cli.RunAsync("plugin", "new", "acme-crm", "--kind", "adapter"));
-    }
-
-    [Fact]
-    public async Task Submit_validates_then_prints_the_form_s_address_and_opens_nothing_without_an_opener()
-    {
-        using var cli = new CliRun(Validated("acme-crm"));
-        var folder = Path.Combine(Path.GetTempPath(), "acme-crm");
-
-        var exit = await cli.RunAsync("plugin", "submit", folder);
-
-        Assert.Equal(ExitCodes.Success, exit);
-        cli.AssertPosted(Operations.PluginValidate, JsonSerializer.Serialize(new { path = folder }));
-        Assert.Equal(1, cli.Requests);
-        var answer = JsonNode.Parse(cli.Text)!;
-        Assert.Equal(Form, (string?)answer["address"]);
-        Assert.False((bool)answer["opened"]!);
-        Assert.Equal("acme-crm", (string?)answer["id"]);
-        Assert.Equal("sha256:" + new string('a', 64), (string?)answer["digest"]);
-        Assert.Contains(Form, cli.Error.ToString(), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Submit_hands_the_address_to_the_opener_and_with_no_open_does_not()
-    {
-        var opener = new Link.HandingOpener();
-        using (var cli = new CliRun(Validated("acme-crm"), opener: opener))
-        {
-            Assert.Equal(ExitCodes.Success, await cli.RunAsync("plugin", "submit", Path.GetTempPath()));
-            Assert.True((bool)JsonNode.Parse(cli.Text)!["opened"]!);
-        }
-
-        Assert.Equal([Form], opener.Urls);
-
-        var unopened = new Link.HandingOpener();
-        using var quiet = new CliRun(Validated("acme-crm"), opener: unopened);
-        Assert.Equal(ExitCodes.Success, await quiet.RunAsync("plugin", "submit", Path.GetTempPath(), "--no-open"));
-        Assert.Empty(unopened.Urls);
-        Assert.Contains(Form, quiet.Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Submit_opens_nothing_for_a_package_a_reload_would_refuse()
-    {
-        var opener = new Link.HandingOpener();
-        using var cli = new CliRun(Invalid, status: HttpStatusCode.Conflict, opener: opener);
-
-        var exit = await cli.RunAsync("plugin", "submit", Path.GetTempPath());
-
-        Assert.Equal(ExitCodes.ApiError, exit);
-        Assert.Empty(opener.Urls);
-        Assert.DoesNotContain(Form, cli.Text + cli.Error, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Submit_says_the_runtime_could_not_be_asked_and_opens_nothing()
-    {
-        var opener = new Link.HandingOpener();
-        using var cli = new CliRun(descriptor: false, opener: opener);
-
-        var exit = await cli.RunAsync("plugin", "submit", Path.GetTempPath());
-
-        Assert.Equal(ExitCodes.RuntimeUnavailable, exit);
-        Assert.Empty(opener.Urls);
     }
 
     private const string Invalid =

@@ -117,10 +117,23 @@ which is a change of an existing role's instruction like the first.
 
 ### A plugin
 
-A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one, write it
-or copy it into the plugins folder; `jason plugin new <id> --kind provider|notification|subscriber` writes a skeleton
-there to start from, as a new folder, never over one. Check it, which loads nothing and answers what a reload would,
-then load it:
+Before writing one, look in the plugin store's catalog, which lists Jason's own plugins and the ones the Reply team plans:
+
+```
+jason plugin search crm
+jason plugin info hubspot
+```
+
+`search` with no words lists every entry, brief: its id, name, state, kind and tags; with words, only the entries every
+word occurs in. The words are matched on this machine and never sent. `info` says one entry whole. A `ready` entry of
+Jason's own names its `install_command`, `jason plugin install <id>`: run it on the person's yes, then grant what it asks
+for as below. A `coming_soon` entry is planned and cannot be installed: say so, and do not offer it as something to
+install. If the catalog cannot be read, say so and go on; nothing else needs it.
+
+A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one the
+catalog does not have, write it or copy it into the plugins folder; `jason plugin new <id> --kind
+provider|notification|subscriber` writes a skeleton there to start from, as a new folder, never over one. Check it,
+which loads nothing and answers what a reload would, then load it:
 
 ```
 jason plugin validate <folder>
@@ -130,8 +143,10 @@ jason plugin list --human
 
 The reload reads every package again and swaps the snapshot, or keeps the old one and says what is wrong; fix what it
 names and reload again. Where the person wants their package listed in the plugin catalog, `jason plugin submit
-<folder>` checks it as `validate` does and opens the catalog's submission form; it sends nothing, and the person fills
-the form in and sends it. A package built here is yours: an update and `jason plugin install` leave it as it is unless
+<folder> --repo <its public GitHub repository>` checks it as `validate` does, reads the catalog, and opens the
+catalog's update form where it already lists the id from that repository, its submission form otherwise; it sends
+nothing, and the person fills the form in and sends it. A warning on stderr that the catalog lists the id from another
+repository means the catalog will refuse it: say so, and offer a different id. A package built here is yours: an update and `jason plugin install` leave it as it is unless
 the person says otherwise. The plugin guide is `docs/plugins.md`
 (<https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md>). For an example, read a package already in the plugins folder: the smallest one a
 release publishes is `ntfy`, which `jason plugin install ntfy` places there if it is not, and `reply` is the one
