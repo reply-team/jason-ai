@@ -99,13 +99,13 @@ public sealed class McpServerTests
     }
 
     [Fact]
-    public async Task Tools_list_names_five_read_only_tools_each_drawn_by_the_page()
+    public async Task Tools_list_names_seven_read_only_tools_each_drawn_by_the_page()
     {
         using var runtime = new CardsRuntime();
 
         var tools = (await runtime.TranscriptAsync(Initialize, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"))[1]["result"]!["tools"]!.AsArray();
 
-        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start", "show_agents"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
+        Assert.Equal(["show_today", "show_agent", "show_needs", "show_start", "show_agents", "show_plugins", "show_plugin"], tools.Select(tool => tool!["name"]!.GetValue<string>()));
         foreach (var tool in tools)
         {
             Assert.Equal("ui://jason/cards.html", tool!["_meta"]!["ui"]!["resourceUri"]!.GetValue<string>());
@@ -130,6 +130,18 @@ public sealed class McpServerTests
         Assert.Equal(["status"], agents["inputSchema"]!["properties"]!.AsObject().Select(pair => pair.Key));
         Assert.Equal(["draft", "active", "paused"], agents["inputSchema"]!["properties"]!["status"]!["enum"]!.AsArray().Select(each => each!.GetValue<string>()));
         Assert.Contains("Read-only. After that call, say one sentence; the card shows the rest.", agents["description"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        // The catalog's two cards: the list takes nothing; one entry takes its id. Both read the web, and say so.
+        var plugins = tools[5]!;
+        Assert.Empty(plugins["inputSchema"]!["properties"]!.AsObject());
+        var plugin = tools[6]!;
+        Assert.Equal(["plugin_id"], plugin["inputSchema"]!["required"]!.AsArray().Select(each => each!.GetValue<string>()));
+        Assert.All([plugins, plugin], each =>
+        {
+            Assert.True(each["annotations"]!["openWorldHint"]!.GetValue<bool>());
+            Assert.Contains("it installs nothing", each["description"]!.GetValue<string>(), StringComparison.Ordinal);
+        });
+        Assert.All(tools.Take(5), each => Assert.False(each!["annotations"]!["openWorldHint"]!.GetValue<bool>()));
     }
 
     [Fact]
@@ -729,6 +741,12 @@ internal sealed class CardsRuntime : IDisposable
 
         HttpResponseMessage Respond(HttpRequestMessage request)
         {
+            // The plugin store's catalog is a file on the web, not the runtime's: it is answered by its own half.
+            if (request.RequestUri!.Host != "127.0.0.1")
+            {
+                return CatalogAnswer(request);
+            }
+
             if (unreachable)
             {
                 throw new HttpRequestException("Connection refused.");
@@ -774,6 +792,36 @@ internal sealed class CardsRuntime : IDisposable
     public List<(string Operation, JsonObject Body)> Requests { get; } = [];
 
     public void Answer(string operation, string response) => _answers[operation] = response;
+
+    /// <summary>The catalog the store's address serves, as text; null answers 404.</summary>
+    public string? Catalog { get; set; }
+
+    /// <summary>The store's address cannot be reached, as on a machine that is offline.</summary>
+    public bool CatalogOffline { get; set; }
+
+    /// <summary>Every request made beyond the runtime: its method, its address, its headers and its body, as sent.</summary>
+    public List<(HttpMethod Method, Uri Address, string Headers, string? Body)> CatalogRequests { get; } = [];
+
+    private HttpResponseMessage CatalogAnswer(HttpRequestMessage request)
+    {
+        lock (CatalogRequests)
+        {
+            CatalogRequests.Add((
+                request.Method,
+                request.RequestUri!,
+                request.Headers.ToString(),
+                request.Content?.ReadAsStringAsync(CancellationToken.None).GetAwaiter().GetResult()));
+        }
+
+        if (CatalogOffline)
+        {
+            throw new HttpRequestException("No such host is known.");
+        }
+
+        return Catalog is null
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Catalog, Encoding.UTF8, "application/json") };
+    }
 
     /// <summary>Answers the operation by what was asked, as a runtime answers a read narrowed to some campaigns.</summary>
     public void Answer(string operation, Func<JsonObject, string> response) => _shaped[operation] = response;
@@ -1234,7 +1282,7 @@ public sealed class NeedsCardTests
         Assert.Equal(mark, card["decide"]!["items"]![0]!["mark"]!.GetValue<string>());
     }
 
-    /// <summary>Ruling 13: each of the five tools says, in the protocol's own annotation, that it changes nothing.</summary>
+    /// <summary>Ruling 13: each of the seven tools says, in the protocol's own annotation, that it changes nothing.</summary>
     [Fact]
     public async Task Every_card_tool_says_it_only_reads()
     {
@@ -1242,7 +1290,7 @@ public sealed class NeedsCardTests
 
         var tools = (await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))[0]["result"]!["tools"]!.AsArray();
 
-        Assert.Equal(5, tools.Count);
+        Assert.Equal(7, tools.Count);
         Assert.All(tools, tool => Assert.True(tool!["annotations"]!["readOnlyHint"]!.GetValue<bool>()));
     }
 }
