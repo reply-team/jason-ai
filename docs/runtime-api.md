@@ -686,6 +686,19 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   entry a `*` in the same list grants: the star is never rewritten into the names it stands for. Nothing is written,
   and the answer is `409`, for the settings file's own refusals, as for `route.set` with scope `global`. Each line that
   changed what a plugin may use is journaled as `plugin_grants_updated` ([docs/plugins.md](plugins.md), §9).
+- `plugin.validate`: holds one package, in a folder of this machine, to the checks a reload makes, and hashes it, for an
+  author before the package is placed or submitted. It loads nothing: the snapshot, the last reload's report and the
+  journal stay as they were, nothing is written and no program is started — the version command a reload runs for a
+  granted program is not run, so `version` stays null in what it answers. Takes `path`, an absolute path to the
+  package's folder, named exactly as the plugin's id, as a package in the plugins directory is. A package a reload would
+  take is answered `200` as `plugin.list` shows a plugin — its `root` the folder named, its `digest`, `status` `valid` or
+  `unavailable`, and its `problems` — and one a reload would refuse is refused `409` `plugin_invalid`, each detail a
+  problem the reload gives it, located in the same words (`<folder>/plugin.yaml#<place>`); a folder with no
+  `plugin.yaml` is refused so with `manifest_missing`. The path is refused `validation_failed` on `path`: `not_absolute`
+  where it is not absolute; `not_found` where no folder is there; and `not_allowed` for a folder on a share, the home
+  directory, a folder holding it, the top of a drive, the data directory, a folder holding it, or a folder inside it but
+  in its plugins directory, the sentence never saying the path back. A request from inside a run is answered as any other.
+  `jason plugin validate <dir>` sends it, and `jason plugin submit <dir>` asks it before it opens the submission form.
 
 ### `ui`
 

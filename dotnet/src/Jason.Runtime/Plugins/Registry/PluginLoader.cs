@@ -118,7 +118,7 @@ public sealed class PluginLoader(
                 continue;
             }
 
-            var (loaded, plugin) = await LoadCandidateAsync(candidate, bounds, settings, environment, probeTimeoutsHoldOnlyThePlugin, cancellationToken).ConfigureAwait(false);
+            var (loaded, plugin) = await LoadCandidateAsync(candidate, bounds, settings, environment, probeTimeoutsHoldOnlyThePlugin, startsPrograms: true, cancellationToken).ConfigureAwait(false);
             candidates.Add(loaded);
             if (plugin is not null)
             {
@@ -146,6 +146,36 @@ public sealed class PluginLoader(
         return new LoadResult(
             activated ? new PluginSnapshot(PublicId.New(PluginProtocol.SnapshotIdPrefix), now, source, plugins) : null,
             report);
+    }
+
+    /// <summary>
+    /// The checks a reload makes of one package, on a folder that need not be in the plugins directory: the manifest read
+    /// against the same rules and ceilings, the package hashed, the grants the settings give its id resolved, and the
+    /// declared programs looked for. It loads nothing — the snapshot, the last reload's report and the journal are not
+    /// touched — and it starts no program: the version command a reload runs for a granted program is not run, so a
+    /// manifest read from anywhere never chooses the arguments a program the person granted is started with. A folder
+    /// with no manifest is reported as a reload reports it, <c>skipped</c> with <c>manifest_missing</c>. Nothing is
+    /// logged: the folder is a value a request carried.
+    /// </summary>
+    /// <param name="folder">A full path to a folder that is there; the caller holds it to where a package may be read from.</param>
+    /// <returns>The report a reload would make of the package, and the plugin it would load, or null where it would load none.</returns>
+    /// <exception cref="OptionsValidationException">The <c>Plugins</c> section is invalid, so no package can be measured against it.</exception>
+    public async Task<(CandidateReport Report, LoadedPlugin? Plugin)> ValidateAsync(string folder, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        var settings = options.CurrentValue;
+        var candidate = new CandidateDirectory(Path.GetFileName(folder), folder, File.Exists(Path.Combine(folder, PackageScanner.ManifestFileName)));
+        if (!candidate.HasManifest)
+        {
+            return (new CandidateReport(
+                candidate.Name,
+                null,
+                CandidateStatus.Skipped,
+                [new ManifestProblem(ProblemCodes.ManifestMissing, PackageScanner.ManifestFileName, $"'{candidate.Name}' holds no {PackageScanner.ManifestFileName}.")]), null);
+        }
+
+        var bounds = new ManifestBounds(settings.Limits.MaxTimeoutMs, settings.Limits.MaxMemoryMb);
+        return await LoadCandidateAsync(candidate, bounds, settings, CurrentEnvironment(), probeTimeoutsHoldOnlyThePlugin: false, startsPrograms: false, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -209,6 +239,7 @@ public sealed class PluginLoader(
         PluginsOptions settings,
         Dictionary<string, string> environment,
         bool probeTimeoutsHoldOnlyThePlugin,
+        bool startsPrograms,
         CancellationToken cancellationToken)
     {
         string yaml;
@@ -256,7 +287,7 @@ public sealed class PluginLoader(
 
         grants = grants with { FileDirectories = [.. grants.Files.Select(directory => new FileDirectoryGrant(directory, FolderPaths.Real(directory)))] };
 
-        var executables = await ResolveExecutablesAsync(manifest, grants, settings, environment, cancellationToken).ConfigureAwait(false);
+        var executables = await ResolveExecutablesAsync(manifest, grants, settings, environment, startsPrograms, cancellationToken).ConfigureAwait(false);
         // A manifest read with problems is one the start's second load kept for its unfinished probes alone: those come
         // first, environmental, and hold the plugin back like any other.
         var problems = new List<ManifestProblem>(read.Problems);
@@ -289,6 +320,7 @@ public sealed class PluginLoader(
         ResolvedGrants grants,
         PluginsOptions settings,
         Dictionary<string, string> environment,
+        bool startsPrograms,
         CancellationToken cancellationToken)
     {
         if (manifest.Capabilities.Exec is null)
@@ -304,8 +336,10 @@ public sealed class PluginLoader(
             var executable = resolver.Resolve(request, index);
 
             // Presence is established for every declared program; the version command runs only for one the user
-            // granted, because a reload must never start a program nobody consented to.
-            if (executable.Path is not null
+            // granted, because a reload must never start a program nobody consented to; and never for a validation, whose
+            // manifest may be read from any folder and would otherwise choose what a granted program is started with.
+            if (startsPrograms
+                && executable.Path is not null
                 && request.VersionCommand is not null
                 && grants.Exec.Contains(request.Name, StringComparer.Ordinal))
             {

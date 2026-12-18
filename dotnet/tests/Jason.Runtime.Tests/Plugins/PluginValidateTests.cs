@@ -1,0 +1,253 @@
+using System.Net;
+using System.Text;
+using Jason.Contracts.Api;
+using Jason.Contracts.Discovery;
+using Jason.Contracts.Plugins;
+using Jason.Runtime.Journal;
+using Jason.Runtime.Plugins.Registry;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Jason.Runtime.Tests.Plugins;
+
+/// <summary>
+/// <c>plugin.validate</c>: the checks a reload makes of one package, run on a folder of this machine, and its digest. It
+/// loads nothing — the snapshot, the last reload's report and the journal stay as they were — and it answers a package a
+/// reload would refuse with the problem codes the reload gives it. The folder is held to where a package may be read from:
+/// an absolute path, a folder that is there, and none of the account's or the runtime's own places but the plugins
+/// directory.
+/// </summary>
+public sealed class PluginValidateTests : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>A folder of the test's own, apart from the data directory and its home, where an author keeps a package.</summary>
+    private readonly string _workspace = Path.Combine(Path.GetTempPath(), "jason-validate-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_workspace))
+        {
+            Directory.Delete(_workspace, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_package_is_answered_as_a_reload_would_load_it_and_nothing_is_loaded()
+    {
+        await using var api = await StartAsync();
+        var registry = api.Resolve<PluginRegistry>();
+        var snapshot = registry.Snapshot.Id;
+        var report = registry.LastReload;
+        var reloads = (await ReloadedAsync(api)).Items.Count;
+        var folder = Package("outside-only", TestPlugins.Manifest("outside-only"));
+
+        var plugin = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = folder }, Ct);
+
+        Assert.Equal("outside-only", plugin.Id);
+        Assert.Equal("1.0.0", plugin.Version);
+        Assert.Equal(PluginStatus.Valid, plugin.Status);
+        Assert.Empty(plugin.Problems);
+        Assert.Equal(folder, plugin.Root);
+        Assert.Equal(PackageDigest.Compute(folder).Digest, plugin.Digest);
+
+        // Nothing was loaded: the same snapshot, the same report of the last reload, no reload journaled, and the package
+        // is not in the registry's answer.
+        Assert.Equal(snapshot, registry.Snapshot.Id);
+        Assert.Same(report, registry.LastReload);
+        Assert.Equal(reloads, (await ReloadedAsync(api)).Items.Count);
+        var listed = await api.PostOkAsync<PluginRegistryDto>(Operations.PluginList, null, Ct);
+        Assert.Equal(snapshot, listed.Snapshot.Id);
+        Assert.Equal([TestPlugins.FakeProviderId], listed.Plugins.Select(loaded => loaded.Id));
+    }
+
+    /// <summary>
+    /// A copy of a loaded plugin, edited elsewhere, is read from where it is: the answer is the copy's digest and root, and
+    /// the loaded one stays the one in force.
+    /// </summary>
+    [Fact]
+    public async Task A_copy_of_a_loaded_plugin_is_read_from_its_own_folder_and_the_loaded_one_stays()
+    {
+        await using var api = await StartAsync();
+        var folder = Path.Combine(_workspace, TestPlugins.FakeProviderId);
+        TestPlugins.Copy(TestPlugins.FakeProviderSource, folder);
+        File.AppendAllText(Path.Combine(folder, "main.js"), "\n// edited\n");
+        var loaded = api.Resolve<PluginRegistry>().Snapshot.Find(TestPlugins.FakeProviderId)!;
+
+        var plugin = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = folder }, Ct);
+
+        Assert.Equal(folder, plugin.Root);
+        Assert.Equal(PackageDigest.Compute(folder).Digest, plugin.Digest);
+        Assert.NotEqual(loaded.Digest, plugin.Digest);
+        Assert.Same(loaded, api.Resolve<PluginRegistry>().Snapshot.Find(TestPlugins.FakeProviderId));
+    }
+
+    /// <summary>A package a reload would refuse is refused here with the codes that reload gives it, each located in the same words.</summary>
+    [Fact]
+    public async Task A_broken_manifest_is_refused_with_the_codes_and_places_a_reload_gives_it()
+    {
+        var manifest = TestPlugins.Manifest("broken-one", extra: "colour: blue\n").Replace("kind: provider", "kind: sorcerer", StringComparison.Ordinal);
+        await using var api = await StartAsync(paths => TestPlugins.Write(paths, "broken-one", manifest, "export function invoke() {}"));
+        var folder = Package("broken-one", manifest);
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+        var reload = await api.PostErrorAsync(Operations.PluginReload, null, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("plugin_invalid", refused.Code);
+        Assert.False(refused.Retryable);
+        Assert.Equal("plugin_reload_rejected", reload.Code);
+        Assert.NotEmpty(refused.Details!);
+        Assert.Equal(
+            reload.Details!.Select(detail => (detail.Field, detail.Code)),
+            refused.Details!.Select(detail => (detail.Field, detail.Code)));
+        Assert.Contains(refused.Details!, detail => detail.Code == "unknown_field" && detail.Field == "broken-one/plugin.yaml#colour");
+        Assert.Contains(refused.Details!, detail => detail.Code == "kind_invalid");
+    }
+
+    [Fact]
+    public async Task A_folder_named_other_than_its_id_is_refused_as_a_reload_refuses_it()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("my-checkout", TestPlugins.Manifest("my-plugin"));
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        Assert.Equal("plugin_invalid", refused.Code);
+        Assert.Contains(refused.Details!, detail => detail.Code == "id_mismatch");
+    }
+
+    /// <summary>A folder with no manifest is no package: a reload passes it by, and a validation says why it is none.</summary>
+    [Fact]
+    public async Task A_folder_with_no_manifest_is_refused_as_no_package()
+    {
+        await using var api = await StartAsync();
+        var folder = Path.Combine(_workspace, "no-manifest");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "main.js"), "export function invoke() {}");
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.Conflict, Ct);
+
+        var detail = Assert.Single(refused.Details!);
+        Assert.Equal("manifest_missing", detail.Code);
+        Assert.Equal("no-manifest/plugin.yaml#plugin.yaml", detail.Field);
+    }
+
+    /// <summary>A package over the size a digest is computed for has none: it is refused as a reload refuses it, before any hash.</summary>
+    [Fact]
+    public async Task A_package_too_large_to_hash_is_refused_and_given_no_digest()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("too-many", TestPlugins.Manifest("too-many"));
+        for (var file = 0; file < PackageDigest.MaxFiles; file++)
+        {
+            File.WriteAllText(Path.Combine(folder, $"f{file}.txt"), "x");
+        }
+
+        var (status, body) = await api.PostAsync(Operations.PluginValidate, new { path = folder }, Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
+        Assert.Contains("\"package_too_large\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("sha256:", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_folder_that_is_not_there_is_refused_and_nothing_is_made()
+    {
+        await using var api = await StartAsync();
+        var folder = Path.Combine(_workspace, "nowhere", "ghost");
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = folder }, HttpStatusCode.BadRequest, Ct);
+
+        Assert.Equal("validation_failed", refused.Code);
+        Assert.Equal(("path", "not_found"), (Assert.Single(refused.Details!).Field, refused.Details![0].Code));
+        Assert.False(Directory.Exists(folder));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("relative/package")]
+    [InlineData("~/package")]
+    public async Task A_path_that_is_not_absolute_is_refused(string? path)
+    {
+        await using var api = await StartAsync();
+
+        var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path }, HttpStatusCode.BadRequest, Ct);
+
+        Assert.Equal(("path", "not_absolute"), (Assert.Single(refused.Details!).Field, refused.Details![0].Code));
+    }
+
+    /// <summary>
+    /// The places no package is read from, as the harness's rule names them: the home, a folder holding it and the top of
+    /// a drive, the data directory, a folder holding it and its own entries; the sentence never says the path back. A
+    /// package placed in the plugins directory is read, since that is where a reload reads it.
+    /// </summary>
+    [Fact]
+    public async Task The_home_the_data_directory_and_its_own_entries_are_refused_and_the_plugins_directory_is_read()
+    {
+        await using var api = await StartAsync();
+        var home = TempDataDir.HomeOf(api.Paths.Root);
+        Directory.CreateDirectory(home);
+        var refusedPlaces = new[]
+        {
+            home,
+            Path.GetDirectoryName(home)!,
+            Path.GetPathRoot(api.Paths.Root)!,
+            api.Paths.Root,
+            api.Paths.ConfigDirectory,
+            Path.Combine(api.Paths.Root, "logs"),
+        };
+
+        foreach (var place in refusedPlaces.Where(Directory.Exists))
+        {
+            var refused = await api.PostErrorAsync(Operations.PluginValidate, new { path = place }, HttpStatusCode.BadRequest, Ct);
+            var detail = Assert.Single(refused.Details!);
+            Assert.Equal(("path", "not_allowed"), (detail.Field, detail.Code));
+            Assert.DoesNotContain(place, detail.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var placed = await api.PostOkAsync<PluginDto>(Operations.PluginValidate, new { path = api.Paths.PluginPackageDirectory(TestPlugins.FakeProviderId) }, Ct);
+        Assert.Equal(TestPlugins.FakeProviderId, placed.Id);
+        Assert.Equal(api.Resolve<PluginRegistry>().Snapshot.Find(TestPlugins.FakeProviderId)!.Digest, placed.Digest);
+    }
+
+    /// <summary>
+    /// A validation changes nothing of Jason, so a request from inside a run is answered as any other is, unlike a reload's.
+    /// </summary>
+    [Fact]
+    public async Task A_request_from_inside_a_run_is_answered()
+    {
+        await using var api = await StartAsync();
+        var folder = Package("from-a-run", TestPlugins.Manifest("from-a-run"));
+
+        var (status, _) = await api.PostAsync(
+            Operations.PluginValidate,
+            new { path = folder },
+            new Dictionary<string, string> { [Contracts.Execution.ExecutionEnvironment.AttemptHeader] = "att_01JBZ3X7Q9K2M4N6P8R0S2T4V6" },
+            Ct);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+    }
+
+    private string Package(string folderName, string manifest)
+    {
+        var folder = Path.Combine(_workspace, folderName);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "plugin.yaml"), manifest, new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(folder, "main.js"), "export function invoke() { return { result: {} }; }", new UTF8Encoding(false));
+        return folder;
+    }
+
+    private static Task<Page<JournalEntryDto>> ReloadedAsync(RuntimeApiFixture api) =>
+        api.PostOkAsync<Page<JournalEntryDto>>(Operations.JournalList, new { Kind = JournalKinds.PluginsReloaded }, Ct);
+
+    private static Task<RuntimeApiFixture> StartAsync(Action<JasonPaths>? more = null) =>
+        RuntimeApiFixture.StartAsync(
+            Ct,
+            prepare: paths =>
+            {
+                File.WriteAllText(paths.UserSettingsFile, RuntimeApiFixture.DispatcherOff);
+                TestPlugins.InstallFakeProvider(paths);
+                more?.Invoke(paths);
+            },
+            configureServices: services => services.AddSingleton(TestPlugins.SearchPath));
+}
