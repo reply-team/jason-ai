@@ -117,6 +117,9 @@ which is a change of an existing role's instruction like the first.
 
 ### A plugin
 
+Where the person only asks whether Jason works with a service, or what it connects to, `offering-a-plugin` says
+what the catalog holds for it and offers it.
+
 Before writing one, look in the plugin store's catalog, which lists Jason's own plugins and the ones the Reply team plans:
 
 ```

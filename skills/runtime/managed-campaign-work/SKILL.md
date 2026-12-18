@@ -106,8 +106,9 @@ jason plugin list
 If `plugins` is empty, or the operation you need is not in a plugin's `operations`, stop and say so: installing a
 package and writing a route is an operator's explicit act, not something to work around. That stop is for work that
 reaches a provider: a project, a campaign and the people it is about need none, so they are made with no plugin
-loaded, and the stop comes at the first work item that would reach one. To see where one operation would go for one
-campaign:
+loaded, and the stop comes at the first work item that would reach one. Where the person wants the work to go through a
+tool, channel or service no plugin here serves, `offering-a-plugin` says whether the plugin catalog holds one. To see
+where one operation would go for one campaign:
 
 ```
 jason route resolve --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --operation message.send --channel email
