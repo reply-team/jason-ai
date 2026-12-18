@@ -22,6 +22,8 @@ Jint, embedded in that host, so there is no Node, no npm install step and no nat
 package is the JavaScript you ship in it. Official and community plugins use exactly this mechanism;
 there is no private extension path. What is **not** here yet: `plugin update|remove` (`plugin install`
 places only a package a release publishes, and any other is a directory copied in); signing and trust.
+The plugin store's catalog lists Jason's own plugins and the ones the Reply team plans; `jason plugin search` and
+`jason plugin info` read it (§4).
 
 ## 2. The package
 
@@ -315,6 +317,23 @@ read less should, because a smaller answer is cheaper than a larger ceiling.
 manifest could name the arguments, a version check would be a way to run anything.
 
 ## 4. Installing, reloading and listing
+
+**Finding one: the catalog.** The plugin store at `plugins.jasonharness.ai` publishes one file, `catalog.json`, that
+lists each plugin it knows: Jason's own, which a release publishes, and the ones the Reply team plans, marked Coming soon,
+which have no package and cannot be installed. `jason plugin search [<words>]` reads it and prints each entry brief — its
+`id`, `name`, `state` (`ready`, or `coming_soon`), `kind` and `tags` — every entry with no words, and with words the
+entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
+this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
+state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
+that installs it where it is a ready plugin of Jason's own; a Coming soon entry has every package field null and is said
+to be planned and not installable. An entry whose availability is neither of the two is `not_installable`. Both read the
+address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
+or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
+and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) `--catalog` is refused, so a chat reads only
+that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
+catalog written in a newer version of its format than the one this Jason reads, 2, is refused
+(`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
+publishes, and for an id the release does not publish its refusal names `jason plugin info <id>`.
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
 with `JASON_DATA_DIR`). Five packages of this repository are also published with every release: the Reply
@@ -1842,6 +1861,8 @@ are the operations' own examples; §7 says how to drive one through the host by 
   `route_plugin_kind_not_invocable`; they are reached through the `Notifications` settings instead (§14).
 - **One install verb, for a release's own packages; no signing, no trust model.** Any other package is
   installed by copying a directory.
+- **The catalog is read, not installed from.** `plugin search` and `plugin info` say what the plugin store lists; an
+  entry that is not a package a release publishes, an outside author's or one coming soon, is installed by no command.
 
 The operations themselves, with their schemas, fixtures and the dialect they are written in, are in
 [docs/contracts/](contracts/README.md). Nothing else is part of the contract: Jason's own design notes are
