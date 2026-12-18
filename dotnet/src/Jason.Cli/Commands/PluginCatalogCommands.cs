@@ -1,0 +1,298 @@
+using System.CommandLine;
+using System.Text.Json;
+using Jason.Cli.Human;
+using Jason.Cli.Plugins;
+using Jason.Contracts.Json;
+using Jason.Contracts.Plugins;
+
+namespace Jason.Cli.Commands;
+
+/// <summary>One entry of <c>jason plugin search</c>, brief: what an agent reads to know what the catalog holds.</summary>
+public sealed record PluginSearchEntry(string Id, string Name, PluginCatalogState State, string Kind, IReadOnlyList<string> Tags);
+
+/// <summary>What <c>jason plugin search</c> prints: the catalog it read, when the store built it, and the entries that match.</summary>
+public sealed record PluginSearchResponse(string Catalog, string? GeneratedAt, IReadOnlyList<PluginSearchEntry> Plugins);
+
+/// <summary>
+/// What <c>jason plugin info</c> prints: one entry of the catalog, its state, and the line that installs it where this
+/// release does. On a Coming soon entry every field a package would give is null.
+/// </summary>
+public sealed record PluginInfoResponse(
+    string Catalog,
+    string Id,
+    string Name,
+    string Description,
+    PluginCatalogState State,
+    string Kind,
+    string? Author,
+    string? SourceType,
+    string? Category,
+    IReadOnlyList<string> Tags,
+    string? Version,
+    string? Digest,
+    string? License,
+    int? Stars,
+    string? Repo,
+    string? Path,
+    string? Url,
+    IReadOnlyList<string> Operations,
+    PluginCatalogCapabilities? Capabilities,
+    string? InstallCommand);
+
+/// <summary>
+/// <c>plugin search</c> and <c>plugin info</c>: the plugin store's catalog, read from the address this CLI was built with or
+/// the one <c>--catalog</c> names, as <c>plugin install</c> reads the release feed. Two of the declared exceptions of the
+/// verb map: no operation stands behind either, since the catalog is a file on the web and not the runtime's to know.
+/// They read no settings, ask the runtime nothing and change nothing.
+/// </summary>
+internal static class PluginCatalogCommands
+{
+    private static string Contract =>
+        $"It reads one file, the plugin store's catalog, from {PluginCatalog.Default} or the address --catalog names, and nothing "
+        + "else: it reads no settings, asks the runtime nothing and changes nothing. Offline, it says so and exits 1; a catalog "
+        + "written in a newer version of its format is refused, and a newer Jason reads it.";
+
+    public static Command Search(CliEnvironment env)
+    {
+        var command = new Command(
+            "search",
+            "List the plugins of the plugin store's catalog, or those every one of your words occurs in: in the id, name, "
+            + "description, kind, category or a tag, in any case. The words are matched on this machine after the catalog "
+            + "arrived and are never sent anywhere. Each entry is printed brief: its id, name, state (ready, or coming_soon: "
+            + "planned by the Reply team and not installable) and kind, and its tags; jason plugin info <id> says the rest. "
+            + Contract);
+        var words = new Argument<string[]>("words")
+        {
+            Description = "Words to look for. None lists every entry.",
+            Arity = ArgumentArity.ZeroOrMore,
+        };
+        var catalog = CatalogOption();
+        var human = VerbOptions.Human();
+        command.Arguments.Add(words);
+        command.Options.Add(catalog);
+        command.Options.Add(human);
+        command.SetAction((parseResult, cancellationToken) => SearchAsync(
+            env,
+            parseResult.GetValue(catalog),
+            [.. (parseResult.GetValue(words) ?? []).Where(word => !string.IsNullOrWhiteSpace(word))],
+            parseResult.GetValue(human),
+            cancellationToken));
+        return command;
+    }
+
+    public static Command Info(CliEnvironment env)
+    {
+        var command = new Command(
+            "info",
+            "Say what the plugin store's catalog knows of one plugin: its state in plain words — ready, with the line that "
+            + "installs it where it is one of Jason's own, or coming soon, planned by the Reply team and not installable — its "
+            + "description, author, version, content digest and licence, and what its package asks for. "
+            + Contract);
+        var id = new Argument<string>("id") { Description = "The plugin's id, as the catalog names it." };
+        var catalog = CatalogOption();
+        var human = VerbOptions.Human();
+        command.Arguments.Add(id);
+        command.Options.Add(catalog);
+        command.Options.Add(human);
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var named = parseResult.GetValue(id)!;
+            if (!PluginIds.IsWellFormed(named))
+            {
+                throw new UsageException($"'{named}' is not a plugin's id: a lowercase letter, then lowercase letters, digits or dashes.");
+            }
+
+            return InfoAsync(env, parseResult.GetValue(catalog), named, parseResult.GetValue(human), cancellationToken);
+        });
+        return command;
+    }
+
+    private static Option<string?> CatalogOption() => new("--catalog")
+    {
+        Description = $"Read a different catalog: the https address of its catalog.json, or http on this machine. Default: {PluginCatalog.Default}. "
+            + "Refused in a chat of Jason Desktop (JASON_CONFINED or JASON_CHAT_TURN), where only the default is read.",
+    };
+
+    private static async Task<int> SearchAsync(CliEnvironment env, string? named, IReadOnlyList<string> words, bool human, CancellationToken cancellationToken)
+    {
+        var read = await ReadAsync(env, named, human, cancellationToken).ConfigureAwait(false);
+        if (read is not { } catalog)
+        {
+            return ExitCodes.ApiError;
+        }
+
+        var matching = PluginCatalog.Matching(catalog.Plugins, words);
+        var response = new PluginSearchResponse(
+            catalog.Address.AbsoluteUri,
+            catalog.GeneratedAt,
+            [.. matching.Select(entry => new PluginSearchEntry(entry.Id, entry.Name, entry.State, entry.Kind, entry.Tags))]);
+        env.Out.WriteLine(human ? Listed(catalog, response, words.Count > 0) : JsonSerializer.Serialize(response, JasonJson.Options));
+        return ExitCodes.Success;
+    }
+
+    private static async Task<int> InfoAsync(CliEnvironment env, string? named, string id, bool human, CancellationToken cancellationToken)
+    {
+        var read = await ReadAsync(env, named, human, cancellationToken).ConfigureAwait(false);
+        if (read is not { } catalog)
+        {
+            return ExitCodes.ApiError;
+        }
+
+        if (catalog.Plugins.FirstOrDefault(entry => string.Equals(entry.Id, id, StringComparison.Ordinal)) is not { } found)
+        {
+            Refuse(env, human, new PluginCatalogException(
+                PluginCatalogException.NotInCatalog,
+                $"The plugin catalog at {catalog.Address.AbsoluteUri} lists no plugin '{id}'. jason plugin search lists what it holds."));
+            return ExitCodes.ApiError;
+        }
+
+        var response = new PluginInfoResponse(
+            catalog.Address.AbsoluteUri,
+            found.Id,
+            found.Name,
+            found.Description,
+            found.State,
+            found.Kind,
+            found.Author,
+            found.SourceType,
+            found.Category,
+            found.Tags,
+            found.Version,
+            found.Digest,
+            found.License,
+            found.Stars,
+            found.Repo,
+            found.Path,
+            found.Url,
+            found.Operations,
+            found.Capabilities,
+            found.InstallCommand);
+        env.Out.WriteLine(human ? Described(found) : JsonSerializer.Serialize(response, JasonJson.Options));
+        return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// The catalog, or null after its refusal is printed. In a chat of Jason Desktop, where these verbs run without a card,
+    /// another address is refused before any request: an address the chat's agent chose could carry anything to anywhere.
+    /// </summary>
+    private static async Task<PluginCatalogDocument?> ReadAsync(CliEnvironment env, string? named, bool human, CancellationToken cancellationToken)
+    {
+        if (named is not null && env.FileHalfVariable() is { } chat)
+        {
+            Refuse(env, human, new PluginCatalogException(
+                PluginCatalogException.OptionRefused,
+                $"Under {chat} the plugin catalog is read only from {PluginCatalog.Default}, so --catalog is refused, before any request."));
+            return null;
+        }
+
+        try
+        {
+            return await PluginCatalog.ReadAsync(env, PluginCatalog.Address(named), cancellationToken).ConfigureAwait(false);
+        }
+        catch (PluginCatalogException refused)
+        {
+            Refuse(env, human, refused);
+            return null;
+        }
+    }
+
+    private static void Refuse(CliEnvironment env, bool human, PluginCatalogException refused) =>
+        CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(refused.Code, refused.Message, refused.Retryable));
+
+    private static string Said(PluginCatalogState state) => state switch
+    {
+        PluginCatalogState.Ready => "ready",
+        PluginCatalogState.ComingSoon => "coming soon",
+        _ => "not installable",
+    };
+
+    private static string Listed(PluginCatalogDocument catalog, PluginSearchResponse response, bool filtered)
+    {
+        var total = catalog.Plugins.Count;
+        var head = filtered
+            ? response.Plugins.Count == 0
+                ? $"None of the {total} plugins in the catalog at {response.Catalog} matches."
+                : $"{response.Plugins.Count} of the {total} plugins in the catalog at {response.Catalog} match."
+            : $"The catalog at {response.Catalog} lists {total} plugins: {catalog.Plugins.Count(entry => entry.State == PluginCatalogState.Ready)} ready, "
+              + $"{catalog.Plugins.Count(entry => entry.State == PluginCatalogState.ComingSoon)} coming soon.";
+        var lines = new List<string> { head };
+        lines.AddRange(response.Plugins.Select(entry => $"  {entry.Id}  {entry.Name}  {entry.Kind}, {Said(entry.State)}  ({string.Join(", ", entry.Tags)})"));
+        if (response.Plugins.Count > 0)
+        {
+            lines.Add("jason plugin info <id> says more of one; a coming soon plugin is planned and cannot be installed yet.");
+        }
+
+        return RenderText.Lines(lines);
+    }
+
+    private static string Described(PluginCatalogEntry entry)
+    {
+        var state = entry.State switch
+        {
+            PluginCatalogState.Ready when entry.InstallCommand is { } line => $"{entry.Name} ({entry.Id}) is ready: {line} places it.",
+            PluginCatalogState.Ready => $"{entry.Name} ({entry.Id}) is ready in the catalog, and is not one of Jason's own: this release places only the packages it publishes, so no command here installs it.",
+            PluginCatalogState.ComingSoon => $"{entry.Name} ({entry.Id}) is coming soon: the Reply team plans it, and it cannot be installed yet.",
+            _ => $"{entry.Name} ({entry.Id}) cannot be installed: the catalog says it is '{entry.Availability}'.",
+        };
+        var lines = new List<string>
+        {
+            state,
+            entry.Description,
+            $"A {entry.Kind} plugin{(entry.Author is { } author ? $" by {author}" : string.Empty)}{(entry.SourceType == "official" ? ", official" : string.Empty)}."
+            + (entry.Category is { } category ? $" Category: {category}." : string.Empty)
+            + $" Tags: {string.Join(", ", entry.Tags)}.",
+        };
+        if (entry.Version is { } version)
+        {
+            lines.Add($"Version {version}{(entry.Digest is { } digest ? $", {digest}" : string.Empty)}{(entry.License is { } license ? $", licence {license}" : string.Empty)}.");
+        }
+
+        if (entry.Capabilities is { } asks)
+        {
+            lines.Add("It asks for: " + Asked(asks) + ".");
+        }
+
+        if (entry.Url is { } url)
+        {
+            lines.Add($"Source: {url}");
+        }
+
+        return RenderText.Lines(lines);
+    }
+
+    private static string Asked(PluginCatalogCapabilities asks)
+    {
+        var parts = new List<string>();
+        if (asks.Http.Count > 0 || asks.HttpAnyGrantedHost)
+        {
+            parts.Add((asks.Http.Count > 0 ? $"hosts {string.Join(", ", asks.Http)}" : "no host by name") + (asks.HttpAnyGrantedHost ? ", or any host granted" : string.Empty));
+        }
+
+        if (asks.Exec.Count > 0)
+        {
+            parts.Add($"programs {string.Join(", ", asks.Exec)}");
+        }
+
+        if (asks.Env.Count > 0)
+        {
+            parts.Add($"variables {string.Join(", ", asks.Env)}");
+        }
+
+        if (asks.Api.Count > 0)
+        {
+            parts.Add($"API families {string.Join(", ", asks.Api)}");
+        }
+
+        if (asks.Files)
+        {
+            parts.Add("a folder to write in");
+        }
+
+        if (asks.Subscriptions.Count > 0)
+        {
+            parts.Add($"{asks.Subscriptions.Count} journal kind(s)");
+        }
+
+        return parts.Count == 0 ? "nothing" : string.Join("; ", parts);
+    }
+}

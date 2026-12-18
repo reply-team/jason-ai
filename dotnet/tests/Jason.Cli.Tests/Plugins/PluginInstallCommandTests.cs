@@ -215,6 +215,7 @@ public sealed class PluginInstallCommandTests : IDisposable
         Assert.Equal(ExitCodes.ApiError, exit);
         Assert.Contains("'missing'", _error.ToString(), StringComparison.Ordinal);
         Assert.Contains("another, example", _error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("jason plugin info missing", _error.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(release.Requested, path => path.EndsWith(".zip", StringComparison.Ordinal) || path.EndsWith(ReleaseAssets.Checksums, StringComparison.Ordinal));
         Assert.False(Directory.Exists(_paths.Paths.PluginPackageDirectory("missing")));
     }

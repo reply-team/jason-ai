@@ -322,9 +322,12 @@ public static class PluginInstaller
         }
 
         var named = manifest.Plugins.Keys.Order(StringComparer.Ordinal).ToList();
-        throw new PluginInstallException(named.Count == 0
+        // The catalog is not read here: an id the release does not publish is refused on the release's word alone, and the
+        // verb that says what the catalog knows of it is named.
+        throw new PluginInstallException((named.Count == 0
             ? $"The release {version} publishes no plugin package, so there is no '{id}' to install. Nothing was changed."
-            : $"The release {version} publishes no plugin package '{id}'; it publishes {string.Join(", ", named)}. Nothing was changed.");
+            : $"The release {version} publishes no plugin package '{id}'; it publishes {string.Join(", ", named)}. Nothing was changed.")
+            + $" jason plugin info {id} says what the plugin catalog knows of it.");
     }
 
     /// <summary>The package in place as <paramref name="target"/>, by its digest, or null when there is none or it cannot be read as one.</summary>
