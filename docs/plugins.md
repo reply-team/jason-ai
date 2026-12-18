@@ -325,15 +325,21 @@ which have no package and cannot be installed. `jason plugin search [<words>]` r
 entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
 this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
 state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
-that installs it where it is a ready plugin of Jason's own; a Coming soon entry has every package field null and is said
-to be planned and not installable. An entry whose availability is neither of the two is `not_installable`. Both read the
+that installs it where this release publishes that plugin (the catalog runs ahead of releases, so a ready plugin of Jason's
+own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field null and is said
+to be planned and not installable. An entry whose availability is neither of the two is `not_installable`. An entry of the
+file that is no entry this Jason reads (an id that is no plugin's, a name, description, kind, availability or tags missing)
+is left out and counted, as `skipped` in `plugin search`'s answer, and the others answer; `plugin info` names the count
+when it finds no entry of the id asked for. Under `--human` every word the catalog gave reaches the terminal with a control
+character as its `\uXXXX` escape. A catalog's answer of 404 is not retryable. Both read the
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
 or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
 and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) `--catalog` is refused, so a chat reads only
 that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and nothing else needs the catalog; a
 catalog written in a newer version of its format than the one this Jason reads, 2, is refused
 (`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
-publishes, and for an id the release does not publish its refusal names `jason plugin info <id>`.
+publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
+which says whether a newer release publishes it.
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
 with `JASON_DATA_DIR`). Five packages of this repository are also published with every release: the Reply

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Jason.Cli.Doctor;
 using Jason.Cli.Files;
+using Jason.Cli.Human;
 using Jason.Cli.Ui;
 using Jason.Cli.Uninstall;
 using Jason.Cli.Update;
@@ -327,7 +328,7 @@ public static class PluginInstaller
         throw new PluginInstallException((named.Count == 0
             ? $"The release {version} publishes no plugin package, so there is no '{id}' to install. Nothing was changed."
             : $"The release {version} publishes no plugin package '{id}'; it publishes {string.Join(", ", named)}. Nothing was changed.")
-            + $" jason plugin info {id} says what the plugin catalog knows of it.");
+            + $" A newer release may publish it: jason update check says whether one is out. jason plugin info {id} says what the plugin catalog knows of it.");
     }
 
     /// <summary>The package in place as <paramref name="target"/>, by its digest, or null when there is none or it cannot be read as one.</summary>
@@ -471,10 +472,7 @@ public static class PluginInstaller
     }
 
     /// <summary>An entry's name as a refusal can print it: a control character as its <c>\uXXXX</c> escape.</summary>
-    private static string Shown(string name) =>
-        string.Concat(name.Select(character => char.IsControl(character)
-            ? "\\u" + ((int)character).ToString("x4", CultureInfo.InvariantCulture)
-            : character.ToString()));
+    private static string Shown(string name) => RenderText.Escaped(name);
 
     /// <summary>An entry yields no more than the length it declares, so the sum the check added up bounds what lands on disk.</summary>
     private static void Extract(ZipArchiveEntry entry, string file)

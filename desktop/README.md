@@ -496,6 +496,10 @@ and, where a Full access turn could follow in this run, that only a Full access 
     (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, a link); Full access runs them, as it runs any program;
   - jason's own `--help`, `-h` and `--version`, each alone, and any noun's or verb's help run with no card; any other
     option before the verb is refused (`optionRefusal`);
+  - `plugin search` and `plugin info` run with no card, in Plan too (both are in `chat-allow-list.txt` and
+    `chat-plan-list.txt`): they read one file, the plugin store's catalog, from the address the CLI was compiled with, and
+    in a chat the CLI itself refuses `--catalog` (`JASON_CONFINED` or `JASON_CHAT_TURN`) before any request, so the
+    desktop adds no rule for it;
   - a pipeline or a sequence whose every part is such a `jason` or a program of `noCardFilters` (`jq`, `grep`, `head`,
     `tail`, `wc`, `sort`, `uniq` with one file at most, `cut`, `tr`, `cat`, `ls`, `echo`), each with only the options of
     its own table (`optionTables`: none that descends, reads a file it is told of on its input or by another file,

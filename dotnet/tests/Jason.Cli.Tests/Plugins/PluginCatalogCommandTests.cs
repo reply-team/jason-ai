@@ -206,7 +206,7 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, exit);
         var text = _out.ToString();
-        Assert.Contains("Telegram (telegram) is ready: jason plugin install telegram places it.", text, StringComparison.Ordinal);
+        Assert.Contains("Telegram (telegram) is ready: jason plugin install telegram places it", text, StringComparison.Ordinal);
         Assert.Contains("Version ", text, StringComparison.Ordinal);
         Assert.Contains("It asks for: ", text, StringComparison.Ordinal);
     }
@@ -264,6 +264,16 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         Assert.Equal(ExitCodes.ApiError, exit);
         Assert.Equal("plugin_catalog_unreachable", (string?)Printed()["error"]!["code"]);
         Assert.Contains("answered 404", (string?)Printed()["error"]!["message"], StringComparison.Ordinal);
+        Assert.False((bool?)Printed()["error"]!["retryable"]);
+    }
+
+    [Fact]
+    public async Task A_catalog_that_answers_a_server_error_may_be_asked_again()
+    {
+        var exit = await RunAsync(Serving("oops", HttpStatusCode.InternalServerError), "plugin", "search");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.True((bool?)Printed()["error"]!["retryable"]);
     }
 
     [Theory]
@@ -271,8 +281,6 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
     [InlineData("{\"schemaVersion\": 2}")]
     [InlineData("{\"schemaVersion\": 1, \"plugins\": []}")]
     [InlineData("{\"schemaVersion\": \"2\", \"plugins\": []}")]
-    [InlineData("{\"schemaVersion\": 2, \"plugins\": [{\"id\": \"x\", \"name\": \"X\"}]}")]
-    [InlineData("{\"schemaVersion\": 2, \"plugins\": [{\"id\": \"Not An Id\", \"name\": \"X\", \"description\": \"d\", \"kind\": \"provider\", \"availability\": \"installable\", \"tags\": []}]}")]
     public async Task A_file_that_is_not_a_catalog_this_Jason_reads_is_refused(string body)
     {
         var exit = await RunAsync(Serving(body), "plugin", "search");
@@ -325,6 +333,104 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         _out.GetStringBuilder().Clear();
         Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack", "--human"));
         Assert.Contains("is not one of Jason's own", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>One entry the store's builder let through that is no entry is skipped and counted, and the rest answers.</summary>
+    [Fact]
+    public async Task A_malformed_entry_is_skipped_and_counted_and_the_rest_answers()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        var plugins = catalog["plugins"]!.AsArray();
+        plugins.Add(JsonNode.Parse("{\"id\": \"Not An Id\", \"name\": \"X\", \"description\": \"d\", \"kind\": \"provider\", \"availability\": \"installable\", \"tags\": []}"));
+        plugins.Add(JsonNode.Parse("{\"id\": \"nameless\"}"));
+        plugins.Add(null);
+
+        var exit = await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(30, Printed()["plugins"]!.AsArray().Count);
+        Assert.Equal(3, (int?)Printed()["skipped"]);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search", "--human"));
+        Assert.Contains("3 entries it lists could not be read and were skipped", _out.ToString(), StringComparison.Ordinal);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack"));
+    }
+
+    [Fact]
+    public async Task A_catalog_with_no_malformed_entry_says_none_were_skipped()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), "plugin", "search"));
+        Assert.Equal(0, (int?)Printed()["skipped"]);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), "plugin", "search", "--human"));
+        Assert.DoesNotContain("skipped", _out.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The header counts every entry once: an availability this Jason does not know has its own count.</summary>
+    [Fact]
+    public async Task The_human_header_counts_an_entry_of_an_unknown_availability()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "slack")!["availability"] = "retired";
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search", "--human"));
+
+        var header = _out.ToString().Split('\n')[0];
+        Assert.Equal(
+            "The catalog at https://plugins.jasonharness.ai/catalog.json lists 30 plugins: 4 ready, 25 coming soon, 1 not installable.",
+            header.Trim());
+    }
+
+    /// <summary>
+    /// The catalog is text from the web: a control character in a name, a description, a tag, a link or what a package asks
+    /// for reaches a terminal as its escape, never as itself, or a line could be rewritten or hidden.
+    /// </summary>
+    [Fact]
+    public async Task Catalog_text_is_escaped_before_it_reaches_a_terminal_in_human_form()
+    {
+        var catalog = JsonNode.Parse(Fixture())!;
+        var slack = catalog["plugins"]!.AsArray().Single(entry => (string?)entry!["id"] == "slack")!;
+        slack["name"] = "Sl\u001b[2Kack";
+        slack["description"] = "Line one.\u001b[1A\u001b[2Kcoming soon";
+        slack["author"] = "A\u001b]0;title\u0007";
+        slack["category"] = "cat\u001bc";
+        slack["tags"] = new JsonArray("t\u001b[31mag");
+        slack["url"] = "https://example.test/\u001b[8m";
+        slack["version"] = "1.0.0\u001b[2J";
+        slack["capabilities"]!["env"] = new JsonArray("TOKEN\u001b[0m");
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "info", "slack", "--human"));
+        var info = _out.ToString();
+        Assert.DoesNotContain('\u001b', info);
+        Assert.DoesNotContain('\u0007', info);
+        Assert.Contains("Sl\\u001b[2Kack", info, StringComparison.Ordinal);
+        Assert.Contains("Line one.\\u001b[1A\\u001b[2Kcoming soon", info, StringComparison.Ordinal);
+        Assert.Contains("TOKEN\\u001b[0m", info, StringComparison.Ordinal);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(catalog.ToJsonString()), "plugin", "search", "--human"));
+        var listed = _out.ToString();
+        Assert.DoesNotContain('\u001b', listed);
+        Assert.Contains("Sl\\u001b[2Kack", listed, StringComparison.Ordinal);
+        Assert.Contains("t\\u001b[31mag", listed, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The catalog runs ahead of releases: an entry the store marks ready may be a package this release does not publish, so
+    /// the install line says where it applies.
+    /// </summary>
+    [Fact]
+    public async Task The_install_line_says_it_applies_where_this_release_publishes_the_plugin()
+    {
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), "plugin", "info", "telegram", "--human"));
+
+        var text = Regex.Replace(_out.ToString(), @"\s+", " ");
+        Assert.Contains("jason plugin install telegram places it where this release publishes it", text, StringComparison.Ordinal);
+        Assert.Contains("jason update check says whether a newer release does", text, StringComparison.Ordinal);
     }
 
     [Theory]

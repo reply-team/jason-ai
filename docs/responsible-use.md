@@ -71,3 +71,6 @@ on automation (such as LinkedIn's);
 Features that help protect people, such as recording opt-outs or pausing campaigns, are aids, not guarantees, and do
 not shift your responsibilities to ReplyApp Inc. Nothing the runtime, its skills or its documentation say is legal
 advice.
+## The plugin store's catalog
+
+`jason plugin search` and `jason plugin info` fetch one file, the plugin store's catalog, from the plugin store's own site, which GitHub Pages serves on ReplyApp Inc.'s domain, so GitHub, like any web server, receives your IP address, the time of the request and the standard headers of the program that makes it, GitHub's terms and privacy statement apply, and the words you search for are never sent, because they are matched on your machine after the file has arrived.

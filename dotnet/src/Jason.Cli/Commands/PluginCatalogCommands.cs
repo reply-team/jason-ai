@@ -10,8 +10,11 @@ namespace Jason.Cli.Commands;
 /// <summary>One entry of <c>jason plugin search</c>, brief: what an agent reads to know what the catalog holds.</summary>
 public sealed record PluginSearchEntry(string Id, string Name, PluginCatalogState State, string Kind, IReadOnlyList<string> Tags);
 
-/// <summary>What <c>jason plugin search</c> prints: the catalog it read, when the store built it, and the entries that match.</summary>
-public sealed record PluginSearchResponse(string Catalog, string? GeneratedAt, IReadOnlyList<PluginSearchEntry> Plugins);
+/// <summary>
+/// What <c>jason plugin search</c> prints: the catalog it read, when the store built it, the entries that match, and how many
+/// entries of the file were no entry this Jason reads and were left out.
+/// </summary>
+public sealed record PluginSearchResponse(string Catalog, string? GeneratedAt, IReadOnlyList<PluginSearchEntry> Plugins, int Skipped);
 
 /// <summary>
 /// What <c>jason plugin info</c> prints: one entry of the catalog, its state, and the line that installs it where this
@@ -125,7 +128,8 @@ internal static class PluginCatalogCommands
         var response = new PluginSearchResponse(
             catalog.Address.AbsoluteUri,
             catalog.GeneratedAt,
-            [.. matching.Select(entry => new PluginSearchEntry(entry.Id, entry.Name, entry.State, entry.Kind, entry.Tags))]);
+            [.. matching.Select(entry => new PluginSearchEntry(entry.Id, entry.Name, entry.State, entry.Kind, entry.Tags))],
+            catalog.Skipped);
         env.Out.WriteLine(human ? Listed(catalog, response, words.Count > 0) : JsonSerializer.Serialize(response, JasonJson.Options));
         return ExitCodes.Success;
     }
@@ -142,7 +146,9 @@ internal static class PluginCatalogCommands
         {
             Refuse(env, human, new PluginCatalogException(
                 PluginCatalogException.NotInCatalog,
-                $"The plugin catalog at {catalog.Address.AbsoluteUri} lists no plugin '{id}'. jason plugin search lists what it holds."));
+                $"The plugin catalog at {catalog.Address.AbsoluteUri} lists no plugin '{id}'"
+                + (catalog.Skipped > 0 ? $", among the entries it holds that this Jason can read ({Skipping(catalog.Skipped)})" : string.Empty)
+                + ". jason plugin search lists what it holds."));
             return ExitCodes.ApiError;
         }
 
@@ -206,17 +212,31 @@ internal static class PluginCatalogCommands
         _ => "not installable",
     };
 
+    private static string Skipping(int skipped) =>
+        $"{skipped} {(skipped == 1 ? "entry it lists" : "entries it lists")} could not be read and {(skipped == 1 ? "was" : "were")} skipped";
+
+    /// <summary>Text the file gave, as a terminal may be handed it: a control character as its escape.</summary>
+    private static string Shown(string text) => RenderText.Escaped(text);
+
     private static string Listed(PluginCatalogDocument catalog, PluginSearchResponse response, bool filtered)
     {
         var total = catalog.Plugins.Count;
+        var address = Shown(response.Catalog);
+        var unknown = catalog.Plugins.Count(entry => entry.State == PluginCatalogState.NotInstallable);
         var head = filtered
             ? response.Plugins.Count == 0
-                ? $"None of the {total} plugins in the catalog at {response.Catalog} matches."
-                : $"{response.Plugins.Count} of the {total} plugins in the catalog at {response.Catalog} match."
-            : $"The catalog at {response.Catalog} lists {total} plugins: {catalog.Plugins.Count(entry => entry.State == PluginCatalogState.Ready)} ready, "
-              + $"{catalog.Plugins.Count(entry => entry.State == PluginCatalogState.ComingSoon)} coming soon.";
+                ? $"None of the {total} plugins in the catalog at {address} matches."
+                : $"{response.Plugins.Count} of the {total} plugins in the catalog at {address} match."
+            : $"The catalog at {address} lists {total} plugins: {catalog.Plugins.Count(entry => entry.State == PluginCatalogState.Ready)} ready, "
+              + $"{catalog.Plugins.Count(entry => entry.State == PluginCatalogState.ComingSoon)} coming soon"
+              + (unknown > 0 ? $", {unknown} not installable." : ".");
         var lines = new List<string> { head };
-        lines.AddRange(response.Plugins.Select(entry => $"  {entry.Id}  {entry.Name}  {entry.Kind}, {Said(entry.State)}  ({string.Join(", ", entry.Tags)})"));
+        if (response.Skipped > 0)
+        {
+            lines.Add($"{Skipping(response.Skipped)}.");
+        }
+
+        lines.AddRange(response.Plugins.Select(entry => $"  {Shown(entry.Id)}  {Shown(entry.Name)}  {Shown(entry.Kind)}, {Said(entry.State)}  ({string.Join(", ", entry.Tags.Select(Shown))})"));
         if (response.Plugins.Count > 0)
         {
             lines.Add("jason plugin info <id> says more of one; a coming soon plugin is planned and cannot be installed yet.");
@@ -229,22 +249,22 @@ internal static class PluginCatalogCommands
     {
         var state = entry.State switch
         {
-            PluginCatalogState.Ready when entry.InstallCommand is { } line => $"{entry.Name} ({entry.Id}) is ready: {line} places it.",
-            PluginCatalogState.Ready => $"{entry.Name} ({entry.Id}) is ready in the catalog, and is not one of Jason's own: this release places only the packages it publishes, so no command here installs it.",
-            PluginCatalogState.ComingSoon => $"{entry.Name} ({entry.Id}) is coming soon: the Reply team plans it, and it cannot be installed yet.",
-            _ => $"{entry.Name} ({entry.Id}) cannot be installed: the catalog says it is '{entry.Availability}'.",
+            PluginCatalogState.Ready when entry.InstallCommand is { } line => $"{Shown(entry.Name)} ({entry.Id}) is ready: {line} places it where this release publishes it; jason update check says whether a newer release does.",
+            PluginCatalogState.Ready => $"{Shown(entry.Name)} ({entry.Id}) is ready in the catalog, and is not one of Jason's own: this release places only the packages it publishes, so no command here installs it.",
+            PluginCatalogState.ComingSoon => $"{Shown(entry.Name)} ({entry.Id}) is coming soon: the Reply team plans it, and it cannot be installed yet.",
+            _ => $"{Shown(entry.Name)} ({entry.Id}) cannot be installed: the catalog says it is '{Shown(entry.Availability)}'.",
         };
         var lines = new List<string>
         {
             state,
-            entry.Description,
-            $"A {entry.Kind} plugin{(entry.Author is { } author ? $" by {author}" : string.Empty)}{(entry.SourceType == "official" ? ", official" : string.Empty)}."
-            + (entry.Category is { } category ? $" Category: {category}." : string.Empty)
-            + $" Tags: {string.Join(", ", entry.Tags)}.",
+            Shown(entry.Description),
+            $"A {Shown(entry.Kind)} plugin{(entry.Author is { } author ? $" by {Shown(author)}" : string.Empty)}{(entry.SourceType == "official" ? ", official" : string.Empty)}."
+            + (entry.Category is { } category ? $" Category: {Shown(category)}." : string.Empty)
+            + $" Tags: {string.Join(", ", entry.Tags.Select(Shown))}.",
         };
         if (entry.Version is { } version)
         {
-            lines.Add($"Version {version}{(entry.Digest is { } digest ? $", {digest}" : string.Empty)}{(entry.License is { } license ? $", licence {license}" : string.Empty)}.");
+            lines.Add($"Version {Shown(version)}{(entry.Digest is { } digest ? $", {Shown(digest)}" : string.Empty)}{(entry.License is { } license ? $", licence {Shown(license)}" : string.Empty)}.");
         }
 
         if (entry.Capabilities is { } asks)
@@ -254,7 +274,7 @@ internal static class PluginCatalogCommands
 
         if (entry.Url is { } url)
         {
-            lines.Add($"Source: {url}");
+            lines.Add($"Source: {Shown(url)}");
         }
 
         return RenderText.Lines(lines);
@@ -265,22 +285,22 @@ internal static class PluginCatalogCommands
         var parts = new List<string>();
         if (asks.Http.Count > 0 || asks.HttpAnyGrantedHost)
         {
-            parts.Add((asks.Http.Count > 0 ? $"hosts {string.Join(", ", asks.Http)}" : "no host by name") + (asks.HttpAnyGrantedHost ? ", or any host granted" : string.Empty));
+            parts.Add((asks.Http.Count > 0 ? $"hosts {string.Join(", ", asks.Http.Select(Shown))}" : "no host by name") + (asks.HttpAnyGrantedHost ? ", or any host granted" : string.Empty));
         }
 
         if (asks.Exec.Count > 0)
         {
-            parts.Add($"programs {string.Join(", ", asks.Exec)}");
+            parts.Add($"programs {string.Join(", ", asks.Exec.Select(Shown))}");
         }
 
         if (asks.Env.Count > 0)
         {
-            parts.Add($"variables {string.Join(", ", asks.Env)}");
+            parts.Add($"variables {string.Join(", ", asks.Env.Select(Shown))}");
         }
 
         if (asks.Api.Count > 0)
         {
-            parts.Add($"API families {string.Join(", ", asks.Api)}");
+            parts.Add($"API families {string.Join(", ", asks.Api.Select(Shown))}");
         }
 
         if (asks.Files)
