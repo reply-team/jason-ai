@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Jason.Cli.Human;
 using Jason.Cli.Update;
 using Jason.Contracts.Plugins;
 using Jason.Contracts.Update;
@@ -92,8 +94,11 @@ public sealed record PluginCatalogCapabilities(
     bool Files,
     IReadOnlyList<string> Subscriptions);
 
-/// <summary>The catalog: where it was read from, when the store built it, and its entries.</summary>
-public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IReadOnlyList<PluginCatalogEntry> Plugins)
+/// <summary>
+/// The catalog: where it was read from, when the store built it, its entries, and how many entries of the file were no
+/// entry this Jason reads and were left out.
+/// </summary>
+public sealed record PluginCatalogDocument(Uri Address, string? GeneratedAt, IReadOnlyList<PluginCatalogEntry> Plugins, int Skipped)
 {
     /// <summary>
     /// The form the store publishes for listing a plugin it does not list yet (<c>links.submit</c>), or null where the
@@ -175,7 +180,7 @@ public static class PluginCatalog
                 throw new PluginCatalogException(
                     PluginCatalogException.Unreachable,
                     $"The plugin catalog at {address} answered {(int)response.StatusCode}. Nothing else needs the catalog: every other verb works as before.",
-                    retryable: true);
+                    retryable: response.StatusCode is >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests);
             }
 
             text = await BoundedAsync(response, address, deadline.Token).ConfigureAwait(false);
@@ -259,35 +264,43 @@ public static class PluginCatalog
             throw Invalid(address, "it lists no plugins");
         }
 
+        // One entry that is no entry (an id that is no plugin's, a field missing) is left out and counted, and the rest
+        // answers: a bad merge in the store does not break every installation's search.
         var entries = new List<PluginCatalogEntry>(plugins.Count);
         foreach (var plugin in plugins)
         {
-            entries.Add(Entry(address, plugin));
+            if (Entry(plugin) is { } entry)
+            {
+                entries.Add(entry);
+            }
         }
 
         var twice = entries.GroupBy(entry => entry.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
         return twice is null
-            ? new PluginCatalogDocument(address, wire.GeneratedAt, entries) { SubmitForm = Form(wire.Links?.Submit), UpdateForm = Form(wire.Links?.Update) }
+            ? new PluginCatalogDocument(address, wire.GeneratedAt, entries, plugins.Count - entries.Count) { SubmitForm = Form(wire.Links?.Submit), UpdateForm = Form(wire.Links?.Update) }
             : throw Invalid(address, $"it lists '{twice.Key}' twice");
     }
 
-    private static PluginCatalogEntry Entry(Uri address, WireEntry? plugin)
+    /// <summary>The entry the file's one is, or null where it is no entry this Jason reads.</summary>
+    private static PluginCatalogEntry? Entry(WireEntry? plugin)
     {
-        if (plugin?.Id is not { } id || !PluginIds.IsWellFormed(id))
+        if (plugin?.Id is not { } id || !PluginIds.IsWellFormed(id)
+            || string.IsNullOrWhiteSpace(plugin.Name)
+            || string.IsNullOrWhiteSpace(plugin.Description)
+            || string.IsNullOrWhiteSpace(plugin.Kind)
+            || string.IsNullOrWhiteSpace(plugin.Availability)
+            || plugin.Tags is not { } tags || tags.Any(string.IsNullOrWhiteSpace))
         {
-            throw Invalid(address, $"an entry's id, '{plugin?.Id}', is not a plugin's id");
+            return null;
         }
-
-        string Required(string? value, string field) =>
-            string.IsNullOrWhiteSpace(value) ? throw Invalid(address, $"the entry '{plugin.Id}' has no {field}") : value;
 
         return new PluginCatalogEntry(
             id,
-            Required(plugin.Name, "name"),
-            Required(plugin.Description, "description"),
-            Required(plugin.Kind, "kind"),
-            Required(plugin.Availability, "availability"),
-            plugin.Tags is { } tags && tags.All(tag => !string.IsNullOrWhiteSpace(tag)) ? tags : throw Invalid(address, $"the entry '{plugin.Id}' has no tags"),
+            plugin.Name,
+            plugin.Description,
+            plugin.Kind,
+            plugin.Availability,
+            tags,
             plugin.Author,
             plugin.Version,
             plugin.SourceType,
@@ -309,7 +322,7 @@ public static class PluginCatalog
         Uri.TryCreate(named, UriKind.Absolute, out var form) && form.Scheme == Uri.UriSchemeHttps ? form : null;
 
     private static PluginCatalogException Invalid(Uri address, string why) =>
-        new(PluginCatalogException.Invalid, $"What {address} answered is not a plugin catalog this Jason reads: {why}.");
+        new(PluginCatalogException.Invalid, $"What {address} answered is not a plugin catalog this Jason reads: {RenderText.Escaped(why)}.");
 
     private sealed record Wire(string? GeneratedAt, List<WireEntry?>? Plugins, WireLinks? Links);
 

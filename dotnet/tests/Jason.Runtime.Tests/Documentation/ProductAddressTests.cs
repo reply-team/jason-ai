@@ -148,6 +148,27 @@ public sealed partial class ProductAddressTests : IDisposable
     }
 
     /// <summary>
+    /// The plugin store's catalog is read from one address, and the code writes it once: the CLI's constant. A second
+    /// copy in any program, script or workflow is a second place that could name another address; a page that says where
+    /// the catalog is read from is prose and may name it.
+    /// </summary>
+    [Fact]
+    public void The_plugin_store_s_address_is_written_in_code_once()
+    {
+        const string Holder = "dotnet/src/Jason.Cli/Plugins/PluginCatalog.cs";
+        var root = RepositoryTree.Root();
+
+        var found = Files(root)
+            .Where(file => !file.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && file != Holder)
+            .Where(file => (Text(root, file) ?? string.Empty).Contains("plugins.jasonharness.ai", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        Assert.Contains(Holder, Files(root));
+        Assert.Contains("plugins.jasonharness.ai", Text(root, Holder), StringComparison.Ordinal);
+        Assert.True(found.Count == 0, "The plugin store's address is written outside its one constant in: " + string.Join(", ", found));
+    }
+
+    /// <summary>
     /// The files that write and describe a release are read under these names: a renamed workflow or page would
     /// otherwise leave the guard reading nothing there and passing.
     /// </summary>

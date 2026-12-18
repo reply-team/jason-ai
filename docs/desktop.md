@@ -1358,6 +1358,9 @@ asks only about a change and about a few of Jason's own commands:
   single quotes where it holds letters outside ASCII. `jason --help`, `jason -h`, `jason --version` and the help of any
   noun or verb run with no card, those of the commands above included; any other `jason` that starts with an option is
   refused, with the words to put the verb first.
+- **`jason plugin search` and `jason plugin info` run with no card, in Plan too:** they read one file, the plugin
+  store's catalog, from the address the CLI was built with, and change nothing. In a chat the CLI refuses `--catalog`
+  (`JASON_CONFINED` or `JASON_CHAT_TURN` set) before any request, so a chat reads only that address.
 - **A pipeline or a sequence runs with no card** when every part of it is such a `jason` command or one of `jq`, `grep`,
   `head`, `tail`, `wc`, `sort`, `uniq`, `cut`, `tr`, `cat`, `ls` and `echo`, each with only the options Jason knows it
   takes, none that walks a folder, reads a file it is told of on its input or by another file, writes a file or starts a
