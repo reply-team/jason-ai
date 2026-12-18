@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.4-rc.1
+# Jason 0.52.4-rc.2
 
 Jason 0.52.4 brings the plugin store to Jason. You can now see which plugins exist, including the ones the Reply team plans
 and has not built, look at one in full, keep the plugins you placed in step with the release, take one off, and, if you
