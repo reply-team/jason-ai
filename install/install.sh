@@ -38,7 +38,12 @@
 #   curl -fsSL https://get.jasonharness.ai/releases/latest/download/install.sh | sh
 #   curl -fsSL https://get.jasonharness.ai/releases/download/v0.53.0/install.sh | sh -s -- --version 0.53.0
 #
-# JASON_INSTALL_FEED (or --feed) points it at a directory or a base URL holding the same files a release holds
+# Every file is read over https, and a redirect is followed to https alone; once manifest.json has named the release,
+# the rest is read from that release's own download path, never from latest/download again. --version is held to a
+# release's version before it is put into an address.
+#
+# JASON_INSTALL_FEED (or --feed) points it at a directory or a base URL — https, or http on this machine's loopback
+# address, which a test serves — holding the same files a release holds
 # — the archives, the application's zips, manifest.json and checksums.txt — which is how CI runs it against what it
 # has just built, with no network. Written for sh rather than bash: the one-liner pipes into sh, and on Debian that is
 # dash.
@@ -62,8 +67,9 @@ usage() {
 Usage: install.sh [--version X.Y.Z] [--feed DIRECTORY-OR-URL]
 
   --version X.Y.Z        install that release rather than the latest (on macOS, 0.49.0 or later; on Linux, 0.49.1 or later)
-  --feed DIRECTORY|URL   read the release's files from there instead of the published releases (also JASON_INSTALL_FEED,
-                         except where apt installs the package with your password, which takes --feed alone)
+  --feed DIRECTORY|URL   read the release's files from there instead of the published releases: a folder, an https
+                         address, or http on this machine's loopback address (also JASON_INSTALL_FEED, except where apt
+                         installs the package with your password, which takes --feed alone)
 
 On macOS it installs Jason Desktop into /Applications, or ~/Applications where this account may not write to
 /Applications, opens nothing, and puts jason in the terminal through the application's own jason install. A Jason.app
@@ -130,22 +136,104 @@ fi
 
 # --- the feed -----------------------------------------------------------------------------------------------
 
+# True when $1 is a release's version: three numbers, and where there is one a pre-release part after a hyphen, words of
+# letters, digits and hyphens joined by dots (0.53.0, 0.53.0-rc.1). It is put into an address, so nothing else is taken.
+release_version() {
+    case "$1" in
+        ''|*[!0-9A-Za-z.-]*) return 1 ;;
+    esac
+    printf '%s\n' "$1" | LC_ALL=C grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+}
+
+# True when the http address $1 is this machine's own loopback address, by its host alone: 127.0.0.1, localhost or [::1],
+# with a port of digits or none, and nothing else before the path. A test's own server is the one http feed taken.
+loopback() {
+    AUTHORITY="${1#http://}"
+    AUTHORITY="${AUTHORITY%%/*}"
+    for HOST in 127.0.0.1 localhost '[::1]'; do
+        case "$AUTHORITY" in
+            "$HOST") return 0 ;;
+            "$HOST":*)
+                case "${AUTHORITY#"$HOST":}" in
+                    ''|*[!0-9]*) ;;
+                    *) return 0 ;;
+                esac
+                ;;
+        esac
+    done
+    return 1
+}
+
+if [ -n "$VERSION" ] && ! release_version "$VERSION"; then
+    fail "--version takes a release's version, three numbers and a pre-release part after them where there is one (0.53.0, 0.53.0-rc.1), and '$VERSION' is not one; nothing was read or installed."
+fi
+
 if [ -n "$FEED" ]; then
     BASE="$FEED"
+    # A release is read over https, or from a folder; http only from this machine's own loopback address, which a test
+    # serves, since anyone on the way could hand over another package and its checksums with it.
+    case "$FEED" in
+        https://*) ;;
+        http://*) loopback "$FEED" || FEED_REFUSED=1 ;;
+        *://*) FEED_REFUSED=1 ;;
+    esac
+    if [ -n "${FEED_REFUSED:-}" ]; then
+        fail "the feed $FEED is read from a folder, from an https address, or over http from this machine's own loopback address (127.0.0.1, localhost or [::1]), and it is none of them, so nothing was read from it or installed."
+    fi
 elif [ -n "$VERSION" ]; then
     BASE="$RELEASES_URL/download/v$VERSION"
 else
     BASE="$RELEASES_URL/latest/download"
 fi
 
-# One file from the feed into the temporary directory: over the web with curl or wget, or a copy from a directory.
+# Once the manifest has named the release, every later file is read from that release's own download path rather than
+# from latest/download, which a release published while this runs would move: checksums.txt and the package are the
+# release the manifest named. Only the product's address is laid out so; a feed is read where it is.
+pin_base() {
+    release_version "$LATEST" || fail "$BASE/manifest.json names '$LATEST', which is not a release's version; nothing was installed"
+    if [ -z "$FEED" ]; then
+        BASE="$RELEASES_URL/download/v$LATEST"
+    fi
+}
+
+# wget follows a redirect to http whatever --https-only says, which holds in its recursive mode alone, so each hop is
+# asked for by itself and the address it names is held to https before it is asked. $1 is the address, $2 the file.
+wget_https() {
+    URL="$1"
+    HOPS=0
+    while :; do
+        STATUS=0
+        wget -nv -S --max-redirect=0 "$URL" -O "$2" 2> "$TMP/wget.err" || STATUS=$?
+        [ "$STATUS" -ne 0 ] || return 0
+        NEXT="$(sed -n 's/^  [Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]: *//p' "$TMP/wget.err" | tail -n 1 | tr -d '\r')"
+        if [ -z "$NEXT" ]; then
+            cat "$TMP/wget.err" >&2
+            return 1
+        fi
+        HOPS=$((HOPS + 1))
+        [ "$HOPS" -le 20 ] || { echo "wget: more than 20 redirects" >&2; return 1; }
+        # A path alone is on the address that answered.
+        case "$NEXT" in
+            /*) NEXT="$(printf '%s' "$URL" | sed 's|^\([A-Za-z]*://[^/]*\).*|\1|')$NEXT" ;;
+        esac
+        case "$NEXT" in
+            https://*) URL="$NEXT" ;;
+            *) echo "$URL redirected to $NEXT, and a download is followed over https alone" >&2; return 1 ;;
+        esac
+    done
+}
+
+# One file from the feed into the temporary directory: over https with curl or wget, a redirect followed only to https,
+# or over http from the loopback address with only https redirects followed; or a copy from a directory.
 fetch() {
     case "$BASE" in
         http://*|https://*)
             if command -v curl >/dev/null 2>&1; then
-                curl -fsSL "$BASE/$1" -o "$2" || fail "could not download $BASE/$1"
+                PROTOCOLS='=https'
+                case "$BASE" in http://*) PROTOCOLS='=http,https' ;; esac
+                curl --proto "$PROTOCOLS" --proto-redir '=https' -fsSL "$BASE/$1" -o "$2" || fail "could not download $BASE/$1"
             elif command -v wget >/dev/null 2>&1; then
-                wget -q "$BASE/$1" -O "$2" || fail "could not download $BASE/$1"
+                wget_https "$BASE/$1" "$2" || fail "could not download $BASE/$1"
             else
                 fail "neither curl nor wget is on this machine"
             fi
@@ -279,6 +367,7 @@ install_desktop() {
     fi
     # A release before 0.49.0 carries a jason that cannot set the machine up; its own script installs it.
     from_minor 49 "$LATEST" || fail "Jason $LATEST is installed by its own release's script, not this one, which installs Jason Desktop 0.49.0 and later; nothing was installed"
+    pin_base
 
     # The place: an application already in either folder, this account's own first; else, for a new one, the shared
     # folder where this account may write to it, as the application's updater needs or every update would ask for a
@@ -419,9 +508,11 @@ set_up_and_end() {
     echo "Jason $INSTALLED is licensed under the MIT licence: $LICENCE_BASE/v$INSTALLED/LICENSE"
     echo 'Next, run `jason status`: it says what this installation still needs, and the command for each.'
     # An application kept at an older version than the release asked for is named on the same last line, with the
-    # command that updates it: the line still ends with the full path.
+    # command that updates it, its path one word for a shell in single quotes, each apostrophe written '\'', so that it
+    # runs as it is copied from a home with a space in its name: the line still ends with the full path itself.
     if [ -n "$BEHIND" ]; then
-        echo "Jason Desktop $INSTALLED is kept, older than $LATEST: \`$OPEN_SHELL update apply\` updates it. A terminal opened from now on finds jason by name; this one, and an agent's session already running, call it by its full path: $OPEN_SHELL"
+        COMMAND="'$(printf '%s' "$OPEN_SHELL" | sed "s/'/'\\\\''/g")' update apply"
+        echo "Jason Desktop $INSTALLED is kept, older than $LATEST: \`$COMMAND\` updates it. A terminal opened from now on finds jason by name; this one, and an agent's session already running, call it by its full path: $OPEN_SHELL"
     else
         echo "A terminal opened from now on finds jason by name; this one, and an agent's session already running, call it by its full path: $OPEN_SHELL"
     fi
@@ -476,7 +567,8 @@ administrator() {
 # The package installed by apt from the checked file, with the one password an install of a system package needs, asked
 # the way the moment allows: by sudo where this line has a terminal (a person typed it; `curl | sh` gives sh a pipe, so the
 # test is whether /dev/tty opens), else by the desktop's own dialog through pkexec (an agent runs it in the person's
-# session). Which refusal it is is read from their own words, never from an exit code alone.
+# session). Which refusal it is is read from their own words, in the C locale whatever the person's terminal speaks, so
+# that they are the English ones matched below; an exit code alone decides only where its meaning is pkexec's alone.
 apt_install() {
     FILE="$1"
     # What apt is given, as a list of arguments, each one argument whatever it holds: the package lock waited for, a
@@ -491,14 +583,14 @@ apt_install() {
     if (: < /dev/tty) 2>/dev/null && [ -x "$SUDO" ]; then
         ROUTE=sudo
         echo "Installing Jason Desktop's package with apt; sudo asks for your password."
-        "$SUDO" "$APT_GET" install "$@" 2> "$TMP/apt.err" || STATUS=$?
+        LC_ALL=C "$SUDO" "$APT_GET" install "$@" 2> "$TMP/apt.err" || STATUS=$?
     elif [ -x "$PKEXEC" ]; then
         ROUTE=pkexec
         echo "Installing Jason Desktop's package with apt; your desktop asks for your password in its own window."
         if [ -x "$TIMEOUT" ]; then
-            "$TIMEOUT" "$ASK_SECONDS" "$PKEXEC" "$APT_GET" install "$@" 2> "$TMP/apt.err" || STATUS=$?
+            LC_ALL=C "$TIMEOUT" "$ASK_SECONDS" "$PKEXEC" "$APT_GET" install "$@" 2> "$TMP/apt.err" || STATUS=$?
         else
-            "$PKEXEC" "$APT_GET" install "$@" 2> "$TMP/apt.err" || STATUS=$?
+            LC_ALL=C "$PKEXEC" "$APT_GET" install "$@" 2> "$TMP/apt.err" || STATUS=$?
         fi
     else
         STATUS=127
@@ -534,6 +626,9 @@ apt_install() {
         fail "Jason Desktop is installed from a system package here, which needs your password once, and this session has no way to ask for it: run the line in a terminal of your desktop, or download $DEB_ASSET from $BASE and run: sudo apt install ./$DEB_ASSET"
     elif grep -qE 'Message recipient disconnected|No session for cookie' "$TMP/apt.err"; then
         fail "The system's password dialog failed, so nothing was installed. Sign out and back in (or restart), then run the line again."
+    elif [ "$ROUTE" = pkexec ] && [ "$STATUS" -eq 126 ]; then
+        # pkexec's own exit for a dialog dismissed, which apt never gives: said here where its words were none of the above.
+        fail "The install needs an administrator's password once, and none was given, so nothing was installed. Run the line again to be asked again.$NOT_ADMIN"
     fi
     fail "Jason Desktop was not installed whole: apt said why above. sudo dpkg --configure -a finishes it, or sudo apt purge jason-desktop takes it off."
 }
@@ -561,6 +656,10 @@ install_deb() {
         ASSET="$DEB_ASSET"
         RID="Linux (the deb)"
         download_archive
+        # apt reads a local package as its own unprivileged user, _apt, where that user can open it, and otherwise reads it
+        # as root and says so: the checked package's folder is opened to reading, as the system's temporary folder is,
+        # and nothing in it can be written by anyone but this account.
+        chmod 755 "$TMP" && chmod 644 "$TMP/$ASSET" || fail "$TMP could not be made readable to apt; nothing was installed"
         apt_install "$TMP/$ASSET"
         echo "Installed Jason Desktop $LATEST from its package"
     fi
@@ -637,10 +736,12 @@ install_appimage() {
     # The copy under the version, made whole beside its place and renamed into it, as the application's own start makes it;
     # one already there is the application's, which its start checks.
     BUNDLES="$DATA/desktop/bundle"
+    # The copy is made in a folder mktemp makes new, which goes with the temporary directory whatever ends the line.
     if [ ! -d "$BUNDLES/$INSTALLED" ]; then
         mkdir -p "$BUNDLES" || fail "$BUNDLES could not be made, so jason was not put in the terminal. Jason Desktop is installed at $DEST"
-        COPY="$BUNDLES/.$INSTALLED.tmp-$$"
-        cp -R "$ROOT/resources/bundle" "$COPY" && mv "$COPY" "$BUNDLES/$INSTALLED" || fail "the jason Jason Desktop carries could not be copied to $BUNDLES/$INSTALLED, so jason was not put in the terminal. Jason Desktop is installed at $DEST"
+        COPY="$(mktemp -d "$BUNDLES/.$INSTALLED.tmp-XXXXXX")" || fail "no folder could be made in $BUNDLES, so jason was not put in the terminal. Jason Desktop is installed at $DEST"
+        trap 'rm -rf "$TMP" ${STAGE:+"$STAGE"} "$COPY"' EXIT
+        chmod 755 "$COPY" && cp -R "$ROOT/resources/bundle/." "$COPY" && mv "$COPY" "$BUNDLES/$INSTALLED" || fail "the jason Jason Desktop carries could not be copied to $BUNDLES/$INSTALLED, so jason was not put in the terminal. Jason Desktop is installed at $DEST"
     fi
 
     # The menu entry and the icons, in the account's own data folder, where desktops and launchers read them. The entry
@@ -740,6 +841,7 @@ install_linux() {
     if older_than "$LATEST" 0.49.1 || ! from_minor 49 "$LATEST"; then
         fail "Jason $LATEST is installed on Linux by its own release's script, not this one, which installs Jason Desktop 0.49.1 and later; nothing was installed"
     fi
+    pin_base
     if [ -n "$DEB_ROUTE" ]; then
         install_deb
     else
