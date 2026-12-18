@@ -233,13 +233,13 @@ ends is `followSent` in the core, with the move passed in.
 
 ## The composer bridge
 
-A card's page has no way to send a message: Review, More, Go, Refresh, New agent and Open on a Today or Needs you row
-put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
+A card's page has no way to send a message: Review, More, Go, Refresh, New agent, All plugins and Open on a Today or
+Needs you row put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
 plugin hears for that fill. The bridge sends it: only a sentence that carries the press's stamp, and without it.
 
 - **Armed** on the `desktop` surface alone, and never in one of Jason's own runs (the same `inert` test as the strips),
   when one of the cards' tools runs in the session, heard by its full name: `mcp__plugin_jason_jason__show_today`,
-  `show_agent`, `show_agents`, `show_needs` and `show_start` under the same prefix (the plugin's name, then the server's
+  `show_agent`, `show_agents`, `show_needs`, `show_start`, `show_plugins` and `show_plugin` under the same prefix (the plugin's name, then the server's
   key in the `.mcp.json` a deployment writes; a guard of the C# tests holds both to the registration). The call itself
   passes untouched; one that ended in an error or a hook's refusal arms nothing. Disarmed ten minutes after the last
   such call; a send does not extend them.

@@ -48,6 +48,10 @@ const forms: readonly (readonly [string, string])[] = [
   ['agents-by-status', 'Show the Agents card for the status (?:draft|active|paused)\\.'],
   // New agent on the Agents card.
   ['new-agent', words('I want a new agent: a new campaign set up with me. Tell me where to begin.')],
+  // The catalog's two cards: Refresh on the Plugins card, All plugins on the card of one entry. Neither carries a plugin's
+  // id, which is the catalog's text and not the runtime's: no word of the catalog reaches a sentence.
+  ['refresh-plugins', words('Show the Plugins card again.')],
+  ['all-plugins', words('Show the Plugins card.')],
 ]
 
 /** The whispers, by their form: the Agents card shows one agent's report, its id captured, or the list. */

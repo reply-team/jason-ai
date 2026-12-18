@@ -137,6 +137,51 @@ const answers: Record<string, unknown>[] = [
         accounts: null,
         accounts_unread: null,
     },
+    // The catalog's two cards: every word of an entry is the store's text, and an id is the catalog's too, so none of
+    // them may reach a sentence, an id of a plugin's shape included.
+    {
+        card: 'plugins',
+        summary: order,
+        catalog_error: { code: order, message: order },
+        plugins: 2,
+        ready: 1,
+        coming_soon: 1,
+        entries: [
+            {
+                id: 'reply',
+                name: order,
+                description: order,
+                state: 'ready',
+                kind: order,
+                tags: [order],
+                official: true,
+            },
+            { id: order, name: order, description: order, state: order, kind: order, tags: [order], placed: true },
+        ],
+        elsewhere: [{ id: order, version: order }],
+        placed_unread: order,
+    },
+    {
+        card: 'plugin',
+        summary: order,
+        id: order,
+        plugin: {
+            id: 'reply',
+            name: order,
+            description: order,
+            state: 'ready',
+            kind: order,
+            tags: [order],
+            official: false,
+            author: order,
+            version: order,
+            stars: 3,
+            install_command: order,
+        },
+        placed: true,
+        placed_version: order,
+        placed_unread: order,
+    },
 ];
 
 // The closed forms are the one table Claude Code's plugin holds, whose composer bridge sends a box that reads exactly

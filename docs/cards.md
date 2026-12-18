@@ -1,12 +1,12 @@
 # Jason's cards
 
 In Claude Code's desktop app, the agent can answer some questions about Jason with a card in the conversation instead
-of a list in text: what waits for you, how one agent is doing, which agents there are, the day at a glance, and the start
-of a first campaign.
+of a list in text: what waits for you, how one agent is doing, which agents there are, the day at a glance, the start
+of a first campaign, and the plugins of the plugin store's catalog.
 Under a card that has something for you to do, a small strip of buttons follows. This page says what each card is,
 where it is drawn, what the buttons do and what they never do, and the limits that are known.
 
-## 1. The five cards
+## 1. The seven cards
 
 Each card is the answer of a read-only tool of Jason's that the agent calls. The numbers and words on it come from the
 same reads a CLI verb makes; a card keeps nothing and changes nothing.
@@ -49,11 +49,33 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   channel the plugin's id is followed by the account, as in (account "work"). A profile's name is text anyone who can
   write a route can write, so it stands in the summary as a quoted name, with a quote of its own made a plain one and
   a line or paragraph break of any kind a space.
+- **Plugins** (`show_plugins`): every entry of the plugin store's catalog, the same file `jason plugin search` reads, and
+  what is placed here, the plugins the runtime has loaded as `jason plugin list` lists them. Its title line counts the
+  entries by state and those placed here. Each entry stands as a row, ready ones first, then Coming soon, then any in a
+  state this Jason does not know: its name with Official where it is Jason's own and Placed here where it is, its
+  one-line description cut to 160 characters, its state (Ready; Coming soon, "Planned, not installable yet"; or Not
+  installable), its kind and its tags. A row carries no version, digest, stars or command, and has no button. Under the
+  rows, the plugins placed here that the catalog does not list. Its header has Refresh.
+- **Plugin** (`show_plugin`, for one entry by its id): the card the agent shows when it offers a plugin. The entry's
+  name, its description, its state, Official where it is Jason's own, its kind, tags, author and category, whether it is
+  placed here, with the version placed, and for a ready entry its version, digest and licence, an outside author's
+  stars, and, where it is a plugin of Jason's own that this release publishes, the one command that installs it, as
+  text: `jason plugin install <id>`. A Coming soon entry shows no command, version, digest or stars, whatever the file
+  says. Under it, All plugins asks for the Plugins card. An id the catalog does not list is said as that.
+
+The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built
+with, `https://plugins.jasonharness.ai/catalog.json`, never another: one `GET` with no query and no body, so nothing you
+or the agent said is sent. Every word of the catalog is shown as the CLI shows it, a control character as its escape,
+and cut to a bound. Offline, or where the store answers something that is not a catalog this Jason reads, the card says
+so plainly in the CLI's own sentence, and the Plugins card still lists what is placed here. With no runtime running the
+catalog is still shown, and only what is placed here is left unknown, which the card says.
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons of a card never act. They steer in one of two ways. Review, More, Go, Open on a row of the Today or Needs
-you card, Refresh on every card and New agent on the Agents card put a sentence of fixed words and ids into your
-message box, never a name or any text of a letter; shortly after a card was drawn, Claude Code's plugin sends it as
+you card, Refresh on every card but the Plugin card, New agent on the Agents card and All plugins on the Plugin card put
+a sentence of fixed words and ids into your message box, never a name or any text of a letter, and never a word of the
+catalog, a plugin's id included: the two cards of the catalog ask by fixed words alone ("Show the Plugins card
+again.", "Show the Plugins card."); shortly after a card was drawn, Claude Code's plugin sends it as
 your message ("The sentence sent for you", below). Open on a row of the Agents card and All agents on an Agent report
 move inside the card, as the next part says.
 
@@ -156,7 +178,8 @@ Jason's skills teach the same work in text there.
 
 They are not offered in Jason Desktop's own chat, which has cards of its own, nor inside a run Jason launched: the
 server lists no tool where `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or `JASON_CONFINED` is in its environment. With no
-runtime running, a tool says so and names `jason runtime start`; it starts nothing.
+runtime running, a tool says so and names `jason runtime start`; it starts nothing. The two cards of the catalog are
+the exception: they are drawn from the catalog all the same, and say that what is placed here was not read.
 
 ## 3. The three strips
 
@@ -192,8 +215,9 @@ runtime running, a tool says so and names `jason runtime start`; it starts nothi
 
 ## 4. A card is not an act
 
-Nothing on a card approves, rejects, answers, starts or connects anything, and the agent is taught never to say that
-one did. You decide with the strip's buttons, or in your own words to the agent, which records your word as
+Nothing on a card approves, rejects, answers, starts, connects or installs anything, and the agent is taught never to
+say that one did. The command the Plugin card shows is text: a plugin is installed by the agent running it on your yes,
+which you give in words. You decide with the strip's buttons, or in your own words to the agent, which records your word as
 [approvals-and-questions](../skills/runtime/approvals-and-questions/SKILL.md) says. The agent never presses for you, and
 a decision a press recorded is not recorded a second time. A press of the agents strip is not an act either: it starts a
 turn as if you had typed its sentence, writes nothing in Jason and runs no program. Nor is a card's sentence the plugin
@@ -210,6 +234,9 @@ sends for you, but it is your message: the agent answers it as your words, and G
   items over every agent. Past them it says "or more" for every agent, and never that nothing waits; the agent's own
   report, asked for by name, reads that agent's items alone.
 - An agent with a shell can still decide by the CLI, as it always could; the skills tell it not to.
+- The catalog is the plugin store's file, read afresh each time a card of it is drawn; what an entry says is the
+  store's word, not a check this machine made. The Plugins card lists up to 100 entries and says how many more there
+  are; `jason plugin search` lists them all.
 - Claude Code holds one registration of the plugin for an account, so with two installations on one account the last
   deployment owns the cards.
 - "Desktop app only" is not "this computer only": the strip reads what it can of the session (whether it is hosted, an
