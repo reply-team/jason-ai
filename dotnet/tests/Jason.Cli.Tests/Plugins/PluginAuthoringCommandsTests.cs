@@ -122,6 +122,30 @@ public class PluginAuthoringCommandsTests
         Assert.Equal(0, cli.Requests);
     }
 
+    /// <summary>
+    /// A link at the package's place whose target is gone is there all the same: it is refused as a folder that is there
+    /// is, exit 1, and the link and the plugins directory are left as they were.
+    /// </summary>
+    [Fact]
+    public async Task New_refuses_a_link_there_whose_target_is_gone_and_leaves_it()
+    {
+        using var cli = new CliRun();
+        var folder = cli.Environment.Paths.PluginPackageDirectory("acme-crm");
+        Directory.CreateDirectory(cli.Environment.Paths.PluginsDirectory);
+        var gone = Path.Combine(cli.Environment.Paths.Root, "gone");
+        Directory.CreateDirectory(gone);
+        await FolderLinks.MakeAsync(folder, gone);
+        Directory.Delete(gone);
+
+        var exit = await cli.RunAsync("plugin", "new", "acme-crm");
+
+        Assert.Equal(ExitCodes.ApiError, exit);
+        Assert.Contains("is there already", cli.Error.ToString(), StringComparison.Ordinal);
+        Assert.NotNull(new DirectoryInfo(folder).LinkTarget);
+        Assert.Equal([folder], Directory.EnumerateFileSystemEntries(cli.Environment.Paths.PluginsDirectory));
+        Assert.Equal(0, cli.Requests);
+    }
+
     [Theory]
     [InlineData("Acme")]
     [InlineData("acme_crm")]

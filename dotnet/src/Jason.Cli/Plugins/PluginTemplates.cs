@@ -62,7 +62,7 @@ public static class PluginTemplates
             throw new ArgumentException($"No skeleton is carried for the kind '{kind}'.", nameof(kind));
         }
 
-        if (Directory.Exists(folder) || File.Exists(folder))
+        if (There(folder))
         {
             throw new PluginTemplateException($"{folder} is there already; plugin new writes only a new folder and changes nothing in one.");
         }
@@ -83,7 +83,7 @@ public static class PluginTemplates
             {
                 Directory.Move(staging, folder);
             }
-            catch (IOException) when (Directory.Exists(folder) || File.Exists(folder))
+            catch (IOException) when (There(folder))
             {
                 throw new PluginTemplateException($"{folder} is there already; plugin new writes only a new folder and changes nothing in one.");
             }
@@ -98,6 +98,14 @@ public static class PluginTemplates
 
         return [.. files.Select(file => file.Path)];
     }
+
+    /// <summary>
+    /// Whether anything stands at <paramref name="path"/>: a folder, a file, or a link, its target there or not. On Linux
+    /// and macOS a link whose target is gone is neither a folder nor a file to the system's own checks, and a move onto it
+    /// fails all the same.
+    /// </summary>
+    private static bool There(string path) =>
+        Directory.Exists(path) || File.Exists(path) || new FileInfo(path).LinkTarget is not null;
 
     /// <summary>Every embedded file of every skeleton, by its kind and its path in the package with forward slashes.</summary>
     private static SortedDictionary<string, string> Carried()
