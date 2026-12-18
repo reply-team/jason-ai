@@ -1,0 +1,504 @@
+using System.CommandLine;
+using System.Security;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Jason.Cli.Doctor;
+using Jason.Cli.Files;
+using Jason.Cli.Human;
+using Jason.Cli.Moving;
+using Jason.Cli.Plugins;
+using Jason.Cli.Skills;
+using Jason.Cli.Ui;
+using Jason.Cli.Update;
+using Jason.Contracts.Api;
+using Jason.Contracts.Json;
+using Jason.Contracts.Plugins;
+using Jason.Contracts.Update;
+
+namespace Jason.Cli.Commands;
+
+/// <summary>
+/// What <c>jason plugin remove</c> prints: the package's directory, whether it was removed, and what the runtime answered the
+/// reload without it. A refused reload carries the runtime's refusal under <c>error</c> and the routes it names that still
+/// name the plugin under <c>routes</c>. A package removed names, under <c>settings_kept</c>, the grants and configuration
+/// the settings file still holds for its id, by their keys and never their values, and the file under <c>settings_file</c>.
+/// </summary>
+public sealed record PluginRemoveResponse(
+    string Id,
+    string Directory,
+    bool Removed,
+    PluginLoad Load,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ErrorBody? Error = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Routes { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? SettingsKept { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SettingsFile { get; init; }
+}
+
+/// <summary>What became of one package <c>jason plugin update</c> looked at.</summary>
+public enum PluginUpdateState
+{
+    /// <summary>An earlier version the release's record holds, replaced by the release's.</summary>
+    Updated,
+
+    /// <summary>The release's own already, by its digest: left as it is.</summary>
+    Current,
+
+    /// <summary>Not a version the update replaces: edited or built here, older than the record, later, or unreadable. Left as it is.</summary>
+    Left,
+
+    /// <summary>To be replaced, and the release's package could not be fetched, checked or moved in: left as it was.</summary>
+    Failed,
+}
+
+/// <summary>One package <c>jason plugin update</c> looked at: the version installed, where the record knows it, the release's, and what became of it.</summary>
+public sealed record PluginUpdated(string Id, string? Installed, string Published, PluginUpdateState State, string? Reason);
+
+/// <summary>
+/// What <c>jason plugin update</c> prints: the release it read, each package it looked at, and, where one was replaced, what
+/// the runtime answered the reload, with its refusal under <c>error</c> when it refused.
+/// </summary>
+public sealed record PluginUpdateResponse(string Release, IReadOnlyList<PluginUpdated> Plugins)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PluginLoad? Load { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ErrorBody? Error { get; init; }
+}
+
+/// <summary>
+/// <c>plugin remove</c> and <c>plugin update</c>: the two verbs besides <c>install</c> that change the plugins directory, and
+/// with it two more of the declared exceptions of the verb map. The runtime reads its plugins from disk and is never asked to
+/// place or take away a package, so no operation stands behind either; of the runtime each asks only the reload
+/// <c>plugin reload</c> asks. Neither reads the plugin catalog, a setting, or a package that is not the release's.
+/// </summary>
+internal static class PluginPackageCommands
+{
+    /// <summary>Nothing is placed as the id named.</summary>
+    internal const string NotPlaced = "plugin_not_placed";
+
+    /// <summary>The release this build is publishes no package of the id named.</summary>
+    internal const string NotPublished = "plugin_not_published";
+
+    /// <summary>No release of this build could be read: a development build, a manifest that would not come, or another release's.</summary>
+    internal const string ReleaseUnavailable = "plugin_release_unavailable";
+
+    /// <summary>The package could not be moved aside, so nothing was removed.</summary>
+    internal const string RemoveRefused = "plugin_remove_refused";
+
+    public static Command Remove(CliEnvironment env, Option<string?> actor)
+    {
+        var command = new Command(
+            "remove",
+            "Take a placed plugin package off: plugins/<id> is moved aside, the runtime is asked to reload without it, and the "
+            + "package is deleted once the runtime has loaded its plugins without it. A runtime that refuses that reload keeps "
+            + "the plugins it had, and the package is put back as it was: nothing is removed, and the verb exits 1 with load: "
+            + "rejected in its body, the runtime's refusal under error, and under routes each route that still names the plugin; "
+            + "jason route unset takes one away. With no runtime answering nothing is removed and the verb exits 3, since only "
+            + "the runtime can say whether a route still names the plugin, and a route that names a plugin no package is placed "
+            + "for keeps the runtime's next start from loading any plugin; no runtime is started. Any package placed as <id> is "
+            + "removed, the release's or one of your own. Its grants and configuration under Plugins:Grants:<id> and "
+            + "Plugins:Config:<id>, its routes and the data are never touched, and other packages are not; the body names the "
+            + "grants and configuration the settings file still holds for the id, by their keys and never their values.");
+        var id = new Argument<string>("id") { Description = "The plugin's id: its directory's name in the plugins directory." };
+        var reason = VerbOptions.Reason();
+        var human = VerbOptions.Human();
+        command.Arguments.Add(id);
+        command.Options.Add(reason);
+        command.Options.Add(human);
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var by = ActorOption.Default(ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment()), env.AccountName);
+            return RemoveAsync(env, WellFormed(parseResult.GetValue(id)!), parseResult.GetValue(reason), by, parseResult.GetValue(human), cancellationToken);
+        });
+        return command;
+    }
+
+    public static Command Update(CliEnvironment env, Option<string?> actor)
+    {
+        var command = new Command(
+            "update",
+            "Bring the plugin packages placed here that this release publishes to the version it publishes, from the release "
+            + "jason plugin install reads, each fetched and checked as jason plugin install checks it. A package at an earlier "
+            + "version the release's record holds is replaced whole. A package already at the published digest is left, and "
+            + "said so. One the record does not know (built or edited on this machine, or older than the record), a later one "
+            + "and one that cannot be read are left as they are, and jason plugin install <id> --replace swaps one. With no id "
+            + "every package placed here that the release publishes is looked at, and the body says what became of each; with "
+            + "an id, an id the release does not publish is refused, saying why, and so is one not placed here. Packages the "
+            + "release does not publish, settings, grants, routes and data are never touched, and the plugin catalog is not "
+            + "read. No runtime is started: where a package was replaced, one that answers is asked once to reload, and "
+            + "otherwise the packages load at the runtime's next start. A runtime that answers and refuses the reload leaves "
+            + "the packages placed, and the verb exits 1 with load: rejected in its body and the runtime's refusal under error; "
+            + "a package that could not be replaced exits 1 too, left as it was.");
+        var id = new Argument<string?>("id")
+        {
+            Description = "The plugin's id, as the release's manifest names it. None looks at every package the release publishes.",
+            Arity = ArgumentArity.ZeroOrOne,
+        };
+        var feed = new Option<string?>("--feed")
+        {
+            Description = "Read a different release: the https address of its manifest.json, or http on this machine. Default: the public release feed.",
+        };
+        var reason = VerbOptions.Reason();
+        var human = VerbOptions.Human();
+        command.Arguments.Add(id);
+        command.Options.Add(feed);
+        command.Options.Add(reason);
+        command.Options.Add(human);
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var by = ActorOption.Default(ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment()), env.AccountName);
+            var named = parseResult.GetValue(id) is { } given ? WellFormed(given) : null;
+            return UpdateAsync(env, named, parseResult.GetValue(feed), parseResult.GetValue(reason), by, parseResult.GetValue(human), cancellationToken);
+        });
+        return command;
+    }
+
+    private static string WellFormed(string named) => PluginIds.IsWellFormed(named)
+        ? named
+        : throw new UsageException($"'{named}' is not a plugin's id: a lowercase letter, then lowercase letters, digits or dashes.");
+
+    private static async Task<int> RemoveAsync(CliEnvironment env, string id, string? reason, JsonObject? actor, bool human, CancellationToken cancellationToken)
+    {
+        var target = env.Paths.PluginPackageDirectory(id);
+        if (!Path.Exists(target))
+        {
+            Refuse(env, human, NotPlaced, $"Nothing is placed as '{id}' in {env.Paths.PluginsDirectory}, so nothing was removed. {Placed(env, id)}");
+            return ExitCodes.ApiError;
+        }
+
+        // The package goes aside under a dot name, which no reload reads as a package, so the reload is asked of the plugins
+        // without it while it can still be put back whole: deleting first would leave nothing to put back when the runtime
+        // refuses, and a route that names a plugin no package is placed for keeps the next start from loading any plugin.
+        var moves = PluginInstaller.MovesFor(env, cancellationToken);
+        var aside = PluginInstaller.Aside(target);
+        try
+        {
+            moves.Move(target, aside);
+        }
+        catch (PluginInstallException refused)
+        {
+            Refuse(env, human, RemoveRefused, $"{id} could not be moved aside, so nothing was removed: {refused.Message}");
+            return ExitCodes.ApiError;
+        }
+
+        PluginReloadAnswer answer;
+        try
+        {
+            answer = await PluginReload.AskAsync(env, reason, actor, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Interrupted before the runtime said anything: what was moved aside goes back where it was.
+            moves.MoveBack(aside, target);
+            throw;
+        }
+
+        if (answer.Load == PluginLoad.Activated)
+        {
+            UiAssetInstaller.Discard(() => DirectoryTrees.Delete(aside), aside);
+            var (kept, unread) = SettingsKept(env, id);
+            if (unread is not null)
+            {
+                env.Error.WriteLine($"The settings file at {env.Paths.UserSettingsFile} could not be read ({unread}), so whether it still holds grants or configuration for {id} is not said.");
+            }
+
+            var removed = new PluginRemoveResponse(id, target, Removed: true, PluginLoad.Activated)
+            {
+                SettingsKept = kept,
+                SettingsFile = env.Paths.UserSettingsFile,
+            };
+            env.Out.WriteLine(human ? RemovedSaid(removed) : JsonSerializer.Serialize(removed, JasonJson.Options));
+            return ExitCodes.Success;
+        }
+
+        // Put back before anything is said: the runtime kept the plugins it had, this one among them.
+        if (moves.MoveBack(aside, target) is { } stuck)
+        {
+            env.Error.WriteLine($"{id} could not be put back: {stuck} It is in {aside}; move it back to {target} to use it again.");
+        }
+
+        if (answer.Load == PluginLoad.Rejected)
+        {
+            env.Error.WriteLine($"Nothing was removed: the runtime refused to reload without {id}, so it was put back in {target}: {answer.RefusalText}");
+            var routes = (answer.Refusal?.Details ?? [])
+                .Where(detail => detail.Code == "route_plugin_unknown")
+                .Select(detail => detail.Field)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            var refused = new PluginRemoveResponse(id, target, Removed: false, PluginLoad.Rejected, answer.Refusal) { Routes = routes };
+            env.Out.WriteLine(human ? RefusedSaid(refused, answer.RefusalText) : JsonSerializer.Serialize(refused, JasonJson.Options));
+            return ExitCodes.ApiError;
+        }
+
+        var unreached = answer.Unreached;
+        var why = answer.TokenRefused
+            ? "the runtime at the descriptor's address refused the descriptor's capability token"
+            : "no runtime answered";
+        CliErrors.Print(
+            env.Out,
+            human,
+            ExitCodes.RuntimeUnavailable,
+            CliErrors.Serialize(
+                unreached?.Code ?? CliErrors.RuntimeUnreachable,
+                $"Nothing was removed: {why}. A package is taken off only once the runtime has reloaded without it, since only the "
+                + $"runtime can say whether a route still names {id}, and a route that names a plugin no package is placed for "
+                + "keeps the runtime's next start from loading any plugin. Start it with jason runtime start and run this again."
+                + (unreached?.Message is { Length: > 0 } said ? $" ({said})" : string.Empty),
+                unreached?.Retryable ?? true));
+        return ExitCodes.RuntimeUnavailable;
+    }
+
+    private static async Task<int> UpdateAsync(CliEnvironment env, string? id, string? feed, string? reason, JsonObject? actor, bool human, CancellationToken cancellationToken)
+    {
+        var built = SkillsSource.BuildVersion(env);
+        if (!SemanticVersion.TryParse(built, out var version))
+        {
+            Refuse(env, human, ReleaseUnavailable, $"This build reports its version as '{built}', which is not a version, so it has no release to update a plugin package to. Nothing was changed.");
+            return ExitCodes.ApiError;
+        }
+
+        // No development build is ever published, so the public feed is not asked for one, as plugin install does not ask it.
+        if (feed is null && version.IsDevelopment)
+        {
+            Refuse(env, human, ReleaseUnavailable, $"This build, {built}, is not a release, so no plugin package is published for it to update to. Name a release that carries one with --feed. Nothing was changed.");
+            return ExitCodes.ApiError;
+        }
+
+        var release = UpdateFeed.PinnedFor(UpdateCommands.Address(feed), version);
+        if (!UpdateFeed.IsAllowed(release))
+        {
+            Refuse(env, human, ReleaseUnavailable, $"'{release}' is not a feed this program reads: an https address, or http on this machine. Nothing was changed.");
+            return ExitCodes.ApiError;
+        }
+
+        UpdateManifest manifest;
+        try
+        {
+            manifest = await PluginInstaller.ManifestAsync(env, release, version, cancellationToken).ConfigureAwait(false);
+        }
+        catch (PluginInstallException unread)
+        {
+            Refuse(env, human, ReleaseUnavailable, unread.Message);
+            return ExitCodes.ApiError;
+        }
+
+        var plan = PluginUpdates.Plan(manifest, env.Paths);
+        if (id is not null)
+        {
+            if (!manifest.Plugins.ContainsKey(id))
+            {
+                // Said on the release's word alone: the catalog is not read, and nothing but the release's own is updated.
+                Refuse(env, human, NotPublished,
+                    $"{PluginInstaller.NotPublished(manifest, version, id, "update")} jason plugin update updates only a package the release publishes, "
+                    + "to the version it publishes; a package of your own is updated by copying its directory in again and running jason plugin reload. Nothing was changed.");
+                return ExitCodes.ApiError;
+            }
+
+            plan = [.. plan.Where(plugin => plugin.Id == id)];
+            if (plan[0].State == PluginPlanState.NotInstalled)
+            {
+                Refuse(env, human, NotPlaced, $"Nothing is placed as '{id}' in {env.Paths.PluginsDirectory}, so there is nothing to update: jason plugin install {id} places the release's {id} {plan[0].Package.Version}. Nothing was changed.");
+                return ExitCodes.ApiError;
+            }
+        }
+
+        var looked = new List<PluginUpdated>();
+        foreach (var plugin in plan.Where(plugin => plugin.State != PluginPlanState.NotInstalled))
+        {
+            looked.Add(await UpdatedAsync(env, release, plugin, cancellationToken).ConfigureAwait(false));
+        }
+
+        var response = new PluginUpdateResponse(version.ToString(), looked);
+        var exit = looked.Any(plugin => plugin.State == PluginUpdateState.Failed) ? ExitCodes.ApiError : ExitCodes.Success;
+        PluginReloadAnswer? answer = null;
+        if (looked.Any(plugin => plugin.State == PluginUpdateState.Updated))
+        {
+            answer = await PluginReload.AskAsync(env, reason, actor, cancellationToken).ConfigureAwait(false);
+            response = response with { Load = answer.Load, Error = answer.Refusal is { } refusal && answer.Load == PluginLoad.Rejected ? refusal : null };
+            if (answer.Load == PluginLoad.Rejected)
+            {
+                env.Error.WriteLine($"The packages are placed, and the runtime refused to reload: {answer.RefusalText}");
+                exit = ExitCodes.ApiError;
+            }
+        }
+
+        env.Out.WriteLine(human ? UpdatedSaid(response, answer) : JsonSerializer.Serialize(response, JasonJson.Options));
+        return exit;
+    }
+
+    /// <summary>One package of the plan: replaced when it is behind, through the installer, and otherwise said as it is.</summary>
+    private static async Task<PluginUpdated> UpdatedAsync(CliEnvironment env, Uri release, PluginPlan plugin, CancellationToken cancellationToken)
+    {
+        var published = plugin.Package.Version.ToString();
+        var installed = plugin.Installed?.ToString();
+        switch (plugin.State)
+        {
+            case PluginPlanState.Current:
+                return new PluginUpdated(plugin.Id, installed, published, PluginUpdateState.Current, null);
+            case PluginPlanState.Differs:
+                return new PluginUpdated(plugin.Id, null, published, PluginUpdateState.Left,
+                    $"{plugin.Id} differs from every package the release's record knows: built or edited on this machine, or older than the record. It was left as it is; jason plugin install {plugin.Id} --replace swaps it for the release's {published}.");
+            case PluginPlanState.Later:
+                return new PluginUpdated(plugin.Id, installed, published, PluginUpdateState.Left,
+                    $"{plugin.Id} {installed} is later than the {published} this release publishes, so it was left as it is.");
+            case PluginPlanState.Unreadable:
+                return new PluginUpdated(plugin.Id, null, published, PluginUpdateState.Left,
+                    $"{plugin.Id} could not be read as a package, so it was left as it is; jason plugin install {plugin.Id} --replace swaps it for the release's {published}.");
+        }
+
+        try
+        {
+            // What is in place must still be the package the plan read, by its digest, when the swap is made.
+            await PluginInstaller.PlaceAsync(env, release, plugin.Id, plugin.Package, PluginInPlace.Digest(plugin.InstalledDigest!), keepDirectory: null, cancellationToken).ConfigureAwait(false);
+            return new PluginUpdated(plugin.Id, installed, published, PluginUpdateState.Updated, null);
+        }
+        catch (PluginInstallException refused)
+        {
+            env.Error.WriteLine(refused.Message);
+            return new PluginUpdated(plugin.Id, installed, published, PluginUpdateState.Failed, $"{plugin.Id} {installed} was not replaced: {refused.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The keys under which the settings file still holds a grant or a configuration for <paramref name="id"/>, read as the
+    /// configuration reads the file — keys in any case, comments allowed — and never a value; or why it could not be read.
+    /// </summary>
+    internal static (IReadOnlyList<string> Kept, string? Unread) SettingsKept(CliEnvironment env, string id)
+    {
+        string? text;
+        try
+        {
+            text = File.Exists(env.Paths.UserSettingsFile) ? File.ReadAllText(env.Paths.UserSettingsFile) : null;
+        }
+        catch (Exception unreadable) when (unreadable is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return ([], unreadable.Message);
+        }
+
+        if (text is null)
+        {
+            return ([], null);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(text, InstallationPlaces.Reading);
+            var plugins = Child(document.RootElement, "Plugins");
+            return ([.. new[] { "Grants", "Config" }
+                .Where(section => plugins is { } found && Child(found, section) is { } named && Child(named, id) is not null)
+                .Select(section => $"Plugins:{section}:{id}")], null);
+        }
+        catch (JsonException notJson)
+        {
+            return ([], "it is not JSON the configuration reads: " + notJson.Message);
+        }
+    }
+
+    private static JsonElement? Child(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The packages placed here, as a refusal names them.</summary>
+    private static string Placed(CliEnvironment env, string id)
+    {
+        var ids = InstalledPlugins.Ids(env.Paths).Order(StringComparer.Ordinal).ToList();
+        return ids.Count == 0
+            ? "No plugin package is placed there."
+            : $"The packages placed there: {string.Join(", ", ids)}. If the runtime still lists {id}, jason plugin reload drops it.";
+    }
+
+    private static void Refuse(CliEnvironment env, bool human, string code, string message) =>
+        CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(code, message, retryable: false));
+
+    private static string And(IReadOnlyList<string> items) => items.Count switch
+    {
+        0 => string.Empty,
+        1 => items[0],
+        _ => $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}",
+    };
+
+    private static string RemovedSaid(PluginRemoveResponse removed)
+    {
+        var lines = new List<string> { $"Removed {removed.Id} from {removed.Directory}; the runtime has loaded its plugins without it." };
+        if (removed.SettingsKept is { Count: > 0 } kept)
+        {
+            lines.Add(
+                $"{And(kept)} {(kept.Count == 1 ? "stays" : "stay")} in {removed.SettingsFile} as {(kept.Count == 1 ? "it was" : "they were")}: "
+                + $"nothing is granted or configured by {(kept.Count == 1 ? "it" : "them")} while no package of that id is placed, "
+                + $"and a package placed again as {removed.Id} is.");
+        }
+
+        return RenderText.Lines(lines);
+    }
+
+    private static string RefusedSaid(PluginRemoveResponse refused, string? refusal)
+    {
+        var lines = new List<string>
+        {
+            $"Nothing was removed: the runtime refused to reload without {refused.Id} and kept the plugins it had, so {refused.Directory} was put back as it was.",
+        };
+        if (refused.Routes is { Count: > 0 } routes)
+        {
+            lines.Add($"A route still names {refused.Id}: {string.Join(", ", routes)}. jason route unset takes one away; then run this again.");
+        }
+
+        if (refusal is not null)
+        {
+            lines.Add(CliErrors.Sentence(refusal, ExitCodes.ApiError));
+        }
+
+        return RenderText.Lines(lines);
+    }
+
+    private static string UpdatedSaid(PluginUpdateResponse response, PluginReloadAnswer? answer)
+    {
+        var lines = new List<string>();
+        if (response.Plugins.Count == 0)
+        {
+            lines.Add($"No plugin package the release {response.Release} publishes is placed here; jason plugin install <id> places one.");
+        }
+
+        lines.AddRange(response.Plugins.Select(plugin => plugin.State switch
+        {
+            PluginUpdateState.Updated => $"{plugin.Id} {plugin.Installed} -> {plugin.Published}",
+            PluginUpdateState.Current => $"{plugin.Id} {plugin.Published} is the version this release publishes; left as it is.",
+            _ => plugin.Reason!,
+        }));
+
+        if (answer is not null)
+        {
+            lines.Add(answer.Load switch
+            {
+                PluginLoad.Activated => "The runtime has loaded them.",
+                PluginLoad.Rejected => CliErrors.Sentence(answer.RefusalText ?? string.Empty, ExitCodes.ApiError),
+                _ when answer.TokenRefused => "The runtime at the descriptor's address refused the descriptor's capability token, so they load at the runtime's next start.",
+                _ => "No runtime answered, so they load at the runtime's next start.",
+            });
+        }
+
+        return RenderText.Lines(lines);
+    }
+}

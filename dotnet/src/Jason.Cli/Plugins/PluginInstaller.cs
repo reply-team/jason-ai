@@ -298,6 +298,28 @@ public static class PluginInstaller
     /// <summary>The package the release's manifest names as <paramref name="id"/>, from a manifest of this very release.</summary>
     private static async Task<UpdatePluginPackage> PackageAsync(CliEnvironment env, Uri release, SemanticVersion version, string id, CancellationToken cancellationToken)
     {
+        var manifest = await ManifestAsync(env, release, version, cancellationToken).ConfigureAwait(false);
+        if (manifest.Plugins.TryGetValue(id, out var package))
+        {
+            return package;
+        }
+
+        // The catalog is not read here: an id the release does not publish is refused on the release's word alone, and the
+        // verb that says what the catalog knows of it is named.
+        throw new PluginInstallException(
+            $"{NotPublished(manifest, version, id, "install")} Nothing was changed."
+            + $" A newer release may publish it: jason update check says whether one is out. jason plugin info {id} says what the plugin catalog knows of it.");
+    }
+
+    /// <summary>
+    /// The manifest of the release at <paramref name="release"/>, held to being this very build's: <c>plugin install</c>'s
+    /// read, and <c>plugin update</c>'s.
+    /// </summary>
+    /// <exception cref="PluginInstallException">The manifest could not be read, or is another release's.</exception>
+    internal static async Task<UpdateManifest> ManifestAsync(CliEnvironment env, Uri release, SemanticVersion version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(env);
+        ArgumentNullException.ThrowIfNull(release);
         UpdateManifest manifest;
         using (var client = UpdateHttp.Client(env))
         {
@@ -317,19 +339,26 @@ public static class PluginInstaller
             throw new PluginInstallException($"The release at {release} is {manifest.Version}, and this build is {version}: its packages are not this build's. Nothing was changed.");
         }
 
-        if (manifest.Plugins.TryGetValue(id, out var package))
-        {
-            return package;
-        }
-
-        var named = manifest.Plugins.Keys.Order(StringComparer.Ordinal).ToList();
-        // The catalog is not read here: an id the release does not publish is refused on the release's word alone, and the
-        // verb that says what the catalog knows of it is named.
-        throw new PluginInstallException((named.Count == 0
-            ? $"The release {version} publishes no plugin package, so there is no '{id}' to install. Nothing was changed."
-            : $"The release {version} publishes no plugin package '{id}'; it publishes {string.Join(", ", named)}. Nothing was changed.")
-            + $" A newer release may publish it: jason update check says whether one is out. jason plugin info {id} says what the plugin catalog knows of it.");
+        return manifest;
     }
+
+    /// <summary>The sentence that says <paramref name="manifest"/> publishes no package <paramref name="id"/>, and which it does publish.</summary>
+    internal static string NotPublished(UpdateManifest manifest, SemanticVersion version, string id, string verb)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        var named = manifest.Plugins.Keys.Order(StringComparer.Ordinal).ToList();
+        return named.Count == 0
+            ? $"The release {version} publishes no plugin package, so there is no '{id}' to {verb}."
+            : $"The release {version} publishes no plugin package '{id}'; it publishes {string.Join(", ", named)}.";
+    }
+
+    /// <summary>A rename of a package's directory as an install makes one: under the held-file rule, with the test's hook before it.</summary>
+    internal static Moves MovesFor(CliEnvironment env, CancellationToken cancellationToken) =>
+        new(env, PackageMoves, TimeProvider.System, HeldFileRetry.Sleep, cancellationToken);
+
+    /// <summary>The name a package moved aside is kept under beside the plugins, a dot first so no reload reads it as a package.</summary>
+    internal static string Aside(string target) =>
+        Path.Combine(Path.GetDirectoryName(target)!, $".old-{Path.GetFileName(target)}-{Guid.NewGuid():N}");
 
     /// <summary>The package in place as <paramref name="target"/>, by its digest, or null when there is none or it cannot be read as one.</summary>
     private static PackageDigestResult? Existing(string target)
@@ -510,7 +539,7 @@ public static class PluginInstaller
     {
         compare(Existing(target));
         var replacing = Path.Exists(target);
-        var aside = keep ?? Path.Combine(Path.GetDirectoryName(target)!, $".old-{Path.GetFileName(target)}-{Guid.NewGuid():N}");
+        var aside = keep ?? Aside(target);
         if (replacing)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
@@ -541,7 +570,7 @@ public static class PluginInstaller
     }
 
     /// <summary>One rename of a directory, tried again while a file in it is held, and given up at the end of the rule's wait.</summary>
-    private sealed record Moves(CliEnvironment Env, HeldFileRule Rule, TimeProvider Clock, Action<TimeSpan, CancellationToken> Pause, CancellationToken CancellationToken)
+    internal sealed record Moves(CliEnvironment Env, HeldFileRule Rule, TimeProvider Clock, Action<TimeSpan, CancellationToken> Pause, CancellationToken CancellationToken)
     {
         public void Move(string from, string to)
         {
