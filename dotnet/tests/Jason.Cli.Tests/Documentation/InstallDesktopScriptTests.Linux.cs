@@ -85,6 +85,9 @@ public sealed partial class InstallDesktopScriptTests
     [InlineData("", 124, "user sudo", "The password dialog was not answered within 20 minutes, so nothing was installed. Run the line again to be asked again.")]
     [InlineData("E: Sub-process /usr/bin/dpkg returned an error code (1)", 100, "user sudo", "Jason Desktop was not installed whole: apt said why above. sudo dpkg --configure -a finishes it, or sudo apt purge jason-desktop takes it off.")]
     [InlineData(null, 0, "user sudo", "this session has no way to ask for it: run the line in a terminal of your desktop")]
+    // pkexec's exit for a dialog dismissed, 126, read where its words are none the line knows, as a desktop's own language
+    // words them.
+    [InlineData("Error executing command as another user: the words of the desktop's own language", 126, "user sudo", "The install needs an administrator's password once, and none was given, so nothing was installed. Run the line again to be asked again.")]
     [UnsupportedOSPlatform("windows")]
     public void Linux_with_apt_a_password_not_asked_or_not_given_is_refused_in_its_own_words(string? said, int exit, string groups, string refusal)
     {
@@ -385,17 +388,196 @@ public sealed partial class InstallDesktopScriptTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(linux.Home));
     }
 
+    /// <summary>
+    /// --version is put into an address, so it is held to a release's version - three numbers, and a pre-release part such as
+    /// -rc.1 after them - before anything is read: a value that would make another address of it, a path, a query or a
+    /// fragment among them, is refused in words, and nothing is asked of the address. Catches a version that names a file
+    /// the release does not hold, asked for before the manifest's version could refuse it.
+    /// </summary>
+    [Theory]
+    [InlineData("0.49.1/../../latest/download")]
+    [InlineData("0.49.1?x=1")]
+    [InlineData("0.49.1#x")]
+    [InlineData("v0.49.1")]
+    [InlineData("0.49")]
+    [InlineData("0.49.1-")]
+    [InlineData("0.49.1-rc..1")]
+    [InlineData("0.49.1\nx")]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_a_version_that_is_not_a_release_s_is_refused_before_anything_is_read(string version)
+    {
+        var linux = Linux.Start(_tree, apt: false, fetcher: "curl");
+        using var releases = new Jason.Runtime.Tests.LoopbackReleases(linux.Feed());
+
+        var run = linux.RunFromReleases(releases.Server + "/store", "--version", version);
+
+        Assert.NotEqual(0, run.Exit);
+        Assert.Contains("--version takes a release's version, three numbers and a pre-release part after them where there is one (0.53.0, 0.53.0-rc.1), and '" + version + "' is not one; nothing was read or installed.", run.Stderr, StringComparison.Ordinal);
+        Assert.Empty(releases.Asked);
+        Assert.Empty(linux.Calls());
+        Assert.Empty(linux.InApplications());
+    }
+
+    /// <summary>
+    /// The line reads a release from that release's own download path once the manifest has named it: the latest release's
+    /// manifest from latest/download, then checksums.txt and the package from download/v&lt;the version it named&gt;, so
+    /// that a release published while the line runs cannot hand it another release's files. A pinned version is read from
+    /// its own path from the start, a pre-release's included. Each with curl and with wget, over http on the loopback
+    /// address, the one address that is not https a feed may name. Catches the package and its checksums read from
+    /// latest/download after a newer release took that path, and a loopback feed refused with the rest of http.
+    /// </summary>
+    [Theory]
+    [InlineData("curl", null)]
+    [InlineData("wget", null)]
+    [InlineData("curl", "0.49.2-rc.1")]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_a_release_is_read_from_its_own_download_path_once_its_manifest_names_it(string fetcher, string? pinned)
+    {
+        var linux = Linux.Start(_tree, apt: false, fetcher: fetcher);
+        var version = pinned ?? LinuxVersion;
+        using var releases = new Jason.Runtime.Tests.LoopbackReleases(linux.Feed(version));
+        // Where curl or wget would go through a proxy the machine names, the row's loopback address is asked directly.
+        linux.Variables["http_proxy"] = string.Empty;
+        linux.Variables["no_proxy"] = "*";
+
+        var run = pinned is null ? linux.RunFromReleases(releases.Server + "/store") : linux.RunFromReleases(releases.Server + "/store", "--version", pinned);
+
+        Assert.True(run.Exit == 0, run.Stdout + run.Stderr);
+        var first = pinned is null ? "GET /store/latest/download/manifest.json" : $"GET /store/download/v{pinned}/manifest.json";
+        Assert.Equal(
+            [first, $"GET /store/download/v{version}/checksums.txt", $"GET /store/download/v{version}/jason-desktop-linux-x64.AppImage"],
+            releases.Asked);
+        Assert.Contains($"Downloading Jason {version} for Linux (the AppImage) from {releases.Server}/store/download/v{version} ...", run.Stdout, StringComparison.Ordinal);
+        Assert.Equal([Path.Combine(linux.Applications, "jason-desktop-linux-x64.AppImage")], linux.InApplications());
+    }
+
+    /// <summary>
+    /// A feed is read from a folder, from an https address, or over http from this machine's own loopback address, which a
+    /// test serves; any other address - http elsewhere, one that only begins like the loopback address, one whose host is
+    /// after credentials, another scheme - is refused before anything is read from it, in words. Catches a release read in
+    /// the clear, where anyone on the way could hand over another package and its checksums with it.
+    /// </summary>
+    [Theory]
+    [InlineData("http://example.invalid/feed")]
+    [InlineData("http://127.0.0.1.example.invalid/feed")]
+    [InlineData("http://127.0.0.1:80@example.invalid/feed")]
+    [InlineData("http://localhost:8080x/feed")]
+    [InlineData("ftp://example.invalid/feed")]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_a_feed_that_is_not_https_or_this_machine_s_own_is_refused_before_anything_is_read(string feed)
+    {
+        var linux = Linux.Start(_tree, apt: false, fetcher: "curl");
+
+        var run = linux.Run(feed, []);
+
+        Assert.NotEqual(0, run.Exit);
+        Assert.Contains($"the feed {feed} is read from a folder, from an https address, or over http from this machine's own loopback address (127.0.0.1, localhost or [::1]), and it is none of them, so nothing was read from it or installed.", run.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("Downloading", run.Stdout, StringComparison.Ordinal);
+        Assert.Empty(linux.Calls());
+        Assert.Empty(linux.InApplications());
+    }
+
+    /// <summary>
+    /// A redirect to http is never followed, from a loopback feed as from an https one: the address that answered with it
+    /// is the last one asked, and nothing is installed. With curl and with wget, whose own --https-only holds in its
+    /// recursive mode alone. Catches a download handed on in the clear by a redirect after the first address was https.
+    /// </summary>
+    [Theory]
+    [InlineData("curl")]
+    [InlineData("wget")]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_a_redirect_to_http_is_never_followed(string fetcher)
+    {
+        var linux = Linux.Start(_tree, apt: false, fetcher: fetcher);
+        using var releases = new Jason.Runtime.Tests.LoopbackReleases(linux.Feed());
+        linux.Variables["http_proxy"] = string.Empty;
+        linux.Variables["no_proxy"] = "*";
+        // The stand-in answers every path under /releases/ with a redirect to the same path under /store, over http.
+        var feed = releases.Server + "/releases/latest/download";
+
+        var run = linux.Run(feed, []);
+
+        Assert.NotEqual(0, run.Exit);
+        Assert.Contains($"could not download {feed}/manifest.json", run.Stderr, StringComparison.Ordinal);
+        Assert.Equal(["GET /releases/latest/download/manifest.json"], releases.Asked);
+        Assert.Empty(linux.Calls());
+        Assert.Empty(linux.InApplications());
+    }
+
+    /// <summary>
+    /// The copy of the jason an AppImage carries is made in a folder of its own, made new by mktemp beside its place, and
+    /// that folder goes with the line's exit whatever ends it: a copy that fails part-way leaves nothing under the data
+    /// directory's bundle folder. Catches a half copy left under a name the next run's copy is then made inside.
+    /// </summary>
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_a_copy_of_the_carried_jason_that_fails_leaves_nothing_beside_its_place()
+    {
+        var linux = Linux.Start(_tree, apt: false);
+        linux.StubFailingCopy();
+
+        var run = linux.Run(linux.Feed());
+
+        Assert.NotEqual(0, run.Exit);
+        Assert.Contains($"the jason Jason Desktop carries could not be copied to {Path.Combine(linux.Data, "desktop", "bundle", LinuxVersion)}", run.Stderr, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(linux.Data, "desktop", "bundle")));
+    }
+
+    /// <summary>
+    /// apt runs in the C locale, whatever the person's terminal speaks, so that the words the refusals are read from are
+    /// apt's, sudo's and pkexec's English ones; and it reads the package from a folder its own user _apt can open and a file
+    /// it can read, so it reads it as that user, sandboxed, and says nothing of it. Catches a Ukrainian or German apt's
+    /// lock refused as an apt that failed part-way, and apt's notice that it read the package as root.
+    /// </summary>
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_with_apt_apt_runs_in_the_c_locale_and_reads_the_package_where_its_own_user_can()
+    {
+        var linux = Linux.Start(_tree, apt: true);
+        linux.Variables["LC_ALL"] = "uk_UA.UTF-8";
+        linux.Variables["LANG"] = "uk_UA.UTF-8";
+        linux.Variables["LANGUAGE"] = "uk";
+
+        var run = linux.Run(linux.Feed());
+
+        Assert.True(run.Exit == 0, run.Stdout + run.Stderr);
+        Assert.Contains("apt-get-locale C|", linux.Calls());
+        Assert.Contains("apt-get-modes 755 644|", linux.Calls());
+    }
+
+    /// <summary>
+    /// An application kept at an older version than the release is named on the last line with the command that updates
+    /// it, the path in that command quoted as one word for a shell, so that it runs as it is copied from a home with a space
+    /// or an apostrophe in its name; the line still ends with the full path itself. Catches a copied command that runs
+    /// another program, or none, from such a home.
+    /// </summary>
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Linux_the_command_that_updates_a_kept_application_is_one_word_for_a_shell_in_any_home()
+    {
+        var linux = Linux.Start(_tree, apt: false, home: "Jo Doe's");
+        linux.PlaceAppImage(LinuxVersion);
+
+        var run = linux.Run(linux.Feed("0.49.2"));
+
+        Assert.True(run.Exit == 0, run.Stdout + run.Stderr);
+        var jason = Path.Combine(linux.Home, ".local", "bin", "jason");
+        var last = Lines(run.Stdout)[^1];
+        Assert.StartsWith($"Jason Desktop {LinuxVersion} is kept, older than 0.49.2: `'{jason.Replace("'", "'\\''", StringComparison.Ordinal)}' update apply` updates it.", last, StringComparison.Ordinal);
+        Assert.EndsWith("call it by its full path: " + jason, last, StringComparison.Ordinal);
+    }
+
     /// <summary>install.sh's Linux routes, run by sh with the commands that decide them stood in for and a home of the test's own.</summary>
     [UnsupportedOSPlatform("windows")]
     private sealed class Linux
     {
         /// <summary>The system's own tools the script runs, linked into the PATH a row gives it.</summary>
         private static readonly string[] Tools =
-            ["sh", "cat", "cp", "mv", "rm", "mkdir", "mktemp", "chmod", "sed", "grep", "awk", "tr", "cut", "head", "tail", "sha256sum", "basename", "dirname", "sort", "base64"];
+            ["sh", "cat", "cp", "mv", "rm", "mkdir", "mktemp", "chmod", "sed", "grep", "awk", "tr", "cut", "head", "tail", "sha256sum", "basename", "dirname", "sort", "base64", "stat"];
 
         private readonly TempTree _tree;
 
-        private Linux(TempTree tree, bool apt, bool pkexec, bool userNamespaces, bool fuse, string home, bool aptOnPath)
+        private Linux(TempTree tree, bool apt, bool pkexec, bool userNamespaces, bool fuse, string home, bool aptOnPath, string? fetcher)
         {
             _tree = tree;
             Home = tree.NewDirectory(home);
@@ -415,6 +597,14 @@ public sealed partial class InstallDesktopScriptTests
                 File.CreateSymbolicLink(Path.Combine(Stubs, tool), found!);
             }
 
+            // The one program a row reads an address with, curl or wget, where it reads one; neither otherwise.
+            if (fetcher is not null)
+            {
+                var found = new[] { "/usr/bin", "/bin" }.Select(folder => Path.Combine(folder, fetcher)).FirstOrDefault(File.Exists);
+                Assert.SkipWhen(found is null, $"{fetcher} is not on this machine; CI's Ubuntu has it.");
+                File.CreateSymbolicLink(Path.Combine(Stubs, fetcher), found!);
+            }
+
             Stub("uname", "case \"${1:-}\" in -m) echo x86_64 ;; *) echo Linux ;; esac\n");
             Stub("id", "case \"${1:-}\" in -u) echo \"${STUB_UID:-1000}\" ;; -nG) echo \"${STUB_GROUPS:-user sudo}\" ;; *) exit 1 ;; esac\n");
             Stub("pgrep", "[ -n \"${STUB_RUNNING:-}\" ]\n");
@@ -430,8 +620,11 @@ public sealed partial class InstallDesktopScriptTests
             if (apt)
             {
                 // apt-get installs the file by putting the package's carried jason in its place, and dpkg-query says what is
-                // installed by the file the stand-in keeps beside that place.
-                Stub(aptPlace, "apt-get", $"echo \"apt-get $*|\" >> '{Log}'\necho \"apt-get-arguments $#|\" >> '{Log}'\nmkdir -p '{DebPlace}/resources/bundle'\ncp '{Path.Combine(DebPlace, "..", "jason")}' '{DebCarried}'\nchmod 755 '{DebCarried}'\necho '{LinuxVersion}' > '{DebPlace}.version'\n");
+                // installed by the file the stand-in keeps beside that place. It says the locale it runs in, and the modes of
+                // the package's folder and file, which apt's own user _apt reads them by.
+                Stub(aptPlace, "apt-get", $"echo \"apt-get $*|\" >> '{Log}'\necho \"apt-get-arguments $#|\" >> '{Log}'\n"
+                    + $"for LAST in \"$@\"; do :; done\necho \"apt-get-locale ${{LC_ALL:-}}|\" >> '{Log}'\n"
+                    + $"echo \"apt-get-modes $(stat -c %a \"$(dirname \"$LAST\")\") $(stat -c %a \"$LAST\")|\" >> '{Log}'\nmkdir -p '{DebPlace}/resources/bundle'\ncp '{Path.Combine(DebPlace, "..", "jason")}' '{DebCarried}'\nchmod 755 '{DebCarried}'\necho '{LinuxVersion}' > '{DebPlace}.version'\n");
                 Stub(aptPlace, "dpkg", "[ \"$1\" = --compare-versions ] || exit 0\n[ \"$(printf '%s\\n%s\\n' \"$2\" \"$4\" | sort -V | tail -n 1)\" = \"$2\" ] && [ \"$2\" != \"$4\" ]\n");
                 Stub(aptPlace, "dpkg-query", $"[ -f '{DebPlace}.version' ] || exit 1\nprintf 'ii |%s' \"$(cat '{DebPlace}.version')\"\n");
             }
@@ -489,16 +682,26 @@ public sealed partial class InstallDesktopScriptTests
 
         /// <param name="home">The name of the account's home folder, which may hold any character a file name can.</param>
         /// <param name="aptOnPath">The apt route's stand-ins on the PATH alone, not where the script's copy names them.</param>
-        public static Linux Start(TempTree tree, bool apt, bool pkexec = true, bool userNamespaces = true, bool fuse = true, string home = "home", bool aptOnPath = false)
+        /// <param name="fetcher">The program the script reads an address with, curl or wget, linked into the PATH; none by default.</param>
+        public static Linux Start(TempTree tree, bool apt, bool pkexec = true, bool userNamespaces = true, bool fuse = true, string home = "home", bool aptOnPath = false, string? fetcher = null)
         {
             Assert.SkipWhen(!OperatingSystem.IsLinux(), "install.sh's Linux routes are run by sh on Linux; CI's Linux leg runs these rows.");
-            return new Linux(tree, apt, pkexec, userNamespaces, fuse, home, aptOnPath);
+            return new Linux(tree, apt, pkexec, userNamespaces, fuse, home, aptOnPath, fetcher);
         }
 
         public List<string> Calls() => File.Exists(Log) ? [.. File.ReadAllLines(Log)] : [];
 
         /// <summary>What ~/Applications holds; nothing where the folder is not there.</summary>
         public List<string> InApplications() => Directory.Exists(Applications) ? [.. Directory.EnumerateFileSystemEntries(Applications)] : [];
+
+        /// <summary>A cp that copies into the data directory's bundle folder as the system's does, then fails, as a full disk fails it.</summary>
+        public void StubFailingCopy()
+        {
+            var cp = Path.Combine(Stubs, "cp");
+            var real = File.ResolveLinkTarget(cp, returnFinalTarget: true)!.FullName;
+            File.Delete(cp);
+            Stub("cp", $"case \"$*\" in *'/desktop/bundle/'*) '{real}' \"$@\"; exit 1 ;; esac\nexec '{real}' \"$@\"\n");
+        }
 
         /// <summary>The package installed already, at a version.</summary>
         public void PlaceDeb(string version)
@@ -553,13 +756,27 @@ public sealed partial class InstallDesktopScriptTests
                 + "printf 'png' > \"$r/usr/share/icons/hicolor/256x256/apps/jason-desktop-app.png\"\n";
         }
 
+        /// <summary>
+        /// The line with no feed, as a person runs it, against <paramref name="releases"/> in place of the product's address
+        /// in the script's copy.
+        /// </summary>
+        public (int Exit, string Stdout, string Stderr) RunFromReleases(string releases, params string[] arguments) =>
+            Run(null, arguments, releases: releases);
+
         /// <param name="feedFromEnvironment">The feed named by JASON_INSTALL_FEED rather than by --feed.</param>
-        public (int Exit, string Stdout, string Stderr) Run(string feed, string[] arguments, string? wrapper = null, bool feedFromEnvironment = false)
+        /// <param name="releases">An address the script's copy names in place of the product's own.</param>
+        public (int Exit, string Stdout, string Stderr) Run(string? feed, string[] arguments, string? wrapper = null, bool feedFromEnvironment = false, string? releases = null)
         {
             var text = File.ReadAllText(Path.Combine(RepositoryRoot(), "install", "install.sh"));
             Assert.Equal(1, Count(text, "\nDEB_PLACE=\"/opt/Jason\"\n"));
             var script = Path.Combine(_tree.NewDirectory("test-build"), "install.sh");
             text = text.Replace("\nDEB_PLACE=\"/opt/Jason\"\n", $"\nDEB_PLACE=\"{DebPlace}\"\n", StringComparison.Ordinal);
+            if (releases is not null)
+            {
+                Assert.Equal(1, Count(text, $"\nRELEASES_URL=\"{ProductAddress.Releases}\"\n"));
+                text = text.Replace($"\nRELEASES_URL=\"{ProductAddress.Releases}\"\n", $"\nRELEASES_URL=\"{releases}\"\n", StringComparison.Ordinal);
+            }
+
             foreach (var (variable, tool) in AptTools)
             {
                 text = text.Replace($"\n{variable}=\"/usr/bin/{tool}\"\n", $"\n{variable}=\"{Path.Combine(SystemBin, tool)}\"\n", StringComparison.Ordinal);
@@ -579,8 +796,14 @@ public sealed partial class InstallDesktopScriptTests
                 ["LC_ALL"] = "C.UTF-8",
                 ["STANDIN_DEFAULT"] = Report(placed: true, runtime: "not_running", completed: true),
             };
-            string[] feedOption = ["--feed", feed];
-            if (feedFromEnvironment)
+            // A row's own locale, where it gives one, in place of the terminal's.
+            if (Variables.TryGetValue("LC_ALL", out var locale))
+            {
+                environment["LC_ALL"] = locale;
+            }
+
+            string[] feedOption = feed is null ? [] : ["--feed", feed];
+            if (feedFromEnvironment && feed is not null)
             {
                 environment["JASON_INSTALL_FEED"] = feed;
                 feedOption = [];

@@ -783,7 +783,7 @@ public sealed partial class InstallDesktopScriptTests : IDisposable
         Assert.DoesNotContain(mac.Calls(), call => call.StartsWith("ditto", StringComparison.Ordinal));
         var jason = Path.Combine(mac.Home, ".local", "bin", "jason");
         var last = Lines(run.Stdout)[^1];
-        Assert.StartsWith($"Jason Desktop {Version} is kept, older than 0.49.1: `{jason} update apply` updates it.", last, StringComparison.Ordinal);
+        Assert.StartsWith($"Jason Desktop {Version} is kept, older than 0.49.1: `'{jason}' update apply` updates it.", last, StringComparison.Ordinal);
         Assert.EndsWith("call it by its full path: " + jason, last, StringComparison.Ordinal);
     }
 
