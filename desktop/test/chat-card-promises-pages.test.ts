@@ -220,10 +220,16 @@ const scopedBefore: readonly { file: string; says: string; modes?: string; besid
     { file: 'desktop/chat-instructions.md', says: '`jason profile create` and `jason profile update` keep a card', modes: 'Where this mode asks first' },
 ];
 
-/** A command that names the verb in the form a card is promised for: with the first option that cards it, where one does. */
-function formOf(verb: string): string {
-    const options = askingCardedForms.find((form) => form.verb === verb)?.options;
-    return `jason ${verb} reply${options === undefined ? '' : ` ${options[0]} x`}`;
+/**
+ * The commands that name the verb in the forms the clause promises a card for: one with each option that cards the verb
+ * (`askingCardedForms`) the clause names in code, and the plain form where it names none, which from Claude Code 2.1.322
+ * on runs with no card for a verb that keeps one only with such an option.
+ */
+function formsOf(verb: string, clause: string): string[] {
+    const options = askingCardedForms.find((form) => form.verb === verb)?.options ?? [];
+    const spans = new Set([...clause.matchAll(/`([^`]+)`/g)].map((span) => (span[1] ?? '').trim()));
+    const named = options.filter((option) => spans.has(option));
+    return named.length === 0 ? [`jason ${verb} reply`] : named.map((option) => `jason ${verb} reply ${option} x`);
 }
 
 /**
@@ -253,8 +259,7 @@ async function unkept(pages: readonly { file: string; text: string }[], used: Se
             // A clause that says always or every mode promises it there, whatever the words before it say.
             const modes = modesIn(/\b(?:always|every mode|in all modes)\b/.test(clause) ? clause : words) ?? everyMode;
             const floors = floorsIn(words);
-            for (const verb of verbs) {
-                const command = formOf(verb);
+            for (const command of verbs.flatMap((verb) => formsOf(verb, clause))) {
                 for (const turn of turns.filter((each) => modes.includes(each.mode) && (each.mode === 'plan_only' || each.mode === 'full_access' || floors.includes(each.hooked)))) {
                     for (const platform of platforms) {
                         const outcome = await outcomeOf(turn, platform, 'Bash', command);
@@ -305,6 +310,26 @@ test('the guard reads a card promised in each of its phrasings: each sentence pr
     const missed: string[] = [];
     for (const sentence of promises) if ((await unkeptIn(sentence)).length === 0) missed.push(sentence);
     assert.deepEqual(missed, []);
+});
+
+test('a verb that keeps a card only in a form naming another source is held to the form its clause names: its plain form where the clause names no such option, each named option where it does', async () => {
+    // From Claude Code 2.1.322 on the plain form, which takes the release's own, runs with no card in Ask first and
+    // Auto-edit, so a card promised for it there is red; one promised for a form with its option is kept.
+    const unkeptPromises = [
+        'On Claude Code, Ask first and Auto-edit show `plugin install` as a card.',
+        'From Claude Code 2.1.322 on, in Ask first, `jason skills update` is a card.',
+        // `--retire` is the option of `install` alone: `ui install` is named in its plain form.
+        'From Claude Code 2.1.322 on, in Ask first, `jason ui install` and `jason install` with `--retire` are a card.',
+    ];
+    const missed: string[] = [];
+    for (const sentence of unkeptPromises) if ((await unkeptIn(sentence)).length === 0) missed.push(sentence);
+    assert.deepEqual(missed, []);
+    const kept = [
+        'On Claude Code, Ask first and Auto-edit show `plugin install` with `--feed` or `--replace` as a card.',
+        'From Claude Code 2.1.322 on, in Ask first, `jason skills update` with `--source`, `--feed`, `--root` or `--ref` is a card.',
+        'Ask first keeps a card for `jason profile create` with `--program`, `--cli-command` or `--file`.',
+    ];
+    for (const sentence of kept) assert.deepEqual(await unkeptIn(sentence), [], sentence);
 });
 
 // The rule the texts state for `jason plugin remove` and for a jason that names no verb of the CLI.

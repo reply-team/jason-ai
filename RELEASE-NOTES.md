@@ -66,10 +66,11 @@ Your agent can offer a plugin from the conversation when you ask for something J
   `customising-jason`, `quick-start` and `managed-campaign-work` point to it.
 - **In Jason Desktop's chat, and inside a run.** In the chat, `plugin search` and `plugin info` run with no card in
   every mode, Plan only included, and `--catalog` is refused in every mode. On Claude Code, Ask first and Auto-edit show
-  `plugin remove` as a card in every form, since nothing puts a removed package back, and `plugin update` as one where
-  it names another source; Plan only refuses both, and Full access runs both with no card, as it runs every command
-  that names none of Jason's own settings, data or variables. Inside a role's run, `plugin update`, `plugin remove`,
-  `plugin new` and `plugin submit` are refused with `plugin install`, and so is `--catalog`.
+  `plugin remove` as a card in every form, since it may take off a package of your own that no release puts back, and
+  `plugin update` as one with `--feed`, the form that names another source; Plan only refuses both, and Full access
+  runs both with no card, as it runs every command that names none of Jason's own settings, data or variables. Inside a
+  role's run, `plugin update`, `plugin remove`, `plugin new` and `plugin submit` are refused with `plugin install`, and
+  so is `--catalog`.
   [Jason Desktop](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
 - **What leaves your machine.** `jason plugin search`, `jason plugin info`, `jason plugin submit` and the two cards fetch
   one file, the catalog, from the plugin store's site, which GitHub Pages serves: one `GET` that identifies only the Jason
