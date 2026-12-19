@@ -328,7 +328,9 @@ lists each plugin it knows: Jason's own, which a release publishes, the ones the
 which have no package and cannot be installed, and plugins of outside authors once accepted. `jason plugin search [<words>]` reads it and prints each entry brief — its
 `id`, `name`, `state` (`ready`, `coming_soon` or `not_installable`), `kind` and `tags` — every entry with no words, and with words the
 entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
-this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
+this machine after the file arrived and are never sent anywhere. The JSON keeps the catalog's order; under `--human` the
+entries stand in the Plugins card's order, ready ones first, then Coming soon, then any other, each group as the catalog
+lists it. `jason plugin info <id>` prints one entry whole: its
 state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
 that installs it where this release publishes that plugin (the catalog runs ahead of releases, so a ready plugin of Jason's
 own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field (version, digest,

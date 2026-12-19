@@ -292,6 +292,14 @@ internal static class PluginCatalogCommands
         _ => "not installable",
     };
 
+    /// <summary>Where a state stands in the Plugins card's order, which <c>search --human</c> lists in; the sort is stable, so each group keeps the catalog's order.</summary>
+    private static int InCardOrder(PluginCatalogState state) => state switch
+    {
+        PluginCatalogState.Ready => 0,
+        PluginCatalogState.ComingSoon => 1,
+        _ => 2,
+    };
+
     private static string Skipping(int skipped) =>
         $"{skipped} {(skipped == 1 ? "entry it lists" : "entries it lists")} could not be read and {(skipped == 1 ? "was" : "were")} skipped";
 
@@ -320,7 +328,8 @@ internal static class PluginCatalogCommands
             lines.Add($"{Skipping(response.Skipped)}.");
         }
 
-        lines.AddRange(response.Plugins.Select(entry => $"  {Shown(entry.Id)}  {Shown(entry.Name)}  {Shown(entry.Kind)}, {Said(entry.State)}  ({string.Join(", ", entry.Tags.Select(Shown))})"));
+        // In the card's order: ready entries first, then Coming soon, then the rest, each group as the catalog lists it.
+        lines.AddRange(response.Plugins.OrderBy(entry => InCardOrder(entry.State)).Select(entry => $"  {Shown(entry.Id)}  {Shown(entry.Name)}  {Shown(entry.Kind)}, {Said(entry.State)}  ({string.Join(", ", entry.Tags.Select(Shown))})"));
         if (response.Plugins.Count > 0)
         {
             lines.Add("jason plugin info <id> says more of one; a coming soon plugin is planned and cannot be installed yet.");

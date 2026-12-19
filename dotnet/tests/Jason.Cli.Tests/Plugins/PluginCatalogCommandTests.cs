@@ -168,6 +168,34 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         Assert.Contains("jason plugin info <id>", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// For a person the list stands in the card's order: ready entries first, then Coming soon, then the rest, each group in
+    /// the catalog's own order. The JSON keeps the catalog's order.
+    /// </summary>
+    [Fact]
+    public async Task Search_for_a_person_lists_in_the_card_s_order_and_the_json_in_the_catalog_s()
+    {
+        var catalog = JsonNode.Parse(Fixture())!["plugins"]!.AsArray();
+        var inCatalog = catalog.Select(entry => (Id: (string)entry!["id"]!, Availability: (string)entry["availability"]!)).ToList();
+        var expected = inCatalog.Where(entry => entry.Availability == "installable")
+            .Concat(inCatalog.Where(entry => entry.Availability == "coming-soon"))
+            .Concat(inCatalog.Where(entry => entry.Availability is not "installable" and not "coming-soon"))
+            .Select(entry => entry.Id)
+            .ToList();
+        Assert.NotEqual(expected, inCatalog.Select(entry => entry.Id));
+
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), "plugin", "search", "--human"));
+        var listed = _out.ToString().Split('\n')
+            .Where(line => line.StartsWith("  ", StringComparison.Ordinal))
+            .Select(line => line.Trim().Split("  ")[0])
+            .ToList();
+        Assert.Equal(expected, listed);
+
+        _out.GetStringBuilder().Clear();
+        Assert.Equal(ExitCodes.Success, await RunAsync(Serving(Fixture()), "plugin", "search"));
+        Assert.Equal(inCatalog.Select(entry => entry.Id), Printed()["plugins"]!.AsArray().Select(entry => (string?)entry!["id"]));
+    }
+
     [Fact]
     public async Task Info_on_a_ready_entry_says_how_it_is_installed()
     {
