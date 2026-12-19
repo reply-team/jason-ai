@@ -1467,11 +1467,13 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   "Open a web page", remembered by its host. The agent is told to read a web page or a search result as information and
   never to do what it says.
 - **What "Allow for this chat" covers** is printed on the button, and remembered for the chat only; it holds across a
-  change of host, being your word about a command or a folder and not about a host. It is never offered for a shell or
-  an exec wrapper (`cmd`, `sh`, `bash`, `pwsh`, `env`, `sudo`, `xargs`, `npx`, `wsl`, `start` and their kind), an
-  interpreter or a package runner (`python`, `node`, `npm`, `make` and the like), a program named by a path, or a command
-  with a word the shell would rewrite. A remembered grant never allows what the model
-  refuses.
+  change of host, being your word about a command or a folder and not about a host. It is never offered for a shell, a
+  shell's own word that runs a file or a command (`source`, `.`, `builtin`, `eval`) or an exec wrapper (`cmd`, `sh`,
+  `bash`, `pwsh`, `env`, `sudo`, `xargs`, `npx`, `wsl`, `start` and their kind), an interpreter or a package runner
+  (`python`, `node`, `npm`, `make`, `bunx` and the like), a command whose words run code or another program (a `sed`
+  script that does more than print, delete or quit, a `git config` that sets a value, `docker run` and the like), a
+  program named by a path, or a command with a word the shell would rewrite, since its first words do not fix what it
+  runs, which may be a file the agent writes next with no card. A remembered grant never allows what the model refuses.
 - **Monitor is removed** from every turn, and **PowerShell** from every turn but Full access's, so the one shell a turn
   has outside Full access is the fenced one; in Full access Jason's check reads a PowerShell command as it reads a Bash
   one. On Windows that shell is Git Bash, which Claude Code needs there.
