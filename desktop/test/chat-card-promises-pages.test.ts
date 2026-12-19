@@ -1,0 +1,323 @@
+// What the release's notes, the desktop's page, its README and the chat's instructions promise a card for, held to what
+// the chat does, mode by mode. A sentence that says a jason verb is a card, keeps one, is shown first or runs with no card
+// but it, names the modes it holds in: in its own clause, or, for the few listed below, in the words before it in its
+// section; a clause that names no mode, or says always or every mode, promises the card in every mode. In each mode it
+// names, on both sides of Claude Code's floor of Full access unless it names one, and on every system, the desktop's
+// broker must show a card for each verb it names; Plan only refuses a card and Full access asks nothing of its own, so a
+// promise that reaches either is red. A page test, so a change to the pages alone runs it.
+//
+// And the rule each text now states: `jason plugin remove`, in every form, and a jason that names no verb of the CLI are
+// refused in Plan only, a card in Ask first and Auto-edit on either side of the floor, never one "Allow for this chat"
+// covers, and run with no card in Full access, as it runs any command that names none of Jason's own settings, data or
+// variables. Every path here is made up, every command a neutral one.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, posix, win32 } from 'node:path';
+import { test } from 'node:test';
+import { askingCardedForms, cliCommandTree, helpNouns, modeFence, readFence } from '../src/chat-deny.ts';
+import type { ChatMode } from '../src/chat-modes.ts';
+import { PermissionBroker, type BrokerEvent } from '../src/chat-permission-broker.ts';
+import type { ChatScope, Platform } from '../src/chat-permission-model.ts';
+
+const desktop = join(import.meta.dirname, '..');
+const fence = readFence(desktop);
+
+/** A turn of a Claude Code chat: its mode, and whether the hook rides it (Full access, and the two asking modes from 2.1.322 on). */
+interface Turn {
+    mode: ChatMode;
+    hooked: boolean;
+    name: string;
+}
+
+const turns: readonly Turn[] = [
+    { mode: 'plan_only', hooked: false, name: 'Plan only' },
+    { mode: 'ask_first', hooked: false, name: 'Ask first on a Claude Code older than 2.1.322' },
+    { mode: 'ask_first', hooked: true, name: 'Ask first from Claude Code 2.1.322 on' },
+    { mode: 'auto_edit', hooked: false, name: 'Auto-edit on a Claude Code older than 2.1.322' },
+    { mode: 'auto_edit', hooked: true, name: 'Auto-edit from Claude Code 2.1.322 on' },
+    { mode: 'full_access', hooked: true, name: 'Full access' },
+];
+const platforms: readonly Platform[] = ['linux', 'darwin', 'win32'];
+
+/** The scope a turn of that mode has, as the chat builds it, its data directory the default one under a made-up home. */
+function scopeOf(turn: Turn, platform: Platform): ChatScope {
+    const fenced = modeFence(fence, turn.mode);
+    const paths = platform === 'win32' ? win32 : posix;
+    const home = platform === 'win32' ? 'C:\\Users\\someone' : platform === 'darwin' ? '/Users/someone' : '/home/someone';
+    const data = paths.join(home, '.jason');
+    const chat = paths.join(data, 'desktop', 'chats', 'c1');
+    return {
+        platform,
+        cwd: chat,
+        chat,
+        added: [],
+        data,
+        home,
+        protectedFiles: [paths.join(data, 'config', 'settings.json'), paths.join(data, 'run', 'runtime.json')],
+        denied: fenced.commands,
+        deniedOperations: fenced.operations,
+        help: helpNouns(fenced.allowed, fenced.reads),
+        ...(turn.mode === 'ask_first' || turn.mode === 'auto_edit' ? { allowed: fenced.allowed } : {}),
+        hooked: turn.hooked,
+        real: () => null,
+        entry: () => null,
+    };
+}
+
+type Outcome = { said: 'runs' } | { said: 'refused'; message: string } | { said: 'card'; title: string; remember: string | null };
+
+/**
+ * What the desktop makes of one tool use the host asks about in such a turn: the hook first where it rides, a refusal
+ * ending it there; in Full access, Claude Code's bypass then runs it and asks the prompt tool nothing; in every other mode
+ * the prompt tool's broker allows, refuses or shows a card, which Plan only refuses for a command.
+ */
+async function outcomeOf(turn: Turn, platform: Platform, tool: string, command: string): Promise<Outcome> {
+    const shown: Extract<BrokerEvent, { kind: 'permission' }>[] = [];
+    const broker = new PermissionBroker({ emit: (_chat, event) => void (event.kind === 'permission' && shown.push(event)) });
+    broker.openTurn('chat', 'turn', scopeOf(turn, platform), turn.mode);
+    try {
+        if (turn.hooked) {
+            const hooked = broker.hook('turn', tool, { command }, 'toolu_1');
+            if (hooked.decision === 'deny') return { said: 'refused', message: hooked.reason };
+        }
+        if (turn.mode === 'full_access') return { said: 'runs' };
+        const answer = broker.ask('turn', tool, { command });
+        // A card is shown as the broker is asked; what waits on it is refused when the turn ends below.
+        const card = shown[0];
+        if (card !== undefined) return { said: 'card', title: card.title, remember: card.remember };
+        const settled = await answer;
+        return settled.behavior === 'allow' ? { said: 'runs' } : { said: 'refused', message: settled.message };
+    } finally {
+        broker.endAll();
+    }
+}
+
+const said = (outcome: Outcome) => (outcome.said === 'card' ? `a card "${outcome.title}"` : outcome.said === 'refused' ? 'refused' : 'runs with no card');
+
+// The promises.
+
+/** The texts that tell a person, or the chat's agent, what the chat shows first. */
+const texts: readonly { file: string; text: string }[] = [
+    { file: 'RELEASE-NOTES.md', text: readFileSync(join(desktop, '..', 'RELEASE-NOTES.md'), 'utf8') },
+    { file: 'docs/desktop.md', text: readFileSync(join(desktop, '..', 'docs', 'desktop.md'), 'utf8') },
+    { file: 'desktop/README.md', text: readFileSync(join(desktop, 'README.md'), 'utf8') },
+    { file: 'desktop/chat-instructions.md', text: readFileSync(join(desktop, 'chat-instructions.md'), 'utf8') },
+];
+
+/** A break between sections, where a heading stood. */
+const section = '\u0000';
+
+/** The text as one line, each heading a section break, every run of white space one space. */
+const flat = (text: string) =>
+    text
+        .split(/\r?\n/)
+        .map((line) => (/^#{1,6} /.test(line) ? section : line))
+        .join(' ')
+        .replace(/\s+/g, ' ');
+
+/** The clauses of a flattened text: its sentences, split again at each semicolon. */
+function clauses(text: string): { clause: string; at: number }[] {
+    const found: { clause: string; at: number }[] = [];
+    const ends = /(?<=[.!?])(?:\*\*)? (?=- |\*\*|[A-Z`[(])|; |\u0000/g;
+    let start = 0;
+    for (const end of [...text.matchAll(ends), { index: text.length, 0: '' }]) {
+        const clause = text.slice(start, end.index).trim();
+        if (clause !== '') found.push({ clause, at: start });
+        start = (end.index ?? text.length) + end[0].length;
+    }
+    return found;
+}
+
+/** Words that say a card is shown for what the clause names. */
+const promising = /\b(?:is|are|stays?|remains?)\s+(?:always\s+)?(?:a|one)\s+card\b|\bkeeps?\s+(?:a|its|their)\s+card\b|\bkeeps one\b|\bas a card\b|\bno card but\b|\bshows the person each of these first\b/i;
+
+/** The verbs of the CLI a clause names in code, with or without `jason ` before them; the longest verb a span begins with. */
+function verbsIn(clause: string): string[] {
+    const tree = [...cliCommandTree].sort((a, b) => b.length - a.length);
+    const found = new Set<string>();
+    for (const span of clause.matchAll(/`([^`]+)`/g)) {
+        const words = (span[1] ?? '').trim().replace(/^jason /, '');
+        const verb = tree.find((each) => words === each || words.startsWith(`${each} `));
+        if (verb !== undefined) found.add(verb);
+    }
+    return [...found];
+}
+
+const everyMode: readonly ChatMode[] = ['plan_only', 'ask_first', 'auto_edit', 'full_access'];
+
+/**
+ * The modes words name. A mode the words say runs or refuses (`Full access runs them`, `runs in Full access`) is not one
+ * a card is promised in, nor is Full access named only as the floor of Claude Code's version; always and every mode
+ * name them all, every mode but one all but that one. Null when no mode is named.
+ */
+function modesIn(words: string): ChatMode[] | null {
+    const universal = /\b(?:always|every mode|in all modes)\b(?: but (Plan only|Ask first|Auto-edit|Full access))?/.exec(words);
+    if (universal !== null) return everyMode.filter((mode) => mode !== modeNamed(universal[1]));
+    const named = new Set<ChatMode>();
+    const plain = words.replace(/floor of Full access/g, '');
+    for (const match of plain.matchAll(/\b(Plan(?: only)?|Ask first|Auto-edit|Full access|asks first)\b/g)) {
+        const before = plain.slice(0, match.index);
+        const after = plain.slice((match.index ?? 0) + match[0].length);
+        if (/^\s+(?:runs|run|refuses|refuse)\b/.test(after) || /\b(?:runs?|refused|refuses)\s+(?:(?:it|them|both)\s+)?in\s+$/.test(before)) continue;
+        for (const mode of match[1] === 'asks first' ? (['ask_first', 'auto_edit'] as const) : [modeNamed(match[1])]) if (mode !== null) named.add(mode);
+    }
+    return named.size === 0 ? null : everyMode.filter((mode) => named.has(mode));
+}
+
+function modeNamed(words: string | undefined): ChatMode | null {
+    if (words === undefined) return null;
+    if (words.startsWith('Plan')) return 'plan_only';
+    return words === 'Ask first' ? 'ask_first' : words === 'Auto-edit' ? 'auto_edit' : words === 'Full access' ? 'full_access' : null;
+}
+
+/** The side of the floor words name: from 2.1.322 on, older than it, or both where they name neither. */
+function floorsIn(words: string): readonly boolean[] {
+    if (/\bolder\b/.test(words)) return [false];
+    if (/2\.1\.322 on|floor of Full access on/.test(words)) return [true];
+    return [false, true];
+}
+
+/**
+ * The promises whose modes are named before them, in the lead of their list or earlier in their rule, rather than in
+ * their own clause: the clause's words, and the words before it in the same section that name its modes. And the clauses
+ * that name a verb they promise no card for, beside the card they promise for something else (`besides`).
+ */
+const scopedBefore: readonly { file: string; says: string; modes?: string; besides?: readonly string[] }[] = [
+    { file: 'docs/desktop.md', says: '**Every `jason` command runs with no card but these,**', modes: 'From Claude Code 2.1.322 on, a turn in Ask first or Auto-edit' },
+    { file: 'docs/desktop.md', says: '`jason profile create` and `jason profile update` keep a card', modes: 'From Claude Code 2.1.322 on, a turn in Ask first or Auto-edit' },
+    { file: 'docs/desktop.md', says: 'Every other command, `jason doctor`', modes: "The list is Ask first's and Auto-edit's on a Claude Code older than 2.1.322" },
+    { file: 'desktop/README.md', says: 'every `jason` verb runs with no card but the forms of `askingCardedForms`', modes: '**Ask first** is chosen from the menu' },
+    { file: 'desktop/README.md', says: '`profile create` and `profile update` keep a card', modes: '**Ask first** is chosen from the menu' },
+    // The acts of the person's word run with no card, and `reply record` is the mode's; the card is the carded forms'.
+    { file: 'desktop/README.md', says: '`reply record` (`cardedVerbs`) leaves the allow list', besides: ['preference set', 'reply record'] },
+    { file: 'desktop/chat-instructions.md', says: 'Any other verb that changes the installation runs with no card in its plain form', modes: 'Where this mode asks first' },
+    { file: 'desktop/chat-instructions.md', says: '`jason profile create` and `jason profile update` keep a card', modes: 'Where this mode asks first' },
+];
+
+/** A command that names the verb in the form a card is promised for: with the first option that cards it, where one does. */
+function formOf(verb: string): string {
+    const options = askingCardedForms.find((form) => form.verb === verb)?.options;
+    return `jason ${verb} reply${options === undefined ? '' : ` ${options[0]} x`}`;
+}
+
+test('every card the release\'s notes, the desktop\'s page, its README and the chat\'s instructions promise for a jason verb is one the chat shows, in every mode the promise names: none in Plan only or Full access, where the chat shows none of its own', async () => {
+    const wrong: string[] = [];
+    const used = new Set<string>();
+    for (const { file, text } of texts) {
+        const whole = flat(text);
+        for (const { clause, at } of clauses(whole)) {
+            if (!promising.test(clause)) continue;
+            const scoped = scopedBefore.find((each) => each.file === file && clause.includes(each.says));
+            if (scoped !== undefined) used.add(`${file}: ${scoped.says}`);
+            const verbs = verbsIn(clause).filter((verb) => !(scoped?.besides ?? []).includes(verb));
+            if (verbs.length === 0) continue;
+            let words = clause;
+            if (scoped?.modes !== undefined) {
+                const lead = whole.lastIndexOf(scoped.modes, at);
+                if (lead === -1 || whole.slice(lead, at).includes(section)) {
+                    wrong.push(`${file}: the words "${scoped.modes}" that name the modes of "${scoped.says}" are not before it in its section`);
+                    continue;
+                }
+                words = scoped.modes;
+            }
+            // A clause that says always or every mode promises it there, whatever the words before it say.
+            const modes = modesIn(/\b(?:always|every mode|in all modes)\b/.test(clause) ? clause : words) ?? everyMode;
+            const floors = floorsIn(words);
+            for (const verb of verbs) {
+                const command = formOf(verb);
+                for (const turn of turns.filter((each) => modes.includes(each.mode) && (each.mode === 'plan_only' || each.mode === 'full_access' || floors.includes(each.hooked)))) {
+                    for (const platform of platforms) {
+                        const outcome = await outcomeOf(turn, platform, 'Bash', command);
+                        if (outcome.said !== 'card') {
+                            wrong.push(`${file} promises a card for \`${command}\` in ${turn.name}, where the chat ${said(outcome)} (${platform}): "${clause}"`);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (const scoped of scopedBefore) {
+        if (!used.has(`${scoped.file}: ${scoped.says}`)) wrong.push(`${scoped.file} no longer holds a promise that says "${scoped.says}": take it out of scopedBefore`);
+    }
+    assert.deepEqual(wrong, []);
+});
+
+// The rule the texts state for `jason plugin remove` and for a jason that names no verb of the CLI.
+
+/** `jason plugin remove` in every form an agent may write it: its options anywhere, its words spelled otherwise, wrapped, in a compound, by a path, after an assignment. */
+const removals = [
+    'jason plugin remove telegram',
+    'jason plugin remove telegram --human',
+    'jason plugin remove --human telegram',
+    "jason plugin remove telegram --actor human:someone --reason 'asked'",
+    'jason plugin --human remove telegram',
+    'jason PLUGIN Remove telegram',
+    'jason plugin   remove telegram',
+    'jason plugin rem\\ove telegram',
+    "jason plugin 'remove' telegram",
+    'jason plugin remove -- telegram',
+    "bash -c 'jason plugin remove telegram'",
+    'sh -c "jason plugin remove telegram"',
+    "pwsh -Command 'jason plugin remove telegram'",
+    'cmd /c jason plugin remove telegram',
+    'jason status && jason plugin remove telegram',
+    'jason plugin list; jason plugin remove telegram',
+    'echo y | jason plugin remove telegram',
+    'jason plugin remove telegram | head -n 5',
+    'jason plugin list --human && jason plugin remove telegram --human',
+    '( jason plugin remove telegram )',
+    '{ jason plugin remove telegram; }',
+    'for p in telegram; do jason plugin remove $p; done',
+    'timeout 60 jason plugin remove telegram',
+    'command jason plugin remove telegram',
+    'exec jason plugin remove telegram',
+    'echo telegram | xargs jason plugin remove',
+    "bash <<'X'\njason plugin remove telegram\nX",
+    'jason plugin remove `echo telegram`',
+    '/usr/local/bin/jason plugin remove telegram',
+    "'C:/Program Files/Jason/jason.exe' plugin remove telegram",
+    'jason.exe plugin remove telegram',
+    'FOO=1 jason plugin remove telegram',
+    'env FOO=1 jason plugin remove telegram',
+    'NO_COLOR=1 jason plugin remove telegram --human',
+];
+
+/** A jason whose words name no verb of the CLI's tree, as a newer CLI's verb would be to this desktop, plain and in the forms above. */
+const unknown = [
+    'jason frobnicate',
+    'jason plugin frobnicate telegram',
+    'jason campaign frobnicate cmp_1',
+    'jason frobnicate --human',
+    'jason status && jason frobnicate',
+    "bash -c 'jason frobnicate'",
+    'FOO=1 jason frobnicate',
+];
+
+/** The PowerShell tool, which only Full access keeps. */
+const powerShell = ['jason plugin remove telegram', "& 'C:\\Program Files\\Jason\\jason.exe' plugin remove telegram", '$env:FOO=1; jason plugin remove telegram', 'jason frobnicate'];
+
+test('jason plugin remove, in every form, and a jason that names no verb of the CLI are refused in Plan only, a card in Ask first and Auto-edit on either side of the floor that "Allow for this chat" never covers, and run with no card in Full access', async () => {
+    // No allow rule of the host's lets either run before the desktop is asked: neither is on a list Claude Code is given.
+    for (const mode of everyMode) {
+        const fenced = modeFence(fence, mode);
+        for (const verb of [...fenced.allowed, ...fenced.reads]) assert.ok(!['plugin remove', 'frobnicate', 'plugin frobnicate', 'campaign frobnicate'].includes(verb), `${mode}: ${verb}`);
+    }
+    assert.ok(fence.commands.includes('plugin remove'), 'Plan only refuses plugin remove at the host too');
+    const wrong: string[] = [];
+    for (const platform of platforms) {
+        for (const turn of turns) {
+            for (const command of [...removals, ...unknown]) {
+                const outcome = await outcomeOf(turn, platform, 'Bash', command);
+                const right = turn.mode === 'plan_only' ? outcome.said === 'refused' : turn.mode === 'full_access' ? outcome.said === 'runs' : outcome.said === 'card' && outcome.remember === null;
+                if (!right) wrong.push(`${turn.name} (${platform}): ${command}: ${said(outcome)}${outcome.said === 'card' && outcome.remember !== null ? `, "Allow for this chat" offered for ${outcome.remember}` : ''}`);
+            }
+        }
+        for (const command of powerShell) {
+            const outcome = await outcomeOf(turns.at(-1) as Turn, platform, 'PowerShell', command);
+            if (outcome.said !== 'runs') wrong.push(`Full access (${platform}), PowerShell: ${command}: ${said(outcome)}`);
+        }
+    }
+    assert.deepEqual(wrong, []);
+});
