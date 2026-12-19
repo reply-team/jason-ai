@@ -1,10 +1,11 @@
 // What the release's notes, the desktop's page, its README and the chat's instructions promise a card for, held to what
-// the chat does, mode by mode. A sentence that says a jason verb is a card, keeps one, is shown first or runs with no card
-// but it, names the modes it holds in: in its own clause, or, for the few listed below, in the words before it in its
-// section; a clause that names no mode, or says always or every mode, promises the card in every mode. In each mode it
-// names, on both sides of Claude Code's floor of Full access unless it names one, and on every system, the desktop's
-// broker must show a card for each verb it names; Plan only refuses a card and Full access asks nothing of its own, so a
-// promise that reaches either is red. A page test, so a change to the pages alone runs it.
+// the chat does, mode by mode. A sentence that says a jason verb is a card, keeps or gets one, is shown or asked about
+// first, before it runs or each time, needs the person's yes or runs with no card but it (`promising`, each phrasing red
+// in a sentence of its own below), names the modes it holds in: in its own clause, or, for the few listed below, in the
+// words before it in its section; a clause that names no mode, or says always or every mode, promises the card in every
+// mode. In each mode it names, on both sides of Claude Code's floor of Full access unless it names one, and on every
+// system, the desktop's broker must show a card for each verb it names in code; Plan only refuses a card and Full access
+// asks nothing of its own, so a promise that reaches either is red. A page test, so a change to the pages alone runs it.
 //
 // And the rule each text now states: `jason plugin remove`, in every form, and a jason that names no verb of the CLI are
 // refused in Plan only, a card in Ask first and Auto-edit on either side of the floor, never one "Allow for this chat"
@@ -129,8 +130,31 @@ function clauses(text: string): { clause: string; at: number }[] {
     return found;
 }
 
-/** Words that say a card is shown for what the clause names. */
-const promising = /\b(?:is|are|stays?|remains?)\s+(?:always\s+)?(?:a|one)\s+card\b|\bkeeps?\s+(?:a|its|their)\s+card\b|\bkeeps one\b|\bas a card\b|\bno card but\b|\bshows the person each of these first\b/i;
+/**
+ * Words that say a card is shown for what the clause names: it is, stays or keeps a card, waits as one or gets one, all
+ * but it run with no card, a card is shown for it or comes, it is shown or asked about first, before it runs or each
+ * time, or it needs the person's yes.
+ */
+const promising = new RegExp(
+    [
+        /\b(?:is|are|stays?|remains?)\s+(?:always\s+)?(?:a|one)\s+card\b/,
+        /\bkeeps?\s+(?:a|its|their)\s+card\b/,
+        /\bkeeps one\b/,
+        /\bas a card\b/,
+        /\bgets?\s+(?:a|the|its|one)\s+card\b/,
+        /\bno card but\b/,
+        /\bshows?\s+(?:you\s+|the person\s+|them\s+)?a\s+card\b/,
+        /\ba card (?:comes|asks)\b/,
+        /\bshows?\s+(?:you|the person|them)\s+(?:\S+\s+){0,4}?first\b/,
+        /\bshown\s+(?:to\s+(?:you|the person|them)\s+)?(?:once\s+)?first\b/,
+        /\bask(?:s|ing)?\s+(?:you|the person|them)\s+(?:first|before|each time|every time)\b/,
+        /\basks?\s+(?:each|every)\s+time\b/,
+        /\bneeds? your yes\b/,
+    ]
+        .map((each) => each.source)
+        .join('|'),
+    'i',
+);
 
 /** The verbs of the CLI a clause names in code, with or without `jason ` before them; the longest verb a span begins with. */
 function verbsIn(clause: string): string[] {
@@ -187,6 +211,7 @@ const scopedBefore: readonly { file: string; says: string; modes?: string; besid
     { file: 'docs/desktop.md', says: '**Every `jason` command runs with no card but these,**', modes: 'From Claude Code 2.1.322 on, a turn in Ask first or Auto-edit' },
     { file: 'docs/desktop.md', says: '`jason profile create` and `jason profile update` keep a card', modes: 'From Claude Code 2.1.322 on, a turn in Ask first or Auto-edit' },
     { file: 'docs/desktop.md', says: 'Every other command, `jason doctor`', modes: "The list is Ask first's and Auto-edit's on a Claude Code older than 2.1.322" },
+    { file: 'docs/desktop.md', says: 'which writes its bundle to any path and so asks every time', modes: "The list is Ask first's and Auto-edit's on a Claude Code older than 2.1.322" },
     { file: 'desktop/README.md', says: 'every `jason` verb runs with no card but the forms of `askingCardedForms`', modes: '**Ask first** is chosen from the menu' },
     { file: 'desktop/README.md', says: '`profile create` and `profile update` keep a card', modes: '**Ask first** is chosen from the menu' },
     // The acts of the person's word run with no card, and `reply record` is the mode's; the card is the carded forms'.
@@ -201,10 +226,14 @@ function formOf(verb: string): string {
     return `jason ${verb} reply${options === undefined ? '' : ` ${options[0]} x`}`;
 }
 
-test('every card the release\'s notes, the desktop\'s page, its README and the chat\'s instructions promise for a jason verb is one the chat shows, in every mode the promise names: none in Plan only or Full access, where the chat shows none of its own', async () => {
+/**
+ * Each promise of a card for a jason verb in the pages that the chat does not keep, one line each, in every mode the
+ * promise names, on both sides of the floor unless it names one, and on every system. The promises of `scopedBefore`
+ * the pages hold are added to `used`.
+ */
+async function unkept(pages: readonly { file: string; text: string }[], used: Set<string>): Promise<string[]> {
     const wrong: string[] = [];
-    const used = new Set<string>();
-    for (const { file, text } of texts) {
+    for (const { file, text } of pages) {
         const whole = flat(text);
         for (const { clause, at } of clauses(whole)) {
             if (!promising.test(clause)) continue;
@@ -238,10 +267,44 @@ test('every card the release\'s notes, the desktop\'s page, its README and the c
             }
         }
     }
+    return wrong;
+}
+
+test('every card the release\'s notes, the desktop\'s page, its README and the chat\'s instructions promise for a jason verb is one the chat shows, in every mode the promise names: none in Plan only or Full access, where the chat shows none of its own', async () => {
+    const used = new Set<string>();
+    const wrong = await unkept(texts, used);
     for (const scoped of scopedBefore) {
         if (!used.has(`${scoped.file}: ${scoped.says}`)) wrong.push(`${scoped.file} no longer holds a promise that says "${scoped.says}": take it out of scopedBefore`);
     }
     assert.deepEqual(wrong, []);
+});
+
+/** What a sentence alone, as a page would say it, promises that the chat does not keep. */
+const unkeptIn = (sentence: string) => unkept([{ file: 'a page', text: sentence }], new Set());
+
+test('the guard reads a card promised in each of its phrasings: each sentence promising one where the chat shows none is red', async () => {
+    // Full access shows no card of its own and Plan only refuses one, so each of these says what the chat does not do.
+    const promises = [
+        'In Full access `jason plugin remove` is a card.',
+        'In Full access `jason plugin remove` stays a card.',
+        'In Full access `jason plugin remove` keeps a card.',
+        'In Full access `jason plugin remove` keeps one.',
+        'In Full access `jason plugin remove` waits as a card.',
+        'In Full access every command runs with no card but `jason plugin remove`.',
+        'In Full access `jason plugin remove` gets a card.',
+        'In Full access, Jason shows a card before `jason plugin remove` runs.',
+        'In Full access Jason shows the person each of these first: `jason plugin remove`.',
+        'In Full access Jason shows you `jason plugin remove` first.',
+        'In Full access `jason plugin remove` is shown to you first.',
+        'In Full access too Jason asks the person before `jason plugin remove` runs.',
+        'In Full access `jason plugin remove` asks every time.',
+        'In Full access a card asks you about `jason plugin remove`.',
+        'A card comes for `plugin remove` in every mode.',
+        'Plan only refuses both, and in Full access `plugin remove` still needs your yes on a card.',
+    ];
+    const missed: string[] = [];
+    for (const sentence of promises) if ((await unkeptIn(sentence)).length === 0) missed.push(sentence);
+    assert.deepEqual(missed, []);
 });
 
 // The rule the texts state for `jason plugin remove` and for a jason that names no verb of the CLI.

@@ -496,7 +496,7 @@ and, where a Full access turn could follow in this run, that only a Full access 
     (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, a link), and a verb a newer CLI has that this tree does
     not; Plan only refuses each of these and every form of `askingCardedForms`, and Full access runs them all with no
     card, `plugin remove` among them, as it runs any program (`chat-card-promises-pages.test.ts` holds every card the
-    pages promise to what the chat does, mode by mode);
+    pages promise for a verb they name in code, in any of the phrasings it reads, to what the chat does, mode by mode);
   - jason's own `--help`, `-h` and `--version`, each alone, and any noun's or verb's help run with no card; any other
     option before the verb is refused (`optionRefusal`);
   - `plugin search` and `plugin info` run with no card, in Plan too (both are in `chat-allow-list.txt` and
