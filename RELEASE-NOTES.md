@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.4-rc.3
+# Jason 0.52.4-rc.4
 
 Jason 0.52.4 brings the plugin store to Jason. You can now see which plugins exist, including the ones the Reply team plans
 and has not built, look at one in full, keep the plugins you placed in step with the release, take one off, and, if you
@@ -73,6 +73,9 @@ Your agent can offer a plugin from the conversation when you ask for something J
   runs both with no card, as it runs every command that names none of Jason's own settings, data or variables. Inside a
   role's run, `plugin update`, `plugin remove`, `plugin new` and `plugin submit` are refused with `plugin install`, and
   so is `--catalog`.
+  "Allow for this chat" is no longer offered for a command that runs a file or a program the agent may change before
+  it runs again, such as `source`, `eval`, `ssh` or `git config`: each run of one is asked again; the chat's page lists
+  them.
   [Jason Desktop](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md).
 - **What leaves your machine.** `jason plugin search`, `jason plugin info`, `jason plugin submit` and the two cards fetch
   one file, the catalog, from the plugin store's site, which GitHub Pages serves: one `GET` that identifies only the Jason
