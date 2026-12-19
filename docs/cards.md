@@ -59,8 +59,10 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 - **Plugin** (`show_plugin`, for one entry by its id): the card the agent shows when it offers a plugin. The entry's
   name, its description, its state, Official where it is Jason's own, its kind, tags, author and category, whether it is
   placed here, with the version placed, and for a ready entry its version, digest and licence, an outside author's
-  stars, and, where it is ready and one of Jason's own, the one command that installs it, as text:
-  `jason plugin install <id>`, which places it where this release publishes it. A Coming soon entry shows no command, version, digest or stars, whatever the file
+  stars, and, where it is ready and one of Jason's own and not placed here, the one command that installs it, as text:
+  `jason plugin install <id>`, which places it where this release publishes it. A plugin placed here is not offered for
+  install: the card says it is placed, with the version placed, and names `jason plugin update <id>` only where the
+  catalog lists a newer version than the one placed (the answer's `update_command`, null otherwise). A Coming soon entry shows no command, version, digest or stars, whatever the file
   says. Under it, All plugins asks for the Plugins card. An id the catalog does not list is said as that.
 
 The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built

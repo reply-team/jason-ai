@@ -198,8 +198,27 @@ describe('the card of one plugin', () => {
         expect(page).not.toContain('jason plugin install');
     });
 
-    it('says it is placed here, with the version placed', () => {
-        expect(view(plugin(ready, { placed: true, placed_version: '1.4.0' }))).toContain('Placed here, 1.4.0');
+    it('says it is placed here, with the version placed, and offers no install', () => {
+        const page = view(plugin(ready, { placed: true, placed_version: '1.4.0', update_command: null }));
+        expect(page).toContain('Placed here, 1.4.0');
+        expect(page).not.toContain('jason plugin install');
+        expect(page).not.toContain('To install it');
+        expect(page).not.toContain('jason plugin update');
+    });
+
+    it('names the update line, never the install, where the catalog lists a newer version than the one placed', () => {
+        const page = view(
+            plugin(ready, { placed: true, placed_version: '1.3.9', update_command: 'jason plugin update reply' }),
+        );
+        expect(page).toContain('Placed here, 1.3.9');
+        expect(page).toContain('To update it to 1.4.0');
+        expect(page).toContain('<code>jason plugin update reply</code>');
+        expect(page).not.toContain('jason plugin install');
+    });
+
+    it('keeps the install line where what is placed was not read', () => {
+        const page = view(plugin(ready, { placed: null, placed_unread: 'The runtime is not running.' }));
+        expect(page).toContain('<code>jason plugin install reply</code>');
     });
 
     it('draws a refusal, offline or an id the catalog does not list, as the other cards draw one', () => {

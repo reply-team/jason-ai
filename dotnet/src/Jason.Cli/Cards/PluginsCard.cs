@@ -183,10 +183,20 @@ internal static class PluginsCard
             ["stars"] = ready && !official ? entry.Stars : null,
             ["install_command"] = install,
         };
+        // A plugin placed here is never offered for install: where the catalog lists a newer version than the one placed,
+        // the line that updates it stands in its place.
+        var update = where is null ? null : entry.UpdateCommand(where.Version);
         card["placed"] = placed.ById is null ? null : where is not null;
         card["placed_version"] = where?.Version;
         card["placed_status"] = where?.Status;
         card["placed_unread"] = placed.Unread;
+        card["update_command"] = update;
+
+        if (where is not null && install is not null)
+        {
+            card["summary"] = $"{PlacedOwn(entry, where.Version, update)} {NoAct}";
+            return CardAnswer.Of(card);
+        }
 
         var state = entry.State switch
         {
@@ -198,6 +208,27 @@ internal static class PluginsCard
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
         card["summary"] = $"{state} {here} {NoAct}";
         return CardAnswer.Of(card);
+    }
+
+    /// <summary>
+    /// What the card says of a ready plugin of Jason's own that is placed here: placed, with the version placed, and the line
+    /// that updates it where the catalog lists a newer one; never the line that installs it.
+    /// </summary>
+    private static string PlacedOwn(PluginCatalogEntry entry, string? version, string? update)
+    {
+        if (version is null)
+        {
+            return $"{entry.Id} is ready and one of Jason's own, and it is placed here.";
+        }
+
+        if (update is not null)
+        {
+            return $"{entry.Id} is ready and one of Jason's own, and it is placed here: {version}. The catalog lists {Shown(entry.Version!, WordLength)}: `{update}` brings it to what this release publishes, and `jason update check` says whether a newer release publishes more.";
+        }
+
+        return string.Equals(version, entry.Version, StringComparison.Ordinal)
+            ? $"{entry.Id} is ready and one of Jason's own, and it is placed here: {version}, the version the catalog lists."
+            : $"{entry.Id} is ready and one of Jason's own, and it is placed here: {version}.";
     }
 
     /// <summary>What was placed here, by id, or null with the sentence that says why it was not read.</summary>

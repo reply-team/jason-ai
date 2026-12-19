@@ -15,7 +15,8 @@ namespace Jason.Cli.Commands;
 /// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, an author's check of a
 /// package, and seven verbs that are no operation. <c>install</c> places a package the release publishes in the plugins
 /// directory and then asks for the same reload <c>reload</c> asks for. <c>search</c> and <c>info</c> read the plugin
-/// store's catalog (<see cref="PluginCatalogCommands"/>) and ask the runtime nothing. <c>new</c> writes a skeleton as a
+/// store's catalog (<see cref="PluginCatalogCommands"/>) and ask the runtime nothing but <c>plugin.list</c> under
+/// <c>info --human</c>. <c>new</c> writes a skeleton as a
 /// new folder in the plugins directory and asks the runtime nothing. <c>submit</c> asks what <c>validate</c> asks, reads
 /// the catalog, and opens, or prints, the catalog's update or submission form, sending nothing. <c>update</c> and
 /// <c>remove</c> bring the placed packages to the release's or take one off (<see cref="PluginPackageCommands"/>), and ask

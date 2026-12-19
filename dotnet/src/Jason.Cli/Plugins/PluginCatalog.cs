@@ -84,6 +84,20 @@ public sealed record PluginCatalogEntry(
     /// release. An outside author's package is placed by no command of this release.
     /// </summary>
     public string? InstallCommand => State == PluginCatalogState.Ready && SourceType == "official" ? $"jason plugin install {Id}" : null;
+
+    /// <summary>
+    /// The line that brings the package placed here up, where the entry is one <see cref="InstallCommand"/> installs and the
+    /// catalog lists a version newer than <paramref name="placedVersion"/>; null where either is no version, or the
+    /// catalog's is not newer. <c>plugin update</c> brings it to what the running release publishes, which the catalog may
+    /// run ahead of.
+    /// </summary>
+    public string? UpdateCommand(string? placedVersion) =>
+        InstallCommand is not null
+        && SemanticVersion.TryParse(Version, out var listed)
+        && SemanticVersion.TryParse(placedVersion, out var placed)
+        && listed > placed
+            ? $"jason plugin update {Id}"
+            : null;
 }
 
 /// <summary>What an entry's package asks for, by its manifest, as the store read it.</summary>

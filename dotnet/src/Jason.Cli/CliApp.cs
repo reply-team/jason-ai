@@ -116,8 +116,9 @@ namespace Jason.Cli;
 /// <c>plugin search</c> and <c>plugin info</c> are the fourteenth and fifteenth, the second and third verbs of the
 /// <c>plugin</c> group that are no operation. They read the plugin store's catalog, one file on the web, from the address
 /// this CLI was built with, or the one <c>--catalog</c> names, as <c>plugin install</c> reads the release feed: they read
-/// no settings and ask the runtime nothing, since the catalog is not the runtime's to know, and no runtime route stands
-/// behind them. <c>search</c> filters the catalog on this machine, so the words it is given are never sent.
+/// no settings, and no runtime route stands behind them, since the catalog is not the runtime's to know. They ask the
+/// runtime nothing but <c>plugin.list</c> under <c>info --human</c>, so a plugin placed here is said as placed rather than
+/// offered for install. <c>search</c> filters the catalog on this machine, so the words it is given are never sent.
 /// </para>
 /// <para>
 /// <c>plugin new</c> is the sixteenth. It writes the skeleton of a new plugin package — one of those this executable

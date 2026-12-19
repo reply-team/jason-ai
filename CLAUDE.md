@@ -226,7 +226,8 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   `search`, `info`, `new`, `submit`, `update` and `remove` by name, and `validate` and `new` by what they send); `jason plugin search` and `jason plugin info` read the plugin
   store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another
   (refused in a chat of Jason Desktop and inside a run), as `plugin install` reads the release feed — they read no settings,
-  ask the runtime nothing, and `search` filters on this machine, so the words it is given are never sent; `jason plugin new` writes a new plugin's skeleton, one of those the
+  ask the runtime nothing but `plugin.list` under `info --human`, which says a plugin placed here is placed rather than
+  offering its install, and `search` filters on this machine, so the words it is given are never sent; `jason plugin new` writes a new plugin's skeleton, one of those the
   executable carries for each kind, each of which passes `plugin.validate`, as a new folder in the plugins directory and
   never over one, and asks the runtime nothing; `jason plugin submit` asks only what `jason plugin validate` asks, reads
   the catalog as `plugin search` does, and opens the form the catalog publishes for an update where it lists the

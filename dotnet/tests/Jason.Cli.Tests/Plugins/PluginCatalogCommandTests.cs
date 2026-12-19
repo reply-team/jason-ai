@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Cli.Plugins;
+using Jason.Contracts.Api;
+using Jason.Contracts.Discovery;
 using Jason.Runtime.Tests;
 
 namespace Jason.Cli.Tests.Plugins;
@@ -692,10 +694,14 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         var help = Regex.Replace(_out.ToString(), @"\s+", " ");
         Assert.Contains("https://plugins.jasonharness.ai/catalog.json", help, StringComparison.Ordinal);
         Assert.Contains("reads no settings", help, StringComparison.Ordinal);
-        Assert.Contains("asks the runtime nothing", help, StringComparison.Ordinal);
         if (verb == "search")
         {
+            Assert.Contains("asks the runtime nothing", help, StringComparison.Ordinal);
             Assert.Contains("never sent", help, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("In JSON it asks the runtime nothing; under --human it asks only plugin list", help, StringComparison.Ordinal);
         }
     }
 
@@ -706,5 +712,116 @@ public sealed partial class PluginCatalogCommandTests : IDisposable
         using var document = JsonDocument.Parse(Fixture());
         Assert.Equal(2, document.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Equal(30, document.RootElement.GetProperty("plugins").GetArrayLength());
+    }
+
+    // jason plugin info --human on a plugin that is placed here: it says so, with the version placed, and offers no
+    // install; it names jason plugin update where the catalog lists a newer version than the one placed. What is placed
+    // is what the runtime's plugin.list answers, asked under --human alone: the JSON keeps its shape and asks the
+    // runtime nothing.
+    private static readonly RuntimeDescriptor Live = new("v1", "0.52.4", "rt_LIVE", 77, "http://127.0.0.1:5000", "the-token", DateTimeOffset.UnixEpoch);
+
+    /// <summary>The operations the runtime was asked, in order.</summary>
+    private readonly List<string> _asked = [];
+
+    /// <summary>The catalog at its address, and a runtime at the descriptor's that lists <paramref name="placed"/> as loaded.</summary>
+    private FakeHandler CatalogAndRuntime(params (string Id, string Version)[] placed) => new(request =>
+    {
+        if (request.RequestUri!.Host == "127.0.0.1")
+        {
+            _asked.Add(request.RequestUri.AbsolutePath);
+            var plugins = new JsonArray([.. placed.Select(each => (JsonNode)new JsonObject
+            {
+                ["id"] = each.Id,
+                ["version"] = each.Version,
+                ["kind"] = "notification",
+                ["status"] = "valid",
+            })]);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(new JsonObject { ["plugins"] = plugins }.ToJsonString(), Encoding.UTF8, "application/json"),
+            };
+        }
+
+        _requests.Add(request);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Fixture(), Encoding.UTF8, "application/json") };
+    });
+
+    private string Said() => Regex.Replace(_out.ToString(), @"\s+", " ");
+
+    [Fact]
+    public async Task Info_for_a_person_on_a_placed_plugin_says_it_is_placed_with_its_version_and_offers_no_install()
+    {
+        _paths.WriteDescriptor(Live);
+
+        var exit = await RunAsync(CatalogAndRuntime(("telegram", "1.0.0")), "plugin", "info", "telegram", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        var text = Said();
+        Assert.Contains("Telegram (telegram) is ready, and it is placed here: 1.0.0.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("jason plugin install", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("jason plugin update", text, StringComparison.Ordinal);
+        Assert.Equal(["/v1/" + Operations.PluginList], _asked);
+    }
+
+    [Fact]
+    public async Task Info_for_a_person_on_a_placed_plugin_older_than_the_catalog_s_names_the_update_line()
+    {
+        _paths.WriteDescriptor(Live);
+
+        var exit = await RunAsync(CatalogAndRuntime(("journal-forwarder", "1.8.2")), "plugin", "info", "journal-forwarder", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        var text = Said();
+        Assert.Contains("Journal forwarder (journal-forwarder) is ready, and it is placed here: 1.8.2.", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "The catalog lists 1.9.0: jason plugin update journal-forwarder brings it to what this release publishes, and jason update check says whether a newer release publishes more.",
+            text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("jason plugin install", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Info_for_a_person_on_a_plugin_that_is_not_placed_still_names_the_install_line()
+    {
+        _paths.WriteDescriptor(Live);
+
+        var exit = await RunAsync(CatalogAndRuntime(("slack", "1.0.0")), "plugin", "info", "telegram", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        var text = Said();
+        Assert.Contains("Telegram (telegram) is ready: jason plugin install telegram places it where this release publishes it", text, StringComparison.Ordinal);
+        Assert.Contains("It is not placed here.", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>With no runtime to ask, what is placed is not known: the line says so, and the install line stays.</summary>
+    [Fact]
+    public async Task Info_for_a_person_with_no_runtime_says_what_is_placed_was_not_read_and_still_exits_0()
+    {
+        var exit = await RunAsync(CatalogAndRuntime(), "plugin", "info", "telegram", "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        var text = Said();
+        Assert.Contains("jason plugin install telegram places it", text, StringComparison.Ordinal);
+        Assert.Contains("Whether it is placed here was not read: no runtime answered; jason plugin list says it once one runs.", text, StringComparison.Ordinal);
+        Assert.Empty(_asked);
+    }
+
+    /// <summary>The JSON keeps its shape, and asks the runtime nothing: what is placed is <c>plugin list</c>'s to answer.</summary>
+    [Fact]
+    public async Task Info_in_json_keeps_its_shape_and_asks_the_runtime_nothing()
+    {
+        _paths.WriteDescriptor(Live);
+
+        var exit = await RunAsync(CatalogAndRuntime(("telegram", "1.0.0")), "plugin", "info", "telegram");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Empty(_asked);
+        Assert.Equal(
+            [
+                "catalog", "id", "name", "description", "state", "kind", "author", "source_type", "category", "tags", "version",
+                "digest", "license", "stars", "repo", "path", "url", "operations", "capabilities", "install_command",
+            ],
+            Printed().AsObject().Select(member => member.Key));
+        Assert.Equal("jason plugin install telegram", (string?)Printed()["install_command"]);
     }
 }

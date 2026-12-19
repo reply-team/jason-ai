@@ -1,7 +1,9 @@
 using System.CommandLine;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Jason.Cli.Human;
 using Jason.Cli.Plugins;
+using Jason.Contracts.Api;
 using Jason.Contracts.Execution;
 using Jason.Contracts.Json;
 using Jason.Contracts.Plugins;
@@ -48,14 +50,16 @@ public sealed record PluginInfoResponse(
 /// <c>plugin search</c> and <c>plugin info</c>: the plugin store's catalog, read from the address this CLI was built with or
 /// the one <c>--catalog</c> names, as <c>plugin install</c> reads the release feed. Two of the declared exceptions of the
 /// verb map: no operation stands behind either, since the catalog is a file on the web and not the runtime's to know.
-/// They read no settings, ask the runtime nothing and change nothing.
+/// They read no settings and change nothing. <c>search</c> asks the runtime nothing, and neither does <c>info</c> in JSON;
+/// under <c>--human</c> <c>info</c> asks only <c>plugin.list</c>, so a person is told a plugin is placed here rather than
+/// offered its install.
 /// </summary>
 internal static class PluginCatalogCommands
 {
-    private static string Contract =>
-        $"It reads one file, the plugin store's catalog, from {PluginCatalog.Default} or the address --catalog names, and nothing "
-        + "else: it reads no settings, asks the runtime nothing and changes nothing. Offline, it says so and exits 1; a catalog "
-        + "written in a newer version of its format is refused, and a newer Jason reads it.";
+    private static string Contract(string runtime) =>
+        $"It reads one file, the plugin store's catalog, from {PluginCatalog.Default} or the address --catalog names: it reads "
+        + $"no settings and changes nothing. {runtime} Offline, it says so and exits 1; a catalog written in a newer version of "
+        + "its format is refused, and a newer Jason reads it.";
 
     public static Command Search(CliEnvironment env)
     {
@@ -65,7 +69,7 @@ internal static class PluginCatalogCommands
             + "description, kind, category or a tag, in any case. The words are matched on this machine after the catalog "
             + "arrived and are never sent anywhere. Each entry is printed brief: its id, name, state (ready, or coming_soon: "
             + "planned by the Reply team and not installable) and kind, and its tags; jason plugin info <id> says the rest. "
-            + Contract);
+            + Contract("It asks the runtime nothing."));
         var words = new Argument<string[]>("words")
         {
             Description = "Words to look for. None lists every entry.",
@@ -91,8 +95,11 @@ internal static class PluginCatalogCommands
             "info",
             "Say what the plugin store's catalog knows of one plugin: its state in plain words — ready, with the line that "
             + "installs it where it is one of Jason's own, or coming soon, planned by the Reply team and not installable — its "
-            + "description, author, version, content digest and licence, and what its package asks for. "
-            + Contract);
+            + "description, author, version, content digest and licence, and what its package asks for. Under --human it also "
+            + "says whether it is placed here, with the version placed: a plugin placed here is not offered for install, and "
+            + "where the catalog lists a newer version than the one placed, jason plugin update <id> is named. "
+            + Contract("In JSON it asks the runtime nothing; under --human it asks only plugin list, which says what is placed, "
+                + "and with no runtime answering it says that this was not read, still exits 0, and starts none."));
         var id = new Argument<string>("id") { Description = "The plugin's id, as the catalog names it." };
         var catalog = CatalogOption();
         var human = VerbOptions.Human();
@@ -176,8 +183,46 @@ internal static class PluginCatalogCommands
             found.Operations,
             found.Capabilities,
             found.InstallCommand);
-        env.Out.WriteLine(human ? Described(found) : JsonSerializer.Serialize(response, JasonJson.Options));
+        env.Out.WriteLine(human
+            ? Described(found, await PlacedAsync(env, found.Id, cancellationToken).ConfigureAwait(false))
+            : JsonSerializer.Serialize(response, JasonJson.Options));
         return ExitCodes.Success;
+    }
+
+    /// <summary>Whether a package of the id is placed here, by the runtime's <c>plugin.list</c>, with the version it gives; or why that was not read.</summary>
+    private sealed record Placement(bool? Placed, string? Version, string? Unread);
+
+    /// <summary>
+    /// What is placed here, as <c>plugin list</c> answers it: asked under <c>--human</c> alone, so a person is never offered
+    /// the install of what is placed. A runtime that does not answer leaves it unread, said in one line, and the verb still
+    /// answers what the catalog says; no runtime is started.
+    /// </summary>
+    private static async Task<Placement> PlacedAsync(CliEnvironment env, string id, CancellationToken cancellationToken)
+    {
+        const string NotRead = "Whether it is placed here was not read: no runtime answered; jason plugin list says it once one runs.";
+        using var unasked = new StringWriter();
+        var (_, response) = await OperationRunner.SendAsync(env with { Out = unasked }, Operations.PluginList, RequestBody.Empty(), cancellationToken).ConfigureAwait(false);
+        if (response is not { IsSuccess: true })
+        {
+            return new Placement(null, null, response is null ? NotRead : "Whether it is placed here was not read: the runtime refused plugin list; jason plugin list says why.");
+        }
+
+        try
+        {
+            if (JsonNode.Parse(response.Body)?["plugins"] is not JsonArray plugins)
+            {
+                return new Placement(null, null, NotRead);
+            }
+
+            var held = plugins.OfType<JsonObject>().FirstOrDefault(plugin => plugin["id"] is JsonValue value && value.TryGetValue<string>(out var named) && named == id);
+            return held is null
+                ? new Placement(false, null, null)
+                : new Placement(true, held["version"] is JsonValue version && version.TryGetValue<string>(out var text) ? text : null, null);
+        }
+        catch (JsonException)
+        {
+            return new Placement(null, null, NotRead);
+        }
     }
 
     /// <summary>
@@ -284,23 +329,45 @@ internal static class PluginCatalogCommands
         return RenderText.Lines(lines);
     }
 
-    private static string Described(PluginCatalogEntry entry)
+    /// <summary>
+    /// One entry for a person. A ready plugin of Jason's own that is placed here is said as placed, with the version placed,
+    /// and never offered for install; where the catalog lists a newer version, the line that updates it is named instead.
+    /// </summary>
+    private static string Described(PluginCatalogEntry entry, Placement placement)
     {
+        var placedVersion = placement.Version is { } given ? Shown(given) : null;
+        var own = placement.Placed == true && entry.InstallCommand is not null;
         var state = entry.State switch
         {
+            PluginCatalogState.Ready when own => $"{Shown(entry.Name)} ({entry.Id}) is ready, and it is placed here{(placedVersion is null ? string.Empty : $": {placedVersion}")}.",
             PluginCatalogState.Ready when entry.InstallCommand is { } line => $"{Shown(entry.Name)} ({entry.Id}) is ready: {line} places it where this release publishes it; jason update check says whether a newer release does.",
             PluginCatalogState.Ready => $"{Shown(entry.Name)} ({entry.Id}) is ready in the catalog, and is not one of Jason's own: this release places only the packages it publishes, so no command here installs it.",
             PluginCatalogState.ComingSoon => $"{Shown(entry.Name)} ({entry.Id}) is coming soon: the Reply team plans it, and it cannot be installed yet.",
             _ => $"{Shown(entry.Name)} ({entry.Id}) cannot be installed: the catalog says it is '{Shown(entry.Availability)}'.",
         };
-        var lines = new List<string>
+        var lines = new List<string> { state };
+        if (own)
         {
-            state,
-            Shown(entry.Description),
+            if (entry.UpdateCommand(placement.Version) is { } update)
+            {
+                lines.Add($"The catalog lists {Shown(entry.Version!)}: {update} brings it to what this release publishes, and jason update check says whether a newer release publishes more.");
+            }
+        }
+        else
+        {
+            lines.Add(placement.Placed switch
+            {
+                true => $"It is placed here{(placedVersion is null ? string.Empty : $": {placedVersion}")}.",
+                false => "It is not placed here.",
+                null => placement.Unread!,
+            });
+        }
+
+        lines.Add(Shown(entry.Description));
+        lines.Add(
             $"A {Shown(entry.Kind)} plugin{(entry.Author is { } author ? $" by {Shown(author)}" : string.Empty)}{(entry.SourceType == "official" ? ", official" : string.Empty)}."
             + (entry.Category is { } category ? $" Category: {Shown(category)}." : string.Empty)
-            + $" Tags: {string.Join(", ", entry.Tags.Select(Shown))}.",
-        };
+            + $" Tags: {string.Join(", ", entry.Tags.Select(Shown))}.");
         if (entry.Version is { } version)
         {
             lines.Add($"Version {Shown(version)}{(entry.Digest is { } digest ? $", {Shown(digest)}" : string.Empty)}{(entry.License is { } license ? $", licence {Shown(license)}" : string.Empty)}.");

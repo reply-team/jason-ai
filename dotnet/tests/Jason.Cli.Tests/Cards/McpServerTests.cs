@@ -1489,6 +1489,7 @@ public sealed class PluginsCardTests
     public async Task A_ready_entry_of_jasons_own_shows_official_in_place_of_stars_and_the_one_command_that_installs_it()
     {
         using var runtime = Holding();
+        runtime.Answer("plugin.list", """{"plugins":[]}""");
 
         var card = await CardAsync(runtime, One("reply"));
         var plugin = card["plugin"]!;
@@ -1501,11 +1502,64 @@ public sealed class PluginsCardTests
         Assert.Equal("sha256:abcd", plugin["digest"]!.GetValue<string>());
         Assert.Equal("provider", plugin["kind"]!.GetValue<string>());
         Assert.Equal("What Reply does, in one line.", plugin["description"]!.GetValue<string>());
+        Assert.False(card["placed"]!.GetValue<bool>());
+        Assert.Null(card["update_command"]);
+        Assert.Equal(
+            "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. The card installs nothing.",
+            card["summary"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A plugin placed here is not offered for install: the card says it is placed, with the version placed, and names no
+    /// install; the command stays the catalog's fact in the answer, which the card does not draw for a placed one.
+    /// </summary>
+    [Fact]
+    public async Task A_ready_entry_placed_here_at_the_catalog_s_version_is_said_as_placed_and_offers_no_install_or_update()
+    {
+        using var runtime = Holding();
+
+        var card = await CardAsync(runtime, One("reply"));
+
         Assert.True(card["placed"]!.GetValue<bool>());
         Assert.Equal("1.4.0", card["placed_version"]!.GetValue<string>());
+        Assert.Null(card["update_command"]);
         Assert.Equal(
-            "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is placed here. The card installs nothing.",
+            "reply is ready and one of Jason's own, and it is placed here: 1.4.0, the version the catalog lists. The card installs nothing.",
             card["summary"]!.GetValue<string>());
+    }
+
+    /// <summary>Where the catalog lists a newer version than the one placed, the card names the line that updates it, never the install.</summary>
+    [Fact]
+    public async Task A_ready_entry_placed_here_older_than_the_catalog_s_names_the_update_line()
+    {
+        using var runtime = Holding();
+        runtime.Answer("plugin.list", """{"plugins":[{"id":"reply","version":"1.3.9","kind":"provider","status":"valid"}]}""");
+
+        var card = await CardAsync(runtime, One("reply"));
+
+        Assert.True(card["placed"]!.GetValue<bool>());
+        Assert.Equal("1.3.9", card["placed_version"]!.GetValue<string>());
+        Assert.Equal("jason plugin update reply", card["update_command"]!.GetValue<string>());
+        Assert.Equal(
+            "reply is ready and one of Jason's own, and it is placed here: 1.3.9. The catalog lists 1.4.0: `jason plugin update reply` brings it to what this release publishes, and `jason update check` says whether a newer release publishes more. The card installs nothing.",
+            card["summary"]!.GetValue<string>());
+    }
+
+    /// <summary>A version placed that is newer than the catalog's, or one that is no version, names no update.</summary>
+    [Theory]
+    [InlineData("1.5.0")]
+    [InlineData("1.4.1-dev")]
+    [InlineData("handmade")]
+    public async Task A_placed_version_the_catalog_s_is_not_newer_than_names_no_update(string placed)
+    {
+        using var runtime = Holding();
+        runtime.Answer("plugin.list", "{\"plugins\":[{\"id\":\"reply\",\"version\":\"" + placed + "\",\"kind\":\"provider\",\"status\":\"valid\"}]}");
+
+        var card = await CardAsync(runtime, One("reply"));
+
+        Assert.True(card["placed"]!.GetValue<bool>());
+        Assert.Null(card["update_command"]);
+        Assert.DoesNotContain("jason plugin install", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Fact]

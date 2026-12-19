@@ -2,8 +2,8 @@
 // card of one entry, which an agent shows when it offers a plugin. Pure markup from the answer alone, made with the
 // console's `html` tag, which escapes every value it interpolates: every word of the catalog is the store's text, and
 // the server has already shown each control character, direction override or line separator as U+FFFD. Nothing here
-// installs: the one command a ready plugin of Jason's own is installed by is shown as text, and the only buttons put
-// fixed words into the composer.
+// installs: the one command a ready plugin of Jason's own is installed by, or for one placed here the one it is updated
+// by where the catalog lists a newer version, is shown as text, and the only buttons put fixed words into the composer.
 import { act } from '../console/actions';
 import { html, type Html } from '../console/html';
 import type { PluginFacts, PluginRow, PluginsFacts, PluginState } from './answer';
@@ -131,9 +131,31 @@ function placedLine(facts: PluginFacts): string | null {
 }
 
 /**
+ * The one command the card names, as text: none for a plugin placed here unless the catalog lists a newer version than
+ * the one placed, which names the line that updates it; the line that installs it for a ready plugin of Jason's own that
+ * is not placed here, or where what is placed was not read.
+ */
+function commandView(facts: PluginFacts, ready: boolean): Html | null {
+    const plugin = facts.plugin;
+    if (plugin === null || !ready) return null;
+    if (facts.placed === true)
+        return facts.updateCommand === null
+            ? null
+            : html`<div class="card-lab">
+                      ${plugin.version === null ? 'To update it' : `To update it to ${plugin.version}`}
+                  </div>
+                  <div class="card-line"><code>${facts.updateCommand}</code></div>`;
+    return plugin.installCommand === null
+        ? null
+        : html`<div class="card-lab">To install it</div>
+              <div class="card-line"><code>${plugin.installCommand}</code></div>`;
+}
+
+/**
  * The card of one entry: its description, its state, Official where it is Jason's own, its kind, tags and what else the
  * catalog says, whether it is placed here, and for a ready plugin of Jason's own the one command that installs it, as
- * text. A Coming soon entry shows no command, version, digest or stars; All plugins asks for the Plugins card.
+ * text, or, where it is placed here, the one that updates it where the catalog lists a newer version. A Coming soon
+ * entry shows no command, version, digest or stars; All plugins asks for the Plugins card.
  */
 export function pluginView(facts: PluginFacts, canSend: boolean): Html {
     const plugin = facts.plugin;
@@ -153,13 +175,7 @@ export function pluginView(facts: PluginFacts, canSend: boolean): Html {
             ${ready ? fact('Digest', plugin.digest) : null} ${ready ? fact('Licence', plugin.license) : null}
             ${ready && !plugin.official ? fact('Stars', plugin.stars) : null}
         </dl>
-        ${placed === null ? null : html`<div class="card-line meta">${placed}</div>`}
-        ${
-            ready && plugin.installCommand !== null
-                ? html`<div class="card-lab">To install it</div>
-                      <div class="card-line"><code>${plugin.installCommand}</code></div>`
-                : null
-        }
+        ${placed === null ? null : html`<div class="card-line meta">${placed}</div>`} ${commandView(facts, ready)}
         ${all}
         <div class="card-line meta jcards-foot">The card installs nothing.</div>`;
 }
