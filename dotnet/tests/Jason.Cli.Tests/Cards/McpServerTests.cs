@@ -1506,9 +1506,29 @@ public sealed class PluginsCardTests
         Assert.Null(card["update_command"]);
         Assert.Equal(
             "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. "
-            + "Its Install button puts the sentence \"Install the plugin this card shows.\" into the message box: that sentence is the person's yes to installing reply, "
-            + "the plugin of the last Plugin card drawn, and where no Plugin card was drawn in the conversation, ask which plugin. The card installs nothing.",
+            + "Its Install button puts the sentence \"Install the plugin this card shows.\" into the message box: that sentence names no plugin, and is the person's yes "
+            + "to installing reply only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
+            + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.",
             card["summary"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A host that draws no page, Claude Code in a terminal say, shows no Install button: the summary names none, and the
+    /// person's yes is asked in words.
+    /// </summary>
+    [Fact]
+    public async Task A_host_that_draws_no_page_is_told_of_no_install_button()
+    {
+        using var runtime = Holding();
+        runtime.Answer("plugin.list", """{"plugins":[]}""");
+
+        var result = (await runtime.TranscriptAsync(One("reply")))[0]["result"]!;
+        var summary = result["structuredContent"]!["summary"]!.GetValue<string>();
+
+        Assert.Equal(
+            "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. The card installs nothing.",
+            summary);
+        Assert.DoesNotContain("Install the plugin this card shows.", summary, StringComparison.Ordinal);
     }
 
     /// <summary>

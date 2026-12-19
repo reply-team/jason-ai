@@ -68,9 +68,12 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   catalog lists a newer version than the one placed (the answer's `update_command`, null otherwise). A Coming soon entry shows no command, version, digest or stars, whatever the file
   says. On a ready plugin of Jason's own that the card knows is not placed here, Install puts the sentence "Install the
   plugin this card shows." into your message box: fixed words, with no id and no word of the catalog. Sent, it is your yes
-  to the plugin of the last Plugin card your agent drew in the conversation, and your agent installs that one; where it
-  drew none, your agent asks which plugin you mean. Where Claude Code's plugin does not send it for you, the sentence stays
-  in the box for you to send. Beside it, All plugins asks for the Plugins card. An id the catalog does not list is said as
+  only where the last Plugin card your agent drew in the conversation shows Install, and no other Plugin card it drew
+  showed Install for another plugin: your agent then installs the plugin of that card. Where the last Plugin card drawn
+  shows no Install, where Plugin cards showed Install for more than one plugin, or where your agent drew none, it asks
+  which plugin you mean and installs nothing before your answer. Claude Code's plugin sends Install for you only while
+  the Plugin card drawn last shows it (below); where it does not send it, the sentence stays in the box for you to
+  send. Beside it, All plugins asks for the Plugins card. An id the catalog does not list is said as
   that.
 
 Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
@@ -155,6 +158,11 @@ shows, or the creation of the agent it proposes. When the agent draws a Start ca
 box from before it, a Go included, stays there for you. After it, a Go you press on an earlier Start card is sent only
 where its words are the later card's own: a Go that starts another agent stays in the box, while the Go that creates
 the agent proposed reads the same on every Start card, so it is sent as the later card's own Go would be.
+Install is sent the same way: only after a Plugin card that shows it, and only while the Plugin card the agent drew
+last shows it. When the agent draws a Plugin card, any sentence still waiting in the box from before it, an Install
+included, stays there for you; after a Plugin card that shows no Install, an Install you press on an earlier card stays
+in the box. Install names no plugin, so one you press on an earlier card after a later card that shows Install too is
+sent as the later card's would be, and your agent, whose cards showed Install for two plugins, asks which you mean.
 Your Stop ends it at once: nothing more is sent until the agent draws
 a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
 sent goes back into it.
@@ -265,8 +273,9 @@ sends for you, but it is your message: the agent answers it as your words, and G
   read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 - While the plugin reads the message box, anything that can put text into it, another plugin or a page among them, and
   write a fresh stamp after one of Jason's own sentences, alone in the box or into your draft, can make the plugin send
-  that sentence as your message: only those sentences, never other text, one for each card the agent drew, and a Go
-  only as the Start card drawn last shows it. A sentence without a stamp, or with a stamp the plugin saw before, is
+  that sentence as your message: only those sentences, never other text, one for each card the agent drew, a Go only
+  as the Start card drawn last shows it, and Install only where the Plugin card drawn last shows it, which your agent
+  takes as your yes to that card's plugin. A sentence without a stamp, or with a stamp the plugin saw before, is
   never sent: so a recall from history is not. A press that puts the very text the box already holds is not seen, and
   that sentence waits for your Enter.
 - The stamp is plain text: you may see it in the box for a moment before the sentence is sent, and it stays there with

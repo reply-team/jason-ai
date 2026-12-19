@@ -102,8 +102,10 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
-    /// The card's Install button puts fixed words into the message box, naming no plugin: the skill teaches that they are
-    /// the person's yes to the plugin of the last Plugin card drawn, and that with no such card the agent asks which plugin.
+    /// The card's Install button puts fixed words into the message box, naming no plugin, and a press on an older card reads
+    /// as a press on the last: the skill teaches that they are the person's yes only where the last Plugin card drawn showed
+    /// Install and no other showed it for another plugin, and that otherwise, the last card without Install, two cards with
+    /// it, or no card, the agent asks which plugin and installs nothing before the answer.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
@@ -111,8 +113,15 @@ public partial class InteractiveSkillTests
     {
         var skill = Flattened(OfferingAPlugin);
         Assert.Contains("\"Install the plugin this card shows.\"", skill, StringComparison.Ordinal);
-        Assert.Contains("is the person's yes to the plugin of the last Plugin card drawn in this conversation", skill, StringComparison.Ordinal);
-        Assert.Contains("With no Plugin card drawn in this conversation, it names no plugin: ask which one, and install nothing before the answer.", skill, StringComparison.Ordinal);
+        Assert.Contains(
+            "It is the person's yes only where the last Plugin card drawn in this conversation showed Install, and no other Plugin card drawn in it showed Install for another plugin: it is then the yes to that card's plugin",
+            skill,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Where the last Plugin card drawn showed no Install (placed here, Coming soon, an outside author's, or drawn while what is placed was not read), where the Plugin cards drawn in it showed Install for more than one plugin, or where no Plugin card was drawn in this conversation, it names no plugin: ask which one, naming the plugins the cards showed, and install nothing before the answer.",
+            skill,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("is the person's yes to the plugin of the last Plugin card drawn in this conversation", skill, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -132,7 +132,7 @@ internal static class PluginsCard
     }
 
     /// <summary>The card of one entry of the catalog: what it is, its state, whether it is placed here, and the line that installs it where this release does.</summary>
-    public static async Task<CardAnswer> OneAsync(CliEnvironment env, CardReads? reads, string? unread, string id, DateTimeOffset now, CancellationToken cancellationToken)
+    public static async Task<CardAnswer> OneAsync(CliEnvironment env, CardReads? reads, string? unread, string id, DateTimeOffset now, bool drawsPage, CancellationToken cancellationToken)
     {
         var (catalog, failed, placed) = await ReadAsync(env, reads, unread, cancellationToken).ConfigureAwait(false);
 
@@ -213,11 +213,13 @@ internal static class PluginsCard
         };
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
 
-        // The card draws Install on a ready plugin of Jason's own known not to be placed here; its sentence names no plugin,
-        // so the agent is told here which one it means, and what to do where it meets the sentence with no card drawn.
-        var button = install is not null && official && placed.ById is not null && where is null
-            ? $" Its Install button puts the sentence \"{InstallSentence}\" into the message box: that sentence is the person's yes to installing {entry.Id}, "
-                + "the plugin of the last Plugin card drawn, and where no Plugin card was drawn in the conversation, ask which plugin."
+        // The card draws Install on a ready plugin of Jason's own known not to be placed here, and only in a host that draws
+        // its page. The sentence names no plugin, and a press on an older card reads as one on the last, so the agent is told
+        // here when it is the yes to this one, and to ask where it is not.
+        var button = drawsPage && install is not null && official && placed.ById is not null && where is null
+            ? $" Its Install button puts the sentence \"{InstallSentence}\" into the message box: that sentence names no plugin, and is the person's yes to installing {entry.Id} "
+                + "only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
+                + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer."
             : string.Empty;
         card["summary"] = $"{state} {here}{button} {NoAct}";
         return CardAnswer.Of(card);
