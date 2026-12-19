@@ -75,7 +75,7 @@ the one sentence below. Where the tool is not there, the sentence alone.
   On a ready plugin of Jason's own not placed here, the card's summary says so: right after the card, call the plugin
   strip, `mcp__jason__plugin`, which draws the person's own Install button under the card in Claude Code's desktop app.
   A press sends the sentence "Install the plugin this card shows." as the person's own message. The sentence names no
-  plugin, and a press under an older card reads as one on the last. It is the person's yes only where the last Plugin card drawn in this conversation showed Install, and no
+  plugin, and the strip sends it only from under the last Plugin card drawn: a press under an older strip sends nothing. It is the person's yes only where the last Plugin card drawn in this conversation showed Install, and no
   other Plugin card drawn in it showed Install for another plugin: it is then the yes to that card's plugin, the one
   whose `plugin_id` you gave, and you run its `install_command` as above. Where the last Plugin card drawn showed no
   Install (placed here, Coming soon, an outside author's, or drawn while what is placed was not read), where the Plugin

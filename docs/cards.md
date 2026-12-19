@@ -74,7 +74,8 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   drew in the conversation shows Install, and no other Plugin card it drew showed Install for another plugin: your agent
   then installs the plugin of that card. Where the last Plugin card drawn shows no Install, where Plugin cards showed
   Install for more than one plugin, or where your agent drew none, it asks which plugin you mean and installs nothing
-  before your answer. On the card, All plugins asks for the Plugins card. An id the catalog does not list is said as
+  before your answer. A press under the strip of an older Plugin card, after a later one was drawn, sends nothing: the
+  strip says so, and Install under the later card is the press that counts. On the card, All plugins asks for the Plugins card. An id the catalog does not list is said as
   that.
 
 Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
@@ -243,9 +244,11 @@ the exception: they are drawn from the catalog all the same, and say that what i
   summary has your agent call the strip there. A press sends one fixed sentence as your own message, as the agents
   strip's do and on the same rules: "Install the plugin this card shows.", with no id and no word of the catalog. It
   installs nothing itself: your agent installs on that turn, and takes the sentence as your yes only as the Plugin card
-  above says (section 1), so a press under an older card, after a later card showed Install for another plugin, makes it
-  ask which you mean. Where the last Plugin card drawn offers no Install, or none was drawn, the strip says so in a line
-  and draws no button. The button is drawn in the desktop app only: elsewhere a line says to tell the agent in words
+  above says (section 1). The sentence names no plugin, so the strip sends it only from under the last Plugin card drawn:
+  a press under the strip of an older card, after a later Plugin card was drawn, sends nothing and the strip says "A later
+  Plugin card was drawn: press Install under it, or tell the agent in words." A Plugin card whose call failed or was
+  refused counts as a later card, and offers no Install. Where the last Plugin card drawn offers no Install, or none was
+  drawn, the strip says so in a line and draws no button. The button is drawn in the desktop app only: elsewhere a line says to tell the agent in words
   whether to install the plugin.
 
 ## 4. A card is not an act

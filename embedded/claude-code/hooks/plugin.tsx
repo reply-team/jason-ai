@@ -9,7 +9,7 @@ import { answered } from './bridge-core'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 import {
-  answerSentence, INSTALL_CONSENT, INSTALL_SENTENCE, INSTALL_WORDS, installOf, LINE, NO_BUTTONS_HERE, NO_CALL, NO_INSTALL,
+  answerSentence, INSTALL_CONSENT, INSTALL_SENTENCE, INSTALL_WORDS, installOf, LATER_CARD, LINE, NO_BUTTONS_HERE, NO_CALL, NO_INSTALL,
   PLUGIN_CARD_TOOL,
 } from './plugin-core'
 
@@ -25,7 +25,10 @@ export const PLUGIN_TOOL = 'mcp__jason__plugin'
 
 const calls = atom({ plugin: 'jason', key: 'pluginCalls' } as const, null, { shape: 'plugin-call-1' })
 const presses = atom({ plugin: 'jason', key: 'pluginPresses' } as const, noPresses, { shape: 'plugin-presses-1' })
-/** What the last Plugin card drawn in the session offered, read from its answer; null before any was drawn. */
+/**
+ * What the last Plugin card call of the session left: whether its answer offers Install, and a count every call of the card's
+ * tool raises, answered or not, which a strip keeps from its own call to tell a later card from its own. Null before any call.
+ */
 const lastCard = atom({ plugin: 'jason', key: 'pluginCard' } as const, null, { shape: 'plugin-card-1' })
 
 const DESCRIPTION = [
@@ -52,24 +55,23 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
   on('tool.judge', { tool: PLUGIN_TOOL }, async ($, e, next) =>
     e.ceiling !== undefined || e.isCeilingUnread === true || (await inert($)) ? next(e) : { decision: 'allow', reason: PLUGIN_JUDGED })
 
-  // The Plugin card's call, passed through untouched: where it answered, whether its answer offers Install is kept as the
-  // last Plugin card's. A call that ended in an error or a refusal drew no card and changes nothing.
+  // The Plugin card's call, passed through untouched: whether its answer offers Install is kept as the last Plugin card's,
+  // with the count raised. A call that ended in an error or a refusal offers none, so a strip after it draws no Install, and
+  // it raises the count too: a strip drawn before it no longer stands under the last card.
   on('tool.call', { tool: PLUGIN_CARD_TOOL as `mcp__${string}__${string}` }, async ($, e, next) => {
     const result = await next(e)
-    if (answered(result)) {
-      const card: JasonPluginCard = { install: installOf(result.result) }
-      await update($, lastCard, () => card).catch(() => undefined)
-    }
+    const install = answered(result) && installOf(result.result)
+    await update($, lastCard, held => ({ install, seq: (held?.seq ?? 0) + 1 }) satisfies JasonPluginCard).catch(() => undefined)
     return result
   })
 
-  // The model's call: nothing is read but what the last Plugin card offered, which is fixed with the call, so its row
-  // draws Install only where that card offered it.
+  // The model's call: nothing is read but what the last Plugin card offered and its count, which are fixed with the call, so
+  // its row draws Install only where that card offered it, and a press knows which card it stands under.
   on('tool.run', { tool: PLUGIN_TOOL }, async ($, e) => {
     if (await inert($)) return { deny: 'The plugin strip is not available in this session.' }
     const surfaces = await $.session.surfaces()
     const card = await read($, lastCard)
-    const call: JasonPluginCall = { install: card?.install === true, line: null }
+    const call: JasonPluginCall = { install: card?.install === true, seq: card?.seq ?? 0, line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
     return { result: answerSentence(surfaces.some(isDecidingSurface), call.install) }
   }).catch(() => ({ deny: 'The plugin strip could not be drawn. The person says in words whether to install the plugin.' }))
@@ -110,6 +112,14 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
       if (!acts) return
       let sentRow: Expected | null = null
       try {
+        // The sentence carries no identity of the plugin it is about, so it goes only from the strip under the last Plugin
+        // card; one under an older card sends nothing, whatever the agent still remembers of the cards.
+        const held = await read($, member)
+        const last = await read($, lastCard)
+        if (held === null || last === null || last.seq !== held.seq) {
+          await update($, member, kept => (kept === null ? kept : { ...kept, line: LATER_CARD }))
+          return
+        }
         const { state } = await $.session.info()
         if (!maySendIn(state?.status)) {
           await update($, member, held => (held === null ? held : { ...held, line: STILL_WORKING }))

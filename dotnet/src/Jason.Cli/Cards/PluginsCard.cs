@@ -218,8 +218,8 @@ internal static class PluginsCard
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
 
         // Install, on a ready plugin of Jason's own known not to be placed here, is the plugin strip's, drawn under the card in a
-        // host that draws its page, so the agent is told here to call it. The sentence names no plugin, and a press on an
-        // older strip reads as one on the last card, so the agent is told when it is the yes to this one, and to ask where it
+        // host that draws its page, so the agent is told here to call it. The sentence names no plugin, and the strip sends it
+        // only from under the last Plugin card drawn, so the agent is told when it is the yes to this one, and to ask where it
         // is not.
         var button = drawsPage && install is not null && official && placed.ById is not null && where is null
             ? $" Right after this card, call {StripTool} so the person can install it with one press under the card. "

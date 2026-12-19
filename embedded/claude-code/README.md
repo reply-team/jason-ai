@@ -246,8 +246,9 @@ The tool reads nothing the model passes. The module hears each `show_plugin` cal
 (`mcp__plugin_jason_jason__show_plugin`), passes it through untouched, and where it answered keeps whether its answer
 offers Install, by the rule the card's page reads it by (`installOf` in `hooks/plugin-core.ts`, held equal to
 `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of Jason's own, with its install
-line, known not to be placed here. A call that ended in an error or a refusal drew no card and changes nothing. The
-strip's call fixes what the last Plugin card offered, and answers the model one sentence saying where the button is, or
+line, known not to be placed here. It also keeps a count that every such call raises, answered or not: a call that ended
+in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
+fixes what the last Plugin card offered and its count, and answers the model one sentence saying where the button is, or
 why none is drawn.
 
 Under the call's row: one line ("A press sends its words as your message: Install asks the agent to install the plugin
@@ -256,8 +257,10 @@ the call offered Install; where it offered none, or none was drawn, a line says 
 one fixed sentence, "Install the plugin this card shows.", with `$.prompt.submit({ text, asUser: true, consent })`, the
 consent saying only that the person pressed the strip's Install, and does nothing else: it installs nothing, starts no
 program, reads and writes no file, and writes nothing in Jason. The sentence carries no id and no word of the catalog.
-The agent installs on that turn, under the skills' rules: the sentence names no plugin, so a press under an older card
-reads as one on the last, and the agent takes it as the yes to the last card's plugin only where that card showed
+The agent installs on that turn, under the skills' rules: the sentence names no plugin, so a press reads the count again
+before anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
+sends nothing and the strip's line says "A later Plugin card was drawn: press Install under it, or tell the agent in
+words." Where the sentence is sent, the agent takes it as the yes to the last card's plugin only where that card showed
 Install and no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and
 installs nothing before the answer); the card's summary and the skill `offering-a-plugin` tell it so.
 

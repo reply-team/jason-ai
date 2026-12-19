@@ -200,7 +200,7 @@ for (const [name, card] of offersNone) {
   })
 }
 
-test('the last Plugin card decides: one that offers none after one that offers Install draws none; one that failed draws no card and changes nothing', async ($, on) => {
+test('the last Plugin card decides: one that offers none after one that offers Install draws none', async ($, on) => {
   const { setting } = setUp($, on)
   await pluginCard($, 'toolu_card_1')
   setting.card = { result: plugin({ placed: true }) }
@@ -208,10 +208,6 @@ test('the last Plugin card decides: one that offers none after one that offers I
   await call($, 'toolu_1')
   setting.card = { result: plugin() }
   await pluginCard($, 'toolu_card_3')
-  for (const failed of [{ error: true }, { deny: true }] as const) {
-    setting.card = failed
-    await pluginCard($, `toolu_card_${failed.error === true ? 'error' : 'deny'}`)
-  }
   await call($, 'toolu_2')
   const without = await $.ui.mount(row('desktop', 'toolu_1'))
   expect(await keys(without)).toEqual([])
@@ -220,6 +216,27 @@ test('the last Plugin card decides: one that offers none after one that offers I
   await without.unmount()
   await offered.unmount()
 })
+
+for (const failed of [{ error: true }, { deny: true }] as const) {
+  const how = failed.error === true ? 'errored' : 'was refused'
+  test(`a Plugin card's call that ${how} offers no Install: a strip after it draws none, even after a card that offered it`, async ($, on) => {
+    const { setting } = setUp($, on)
+    await pluginCard($, 'toolu_card_1')
+    setting.card = failed
+    await pluginCard($, 'toolu_card_2')
+    expect(await said($, 'toolu_1')).toBe('The last Plugin card drawn offers no Install, so no button is drawn under this call: the person says in words what they want. Say one sentence; the card shows the rest.')
+    const ui = await $.ui.mount(row('desktop', 'toolu_1'))
+    expect(await keys(ui)).toEqual([])
+    expect(await texts(ui)).toEqual([NO_INSTALL])
+    await ui.unmount()
+    setting.card = { result: plugin() }
+    await pluginCard($, 'toolu_card_3')
+    await call($, 'toolu_2')
+    const again = await $.ui.mount(row('desktop', 'toolu_2'))
+    expect(await keys(again)).toEqual([INSTALL])
+    await again.unmount()
+  })
+}
 
 for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
@@ -251,8 +268,10 @@ test('the sentence and the press\'s own words are fixed: no id, no name, nothing
   expect(INSTALL_CONSENT).toBe('The person pressed the "Install" button on Jason’s plugin strip.')
 })
 
-test('a press on an earlier strip after a later Plugin card sends the same words: the card\'s summary makes the agent ask which', async ($, on) => {
-  const { submitted, setting } = setUp($, on)
+const LATER = 'A later Plugin card was drawn: press Install under it, or tell the agent in words.'
+
+test('a press on an earlier strip after a later Plugin card sends nothing and says so; the later strip still sends', async ($, on) => {
+  const { submitted, setting, clock } = setUp($, on)
   await pluginCard($, 'toolu_card_1')
   await call($, 'toolu_1')
   setting.card = { result: plugin({ id: 'slack' }, { id: 'slack', install_command: 'jason plugin install slack' }) }
@@ -260,8 +279,43 @@ test('a press on an earlier strip after a later Plugin card sends the same words
   await call($, 'toolu_2')
   const earlier = await $.ui.mount(row('desktop', 'toolu_1'))
   await earlier.press({ key: INSTALL })
+  expect(submitted).toEqual([])
+  expect(await texts(earlier)).toEqual([LINE, LATER])
+  await clock.advance(agentsWaitMs)
+  const later = await $.ui.mount(row('desktop', 'toolu_2'))
+  await later.press({ key: INSTALL })
   expect(submitted).toEqual([{ text: INSTALL_SENTENCE, asUser: true }])
+  expect(await texts(later)).toEqual([LINE])
   await earlier.unmount()
+  await later.unmount()
+})
+
+test('a press on a strip after a later Plugin card that errored sends nothing and says so', async ($, on) => {
+  const { submitted, setting } = setUp($, on)
+  await pluginCard($, 'toolu_card_1')
+  await call($, 'toolu_1')
+  setting.card = { error: true }
+  await pluginCard($, 'toolu_card_2')
+  const ui = await $.ui.mount(row('desktop', 'toolu_1'))
+  await ui.press({ key: INSTALL })
+  expect(submitted).toEqual([])
+  expect(await texts(ui)).toEqual([LINE, LATER])
+  await ui.unmount()
+})
+
+test('a press on the strip of the last Plugin card sends; two strips after one card both send', async ($, on) => {
+  const { submitted, clock } = setUp($, on)
+  await pluginCard($)
+  await call($, 'toolu_1')
+  await call($, 'toolu_2')
+  const first = await $.ui.mount(row('desktop', 'toolu_1'))
+  await first.press({ key: INSTALL })
+  await clock.advance(agentsWaitMs)
+  const second = await $.ui.mount(row('desktop', 'toolu_2'))
+  await second.press({ key: INSTALL })
+  expect(submitted).toHaveLength(2)
+  await first.unmount()
+  await second.unmount()
 })
 
 test('a press the chain says came from another surface than the desktop app sends nothing', async ($, on) => {
