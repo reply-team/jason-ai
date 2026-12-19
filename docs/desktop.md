@@ -1351,9 +1351,10 @@ asks only about a change and about a few of Jason's own commands:
   `--feed`, `--root` or `--ref`; `jason ui install` with `--feed`; and `jason install` with `--retire`. The program or
   the command a role will be run by is such a source too: `jason profile create` and `jason profile update` keep a card
   with `--program`, `--cli-command` or `--file`. A `jason` whose words do not begin with a verb of the CLI, or with a
-  noun's help, is a card too: one with another word before the noun, and the executable's own modes that are no verb
-  (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, `mcp-server` and a link it is handed). Full access runs them, as it runs
-  any program. An act of your word
+  noun's help, is a card too: one with another word before the noun, the executable's own modes that are no verb
+  (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, `mcp-server` and a link it is handed), and a verb a newer
+  `jason` has that this desktop does not know. Plan only refuses every one of these, and Full access runs every one with
+  no card, `jason plugin remove` included, as it runs any program. An act of your word
   is written as the chat's instructions say, `--actor human:<you>` and a `--reason` in the agent's own words, each in
   single quotes where it holds letters outside ASCII. `jason --help`, `jason -h`, `jason --version` and the help of any
   noun or verb run with no card, those of the commands above included; any other `jason` that starts with an option is
