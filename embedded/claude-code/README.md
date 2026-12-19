@@ -249,9 +249,16 @@ person's yes. A strip's press is the person's own message, in one press.
 
 The tool reads nothing the model passes. The module hears each `show_plugin` call by its full name
 (`mcp__plugin_jason_jason__show_plugin`), passes it through untouched, and where it answered keeps whether its answer
-offers Install, by the rule the card's page reads it by (`installOf` in `hooks/plugin-core.ts`, held equal to
-`offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of Jason's own, with its install
-line, known not to be placed here. It also keeps a count that every such call raises, answered or not: a call that ended
+offers Install (`installOf` in `hooks/plugin-core.ts`). What a `tool.call` hook is given of an MCP tool's answer is the
+engine's record of the call, the transcript's `toolUseResult`, never the MCP result whole: Claude Code keeps its
+`structuredContent` aside, out of a hook's reach. In the desktop app, which draws the card's page, that record is the
+content blocks, the summary alone, so Install is offered where the summary carries the server's own sentence that tells
+the model to call the strip ("Right after this card, call mcp__jason__plugin so the person can install it with one press
+under the card.", `PluginsCard.InstallCue`, held equal to `INSTALL_CUE` by a test of the CLI), which the server writes by
+the card page's rule. In a host that draws no page the record is the card's facts as JSON text, read by that rule itself
+(held equal to `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of Jason's own, with
+its install line, known not to be placed here. There the strip's answer to the model names what the last card offered,
+though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
 in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
 fixes what the last Plugin card offered and its count, and answers the model one sentence saying where the button is, or
 why none is drawn.

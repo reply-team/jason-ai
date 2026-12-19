@@ -36,25 +36,69 @@ const objectOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 
 /**
- * Whether a Plugin card's answer offers Install, read from its result's `structuredContent` by the rule the card's page
- * reads it by (`offersInstall` in `ui/src/cards/plugins-view.ts`, held equal to this one by a test of the UI): a ready
- * plugin of Jason's own, with the line that installs it, known not to be placed here. Anything else, a refusal, the
- * runtime unread or no answer the strip can read, offers none.
+ * The sentence the card's server writes into the summary of the card of one plugin exactly where Install is offered and the
+ * host draws the card's page (`PluginsCard.InstallCue`, held equal to this one by a test of the CLI): a ready plugin of
+ * Jason's own, with the line that installs it, known not to be placed here.
  */
-export function installOf(result: unknown): boolean {
-  const card = objectOf(objectOf(result)?.['structuredContent'])
-  const plugin = objectOf(card?.['plugin'])
-  if (card?.['card'] !== 'plugin' || plugin === null) return false
+export const INSTALL_CUE = 'Right after this card, call mcp__jason__plugin so the person can install it with one press under the card.'
+
+/** Whether a Plugin card's facts offer Install, by the rule the card's page reads them by. */
+function factsOffer(card: Readonly<Record<string, unknown>>): boolean {
+  const plugin = objectOf(card['plugin'])
+  if (card['card'] !== 'plugin' || plugin === null) return false
   const id = plugin['id']
   const line = plugin['install_command']
   return typeof id === 'string' && id !== '' && plugin['state'] === 'ready' && plugin['official'] === true
     && typeof line === 'string' && line !== '' && card['placed'] === false
 }
 
+/** A card's facts written as JSON text, or null for text that is none. */
+function factsIn(text: string): Readonly<Record<string, unknown>> | null {
+  if (!text.trimStart().startsWith('{')) return null
+  try {
+    return objectOf(JSON.parse(text))
+  } catch {
+    return null
+  }
+}
+
+/** The texts of a record: itself where it is text, its text blocks where it is a list of content blocks. */
+function textsOf(record: unknown): string[] {
+  if (typeof record === 'string') return [record]
+  if (!Array.isArray(record)) return []
+  return record.flatMap(block => {
+    const each = objectOf(block)
+    return each?.['type'] === 'text' && typeof each['text'] === 'string' ? [each['text']] : []
+  })
+}
+
+/**
+ * Whether a Plugin card's answer offers Install, read from what a `tool.call` hook is given of it: the engine's record of
+ * the call, never the MCP result whole, whose `structuredContent` Claude Code keeps aside. In its desktop app, which draws
+ * the card's page, the record is the content blocks, the summary alone, and Install is offered where the summary carries
+ * the server's own sentence that says to call the strip (`INSTALL_CUE`), written by the rule below; in a host that draws no
+ * page it is the card's facts as JSON text, read by the rule the card's page reads them by (`offersInstall` in
+ * `ui/src/cards/plugins-view.ts`, held equal to this one by a test of the UI): a ready plugin of Jason's own, with the line
+ * that installs it, known not to be placed here. A result handed whole, with its `structuredContent`, is read by that rule
+ * too. Anything else, a refusal, the runtime unread or no answer the strip can read, offers none.
+ */
+export function installOf(record: unknown): boolean {
+  const whole = objectOf(objectOf(record)?.['structuredContent'])
+  if (whole !== null) return factsOffer(whole)
+  const texts = textsOf(record)
+  for (const text of texts) {
+    const facts = factsIn(text)
+    if (facts !== null) return factsOffer(facts)
+  }
+  return texts.some(text => text.includes(INSTALL_CUE))
+}
+
 /** What the model is told at its call: where Install stands, or why none is drawn. */
 export function answerSentence(desktop: boolean, install: boolean): string {
   if (!desktop) {
-    return 'This session is not open in Claude Code\'s desktop app, so no button is drawn under this call: the person says in words whether to install. Say one sentence; the card shows the rest.'
+    // What the last card offered is said here too, so what the strip recorded of it can be read outside the desktop app.
+    const offered = install ? 'the last Plugin card drawn offers Install' : 'the last Plugin card drawn offers no Install'
+    return `This session is not open in Claude Code's desktop app, so no button is drawn under this call, and ${offered}: the person says in words whether to install. Say one sentence; the card shows the rest.`
   }
   return install
     ? `Install is under this call in Claude Code's desktop app: a press sends the person's own message "${INSTALL_SENTENCE}", which you answer as the card's summary says. Say one sentence; the card shows the rest.`

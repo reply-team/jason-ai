@@ -1609,6 +1609,25 @@ public sealed class PluginsCardTests
         Assert.DoesNotContain(PluginsCard.InstallSentence, forms, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The plugin strip reads Install from the summary in Claude Code's desktop app, the one fact of the card a hook is given
+    /// there: the words the summary carries where Install is offered are the strip's own, held to each other here.
+    /// </summary>
+    [Fact]
+    public void The_install_cue_the_summary_carries_is_the_one_the_plugin_strip_reads()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var strip = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "plugin-core.ts"));
+        Assert.Contains($"export const INSTALL_CUE = '{PluginsCard.InstallCue}'", strip, StringComparison.Ordinal);
+        Assert.Equal("Right after this card, call mcp__jason__plugin so the person can install it with one press under the card.", PluginsCard.InstallCue);
+    }
+
     [Fact]
     public async Task A_coming_soon_entry_shows_no_install_command_version_digest_or_stars_whatever_the_file_says()
     {

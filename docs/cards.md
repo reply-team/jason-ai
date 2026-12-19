@@ -235,7 +235,7 @@ the exception: they are drawn from the catalog all the same, and say that what i
   runs no program. New agent asks for a new agent to be set up with you ("I want a new agent: a new campaign set up with
   me. Tell me where to begin."); Refresh asks for the Agents card again ("Show the Agents card again."). Neither
   sentence carries an id or a name. A press of this strip speaks as you: in a Claude Code that knows such a press (its plugin interface declares it from about
-  2.1.336) the turn it starts counts as your own request, which a press of the other two strips never does. The desktop app
+  2.1.336) the turn it starts counts as your own request, as the one a press of the plugin strip's Install starts does, and as no press of the decide and connect strips does. The desktop app
   carried an older engine (2.1.330) when this was written, where the turn is the plugin's message sent in your words. For a second after any press of the strip no button of it acts, and while the agent
   is working, or is waiting on you, a press sends nothing and the strip says "The agent is still working: press again once
   its turn has ended." The buttons are drawn in the desktop app only: elsewhere a line

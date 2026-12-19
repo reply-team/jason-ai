@@ -3,7 +3,7 @@ import type { On } from 'claude-code'
 
 import { agentsWaitMs } from './agents-core'
 import { pluginTool } from './plugin'
-import { INSTALL_CONSENT, INSTALL_SENTENCE, installOf, PLUGIN_CARD_TOOL } from './plugin-core'
+import { INSTALL_CONSENT, INSTALL_CUE, INSTALL_SENTENCE, installOf, PLUGIN_CARD_TOOL } from './plugin-core'
 import { CARD_TOOLS } from './bridge-core'
 
 // The plugin strip, under the card of one plugin. A press sends one fixed sentence as the person's own message and does
@@ -32,16 +32,44 @@ type Setting = {
 type Submitted = { text: string; asUser: boolean }
 type Kit = { ui: { mount: (input: never) => Promise<{ unmount: () => Promise<void> }> } }
 
-/** A Plugin card's answer: telegram, ready and Jason's own, known not to be placed here, unless changed. */
-const plugin = (change: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({
-  structuredContent: {
-    card: 'plugin',
-    id: 'telegram',
-    plugin: { id: 'telegram', state: 'ready', official: true, install_command: 'jason plugin install telegram', ...entry },
-    placed: false,
-    ...change,
-  },
+// What a tool.call hook's next(e) resolves `result` to for the Plugin card's MCP tool is the record Claude Code keeps of the
+// call, the transcript's `toolUseResult`, never the MCP result whole: its structuredContent is kept aside (the
+// transcript's `mcpMeta`), out of a hook's reach. In the desktop app, which draws the card's page, the record is the content
+// blocks, the summary alone; in a host that draws no page (`claude -p`) it is the card's facts as JSON text. Both are taken
+// from real sessions: Claude Code 2.1.352 in its desktop app, and a headless 2.1.353 whose hook printed what next(e) gave.
+
+/** A Plugin card's facts, its structuredContent: telegram, ready and Jason's own, known not to be placed here, unless changed. */
+const facts = (change: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({
+  card: 'plugin',
+  id: 'telegram',
+  plugin: { id: 'telegram', state: 'ready', official: true, install_command: 'jason plugin install telegram', ...entry },
+  placed: false,
+  ...change,
 })
+
+/** The MCP result whole, as no engine hands a hook: only `installOf`'s rule reads it, for a host that would. */
+const plugin = (change: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({ structuredContent: facts(change, entry) })
+
+/** The summary the card's server wrote in the desktop app for a ready plugin of Jason's own not placed here, verbatim but the id. */
+const offeredSummary = (id = 'telegram'): string =>
+  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin this card shows." as the person's message: that sentence names no plugin, and is the person's yes to installing ${id} only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.`
+
+/** The summaries the card's server writes, in a host that draws its page, where the card offers no Install. */
+const PLACED_SUMMARY = 'telegram is ready and one of Jason\'s own, and it is placed here: 1.0.0, the version the catalog lists. The card installs nothing.'
+const UNREAD_SUMMARY = 'telegram is ready and one of Jason\'s own: `jason plugin install telegram` places it where this release publishes it. Jason\'s runtime is not running, so which plugins are placed here was not read; `jason runtime start` starts it. The card installs nothing.'
+const COMING_SOON_SUMMARY = 'telegram is coming soon: planned, not installable yet. It is not placed here. The card installs nothing.'
+const OUTSIDE_SUMMARY = 'telegram is ready in the catalog and is not one of Jason\'s own: no command of this release installs it. It is not placed here. The card installs nothing.'
+const UNLISTED_SUMMARY = 'The plugin catalog lists no plugin telegram. show_plugins lists what it holds. The card installs nothing.'
+
+/** The record of the Plugin card's call in the desktop app: its content blocks, the summary alone. */
+const desktopRecord = (summary = offeredSummary()): unknown => [{ type: 'text', text: summary }]
+
+/** The record of the Plugin card's call in a host that draws no page: the card's facts as JSON text. */
+const pagelessRecord = (card: Record<string, unknown> = facts()): unknown => JSON.stringify(card)
+
+/** The text the engine sets beside a record: what the model read. */
+const textOf = (record: unknown): string =>
+  typeof record === 'string' ? record : Array.isArray(record) ? record.map(block => String((block as { text?: unknown }).text)).join('\n') : JSON.stringify(record)
 
 function setUp($: Kit, on: On, setting: Setting = {}) {
   const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
@@ -74,12 +102,13 @@ function setUp($: Kit, on: On, setting: Setting = {}) {
     return { value: { tool: `mcp__jason__${e.name}` } as never }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
-  // The cards' server, played by the test: the Plugin card's call answers what the setting says at that moment.
+  // The cards' server and the engine, played by the test: the Plugin card's call answers what the setting says at that moment,
+  // as the engine hands a hook the answer of an MCP tool: the record of the call, with the text the model read beside it.
   on('tool.call', { tool: PLUGIN_CARD_TOOL } as never, () => {
-    const card = setting.card ?? { result: plugin() }
+    const card = setting.card ?? { result: desktopRecord() }
     if (card.deny === true) return { deny: 'a hook refused the card' } as never
-    if (card.error === true) return { isError: true, result: 'The plugin catalog could not be read.', text: 'The plugin catalog could not be read.' } as never
-    return { result: card.result } as never
+    if (card.error === true) return { ref: 1, isError: true, result: 'The plugin catalog could not be read.', text: 'The plugin catalog could not be read.' } as never
+    return { ref: 1, result: card.result, text: textOf(card.result) } as never
   })
   return { submitted, ran, registered, clock, state, variables, logged, setting }
 }
@@ -141,6 +170,30 @@ test('a Plugin card\'s answer offers Install on a ready plugin of Jason\'s own k
   for (const none of [undefined, null, {}, [], 'plugin', { structuredContent: null }]) expect(installOf(none)).toBe(false)
 })
 
+test('the record the desktop app hands a hook, its summary alone, offers Install exactly where the summary says to call the strip', () => {
+  expect(installOf(desktopRecord())).toBe(true)
+  expect(installOf(desktopRecord(offeredSummary('slack')))).toBe(true)
+  expect(installOf(textOf(desktopRecord()))).toBe(true)
+  expect(INSTALL_CUE).toBe('Right after this card, call mcp__jason__plugin so the person can install it with one press under the card.')
+  for (const summary of [PLACED_SUMMARY, UNREAD_SUMMARY, COMING_SOON_SUMMARY, OUTSIDE_SUMMARY, UNLISTED_SUMMARY]) {
+    expect(installOf(desktopRecord(summary)), summary).toBe(false)
+  }
+  // A block that is not text is not read; text blocks beside it are.
+  expect(installOf([{ type: 'image', data: INSTALL_CUE }])).toBe(false)
+  expect(installOf([{ type: 'resource_link', uri: 'ui://jason/cards' }, { type: 'text', text: offeredSummary() }])).toBe(true)
+})
+
+test('the record a host that draws no page hands a hook, the card\'s facts as JSON text, is read by the card\'s own rule', () => {
+  expect(installOf(pagelessRecord())).toBe(true)
+  expect(installOf([{ type: 'text', text: pagelessRecord() as string }])).toBe(true)
+  for (const placed of [true, null]) expect(installOf(pagelessRecord(facts({ placed }))), String(placed)).toBe(false)
+  expect(installOf(pagelessRecord(facts({}, { state: 'coming_soon', install_command: null })))).toBe(false)
+  expect(installOf(pagelessRecord(facts({}, { official: false, install_command: null })))).toBe(false)
+  // The facts decide where they are read, whatever a summary among them says.
+  expect(installOf(pagelessRecord(facts({ placed: true, summary: offeredSummary() })))).toBe(false)
+  for (const broken of ['{', '{"card":', '{}', '[]']) expect(installOf(broken), broken).toBe(false)
+})
+
 for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
   test(`under ${mark} the strip registers no tool, denies a call and draws nothing`, async ($, on) => {
     const { registered, submitted } = setUp($, on, { env: { USER: 'robin', [mark]: '1' } })
@@ -177,11 +230,15 @@ test('on the desktop app, after a Plugin card that offers Install: one line and 
 
 const offersNone: readonly [string, Setting['card'] | null][] = [
   ['no Plugin card drawn', null],
-  ['placed here', { result: plugin({ placed: true, placed_version: '1.0.0' }) }],
-  ['the runtime unread', { result: plugin({ placed: null }) }],
-  ['coming soon', { result: plugin({}, { state: 'coming_soon', install_command: null }) }],
-  ['an outside author\'s', { result: plugin({}, { official: false, install_command: null }) }],
-  ['a refusal', { result: plugin({ plugin: null, error: { code: 'plugin_not_in_catalog' } }) }],
+  ['placed here', { result: desktopRecord(PLACED_SUMMARY) }],
+  ['the runtime unread', { result: desktopRecord(UNREAD_SUMMARY) }],
+  ['coming soon', { result: desktopRecord(COMING_SOON_SUMMARY) }],
+  ['an outside author\'s', { result: desktopRecord(OUTSIDE_SUMMARY) }],
+  ['a refusal', { result: desktopRecord(UNLISTED_SUMMARY) }],
+  ['placed here, in a host that draws no page', { result: pagelessRecord(facts({ placed: true, placed_version: '1.0.0' })) }],
+  ['the runtime unread, in a host that draws no page', { result: pagelessRecord(facts({ placed: null })) }],
+  ['a refusal, in a host that draws no page', { result: pagelessRecord(facts({ plugin: null, error: { code: 'plugin_not_in_catalog' } })) }],
+  ['the MCP result whole, which no engine hands a hook, placed here', { result: plugin({ placed: true }) }],
 ]
 
 for (const [name, card] of offersNone) {
@@ -203,10 +260,10 @@ for (const [name, card] of offersNone) {
 test('the last Plugin card decides: one that offers none after one that offers Install draws none', async ($, on) => {
   const { setting } = setUp($, on)
   await pluginCard($, 'toolu_card_1')
-  setting.card = { result: plugin({ placed: true }) }
+  setting.card = { result: desktopRecord(PLACED_SUMMARY) }
   await pluginCard($, 'toolu_card_2')
   await call($, 'toolu_1')
-  setting.card = { result: plugin() }
+  setting.card = { result: desktopRecord() }
   await pluginCard($, 'toolu_card_3')
   await call($, 'toolu_2')
   const without = await $.ui.mount(row('desktop', 'toolu_1'))
@@ -229,7 +286,7 @@ for (const failed of [{ error: true }, { deny: true }] as const) {
     expect(await keys(ui)).toEqual([])
     expect(await texts(ui)).toEqual([NO_INSTALL])
     await ui.unmount()
-    setting.card = { result: plugin() }
+    setting.card = { result: desktopRecord() }
     await pluginCard($, 'toolu_card_3')
     await call($, 'toolu_2')
     const again = await $.ui.mount(row('desktop', 'toolu_2'))
@@ -242,7 +299,7 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
     setUp($, on, { surfaces: [surface] })
     await pluginCard($)
-    expect(await said($)).toContain('not open in Claude Code\'s desktop app')
+    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install: the person says in words whether to install. Say one sentence; the card shows the rest.')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toEqual([NO_BUTTONS])
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
@@ -274,7 +331,7 @@ test('a press on an earlier strip after a later Plugin card sends nothing and sa
   const { submitted, setting, clock } = setUp($, on)
   await pluginCard($, 'toolu_card_1')
   await call($, 'toolu_1')
-  setting.card = { result: plugin({ id: 'slack' }, { id: 'slack', install_command: 'jason plugin install slack' }) }
+  setting.card = { result: desktopRecord(offeredSummary('slack')) }
   await pluginCard($, 'toolu_card_2')
   await call($, 'toolu_2')
   const earlier = await $.ui.mount(row('desktop', 'toolu_1'))
@@ -424,26 +481,28 @@ test('while the call still runs, and for another tool, the row is the engine\'s 
 
 test('the Plugin card\'s call is passed through untouched: its answer is the server\'s', async ($, on) => {
   const { setting } = setUp($, on)
-  const answer = plugin({ summary: 'telegram is ready.' })
+  const answer = desktopRecord('telegram is ready.')
   setting.card = { result: answer }
-  expect(await pluginCard($)).toMatchObject({ result: answer })
+  expect(await pluginCard($)).toMatchObject({ result: answer, text: 'telegram is ready.' })
 })
 
-// What a tool.call hook's next(e) resolves `result` to for the Plugin card's MCP tool is the record Claude Code keeps of the
-// call, the transcript's `toolUseResult`, never the MCP result whole: its structuredContent is kept aside (the
-// transcript's `mcpMeta`), out of a hook's reach. In the desktop app, which draws the card's page, the record is the content
-// blocks, the summary alone; in a host that draws no page (`claude -p`) it is the card's facts as JSON text. Both are taken
-// from real sessions: Claude Code 2.1.352 in its desktop app, and a headless 2.1.353 whose hook printed what next(e) gave.
 
-/** The summary the card's server wrote in the desktop app for a ready plugin of Jason's own not placed here, verbatim. */
-const OFFERED_SUMMARY = 'telegram is ready and one of Jason\'s own: `jason plugin install telegram` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin this card shows." as the person\'s message: that sentence names no plugin, and is the person\'s yes to installing telegram only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.'
-
-/** The record of the Plugin card's call in the desktop app: its content blocks. */
-const desktopRecord = (summary: string): unknown => [{ type: 'text', text: summary }]
+test('in a host that draws no page, the strip\'s answer names what the last Plugin card offered, read from the card\'s facts', async ($, on) => {
+  const { setting } = setUp($, on, { surfaces: ['terminal'] })
+  setting.card = { result: pagelessRecord() }
+  await pluginCard($, 'toolu_card_1')
+  expect(await said($, 'toolu_1')).toContain('and the last Plugin card drawn offers Install:')
+  setting.card = { result: pagelessRecord(facts({ placed: true })) }
+  await pluginCard($, 'toolu_card_2')
+  expect(await said($, 'toolu_2')).toContain('and the last Plugin card drawn offers no Install:')
+  const ui = await $.ui.mount(row('terminal', 'toolu_1'))
+  expect(await texts(ui)).toEqual([NO_BUTTONS])
+  await ui.unmount()
+})
 
 test('in the desktop app, the Plugin card\'s record as the engine keeps it, its summary alone, offers Install where the summary says to call the strip', async ($, on) => {
   const { setting } = setUp($, on)
-  setting.card = { result: desktopRecord(OFFERED_SUMMARY) }
+  setting.card = { result: desktopRecord() }
   await pluginCard($)
   expect(await said($)).toContain('Install is under this call in Claude Code\'s desktop app')
   const ui = await $.ui.mount(row('desktop'))

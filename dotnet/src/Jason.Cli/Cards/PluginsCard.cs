@@ -68,6 +68,13 @@ internal static class PluginsCard
     /// <summary>The plugin strip's tool, as the model sees the one Claude Code's plugin registers.</summary>
     public const string StripTool = "mcp__jason__plugin";
 
+    /// <summary>
+    /// The sentence a summary carries exactly where the card offers Install in a host that draws its page. It is also the one
+    /// fact of Install the plugin strip can read there: Claude Code hands a hook the summary alone and keeps
+    /// <c>structuredContent</c> aside, so the strip draws Install where the summary carries these words.
+    /// </summary>
+    public const string InstallCue = $"Right after this card, call {StripTool} so the person can install it with one press under the card.";
+
     /// <summary>The words every summary ends with: the card is no act.</summary>
     private const string NoAct = "The card installs nothing.";
 
@@ -222,7 +229,7 @@ internal static class PluginsCard
         // only from under the last Plugin card drawn, so the agent is told when it is the yes to this one, and to ask where it
         // is not.
         var button = drawsPage && install is not null && official && placed.ById is not null && where is null
-            ? $" Right after this card, call {StripTool} so the person can install it with one press under the card. "
+            ? $" {InstallCue} "
                 + $"That press sends the sentence \"{InstallSentence}\" as the person's message: that sentence names no plugin, and is the person's yes to installing {entry.Id} "
                 + "only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
                 + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer."

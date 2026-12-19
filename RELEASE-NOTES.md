@@ -103,8 +103,8 @@ Your agent can offer a plugin from the conversation when you ask for something J
   team may be listed, and no command of Jason's places it: `jason plugin install <id>` places only the
   packages a release publishes, and says so, naming `jason plugin info <id>`. A package you copy into your plugins folder
   is loaded as before.
-- The `offering-a-plugin` skill ships as a draft: its commands parse against this build, and no agent host has read it
-  yet.
+- The `offering-a-plugin` skill ships as a draft: its commands parse against this build, and it has been tried in
+  conversations in Claude Code's desktop app only.
 - The Plugins card lists the first 100 entries of the catalog and says how many more there are; `jason plugin search`
   lists all of them.
 - A `jason plugin remove` stopped between moving the package and the runtime's answer, by a console closed say, can leave
