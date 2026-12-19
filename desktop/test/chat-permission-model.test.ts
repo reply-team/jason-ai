@@ -1071,6 +1071,34 @@ test('a program that runs the command it is given is never remembered: timeout, 
     assert.equal(run(mac(), 'python3.12 -m x reply contacts delete').verdict, 'deny');
 });
 
+test('a shell\'s own word that runs a file, and a command the literal reading holds by what runs, are never remembered: the file or the program after it is the agent\'s to write', () => {
+    // The chat writes in its folders with no card, so a remembered `source rm-plugin` would run whatever rm-plugin says next.
+    const once = [
+        // The shell's own words.
+        'source rm-plugin', '. rm-plugin', 'source ./rm-plugin', 'builtin source rm-plugin', 'builtin . rm-plugin', 'builtin echo a', 'eval x',
+        // Programs that run another, the reading's runners and four more.
+        'ionice bash x', 'taskset 1 bash x', 'flock lock bash x', 'caffeinate bash x', 'unbuffer bash x', 'strace bash x', 'ltrace bash x',
+        'parallel bash ::: x', 'chronic bash x', 'hyperfine ./x', 'valgrind bash x', 'ssh localhost ./x', 'script log.txt -c ./x', 'uvx x', 'bunx x',
+        'pnpx x', 'chrt 0 bash x', 'rlwrap bash x', 'winpty bash x', 'dbus-launch bash x',
+        // Code given as text, an option that runs another program, and a builtin that changes how later words are read.
+        'sed s/a/b/e notes.txt', 'git config core.pager less', 'docker run alpine', 'kubectl exec pod', 'pipx run x', 'rsync a b -e x', 'scp a b -S x',
+        'tar cIf gzip a.tgz src', 'alias ll=ls', 'trap x EXIT',
+    ];
+    for (const command of once) {
+        assert.equal(commandPrefix(command), null, command);
+        for (const scope of [windows(), mac()]) {
+            const card = run(scope, command);
+            assert.ok(card.verdict === 'deny' || (card.verdict === 'ask' && card.remember === null), `${scope.platform} ${command}: ${JSON.stringify(card)}`);
+        }
+    }
+    // The same programs in forms that run nothing they are given are remembered as before: a sed script that only prints,
+    // deletes or quits among them, where any other may carry `e` or `w`.
+    for (const [command, prefix] of [['git config --get user.name', 'git config'], ['sed 1,5p notes.txt', 'sed 1,5p'], ['docker ps', 'docker ps'],
+        ['git status', 'git status'], ['echo hi', 'echo hi']] as const) {
+        assert.equal(commandPrefix(command), prefix, command);
+    }
+});
+
 test('a read-only command naming a path outside the chat\'s folders gets a card, never an allowance', () => {
     // The host asks for these only because every turn blocks reads outside its working folders (claudeArguments);
     // once asked, the answer is the person's, whatever the program.

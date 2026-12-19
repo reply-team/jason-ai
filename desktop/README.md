@@ -492,8 +492,14 @@ and, where a Full access turn could follow in this run, that only a Full access 
     or `:` too, and in a compound; the help of one of them, a `--help` or `-h` before any `--`, runs;
   - a `jason` whose words do not begin with a verb of `cliCommandTree`, the CLI's own tree held to
     `CliApp.BuildRootCommand` by DesktopDenyListTests, or with a noun's help, is a card (`namesCliVerb`): a word before
-    the noun that the parser takes, the root's own name or a directive, and the executable's modes that are no verb
-    (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, a link); Full access runs them, as it runs any program;
+    the noun that the parser takes, the root's own name or a directive, the executable's modes that are no verb
+    (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, a link), and a verb a newer CLI has that this tree does
+    not, which the same tests keep from being nested under a verb the CLI has, where this tree would take it for that
+    verb, a read say, and the host's rule for that verb, `Bash(jason <verb>:*)`, would run it: no verb of the CLI has a
+    command under it, and no verb of the tree begins with another's words; Plan only refuses each of these and every
+    form of `askingCardedForms`, and Full access runs them all with no card, `plugin remove` among them, as it runs any
+    program (`chat-card-promises-pages.test.ts` holds every card the pages promise for a verb they name in code, in any
+    of the phrasings it reads, to what the chat does, mode by mode);
   - jason's own `--help`, `-h` and `--version`, each alone, and any noun's or verb's help run with no card; any other
     option before the verb is refused (`optionRefusal`);
   - `plugin search` and `plugin info` run with no card, in Plan too (both are in `chat-allow-list.txt` and

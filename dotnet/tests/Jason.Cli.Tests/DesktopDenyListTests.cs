@@ -219,6 +219,49 @@ public class DesktopDenyListTests
     }
 
     /// <summary>
+    /// No verb's words begin with another verb's words: no command of the CLI that runs has a command under it, hidden or
+    /// not, and no verb of the desktop's copy of the tree (<c>cliCommandTree</c>) begins with another's. The desktop takes a
+    /// jason for the verb its words begin with (<c>namesCliVerb</c>), and the host's allow rule for a verb,
+    /// <c>Bash(jason &lt;verb&gt;:*)</c>, runs whatever follows its words, so a newer verb nested under one this desktop
+    /// knows would be taken for the older one, a read say, and run with no card. Such a nesting is red here, where it is
+    /// made.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "the Desktop chat's fence and the CLI's commands have drifted apart")]
+    public void No_verb_begins_with_another_verb_s_words()
+    {
+        using var paths = new TempPaths();
+        var root = CliApp.BuildRootCommand(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths));
+        var running = Commands(root, []).Where(each => each.Command.Action is not null).ToList();
+
+        var source = File.ReadAllText(Path.Combine(RepositoryRoot(), "desktop", "src", "chat-deny.ts"));
+        var declaration = Regex.Match(source, @"^export const cliCommandTree: readonly string\[\] = \[(?<body>[^\]]*)\];", RegexOptions.Multiline);
+        Assert.True(declaration.Success, "desktop/src/chat-deny.ts declares no cliCommandTree");
+        var declared = Regex.Matches(declaration.Groups["body"].Value, "'(?<verb>[^']*)'").Select(match => match.Groups["verb"].Value).ToList();
+
+        Assert.NotEmpty(running);
+        Assert.NotEmpty(declared);
+        Assert.Empty(running.Where(each => each.Command.Subcommands.Count > 0)
+            .Select(each => $"the CLI: the verb '{each.Words}' has {string.Join(", ", each.Command.Subcommands.Select(sub => $"'{each.Words} {sub.Name}'"))} under it"));
+        Assert.Empty(declared.SelectMany(verb => declared.Where(other => other.StartsWith($"{verb} ", StringComparison.Ordinal))
+            .Select(other => $"the desktop's cliCommandTree: '{other}' begins with the words of the verb '{verb}'")));
+    }
+
+    /// <summary>Every command under this one, hidden or not, each with its words after the root's name.</summary>
+    private static IEnumerable<(string Words, Command Command)> Commands(Command command, string[] words)
+    {
+        foreach (var sub in command.Subcommands)
+        {
+            string[] path = [.. words, sub.Name];
+            yield return (string.Join(' ', path), sub);
+            foreach (var nested in Commands(sub, path))
+            {
+                yield return nested;
+            }
+        }
+    }
+
+    /// <summary>
     /// What the CLI's parser takes before the noun, which is why the desktop judges a jason by the tree it holds
     /// (<c>cliCommandTree</c>) and not by the word in the noun's place: a first word that is the root command's own name,
     /// alone or as a file's name in a folder, and a word in square brackets, a directive, are both taken, and the noun is
