@@ -339,7 +339,8 @@ has no stars, Official standing in their place, as on the catalog card. Under `-
 placed here, with the version placed, as `jason plugin list` says it: a ready plugin of Jason's own that is placed here is
 not offered for install, and where the catalog lists a newer version than the one placed it names `jason plugin update
 <id>`, which brings it to what this release publishes. That is the one thing it asks the runtime, `plugin.list`, and only
-under `--human`; with no runtime answering it says that was not read and still answers. The JSON is the catalog's entry
+under `--human`, waited for five seconds at most; with no runtime answering in time, a token or a descriptor refused, or
+an answer it cannot read, it says that was not read and why, and still answers. The JSON is the catalog's entry
 alone and asks the runtime nothing: `jason plugin list` says what is placed. An entry whose availability is neither of the two is `not_installable`. An entry of the
 file that is no entry this Jason reads (an element that is no object, an id that is no plugin's, a name, description,
 kind, availability or tags missing, a field of the wrong type, a null in one of its lists) is left out and counted, as

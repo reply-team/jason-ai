@@ -1,6 +1,9 @@
 using System.CommandLine;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jason.Cli.Discovery;
+using Jason.Cli.Http;
 using Jason.Cli.Human;
 using Jason.Cli.Plugins;
 using Jason.Contracts.Api;
@@ -99,7 +102,8 @@ internal static class PluginCatalogCommands
             + "says whether it is placed here, with the version placed: a plugin placed here is not offered for install, and "
             + "where the catalog lists a newer version than the one placed, jason plugin update <id> is named. "
             + Contract("In JSON it asks the runtime nothing; under --human it asks only plugin list, which says what is placed, "
-                + "and with no runtime answering it says that this was not read, still exits 0, and starts none."));
+                + "and waits at most five seconds for it: with no runtime answering in time, or one that refuses, it says that "
+                + "this was not read and why, still exits 0, and starts none."));
         var id = new Argument<string>("id") { Description = "The plugin's id, as the catalog names it." };
         var catalog = CatalogOption();
         var human = VerbOptions.Human();
@@ -192,37 +196,80 @@ internal static class PluginCatalogCommands
     /// <summary>Whether a package of the id is placed here, by the runtime's <c>plugin.list</c>, with the version it gives; or why that was not read.</summary>
     private sealed record Placement(bool? Placed, string? Version, string? Unread);
 
+    /// <summary>How long <c>plugin info --human</c> waits for the runtime's <c>plugin.list</c>: a loopback read answers at once, and a held runtime never holds the verb.</summary>
+    internal static readonly TimeSpan PlacedWait = TimeSpan.FromSeconds(5);
+
     /// <summary>
     /// What is placed here, as <c>plugin list</c> answers it: asked under <c>--human</c> alone, so a person is never offered
-    /// the install of what is placed. A runtime that does not answer leaves it unread, said in one line, and the verb still
-    /// answers what the catalog says; no runtime is started.
+    /// the install of what is placed, and waited for <see cref="PlacedWait"/> at most. A runtime that cannot be asked, that
+    /// refuses, that does not answer in time or that answers what cannot be read leaves it unread, said in one line by its
+    /// reason, and the verb still answers what the catalog says; nothing is printed of the read, and no runtime is started.
     /// </summary>
     private static async Task<Placement> PlacedAsync(CliEnvironment env, string id, CancellationToken cancellationToken)
     {
-        const string NotRead = "Whether it is placed here was not read: no runtime answered; jason plugin list says it once one runs.";
-        using var unasked = new StringWriter();
-        var (_, response) = await OperationRunner.SendAsync(env with { Out = unasked }, Operations.PluginList, RequestBody.Empty(), cancellationToken).ConfigureAwait(false);
-        if (response is not { IsSuccess: true })
+        const string NotRead = "Whether it is placed here was not read: ";
+        var look = new DescriptorReader(env.Paths).Look();
+        if (look.Descriptor is not { } descriptor)
         {
-            return new Placement(null, null, response is null ? NotRead : "Whether it is placed here was not read: the runtime refused plugin list; jason plugin list says why.");
+            return Unread(look.Denied
+                ? "the runtime's descriptor is there, but this account may not read it; jason status checks the installation."
+                : "no runtime answered; jason plugin list says it once one runs.");
         }
 
+        RuntimeResponse response;
+        using var wait = new CancellationTokenSource(PlacedWait, env.Clock ?? TimeProvider.System);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, wait.Token);
         try
         {
-            if (JsonNode.Parse(response.Body)?["plugins"] is not JsonArray plugins)
-            {
-                return new Placement(null, null, NotRead);
-            }
+            using var client = new RuntimeClient(descriptor, env.AttemptFromEnvironment(), env.Error, env.HttpHandler, env.Clock, confined: env.Confined());
+            response = await client.PostAsync(Operations.PluginList, RequestBody.Serialize(RequestBody.Empty()), bounded.Token).ConfigureAwait(false);
+        }
+        catch (Exception late) when (!cancellationToken.IsCancellationRequested
+            && (late is RuntimeTimeoutException || (late is OperationCanceledException && wait.IsCancellationRequested)))
+        {
+            return Unread(string.Create(
+                CultureInfo.InvariantCulture,
+                $"the runtime did not answer within {PlacedWait.TotalSeconds:0} seconds; jason plugin list says it once it does."));
+        }
+        catch (Exception gone) when (!cancellationToken.IsCancellationRequested
+            && gone is HttpRequestException or OperationCanceledException or ArgumentException or UriFormatException or InvalidOperationException)
+        {
+            return Unread("no runtime answered; jason plugin list says it once one runs.");
+        }
 
-            var held = plugins.OfType<JsonObject>().FirstOrDefault(plugin => plugin["id"] is JsonValue value && value.TryGetValue<string>(out var named) && named == id);
-            return held is null
-                ? new Placement(false, null, null)
-                : new Placement(true, held["version"] is JsonValue version && version.TryGetValue<string>(out var text) ? text : null, null);
+        if (response.StatusCode == 401)
+        {
+            return Unread("the runtime refused this installation's token; jason status checks the installation.");
+        }
+
+        if (!response.IsSuccess)
+        {
+            return Unread("the runtime refused plugin list; jason plugin list says why.");
+        }
+
+        JsonNode? body;
+        try
+        {
+            body = JsonNode.Parse(response.Body);
         }
         catch (JsonException)
         {
-            return new Placement(null, null, NotRead);
+            body = null;
         }
+
+        // Only an object with a list of plugins is the runtime's answer; anything else, another server's on a stale
+        // descriptor's port say, is said as unreadable and never thrown.
+        if (body is not JsonObject answer || answer["plugins"] is not JsonArray plugins)
+        {
+            return Unread("the answer at the runtime's address could not be read; jason plugin list says why.");
+        }
+
+        var held = plugins.OfType<JsonObject>().FirstOrDefault(plugin => plugin["id"] is JsonValue value && value.TryGetValue<string>(out var named) && named == id);
+        return held is null
+            ? new Placement(false, null, null)
+            : new Placement(true, held["version"] is JsonValue version && version.TryGetValue<string>(out var text) ? text : null, null);
+
+        static Placement Unread(string why) => new(null, null, NotRead + why);
     }
 
     /// <summary>
