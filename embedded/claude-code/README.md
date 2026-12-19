@@ -259,8 +259,9 @@ consent saying only that the person pressed the strip's Install, and does nothin
 program, reads and writes no file, and writes nothing in Jason. The sentence carries no id and no word of the catalog.
 The agent installs on that turn, under the skills' rules: the sentence names no plugin, so a press reads the count again
 before anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
-sends nothing and the strip's line says "A later Plugin card was drawn: press Install under it, or tell the agent in
-words." Where the sentence is sent, the agent takes it as the yes to the last card's plugin only where that card showed
+sends nothing and the strip's line says "This is no longer the last Plugin card. Ask the agent to show this plugin's card
+again, or tell it in words which plugin to install." An older strip is silent, and the way back to its plugin is its card
+shown again or the person's words. Where the sentence is sent, the agent takes it as the yes to the last card's plugin only where that card showed
 Install and no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and
 installs nothing before the answer); the card's summary and the skill `offering-a-plugin` tell it so.
 

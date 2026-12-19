@@ -11,7 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 // a stand-in host at the width of the chat column on a 15-inch laptop and at a narrower one, and handed an answer the
 // cards' server would give for the catalog as it is (the C# tests' fixture of the store's file). No runtime is started.
 const FOLD = 280;
-/** The fade over a folded card's bottom: a row that ends below the line it starts on is dimmed or hidden. */
+/** The fade over a folded card's bottom, 80 pixels as read from a picture of the app (give or take 20): a row that ends below the line it starts on is dimmed or hidden. */
 const FADE = 80;
 /** Where the fade starts: what ends at or above it is read clear. */
 const CLEAR = FOLD - FADE;

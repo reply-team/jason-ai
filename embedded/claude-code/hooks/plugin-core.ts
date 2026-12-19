@@ -27,8 +27,8 @@ export const LINE = 'A press sends its words as your message: Install asks the a
 export const NO_BUTTONS_HERE = 'No button is drawn here: tell the agent in words whether to install the plugin.'
 /** The last Plugin card drawn before the call offers no Install, or none was drawn. */
 export const NO_INSTALL = 'No Install here: the last Plugin card drawn offers none. Tell the agent in words what you want.'
-/** A press under a strip whose Plugin card is not the last drawn: nothing is sent. */
-export const LATER_CARD = 'A later Plugin card was drawn: press Install under it, or tell the agent in words.'
+/** A press under a strip whose Plugin card is not the last drawn: nothing is sent, and the way back is the card shown again or words. */
+export const LATER_CARD = "This is no longer the last Plugin card. Ask the agent to show this plugin's card again, or tell it in words which plugin to install."
 export const NO_CALL = 'This button belonged to a call this session does not hold: ask for the plugin\'s card again.'
 
 /** A plain object, as JSON carries one; null for anything else. */

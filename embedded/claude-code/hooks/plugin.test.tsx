@@ -268,7 +268,7 @@ test('the sentence and the press\'s own words are fixed: no id, no name, nothing
   expect(INSTALL_CONSENT).toBe('The person pressed the "Install" button on Jason’s plugin strip.')
 })
 
-const LATER = 'A later Plugin card was drawn: press Install under it, or tell the agent in words.'
+const LATER = "This is no longer the last Plugin card. Ask the agent to show this plugin's card again, or tell it in words which plugin to install."
 
 test('a press on an earlier strip after a later Plugin card sends nothing and says so; the later strip still sends', async ($, on) => {
   const { submitted, setting, clock } = setUp($, on)
