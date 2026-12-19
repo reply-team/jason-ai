@@ -494,7 +494,7 @@ body {
     overflow-wrap: anywhere;
 }
 .jc-console .chat-data .jcards-command {
-    margin-top: 6px;
+    margin-top: 4px;
 }
 .jc-console .chat-data .jcards-command .card-lab {
     display: inline;
@@ -505,7 +505,7 @@ body {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 8px;
-    margin-top: 10px;
+    margin-top: 8px;
 }
 .jc-console .jcards-card .jcards-plugin-acts .jcards-foot {
     margin: 0 0 0 auto;
