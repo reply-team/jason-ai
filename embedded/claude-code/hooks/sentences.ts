@@ -1,5 +1,5 @@
 // The cards' closed sentences, one table: every sentence a button of a card's page puts into the message box, by its
-// form. Closed words, and ids of the runtime's shape (a prefix and a ULID of 26 uppercase Crockford characters), the
+// form, and beside them the one a strip alone sends, which no page puts there. Closed words, and ids of the runtime's shape (a prefix and a ULID of 26 uppercase Crockford characters), the
 // same shape the page itself holds an id to. The composer bridge sends a box that reads exactly one of them; the page's
 // own sentences are held to this table by a test of the UI that drives every press.
 //
@@ -52,8 +52,15 @@ const forms: readonly (readonly [string, string])[] = [
   // id, which is the catalog's text and not the runtime's: no word of the catalog reaches a sentence.
   ['refresh-plugins', words('Show the Plugins card again.')],
   ['all-plugins', words('Show the Plugins card.')],
-  // Install on the card of one entry: the person's yes to the plugin the last Plugin card drawn shows. No id, and no word
-  // of the catalog: the agent knows which plugin by the card it drew, and asks where it drew none.
+]
+
+/**
+ * The sentences a strip alone sends, from its button's own handler, which no card's page puts into the box: the bridge
+ * never sends one. Install, under the card of one entry (the plugin strip): the person's yes to the plugin the last
+ * Plugin card drawn shows. No id, and no word of the catalog: the agent knows which plugin by the card it drew, and asks
+ * where it drew none or where another showed Install too.
+ */
+const stripForms: readonly (readonly [string, string])[] = [
   ['install-plugin', words('Install the plugin this card shows.')],
 ]
 
@@ -63,13 +70,17 @@ const whisperForms: readonly (readonly [string, string])[] = [
   ['whisper-list', words('The card shows the list of agents.')],
 ]
 
-/** What a line of the table is: a sentence the bridge sends, or a whisper it takes out of the box unsent. */
-export type SentenceKind = 'send' | 'whisper'
+/**
+ * What a line of the table is: a sentence the bridge sends, a whisper it takes out of the box unsent, or a sentence a
+ * strip alone sends, which the bridge leaves in the box like any other text.
+ */
+export type SentenceKind = 'send' | 'whisper' | 'strip'
 
 /** The whole table: each form whole, from the first character to the last, so nothing may stand before or after it. */
 export const sentenceTable: readonly { readonly kind: SentenceKind; readonly name: string; readonly pattern: RegExp }[] = [
   ...forms.map(([name, form]) => ({ kind: 'send' as const, name, pattern: new RegExp(`^${form}$`) })),
   ...whisperForms.map(([name, form]) => ({ kind: 'whisper' as const, name, pattern: new RegExp(`^${form}$`) })),
+  ...stripForms.map(([name, form]) => ({ kind: 'strip' as const, name, pattern: new RegExp(`^${form}$`) })),
 ]
 
 /** An id of the runtime's shape inside a sentence: the one part of it a log line repeats. */
@@ -92,6 +103,16 @@ export const whisperSentences: readonly RegExp[] = sentenceTable
 
 /** Whether a text is exactly one of the cards' closed sentences: nothing before it, nothing after it. */
 export const isCardSentence = (text: string): boolean => cardSentences.some(pattern => pattern.test(text))
+
+/** The sentences a strip alone sends. */
+export const stripSentences: readonly RegExp[] = sentenceTable.filter(line => line.kind === 'strip').map(line => line.pattern)
+
+/**
+ * Whether a text is exactly one of the sentences this plugin sends as the person's: a card's, which the bridge sends and
+ * the agents strip shares, or one a strip alone sends. Nothing before it, nothing after it.
+ */
+export const isPluginSentence = (text: string): boolean =>
+  isCardSentence(text) || stripSentences.some(pattern => pattern.test(text))
 
 /** The view of the Agents card a whisper names: one agent's report by its id, or the list. */
 export type View = { readonly kind: 'agent'; readonly id: string } | { readonly kind: 'list' }

@@ -149,6 +149,19 @@ export type JasonAgentsCall = {
 export type JasonAgentsPresses = { readonly began: number; readonly last: number }
 // --- end of Agents strip ---
 
+// --- Plugin strip (hooks/plugin.tsx, hooks/plugin-core.ts) ---
+/** One call of the strip, fixed when the model made it. */
+export type JasonPluginCall = {
+  /** Whether the last Plugin card drawn before the call offered Install: only then is the button drawn. */
+  readonly install: boolean
+  /** What the last press came to, where it sent nothing: the session was busy, or the engine dropped it. */
+  readonly line: string | null
+}
+
+/** What the last Plugin card drawn in the session offered, read from its answer. */
+export type JasonPluginCard = { readonly install: boolean }
+// --- end of Plugin strip ---
+
 declare module 'claude-code' {
   interface PluginState {
     jason: {
@@ -165,6 +178,12 @@ declare module 'claude-code' {
       agentsCalls: StateFamily<Shaped<JasonAgentsCall | null>>
       /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
       agentsPresses: Shaped<JasonAgentsPresses>
+      /** One member per call of the plugin strip, by the call's tool_use_id. */
+      pluginCalls: StateFamily<Shaped<JasonPluginCall | null>>
+      /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
+      pluginPresses: Shaped<JasonAgentsPresses>
+      /** What the last Plugin card drawn offered; null before any was drawn. */
+      pluginCard: Shaped<JasonPluginCard | null>
     }
   }
 }

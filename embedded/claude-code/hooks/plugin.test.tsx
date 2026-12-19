@@ -1,0 +1,376 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+import { agentsWaitMs } from './agents-core'
+import { pluginTool } from './plugin'
+import { INSTALL_CONSENT, INSTALL_SENTENCE, installOf, PLUGIN_CARD_TOOL } from './plugin-core'
+import { CARD_TOOLS } from './bridge-core'
+
+// The plugin strip, under the card of one plugin. A press sends one fixed sentence as the person's own message and does
+// nothing else: no program is started and no file is read or written by it, so every test also holds that nothing ran.
+// It draws Install only where the last Plugin card drawn offers it: a ready plugin of Jason's own known not to be placed
+// here, the rule the card's page read before Install left the card.
+
+const TOOL = 'mcp__jason__plugin'
+const INSTALL = 'plugin:install'
+const LINE = 'A press sends its words as your message: Install asks the agent to install the plugin this card shows.'
+const NO_BUTTONS = 'No button is drawn here: tell the agent in words whether to install the plugin.'
+const NO_INSTALL = 'No Install here: the last Plugin card drawn offers none. Tell the agent in words what you want.'
+const ASKED = 'jason agents: moving the view to the message a press sent failed; it stays where it is.'
+
+type Surface = 'terminal' | 'desktop' | 'vscode' | 'mobile'
+type Status = 'busy' | 'waiting' | 'idle'
+type Setting = {
+  env?: Record<string, string>
+  surfaces?: readonly Surface[]
+  state?: { status?: Status }
+  drop?: string
+  /** What the next Plugin card's call answers: a result, an error, or a hook's refusal. */
+  card?: { result?: unknown; error?: true; deny?: true }
+}
+
+type Submitted = { text: string; asUser: boolean }
+type Kit = { ui: { mount: (input: never) => Promise<{ unmount: () => Promise<void> }> } }
+
+/** A Plugin card's answer: telegram, ready and Jason's own, known not to be placed here, unless changed. */
+const plugin = (change: Record<string, unknown> = {}, entry: Record<string, unknown> = {}) => ({
+  structuredContent: {
+    card: 'plugin',
+    id: 'telegram',
+    plugin: { id: 'telegram', state: 'ready', official: true, install_command: 'jason plugin install telegram', ...entry },
+    placed: false,
+    ...change,
+  },
+})
+
+function setUp($: Kit, on: On, setting: Setting = {}) {
+  const variables: Record<string, string> = setting.env ?? { USER: 'robin', PATH: '/usr/bin' }
+  on('env.get', (_, e) => ({ value: variables[e.name] }) as never)
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const state = setting.state ?? {}
+  on('session.info', () => ({ value: { platform: 'linux', ...(state.status === undefined ? {} : { state: { status: state.status } }) } as never }))
+  on('session.surfaces', () => ({ value: setting.surfaces ?? ['desktop'] }))
+  const submitted: Submitted[] = []
+  on('prompt.submit', async (_, e) => {
+    const origin = e.origin as { kind?: string; asUser?: boolean }
+    submitted.push({ text: e.text, asUser: origin.kind === 'plugin' && origin.asUser === true })
+    if (setting.drop !== undefined) return { drop: setting.drop } as never
+    const drawn = await $.ui.mount({
+      plugin: 'jason', component: 'UserMessage', requestId: `msg_${submitted.length}`, surface: 'desktop',
+      props: { text: e.text, origin: e.origin, isExpanded: true },
+    } as never)
+    await drawn.unmount()
+    return { text: e.text } as never
+  })
+  const logged: string[] = []
+  on('ui.log', (_, e) => { logged.push(e.text); return { value: undefined } as never })
+  const ran: unknown[] = []
+  on('process.run', (_, e) => { ran.push(e.argv); return { deny: 'nothing is started by this strip' } })
+  on('fs.read', (_, e) => { ran.push(e.path); return { deny: 'nothing is read by this strip' } })
+  on('fs.write', (_, e) => { ran.push(e.path); return { deny: 'nothing is written by this strip' } })
+  const registered: unknown[] = []
+  on('tool.register', (_, e) => {
+    registered.push(e)
+    return { value: { tool: `mcp__jason__${e.name}` } as never }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }) as never)
+  // The cards' server, played by the test: the Plugin card's call answers what the setting says at that moment.
+  on('tool.call', { tool: PLUGIN_CARD_TOOL } as never, () => {
+    const card = setting.card ?? { result: plugin() }
+    if (card.deny === true) return { deny: 'a hook refused the card' } as never
+    if (card.error === true) return { isError: true, result: 'The plugin catalog could not be read.', text: 'The plugin catalog could not be read.' } as never
+    return { result: card.result } as never
+  })
+  return { submitted, ran, registered, clock, state, variables, logged, setting }
+}
+
+type Caller = { tool: { call: (input: never) => Promise<unknown> } }
+
+/** The Plugin card's call, as the model makes it. */
+const pluginCard = ($: Caller, id = 'toolu_card'): Promise<unknown> =>
+  $.tool.call({ tool: PLUGIN_CARD_TOOL, tool_use_id: id, plugin_id: 'telegram' } as never)
+
+/** The strip's call. */
+const call = ($: Caller, id = 'toolu_1'): Promise<unknown> => $.tool.call({ tool: TOOL, tool_use_id: id } as never)
+const said = async ($: Caller, id = 'toolu_1'): Promise<string> => String(((await call($, id)) as { result?: unknown }).result)
+
+type Flags = { isRunning?: boolean }
+const row = (surface: Surface, id = 'toolu_1', tool = TOOL, flags: Flags = {}) => ({
+  plugin: 'jason',
+  component: 'ToolUse',
+  requestId: id,
+  surface,
+  props: { tool_use_id: id, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false, ...flags },
+} as const)
+
+const texts = async (ui: { findAll: (q: { type: string }) => Promise<{ text: string }[]> }) => (await ui.findAll({ type: 'Text' })).map(each => each.text)
+const keys = async (ui: { findAll: (q: { type: string }) => Promise<{ key?: string }[]> }) => (await ui.findAll({ type: 'Button' })).map(each => each.key)
+
+test('the tool is registered at the session start, not deferred, and its description and schema are pinned', async ($, on) => {
+  const { registered } = setUp($, on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  const tool = registered.find(each => (each as { name?: string }).name === 'plugin')
+  expect(tool).toEqual(pluginTool)
+  expect(pluginTool.isDeferred).toBe(false)
+  expect(pluginTool.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
+  expect(pluginTool.description).toBe([
+    'Call this right after show_plugin drew the card of one plugin, where that card\'s summary says to. It takes nothing',
+    'and reads nothing. In Claude Code\'s desktop app the person\'s own Install button then stands right under the card,',
+    'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one fixed sentence as',
+    'the person\'s own message, "Install the plugin this card shows.", which you answer as the card\'s summary says. The',
+    'strip installs, changes and runs nothing itself.',
+  ].join(' '))
+})
+
+test('the card\'s tool the strip reads is the Plugin card\'s, among the cards\' tools by its full name', () => {
+  expect(PLUGIN_CARD_TOOL).toBe('mcp__plugin_jason_jason__show_plugin')
+  expect(CARD_TOOLS).toContain(PLUGIN_CARD_TOOL)
+})
+
+test('a Plugin card\'s answer offers Install on a ready plugin of Jason\'s own known not to be placed here, and on nothing else', () => {
+  expect(installOf(plugin())).toBe(true)
+  // Placed here, or not known to be: the runtime unread.
+  for (const placed of [true, null, undefined, 'false']) expect(installOf(plugin({ placed })), String(placed)).toBe(false)
+  // Coming soon, an outside author's, no install line.
+  expect(installOf(plugin({}, { state: 'coming_soon' }))).toBe(false)
+  expect(installOf(plugin({}, { official: false }))).toBe(false)
+  for (const line of [null, '', 7]) expect(installOf(plugin({}, { install_command: line }))).toBe(false)
+  // A card that is no Plugin card, a refusal, and anything that is no card's answer.
+  expect(installOf(plugin({ card: 'plugins' }))).toBe(false)
+  expect(installOf(plugin({ plugin: null, error: { code: 'plugin_not_in_catalog' } }))).toBe(false)
+  for (const none of [undefined, null, {}, [], 'plugin', { structuredContent: null }]) expect(installOf(none)).toBe(false)
+})
+
+for (const mark of ['JASON_CHAT_TURN', 'JASON_ATTEMPT_ID', 'JASON_CONFINED'] as const) {
+  test(`under ${mark} the strip registers no tool, denies a call and draws nothing`, async ($, on) => {
+    const { registered, submitted } = setUp($, on, { env: { USER: 'robin', [mark]: '1' } })
+    await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+    expect(registered.filter(each => (each as { name?: string }).name === 'plugin')).toEqual([])
+    await pluginCard($)
+    expect(await call($)).toMatchObject({ isError: true, text: 'The plugin strip is not available in this session.' })
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await ui.findAll({ type: 'Text' })).toEqual([])
+    expect(submitted).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('on the desktop app, after a Plugin card that offers Install: one line and one button, keyed, with no hotkey, autoFocus or action', async ($, on) => {
+  const { ran } = setUp($, on)
+  await pluginCard($)
+  const answer = await said($)
+  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin this card shows.", which you answer as the card\'s summary says. Say one sentence; the card shows the rest.')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await texts(ui)).toEqual([LINE])
+  expect(await keys(ui)).toEqual([INSTALL])
+  const button = await ui.find({ type: 'Button', key: INSTALL })
+  expect(button?.text).toBe('Install')
+  const props = (button as { props?: Record<string, unknown> } | undefined)?.props ?? {}
+  expect(props['hotkey']).toBeUndefined()
+  expect(props['autoFocus']).toBeUndefined()
+  expect(props['action']).toBeUndefined()
+  expect(props['role']).toBeUndefined()
+  expect(ran).toEqual([])
+  await ui.unmount()
+})
+
+const offersNone: readonly [string, Setting['card'] | null][] = [
+  ['no Plugin card drawn', null],
+  ['placed here', { result: plugin({ placed: true, placed_version: '1.0.0' }) }],
+  ['the runtime unread', { result: plugin({ placed: null }) }],
+  ['coming soon', { result: plugin({}, { state: 'coming_soon', install_command: null }) }],
+  ['an outside author\'s', { result: plugin({}, { official: false, install_command: null }) }],
+  ['a refusal', { result: plugin({ plugin: null, error: { code: 'plugin_not_in_catalog' } }) }],
+]
+
+for (const [name, card] of offersNone) {
+  test(`where the last Plugin card offers no Install (${name}) no button is drawn, and the line and the model say so`, async ($, on) => {
+    const { setting, submitted } = setUp($, on)
+    if (card !== null) {
+      setting.card = card
+      await pluginCard($)
+    }
+    expect(await said($)).toBe('The last Plugin card drawn offers no Install, so no button is drawn under this call: the person says in words what they want. Say one sentence; the card shows the rest.')
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await texts(ui)).toEqual([NO_INSTALL])
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(submitted).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('the last Plugin card decides: one that offers none after one that offers Install draws none; one that failed draws no card and changes nothing', async ($, on) => {
+  const { setting } = setUp($, on)
+  await pluginCard($, 'toolu_card_1')
+  setting.card = { result: plugin({ placed: true }) }
+  await pluginCard($, 'toolu_card_2')
+  await call($, 'toolu_1')
+  setting.card = { result: plugin() }
+  await pluginCard($, 'toolu_card_3')
+  for (const failed of [{ error: true }, { deny: true }] as const) {
+    setting.card = failed
+    await pluginCard($, `toolu_card_${failed.error === true ? 'error' : 'deny'}`)
+  }
+  await call($, 'toolu_2')
+  const without = await $.ui.mount(row('desktop', 'toolu_1'))
+  expect(await keys(without)).toEqual([])
+  const offered = await $.ui.mount(row('desktop', 'toolu_2'))
+  expect(await keys(offered)).toEqual([INSTALL])
+  await without.unmount()
+  await offered.unmount()
+})
+
+for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
+  test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
+    setUp($, on, { surfaces: [surface] })
+    await pluginCard($)
+    expect(await said($)).toContain('not open in Claude Code\'s desktop app')
+    const ui = await $.ui.mount(row(surface))
+    expect(await texts(ui)).toEqual([NO_BUTTONS])
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('Install sends its one fixed sentence as the person\'s own words, a press of theirs, and runs nothing', async ($, on) => {
+  const { submitted, ran } = setUp($, on)
+  await pluginCard($)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: INSTALL })
+  expect(submitted).toEqual([{ text: 'Install the plugin this card shows.', asUser: true }])
+  expect(ran).toEqual([])
+  expect(await keys(ui)).toEqual([INSTALL])
+  await ui.unmount()
+})
+
+test('the sentence and the press\'s own words are fixed: no id, no name, nothing the model or the card passed', () => {
+  expect(INSTALL_SENTENCE).toBe('Install the plugin this card shows.')
+  expect(INSTALL_SENTENCE).toMatch(/^[A-Za-z .]+$/)
+  expect(INSTALL_CONSENT).toBe('The person pressed the "Install" button on Jason’s plugin strip.')
+})
+
+test('a press on an earlier strip after a later Plugin card sends the same words: the card\'s summary makes the agent ask which', async ($, on) => {
+  const { submitted, setting } = setUp($, on)
+  await pluginCard($, 'toolu_card_1')
+  await call($, 'toolu_1')
+  setting.card = { result: plugin({ id: 'slack' }, { id: 'slack', install_command: 'jason plugin install slack' }) }
+  await pluginCard($, 'toolu_card_2')
+  await call($, 'toolu_2')
+  const earlier = await $.ui.mount(row('desktop', 'toolu_1'))
+  await earlier.press({ key: INSTALL })
+  expect(submitted).toEqual([{ text: INSTALL_SENTENCE, asUser: true }])
+  await earlier.unmount()
+})
+
+test('a press the chain says came from another surface than the desktop app sends nothing', async ($, on) => {
+  const { submitted } = setUp($, on)
+  on('ui.press', { plugin: 'jason' }, (_, e, next) => next({ ...e, surface: 'terminal' }))
+  await pluginCard($)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: INSTALL })
+  expect(submitted).toEqual([])
+  await ui.unmount()
+})
+
+test('a press reads inert again: a Desktop chat turn meanwhile sends nothing', async ($, on) => {
+  const { submitted, variables } = setUp($, on)
+  await pluginCard($)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  variables['JASON_CHAT_TURN'] = '1'
+  await ui.press({ key: INSTALL })
+  expect(submitted).toEqual([])
+  await ui.unmount()
+})
+
+test('for a second after a press the button does not act, whichever row it stands in; a second later it does', async ($, on) => {
+  const { submitted, clock } = setUp($, on)
+  await pluginCard($)
+  await call($, 'toolu_1')
+  await call($, 'toolu_2')
+  const first = await $.ui.mount(row('desktop', 'toolu_1'))
+  const second = await $.ui.mount(row('desktop', 'toolu_2'))
+  await first.press({ key: INSTALL })
+  await first.press({ key: INSTALL })
+  await clock.advance(agentsWaitMs - 1)
+  await second.press({ key: INSTALL })
+  expect(submitted).toHaveLength(1)
+  await clock.advance(1)
+  await second.press({ key: INSTALL })
+  expect(submitted).toHaveLength(2)
+  await first.unmount()
+  await second.unmount()
+})
+
+for (const status of ['busy', 'waiting'] as const) {
+  test(`while the session is ${status} a press sends nothing, says why, and a press once it is idle sends`, async ($, on) => {
+    const { submitted, clock, state } = setUp($, on, { state: { status } })
+    await pluginCard($)
+    await call($)
+    const ui = await $.ui.mount(row('desktop'))
+    await ui.press({ key: INSTALL })
+    expect(submitted).toEqual([])
+    expect(await texts(ui)).toContain('The agent is still working: press again once its turn has ended.')
+    state.status = 'idle'
+    await clock.advance(agentsWaitMs)
+    await ui.press({ key: INSTALL })
+    expect(submitted.map(each => each.text)).toEqual([INSTALL_SENTENCE])
+    expect(await texts(ui)).toEqual([LINE])
+    await ui.unmount()
+  })
+}
+
+test('a submit the engine dropped says that it was not sent, and moves nothing', async ($, on) => {
+  const { submitted, logged } = setUp($, on, { drop: 'A Stop stands.' })
+  await pluginCard($)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: INSTALL })
+  expect(submitted).toHaveLength(1)
+  expect(await texts(ui)).toContain('It was not sent: ask the agent in words.')
+  expect(logged).toEqual([])
+  await ui.unmount()
+})
+
+test('after a press whose sentence entered, the view follows the row of the message it sent, as after the agents strip\'s', async ($, on) => {
+  const { submitted, logged } = setUp($, on)
+  await pluginCard($)
+  await call($)
+  const ui = await $.ui.mount(row('desktop'))
+  await ui.press({ key: INSTALL })
+  expect(submitted).toEqual([{ text: INSTALL_SENTENCE, asUser: true }])
+  // The test kit answers no move of a transcript row: the line says a move was asked, so the row was found.
+  expect(logged).toEqual([ASKED])
+  await ui.unmount()
+})
+
+test('a row with no recorded call draws no button and says so', async ($, on) => {
+  setUp($, on)
+  await pluginCard($)
+  const ui = await $.ui.mount(row('desktop', 'toolu_unknown'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(await texts(ui)).toEqual(['This button belonged to a call this session does not hold: ask for the plugin\'s card again.'])
+  await ui.unmount()
+})
+
+test('while the call still runs, and for another tool, the row is the engine\'s own', async ($, on) => {
+  setUp($, on)
+  await pluginCard($)
+  await call($)
+  const running = await $.ui.mount(row('desktop', 'toolu_1', TOOL, { isRunning: true }))
+  expect(await running.findAll({ type: 'Button' })).toEqual([])
+  await running.unmount()
+  const other = await $.ui.mount(row('desktop', 'toolu_1', 'mcp__jason__connect'))
+  expect(await other.findAll({ type: 'Button' })).toEqual([])
+  await other.unmount()
+})
+
+test('the Plugin card\'s call is passed through untouched: its answer is the server\'s', async ($, on) => {
+  const { setting } = setUp($, on)
+  const answer = plugin({ summary: 'telegram is ready.' })
+  setting.card = { result: answer }
+  expect(await pluginCard($)).toMatchObject({ result: answer })
+})
