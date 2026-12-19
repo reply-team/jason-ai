@@ -145,17 +145,21 @@ public partial class PageClaimsTests
     /// After a press whose sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for the
     /// row of the message and asks Claude Code to bring it to the top (<c>followSent</c> in
     /// <c>embedded/claude-code/hooks/agents-core.ts</c>), for at most the bound its code names. In Claude Code's desktop app on
-    /// Windows the new card stood at the top of the view after those presses, while every answer to the plugin's ask that
-    /// was read said Claude Code would not move the view, and a fresh card's own scroll into view was never seen to move it.
-    /// So the cards' page says what the plugin does and what was seen, says a fresh card only tries to scroll itself into
-    /// view, and claims no cause: not that the view stays where it was where Claude Code declines.
+    /// Windows, in December 2026's first week, the new card stood at the top of the view after those presses, while every
+    /// answer to the plugin's ask that was read said Claude Code would not move the view, and a fresh card's own scroll into
+    /// view was never seen to move it. On Claude for Windows 19.39161.1 (Claude Code 2.1.352) the card the strip's Refresh
+    /// brings stands at the bottom of the view, and the app refuses a plugin's move of a conversation row. So the cards'
+    /// page says what the plugin does, what was seen and where, says a fresh card only tries to scroll itself into view,
+    /// and claims no cause: not that the view stays where it was where Claude Code declines.
     /// </summary>
     [Fact]
     public void The_cards_page_says_the_view_follows_a_sent_press_as_it_was_seen_and_claims_no_cause()
     {
         var limits = Flat(Section(Page("docs", "cards.md"), "## 5. "));
         Assert.Contains("After a press whose sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for your new message to be drawn, up to five seconds after a card's button and two after the strip's, and asks Claude Code to bring it to the top of the view.", limits, StringComparison.Ordinal);
-        Assert.Contains("Seen on Windows in Claude Code's desktop app: the new card then stands at the top of the view, after Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after the strip's Refresh, and the card stands at the top after Open and All agents inside the Agents card as well.", limits, StringComparison.Ordinal);
+        Assert.Contains("Seen on Windows in Claude Code's desktop app in December 2026's first week: the new card then stood at the top of the view, after Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after the strip's Refresh, and the card stood at the top after Open and All agents inside the Agents card as well.", limits, StringComparison.Ordinal);
+        Assert.Contains("On Claude for Windows 19.39161.1 (Claude Code 2.1.352), the card the strip's Refresh brings stands at the bottom of the view, above the message box, and the plugin cannot move a conversation row there: the app refuses it.", limits, StringComparison.Ordinal);
+        Assert.DoesNotContain("Seen on Windows in Claude Code's desktop app: the new card then stands at the top of the view", limits, StringComparison.Ordinal);
         Assert.Contains("so what brings the card there is not known.", limits, StringComparison.Ordinal);
         Assert.Contains("A card drawn for a fresh answer, one whose facts were read less than thirty seconds before, tries to scroll itself into view once:", limits, StringComparison.Ordinal);
         Assert.DoesNotContain("scrolls itself into view", limits, StringComparison.Ordinal);

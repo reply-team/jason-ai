@@ -305,14 +305,17 @@ sends for you, but it is your message: the agent answers it as your words, and G
 - Claude Code owns the conversation's scroll, so the view following a press is an attempt. After a press whose
   sentence the plugin sent, of a card's own button or of the agents strip, the plugin waits for your new message to be
   drawn, up to five seconds after a card's button and two after the strip's, and asks Claude Code to bring it to the
-  top of the view. Seen on Windows in Claude Code's desktop app: the new card then stands at the top of the view, after
-  Refresh in the Agents card's header, with a draft in the box and without, after the Today card's Refresh and after
-  the strip's Refresh, and the card stands at the top after Open and All agents inside the Agents card as well. Claude
-  Code answered the plugin's ask after the header's Refresh, each time its answer was read, that it would not move the
-  view, so what brings the card there is not known. A card drawn for a fresh answer, one whose facts were read less
-  than thirty seconds before, tries to scroll itself into view once: the card a Refresh, More, Review or Open on a row
-  brings. A card handed again later, as when a conversation is reopened, and a move inside a card never move the view.
-  Where the view does not follow, the new message and what it brings may be below the window until you scroll down.
+  top of the view. Seen on Windows in Claude Code's desktop app in December 2026's first week: the new card then stood
+  at the top of the view, after Refresh in the Agents card's header, with a draft in the box and without, after the
+  Today card's Refresh and after the strip's Refresh, and the card stood at the top after Open and All agents inside the
+  Agents card as well. Claude Code answered the plugin's ask after the header's Refresh, each time its answer was read,
+  that it would not move the view, so what brings the card there is not known. On Claude for Windows 19.39161.1
+  (Claude Code 2.1.352), the card the strip's Refresh brings stands at the bottom of the view, above the message box,
+  and the plugin cannot move a conversation row there: the app refuses it. A card drawn for a fresh answer, one whose
+  facts were read less than thirty seconds before, tries to scroll itself into view once: the card a Refresh, More,
+  Review or Open on a row brings. A card handed again later, as when a conversation is reopened, and a move inside a
+  card never move the view. Where the view does not follow, the new message and what it brings may be below the window
+  until you scroll down.
 
 The cards' server has three limits of its own. It reads each request line whole, whatever its length, and each answer
 of the runtime whole too, since both writers are on this machine and trusted. It answers one request at a time. So a

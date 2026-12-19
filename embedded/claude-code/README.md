@@ -229,7 +229,12 @@ every way it can fail moves nothing further and writes one fixed line to the deb
 not drawn within two seconds, an engine with no such call, the engine's refusal (`not person-initiated`,
 `the window moved meanwhile`, `transcript not scrollable here`, `no surface` or `another reason`, never the engine's
 own words), or a throw; a move made says so too. The test kit answers no move of a transcript row, so how one move
-ends is `followSent` in the core, with the move passed in.
+ends is `followSent` in the core, with the move passed in. Seen on Windows in Claude Code's desktop app in December
+2026's first week: after the strip's Refresh the new card stood at the top of the view, while the engine answered
+the move after the header's Refresh with `transcript not scrollable here` (the composer bridge, below), so what put the
+card there is not known. On Claude for Windows 19.39161.1 (Claude Code 2.1.352), the card the strip's Refresh brings
+stands at the bottom of the view, above the message box, and the plugin cannot move a conversation row there: the app
+refuses it.
 
 ## The composer bridge
 
@@ -346,9 +351,9 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   before, so what the box is owed goes back at once and the reads go on, and the follow never sends anything nor
   delays a read; a later send, the bridge's or the strip's, takes its wait over. However it ends, it writes one fixed
   line, led `jason bridge:`, and moves nothing further: the view followed, the row not drawn within five seconds, the
-  engine's refusal in the strip's closed words, no such call, or a throw. In Claude Code's desktop app on Windows the
-  row came about 1.2 seconds after the read that sent it; the strip waits two seconds, and five leave room on a slower
-  machine, with nothing waiting on them. Seen there: after Refresh in the Agents card's header, with a draft in the box
+  engine's refusal in the strip's closed words, no such call, or a throw. In Claude Code's desktop app on Windows, in
+  December 2026's first week, the row came about 1.2 seconds after the read that sent it; the strip waits two seconds,
+  and five leave room on a slower machine, with nothing waiting on them. Seen there: after Refresh in the Agents card's header, with a draft in the box
   and without, and after the Today card's Refresh, the new card stood at the top of the view, while the engine answered
   the move after the header's Refresh, each time its answer was read, with `transcript not scrollable here`. So what
   puts the card there is not known, and the line saying the view did not follow speaks of the move asked, not of where
