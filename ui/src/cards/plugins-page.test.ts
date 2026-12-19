@@ -176,6 +176,12 @@ describe('the card of one plugin', () => {
         expect(page).toContain('Not placed here');
     });
 
+    it('gives the digest a line of its own, whole, and the version beside the author, so a narrower column wraps neither', () => {
+        const page = view(plugin(ready));
+        expect(page).toContain('<div class="card-line meta jcards-build">sha256:abcd</div>');
+        expect(page).toContain('By reply-team · Outreach · Version 1.4.0 · Licence MIT');
+    });
+
     it('draws a Coming soon entry as planned and not installable, with no command, version, digest or stars', () => {
         const page = view(
             plugin({

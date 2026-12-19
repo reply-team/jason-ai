@@ -470,6 +470,13 @@ body {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* A narrower chat column gives the tags less, so a name with Official and Placed here stays on one line and the five
+   ready rows above the fold. */
+@media (max-width: 680px) {
+    .jc-console .chat-data .jcards-plugins td.jcards-tags {
+        max-width: 8em;
+    }
+}
 .jc-console .jcards-official,
 .jc-console .jcards-placed {
     margin-left: 6px;

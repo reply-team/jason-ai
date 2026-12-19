@@ -6,10 +6,11 @@ import { expect, test, type Page } from '@playwright/test';
 // desktop app folds a card under "Show more", 280 pixels of the card's frame. The card of one usual entry stands whole
 // under it, its Install button counted; the Plugins card has its title line and the five ready rows above it; and no
 // row's kind breaks inside a word. The page is the cards page the executable embeds, framed by a stand-in host at the
-// width of the chat column on a 15-inch laptop, and handed an answer the cards' server would give for the catalog as it
-// is (the C# tests' fixture of the store's file). No runtime is started.
+// width of the chat column on a 15-inch laptop and at a narrower one, and handed an answer the cards' server would give
+// for the catalog as it is (the C# tests' fixture of the store's file). No runtime is started.
 const FOLD = 280;
-const COLUMN = 720;
+/** The chat column on a 15-inch laptop, and a narrower one. */
+const COLUMNS = [720, 600] as const;
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const cardsPage = readFileSync(`${root}dotnet/src/Jason.Cli/Cards/cards.html`, 'utf8');
@@ -108,8 +109,8 @@ function list() {
 }
 
 /** A host that frames the page, answers its handshake, hands it the answer and keeps the heights it says. */
-const hostPage = (answer: unknown) => `<!doctype html><html><body style="margin:0">
-<iframe id="card" src="https://card.test/cards.html" style="width:${COLUMN}px;height:2000px;border:0"></iframe>
+const hostPage = (answer: unknown, column: number) => `<!doctype html><html><body style="margin:0">
+<iframe id="card" src="https://card.test/cards.html" style="width:${column}px;height:2000px;border:0"></iframe>
 <script>
 window.sizes = [];
 const frame = document.getElementById('card');
@@ -129,11 +130,11 @@ window.addEventListener('message', (event) => {
 </script></body></html>`;
 
 /** The page framed with this answer, once it has said its size and stopped changing it. */
-async function drawn(page: Page, answer: unknown) {
-    const host = hostPage(answer);
+async function drawn(page: Page, answer: unknown, column: number) {
+    const host = hostPage(answer, column);
     await page.route('https://card.test/**', (route) => route.fulfill({ contentType: 'text/html', body: cardsPage }));
     await page.route('https://host.test/**', (route) => route.fulfill({ contentType: 'text/html', body: host }));
-    await page.setViewportSize({ width: COLUMN + 40, height: 1200 });
+    await page.setViewportSize({ width: column + 40, height: 1200 });
     await page.goto('https://host.test/');
     const sizes = () => page.evaluate(() => (window as unknown as { sizes: number[] }).sizes);
     await expect.poll(async () => (await sizes()).length).toBeGreaterThan(0);
@@ -153,36 +154,60 @@ async function drawn(page: Page, answer: unknown) {
     return { height: last, frame: page.frameLocator('#card') };
 }
 
+/** The words a card says where the runtime is not running, so what is placed here was not read (`PlacedNotRunning`). */
+const NOT_RUNNING =
+    "Jason's runtime is not running, so which plugins are placed here was not read; `jason runtime start` starts it.";
+
+/** The card of one entry drawn while the runtime was not read: placed unknown, and the install line kept. */
+function unread(id: string) {
+    return { ...one(id, false), placed: null, placed_unread: NOT_RUNNING };
+}
+
+/**
+ * Each case, and the widths at which it must stand whole under the fold. A usual entry does at both, the runtime read
+ * or not; the longest description of the five ready does at 720 and is measured, not held, at 600, where docs/cards.md
+ * says a long description may fold.
+ */
+const cases: readonly (readonly [string, unknown, readonly number[]])[] = [
+    ['telegram not placed, with Install', one('telegram', false), [720, 600]],
+    ['telegram placed', one('telegram', true, '1.0.0'), [720, 600]],
+    [
+        'telegram placed, with the update line',
+        one('telegram', true, '0.9.0', 'jason plugin update telegram'),
+        [720, 600],
+    ],
+    ['a Coming soon entry', one('apollo', false), [720, 600]],
+    ['the journal forwarder, the longest description of the five ready', one('journal-forwarder', false), [720]],
+    ['telegram with the runtime not running', unread('telegram'), [720, 600]],
+];
+
 test.describe('the catalog cards against the 280 pixels at which the host folds a card', () => {
-    for (const [name, answer] of [
-        ['telegram not placed, with Install', one('telegram', false)],
-        ['telegram placed', one('telegram', true, '1.0.0')],
-        ['telegram placed, with the update line', one('telegram', true, '0.9.0', 'jason plugin update telegram')],
-        ['the journal forwarder, the longest description of the five ready', one('journal-forwarder', false)],
-        ['a Coming soon entry', one('apollo', false)],
-    ] as const) {
-        test(`the card of one entry stands whole under the fold: ${name}`, async ({ page }) => {
-            const { height, frame } = await drawn(page, answer);
-            if (name.includes('Install')) await expect(frame.locator('[data-action="cards.install"]')).toBeVisible();
-            console.log(`${name}: ${height} px`);
-            expect(height, name).toBeLessThanOrEqual(FOLD);
+    for (const column of COLUMNS) {
+        for (const [name, answer, held] of cases) {
+            test(`the card of one entry at ${column} px: ${name}`, async ({ page }) => {
+                const { height, frame } = await drawn(page, answer, column);
+                if (name.includes('Install'))
+                    await expect(frame.locator('[data-action="cards.install"]')).toBeVisible();
+                console.log(`${column} px, ${name}: ${height} px`);
+                if (held.includes(column)) expect(height, name).toBeLessThanOrEqual(FOLD);
+            });
+        }
+
+        test(`the Plugins card at ${column} px has its title line and the five ready rows above the fold, and no kind breaks inside a word`, async ({
+            page,
+        }) => {
+            const { frame } = await drawn(page, list(), column);
+            const ready = frame.locator('tr[data-id]').filter({ hasText: 'Ready' });
+            await expect(ready).toHaveCount(5);
+            const bottom = await ready.nth(4).evaluate((row) => row.getBoundingClientRect().bottom);
+            console.log(`${column} px, the fifth ready row ends at ${bottom} px`);
+            expect(bottom).toBeLessThanOrEqual(FOLD);
+            // Each kind stands on one line: a word broken inside it would draw on two.
+            const lines = await frame
+                .locator('.jcards-plugins .acct-chan')
+                .evaluateAll((kinds) => kinds.map((kind) => kind.getClientRects().length));
+            expect(lines.length).toBe(catalog.plugins.length);
+            expect(lines.every((count) => count === 1)).toBe(true);
         });
     }
-
-    test('the Plugins card has its title line and the five ready rows above the fold, and no kind breaks inside a word', async ({
-        page,
-    }) => {
-        const { frame } = await drawn(page, list());
-        const ready = frame.locator('tr[data-id]').filter({ hasText: 'Ready' });
-        await expect(ready).toHaveCount(5);
-        const bottom = await ready.nth(4).evaluate((row) => row.getBoundingClientRect().bottom);
-        console.log(`the fifth ready row ends at ${bottom} px`);
-        expect(bottom).toBeLessThanOrEqual(FOLD);
-        // Each kind stands on one line: a word broken inside it would draw on two.
-        const lines = await frame
-            .locator('.jcards-plugins .acct-chan')
-            .evaluateAll((kinds) => kinds.map((kind) => kind.getClientRects().length));
-        expect(lines.length).toBe(catalog.plugins.length);
-        expect(lines.every((count) => count === 1)).toBe(true);
-    });
 });

@@ -170,8 +170,8 @@ function commandView(facts: PluginFacts, ready: boolean): Html | null {
 /**
  * The card of one entry, compact so that a usual entry stands whole under the height at which Claude Code's desktop app
  * folds a card (280 pixels): its description; its state, Official where it is Jason's own, its kind and tags on one line;
- * its author, category, licence and an outside author's stars on the next; for a ready entry its version and digest, the
- * digest whole; whether it is placed here; for a ready plugin of Jason's own the one command that installs it, as text,
+ * its author, category, and for a ready entry its version, licence and an outside author's stars on the next; for a ready
+ * entry its digest, whole, on a line of its own; whether it is placed here; for a ready plugin of Jason's own the one command that installs it, as text,
  * or, where it is placed here, the one that updates it where the catalog lists a newer version. A Coming soon entry shows
  * no command, version, digest or stars. Install, on a ready plugin of Jason's own that is known not to be placed here,
  * puts fixed words into the composer: the person's yes to the plugin this card shows. All plugins asks for the Plugins
@@ -198,12 +198,12 @@ export function pluginView(facts: PluginFacts, canSend: boolean): Html {
     const who = factsLine([
         plugin.author === null ? null : `By ${plugin.author}`,
         plugin.category,
+        ready && plugin.version !== null ? `Version ${plugin.version}` : null,
         ready && plugin.license !== null ? `Licence ${plugin.license}` : null,
         ready && !plugin.official && plugin.stars !== null ? `Stars ${plugin.stars}` : null,
     ]);
-    const build = ready
-        ? factsLine([plugin.version === null ? null : `Version ${plugin.version}`, plugin.digest])
-        : null;
+    // The digest has its line to itself, whole: beside the version it wrapped on a narrower chat column.
+    const build = ready ? plugin.digest : null;
     return html`${plugin.description === null ? null : html`<p class="jcards-lead">${plugin.description}</p>`}
         <div class="card-line jcards-facts">
             ${stateView(plugin.state, true)}${officialView(plugin.official)}${

@@ -79,8 +79,9 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
 shows the first 280 under a Show more button, and remembers a press of Show more for that call, so the card stays open
 when you come back to it. The catalog's two cards are laid out for that height: on a chat column the width of a 15-inch
-laptop's, the card of one usual entry stands whole under it, Install counted, though a long description may still fold
-it; and the Plugins card shows its title line and its five ready rows above it, the Coming soon rows below.
+laptop's, or one as narrow as 600 pixels, the card of one usual entry stands whole under it, Install counted, whether
+the runtime was read or not, though a long description may still fold it on the narrower column; and the Plugins card
+shows its title line and its five ready rows above it, the Coming soon rows below.
 
 The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built
 with, `https://plugins.jasonharness.ai/catalog.json`, never another: one `GET` with no query and no body, so nothing you
