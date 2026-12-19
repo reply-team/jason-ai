@@ -102,10 +102,12 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
-    /// The card's Install button puts fixed words into the message box, naming no plugin, and a press on an older card reads
-    /// as a press on the last: the skill teaches that they are the person's yes only where the last Plugin card drawn showed
-    /// Install and no other showed it for another plugin, and that otherwise, the last card without Install, two cards with
-    /// it, or no card, the agent asks which plugin and installs nothing before the answer.
+    /// Install is the plugin strip's, under the card: the skill has the agent call the strip right after a card that shows a
+    /// ready plugin of Jason's own not placed here, and a press sends fixed words as the person's message, naming no plugin,
+    /// and only from under the last Plugin card drawn: the skill teaches that they are the person's yes only
+    /// where the last Plugin card drawn showed Install and no other showed it for another plugin, and that otherwise, the
+    /// last card without Install, two cards with it, or no card, the agent asks which plugin and installs nothing before
+    /// the answer.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
@@ -113,6 +115,11 @@ public partial class InteractiveSkillTests
     {
         var skill = Flattened(OfferingAPlugin);
         Assert.Contains("\"Install the plugin this card shows.\"", skill, StringComparison.Ordinal);
+        Assert.Contains(
+            "right after the card, call the plugin strip, `mcp__jason__plugin`, which draws the person's own Install button under the card",
+            skill,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("into the message box", skill, StringComparison.Ordinal);
         Assert.Contains(
             "It is the person's yes only where the last Plugin card drawn in this conversation showed Install, and no other Plugin card drawn in it showed Install for another plugin: it is then the yes to that card's plugin",
             skill,

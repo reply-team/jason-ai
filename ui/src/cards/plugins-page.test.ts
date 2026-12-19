@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { installOf } from '../../../embedded/claude-code/hooks/bridge-core';
+import { installOf } from '../../../embedded/claude-code/hooks/plugin-core';
 import { markupOf } from '../console/html';
 import { readAnswer } from './answer';
 import { pageView, type View } from './page';
+import { offersInstall } from './plugins-view';
 import { sentenceOf } from './press';
 
 const row = (id: string, state: string, over: Record<string, unknown> = {}) => ({
@@ -244,27 +245,20 @@ describe('the card of one plugin', () => {
         expect(page).toContain('<span class="card-head">Plugin</span>');
     });
 
-    it("offers Install on a ready plugin of Jason's own that is not placed here, by fixed words with no id", () => {
-        const page = view(plugin(ready));
-        expect(page).toContain('data-action="cards.install"');
-        expect(page).toContain('>Install</button>');
-        expect(sentenceOf('cards.install', [])).toBe('Install the plugin this card shows.');
-        expect(sentenceOf('cards.install', ['reply'])).toBeNull();
+    it('has no Install button of its own: a press inside a card is an app message in Claude Code, so Install is the strip under it', () => {
+        for (const page of [view(plugin(ready)), view(plugin(ready), { canSend: false })]) {
+            expect(page).not.toContain('cards.install');
+            expect(page).not.toContain('>Install</button>');
+        }
+        expect(sentenceOf('cards.install', [])).toBeNull();
+        // The install line stays as text, and All plugins stays.
+        expect(view(plugin(ready))).toContain('<code>jason plugin install reply</code>');
+        expect(view(plugin(ready))).toContain('data-action="cards.plugins"');
     });
 
-    it("offers no Install where the plugin is placed, not known to be unplaced, coming soon, an outside author's, or the host takes no message", () => {
-        expect(view(plugin(ready, { placed: true, placed_version: '1.4.0' }))).not.toContain('cards.install');
-        expect(view(plugin(ready, { placed: null, placed_unread: 'The runtime is not running.' }))).not.toContain(
-            'cards.install',
-        );
-        expect(view(plugin({ ...ready, state: 'coming_soon', install_command: null }))).not.toContain('cards.install');
-        expect(view(plugin({ ...ready, official: false, install_command: null }))).not.toContain('cards.install');
-        expect(view(plugin(ready), { canSend: false })).not.toContain('cards.install');
-    });
-
-    it("draws Install exactly where the composer bridge allows Install's sentence after the card's call", () => {
-        // The bridge reads the same answer and allows the sentence only where the page draws the button: a press on an
-        // older card is sent only where the last card drew Install too.
+    it("offers Install, by the plugin strip under the card, exactly where the strip draws it after the card's call", () => {
+        // The strip reads the same answer and draws Install only where the card's own rule offers it: a ready plugin of
+        // Jason's own, with its install line, known not to be placed here.
         const cases: [Record<string, unknown> | null, Record<string, unknown>][] = [
             [ready, {}],
             [ready, { placed: true, placed_version: '1.4.0' }],
@@ -277,11 +271,15 @@ describe('the card of one plugin', () => {
             [{ ...ready, official: 'true' }, {}],
             [null, { error: { code: 'plugin_not_in_catalog', message: 'No such plugin.' } }],
         ];
+        let offered = 0;
         for (const [entry, over] of cases) {
             const card = pluginCard(entry, over);
-            const drawn = view(readAnswer(card)).includes('data-action="cards.install"');
-            expect(installOf({ structuredContent: card }), JSON.stringify(card)).toBe(drawn);
+            const answer = readAnswer(card);
+            const offers = answer?.card === 'plugin' && offersInstall(answer.plugin);
+            if (offers) offered += 1;
+            expect(installOf({ structuredContent: card }), JSON.stringify(card)).toBe(offers);
         }
+        expect(offered).toBe(1);
         expect(installOf({ structuredContent: pluginCard(ready) })).toBe(true);
     });
 

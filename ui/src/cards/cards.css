@@ -433,24 +433,39 @@ body {
     }
 }
 
-/* The Plugins card: one line a row, so that the title and the five ready entries stand above the 280 pixels at which
-   Claude Code's desktop app folds a card. The state and the kind never break inside a word; the tags keep to one line. */
+/* The Plugins card: one short line a row, so that the title and the five ready entries end above the fade Claude Code's
+   desktop app lays over the bottom of a folded card (about 80 pixels over the 280 at which it folds one): the status line
+   and the table close under the title, a low head row, and the chips and pills of a row no taller than its text. The
+   state and the kind never break inside a word; the tags keep to one line. */
+.jc-console .jcards-card > .card-top + .card-status:has(+ .jcards-agents-wrap > .jcards-plugins) {
+    margin-top: 6px;
+}
 .jc-console .chat-data .card-tbl.jcards-plugins {
+    margin-top: 4px;
     font-size: 13px;
 }
 .jc-console .chat-data .jcards-plugins th {
-    padding-top: 6px;
-    padding-bottom: 6px;
-    font-size: 11px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    font-size: 10.5px;
+    line-height: 14px;
     font-weight: 500;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     white-space: nowrap;
 }
 .jc-console .chat-data .jcards-plugins td {
-    padding-top: 4px;
-    padding-bottom: 4px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+    line-height: 17px;
     vertical-align: middle;
+}
+.jc-console .chat-data .jcards-plugins .acct-chip,
+.jc-console .chat-data .jcards-plugins .pillc {
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 11px;
+    line-height: 14px;
 }
 .jc-console .chat-data .jcards-plugins .acct-name {
     font-weight: 600;
@@ -471,7 +486,7 @@ body {
     white-space: nowrap;
 }
 /* A narrower chat column gives the tags less, so a name with Official and Placed here stays on one line and the five
-   ready rows above the fold. */
+   ready rows above the fade. */
 @media (max-width: 680px) {
     .jc-console .chat-data .jcards-plugins td.jcards-tags {
         max-width: 8em;

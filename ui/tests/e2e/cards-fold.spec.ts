@@ -3,12 +3,20 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 
 // What only a browser can measure of the catalog's cards: where they stand against the height at which Claude Code's
-// desktop app folds a card under "Show more", 280 pixels of the card's frame. The card of one usual entry stands whole
-// under it, its Install button counted; the Plugins card has its title line and the five ready rows above it; and no
-// row's kind breaks inside a word. The page is the cards page the executable embeds, framed by a stand-in host at the
-// width of the chat column on a 15-inch laptop and at a narrower one, and handed an answer the cards' server would give
-// for the catalog as it is (the C# tests' fixture of the store's file). No runtime is started.
+// desktop app folds a card under "Show more", 280 pixels of the card's frame, and the fade the host lays over the
+// bottom of a folded card, about 80 pixels (read from a picture of the app, give or take 20; no code of the host says
+// it). The card of one usual entry stands whole under the fold, with no Install of its own (Install is the plugin strip's,
+// under the card); the Plugins card has its title line and its ready rows above the fade, as many as fit there, and the
+// number is reported; and no row's kind breaks inside a word. The page is the cards page the executable embeds, framed by
+// a stand-in host at the width of the chat column on a 15-inch laptop and at a narrower one, and handed an answer the
+// cards' server would give for the catalog as it is (the C# tests' fixture of the store's file). No runtime is started.
 const FOLD = 280;
+/** The fade over a folded card's bottom, 80 pixels as read from a picture of the app (give or take 20): a row that ends below the line it starts on is dimmed or hidden. */
+const FADE = 80;
+/** Where the fade starts: what ends at or above it is read clear. */
+const CLEAR = FOLD - FADE;
+/** The ready rows the Plugins card holds clear of the fade, at both widths. */
+const READY_CLEAR = 5;
 /** The chat column on a 15-inch laptop, and a narrower one. */
 const COLUMNS = [720, 600] as const;
 
@@ -169,7 +177,7 @@ function unread(id: string) {
  * says a long description may fold.
  */
 const cases: readonly (readonly [string, unknown, readonly number[]])[] = [
-    ['telegram not placed, with Install', one('telegram', false), [720, 600]],
+    ['telegram not placed', one('telegram', false), [720, 600]],
     ['telegram placed', one('telegram', true, '1.0.0'), [720, 600]],
     [
         'telegram placed, with the update line',
@@ -186,22 +194,24 @@ test.describe('the catalog cards against the 280 pixels at which the host folds 
         for (const [name, answer, held] of cases) {
             test(`the card of one entry at ${column} px: ${name}`, async ({ page }) => {
                 const { height, frame } = await drawn(page, answer, column);
-                if (name.includes('Install'))
-                    await expect(frame.locator('[data-action="cards.install"]')).toBeVisible();
+                await expect(frame.locator('[data-action="cards.install"]')).toHaveCount(0);
                 console.log(`${column} px, ${name}: ${height} px`);
                 if (held.includes(column)) expect(height, name).toBeLessThanOrEqual(FOLD);
             });
         }
 
-        test(`the Plugins card at ${column} px has its title line and the five ready rows above the fold, and no kind breaks inside a word`, async ({
+        test(`the Plugins card at ${column} px has its title line and its ready rows above the fade, and no kind breaks inside a word`, async ({
             page,
         }) => {
             const { frame } = await drawn(page, list(), column);
             const ready = frame.locator('tr[data-id]').filter({ hasText: 'Ready' });
             await expect(ready).toHaveCount(5);
-            const bottom = await ready.nth(4).evaluate((row) => row.getBoundingClientRect().bottom);
-            console.log(`${column} px, the fifth ready row ends at ${bottom} px`);
-            expect(bottom).toBeLessThanOrEqual(FOLD);
+            const bottoms = await ready.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().bottom));
+            const clear = bottoms.filter((bottom) => bottom <= CLEAR).length;
+            console.log(
+                `${column} px, the ready rows end at ${bottoms.join(', ')} px: ${clear} of ${bottoms.length} above the fade at ${CLEAR} px`,
+            );
+            expect(clear).toBe(READY_CLEAR);
             // Each kind stands on one line: a word broken inside it would draw on two.
             const lines = await frame
                 .locator('.jcards-plugins .acct-chan')

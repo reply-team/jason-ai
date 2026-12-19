@@ -52,7 +52,7 @@ function log($: EngineInterface, line: string): void {
  * sent, then asks the engine to bring that row's top into view. The host owns the transcript's scroll; an engine with no
  * such call, a row not drawn in time, a refusal and a throw all leave the view where it is, each with one debug line.
  */
-async function revealSent($: EngineInterface, expected: Expected): Promise<void> {
+export async function revealSent($: EngineInterface, expected: Expected): Promise<void> {
   const ended = typeof AbortController === 'function' ? new AbortController() : null
   try {
     const timeUp = $.clock.sleep(revealWaitMs, ended === null ? undefined : { signal: ended.signal })
