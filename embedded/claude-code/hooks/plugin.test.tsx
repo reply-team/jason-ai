@@ -428,3 +428,25 @@ test('the Plugin card\'s call is passed through untouched: its answer is the ser
   setting.card = { result: answer }
   expect(await pluginCard($)).toMatchObject({ result: answer })
 })
+
+// What a tool.call hook's next(e) resolves `result` to for the Plugin card's MCP tool is the record Claude Code keeps of the
+// call, the transcript's `toolUseResult`, never the MCP result whole: its structuredContent is kept aside (the
+// transcript's `mcpMeta`), out of a hook's reach. In the desktop app, which draws the card's page, the record is the content
+// blocks, the summary alone; in a host that draws no page (`claude -p`) it is the card's facts as JSON text. Both are taken
+// from real sessions: Claude Code 2.1.352 in its desktop app, and a headless 2.1.353 whose hook printed what next(e) gave.
+
+/** The summary the card's server wrote in the desktop app for a ready plugin of Jason's own not placed here, verbatim. */
+const OFFERED_SUMMARY = 'telegram is ready and one of Jason\'s own: `jason plugin install telegram` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin this card shows." as the person\'s message: that sentence names no plugin, and is the person\'s yes to installing telegram only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.'
+
+/** The record of the Plugin card's call in the desktop app: its content blocks. */
+const desktopRecord = (summary: string): unknown => [{ type: 'text', text: summary }]
+
+test('in the desktop app, the Plugin card\'s record as the engine keeps it, its summary alone, offers Install where the summary says to call the strip', async ($, on) => {
+  const { setting } = setUp($, on)
+  setting.card = { result: desktopRecord(OFFERED_SUMMARY) }
+  await pluginCard($)
+  expect(await said($)).toContain('Install is under this call in Claude Code\'s desktop app')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await keys(ui)).toEqual([INSTALL])
+  await ui.unmount()
+})
