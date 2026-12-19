@@ -183,7 +183,7 @@ const answers: Record<string, unknown>[] = [
         placed_unread: order,
         update_command: order,
     },
-    // A ready plugin of Jason's own not placed here, which draws Install: its sentence carries no id and no word of it.
+    // A ready plugin of Jason's own not placed here, whose Install is the plugin strip's: All plugins carries no word of it.
     {
         card: 'plugin',
         summary: order,

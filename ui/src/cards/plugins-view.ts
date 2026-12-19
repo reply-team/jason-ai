@@ -39,8 +39,8 @@ export function pluginsHead(facts: PluginsFacts): string | null {
 }
 
 /**
- * One row, on one line so that the title and the five ready entries stand above the height at which Claude Code's desktop
- * app folds a card: the name with Official and Placed here, the state, the kind, which never breaks inside a word, and the
+ * One row, on one short line so that the title and the five ready entries end above the fade Claude Code's desktop app
+ * lays over the bottom of a folded card: the name with Official and Placed here, the state, the kind, which never breaks inside a word, and the
  * tags. The description is the row's title, and the entry's own card says it.
  */
 function pluginRow(row: PluginRow): Html {
@@ -168,14 +168,30 @@ function commandView(facts: PluginFacts, ready: boolean): Html | null {
 }
 
 /**
+ * Whether the card's answer offers Install: a ready plugin of Jason's own, with the line that installs it, known not to be
+ * placed here. The card draws no button for it; the plugin strip under the card draws Install by the same rule
+ * (`installOf` in `embedded/claude-code/hooks/plugin-core.ts`, held equal to this one by a test).
+ */
+export function offersInstall(facts: PluginFacts): boolean {
+    const plugin = facts.plugin;
+    return (
+        plugin !== null &&
+        plugin.state === 'ready' &&
+        plugin.official &&
+        plugin.installCommand !== null &&
+        facts.placed === false
+    );
+}
+
+/**
  * The card of one entry, compact so that a usual entry stands whole under the height at which Claude Code's desktop app
  * folds a card (280 pixels): its description; its state, Official where it is Jason's own, its kind and tags on one line;
  * its author, category, and for a ready entry its version, licence and an outside author's stars on the next; for a ready
  * entry its digest, whole, on a line of its own; whether it is placed here; for a ready plugin of Jason's own the one command that installs it, as text,
  * or, where it is placed here, the one that updates it where the catalog lists a newer version. A Coming soon entry shows
- * no command, version, digest or stars. Install, on a ready plugin of Jason's own that is known not to be placed here,
- * puts fixed words into the composer: the person's yes to the plugin this card shows. All plugins asks for the Plugins
- * card.
+ * no command, version, digest or stars. The card draws no Install: a press inside a card reaches Claude Code's desktop
+ * app as an app's message, so Install is the plugin strip's, under the card, where `offersInstall` holds. All plugins
+ * asks for the Plugins card.
  */
 export function pluginView(facts: PluginFacts, canSend: boolean): Html {
     const plugin = facts.plugin;
@@ -187,10 +203,6 @@ export function pluginView(facts: PluginFacts, canSend: boolean): Html {
             : html``;
     const ready = plugin.state === 'ready';
     const placed = placedLine(facts);
-    const install =
-        canSend && ready && plugin.official && plugin.installCommand !== null && facts.placed === false
-            ? html`<button class="btn sm p" type="button" ${act('cards.install')}>Install</button>`
-            : null;
     const all = canSend
         ? html`<button class="btn sm" type="button" ${act('cards.plugins')}>All plugins</button>`
         : null;
@@ -214,6 +226,6 @@ export function pluginView(facts: PluginFacts, canSend: boolean): Html {
         ${build === null ? null : html`<div class="card-line meta jcards-build">${build}</div>`}
         ${placed === null ? null : html`<div class="card-line meta">${placed}</div>`} ${commandView(facts, ready)}
         <div class="ask-a jcards-plugin-acts">
-            ${install} ${all} <span class="meta jcards-foot">The card installs nothing.</span>
+            ${all} <span class="meta jcards-foot">The card installs nothing.</span>
         </div>`;
 }

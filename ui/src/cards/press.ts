@@ -41,13 +41,6 @@ const refreshed: Readonly<Record<string, { alone: string | null; agent: ((id: st
 /** All plugins on the card of one entry: the whole catalog, by fixed words, never the entry's id. */
 export const allPluginsSentence = 'Show the Plugins card.';
 
-/**
- * Install on the card of one entry: the person's yes to the plugin the last Plugin card drawn shows, by fixed words,
- * never the entry's id or any word of the catalog. The agent reads it as that yes, and asks which plugin where no Plugin
- * card was drawn.
- */
-export const installPluginSentence = 'Install the plugin this card shows.';
-
 /** A filter of the Agents card as the page keys it: `all`, or a status as the runtime writes one. */
 const filterKey = /^[a-z][a-z_]{0,31}$/;
 
@@ -76,8 +69,6 @@ export function sentenceOf(action: string, args: readonly unknown[]): string | n
             return args.length === 0 ? newAgentSentence : null;
         case 'cards.plugins':
             return args.length === 0 ? allPluginsSentence : null;
-        case 'cards.install':
-            return args.length === 0 ? installPluginSentence : null;
         case 'cards.refresh': {
             const card = typeof first === 'string' && Object.hasOwn(refreshed, first) ? refreshed[first]! : null;
             if (card === null) return null;
@@ -137,7 +128,6 @@ const sentenceActions = [
     'cards.agents',
     'cards.new',
     'cards.plugins',
-    'cards.install',
 ] as const;
 
 /**
