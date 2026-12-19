@@ -211,7 +211,10 @@ describe('the card of one plugin', () => {
             plugin(ready, { placed: true, placed_version: '1.3.9', update_command: 'jason plugin update reply' }),
         );
         expect(page).toContain('Placed here, 1.3.9');
-        expect(page).toContain('To update it to 1.4.0');
+        // The update brings the package to what this release publishes, which may stand behind the catalog: the card
+        // never promises the catalog's version.
+        expect(page).toContain('To update it</span>');
+        expect(page).not.toContain('To update it to');
         expect(page).toContain('<code>jason plugin update reply</code>');
         expect(page).not.toContain('jason plugin install');
     });

@@ -147,7 +147,8 @@ function placedLine(facts: PluginFacts): string | null {
 
 /**
  * The one command the card names, as text, under its label on one line: none for a plugin placed here unless the catalog
- * lists a newer version than the one placed, which names the line that updates it; the line that installs it for a ready
+ * lists a newer version than the one placed, which names the line that updates it, and never that version, since the
+ * update brings what this release publishes, which may stand behind the catalog; the line that installs it for a ready
  * plugin of Jason's own that is not placed here, or where what is placed was not read.
  */
 function commandView(facts: PluginFacts, ready: boolean): Html | null {
@@ -157,10 +158,7 @@ function commandView(facts: PluginFacts, ready: boolean): Html | null {
         return facts.updateCommand === null
             ? null
             : html`<div class="card-line jcards-command">
-                  <span class="card-lab"
-                      >${plugin.version === null ? 'To update it' : `To update it to ${plugin.version}`}</span
-                  >
-                  <code>${facts.updateCommand}</code>
+                  <span class="card-lab">To update it</span> <code>${facts.updateCommand}</code>
               </div>`;
     return plugin.installCommand === null
         ? null

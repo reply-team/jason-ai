@@ -125,10 +125,7 @@
         ${lr(e.elsewhere,e.catalogError===null)}
         ${e.placedUnread===null?null:o`<div class="card-line meta">${e.placedUnread}</div>`}
         <div class="card-line meta jcards-foot">The card installs nothing.</div>`}function fr(e){let t=e.filter(e=>e!==null&&e!==``);return t.length===0?null:t.join(` · `)}function pr(e){return e.placed===!0?e.placedVersion===null?`Placed here`:`Placed here, ${e.placedVersion}`:e.placed===!1?`Not placed here`:e.placedUnread}function mr(e,t){let n=e.plugin;return n===null||!t?null:e.placed===!0?e.updateCommand===null?null:o`<div class="card-line jcards-command">
-                  <span class="card-lab"
-                      >${n.version===null?`To update it`:`To update it to ${n.version}`}</span
-                  >
-                  <code>${e.updateCommand}</code>
+                  <span class="card-lab">To update it</span> <code>${e.updateCommand}</code>
               </div>`:n.installCommand===null?null:o`<div class="card-line jcards-command">
               <span class="card-lab">To install it</span> <code>${n.installCommand}</code>
           </div>`}function hr(e,t){let n=e.plugin;if(n===null)return t?o`<div class="ask-a">
