@@ -266,9 +266,11 @@ Every press rule of the agents strip holds, by its own code (`pressAt`, `pressEn
 tell the agent in words; no hotkey, `autoFocus`, `action` or `role`; one press at a time, and for a second after any
 press the button does not act, whichever row it stands in; a press reads again where it came from and inert; while the
 session is busy or waiting on the person a press sends nothing and says "The agent is still working: press again once
-its turn has ended."; a send the engine dropped says "It was not sent: ask the agent in words.". The view follows a
-press as it follows the agents strip's: the same `revealSent`, the same one watch of the transcript's rows, which
-notes the strip's sentence as it notes the cards' (`isPluginSentence` in `hooks/sentences.ts`).
+its turn has ended."; a send the engine dropped says "It was not sent: ask the agent in words.". After a press whose
+sentence entered, the strip asks for the view to follow it as the agents strip asks: the same `revealSent`, the same
+one watch of the transcript's rows, which notes the strip's sentence as it notes the cards' (`isPluginSentence` in
+`hooks/sentences.ts`). It is only an ask: where the host refuses the move of a conversation row, as Claude Code's
+desktop app does, the view stays where it is and the debug log says so.
 
 The sentence is in the one table of `hooks/sentences.ts` as a strip's own (`kind: 'strip'`): no card's page makes it, a
 test of the UI holds that no press does, and the composer bridge never sends it from the box.
