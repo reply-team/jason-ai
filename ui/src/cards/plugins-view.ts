@@ -2,8 +2,8 @@
 // card of one entry, which an agent shows when it offers a plugin. Pure markup from the answer alone, made with the
 // console's `html` tag, which escapes every value it interpolates: every word of the catalog is the store's text, and
 // the server has already shown each control character, direction override or line separator as U+FFFD. Nothing here
-// installs: the one command a ready plugin of Jason's own is installed by is shown as text, and the only buttons put
-// fixed words into the composer.
+// installs: the one command a ready plugin of Jason's own is installed by, or for one placed here the one it is updated
+// by where the catalog lists a newer version, is shown as text, and the only buttons put fixed words into the composer.
 import { act } from '../console/actions';
 import { html, type Html } from '../console/html';
 import type { PluginFacts, PluginRow, PluginsFacts, PluginState } from './answer';
@@ -15,10 +15,11 @@ const stateWords: Readonly<Record<PluginState, { label: string; tone: string; su
     not_installable: { label: 'Not installable', tone: '', sub: null },
 };
 
-function stateView(state: PluginState): Html {
+/** A state as a chip; on the card of one entry, the line under Coming soon beside it, on the same line. */
+function stateView(state: PluginState, said: boolean): Html {
     const words = stateWords[state];
     return html`<span class="acct-chip ${words.tone}">${words.label}</span>${
-            words.sub === null ? null : html`<div class="acct-sub">${words.sub}</div>`
+            words.sub === null || !said ? null : html` <span class="meta">${words.sub}</span>`
         }`;
 }
 
@@ -37,16 +38,21 @@ export function pluginsHead(facts: PluginsFacts): string | null {
     return parts.join(' · ');
 }
 
+/**
+ * One row, on one line so that the title and the five ready entries stand above the height at which Claude Code's desktop
+ * app folds a card: the name with Official and Placed here, the state, the kind, which never breaks inside a word, and the
+ * tags. The description is the row's title, and the entry's own card says it.
+ */
 function pluginRow(row: PluginRow): Html {
-    return html`<tr data-id="${row.id}">
+    return html`<tr data-id="${row.id}" title="${row.description ?? ''}">
         <td class="jcards-plugin">
-            <div class="acct-name">${row.name}${officialView(row.official)}</div>
-            ${row.description === null ? null : html`<div class="acct-sub">${row.description}</div>`}
-            ${row.placed === true ? html`<div class="acct-sub"><b>Placed here</b></div>` : null}
+            <span class="acct-name">${row.name}</span>${officialView(row.official)}${
+                row.placed === true ? html` <span class="pillc jcards-placed">Placed here</span>` : null
+            }
         </td>
-        <td>${stateView(row.state)}</td>
-        <td><span class="acct-chan">${row.kind ?? ''}</span></td>
-        <td class="meta">${row.tags.join(', ')}</td>
+        <td class="jcards-word">${stateView(row.state, false)}</td>
+        <td class="jcards-word"><span class="acct-chan">${row.kind ?? ''}</span></td>
+        <td class="meta jcards-tags">${row.tags.join(', ')}</td>
     </tr>`;
 }
 
@@ -106,6 +112,18 @@ export function pluginsView(facts: PluginsFacts): Html {
                       </table>
                   </div>`
         }
+        ${
+            facts.rows.some((row) => row.state === 'coming_soon')
+                ? html`<div class="card-line meta">Coming soon: planned by the Reply team, not installable yet.</div>`
+                : null
+        }
+        ${
+            facts.rows.length === 0
+                ? null
+                : html`<div class="card-line meta">
+                      Ask for one plugin to see its own card: what it does, and how it is installed.
+                  </div>`
+        }
         ${skipped === null ? null : html`<div class="card-line meta">${skipped}</div>`}
         ${shown === null ? null : html`<div class="card-line meta">${shown}</div>`}
         ${elsewhereView(facts.elsewhere, facts.catalogError === null)}
@@ -113,14 +131,11 @@ export function pluginsView(facts: PluginsFacts): Html {
         <div class="card-line meta jcards-foot">The card installs nothing.</div>`;
 }
 
-/** One fact of an entry, under its label; nothing where it has no value. */
-const fact = (label: string, value: string | number | null): Html | null =>
-    value === null || value === ''
-        ? null
-        : html`<div class="proposal-row">
-              <dt>${label}</dt>
-              <dd>${value}</dd>
-          </div>`;
+/** Facts of an entry on one line, each with its label where it needs one, joined by a dot; null where none has a value. */
+function factsLine(parts: readonly (string | null)[]): string | null {
+    const kept = parts.filter((part): part is string => part !== null && part !== '');
+    return kept.length === 0 ? null : kept.join(' · ');
+}
 
 /** Whether the entry is placed here, in words: with the version placed, or why it was not read. */
 function placedLine(facts: PluginFacts): string | null {
@@ -131,35 +146,74 @@ function placedLine(facts: PluginFacts): string | null {
 }
 
 /**
- * The card of one entry: its description, its state, Official where it is Jason's own, its kind, tags and what else the
- * catalog says, whether it is placed here, and for a ready plugin of Jason's own the one command that installs it, as
- * text. A Coming soon entry shows no command, version, digest or stars; All plugins asks for the Plugins card.
+ * The one command the card names, as text, under its label on one line: none for a plugin placed here unless the catalog
+ * lists a newer version than the one placed, which names the line that updates it, and never that version, since the
+ * update brings what this release publishes, which may stand behind the catalog; the line that installs it for a ready
+ * plugin of Jason's own that is not placed here, or where what is placed was not read.
+ */
+function commandView(facts: PluginFacts, ready: boolean): Html | null {
+    const plugin = facts.plugin;
+    if (plugin === null || !ready) return null;
+    if (facts.placed === true)
+        return facts.updateCommand === null
+            ? null
+            : html`<div class="card-line jcards-command">
+                  <span class="card-lab">To update it</span> <code>${facts.updateCommand}</code>
+              </div>`;
+    return plugin.installCommand === null
+        ? null
+        : html`<div class="card-line jcards-command">
+              <span class="card-lab">To install it</span> <code>${plugin.installCommand}</code>
+          </div>`;
+}
+
+/**
+ * The card of one entry, compact so that a usual entry stands whole under the height at which Claude Code's desktop app
+ * folds a card (280 pixels): its description; its state, Official where it is Jason's own, its kind and tags on one line;
+ * its author, category, and for a ready entry its version, licence and an outside author's stars on the next; for a ready
+ * entry its digest, whole, on a line of its own; whether it is placed here; for a ready plugin of Jason's own the one command that installs it, as text,
+ * or, where it is placed here, the one that updates it where the catalog lists a newer version. A Coming soon entry shows
+ * no command, version, digest or stars. Install, on a ready plugin of Jason's own that is known not to be placed here,
+ * puts fixed words into the composer: the person's yes to the plugin this card shows. All plugins asks for the Plugins
+ * card.
  */
 export function pluginView(facts: PluginFacts, canSend: boolean): Html {
     const plugin = facts.plugin;
-    const all = canSend
-        ? html`<div class="ask-a">
-              <button class="btn sm" type="button" ${act('cards.plugins')}>All plugins</button>
-          </div>`
-        : null;
-    if (plugin === null) return html`${all}`;
+    if (plugin === null)
+        return canSend
+            ? html`<div class="ask-a">
+                  <button class="btn sm" type="button" ${act('cards.plugins')}>All plugins</button>
+              </div>`
+            : html``;
     const ready = plugin.state === 'ready';
     const placed = placedLine(facts);
+    const install =
+        canSend && ready && plugin.official && plugin.installCommand !== null && facts.placed === false
+            ? html`<button class="btn sm p" type="button" ${act('cards.install')}>Install</button>`
+            : null;
+    const all = canSend
+        ? html`<button class="btn sm" type="button" ${act('cards.plugins')}>All plugins</button>`
+        : null;
+    const kindAndTags = factsLine([plugin.kind, plugin.tags.join(', ')]);
+    const who = factsLine([
+        plugin.author === null ? null : `By ${plugin.author}`,
+        plugin.category,
+        ready && plugin.version !== null ? `Version ${plugin.version}` : null,
+        ready && plugin.license !== null ? `Licence ${plugin.license}` : null,
+        ready && !plugin.official && plugin.stars !== null ? `Stars ${plugin.stars}` : null,
+    ]);
+    // The digest has its line to itself, whole: beside the version it wrapped on a narrower chat column.
+    const build = ready ? plugin.digest : null;
     return html`${plugin.description === null ? null : html`<p class="jcards-lead">${plugin.description}</p>`}
-        <div class="card-line">${stateView(plugin.state)}${officialView(plugin.official)}</div>
-        <dl class="proposal-rows">
-            ${fact('Kind', plugin.kind)} ${fact('Tags', plugin.tags.join(', '))} ${fact('Author', plugin.author)}
-            ${fact('Category', plugin.category)} ${ready ? fact('Version', plugin.version) : null}
-            ${ready ? fact('Digest', plugin.digest) : null} ${ready ? fact('Licence', plugin.license) : null}
-            ${ready && !plugin.official ? fact('Stars', plugin.stars) : null}
-        </dl>
-        ${placed === null ? null : html`<div class="card-line meta">${placed}</div>`}
-        ${
-            ready && plugin.installCommand !== null
-                ? html`<div class="card-lab">To install it</div>
-                      <div class="card-line"><code>${plugin.installCommand}</code></div>`
-                : null
-        }
-        ${all}
-        <div class="card-line meta jcards-foot">The card installs nothing.</div>`;
+        <div class="card-line jcards-facts">
+            ${stateView(plugin.state, true)}${officialView(plugin.official)}${
+                kindAndTags === null ? null : html` <span class="meta">${kindAndTags}</span>`
+            }
+        </div>
+        ${who === null ? null : html`<div class="card-line meta">${who}</div>`}
+        ${build === null ? null : html`<div class="card-line meta jcards-build">${build}</div>`}
+        ${placed === null ? null : html`<div class="card-line meta">${placed}</div>`} ${commandView(facts, ready)}
+        <div class="ask-a jcards-plugin-acts">
+            ${install} ${all} <span class="meta jcards-foot">The card installs nothing.</span>
+        </div>`;
 }

@@ -34,6 +34,7 @@ const actions = [
     'cards.agents',
     'cards.new',
     'cards.plugins',
+    'cards.install',
     'cards.filter',
     'cards.report',
     'cards.list',

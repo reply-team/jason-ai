@@ -179,13 +179,14 @@ function setUp(on: On, setting: Setting = {}) {
     if (setting.duringSubmit !== undefined) await setting.duringSubmit(e.text)
     return (setting.drop === undefined ? { text: e.text } : { drop: setting.drop }) as never
   })
-  const answer = setting.cardAnswer === 'error'
+  // Read at each call, so a test may change what the next card's call answers.
+  const answer = () => setting.cardAnswer === 'error'
     ? { isError: true, result: 'Jason\'s runtime is not running.', text: 'Jason\'s runtime is not running.' }
     : setting.cardAnswer === 'deny' ? { deny: 'a hook refused the card' } : { result: setting.cardResult ?? 'the card' }
   for (const tool of [...CARD_TOOLS, 'mcp__jason__show_today', 'mcp__other__show_today', 'mcp__plugin_jason_jason__show_todays'])
     on('tool.call', { tool } as never, async () => {
       if (setting.duringCard !== undefined) await setting.duringCard()
-      return answer as never
+      return answer() as never
     })
   on('prompt.change', (_, e) => ({ text: e.text }))
   on('prompt.edit', async (_, e) => {
@@ -356,6 +357,46 @@ test('a Go is sent only after a Start card: the start of the agent its call name
     await clock.advance(sendGapMs + 5 * pollMs)
   }
   expect(submitted.map(each => each.text)).toEqual([GO, CREATE])
+})
+
+test('Install is sent only after a Plugin card that drew it, and never once a later Plugin card drew none', async ($, on) => {
+  const INSTALL = 'Install the plugin this card shows.'
+  const PLUGIN_TOOL = 'mcp__plugin_jason_jason__show_plugin'
+  /** A Plugin card's answer: ready and Jason's own, placed here or known not to be. */
+  const plugin = (id: string, placed: boolean | null) => ({
+    structuredContent: {
+      card: 'plugin',
+      id,
+      plugin: { id, state: 'ready', official: true, install_command: `jason plugin install ${id}` },
+      placed,
+    },
+  })
+  const setting: { cardResult?: unknown } = {}
+  const { clock, box, submitted, press, logged } = setUp(on, setting)
+  // No Plugin card: another card's call allows no Install, and the log says why.
+  await card($)
+  box.text = press(INSTALL)
+  await clock.advance(5 * pollMs)
+  expect(submitted).toEqual([])
+  expect(logged.map(each => each.text)).toContain('jason bridge: did not send install-plugin: the last Plugin card drawn showed no Install.')
+  // A Plugin card that drew Install: its press is sent.
+  setting.cardResult = plugin('telegram', false)
+  await card($, PLUGIN_TOOL, 'toolu_2')
+  box.text = press(INSTALL)
+  await clock.advance(5 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([INSTALL])
+  // A second Plugin card that drew none, its plugin placed here: a press, which only the first card can make, is not sent.
+  setting.cardResult = plugin('slack', true)
+  await card($, PLUGIN_TOOL, 'toolu_3')
+  await clock.advance(sendGapMs)
+  box.text = press(INSTALL)
+  await clock.advance(5 * pollMs)
+  // The runtime unread: no Install drawn either.
+  setting.cardResult = plugin('slack', null)
+  await card($, PLUGIN_TOOL, 'toolu_4')
+  box.text = press(INSTALL)
+  await clock.advance(5 * pollMs)
+  expect(submitted.map(each => each.text)).toEqual([INSTALL])
 })
 
 test('a sentence standing in the box when a card is called is not sent', async ($, on) => {
