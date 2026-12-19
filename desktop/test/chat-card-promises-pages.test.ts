@@ -1,6 +1,6 @@
 // What the release's notes, the desktop's page, its README and the chat's instructions promise a card for, held to what
 // the chat does, mode by mode. A sentence that says a jason verb is a card, keeps or gets one, is shown or asked about
-// first, before it runs or each time, needs the person's yes or runs with no card but it (`promising`, each phrasing red
+// first, asked about before or each time, needs your yes or runs with no card but it (`promising`, each phrasing red
 // in a sentence of its own below), names the modes it holds in: in its own clause, or, for the few listed below, in the
 // words before it in its section; a clause that names no mode, or says always or every mode, promises the card in every
 // mode. In each mode it names, on both sides of Claude Code's floor of Full access unless it names one, and on every
@@ -118,22 +118,25 @@ const flat = (text: string) =>
         .replace(/\s+/g, ' ');
 
 /** The clauses of a flattened text: its sentences, split again at each semicolon. */
-function clauses(text: string): { clause: string; at: number }[] {
-    const found: { clause: string; at: number }[] = [];
+function clauses(text: string): { clause: string; at: number; joined: boolean }[] {
+    const found: { clause: string; at: number; joined: boolean }[] = [];
     const ends = /(?<=[.!?])(?:\*\*)? (?=- |\*\*|[A-Z`[(])|; |\u0000/g;
     let start = 0;
+    let joined = false;
     for (const end of [...text.matchAll(ends), { index: text.length, 0: '' }]) {
         const clause = text.slice(start, end.index).trim();
-        if (clause !== '') found.push({ clause, at: start });
+        if (clause !== '') found.push({ clause, at: start, joined });
+        joined = end[0] === '; ';
         start = (end.index ?? text.length) + end[0].length;
     }
     return found;
 }
 
 /**
- * Words that say a card is shown for what the clause names: it is, stays or keeps a card, waits as one or gets one, all
- * but it run with no card, a card is shown for it or comes, it is shown or asked about first, before it runs or each
- * time, or it needs the person's yes.
+ * The words it reads as saying a card is shown for what the clause names: it is, stays, remains or keeps a card, keeps
+ * one, is shown as a card, gets a card, all but it run with no card, a clause shows a card or shows you something
+ * first, a card comes or asks, a thing is shown first, the person is asked first, before or each time, or it asks each
+ * time or needs your yes.
  */
 const promising = new RegExp(
     [
@@ -222,13 +225,14 @@ const scopedBefore: readonly { file: string; says: string; modes?: string; besid
 
 /**
  * The commands that name the verb in the forms the clause promises a card for: one with each option that cards the verb
- * (`askingCardedForms`) the clause names in code, and the plain form where it names none, which from Claude Code 2.1.322
+ * (`askingCardedForms`) the clause names in code, in a span of its own or inside the one that names the verb, and the plain form where it names none, which from Claude Code 2.1.322
  * on runs with no card for a verb that keeps one only with such an option.
  */
 function formsOf(verb: string, clause: string): string[] {
     const options = askingCardedForms.find((form) => form.verb === verb)?.options ?? [];
-    const spans = new Set([...clause.matchAll(/`([^`]+)`/g)].map((span) => (span[1] ?? '').trim()));
-    const named = options.filter((option) => spans.has(option));
+    // An option is named in a code span of its own or among the words of the span that names the verb.
+    const written = new Set([...clause.matchAll(/`([^`]+)`/g)].flatMap((span) => [(span[1] ?? '').trim(), ...(span[1] ?? '').trim().split(/\s+/)]));
+    const named = options.filter((option) => written.has(option));
     return named.length === 0 ? [`jason ${verb} reply`] : named.map((option) => `jason ${verb} reply ${option} x`);
 }
 
@@ -241,8 +245,28 @@ async function unkept(pages: readonly { file: string; text: string }[], used: Se
     const wrong: string[] = [];
     for (const { file, text } of pages) {
         const whole = flat(text);
-        for (const { clause, at } of clauses(whole)) {
-            if (!promising.test(clause)) continue;
+        let carry: { modes: ChatMode[]; floors: readonly boolean[] } | null = null;
+        for (const { clause, at, joined } of clauses(whole)) {
+            if (!promising.test(clause)) {
+                if (!(joined && carry !== null)) {
+                    carry = null;
+                    continue;
+                }
+                const held = carry;
+                for (const command of verbsIn(clause).flatMap((verb) => formsOf(verb, clause))) {
+                    for (const turn of turns.filter((each) => held.modes.includes(each.mode) && (each.mode === 'plan_only' || each.mode === 'full_access' || held.floors.includes(each.hooked)))) {
+                        for (const platform of platforms) {
+                            const outcome = await outcomeOf(turn, platform, 'Bash', command);
+                            if (outcome.said !== 'card') {
+                                wrong.push(`${file} promises a card for \`${command}\` in ${turn.name}, where the chat ${said(outcome)} (${platform}): "${clause}"`);
+                                break;
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            carry = null;
             const scoped = scopedBefore.find((each) => each.file === file && clause.includes(each.says));
             if (scoped !== undefined) used.add(`${file}: ${scoped.says}`);
             const verbs = verbsIn(clause).filter((verb) => !(scoped?.besides ?? []).includes(verb));
@@ -259,6 +283,7 @@ async function unkept(pages: readonly { file: string; text: string }[], used: Se
             // A clause that says always or every mode promises it there, whatever the words before it say.
             const modes = modesIn(/\b(?:always|every mode|in all modes)\b/.test(clause) ? clause : words) ?? everyMode;
             const floors = floorsIn(words);
+            if (clause.includes(': ')) carry = { modes, floors };
             for (const command of verbs.flatMap((verb) => formsOf(verb, clause))) {
                 for (const turn of turns.filter((each) => modes.includes(each.mode) && (each.mode === 'plan_only' || each.mode === 'full_access' || floors.includes(each.hooked)))) {
                     for (const platform of platforms) {
@@ -328,8 +353,48 @@ test('a verb that keeps a card only in a form naming another source is held to t
         'On Claude Code, Ask first and Auto-edit show `plugin install` with `--feed` or `--replace` as a card.',
         'From Claude Code 2.1.322 on, in Ask first, `jason skills update` with `--source`, `--feed`, `--root` or `--ref` is a card.',
         'Ask first keeps a card for `jason profile create` with `--program`, `--cli-command` or `--file`.',
+        // An option written inside the span that names the verb is the form the clause promises.
+        'From Claude Code 2.1.322 on, in Ask first, `jason profile create --program x` keeps a card.',
     ];
     for (const sentence of kept) assert.deepEqual(await unkeptIn(sentence), [], sentence);
+});
+
+test('the items of a list that follow a semicolon are held to the card the clause that opens the list promises', async () => {
+    // The first clause of each says a card is kept and ends in a colon; its items follow, split at semicolons, and carry
+    // that promise. From Claude Code 2.1.322 on, in Ask first, the plain form of `ui install` and of `update apply` runs
+    // with no card, and `plugin search` keeps none in any form.
+    const unkeptLists = [
+        'From Claude Code 2.1.322 on, in Ask first, these keep a card: `jason plugin remove`; `jason ui install`.',
+        'From Claude Code 2.1.322 on, in Ask first, these keep a card: `jason plugin remove`; `jason update apply`; `jason ui install` with `--feed`.',
+        'From Claude Code 2.1.322 on, in Ask first, these keep a card: `jason plugin remove`; `jason ui install` with `--human`.',
+        'From Claude Code 2.1.322 on, in Ask first, these keep a card: `jason plugin remove`; `jason plugin search` with `--feed`.',
+        'In Full access, these keep a card: `jason plugin remove`; `jason plugin grant`.',
+    ];
+    const missed: string[] = [];
+    for (const sentence of unkeptLists) if ((await unkeptIn(sentence)).length === 0) missed.push(sentence);
+    assert.deepEqual(missed, []);
+    const keptList = 'From Claude Code 2.1.322 on, in Ask first, these keep a card: `jason plugin remove`; `jason ui install` with `--feed`; `jason update apply` with `--version` or `--feed`; and `jason install` with `--retire`.';
+    assert.deepEqual(await unkeptIn(keptList), [], keptList);
+    // The list ends with its sentence: a clause after it promises nothing of its own.
+    const later = 'From Claude Code 2.1.322 on, in Ask first, these keep a card: `jason plugin remove`; `jason plugin grant`. Then `jason ui install` runs with no card.';
+    assert.deepEqual(await unkeptIn(later), [], later);
+});
+
+test('a card promised for a list item the pages hold in its plain form, or in an option no card is for, is red in the pages themselves', async () => {
+    // Each edit makes one list item of the real pages promise what the chat does not keep; it is found where it stands.
+    const edits: { file: string; from: string; to: string }[] = [
+        { file: 'desktop/chat-instructions.md', from: '`jason ui install` with `--feed`;', to: '`jason ui install` with `--human`;' },
+        { file: 'desktop/chat-instructions.md', from: '`jason ui install` with `--feed`;', to: '`jason ui install` with `--feed`; `jason plugin search` with `--feed`;' },
+        { file: 'docs/desktop.md', from: '`jason ui install` with `--feed`;', to: '`jason ui install`;' },
+        { file: 'docs/desktop.md', from: '`jason update apply` with `--version` or `--feed`;', to: '`jason update apply`;' },
+    ];
+    for (const edit of edits) {
+        const page = texts.find((each) => each.file === edit.file);
+        assert.ok(page !== undefined && page.text.includes(edit.from), `${edit.file} no longer holds "${edit.from}": change this test with it`);
+        const mutated = texts.map((each) => (each === page ? { file: each.file, text: each.text.replace(edit.from, edit.to) } : each));
+        const wrong = await unkept(mutated, new Set());
+        assert.notDeepEqual(wrong, [], `${edit.file}: "${edit.from}" as "${edit.to}" is not red`);
+    }
 });
 
 // The rule the texts state for `jason plugin remove` and for a jason that names no verb of the CLI.
