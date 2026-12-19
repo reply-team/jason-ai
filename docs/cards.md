@@ -79,8 +79,8 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
 Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
 shows the first 280 under a Show more button, and remembers a press of Show more for that call, so the card stays open
 when you come back to it. The catalog's two cards are laid out for that height: on a chat column the width of a 15-inch
-laptop's, or one as narrow as 600 pixels, the card of one usual entry stands whole under it, Install counted, whether
-the runtime was read or not, though a long description may still fold it on the narrower column; and the Plugins card
+laptop's, or one as narrow as 600 pixels, the card of one usual entry stands whole under it, Install counted where it is
+drawn, though a long description may still fold it on the narrower column; and the Plugins card
 shows its title line and its five ready rows above it, the Coming soon rows below.
 
 The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built
@@ -163,7 +163,7 @@ Install is sent the same way: only after a Plugin card that shows it, and only w
 last shows it. When the agent draws a Plugin card, any sentence still waiting in the box from before it, an Install
 included, stays there for you; after a Plugin card that shows no Install, an Install you press on an earlier card stays
 in the box. Install names no plugin, so one you press on an earlier card after a later card that shows Install too is
-sent as the later card's would be, and your agent, whose cards showed Install for two plugins, asks which you mean.
+sent as the later card's would be; where the two cards showed Install for different plugins, your agent asks which you mean, and with the same plugin twice the yes stands.
 Your Stop ends it at once: nothing more is sent until the agent draws
 a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
 sent goes back into it.
@@ -275,7 +275,8 @@ sends for you, but it is your message: the agent answers it as your words, and G
 - While the plugin reads the message box, anything that can put text into it, another plugin or a page among them, and
   write a fresh stamp after one of Jason's own sentences, alone in the box or into your draft, can make the plugin send
   that sentence as your message: only those sentences, never other text, one for each card the agent drew, a Go only
-  as the Start card drawn last shows it, and Install only where the Plugin card drawn last shows it, which your agent
+  as the Start card drawn last shows it, and Install only where the Plugin card drawn last shows it and no other Plugin card drawn showed Install for another
+  plugin (otherwise your agent asks which plugin and installs nothing before the answer), which your agent
   takes as your yes to that card's plugin. A sentence without a stamp, or with a stamp the plugin saw before, is
   never sent: so a recall from history is not. A press that puts the very text the box already holds is not seen, and
   that sentence waits for your Enter.

@@ -300,7 +300,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   allowed, a Start card's included, as a Plugin card's call keeps the Go; a further `show_plugin` call replaces it and
   accounts the box anew, as a `show_start` call does; a Stop and disarming forget it. The sentence names no plugin, so
   an Install pressed on an earlier Plugin card is sent only where the last Plugin card drawn drew Install too, and is
-  then the yes to the last card's plugin: the agent is told so by the card's summary and the skill. Every other
+  then the yes to the last card's plugin, only where no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and installs nothing before the answer): the agent is told so by the card's summary and the skill. Every other
   sentence is sendable after any card.
 - **Stop ends sends.** The person's Stop (`session.stop`) ends sends at once, before anything is awaited: nothing the
   reads find after it is sent, and the Go and the Install allowed are forgotten, until a card's call arms the bridge anew. A Stop that
@@ -442,7 +442,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
 the Go a Start card drawn last allowed; Install sent this way installs the plugin of the last Plugin card drawn with no
-Enter, its sentence being the person's yes, but only where that card drew Install; and anything that can put text into the message box, with a fresh stamp after
+Enter, its sentence being the person's yes, but only where that card drew Install and no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and installs nothing before the answer); and anything that can put text into the message box, with a fresh stamp after
 one of Jason's own sentences, alone in the box or into the person's draft, can make the plugin send that sentence, one
 for each card the agent drew, though never any other text (Limits, below).
 
