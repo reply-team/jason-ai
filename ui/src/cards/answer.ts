@@ -330,6 +330,8 @@ export interface PluginFacts {
     placed: boolean | null;
     placedVersion: string | null;
     placedUnread: string | null;
+    /** The line that updates what is placed, where the catalog lists a newer version than the one placed; null otherwise. */
+    updateCommand: string | null;
 }
 
 export type Answer =
@@ -837,6 +839,8 @@ function pluginOf(read: Bag): PluginFacts {
         placed: flag(read['placed']),
         placedVersion: text(read['placed_version']),
         placedUnread: text(read['placed_unread']),
+        // An update is named for a package that is placed alone, whatever arrived.
+        updateCommand: ready && flag(read['placed']) === true ? text(read['update_command']) : null,
     };
 }
 

@@ -72,6 +72,16 @@ the one sentence below. Where the tool is not there, the sentence alone.
   jason plugin install slack
   ```
 
+  On a ready plugin of Jason's own not placed here, the card has an Install button, and its summary says so. A press
+  puts the sentence "Install the plugin this card shows." into the message box, and it arrives as the person's message,
+  sent by your host's plugin or by the person. The sentence names no plugin, and a press on an older card reads as one on
+  the last. It is the person's yes only where the last Plugin card drawn in this conversation showed Install, and no
+  other Plugin card drawn in it showed Install for another plugin: it is then the yes to that card's plugin, the one
+  whose `plugin_id` you gave, and you run its `install_command` as above. Where the last Plugin card drawn showed no
+  Install (placed here, Coming soon, an outside author's, or drawn while what is placed was not read), where the Plugin
+  cards drawn in it showed Install for more than one plugin, or where no Plugin card was drawn in this conversation, it
+  names no plugin: ask which one, naming the plugins the cards showed, and install nothing before the answer.
+
   Then the plugin still has nothing granted and nothing goes to it: its grants follow, and then, for a provider, its
   route, as `customising-jason` says, or, for a notification plugin such as Slack, never a route but its channel in the
   settings file, as `operating-the-installation` says; each on the person's word, and a secret it needs is the

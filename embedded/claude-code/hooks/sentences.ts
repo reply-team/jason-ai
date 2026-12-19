@@ -52,6 +52,9 @@ const forms: readonly (readonly [string, string])[] = [
   // id, which is the catalog's text and not the runtime's: no word of the catalog reaches a sentence.
   ['refresh-plugins', words('Show the Plugins card again.')],
   ['all-plugins', words('Show the Plugins card.')],
+  // Install on the card of one entry: the person's yes to the plugin the last Plugin card drawn shows. No id, and no word
+  // of the catalog: the agent knows which plugin by the card it drew, and asks where it drew none.
+  ['install-plugin', words('Install the plugin this card shows.')],
 ]
 
 /** The whispers, by their form: the Agents card shows one agent's report, its id captured, or the list. */

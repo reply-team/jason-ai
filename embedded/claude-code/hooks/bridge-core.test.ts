@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   answered, armed, asOfIn, armedForMs, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, disarmsAt, emptied, ended, eventKind,
   FRESH_CARD_TOOLS,
-  forgotten, goOf, LOG_PREFIX, logLine, isArmedAt, noteLine, owedAfter, owedLine, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs,
+  forgotten, goOf, installOf, LOG_PREFIX, logLine, isArmedAt, noteLine, owedAfter, owedLine, PLUGIN_TOOL, START_TOOL, WHISPER, mayTickAt, PERSON_ORIGINS, pollMs,
   putBack, readBox,
   seenIn, sendGapMs, sends, spliced, STAMP_STORE_KEY, stampWindowMs, STAMPS_KEPT, stopped, tailOf, tickAt, tickLimitMs, told,
   recalled, viewed, wasSent, WHISPER_LINES,
@@ -71,7 +71,7 @@ test('a fill of exactly one sentence, while armed, is sent once: the box is acco
     act: 'send',
     sentence: TODAY,
     bridge: {
-      armedAt: T0, seen: P, sentAt: T0 + 600, changes: 0, pending: null, call: 'toolu_1', spent: 'toolu_1', go: null,
+      armedAt: T0, seen: P, sentAt: T0 + 600, changes: 0, pending: null, call: 'toolu_1', spent: 'toolu_1', go: null, install: false,
       stamps: [stampAt()], presses: [stampAt()], fresh: null,
     },
   })
@@ -279,10 +279,82 @@ test('a Go is sent only after a Start card\'s call, and only the one that call a
   expect(twice(armed(stopped(named), T0 + 100, '', 'toolu_2'), T0 + 300, pressed(GO)).act).toBe('none')
 })
 
+const INSTALL = 'Install the plugin this card shows.'
+
+/** A Plugin card's answer as the cards' server gives it: telegram, ready and Jason's own, known not to be placed here. */
+const pluginCard = (change: Record<string, unknown> = {}, plugin: Record<string, unknown> = {}) => ({
+  structuredContent: {
+    card: 'plugin',
+    id: 'telegram',
+    plugin: { id: 'telegram', state: 'ready', official: true, install_command: 'jason plugin install telegram', ...plugin },
+    placed: false,
+    ...change,
+  },
+})
+
+test('a Plugin card\'s answer draws Install on a ready plugin of Jason\'s own known not to be placed here, and on nothing else', () => {
+  expect(PLUGIN_TOOL).toBe('mcp__plugin_jason_jason__show_plugin')
+  expect(installOf(pluginCard())).toBe(true)
+  // Placed here, or not known to be: the runtime unread.
+  for (const placed of [true, null, undefined, 'false']) expect(installOf(pluginCard({ placed })), String(placed)).toBe(false)
+  // Coming soon, an outside author's, no install line.
+  expect(installOf(pluginCard({}, { state: 'coming_soon' }))).toBe(false)
+  expect(installOf(pluginCard({}, { official: false }))).toBe(false)
+  for (const line of [null, '', 7]) expect(installOf(pluginCard({}, { install_command: line }))).toBe(false)
+  // A card that is no Plugin card, a refusal, and anything that is no card's answer.
+  expect(installOf(pluginCard({ card: 'plugins' }))).toBe(false)
+  expect(installOf(pluginCard({ plugin: null, error: { code: 'plugin_not_in_catalog' } }))).toBe(false)
+  for (const none of [undefined, null, {}, [], 'plugin', { structuredContent: null }]) expect(installOf(none)).toBe(false)
+})
+
+test('Install is sent only while the last Plugin card drawn showed it; with no Plugin card, or the last without it, never', () => {
+  // No Plugin card: another card's call allows no Install, noted and left for the person's Enter.
+  expect(twice(fresh(), T0 + 300, pressed(INSTALL)).act).toBe('none')
+  expect(read(fresh(), T0 + 300, pressed(INSTALL))).toMatchObject({ act: 'none', note: { kind: 'install', sentence: INSTALL } })
+  // The last Plugin card drawn without Install.
+  const without = armed(disarmed, T0, '', 'toolu_1', undefined, false)
+  expect(twice(without, T0 + 300, pressed(INSTALL)).act).toBe('none')
+  // The last Plugin card drawn with Install: its press is sent.
+  const offered = armed(disarmed, T0, '', 'toolu_1', undefined, true)
+  expect(twice(offered, T0 + 300, pressed(INSTALL))).toMatchObject({ act: 'send', sentence: INSTALL })
+  // Two Plugin cards, the first with Install, the last without: a press, which only the first card can make, does nothing.
+  const twoCards = armed(offered, T0 + 100, '', 'toolu_2', undefined, false)
+  expect(twice(twoCards, T0 + 300, pressed(INSTALL)).act).toBe('none')
+  // Another card's call after a Plugin card keeps what it allowed, as a Go is kept; a Start card's call does too.
+  expect(twice(armed(offered, T0 + 100, '', 'toolu_2'), T0 + 300, pressed(INSTALL)).act).toBe('send')
+  expect(twice(armed(offered, T0 + 100, '', 'toolu_2', CREATE), T0 + 300, pressed(INSTALL)).act).toBe('send')
+  // And a Plugin card's call keeps the Go a Start card allowed.
+  expect(armed(armed(disarmed, T0, '', 'toolu_1', CREATE), T0 + 100, '', 'toolu_2', undefined, true).go).toBe(CREATE)
+  // A Stop, or the ten minutes, forget it.
+  expect(stopped(offered).install).toBe(false)
+  expect(read(offered, T0 + armedForMs, '').bridge.install).toBe(false)
+  expect(twice(armed(stopped(offered), T0 + 100, '', 'toolu_2'), T0 + 300, pressed(INSTALL)).act).toBe('none')
+  // Every other sentence is sent after a Plugin card as after any card.
+  expect(twice(without, T0 + 300, P).act).toBe('send')
+  expect(noteLine({ kind: 'install', sentence: INSTALL })).toBe(
+    'jason bridge: did not send install-plugin: the last Plugin card drawn showed no Install.',
+  )
+})
+
+test('a Plugin card\'s call accounts the box anew: an Install pressed on an earlier card and still waiting is never sent', () => {
+  const busy = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, box, bridge.changes, null, WHISPER, false)
+  const offered = armed(disarmed, T0, '', 'toolu_1', undefined, true)
+  const box = pressed(INSTALL, T0 + 100)
+  const waiting = busy(busy(offered, T0 + 300, box).bridge, T0 + 600, box).bridge
+  expect(waiting.pending).toMatchObject({ text: box, waiting: true })
+  // A second Plugin card, which shows Install too: the press that waits was made on the first.
+  const second = armed(waiting, T0 + 900, box, 'toolu_2', undefined, true)
+  expect(second.pending).toBeNull()
+  expect(second.seen).toBe(box)
+  expect(twice(second, T0 + 1_200, box).act).toBe('none')
+  // A press made after it is the second card's, and is sent.
+  expect(twice(second, T0 + 1_200, pressed(INSTALL, T0 + 1_000))).toMatchObject({ act: 'send', sentence: INSTALL })
+})
+
 test('a Stop ends sends at once, with nothing found kept; a card\'s call arms them anew from the box as it stands', () => {
   const found = read(fresh(), T0 + 300, P).bridge
   const stop = stopped(found)
-  expect(stop).toEqual({ ...found, call: null, spent: null, go: null, pending: null, fresh: null })
+  expect(stop).toEqual({ ...found, call: null, spent: null, go: null, install: false, pending: null, fresh: null })
   expect(sends(found)).toBe(true)
   expect(sends(stop)).toBe(false)
   // Still armed for its ten minutes, but a sentence the reads find is accounted for, noted, and never sent.
@@ -317,7 +389,7 @@ test('after a Stop a whisper is still taken out of the box, and a draft put back
 test('the session\'s end disarms at once: nothing is sent, and a card\'s call arms it anew from the box as it stands', () => {
   const found = read(fresh(), T0 + 300, P).bridge
   const end = ended(found)
-  expect(end).toEqual({ ...found, armedAt: null, call: null, spent: null, go: null, pending: null, fresh: null })
+  expect(end).toEqual({ ...found, armedAt: null, call: null, spent: null, go: null, install: false, pending: null, fresh: null })
   expect(isArmedAt(end, T0 + 600)).toBe(false)
   expect(sends(end)).toBe(false)
   expect(read(end, T0 + 600, P).act).toBe('disarm')
@@ -584,6 +656,8 @@ test('every sentence of the table has a name of its own, and the id it carries i
   // The catalog's two cards carry no id of any kind: a plugin's id is the catalog's text, never a sentence's.
   expect(formOf('Show the Plugins card again.')).toEqual({ name: 'refresh-plugins', id: null })
   expect(formOf('Show the Plugins card.')).toEqual({ name: 'all-plugins', id: null })
+  expect(formOf('Install the plugin this card shows.')).toEqual({ name: 'install-plugin', id: null })
+  expect(formOf('Install the plugin reply.')).toBeNull()
   expect(formOf('Show the card of the plugin reply.')).toBeNull()
   expect(formOf(`${TODAY} `)).toBeNull()
 })

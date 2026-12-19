@@ -233,7 +233,7 @@ ends is `followSent` in the core, with the move passed in.
 
 ## The composer bridge
 
-A card's page has no way to send a message: Review, More, Go, Refresh, New agent, All plugins and Open on a Today or
+A card's page has no way to send a message: Review, More, Go, Refresh, New agent, All plugins, Install and Open on a Today or
 Needs you row put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
 plugin hears for that fill. The bridge sends it: only a sentence that carries the press's stamp, and without it.
 
@@ -267,7 +267,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   app's own `<widget_context_hint>` block after their words in that prompt, as in every prompt they typed in that
   conversation, so the prompt was not exactly a stamped sentence; taking the stamp off where only such a block follows
   it is not built. A stamped sentence the bridge will not send (its card's call spent, a Go not
-  allowed, after a Stop, a stamp outside the minute, a press in a box that is not the draft last read with that press
+  allowed, an Install the last Plugin card did not draw, after a Stop, a stamp outside the minute, a press in a box that is not the draft last read with that press
   put into it) spends its stamp and stays in the box, and so does a press a read found and the box then lost or
   changed around it, should it come back. The newest two
   hundred stamps seen are kept for the session, and the newest two hundred stamps of presses apart from them, so no run
@@ -291,9 +291,19 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   call keeps the Go allowed, a further `show_start` call replaces it and accounts the box anew, so any sentence still
   waiting there from before it, a Go included, is left for the person's Enter, and disarming forgets it. A Go pressed
   on an earlier Start card after the later one is sent only where its words are the Go the later call allows: the
-  create Go reads the same on every Start card. Every other sentence is sendable after any card.
+  create Go reads the same on every Start card.
+- **Install only after a Plugin card that drew it.** A `show_plugin` call allows Install (`Install the plugin this card
+  shows.`) where its answer draws the button, read from the result's `structuredContent` by the rule the page draws it
+  by (`installOf` in `hooks/bridge-core.ts`, held equal to `pluginView` by a test of the UI): a ready plugin of Jason's
+  own, with its install line, known not to be placed here; and allows none where it draws none: placed here, the
+  runtime unread, Coming soon, an outside author's, a refusal. Another card's call keeps what the last Plugin card
+  allowed, a Start card's included, as a Plugin card's call keeps the Go; a further `show_plugin` call replaces it and
+  accounts the box anew, as a `show_start` call does; a Stop and disarming forget it. The sentence names no plugin, so
+  an Install pressed on an earlier Plugin card is sent only where the last Plugin card drawn drew Install too, and is
+  then the yes to the last card's plugin, only where no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and installs nothing before the answer): the agent is told so by the card's summary and the skill. Every other
+  sentence is sendable after any card.
 - **Stop ends sends.** The person's Stop (`session.stop`) ends sends at once, before anything is awaited: nothing the
-  reads find after it is sent, and the Go allowed is forgotten, until a card's call arms the bridge anew. A Stop that
+  reads find after it is sent, and the Go and the Install allowed are forgotten, until a card's call arms the bridge anew. A Stop that
   comes while the box is being emptied sends nothing, and the sentence goes back into the box. The timer runs on for
   the rest of the ten minutes only to take a whisper out, since a press on the card may still put one there.
   `session.end` disarms the bridge and cancels its timer (after a `/clear` or a resume the process goes on). A card's
@@ -420,7 +430,7 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   a sentence put back or not (alone, or in the draft it was put into), the draft a sentence replaced or was put into put
   back or not, and why not (the box not empty, a prompt of the person's first, the bridge disarmed, another owed after
   it), a box that holds what was put back otherwise than it was given, an appended sentence with its separator's codes,
-  a Go no Start card allowed, a sentence of a card's call already spent, a sentence an event put in the box (`edit`,
+  a Go no Start card allowed, an Install the last Plugin card did not draw, a sentence of a card's call already spent, a sentence an event put in the box (`edit`,
   `history`, `clear`, `undo`, `engine`, `app`, `other plugin`, `unknown`), a sentence left in the box until the session
   is idle, a sentence not sent after a Stop, a sentence with no stamp, a stamp seen before or outside the minute, a
   sentence with a mark after it that is no stamp, a press the box changed around before it was sent, a whisper taken out
@@ -431,7 +441,8 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   list.
 
 What it means: Go sent this way creates or starts an agent with no Enter, its sentence being the person's go, but only
-the Go a Start card drawn last allowed; and anything that can put text into the message box, with a fresh stamp after
+the Go a Start card drawn last allowed; Install sent this way installs the plugin of the last Plugin card drawn with no
+Enter, its sentence being the person's yes, but only where that card drew Install and no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and installs nothing before the answer); and anything that can put text into the message box, with a fresh stamp after
 one of Jason's own sentences, alone in the box or into the person's draft, can make the plugin send that sentence, one
 for each card the agent drew, though never any other text (Limits, below).
 
@@ -590,7 +601,8 @@ Named here, not mended:
   over Remote Control) and write a stamp the bridge never saw, within a minute of the engine's clock, after one of the
   cards' closed sentences, alone in the box or into the draft the bridge last read, can make the plugin send that
   sentence as the person's message, one for each card's call and
-  a Go only as the last Start card's call allowed; nothing else is ever sent. The bridge tells a press from everything
+  a Go only as the last Start card's call allowed, and Install only where the last Plugin card's call drew it; nothing
+  else is ever sent. The bridge tells a press from everything
   else by its stamp, and the person's own acts by the events the engine raises for them: a page's fill that leaves the
   box as it already stood is not seen, and waits for the person's Enter. A recall of what the bridge sent carries no
   stamp and is never sent. The bridged sentence passes every `prompt.submit` hook, which can rewrite or drop it.

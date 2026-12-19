@@ -238,7 +238,8 @@ public class VerbMapTests
     /// The <c>plugin</c> group is its five operations and seven verbs that are none: <c>install</c>, which places the package
     /// the release names in the plugins directory, as <c>ui install</c> places the release's UI, and asks the runtime only
     /// the reload <c>plugin reload</c> asks, the eighth exception; <c>search</c> and <c>info</c>, which read the plugin
-    /// catalog from the address this CLI was built with and ask the runtime nothing, the fourteenth and the fifteenth;
+    /// catalog from the address this CLI was built with and ask the runtime nothing but, for <c>info --human</c>,
+    /// <c>plugin.list</c>, which says what is placed here, the fourteenth and the fifteenth;
     /// <c>new</c>, which writes a skeleton the executable carries as a new folder there and asks the runtime nothing, the
     /// sixteenth; <c>submit</c>, which asks only what <c>validate</c> asks and then opens, or prints, a form the catalog
     /// publishes, the seventeenth; and <c>update</c> and <c>remove</c>, which bring a placed package to the release's or

@@ -447,7 +447,7 @@ public class DefaultActorTests
         ["plugin update"] = "reads a release before it asks for a reload; PluginRemoveUpdateCommandTests holds the reload it asks",
         ["plugin remove"] = "moves a package aside before it asks for a reload; PluginRemoveUpdateCommandTests holds the reload's actor",
         ["plugin search"] = "reads the plugin catalog and asks the runtime nothing; PluginCatalogCommandTests holds the one request it makes",
-        ["plugin info"] = "reads the plugin catalog and asks the runtime nothing; PluginCatalogCommandTests holds the one request it makes",
+        ["plugin info"] = "reads the plugin catalog, and under --human asks the runtime only plugin.list, a read; PluginCatalogCommandTests holds what it asks",
         ["ui install"] = "places a release's build and asks the runtime nothing",
         ["ui open"] = "opens Jason Desktop and asks the runtime nothing; under --web, only with a build of one's own, it asks what ui pair asks; UiCommandsTests holds both",
         ["journal watch"] = "holds the journal's stream open until interrupted, only reads and sends no actor; JournalWatchTests holds what it prints",

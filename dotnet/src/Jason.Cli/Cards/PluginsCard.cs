@@ -58,6 +58,12 @@ internal static class PluginsCard
     public const string PlacedFailed =
         "Which plugins are placed here could not be read; `jason plugin list` says it.";
 
+    /// <summary>
+    /// The sentence the Install button of the card of one entry puts into the message box: fixed words, no id and no word of
+    /// the catalog, as the composer bridge of Claude Code's plugin holds every card's sentence.
+    /// </summary>
+    public const string InstallSentence = "Install the plugin this card shows.";
+
     /// <summary>The words every summary ends with: the card is no act.</summary>
     private const string NoAct = "The card installs nothing.";
 
@@ -126,7 +132,7 @@ internal static class PluginsCard
     }
 
     /// <summary>The card of one entry of the catalog: what it is, its state, whether it is placed here, and the line that installs it where this release does.</summary>
-    public static async Task<CardAnswer> OneAsync(CliEnvironment env, CardReads? reads, string? unread, string id, DateTimeOffset now, CancellationToken cancellationToken)
+    public static async Task<CardAnswer> OneAsync(CliEnvironment env, CardReads? reads, string? unread, string id, DateTimeOffset now, bool drawsPage, CancellationToken cancellationToken)
     {
         var (catalog, failed, placed) = await ReadAsync(env, reads, unread, cancellationToken).ConfigureAwait(false);
 
@@ -183,10 +189,20 @@ internal static class PluginsCard
             ["stars"] = ready && !official ? entry.Stars : null,
             ["install_command"] = install,
         };
+        // A plugin placed here is never offered for install: where the catalog lists a newer version than the one placed,
+        // the line that updates it stands in its place.
+        var update = where is null ? null : entry.UpdateCommand(where.Version);
         card["placed"] = placed.ById is null ? null : where is not null;
         card["placed_version"] = where?.Version;
         card["placed_status"] = where?.Status;
         card["placed_unread"] = placed.Unread;
+        card["update_command"] = update;
+
+        if (where is not null && install is not null)
+        {
+            card["summary"] = $"{PlacedOwn(entry, where.Version, update)} {NoAct}";
+            return CardAnswer.Of(card);
+        }
 
         var state = entry.State switch
         {
@@ -196,8 +212,38 @@ internal static class PluginsCard
             _ => $"{entry.Id} cannot be installed: the catalog gives it a state this Jason does not know.",
         };
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
-        card["summary"] = $"{state} {here} {NoAct}";
+
+        // The card draws Install on a ready plugin of Jason's own known not to be placed here, and only in a host that draws
+        // its page. The sentence names no plugin, and a press on an older card reads as one on the last, so the agent is told
+        // here when it is the yes to this one, and to ask where it is not.
+        var button = drawsPage && install is not null && official && placed.ById is not null && where is null
+            ? $" Its Install button puts the sentence \"{InstallSentence}\" into the message box: that sentence names no plugin, and is the person's yes to installing {entry.Id} "
+                + "only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
+                + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer."
+            : string.Empty;
+        card["summary"] = $"{state} {here}{button} {NoAct}";
         return CardAnswer.Of(card);
+    }
+
+    /// <summary>
+    /// What the card says of a ready plugin of Jason's own that is placed here: placed, with the version placed, and the line
+    /// that updates it where the catalog lists a newer one; never the line that installs it.
+    /// </summary>
+    private static string PlacedOwn(PluginCatalogEntry entry, string? version, string? update)
+    {
+        if (version is null)
+        {
+            return $"{entry.Id} is ready and one of Jason's own, and it is placed here.";
+        }
+
+        if (update is not null)
+        {
+            return $"{entry.Id} is ready and one of Jason's own, and it is placed here: {version}. The catalog lists {Shown(entry.Version!, WordLength)}: `{update}` brings it to what this release publishes, and `jason update check` says whether a newer release publishes more.";
+        }
+
+        return string.Equals(version, entry.Version, StringComparison.Ordinal)
+            ? $"{entry.Id} is ready and one of Jason's own, and it is placed here: {version}, the version the catalog lists."
+            : $"{entry.Id} is ready and one of Jason's own, and it is placed here: {version}.";
     }
 
     /// <summary>What was placed here, by id, or null with the sentence that says why it was not read.</summary>

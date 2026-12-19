@@ -325,7 +325,8 @@ sees.
 `submit` for an author, are the whole plugin vocabulary, and **there is no `jason plugin get`**. One plugin by name is
 that listing read down to its row — `--human` for a person, or the default JSON for a session that is going to pick the
 row out itself. `jason plugin search` and `jason plugin info <id>` read the plugin store's catalog, not this
-installation: what the store lists, and whether an entry is ready or coming soon. `jason plugin update [<id>]` brings the
+installation: what the store lists, and whether an entry is ready or coming soon; `info --human` alone also says whether
+it is placed here, with the version, and names `jason plugin update <id>` where the catalog lists a newer one. `jason plugin update [<id>]` brings the
 packages placed here that this release publishes to the version it publishes, leaves one edited here as it is, and says
 what became of each. `jason plugin remove <id>` takes a placed package off only once the runtime has reloaded without it:
 a route that still names the plugin makes the runtime refuse, the package is put back and the answer names the route,

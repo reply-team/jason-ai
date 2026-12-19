@@ -328,12 +328,20 @@ lists each plugin it knows: Jason's own, which a release publishes, the ones the
 which have no package and cannot be installed, and plugins of outside authors once accepted. `jason plugin search [<words>]` reads it and prints each entry brief — its
 `id`, `name`, `state` (`ready`, `coming_soon` or `not_installable`), `kind` and `tags` — every entry with no words, and with words the
 entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
-this machine after the file arrived and are never sent anywhere. `jason plugin info <id>` prints one entry whole: its
+this machine after the file arrived and are never sent anywhere. The JSON keeps the catalog's order; under `--human` the
+entries stand in the Plugins card's order, ready ones first, then Coming soon, then any other, each group as the catalog
+lists it. `jason plugin info <id>` prints one entry whole: its
 state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
 that installs it where this release publishes that plugin (the catalog runs ahead of releases, so a ready plugin of Jason's
 own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field (version, digest,
 licence, stars) null whatever the file says and is said to be planned and not installable, and a ready entry of Jason's own
-has no stars, Official standing in their place, as on the catalog card. An entry whose availability is neither of the two is `not_installable`. An entry of the
+has no stars, Official standing in their place, as on the catalog card. Under `--human` it also says whether the plugin is
+placed here, with the version placed, as `jason plugin list` says it: a ready plugin of Jason's own that is placed here is
+not offered for install, and where the catalog lists a newer version than the one placed it names `jason plugin update
+<id>`, which brings it to what this release publishes. That is the one thing it asks the runtime, `plugin.list`, and only
+under `--human`, waited for five seconds at most; with no runtime answering in time, a token or a descriptor refused, or
+an answer it cannot read, it says that was not read and why, and still answers. The JSON is the catalog's entry
+alone and asks the runtime nothing: `jason plugin list` says what is placed. An entry whose availability is neither of the two is `not_installable`. An entry of the
 file that is no entry this Jason reads (an element that is no object, an id that is no plugin's, a name, description,
 kind, availability or tags missing, a field of the wrong type, a null in one of its lists) is left out and counted, as
 `skipped` in `plugin search`'s answer, and the others answer; so are both entries of an id listed twice. Only the file's
@@ -342,7 +350,8 @@ own fields (`schemaVersion`, `generatedAt`, `links`, a `plugins` that is a list)
 word the catalog gave reaches the terminal by the one rule the human views hold for a person's text: a control character,
 a direction override or a line separator is shown as U+FFFD, a mark that can be seen. A catalog's answer of 404 is not retryable. Both read the
 address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
-or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing,
+or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing
+but that one read of `plugin info --human`,
 and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) or inside a run (`JASON_ATTEMPT_ID` set)
 `--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and a certificate this machine
 does not trust is said as that, under the same code, never as a machine offline, with the two places it comes from: the
@@ -353,7 +362,8 @@ catalog written in a newer version of its format than the one this Jason reads, 
 publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
 which says whether a newer release publishes it. In Claude Code's desktop app the agent shows the same catalog on two
 cards, `show_plugins` for every entry and `show_plugin` for the one it offers, read by the same code from the compiled
-address alone; neither installs anything ([docs/cards.md](cards.md)).
+address alone; neither installs anything, and the Install button of the card of one entry only puts a sentence of fixed
+words into the message box for the person to send ([docs/cards.md](cards.md)).
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
 with `JASON_DATA_DIR`). Five packages of this repository are also published with every release: the Reply

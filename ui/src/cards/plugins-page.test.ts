@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { installOf } from '../../../embedded/claude-code/hooks/bridge-core';
 import { markupOf } from '../console/html';
 import { readAnswer } from './answer';
 import { pageView, type View } from './page';
@@ -40,19 +41,22 @@ const plugins = (over: Record<string, unknown> = {}) =>
         ...over,
     });
 
+/** A Plugin card's answer as the cards' server gives it in the result's `structuredContent`. */
+const pluginCard = (entry: Record<string, unknown> | null, over: Record<string, unknown> = {}) => ({
+    card: 'plugin',
+    summary: 'reply is ready.',
+    as_of: '2026-12-18T09:00:00.000Z',
+    catalog: 'https://catalog.example/catalog.json',
+    id: 'reply',
+    plugin: entry,
+    placed: false,
+    placed_version: null,
+    placed_unread: null,
+    ...over,
+});
+
 const plugin = (entry: Record<string, unknown> | null, over: Record<string, unknown> = {}) =>
-    readAnswer({
-        card: 'plugin',
-        summary: 'reply is ready.',
-        as_of: '2026-12-18T09:00:00.000Z',
-        catalog: 'https://catalog.example/catalog.json',
-        id: 'reply',
-        plugin: entry,
-        placed: false,
-        placed_version: null,
-        placed_unread: null,
-        ...over,
-    });
+    readAnswer(pluginCard(entry, over));
 
 const ready = {
     id: 'reply',
@@ -103,7 +107,7 @@ describe('the Plugins card', () => {
         expect(page).not.toContain('<script>');
         expect(page).toContain('Ready');
         expect(page).toContain('Coming soon');
-        expect(page).toContain('Planned, not installable yet');
+        expect(page).toContain('Coming soon: planned by the Reply team, not installable yet.');
         expect(page).toContain('Not installable');
         expect(page).toContain('Official');
         expect(page).toContain('Placed here');
@@ -172,6 +176,12 @@ describe('the card of one plugin', () => {
         expect(page).toContain('Not placed here');
     });
 
+    it('gives the digest a line of its own, whole, and the version beside the author, so a narrower column wraps neither', () => {
+        const page = view(plugin(ready));
+        expect(page).toContain('<div class="card-line meta jcards-build">sha256:abcd</div>');
+        expect(page).toContain('By reply-team · Outreach · Version 1.4.0 · Licence MIT');
+    });
+
     it('draws a Coming soon entry as planned and not installable, with no command, version, digest or stars', () => {
         const page = view(
             plugin({
@@ -198,8 +208,30 @@ describe('the card of one plugin', () => {
         expect(page).not.toContain('jason plugin install');
     });
 
-    it('says it is placed here, with the version placed', () => {
-        expect(view(plugin(ready, { placed: true, placed_version: '1.4.0' }))).toContain('Placed here, 1.4.0');
+    it('says it is placed here, with the version placed, and offers no install', () => {
+        const page = view(plugin(ready, { placed: true, placed_version: '1.4.0', update_command: null }));
+        expect(page).toContain('Placed here, 1.4.0');
+        expect(page).not.toContain('jason plugin install');
+        expect(page).not.toContain('To install it');
+        expect(page).not.toContain('jason plugin update');
+    });
+
+    it('names the update line, never the install, where the catalog lists a newer version than the one placed', () => {
+        const page = view(
+            plugin(ready, { placed: true, placed_version: '1.3.9', update_command: 'jason plugin update reply' }),
+        );
+        expect(page).toContain('Placed here, 1.3.9');
+        // The update brings the package to what this release publishes, which may stand behind the catalog: the card
+        // never promises the catalog's version.
+        expect(page).toContain('To update it</span>');
+        expect(page).not.toContain('To update it to');
+        expect(page).toContain('<code>jason plugin update reply</code>');
+        expect(page).not.toContain('jason plugin install');
+    });
+
+    it('keeps the install line where what is placed was not read', () => {
+        const page = view(plugin(ready, { placed: null, placed_unread: 'The runtime is not running.' }));
+        expect(page).toContain('<code>jason plugin install reply</code>');
     });
 
     it('draws a refusal, offline or an id the catalog does not list, as the other cards draw one', () => {
@@ -210,6 +242,47 @@ describe('the card of one plugin', () => {
         );
         expect(page).toContain('<code>plugin_not_in_catalog</code>');
         expect(page).toContain('<span class="card-head">Plugin</span>');
+    });
+
+    it("offers Install on a ready plugin of Jason's own that is not placed here, by fixed words with no id", () => {
+        const page = view(plugin(ready));
+        expect(page).toContain('data-action="cards.install"');
+        expect(page).toContain('>Install</button>');
+        expect(sentenceOf('cards.install', [])).toBe('Install the plugin this card shows.');
+        expect(sentenceOf('cards.install', ['reply'])).toBeNull();
+    });
+
+    it("offers no Install where the plugin is placed, not known to be unplaced, coming soon, an outside author's, or the host takes no message", () => {
+        expect(view(plugin(ready, { placed: true, placed_version: '1.4.0' }))).not.toContain('cards.install');
+        expect(view(plugin(ready, { placed: null, placed_unread: 'The runtime is not running.' }))).not.toContain(
+            'cards.install',
+        );
+        expect(view(plugin({ ...ready, state: 'coming_soon', install_command: null }))).not.toContain('cards.install');
+        expect(view(plugin({ ...ready, official: false, install_command: null }))).not.toContain('cards.install');
+        expect(view(plugin(ready), { canSend: false })).not.toContain('cards.install');
+    });
+
+    it("draws Install exactly where the composer bridge allows Install's sentence after the card's call", () => {
+        // The bridge reads the same answer and allows the sentence only where the page draws the button: a press on an
+        // older card is sent only where the last card drew Install too.
+        const cases: [Record<string, unknown> | null, Record<string, unknown>][] = [
+            [ready, {}],
+            [ready, { placed: true, placed_version: '1.4.0' }],
+            [ready, { placed: null, placed_unread: 'The runtime is not running.' }],
+            [{ ...ready, state: 'coming_soon' }, {}],
+            [{ ...ready, state: 'not_installable' }, {}],
+            [{ ...ready, official: false, stars: 42 }, {}],
+            [{ ...ready, install_command: null }, {}],
+            [{ ...ready, install_command: '' }, {}],
+            [{ ...ready, official: 'true' }, {}],
+            [null, { error: { code: 'plugin_not_in_catalog', message: 'No such plugin.' } }],
+        ];
+        for (const [entry, over] of cases) {
+            const card = pluginCard(entry, over);
+            const drawn = view(readAnswer(card)).includes('data-action="cards.install"');
+            expect(installOf({ structuredContent: card }), JSON.stringify(card)).toBe(drawn);
+        }
+        expect(installOf({ structuredContent: pluginCard(ready) })).toBe(true);
     });
 
     it('has All plugins, which asks for the Plugins card by fixed words, and no Refresh carrying the id', () => {

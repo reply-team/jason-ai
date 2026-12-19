@@ -137,7 +137,7 @@ internal sealed class CardTools(CliEnvironment env)
             Tool(
                 Plugin,
                 "Plugin",
-                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here, and for a ready plugin of Jason's own the one command that installs it. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing, and the person's yes is still asked in words. After it, say one sentence; the card shows the rest.",
+                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here with the version placed, and for a ready plugin of Jason's own the one command that installs it where it is not placed here, or the one that updates it where the catalog lists a newer version. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing. The person's yes is asked in words, or is the sentence its Install button puts in their message box, as its summary says. After it, say one sentence; the card shows the rest.",
                 new JsonObject { ["plugin_id"] = Property("The plugin's id, as the catalog names it, such as reply.") },
                 openWorld: true,
                 "plugin_id"),
@@ -243,7 +243,7 @@ internal sealed class CardTools(CliEnvironment env)
         {
             answer = name == Plugins
                 ? await PluginsCard.ListAsync(env, reads, unread, now, cancellationToken).ConfigureAwait(false)
-                : await PluginsCard.OneAsync(env, reads, unread, given["plugin_id"]!, now, cancellationToken).ConfigureAwait(false);
+                : await PluginsCard.OneAsync(env, reads, unread, given["plugin_id"]!, now, DrawsPage, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception unforeseen) when (unforeseen is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
