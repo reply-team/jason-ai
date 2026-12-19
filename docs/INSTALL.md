@@ -323,14 +323,14 @@ before 0.49.1 still takes them on Linux, where it installs the command line:
 A one-liner takes them like this:
 
 ```sh
-curl -fsSL https://get.jasonharness.ai/releases/download/v0.53.0/install.sh | sh -s -- --version 0.53.0
+curl -fsSL https://get.jasonharness.ai/releases/download/v0.52.4/install.sh | sh -s -- --version 0.52.4
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://get.jasonharness.ai/releases/download/v0.53.0/install.ps1))) -Version 0.53.0
+& ([scriptblock]::Create((irm https://get.jasonharness.ai/releases/download/v0.52.4/install.ps1))) -Version 0.52.4
 ```
 
-These install 0.53.0 with 0.53.0's own script: a pinned install fetches the script from the release it installs.
+These install 0.52.4 with 0.52.4's own script: a pinned install fetches the script from the release it installs.
 
 **A directory of its own.** `jason uninstall` takes a directory's PATH entry off only where the directory holds
 nothing but Jason. Installed into a directory other programs share, the entry stays, and so does everything else it
@@ -619,11 +619,13 @@ jason status
 jason status --human
 ```
 
-One question — "can this installation start work?" — answered check by check. It is one of thirteen names in
+One question — "can this installation start work?" — answered check by check. It is one of nineteen names in
 this CLI with no API operation behind it — `status`, `uninstall`, `install`, `logs`, `doctor`, `export` and `import`, the `skills` and
-`update` nouns, `ui install` and `plugin install`, which change this installation's files as those two do,
-`session open`, which starts your own agent host, or a plain shell, in a terminal, and `ui open`, which opens Jason
-Desktop — and it cannot be otherwise: half of what it reports is not the runtime's to know.
+`update` nouns, `ui install`, `plugin install`, `plugin update` and `plugin remove`, which change this installation's
+files as those two do, `plugin new`, which writes a new plugin's skeleton, `plugin submit`, which checks a package and
+opens the catalog's form to list it, `session open`, which starts your own agent host, or a plain shell, in a terminal,
+`ui open`, which opens Jason Desktop, and `plugin search` and `plugin info`, which read the plugin store's catalog — and
+it cannot be otherwise: half of what it reports is not the runtime's to know.
 
 | Required — a failure exits 1 | Optional — absent never fails |
 |---|---|

@@ -117,17 +117,64 @@ which is a change of an existing role's instruction like the first.
 
 ### A plugin
 
-A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one, write it
-or copy it into the plugins folder, then load it:
+Where the person only asks whether Jason works with a service, or what it connects to, `offering-a-plugin` says
+what the catalog holds for it and offers it.
+
+Before writing one, look in the plugin store's catalog, which lists Jason's own plugins, the ones the Reply team plans, and plugins of outside authors once accepted:
 
 ```
+jason plugin search crm
+jason plugin info hubspot
+```
+
+`search` with no words lists every entry, brief: its id, name, state, kind and tags; with words, only the entries every
+word occurs in. The words are matched on this machine and never sent. `info` says one entry whole. A `ready` entry of
+Jason's own names its `install_command`, `jason plugin install <id>`: run it on the person's yes, then grant what it asks
+for as below; if it answers that this release publishes no such package, the catalog is ahead of this release, and `jason
+update check` says whether a newer one does. A `ready` entry whose `install_command` is null is no package this release
+places (it is an outside author's): say so, and do not offer a command for it. A `coming_soon` entry is planned and cannot
+be installed: say so, and do not offer it as something to install. If the catalog cannot be read, say so and go on; nothing else needs it.
+
+**Where your host draws Jason's cards**, show the catalog rather than list it. `show_plugins` (in Claude Code,
+`mcp__plugin_jason_jason__show_plugins`), which takes nothing, draws the Plugins card: every entry with its state, kind
+and tags, Official where it is Jason's own, and which plugins are placed here. `show_plugin`
+(`mcp__plugin_jason_jason__show_plugin`) with `plugin_id`, an id `jason plugin search` gave, draws the card of one entry
+when you offer it: its description, its state, whether it is placed here, and for a ready plugin of Jason's own the one
+command that installs it where it is not placed here. Neither installs anything, and neither is the person's yes: you
+still ask in words, and run the command only on their yes, which may be the sentence the Install button under the card
+sends, drawn by the plugin strip (`mcp__jason__plugin`) you call right after a card whose summary says to: a yes only where the last Plugin card drawn showed Install and no other Plugin card drawn showed
+it for another plugin; otherwise ask which plugin, and install nothing before the answer. After either, say one sentence; the card shows the rest. Where they are not there, use
+the two commands above.
+
+A plugin is a package: a directory named by its id with `plugin.yaml`, `main.js` and any modules. To add one the
+catalog does not have, write it or copy it into the plugins folder; `jason plugin new <id> --kind
+provider|notification|subscriber` writes a skeleton there to start from, as a new folder, never over one. Check it,
+which loads nothing and answers what a reload would, and refuses a little more (a link inside the folder, an entry
+module under a name that starts with a dot), then load it:
+
+```
+jason plugin validate <folder>
 jason plugin reload --reason 'added the plugin the person asked for'
 jason plugin list --human
 ```
 
 The reload reads every package again and swaps the snapshot, or keeps the old one and says what is wrong; fix what it
-names and reload again. A package built here is yours: an update and `jason plugin install` leave it as it is unless
-the person says otherwise. The plugin guide is `docs/plugins.md`
+names and reload again. Where the person wants their package listed in the plugin catalog, `jason plugin submit
+<folder> --repo <its public GitHub repository>` checks it as `validate` does, reads the catalog, and opens the
+catalog's update form where it already lists the id from that repository, its submission form otherwise; it sends
+nothing, and the person fills the form in and sends it. A warning on stderr that the catalog lists the id from another
+repository means the catalog will refuse it: say so, and offer a different id. A package built here is yours: an update,
+`jason plugin update` and `jason plugin install` leave it as it is unless the person says otherwise.
+
+`jason plugin update` brings the packages this release publishes that are placed here to the release's version and says
+what became of each; one edited here is left. `jason plugin remove <id>` takes a package off, Jason's own or one built
+here: a package of Jason's own is put back by `jason plugin install <id>`, one built here by no command, so it is run
+only on the person's word for that package. The runtime is asked to
+reload without it first: when a route still names the plugin, the runtime refuses, the package is put back, and the
+answer names the route under `routes`; unset that route on the person's word (`jason route unset`) and run the remove
+again. A refusal for another package names it under `refused_packages`; a package the plugins in force do not hold is
+taken off all the same. Its grants, configuration and notification channel stay in the settings file, and
+`settings_kept` names them; a notification channel left there stops delivering, so say so to the person. The plugin guide is `docs/plugins.md`
 (<https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md>). For an example, read a package already in the plugins folder: the smallest one a
 release publishes is `ntfy`, which `jason plugin install ntfy` places there if it is not, and `reply` is the one
 provider.

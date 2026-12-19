@@ -515,6 +515,35 @@ public class PluginLoaderTests
         }
     }
 
+    /// <summary>
+    /// A validation reads a manifest from any folder, so it never runs a version command, even for a program the settings
+    /// grant its id: the arguments would be the folder's to choose. The program is looked for and its version left unread.
+    /// </summary>
+    [Fact]
+    public async Task A_validation_never_runs_a_version_command_even_for_a_granted_program()
+    {
+        var (variable, record) = NewRecording();
+        try
+        {
+            using var dir = new TempDataDir();
+            InstallRecordingPackage(dir.Paths, variable);
+
+            var (report, plugin) = await NewLoader(dir.Paths, new TestSearchPath { Path = TestPlugins.FakeCliDirectory }, options =>
+                options.Grants["records"] = new PluginGrant { Exec = ["*"], Env = ["*"] }).ValidateAsync(dir.Paths.PluginPackageDirectory("records"), Ct);
+
+            Assert.Equal(CandidateStatus.Valid, report.Status);
+            var executable = Assert.Single(plugin!.Executables);
+            Assert.NotNull(executable.Path);
+            Assert.Null(executable.Version);
+            Assert.False(File.Exists(record), "a validation started a program");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, null);
+            File.Delete(record);
+        }
+    }
+
     private static (string Variable, string Record) NewRecording()
     {
         var variable = "FAKE_CLI_RECORD_" + Guid.NewGuid().ToString("N").ToUpperInvariant();

@@ -149,6 +149,21 @@ export type JasonAgentsCall = {
 export type JasonAgentsPresses = { readonly began: number; readonly last: number }
 // --- end of Agents strip ---
 
+// --- Plugin strip (hooks/plugin.tsx, hooks/plugin-core.ts) ---
+/** One call of the strip, fixed when the model made it. */
+export type JasonPluginCall = {
+  /** Whether the last Plugin card drawn before the call offered Install: only then is the button drawn. */
+  readonly install: boolean
+  /** The count of the last Plugin card call at this call, which a press compares with the count now: a later card draws a different one. */
+  readonly seq: number
+  /** What the last press came to, where it sent nothing: the session was busy, or the engine dropped it. */
+  readonly line: string | null
+}
+
+/** What the last Plugin card call of the session left: whether its answer offers Install, and the count every such call raises. */
+export type JasonPluginCard = { readonly install: boolean; readonly seq: number }
+// --- end of Plugin strip ---
+
 declare module 'claude-code' {
   interface PluginState {
     jason: {
@@ -165,6 +180,12 @@ declare module 'claude-code' {
       agentsCalls: StateFamily<Shaped<JasonAgentsCall | null>>
       /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
       agentsPresses: Shaped<JasonAgentsPresses>
+      /** One member per call of the plugin strip, by the call's tool_use_id. */
+      pluginCalls: StateFamily<Shaped<JasonPluginCall | null>>
+      /** The press under way and the strip's moment: one at a time, and a second's wait after each. */
+      pluginPresses: Shaped<JasonAgentsPresses>
+      /** What the last Plugin card call left; null before any call. */
+      pluginCard: Shaped<JasonPluginCard | null>
     }
   }
 }

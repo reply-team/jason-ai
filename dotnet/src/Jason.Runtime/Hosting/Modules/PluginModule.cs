@@ -50,6 +50,7 @@ public static class PluginModule
         services.AddScoped<PluginLoader>();
         services.AddScoped<PluginService>();
         services.AddScoped<PluginGrantService>();
+        services.AddScoped<PluginValidation>();
 
         // Holds nothing of its own: the order is read from the settings at the moment a load asks for it.
         services.AddSingleton<SubscriptionOrderSource>();
@@ -69,5 +70,7 @@ public static class PluginModule
             Operations.PluginGrant, (service, request, cancellationToken) => service.GrantAsync(request, cancellationToken));
         app.MapOperation<PluginGrantService, PluginGrantRequest, PluginRegistryDto>(
             Operations.PluginRevoke, (service, request, cancellationToken) => service.RevokeAsync(request, cancellationToken));
+        app.MapOperation<PluginValidation, PluginValidateRequest, PluginDto>(
+            Operations.PluginValidate, (service, request, cancellationToken) => service.ValidateAsync(request, cancellationToken));
     }
 }

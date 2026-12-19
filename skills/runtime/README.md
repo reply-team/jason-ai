@@ -3,12 +3,12 @@
 Skills that teach an AI agent how to operate Jason itself: turning an objective into durable campaign work,
 presenting what is waiting on a person, running the installation, reading why something stopped, and telling
 Jason about effects produced outside it. They move in lockstep with the runtime's API and **ship with it**:
-this pack ships with Jason **0.53.0**.
+this pack ships with Jason **0.52.4**.
 
 Every command any of these skills prints is handed to this build's own argument router by a test on every run,
 so a skill cannot drift from the program it ships beside.
 
-**What they do not teach yet.** Of the nine, `jason skills install` and `jason skills update` are mentioned only
+**What they do not teach yet.** Of the ten, `jason skills install` and `jason skills update` are mentioned only
 by `operating-the-installation`, `jason status` only by it, `troubleshooting-jason`, `customising-jason` and
 `managed-campaign-work`, and `jason logs` and `jason doctor` are taught by `troubleshooting-jason` only. `verified` in
 this repository means a named agent host read *that exact text* — its description and its body — while driving
@@ -60,6 +60,11 @@ description that promises everything matches nothing.
 - [`customising-jason`](customising-jason/SKILL.md) — Changing Jason itself rather than doing campaign work: a
   role's instruction, a new role, a plugin for a service the person uses, a route or a grant, what an update keeps and
   what is never touched; the skill the session `jason session open --setup` starts is told to use.
+- [`offering-a-plugin`](offering-a-plugin/SKILL.md) — A person names a tool, channel or service Jason does not work
+  with for them yet, or asks what it connects to: the plugin store's catalog read as a brief index at that moment and
+  never before, one entry read whole only on a hint and offered only where it truly answers, in one sentence with its
+  state, a plugin of Jason's own installed on the person's yes, an outside author's pointed to and a Coming soon one
+  named as planned and not installable.
 
 ### Installing them
 
@@ -69,7 +74,7 @@ jason skills install --pack jason-runtime-skills
 jason skills update --pack jason-runtime-skills
 ```
 
-That deploys the nine interactive skills into the agent harnesses it finds, and the nine role skills below
+That deploys the ten interactive skills into the agent harnesses it finds, and the nine role skills below
 into the runtime's own data directory, where the runtime reads them at every launch. The second destination is
 not optional: a runtime with no role skills launches every role untaught — which is why it can be deployed on
 its own, into nothing but the runtime's directory:

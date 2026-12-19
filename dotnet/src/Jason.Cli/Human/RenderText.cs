@@ -171,5 +171,14 @@ internal static class RenderText
     public static IEnumerable<string> ShownLines(string text) =>
         text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n').Select(line => Shown(line)!);
 
+    /// <summary>
+    /// A name or a sentence from outside as a refusal or a listing can print it: a control character as its <c>\uXXXX</c>
+    /// escape, so that text a person did not write cannot move a terminal's cursor, clear a line or set its title.
+    /// </summary>
+    public static string Escaped(string text) =>
+        string.Concat(text.Select(character => char.IsControl(character)
+            ? "\\u" + ((int)character).ToString("x4", CultureInfo.InvariantCulture)
+            : character.ToString()));
+
     public static string Lines(IEnumerable<string> lines) => string.Join(Environment.NewLine, lines);
 }

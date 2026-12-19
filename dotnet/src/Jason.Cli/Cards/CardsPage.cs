@@ -30,7 +30,7 @@ internal static class CardsPage
         ["uri"] = Uri,
         ["name"] = "cards",
         ["title"] = "Jason's cards",
-        ["description"] = "The page that draws Jason's cards: Today, an agent's report, Needs you and Start.",
+        ["description"] = "The page that draws Jason's cards: Today, an agent's report, Agents, Needs you, Start, Plugins and the card of one plugin.",
         ["mimeType"] = MimeType,
     };
 

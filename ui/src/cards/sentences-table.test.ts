@@ -4,6 +4,7 @@ import {
     isCardSentence,
     pressOf,
     sentenceTable,
+    stripSentences,
     whisperSentences,
     whisperView,
 } from '../../../embedded/claude-code/hooks/sentences';
@@ -33,6 +34,8 @@ const actions = [
     'cards.refresh',
     'cards.agents',
     'cards.new',
+    'cards.plugins',
+    'cards.install',
     'cards.filter',
     'cards.report',
     'cards.list',
@@ -58,6 +61,9 @@ const values: readonly unknown[] = [
     'agent',
     'needs',
     'agents',
+    'plugins',
+    'plugin',
+    'reply',
     'dashboard',
     'all',
     'draft',
@@ -112,6 +118,15 @@ describe("the cards' closed sentences, one table", () => {
                 [...made].some((sentence) => pattern.test(sentence)),
                 String(pattern),
             ).toBe(true);
+    });
+
+    it("makes no strip's sentence: Install is the plugin strip's under the card, never a press of the card's page", () => {
+        const strip = sentenceTable.filter((line) => line.kind === 'strip');
+        expect(strip.map((line) => line.name)).toEqual(['install-plugin']);
+        expect(made).not.toContain('Install the plugin this card shows.');
+        for (const line of strip)
+            for (const sentence of made) expect(line.pattern.test(sentence), sentence).toBe(false);
+        expect(isCardSentence('Install the plugin this card shows.')).toBe(false);
     });
 
     it('matches no sentence with anything before or after it', () => {
@@ -275,13 +290,16 @@ describe("the table's whispers, made by a press's move", () => {
         for (const sentence of madeSentences()) expect(whisperView(sentence), sentence).toBeNull();
     });
 
-    it('is the whole table: the sentences the bridge sends and the whispers, each a kind of its own', () => {
+    it("is the whole table: the sentences the bridge sends, the whispers and a strip's own, each a kind of its own", () => {
         expect(sentenceTable.filter((entry) => entry.kind === 'send').map((entry) => entry.pattern)).toEqual(
             cardSentences,
         );
         expect(sentenceTable.filter((entry) => entry.kind === 'whisper').map((entry) => entry.pattern)).toEqual(
             whisperSentences,
         );
-        expect(sentenceTable).toHaveLength(cardSentences.length + whisperSentences.length);
+        expect(sentenceTable.filter((entry) => entry.kind === 'strip').map((entry) => entry.pattern)).toEqual(
+            stripSentences,
+        );
+        expect(sentenceTable).toHaveLength(cardSentences.length + whisperSentences.length + stripSentences.length);
     });
 });

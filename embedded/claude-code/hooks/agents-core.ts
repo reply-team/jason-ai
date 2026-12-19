@@ -1,5 +1,5 @@
 import type { JasonAgentsPresses } from '../types'
-import { isCardSentence } from './sentences'
+import { isPluginSentence } from './sentences'
 
 // The agents strip's rules, a plain core with no engine in it. A press sends one fixed sentence as the person's own
 // message and does nothing else: no program, no file, nothing written in Jason. So the only rules here are which words,
@@ -111,7 +111,7 @@ export const rowsKept = 500
 export function isSentRow(props: unknown): props is { readonly text: string } {
   if (typeof props !== 'object' || props === null) return false
   const { text, origin } = props as { readonly text?: unknown; readonly origin?: unknown }
-  if (typeof text !== 'string' || !isCardSentence(text)) return false
+  if (typeof text !== 'string' || !isPluginSentence(text)) return false
   if (typeof origin !== 'object' || origin === null) return false
   const { kind, name } = origin as { readonly kind?: unknown; readonly name?: unknown }
   return kind === 'plugin' && name === PLUGIN

@@ -12,11 +12,16 @@ using Jason.Contracts.Update;
 namespace Jason.Cli.Commands;
 
 /// <summary>
-/// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, and the one verb that
-/// is no operation. <c>install</c> places a package the release publishes in the plugins directory — the only verb here that
-/// writes files, and the eighth name in this client with no operation behind it — and then asks for the same reload
-/// <c>reload</c> asks for. A package of a person's own is still a directory copied in by hand, and a reload that finds a
-/// broken package changes nothing.
+/// The <c>plugin</c> verb group: what the runtime has loaded, the one explicit act that replaces it, an author's check of a
+/// package, and seven verbs that are no operation. <c>install</c> places a package the release publishes in the plugins
+/// directory and then asks for the same reload <c>reload</c> asks for. <c>search</c> and <c>info</c> read the plugin
+/// store's catalog (<see cref="PluginCatalogCommands"/>) and ask the runtime nothing but <c>plugin.list</c> under
+/// <c>info --human</c>. <c>new</c> writes a skeleton as a
+/// new folder in the plugins directory and asks the runtime nothing. <c>submit</c> asks what <c>validate</c> asks, reads
+/// the catalog, and opens, or prints, the catalog's update or submission form, sending nothing. <c>update</c> and
+/// <c>remove</c> bring the placed packages to the release's or take one off (<see cref="PluginPackageCommands"/>), and ask
+/// only that reload. A package of a person's own is still a directory copied in by hand, and a reload that finds a broken
+/// package changes nothing.
 /// </summary>
 public static class PluginCommands
 {
@@ -25,12 +30,19 @@ public static class PluginCommands
         ArgumentNullException.ThrowIfNull(env);
         ArgumentNullException.ThrowIfNull(actor);
 
-        var plugin = new Command("plugin", "Place a plugin package the release publishes, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back.");
+        var plugin = new Command("plugin", "Look a plugin up in the plugin store's catalog, place a plugin package the release publishes, bring the placed ones to the release's or take one off, show the plugins the runtime has loaded, load them again from disk, and grant a plugin what its manifest asks for or take a grant back; and, for an author, write a new package's skeleton, check a package as a reload would, and open the catalog's form to list it.");
+        plugin.Subcommands.Add(PluginCatalogCommands.Search(env));
+        plugin.Subcommands.Add(PluginCatalogCommands.Info(env));
         plugin.Subcommands.Add(Install(env, actor));
+        plugin.Subcommands.Add(PluginPackageCommands.Update(env, actor));
+        plugin.Subcommands.Add(PluginPackageCommands.Remove(env, actor));
         plugin.Subcommands.Add(List(env, actor));
         plugin.Subcommands.Add(Reload(env, actor));
         plugin.Subcommands.Add(Grant(env, actor, revoke: false));
         plugin.Subcommands.Add(Grant(env, actor, revoke: true));
+        plugin.Subcommands.Add(Validate(env, actor));
+        plugin.Subcommands.Add(New(env));
+        plugin.Subcommands.Add(Submit(env, actor));
         return plugin;
     }
 
@@ -150,44 +162,21 @@ public static class PluginCommands
     /// </summary>
     private static async Task<(PluginLoad Load, int Exit, ErrorBody? Refusal, PluginDto? Loaded)> LoadAsync(CliEnvironment env, PluginPlaced placed, InstallRequest request, CancellationToken cancellationToken)
     {
-        var body = RequestBody.Empty()
-            .Set("reason", request.Reason)
-            .SetActor(request.Actor);
-
-        // The envelope of a runtime that could not be asked is read here, not printed: it is an answer to this verb.
-        using var unasked = new StringWriter();
-        var (_, response) = await OperationRunner.SendAsync(env with { Out = unasked }, Operations.PluginReload, body, cancellationToken).ConfigureAwait(false);
-        if (response is null)
+        var answer = await PluginReload.AskAsync(env, request.Reason, request.Actor, cancellationToken).ConfigureAwait(false);
+        switch (answer.Load)
         {
-            env.Error.WriteLine(Envelope(unasked.ToString())?.Code == CliErrors.Unauthorized
-                ? $"The runtime at the descriptor's address refused the descriptor's capability token, so {placed.Id} loads at the runtime's next start."
-                : $"No runtime answered, so {placed.Id} loads at the runtime's next start, or at `jason plugin reload` once one runs; then `jason plugin list --human` says what it asks for and what it is granted.");
-            return (PluginLoad.AtNextStart, ExitCodes.Success, null, null);
-        }
-
-        if (!response.IsSuccess)
-        {
-            var refusal = OperationRunner.ErrorText(response);
-            env.Error.WriteLine($"{placed.Id} is placed, and the runtime refused to reload: {refusal}");
-            return (PluginLoad.Rejected, ExitCodes.ApiError, Envelope(refusal), null);
-        }
-
-        // The runtime answers a reload it performs with 200 and a reload it refuses with an error envelope; there is no
-        // third answer to read.
-        var registry = RenderText.Read<PluginRegistryDto>(response.Body);
-        var loaded = registry?.Plugins?.FirstOrDefault(plugin => string.Equals(plugin.Id, placed.Id, StringComparison.Ordinal));
-        return (PluginLoad.Activated, ExitCodes.Success, null, loaded);
-    }
-
-    private static ErrorBody? Envelope(string text)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<ErrorResponse>(text, JasonJson.Options)?.Error;
-        }
-        catch (JsonException)
-        {
-            return null;
+            case PluginLoad.AtNextStart:
+                env.Error.WriteLine(answer.TokenRefused
+                    ? $"The runtime at the descriptor's address refused the descriptor's capability token, so {placed.Id} loads at the runtime's next start."
+                    : $"No runtime answered, so {placed.Id} loads at the runtime's next start, or at `jason plugin reload` once one runs; then `jason plugin list --human` says what it asks for and what it is granted.");
+                return (PluginLoad.AtNextStart, ExitCodes.Success, null, null);
+            case PluginLoad.Rejected:
+                env.Error.WriteLine($"{placed.Id} is placed, and the runtime refused to reload: {answer.RefusalText}");
+                return (PluginLoad.Rejected, ExitCodes.ApiError, answer.Refusal, null);
+            default:
+                var registry = RenderText.Read<PluginRegistryDto>(answer.Registry!);
+                var loaded = registry?.Plugins?.FirstOrDefault(plugin => string.Equals(plugin.Id, placed.Id, StringComparison.Ordinal));
+                return (PluginLoad.Activated, ExitCodes.Success, null, loaded);
         }
     }
 
@@ -258,6 +247,280 @@ public static class PluginCommands
         });
 
         return command;
+    }
+
+    /// <summary>The folder a verb names, full: as given where it is absolute, else under the folder the command runs in.</summary>
+    private static string Folder(CliEnvironment env, string given)
+    {
+        if (string.IsNullOrWhiteSpace(given))
+        {
+            throw new UsageException("Name the package's folder.");
+        }
+
+        return Path.IsPathFullyQualified(given)
+            ? Path.GetFullPath(given)
+            : Path.GetFullPath(given, env.WorkingDirectory ?? Environment.CurrentDirectory);
+    }
+
+    /// <summary>
+    /// <c>plugin.validate</c>, one to one: the checks a reload makes of one package, run by the runtime on a folder of this
+    /// machine, and its digest. The CLI reads no manifest itself; it sends the folder, full.
+    /// </summary>
+    private static Command Validate(CliEnvironment env, Option<string?> actor)
+    {
+        var command = new Command(
+            "validate",
+            "Check a package as a reload would, and give its digest, without loading it. The runtime reads the folder's "
+            + "plugin.yaml against every rule a reload holds a package to, hashes the package, resolves the grants the settings "
+            + "give its id and looks for the programs it declares; it starts none of them, writes nothing, and changes neither "
+            + "the plugins in force nor the journal. A package that passes is answered as plugin list shows a plugin; one that does "
+            + "not exits 1 with plugin_invalid, each problem one a reload gives it, with the reload's own code, or one of the "
+            + "validation's own, stricter than a reload's: a link inside the folder, more than 1024 folders, a plugin.yaml over "
+            + "1 MiB, an entry module under a name that starts with a dot. The folder is named as the plugin's id, as a package "
+            + "in the plugins directory is, and is a folder of this machine. The validation refuses, where a reload would not, "
+            + "a folder on a share (on Windows, where a path names one or a link in it leads to one), the home directory, the top of a drive, the data "
+            + "directory or a folder holding any of them, and a folder inside the data directory that is not below its plugins "
+            + "directory, the plugins directory itself included. " + HumanNeeds);
+        var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
+        var human = VerbOptions.Human();
+        command.Arguments.Add(folder);
+        command.Options.Add(human);
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment());
+            var body = RequestBody.Empty().Set("path", Folder(env, parseResult.GetValue(folder)!));
+
+            return OperationRunner.RunAsync(
+                env,
+                Operations.PluginValidate,
+                body,
+                new RunOptions(parseResult.GetValue(human), json => PluginRenderers.Validated(json)),
+                cancellationToken);
+        });
+
+        return command;
+    }
+
+    /// <summary>
+    /// A skeleton written as a new folder in the plugins directory, from the ones this executable carries: no runtime is
+    /// asked anything, and nothing is loaded until a reload reads it.
+    /// </summary>
+    private static Command New(CliEnvironment env)
+    {
+        var command = new Command(
+            "new",
+            "Write the skeleton of a new plugin package as plugins/<id> in the data directory: plugin.yaml, main.js, a README "
+            + "and a changelog, from the skeletons this jason carries, each of which passes jason plugin validate. The id names "
+            + "the folder and the manifest's id; its name, description and homepage in plugin.yaml, and its README, are "
+            + "placeholders to replace with your own, as are its vendor calls. Only a new folder is written, whole or not at all: a "
+            + "folder already there under the id is refused with exit 1 and plugin_folder_exists, and left as it is. No runtime is asked anything and "
+            + "nothing is loaded: jason plugin validate checks the package, and jason plugin reload loads it.");
+        var id = new Argument<string>("id") { Description = "The plugin's id, which is also the folder's name: a lowercase letter, then lowercase letters, digits or dashes. A plugin for the catalog carries its author's name, as yourname-crm." };
+        var kind = new Option<string>("--kind")
+        {
+            Description = "The kind of plugin: provider, which performs canonical operations for a campaign; notification, which delivers Jason's pointer to a channel; or subscriber, which is handed journal lines. Default: provider.",
+            DefaultValueFactory = _ => PluginTemplates.DefaultKind,
+        };
+        kind.AcceptOnlyFromAmong([.. PluginTemplates.Kinds]);
+        var human = VerbOptions.Human();
+        command.Arguments.Add(id);
+        command.Options.Add(kind);
+        command.Options.Add(human);
+        command.SetAction(parseResult =>
+        {
+            var named = parseResult.GetValue(id)!;
+            if (!PluginIds.IsWellFormed(named))
+            {
+                throw new UsageException($"'{named}' is not a plugin's id: a lowercase letter, then lowercase letters, digits or dashes.");
+            }
+
+            var chosen = parseResult.GetValue(kind)!;
+            var folder = env.Paths.PluginPackageDirectory(named);
+            IReadOnlyList<string> files;
+            try
+            {
+                files = PluginTemplates.Write(folder, chosen, named);
+            }
+            catch (PluginTemplateException refused)
+            {
+                CliErrors.Print(env.Out, parseResult.GetValue(human), ExitCodes.ApiError, CliErrors.Serialize(PluginTemplates.FolderExists, refused.Message, retryable: false));
+                return ExitCodes.ApiError;
+            }
+
+            env.Out.WriteLine(parseResult.GetValue(human)
+                ? RenderText.Lines(
+                [
+                    $"Wrote the {chosen} skeleton {named} in {folder}: {string.Join(", ", files)}.",
+                    $"Nothing is loaded. Replace its placeholders, then check it with `jason plugin validate \"{folder}\"` and load it with `jason plugin reload`.",
+                ])
+                : JsonSerializer.Serialize(new { id = named, kind = chosen, directory = folder, files }, JasonJson.Options));
+            return ExitCodes.Success;
+        });
+
+        return command;
+    }
+
+    /// <summary>
+    /// What <c>validate</c> asks, then the catalog read as <c>plugin search</c> reads it, and the form it publishes handed to
+    /// the browser or printed: the update form where the catalog lists the package's id from the package's own repository,
+    /// the submission form otherwise. Nothing is sent anywhere: the form is filled in and sent by the person, on the
+    /// catalog's page. No form's address is written here; the catalog names both, and a page other than a repository's new-issue
+    /// form on github.com is none this verb opens or prints (<see cref="PluginCatalog"/>). Under <c>JASON_CONFINED</c> the verb is refused whole
+    /// (<see cref="ConfinedVerbs"/>), since a turn that only reads and proposes opens no page in the person's browser.
+    /// </summary>
+    private static Command Submit(CliEnvironment env, Option<string?> actor)
+    {
+        var command = new Command(
+            "submit",
+            "Check a package as jason plugin validate does, then read the plugin store's catalog, as jason plugin search does, "
+            + "and open in the default browser the form it publishes to list the package: the update form where the catalog "
+            + "already lists the package's id from the package's own repository, the submission form otherwise. With --no-open, "
+            + "or where no browser can be started, it prints the form's address. It sends nothing: the form asks for the public "
+            + "repository the package is published in, and the person fills it in and sends it on the catalog's page. The "
+            + "package's repository is --repo, else the manifest's homepage, where an address in a repository's tree, "
+            + "https://github.com/<owner>/<repository>/tree/<ref>/<path>, names that repository. Where the catalog already lists "
+            + "the package's id and neither names a repository on github.com, no form fits, so it opens and prints none and exits 1 "
+            + "with plugin_repository_unknown: pass --repo. A package the validation refuses exits 1 with the "
+            + "runtime's refusal and opens nothing, and so does a catalog that cannot be read or that names its form anywhere "
+            + "but as a repository's new-issue form on github.com, https://github.com/<owner>/<repository>/issues/new with its "
+            + "query and no user in the address; a runtime that cannot be asked exits 3.");
+        var folder = new Argument<string>("dir") { Description = "The package's folder; a relative path is taken from the folder the command runs in." };
+        var repo = new Option<string?>("--repo") { Description = "The public repository the package is published in, https://github.com/<owner>/<name>. Default: the manifest's homepage." };
+        var noOpen = new Option<bool>("--no-open") { Description = "Print the form's address and open nothing." };
+        var catalog = PluginCatalogCommands.CatalogOption();
+        var human = VerbOptions.Human();
+        command.Arguments.Add(folder);
+        command.Options.Add(repo);
+        command.Options.Add(noOpen);
+        command.Options.Add(catalog);
+        command.Options.Add(human);
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            ActorOption.Parse(parseResult.GetValue(actor), env.AttemptFromEnvironment());
+            return SubmitAsync(
+                env,
+                Folder(env, parseResult.GetValue(folder)!),
+                parseResult.GetValue(repo),
+                parseResult.GetValue(catalog),
+                parseResult.GetValue(noOpen),
+                parseResult.GetValue(human),
+                cancellationToken);
+        });
+
+        return command;
+    }
+
+    private static async Task<int> SubmitAsync(CliEnvironment env, string folder, string? repo, string? catalogNamed, bool noOpen, bool human, CancellationToken cancellationToken)
+    {
+        if (PluginCatalogCommands.RefusesOption(env, catalogNamed, human))
+        {
+            return ExitCodes.ApiError;
+        }
+
+        var (exit, response) = await OperationRunner.SendAsync(env, Operations.PluginValidate, RequestBody.Empty().Set("path", folder), human, cancellationToken).ConfigureAwait(false);
+        if (response is null)
+        {
+            return exit;
+        }
+
+        if (!response.IsSuccess)
+        {
+            CliErrors.Print(env.Out, human, ExitCodes.ApiError, OperationRunner.ErrorText(response));
+            return ExitCodes.ApiError;
+        }
+
+        var plugin = RenderText.Read<PluginDto>(response.Body);
+        if (await PluginCatalogCommands.ReadAsync(env, catalogNamed, human, cancellationToken).ConfigureAwait(false) is not { } catalog)
+        {
+            return ExitCodes.ApiError;
+        }
+
+        var repository = Repository(repo ?? plugin?.Homepage);
+        var listed = catalog.Plugins.FirstOrDefault(entry => string.Equals(entry.Id, plugin?.Id, StringComparison.Ordinal));
+        var update = listed is not null && repository is not null && string.Equals(Repository(listed.Repo), repository, StringComparison.Ordinal);
+        if ((update ? catalog.UpdateForm : catalog.SubmitForm) is not { } form)
+        {
+            PluginCatalogCommands.Refuse(env, human, new PluginCatalogException(
+                PluginCatalogException.Invalid,
+                $"What {catalog.Address.AbsoluteUri} answered is not a plugin catalog this Jason reads: it publishes no new-issue form of a repository on github.com, https://github.com/<owner>/<repository>/issues/new with its query and no user in its address, to {(update ? "update a listing" : "submit a plugin")}."));
+            return ExitCodes.ApiError;
+        }
+
+        if (listed is not null && repository is null)
+        {
+            CliErrors.Print(env.Out, human, ExitCodes.ApiError, CliErrors.Serialize(
+                RepositoryUnknown,
+                $"The catalog already lists '{listed.Id}' from {RenderText.Shown(listed.Repo) ?? "a repository it does not name"}, and this package names no "
+                + "repository on github.com, neither by --repo nor by the manifest's homepage, so neither form fits: the catalog refuses a "
+                + "second listing of an id, and a new version of a listing is an update from its own repository. Pass the repository "
+                + "the package is published in with --repo https://github.com/<owner>/<name>. Nothing was opened or sent.",
+                retryable: false));
+            return ExitCodes.ApiError;
+        }
+
+        if (listed is not null && !update)
+        {
+            env.Error.WriteLine(
+                $"The catalog already lists '{listed.Id}' from {RenderText.Shown(listed.Repo) ?? "a repository it does not name"}, and "
+                + $"this package is published in {repository}"
+                + ": a new version of a listing is an update from its own repository, and the catalog refuses a second listing of an id.");
+        }
+
+        var which = update ? "update" : "submit";
+        var named = update ? "update form" : "submission form";
+        var opened = !noOpen && env.Opener is { } opener && opener.Open(form.AbsoluteUri);
+        if (!human)
+        {
+            // Beside the JSON document a person reads this line; under --human the text below says the address, once.
+            env.Error.WriteLine(opened
+                ? $"Opened the catalog's {named} in your browser: {form.AbsoluteUri}"
+                : $"Open the catalog's {named} in your browser: {form.AbsoluteUri}");
+        }
+
+        env.Out.WriteLine(human
+            ? RenderText.Lines(
+            [
+                $"{plugin?.Id} {plugin?.Version} passes the checks a reload makes. Digest: {plugin?.Digest}",
+                $"{(opened ? "Opened" : "Open")} the {named}: {form.AbsoluteUri}",
+                "It asks for the public repository the package is published in; nothing has been sent.",
+            ])
+            : JsonSerializer.Serialize(
+                new { id = plugin?.Id, version = plugin?.Version, digest = plugin?.Digest, catalog = catalog.Address.AbsoluteUri, form = which, address = form.AbsoluteUri, opened },
+                JasonJson.Options));
+        return ExitCodes.Success;
+    }
+
+    /// <summary>The code of the refusal of <c>plugin submit</c> where the catalog lists the id and no repository is known.</summary>
+    public const string RepositoryUnknown = "plugin_repository_unknown";
+
+    /// <summary>
+    /// A repository's address as the store compares it: an https GitHub repository, its owner and name in lower case, with
+    /// no <c>.git</c> and no trailing slash; null for anything else, which no listing matches. An address in a repository's
+    /// tree, <c>https://github.com/&lt;owner&gt;/&lt;repo&gt;/tree/&lt;ref&gt;[/&lt;path&gt;]</c>, names that repository: the
+    /// homepage of a package published from a folder of a repository, as those of most of Jason's own are, is written so.
+    /// </summary>
+    internal static string? Repository(string? named)
+    {
+        if (named is null || !Uri.TryCreate(named.Trim(), UriKind.Absolute, out var address)
+            || address.Scheme != Uri.UriSchemeHttps || !string.Equals(address.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var parts = address.AbsolutePath.Trim('/').Split('/');
+        var inTree = parts.Length > 3 && parts[2] == "tree" && parts[3].Length > 0;
+        if (inTree)
+        {
+            parts = parts[..2];
+        }
+
+        if (parts.Length != 2 || parts.Any(string.IsNullOrEmpty))
+        {
+            return null;
+        }
+
+        var name = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1];
+        return name.Length == 0 ? null : $"https://github.com/{parts[0]}/{name}".ToLowerInvariant();
     }
 
     /// <summary>Each grant a flag names: the capability the request names, the noun a person reads, and what the flag's help says.</summary>

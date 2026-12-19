@@ -1,0 +1,1347 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-18T07:57:40.042Z",
+ "marketplace": "https://example.test/jason-plugins",
+ "runtime": "https://github.com/reply-team/jason-ai",
+ "links": {
+  "operation": "https://github.com/reply-team/jason-ai/blob/main/docs/contracts/operations/{operation}.md",
+  "notification": "https://github.com/reply-team/jason-ai/blob/main/docs/contracts/notifications/notification.send.md",
+  "subscription": "https://github.com/reply-team/jason-ai/blob/main/docs/contracts/subscriptions/subscription.handle.md",
+  "authoring": "https://github.com/reply-team/jason-ai/blob/main/docs/plugins.md",
+  "submit": "https://github.com/example-owner/jason-plugins/issues/new?template=submit-plugin.yml",
+  "update": "https://github.com/example-owner/jason-plugins/issues/new?template=update-plugin.yml"
+ },
+ "categories": [
+  "Outreach",
+  "Channels",
+  "Audience",
+  "CRM",
+  "Notifications",
+  "Data & automation"
+ ],
+ "featured": [
+  "reply",
+  "telegram",
+  "slack",
+  "hubspot",
+  "whatsapp-cloud",
+  "n8n"
+ ],
+ "counts": {
+  "plugins": 30,
+  "installable": 5,
+  "comingSoon": 25,
+  "authors": 1,
+  "official": 30
+ },
+ "plugins": [
+  {
+   "id": "apollo",
+   "name": "Apollo",
+   "description": "Builds an audience from Apollo's people search: preview the count, run the search, land the people in Jason.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Audience",
+   "tags": [
+    "prospecting",
+    "b2b-data"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/apollo.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/apollo-1.jpg",
+     "caption": "An audience from a people search"
+    }
+   ]
+  },
+  {
+   "id": "attio",
+   "name": "Attio",
+   "description": "Mirrors Jason's contacts and conversation outcomes into an Attio list, one record per person.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "CRM",
+   "tags": [
+    "crm"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/attio.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/attio-1.jpg",
+     "caption": "Outcomes mirrored into a list"
+    }
+   ]
+  },
+  {
+   "id": "bigquery",
+   "name": "BigQuery",
+   "description": "Streams journal lines into a BigQuery table through the bq CLI, which keeps the Google sign-in.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Data & automation",
+   "tags": [
+    "warehouse",
+    "reporting"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/bigquery.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/bigquery-1.jpg",
+     "caption": "The journal, ready to query"
+    }
+   ]
+  },
+  {
+   "id": "clay",
+   "name": "Clay",
+   "description": "Pulls an audience out of a Clay table and writes enriched fields back to the contact.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Audience",
+   "tags": [
+    "enrichment",
+    "prospecting"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/clay.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/clay-1.jpg",
+     "caption": "An audience read from an enriched table"
+    }
+   ]
+  },
+  {
+   "id": "discord",
+   "name": "Discord",
+   "description": "Delivers Jason's pointer to a Discord channel through a webhook you create.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Notifications",
+   "tags": [
+    "chat"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/discord.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/discord-1.jpg",
+     "caption": "Jason's pointer in a Discord channel"
+    }
+   ]
+  },
+  {
+   "id": "gmail",
+   "name": "Gmail",
+   "description": "One-to-one email from a Gmail or Google Workspace mailbox: send, follow up in the same thread, read and answer replies.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Channels",
+   "tags": [
+    "email",
+    "mailbox"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/gmail.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/gmail-1.jpg",
+     "caption": "A one-to-one email, waiting for approval"
+    }
+   ]
+  },
+  {
+   "id": "google-sheets",
+   "name": "Google Sheets",
+   "description": "Adds one row per journal line you grant it to a Google Sheet: a running log of sends, replies and outcomes.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Data & automation",
+   "tags": [
+    "spreadsheet",
+    "reporting"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/google-sheets.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/google-sheets-1.jpg",
+     "caption": "One row per journal line"
+    }
+   ]
+  },
+  {
+   "id": "heyreach",
+   "name": "HeyReach",
+   "description": "LinkedIn invitations, messages and conversations sent from HeyReach sender accounts.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Channels",
+   "tags": [
+    "linkedin"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/heyreach.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/heyreach-1.jpg",
+     "caption": "Sender accounts and their daily invitations"
+    }
+   ]
+  },
+  {
+   "id": "hubspot",
+   "name": "HubSpot",
+   "description": "Writes what Jason did to the HubSpot timeline: contacts created, messages sent, replies and their classification, bounces and opt-outs.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "CRM",
+   "tags": [
+    "crm",
+    "timeline"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/hubspot.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/hubspot-1.jpg",
+     "caption": "What Jason did, on the contact's timeline"
+    },
+    {
+     "src": "assets/shots/hubspot-2.jpg",
+     "caption": "Contacts Jason created"
+    }
+   ]
+  },
+  {
+   "id": "hunter",
+   "name": "Hunter",
+   "description": "Finds the people at a list of company domains with Hunter's domain search and lands them as an audience.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Audience",
+   "tags": [
+    "email-finder"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/hunter.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/hunter-1.jpg",
+     "caption": "People found at a company's domain"
+    }
+   ]
+  },
+  {
+   "id": "instantly",
+   "name": "Instantly",
+   "description": "Campaigns, lead lists and the unified inbox of an Instantly workspace as Jason's canonical operations.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Outreach",
+   "tags": [
+    "email",
+    "sequences"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/instantly.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/instantly-1.jpg",
+     "caption": "Replies read from the unified inbox"
+    }
+   ]
+  },
+  {
+   "id": "journal-forwarder",
+   "name": "Journal forwarder",
+   "description": "Pushes each journal line of a kind it was granted, as JSON, to one URL the person names, a file in a directory they grant, or both - the smallest complete subscriber.",
+   "author": "reply-team",
+   "version": "1.9.0",
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "installable",
+   "category": "Data & automation",
+   "tags": [
+    "webhook",
+    "logging"
+   ],
+   "repo": "https://github.com/reply-team/jason-ai",
+   "path": "plugins/journal-forwarder",
+   "commit": "7b4b5898964e3f3283329c8b8ee5a901c4967305",
+   "digest": "sha256:51db65380756347c600f018304c558c3b81152b415df51da10424cec46708a01",
+   "contracts": {
+    "protocol": [
+     1
+    ],
+    "operations": []
+   },
+   "operations": [],
+   "capabilities": {
+    "http": [
+     "localhost:8787"
+    ],
+    "httpAnyGrantedHost": true,
+    "exec": [],
+    "env": [
+     "JOURNAL_FORWARDER_URL",
+     "JOURNAL_FORWARDER_TOKEN",
+     "JOURNAL_FORWARDER_FILE"
+    ],
+    "api": [],
+    "files": true,
+    "subscriptions": [
+     "approval_approved",
+     "approval_cancelled",
+     "approval_rejected",
+     "approval_requested",
+     "approval_standing_applied",
+     "approval_superseded",
+     "audience_people_landed",
+     "audience_reserve_low",
+     "audience_reserve_recovered",
+     "audience_search_ended",
+     "audience_search_held",
+     "campaign_archived",
+     "campaign_created",
+     "campaign_paused",
+     "campaign_started",
+     "campaign_updated",
+     "contact_archived",
+     "contact_created",
+     "contact_updated",
+     "contacts_added",
+     "contacts_continued",
+     "contacts_finished",
+     "contacts_paused",
+     "contacts_removed",
+     "contacts_reopened",
+     "context_updated",
+     "decision_answered",
+     "decision_cancelled",
+     "decision_raised",
+     "default_profile_updated",
+     "events_backfill_requested",
+     "events_gap_observed",
+     "events_read",
+     "external_effect_reported",
+     "external_id_diverged",
+     "external_id_origin",
+     "external_id_pinned",
+     "global_routes_updated",
+     "inbound_reply_observed",
+     "message_bounce_observed",
+     "message_sent_observed",
+     "message_unsent_observed",
+     "notification_channel_updated",
+     "notification_sent",
+     "plugin_grants_updated",
+     "plugins_reloaded",
+     "preference_set",
+     "preference_unset",
+     "profile_created",
+     "profile_disabled",
+     "profile_enabled",
+     "profile_revised",
+     "project_created",
+     "project_linked",
+     "project_updated",
+     "provider_block_cleared",
+     "provider_blocked",
+     "provider_event_observed",
+     "provider_send_observed",
+     "reply_classified",
+     "role_added",
+     "role_note_set",
+     "role_updated",
+     "routes_updated",
+     "standing_approval_set",
+     "standing_approval_unset",
+     "suppression_added",
+     "suppression_removed",
+     "workitem_awaiting_approval",
+     "workitem_cancelled",
+     "workitem_context_updated",
+     "workitem_created",
+     "workitem_expired",
+     "workitem_failed",
+     "workitem_processing",
+     "workitem_released",
+     "workitem_reopened",
+     "workitem_resumed",
+     "workitem_scheduled",
+     "workitem_succeeded",
+     "workitem_updated",
+     "workitem_waiting"
+    ]
+   },
+   "installCommand": "jason plugin install journal-forwarder",
+   "license": "MIT",
+   "stars": null,
+   "addedAt": "2026-11-05T10:58:46.000Z",
+   "repositoryUpdatedAt": "2026-12-18T07:48:05Z",
+   "verificationStatus": "verified",
+   "url": "https://github.com/reply-team/jason-ai/tree/7b4b5898964e3f3283329c8b8ee5a901c4967305/plugins/journal-forwarder",
+   "icon": "assets/icons/journal-forwarder.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/journal-forwarder-1.jpg",
+     "caption": "Each journal line, as JSON, pushed to a URL you name"
+    },
+    {
+     "src": "assets/shots/journal-forwarder-2.jpg",
+     "caption": "Or added to a file in a folder you grant"
+    }
+   ]
+  },
+  {
+   "id": "lemlist",
+   "name": "lemlist",
+   "description": "Enrolls people into lemlist campaigns and reads their replies, with LinkedIn invitations where the seat allows them.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Outreach",
+   "tags": [
+    "email",
+    "linkedin",
+    "sequences"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/lemlist.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/lemlist-1.jpg",
+     "caption": "A campaign's steps, email and LinkedIn"
+    }
+   ]
+  },
+  {
+   "id": "matrix",
+   "name": "Matrix",
+   "description": "Delivers Jason's pointer to a Matrix room on matrix.org or a homeserver you grant.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Notifications",
+   "tags": [
+    "chat",
+    "self-hosted"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/matrix.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/matrix-1.jpg",
+     "caption": "Jason's pointer in a Matrix room"
+    }
+   ]
+  },
+  {
+   "id": "n8n",
+   "name": "n8n",
+   "description": "Triggers an n8n workflow for each journal line you grant it, on a local n8n or a host you name.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Data & automation",
+   "tags": [
+    "automation",
+    "webhook",
+    "self-hosted"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/n8n.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/n8n-1.jpg",
+     "caption": "A workflow started by a journal line"
+    },
+    {
+     "src": "assets/shots/n8n-2.jpg",
+     "caption": "Every line it handled"
+    }
+   ]
+  },
+  {
+   "id": "notion",
+   "name": "Notion",
+   "description": "Keeps a Notion database of positive replies and booked conversations, one page per person.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Data & automation",
+   "tags": [
+    "notes",
+    "reporting"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/notion.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/notion-1.jpg",
+     "caption": "Positive replies, one page per person"
+    }
+   ]
+  },
+  {
+   "id": "ntfy",
+   "name": "ntfy",
+   "description": "Delivers Jason's notifications to an ntfy topic - the pointer the runtime composes, and nothing else.",
+   "author": "reply-team",
+   "version": "1.0.3",
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "installable",
+   "category": "Notifications",
+   "tags": [
+    "push",
+    "self-hosted"
+   ],
+   "repo": "https://github.com/reply-team/jason-ai",
+   "path": "plugins/ntfy",
+   "commit": "7b4b5898964e3f3283329c8b8ee5a901c4967305",
+   "digest": "sha256:d50982cc87d84c724eab1ae6bc216daed0d11055b0bd5e4592a88e8870f5d87f",
+   "contracts": {
+    "protocol": [
+     1
+    ],
+    "operations": [
+     1
+    ]
+   },
+   "operations": [],
+   "capabilities": {
+    "http": [
+     "ntfy.sh"
+    ],
+    "httpAnyGrantedHost": true,
+    "exec": [],
+    "env": [
+     "NTFY_TOKEN"
+    ],
+    "api": [],
+    "files": false,
+    "subscriptions": []
+   },
+   "installCommand": "jason plugin install ntfy",
+   "license": "MIT",
+   "stars": null,
+   "addedAt": "2026-10-02T05:47:58.000Z",
+   "repositoryUpdatedAt": "2026-12-18T07:48:05Z",
+   "verificationStatus": "verified",
+   "url": "https://github.com/reply-team/jason-ai/tree/7b4b5898964e3f3283329c8b8ee5a901c4967305/plugins/ntfy",
+   "icon": "assets/icons/ntfy.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/ntfy-1.jpg",
+     "caption": "Jason's pointer on a phone that follows the topic"
+    }
+   ]
+  },
+  {
+   "id": "outlook",
+   "name": "Outlook",
+   "description": "One-to-one email from a Microsoft 365 mailbox through Microsoft Graph, with replies read from the same thread.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Channels",
+   "tags": [
+    "email",
+    "mailbox"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/outlook.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/outlook-1.jpg",
+     "caption": "A reply, read from the same thread"
+    }
+   ]
+  },
+  {
+   "id": "people-data-labs",
+   "name": "People Data Labs",
+   "description": "Audience search over the People Data Labs person dataset, with its filter values exposed as suggestions.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Audience",
+   "tags": [
+    "b2b-data"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/people-data-labs.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/people-data-labs-1.jpg",
+     "caption": "A preview of how many people a definition finds"
+    }
+   ]
+  },
+  {
+   "id": "pipedrive",
+   "name": "Pipedrive",
+   "description": "Creates a Pipedrive person and deal on the first positive reply and keeps notes of every later message.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "CRM",
+   "tags": [
+    "crm",
+    "deals"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/pipedrive.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/pipedrive-1.jpg",
+     "caption": "A deal for every positive reply"
+    }
+   ]
+  },
+  {
+   "id": "pushover",
+   "name": "Pushover",
+   "description": "Delivers Jason's pointer as a Pushover notification to your phone or watch.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Notifications",
+   "tags": [
+    "push",
+    "mobile"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/pushover.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/pushover-1.jpg",
+     "caption": "Jason's pointer on your wrist"
+    }
+   ]
+  },
+  {
+   "id": "reply",
+   "name": "Reply",
+   "description": "Jason's canonical provider operations, performed against a Reply account through the Reply CLI, which owns the credential and keeps it out of this package entirely.",
+   "author": "reply-team",
+   "version": "0.20.1",
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "installable",
+   "category": "Outreach",
+   "tags": [
+    "email",
+    "linkedin",
+    "sequences"
+   ],
+   "repo": "https://github.com/reply-team/jason-ai",
+   "path": "plugins/reply",
+   "commit": "7b4b5898964e3f3283329c8b8ee5a901c4967305",
+   "digest": "sha256:60de4aba54afdbab2d7f6d20228d7964b6c5216e74141a6afbfc9816ff569630",
+   "contracts": {
+    "protocol": [
+     1
+    ],
+    "operations": [
+     1
+    ]
+   },
+   "operations": [
+    "campaign.get",
+    "campaign.create",
+    "list_membership.add",
+    "campaign.enroll",
+    "enrollment.list",
+    "engagement.summarize",
+    "conversation.list",
+    "conversation.get",
+    "campaign.pause",
+    "campaign.activate",
+    "optout.record",
+    "enrollment.stop",
+    "conversation.reply",
+    "conversation.classify",
+    "conversation.close",
+    "conversation.reopen",
+    "contact.update",
+    "contact.delete",
+    "sender.list",
+    "schedule.list",
+    "social_invitation.send",
+    "message.send",
+    "message.status",
+    "message.cancel",
+    "audience.preview",
+    "audience.search",
+    "audience.search_status",
+    "audience.search_cancel",
+    "audience.filter_values",
+    "audience.availability"
+   ],
+   "capabilities": {
+    "http": [],
+    "httpAnyGrantedHost": false,
+    "exec": [
+     "reply"
+    ],
+    "env": [],
+    "api": [],
+    "files": false,
+    "subscriptions": []
+   },
+   "installCommand": "jason plugin install reply",
+   "license": "MIT",
+   "stars": null,
+   "addedAt": "2026-09-17T03:56:11.000Z",
+   "repositoryUpdatedAt": "2026-12-18T07:48:05Z",
+   "verificationStatus": "verified",
+   "url": "https://github.com/reply-team/jason-ai/tree/7b4b5898964e3f3283329c8b8ee5a901c4967305/plugins/reply",
+   "icon": "assets/icons/reply.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/reply-1.jpg",
+     "caption": "A campaign Jason runs through Reply: the steps, and what came back"
+    },
+    {
+     "src": "assets/shots/reply-2.jpg",
+     "caption": "Replies, read and classified"
+    }
+   ]
+  },
+  {
+   "id": "resend-email",
+   "name": "Email (Resend)",
+   "description": "Delivers Jason's pointer as a plain email through Resend, to one address you name.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Notifications",
+   "tags": [
+    "email"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/resend-email.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/resend-email-1.jpg",
+     "caption": "Jason's pointer as a plain email"
+    }
+   ]
+  },
+  {
+   "id": "salesforce",
+   "name": "Salesforce",
+   "description": "Logs Jason's sends and replies as activities on the Salesforce lead or contact, through the Salesforce CLI that holds the sign-in.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "subscriber",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "CRM",
+   "tags": [
+    "crm",
+    "activities"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/salesforce.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/salesforce-1.jpg",
+     "caption": "Sends and replies, logged as activities"
+    }
+   ]
+  },
+  {
+   "id": "slack",
+   "name": "Slack",
+   "description": "Delivers Jason's notifications to a Slack channel - the pointer the runtime composes, and nothing else.",
+   "author": "reply-team",
+   "version": "1.0.0",
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "installable",
+   "category": "Notifications",
+   "tags": [
+    "chat"
+   ],
+   "repo": "https://github.com/reply-team/jason-ai",
+   "path": "plugins/slack",
+   "commit": "7b4b5898964e3f3283329c8b8ee5a901c4967305",
+   "digest": "sha256:cba4bc14aa70fd27feceb24ebdb608149fe4648ff35fde4940927c2133e448c9",
+   "contracts": {
+    "protocol": [
+     1
+    ],
+    "operations": [
+     1
+    ]
+   },
+   "operations": [],
+   "capabilities": {
+    "http": [
+     "slack.com"
+    ],
+    "httpAnyGrantedHost": false,
+    "exec": [],
+    "env": [
+     "SLACK_BOT_TOKEN"
+    ],
+    "api": [],
+    "files": false,
+    "subscriptions": []
+   },
+   "installCommand": "jason plugin install slack",
+   "license": "MIT",
+   "stars": null,
+   "addedAt": "2026-11-07T13:15:36.000Z",
+   "repositoryUpdatedAt": "2026-12-18T07:48:05Z",
+   "verificationStatus": "verified",
+   "url": "https://github.com/reply-team/jason-ai/tree/7b4b5898964e3f3283329c8b8ee5a901c4967305/plugins/slack",
+   "icon": "assets/icons/slack.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/slack-1.jpg",
+     "caption": "Jason's pointer in a channel you name"
+    },
+    {
+     "src": "assets/shots/slack-2.jpg",
+     "caption": "The same pointer as a push notification"
+    }
+   ]
+  },
+  {
+   "id": "smartlead",
+   "name": "Smartlead",
+   "description": "Runs Jason's campaigns, enrollments and replies against a Smartlead workspace through its HTTP API.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Outreach",
+   "tags": [
+    "email",
+    "sequences"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/smartlead.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/smartlead-1.jpg",
+     "caption": "Campaigns Jason creates and enrolls people into"
+    }
+   ]
+  },
+  {
+   "id": "teams",
+   "name": "Microsoft Teams",
+   "description": "Delivers Jason's pointer to a Microsoft Teams channel through a Workflows webhook.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Notifications",
+   "tags": [
+    "chat"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/teams.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/teams-1.jpg",
+     "caption": "Jason's pointer in a Teams channel"
+    }
+   ]
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram",
+   "description": "Delivers Jason's notifications to a Telegram chat - the pointer the runtime composes, and nothing else.",
+   "author": "reply-team",
+   "version": "1.0.0",
+   "kind": "notification",
+   "sourceType": "official",
+   "availability": "installable",
+   "category": "Notifications",
+   "tags": [
+    "chat",
+    "mobile"
+   ],
+   "repo": "https://github.com/reply-team/jason-ai",
+   "path": "plugins/telegram",
+   "commit": "7b4b5898964e3f3283329c8b8ee5a901c4967305",
+   "digest": "sha256:808fcbbd7cc58860ed128a6ed98d348ad2dbf1b6c11d5e89fcba6a12376cdaa9",
+   "contracts": {
+    "protocol": [
+     1
+    ],
+    "operations": [
+     1
+    ]
+   },
+   "operations": [],
+   "capabilities": {
+    "http": [
+     "api.telegram.org"
+    ],
+    "httpAnyGrantedHost": false,
+    "exec": [],
+    "env": [
+     "TELEGRAM_BOT_TOKEN"
+    ],
+    "api": [],
+    "files": false,
+    "subscriptions": []
+   },
+   "installCommand": "jason plugin install telegram",
+   "license": "MIT",
+   "stars": null,
+   "addedAt": "2026-11-07T13:15:36.000Z",
+   "repositoryUpdatedAt": "2026-12-18T07:48:05Z",
+   "verificationStatus": "verified",
+   "url": "https://github.com/reply-team/jason-ai/tree/7b4b5898964e3f3283329c8b8ee5a901c4967305/plugins/telegram",
+   "icon": "assets/icons/telegram.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/telegram-1.jpg",
+     "caption": "Jason's pointer in a chat with your bot"
+    },
+    {
+     "src": "assets/shots/telegram-2.jpg",
+     "caption": "On the lock screen"
+    }
+   ]
+  },
+  {
+   "id": "twilio-sms",
+   "name": "Twilio SMS",
+   "description": "Text messages through a Twilio number, with delivery status and STOP replies recorded as opt-outs.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Channels",
+   "tags": [
+    "sms"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/twilio-sms.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/twilio-sms-1.jpg",
+     "caption": "A text message and its delivery status"
+    }
+   ]
+  },
+  {
+   "id": "whatsapp-cloud",
+   "name": "WhatsApp Cloud",
+   "description": "Approved WhatsApp templates and replies inside the 24-hour window, through Meta's Cloud API.",
+   "author": "reply-team",
+   "version": null,
+   "kind": "provider",
+   "sourceType": "official",
+   "availability": "coming-soon",
+   "category": "Channels",
+   "tags": [
+    "whatsapp"
+   ],
+   "repo": null,
+   "path": null,
+   "commit": null,
+   "digest": null,
+   "contracts": null,
+   "operations": [],
+   "capabilities": null,
+   "installCommand": null,
+   "license": null,
+   "stars": null,
+   "addedAt": null,
+   "repositoryUpdatedAt": null,
+   "verificationStatus": null,
+   "url": null,
+   "icon": "assets/icons/whatsapp-cloud.svg",
+   "screenshots": [
+    {
+     "src": "assets/shots/whatsapp-cloud-1.jpg",
+     "caption": "An approved template and the reply to it"
+    },
+    {
+     "src": "assets/shots/whatsapp-cloud-2.jpg",
+     "caption": "The templates the account may send"
+    }
+   ]
+  }
+ ]
+}

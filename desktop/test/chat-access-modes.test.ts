@@ -2465,3 +2465,42 @@ test('in a Full access turn the forms of a person\'s word, the acts that let sen
     assert.deepEqual(cards(said), []);
     assert.deepEqual(done(said), { kind: 'done', error: null });
 });
+
+test('jason plugin remove and a jason that names no verb of the CLI, through whole turns at 2.1.300 and at the current version: Plan only refuses both with no card, the removal by the host\'s own rule too; Ask first and Auto-edit show each as a card "Allow for this chat" never covers, and run neither on a no; Full access runs both with no card', async (t) => {
+    const versionFile = join(mkdtempSync(join(tmpdir(), 'jason-version-')), 'version.json');
+    t.after(() => rmSync(dirname(versionFile), { recursive: true, force: true }));
+    const decided: Decided[] = [];
+    const r = rig(t, { env: { STUB_CLAUDE_VERSION_FILE: versionFile }, chat: { decided: (each) => void decided.push(each) } });
+    const commands = ['jason plugin remove telegram', 'jason frobnicate'];
+    for (const version of ['2.1.300', '2.1.329']) {
+        writeFileSync(versionFile, JSON.stringify({ stdout: `${version} (Claude Code)` }));
+        // Below the floor of Full access a Full access turn runs in Ask first, which the Ask first row already is.
+        for (const mode of version === '2.1.300' ? (['plan_only', 'ask_first', 'auto_edit'] as const) : (['plan_only', 'ask_first', 'auto_edit', 'full_access'] as const)) {
+            const at = `${version} ${mode}`;
+            const { id } = await r.chat.create();
+            if (mode !== 'full_access') assert.equal((await r.chat.setMode(id, mode, 'claude')).mode, mode);
+            // Claude Code asks its prompt tool about a command no allow rule of its runs, in every mode but its bypass.
+            plan(r, commands.map((command) => ({ use: { tool: 'Bash', input: { command }, prompt: mode !== 'full_access' } })));
+            const asking = mode === 'ask_first' || mode === 'auto_edit';
+            const from = decided.length;
+            const said = asking ? await answered(r, id, commands.map(() => false)) : await r.turn(id, 'go', claude);
+            assert.equal(r.started.at(-1), mode, at);
+            assert.deepEqual(done(said), { kind: 'done', error: null }, at);
+            const host = r.hosts().at(-1);
+            if (mode === 'full_access') {
+                // The hook said nothing to either, and Claude Code's bypass ran both: the desktop decided nothing.
+                assert.deepEqual(texts(said).filter((text) => text.startsWith('tool ')), ['tool ran', 'tool ran'], at);
+                assert.deepEqual(cards(said), [], at);
+                assert.deepEqual(decided.slice(from), [], at);
+            } else if (asking) {
+                assert.deepEqual(cards(said).map((card) => [card.title, card.detail, card.remember]), commands.map((command) => ['Run a command', command, null]), at);
+                assert.deepEqual(decided.slice(from), commands.map(() => ({ outcome: 'refused', by: 'person', mode })), at);
+            } else {
+                assert.deepEqual(cards(said), [], at);
+                assert.deepEqual(decided.slice(from), commands.map(() => ({ outcome: 'refused', by: 'model', mode })), at);
+                assert.ok(host?.args.includes('Bash(jason plugin remove:*)'), `${at}: the host's own rule refuses the removal`);
+                assert.equal(confinedOf(host), '1', `${at}: and the jason it would start refuses it too`);
+            }
+        }
+    }
+});

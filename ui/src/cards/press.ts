@@ -34,7 +34,12 @@ const refreshed: Readonly<Record<string, { alone: string | null; agent: ((id: st
     start: { alone: 'Show the Start card again.', agent: (id) => `Show the Start card for the agent ${id} again.` },
     // The Agents card is asked for whole again, whatever status it shows: the agents strip's own words.
     agents: { alone: 'Show the Agents card again.', agent: null },
+    // The Plugins card, by fixed words alone: no word of the catalog reaches a sentence.
+    plugins: { alone: 'Show the Plugins card again.', agent: null },
 };
+
+/** All plugins on the card of one entry: the whole catalog, by fixed words, never the entry's id. */
+export const allPluginsSentence = 'Show the Plugins card.';
 
 /** A filter of the Agents card as the page keys it: `all`, or a status as the runtime writes one. */
 const filterKey = /^[a-z][a-z_]{0,31}$/;
@@ -62,6 +67,8 @@ export function sentenceOf(action: string, args: readonly unknown[]): string | n
         // New agent in the Agents card's header: a new campaign set up with the person, a sentence of closed words.
         case 'cards.new':
             return args.length === 0 ? newAgentSentence : null;
+        case 'cards.plugins':
+            return args.length === 0 ? allPluginsSentence : null;
         case 'cards.refresh': {
             const card = typeof first === 'string' && Object.hasOwn(refreshed, first) ? refreshed[first]! : null;
             if (card === null) return null;
@@ -120,6 +127,7 @@ const sentenceActions = [
     'cards.refresh',
     'cards.agents',
     'cards.new',
+    'cards.plugins',
 ] as const;
 
 /**

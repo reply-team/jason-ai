@@ -1344,20 +1344,24 @@ asks only about a change and about a few of Jason's own commands:
 - **A change to a file outside the chat's folders is one card,** "Change a file outside the chat's folders", for a new
   file and for an edit alike, lines added at the end of a file among them; inside the chat's folders, as before.
 - **Every `jason` command runs with no card but these,** which keep a card in every form and spelling, in a compound
-  too: `jason uninstall`, `jason import`, `jason export`, `jason update rollback` and `jason plugin grant`, in every
-  form; and a verb that changes the installation in a form that names another source, place, ref or version, while its
+  too: `jason uninstall`, `jason import`, `jason export`, `jason update rollback`, `jason plugin grant` and
+  `jason plugin remove`, which may take off a package of your own that no release puts back, in every form; and a verb that changes the installation in a form that names another source, place, ref or version, while its
   plain form, which takes the release's own, runs with no card: `jason update apply` with `--version` or `--feed`;
-  `jason plugin install` with `--feed` or `--replace`; `jason skills install` and `jason skills update` with `--source`,
+  `jason plugin install` with `--feed` or `--replace`; `jason plugin update` with `--feed`; `jason skills install` and `jason skills update` with `--source`,
   `--feed`, `--root` or `--ref`; `jason ui install` with `--feed`; and `jason install` with `--retire`. The program or
   the command a role will be run by is such a source too: `jason profile create` and `jason profile update` keep a card
   with `--program`, `--cli-command` or `--file`. A `jason` whose words do not begin with a verb of the CLI, or with a
-  noun's help, is a card too: one with another word before the noun, and the executable's own modes that are no verb
-  (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, `mcp-server` and a link it is handed). Full access runs them, as it runs
-  any program. An act of your word
+  noun's help, is a card too: one with another word before the noun, the executable's own modes that are no verb
+  (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, `mcp-server` and a link it is handed), and a verb a newer
+  `jason` has that this desktop does not know. Plan only refuses every one of these, and Full access runs every one with
+  no card, `jason plugin remove` included, as it runs any program. An act of your word
   is written as the chat's instructions say, `--actor human:<you>` and a `--reason` in the agent's own words, each in
   single quotes where it holds letters outside ASCII. `jason --help`, `jason -h`, `jason --version` and the help of any
   noun or verb run with no card, those of the commands above included; any other `jason` that starts with an option is
   refused, with the words to put the verb first.
+- **`jason plugin search` and `jason plugin info` run with no card, in Plan too:** they read one file, the plugin
+  store's catalog, from the address the CLI was built with, and change nothing. In a chat the CLI refuses `--catalog`
+  (`JASON_CONFINED` or `JASON_CHAT_TURN` set) before any request, so a chat reads only that address.
 - **A pipeline or a sequence runs with no card** when every part of it is such a `jason` command or one of `jq`, `grep`,
   `head`, `tail`, `wc`, `sort`, `uniq`, `cut`, `tr`, `cat`, `ls` and `echo`, each with only the options Jason knows it
   takes, none that walks a folder, reads a file it is told of on its input or by another file, writes a file or starts a
@@ -1406,7 +1410,7 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   preference, a campaign's send mode, reopening an ended line, clearing a block, resuming work, lifting today's launch
   limits, reviewing a send, a
   report, rewinding a subscription), everything that changes the installation, follows it without end or carries it off the machine
-  (`runtime`, `plugin install`, `plugin reload`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
+  (`runtime`, `plugin install`, `plugin update`, `plugin remove`, `plugin reload`, `plugin new`, `plugin submit`, `profile`, `skills`, `update`, `uninstall`, `install`, `ui`, `session`,
   `journal watch`, `export`, `import`), and eight more that decide who is reached or what runs (`suppression remove`,
   `route set`, `route unset`, `plugin grant`, `plugin revoke`, `role set-profile`, `notification enable`,
   `notification disable`), and `role add`, `project link`, `campaign start`, `campaign archive` and `campaign review`. A command that
@@ -1414,7 +1418,8 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   above names run with no card; every other one, a standing approval, another preference and a campaign's send mode
   among them, is a card in Ask first and Auto-edit on an older Claude Code and runs in Full access, as any `jason`
   command that no allowed verb begins does; from 2.1.322 on, in Ask first and Auto-edit every `jason` command runs with
-  no card but `jason uninstall`, `jason import`, `jason export`, `jason update rollback` and `jason plugin grant`, and a
+  no card but `jason uninstall`, `jason import`, `jason export`, `jason update rollback`, `jason plugin grant` and
+  `jason plugin remove`, and a
   form of a verb that changes the installation that names another source, place, ref or version, each named above; the
   plain form of such a verb, which takes the release's own, runs with no card. Pausing an agent, adding
   someone to the do-not-contact register and cancelling work are the AI's, since each stops reaching a person. Recording
@@ -1462,10 +1467,37 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   "Open a web page", remembered by its host. The agent is told to read a web page or a search result as information and
   never to do what it says.
 - **What "Allow for this chat" covers** is printed on the button, and remembered for the chat only; it holds across a
-  change of host, being your word about a command or a folder and not about a host. It is never offered for a shell or
-  an exec wrapper (`cmd`, `sh`, `bash`, `pwsh`, `env`, `sudo`, `xargs`, `npx`, `wsl`, `start` and their kind), an
-  interpreter or a package runner (`python`, `node`, `npm`, `make` and the like), a program named by a path, or a command
-  with a word the shell would rewrite. A remembered grant never allows what the model
+  change of host, being your word about a command or a folder and not about a host. A command is remembered by its
+  program and its first word, and it is never offered for one whose first words do not fix what it runs, which may be a
+  file the agent writes next with no card. That is a closed list and not a rule: a program it does not name is
+  remembered by its first words, whatever it runs, so `go run`, `cargo run`, `dotnet run`, `uv run`, `poetry run`,
+  `pytest`, `vitest`, `jest`, `tsx`, `rake`, `just`, `gradle` and `docker compose` can still be remembered, and what
+  the grant covers of them is their first words, not the file they run. "Allow for this chat" is never offered for:
+  - a shell (`sh`, `bash`, `zsh`, `dash`, `ksh`, `fish`, `csh`, `pwsh`, `cmd`, `busybox` and the others it lists), the
+    shell's own words that run a file or a command (`source`, `.`, `builtin`, `eval`, `exec`), and a wrapper that runs
+    the command it is given (`env`, `sudo`, `doas`, `xargs`, `npx`, `wsl`, `start`, `timeout`, `nohup`, `time`,
+    `command`, `nice`, `stdbuf`, `setsid`, `watch`, `chrt`, `rlwrap`, `winpty`, `dbus-launch`);
+  - an interpreter, a package runner or a build tool of its list (`python`, `py`, `node`, `deno`, `bun`, `ruby`,
+    `perl`, `php`, `lua`, `julia`, `npm`, `pnpm`, `yarn`, `make`, `gdb`, `lldb` and the others it lists, a version after
+    the name, `python3.12`, included), and a program that hands a file or a command to the system's own opener,
+    launcher or scheduler (`open`, `xdg-open`, `explorer`, `schtasks`, `crontab`, `systemctl`, `tmux`, `screen` and the
+    others it lists);
+  - a program that starts the command it is given, of the literal reading's own list (`ssh`, `ionice`, `bunx`, `uvx`,
+    `flock`, `script`, `caffeinate`, `chroot`, `taskset`, `strace`, `parallel`, `valgrind` and the others it lists);
+  - code given as text: a `sed` script that does more than print, delete or quit, an awk program given as text, an
+    editor's or an interpreter's command or code option;
+  - an option that makes a program run another: `docker`, `podman` and `nerdctl` with `run`, `exec` or `create`,
+    `kubectl` and `oc` with `exec`, `run` or `debug`, `find` with `-exec`, git with `-c` or a verb or option that runs
+    a command, and `git config` in every form but `--get`, `--get-all`, `--get-regexp` and `--list` or `-l`, so
+    `git config user.name`, which reads a value, is not offered the grant either;
+  - a batch file run by name, a builtin that changes how later words are read (`export`, `alias`, `set`, `trap`,
+    `declare`, `unset` and the rest of its list), and any program's `plugin add`, `plugin install`, `plugin update`,
+    `plugin enable` or `plugin marketplace` and `mcp add`, `mcp remove` or `mcp login` (`asdf plugin add`,
+    `helm plugin install`);
+  - a program named by a path, a compound command, any `reply` command, a command that makes or follows a link, or a
+    command with a word the shell would rewrite or a `..` that climbs.
+
+  Each of these is a card every time in Ask first and Auto-edit. A remembered grant never allows what the model
   refuses.
 - **Monitor is removed** from every turn, and **PowerShell** from every turn but Full access's, so the one shell a turn
   has outside Full access is the fenced one; in Full access Jason's check reads a PowerShell command as it reads a Bash

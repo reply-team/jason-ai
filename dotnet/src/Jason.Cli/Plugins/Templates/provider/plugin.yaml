@@ -1,0 +1,24 @@
+manifest_version: 1
+id: yourname-provider           # <your GitHub name>-<plugin name>; must equal the folder's name
+version: 0.1.0
+kind: provider
+name: My provider
+description: Jason's canonical operations, performed against a My provider account through its HTTP API.
+homepage: https://github.com/yourname/jason-plugin-provider
+contracts:
+  protocol: [1]
+  operations: [1]
+# Only the operations you really implement; each has a contract under docs/contracts/operations/ in reply-team/jason-ai.
+operations: [sender.list]
+capabilities:
+  http:
+    hosts: [api.example.com]    # exact hosts, no wildcards
+  env:
+    variables: [MYPROVIDER_API_KEY] # read with host.env; never part of the binding
+binding:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace:
+      type: string
+      description: The workspace this route acts in.
