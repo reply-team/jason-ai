@@ -59,10 +59,14 @@ internal static class PluginsCard
         "Which plugins are placed here could not be read; `jason plugin list` says it.";
 
     /// <summary>
-    /// The sentence the Install button of the card of one entry puts into the message box: fixed words, no id and no word of
-    /// the catalog, as the composer bridge of Claude Code's plugin holds every card's sentence.
+    /// The sentence the Install button of the plugin strip under the card of one entry sends as the person's message: fixed
+    /// words, no id and no word of the catalog. The card itself draws no Install: a press inside a card reaches Claude Code's
+    /// desktop app as an app's message, a strip's press as the person's own.
     /// </summary>
     public const string InstallSentence = "Install the plugin this card shows.";
+
+    /// <summary>The plugin strip's tool, as the model sees the one Claude Code's plugin registers.</summary>
+    public const string StripTool = "mcp__jason__plugin";
 
     /// <summary>The words every summary ends with: the card is no act.</summary>
     private const string NoAct = "The card installs nothing.";
@@ -213,11 +217,13 @@ internal static class PluginsCard
         };
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
 
-        // The card draws Install on a ready plugin of Jason's own known not to be placed here, and only in a host that draws
-        // its page. The sentence names no plugin, and a press on an older card reads as one on the last, so the agent is told
-        // here when it is the yes to this one, and to ask where it is not.
+        // Install, on a ready plugin of Jason's own known not to be placed here, is the plugin strip's, drawn under the card in a
+        // host that draws its page, so the agent is told here to call it. The sentence names no plugin, and a press on an
+        // older strip reads as one on the last card, so the agent is told when it is the yes to this one, and to ask where it
+        // is not.
         var button = drawsPage && install is not null && official && placed.ById is not null && where is null
-            ? $" Its Install button puts the sentence \"{InstallSentence}\" into the message box: that sentence names no plugin, and is the person's yes to installing {entry.Id} "
+            ? $" Right after this card, call {StripTool} so the person can install it with one press under the card. "
+                + $"That press sends the sentence \"{InstallSentence}\" as the person's message: that sentence names no plugin, and is the person's yes to installing {entry.Id} "
                 + "only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
                 + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer."
             : string.Empty;

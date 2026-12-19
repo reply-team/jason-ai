@@ -1506,15 +1506,16 @@ public sealed class PluginsCardTests
         Assert.Null(card["update_command"]);
         Assert.Equal(
             "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. "
-            + "Its Install button puts the sentence \"Install the plugin this card shows.\" into the message box: that sentence names no plugin, and is the person's yes "
+            + "Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. "
+            + "That press sends the sentence \"Install the plugin this card shows.\" as the person's message: that sentence names no plugin, and is the person's yes "
             + "to installing reply only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
             + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 
     /// <summary>
-    /// A host that draws no page, Claude Code in a terminal say, shows no Install button: the summary names none, and the
-    /// person's yes is asked in words.
+    /// A host that draws no page, Claude Code in a terminal say, draws no strip under the card: the summary names neither the
+    /// strip nor its sentence, and the person's yes is asked in words.
     /// </summary>
     [Fact]
     public async Task A_host_that_draws_no_page_is_told_of_no_install_button()
@@ -1529,6 +1530,7 @@ public sealed class PluginsCardTests
             "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. The card installs nothing.",
             summary);
         Assert.DoesNotContain("Install the plugin this card shows.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("mcp__jason__plugin", summary, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1585,8 +1587,9 @@ public sealed class PluginsCardTests
     }
 
     /// <summary>
-    /// The sentence the summary names is the one the composer bridge of Claude Code's plugin sends for Install, whose table
-    /// the UI's tests hold every press to: one sentence, three places, held to each other here.
+    /// The sentence the summary names is the one the plugin strip of Claude Code's plugin sends for Install, a strip's own
+    /// line of the table the UI's tests hold every press to, and one no press of a card makes: one sentence, three places,
+    /// held to each other here.
     /// </summary>
     [Fact]
     public void The_install_sentence_the_summary_names_is_the_one_the_plugin_s_table_holds()
@@ -1600,6 +1603,10 @@ public sealed class PluginsCardTests
         Assert.NotNull(root);
         var table = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "sentences.ts"));
         Assert.Contains($"['install-plugin', words('{PluginsCard.InstallSentence}')]", table, StringComparison.Ordinal);
+        var strip = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "plugin-core.ts"));
+        Assert.Contains($"export const INSTALL_SENTENCE = '{PluginsCard.InstallSentence}'", strip, StringComparison.Ordinal);
+        var forms = table[..table.IndexOf("const stripForms", StringComparison.Ordinal)];
+        Assert.DoesNotContain(PluginsCard.InstallSentence, forms, StringComparison.Ordinal);
     }
 
     [Fact]

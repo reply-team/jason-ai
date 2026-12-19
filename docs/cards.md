@@ -54,7 +54,7 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   entries by state and those placed here. Each entry stands as a row of one line, ready ones first, then Coming soon,
   then any in a state this Jason does not know: its name with Official where it is Jason's own and Placed here where it
   is, its state (Ready, Coming soon or Not installable), its kind, which never breaks inside a word, and its tags. So the
-  title line and every ready row stand above the fold (below); the description is the row's tooltip and the entry's own
+  title line and every ready row end above the fade over a folded card (below); the description is the row's tooltip and the entry's own
   card says it. A row carries no version, digest, stars or command, and has no button. Under the rows, a line says that
   Coming soon is planned by the Reply team and not installable yet, and the plugins placed here that the catalog does not
   list. Its header has Refresh.
@@ -66,22 +66,25 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   `jason plugin install <id>`, which places it where this release publishes it. A plugin placed here is not offered for
   install: the card says it is placed, with the version placed, and names `jason plugin update <id>` only where the
   catalog lists a newer version than the one placed (the answer's `update_command`, null otherwise). A Coming soon entry shows no command, version, digest or stars, whatever the file
-  says. On a ready plugin of Jason's own that the card knows is not placed here, Install puts the sentence "Install the
-  plugin this card shows." into your message box: fixed words, with no id and no word of the catalog. Sent, it is your yes
-  only where the last Plugin card your agent drew in the conversation shows Install, and no other Plugin card it drew
-  showed Install for another plugin: your agent then installs the plugin of that card. Where the last Plugin card drawn
-  shows no Install, where Plugin cards showed Install for more than one plugin, or where your agent drew none, it asks
-  which plugin you mean and installs nothing before your answer. Claude Code's plugin sends Install for you only while
-  the Plugin card drawn last shows it (below); where it does not send it, the sentence stays in the box for you to
-  send. Beside it, All plugins asks for the Plugins card. An id the catalog does not list is said as
+  says. On a ready plugin of Jason's own that the card knows is not placed here, the card shows Install by the plugin
+  strip right under it, which its summary has your agent call (section 3): the card itself has no Install button, since
+  a press inside a card reaches Claude Code's desktop app as an app's message, which your agent rightly does not take as
+  your yes. One press of the strip's Install sends the sentence "Install the plugin this card shows." as your own
+  message: fixed words, with no id and no word of the catalog. It is your yes only where the last Plugin card your agent
+  drew in the conversation shows Install, and no other Plugin card it drew showed Install for another plugin: your agent
+  then installs the plugin of that card. Where the last Plugin card drawn shows no Install, where Plugin cards showed
+  Install for more than one plugin, or where your agent drew none, it asks which plugin you mean and installs nothing
+  before your answer. On the card, All plugins asks for the Plugins card. An id the catalog does not list is said as
   that.
 
 Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
 shows the first 280 under a Show more button, and remembers a press of Show more for that call, so the card stays open
-when you come back to it. The catalog's two cards are laid out for that height: on a chat column the width of a 15-inch
-laptop's, or one as narrow as 600 pixels, the card of one usual entry stands whole under it, Install counted where it is
-drawn, though a long description may still fold it on the narrower column; and the Plugins card
-shows its title line and its five ready rows above it, the Coming soon rows below.
+when you come back to it. Over the bottom of a folded card it lays a fade, about 80 pixels high as seen in the app (no
+code of the app that can be read says it), which dims what stands there. The catalog's two cards are laid out for both:
+on a chat column the width of a 15-inch laptop's, or one as narrow as 600 pixels, the card of one usual entry stands
+whole under the fold, though a long description may still fold it on the narrower column; and the Plugins card shows
+its title line and its five ready rows above the fade, ending about 192 pixels from the card's top, the Coming soon
+rows below.
 
 The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built
 with, `https://plugins.jasonharness.ai/catalog.json`, never another: one `GET` with no query and no body, so nothing you
@@ -93,10 +96,10 @@ catalog is still shown, and only what is placed here is left unknown, which the 
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons of a card never act. They steer in one of two ways. Review, More, Go, Open on a row of the Today or Needs
-you card, Refresh on every card but the Plugin card, New agent on the Agents card, and All plugins and Install on the Plugin card put
+you card, Refresh on every card but the Plugin card, New agent on the Agents card, and All plugins on the Plugin card put
 a sentence of fixed words and ids into your message box, never a name or any text of a letter, and never a word of the
 catalog, a plugin's id included: the two cards of the catalog ask by fixed words alone ("Show the Plugins card
-again.", "Show the Plugins card.", "Install the plugin this card shows."); shortly after a card was drawn, Claude Code's plugin sends it as
+again.", "Show the Plugins card."); shortly after a card was drawn, Claude Code's plugin sends it as
 your message ("The sentence sent for you", below). Open on a row of the Agents card and All agents on an Agent report
 move inside the card, as the next part says.
 
@@ -159,11 +162,8 @@ shows, or the creation of the agent it proposes. When the agent draws a Start ca
 box from before it, a Go included, stays there for you. After it, a Go you press on an earlier Start card is sent only
 where its words are the later card's own: a Go that starts another agent stays in the box, while the Go that creates
 the agent proposed reads the same on every Start card, so it is sent as the later card's own Go would be.
-Install is sent the same way: only after a Plugin card that shows it, and only while the Plugin card the agent drew
-last shows it. When the agent draws a Plugin card, any sentence still waiting in the box from before it, an Install
-included, stays there for you; after a Plugin card that shows no Install, an Install you press on an earlier card stays
-in the box. Install names no plugin, so one you press on an earlier card after a later card that shows Install too is
-sent as the later card's would be; where the two cards showed Install for different plugins, your agent asks which you mean, and with the same plugin twice the yes stands.
+Install is not among these sentences: it is the plugin strip's, sent in one press under the card (section 3), and the
+plugin never sends it from the box.
 Your Stop ends it at once: nothing more is sent until the agent draws
 a card again, a sentence waiting in the box stays there for you, and one the plugin had taken out of the box but not yet
 sent goes back into it.
@@ -207,7 +207,7 @@ server lists no tool where `JASON_CHAT_TURN`, `JASON_ATTEMPT_ID` or `JASON_CONFI
 runtime running, a tool says so and names `jason runtime start`; it starts nothing. The two cards of the catalog are
 the exception: they are drawn from the catalog all the same, and say that what is placed here was not read.
 
-## 3. The three strips
+## 3. The four strips
 
 - **decide**, right under the Needs you card: for the item the card opened whole, a letter, a reply or a question, one
   line that names it and its buttons, Approve and Reject, or one button per option of the question. A press records
@@ -238,12 +238,21 @@ the exception: they are drawn from the catalog all the same, and say that what i
   is working, or is waiting on you, a press sends nothing and the strip says "The agent is still working: press again once
   its turn has ended." The buttons are drawn in the desktop app only: elsewhere a line
   says to ask the agent in words for a new agent or for the Agents card again.
+- **plugin**, right under the card of one plugin, where that card shows a ready plugin of Jason's own known not to be
+  placed here, the one rule the card itself read before Install left it: one line and one button, Install. The card's
+  summary has your agent call the strip there. A press sends one fixed sentence as your own message, as the agents
+  strip's do and on the same rules: "Install the plugin this card shows.", with no id and no word of the catalog. It
+  installs nothing itself: your agent installs on that turn, and takes the sentence as your yes only as the Plugin card
+  above says (section 1), so a press under an older card, after a later card showed Install for another plugin, makes it
+  ask which you mean. Where the last Plugin card drawn offers no Install, or none was drawn, the strip says so in a line
+  and draws no button. The button is drawn in the desktop app only: elsewhere a line says to tell the agent in words
+  whether to install the plugin.
 
 ## 4. A card is not an act
 
 Nothing on a card approves, rejects, answers, starts, connects or installs anything, and the agent is taught never to
 say that one did. The command the Plugin card shows is text: a plugin is installed by the agent running it on your yes,
-which you give in words, or by sending the sentence the card's Install puts into your message box. You decide with the strip's buttons, or in your own words to the agent, which records your word as
+which you give in words, or by one press of Install on the plugin strip under the card. You decide with the strip's buttons, or in your own words to the agent, which records your word as
 [approvals-and-questions](../skills/runtime/approvals-and-questions/SKILL.md) says. The agent never presses for you, and
 a decision a press recorded is not recorded a second time. A press of the agents strip is not an act either: it starts a
 turn as if you had typed its sentence, writes nothing in Jason and runs no program. Nor is a card's sentence the plugin
@@ -270,14 +279,12 @@ sends for you, but it is your message: the agent answers it as your words, and G
   does not mark, is beyond what it can know. A link then opens in the browser of the computer the session runs on.
 - A session watched from another device through Remote Control shows the tools' rows and the agent's words, and neither
   the cards nor the buttons: both are drawn only by the desktop app on the computer the session itself runs on.
-- In Claude Code's auto mode the plugin answers the classifier's question for its own three strip calls, since they only
+- In Claude Code's auto mode the plugin answers the classifier's question for its own four strip calls, since they only
   read and draw; in a mode that asks you, Claude Code asks about them as about any tool.
 - While the plugin reads the message box, anything that can put text into it, another plugin or a page among them, and
   write a fresh stamp after one of Jason's own sentences, alone in the box or into your draft, can make the plugin send
   that sentence as your message: only those sentences, never other text, one for each card the agent drew, a Go only
-  as the Start card drawn last shows it, and Install only where the Plugin card drawn last shows it and no other Plugin card drawn showed Install for another
-  plugin (otherwise your agent asks which plugin and installs nothing before the answer), which your agent
-  takes as your yes to that card's plugin. A sentence without a stamp, or with a stamp the plugin saw before, is
+  as the Start card drawn last shows it, and never Install, which only the plugin strip sends. A sentence without a stamp, or with a stamp the plugin saw before, is
   never sent: so a recall from history is not. A press that puts the very text the box already holds is not seen, and
   that sentence waits for your Enter.
 - The stamp is plain text: you may see it in the box for a moment before the sentence is sent, and it stays there with
