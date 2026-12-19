@@ -36,13 +36,18 @@ const objectOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 
 /**
- * The sentence the card's server writes into the summary of the card of one plugin exactly where Install is offered and the
- * host draws the card's page (`PluginsCard.InstallCue`, held equal to this one by a test of the CLI): a ready plugin of
- * Jason's own, with the line that installs it, known not to be placed here.
+ * The summary the card's server writes for the card of one plugin exactly where it offers Install in a host that draws the
+ * card's page, whole, with `{id}` where the plugin's id stands: a ready plugin of Jason's own, with the line that installs
+ * it, known not to be placed here. It carries no word of the catalog but the id. A test of the CLI holds it equal to the
+ * summary the server writes.
  */
-export const INSTALL_CUE = 'Right after this card, call mcp__jason__plugin so the person can install it with one press under the card.'
+export const OFFERED_SUMMARY =
+  '{id} is ready and one of Jason\'s own: `jason plugin install {id}` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin this card shows." as the person\'s message: that sentence names no plugin, and is the person\'s yes to installing {id} only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.'
 
-/** Whether a Plugin card's facts offer Install, by the rule the card's page reads them by. */
+/** What a plugin's id is, as the catalog holds every entry to (`PluginIds` of the runtime): no space, no word of prose. */
+const PLUGIN_ID = /^[a-z][a-z0-9-]{1,63}$/
+
+/** Whether a Plugin card's facts offer Install, by the rule the card's page reads them by: its fields, never its words. */
 function factsOffer(card: Readonly<Record<string, unknown>>): boolean {
   const plugin = objectOf(card['plugin'])
   if (card['card'] !== 'plugin' || plugin === null) return false
@@ -54,7 +59,7 @@ function factsOffer(card: Readonly<Record<string, unknown>>): boolean {
 
 /** A card's facts written as JSON text, or null for text that is none. */
 function factsIn(text: string): Readonly<Record<string, unknown>> | null {
-  if (!text.trimStart().startsWith('{')) return null
+  if (!text.startsWith('{')) return null
   try {
     return objectOf(JSON.parse(text))
   } catch {
@@ -62,35 +67,42 @@ function factsIn(text: string): Readonly<Record<string, unknown>> | null {
   }
 }
 
-/** The texts of a record: itself where it is text, its text blocks where it is a list of content blocks. */
-function textsOf(record: unknown): string[] {
-  if (typeof record === 'string') return [record]
-  if (!Array.isArray(record)) return []
-  return record.flatMap(block => {
-    const each = objectOf(block)
-    return each?.['type'] === 'text' && typeof each['text'] === 'string' ? [each['text']] : []
-  })
+/**
+ * Whether a summary is, whole, the one the server writes where the card offers Install: the id read at its fixed start and
+ * held to an id's shape, and the text equal to `OFFERED_SUMMARY` for that id, to the character. Never a search in the text:
+ * a summary cut short, reordered or with anything beside it offers none.
+ */
+function summaryOffers(text: string): boolean {
+  const id = text.slice(0, Math.max(text.indexOf(' '), 0))
+  return PLUGIN_ID.test(id) && text === OFFERED_SUMMARY.split('{id}').join(id)
+}
+
+/** The one text of a record: itself where it is text, or its one block where it is a list of exactly one text block. */
+function soleText(record: unknown): string | null {
+  if (typeof record === 'string') return record
+  if (!Array.isArray(record) || record.length !== 1) return null
+  const block = objectOf(record[0])
+  return block?.['type'] === 'text' && typeof block['text'] === 'string' ? block['text'] : null
 }
 
 /**
  * Whether a Plugin card's answer offers Install, read from what a `tool.call` hook is given of it: the engine's record of
  * the call, never the MCP result whole, whose `structuredContent` Claude Code keeps aside. In its desktop app, which draws
- * the card's page, the record is the content blocks, the summary alone, and Install is offered where the summary carries
- * the server's own sentence that says to call the strip (`INSTALL_CUE`), written by the rule below; in a host that draws no
- * page it is the card's facts as JSON text, read by the rule the card's page reads them by (`offersInstall` in
- * `ui/src/cards/plugins-view.ts`, held equal to this one by a test of the UI): a ready plugin of Jason's own, with the line
- * that installs it, known not to be placed here. A result handed whole, with its `structuredContent`, is read by that rule
- * too. Anything else, a refusal, the runtime unread or no answer the strip can read, offers none.
+ * the card's page, the record is one text block, the summary alone, and Install is offered only where that summary is,
+ * whole, the one the server writes where the card offers it (`OFFERED_SUMMARY`), which the server writes by the rule below.
+ * In a host that draws no page the record is the card's facts as JSON text, read by their fields by the rule the card's
+ * page reads them by (`offersInstall` in `ui/src/cards/plugins-view.ts`, held equal to this one by a test of the UI): a
+ * ready plugin of Jason's own, with the line that installs it, known not to be placed here. A result handed whole, with its
+ * `structuredContent`, is read by that rule too. Anything else, a refusal, the runtime unread, a record of another shape
+ * or no answer the strip can read, offers none.
  */
 export function installOf(record: unknown): boolean {
   const whole = objectOf(objectOf(record)?.['structuredContent'])
   if (whole !== null) return factsOffer(whole)
-  const texts = textsOf(record)
-  for (const text of texts) {
-    const facts = factsIn(text)
-    if (facts !== null) return factsOffer(facts)
-  }
-  return texts.some(text => text.includes(INSTALL_CUE))
+  const text = soleText(record)
+  if (text === null) return false
+  const facts = factsIn(text)
+  return facts !== null ? factsOffer(facts) : summaryOffers(text)
 }
 
 /** What the model is told at its call: where Install stands, or why none is drawn. */

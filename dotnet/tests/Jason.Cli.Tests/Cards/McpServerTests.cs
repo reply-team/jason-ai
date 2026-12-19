@@ -1611,11 +1611,18 @@ public sealed class PluginsCardTests
 
     /// <summary>
     /// The plugin strip reads Install from the summary in Claude Code's desktop app, the one fact of the card a hook is given
-    /// there: the words the summary carries where Install is offered are the strip's own, held to each other here.
+    /// there, and only where the summary is, whole, the one written where the card offers Install: the summary the server
+    /// writes, with the id put back as <c>{id}</c>, is the strip's template to the character.
     /// </summary>
     [Fact]
-    public void The_install_cue_the_summary_carries_is_the_one_the_plugin_strip_reads()
+    public async Task The_summary_of_a_card_that_offers_install_is_the_one_the_plugin_strip_reads()
     {
+        using var runtime = Holding();
+        runtime.Answer("plugin.list", """{"plugins":[]}""");
+        var summary = (await CardAsync(runtime, One("reply")))["summary"]!.GetValue<string>();
+        var template = summary.Replace("reply", "{id}", StringComparison.Ordinal);
+        Assert.Equal(3, template.Split("{id}").Length - 1);
+
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json")))
         {
@@ -1624,8 +1631,8 @@ public sealed class PluginsCardTests
 
         Assert.NotNull(root);
         var strip = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "plugin-core.ts"));
-        Assert.Contains($"export const INSTALL_CUE = '{PluginsCard.InstallCue}'", strip, StringComparison.Ordinal);
-        Assert.Equal("Right after this card, call mcp__jason__plugin so the person can install it with one press under the card.", PluginsCard.InstallCue);
+        var quoted = template.Replace("'", "\\'", StringComparison.Ordinal);
+        Assert.Contains($"export const OFFERED_SUMMARY =\n  '{quoted}'\n", strip, StringComparison.Ordinal);
     }
 
     [Fact]
