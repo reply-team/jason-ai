@@ -247,6 +247,11 @@ ends non-zero, saying which act failed, when `jason` was not put in the terminal
 `jason`. The command-line archive, `jason-linux-x64.tar.gz`, is still published, for the update of a command-line install
 made before; the script does not install it.
 
+On macOS and Linux alike `install.sh` reads every file over https, with `curl` or `wget`, and follows a redirect only
+to https: an address or a redirect that is not https is refused, and nothing is installed. Once `manifest.json` has
+named the release, `checksums.txt` and the package are read from that release's own download path, so a release
+published while the line runs cannot hand it another release's files.
+
 **On a Linux machine with no desktop** — a server reached over ssh, a container, an account that is root — this is what
 the line and `jason update apply` do today. The line refuses before anything is read when run as root, which a
 container's shell often is, and where `NoNewPrivs` is set, as an agent's confinement sets it. Where there is apt it
@@ -310,7 +315,8 @@ before 0.49.1 still takes them on Linux, where it installs the command line:
 
 - `--version X.Y.Z` installs a particular release instead of the latest. The script checks that the manifest
   it gets back is the release you asked for, rather than trusting the feed to have answered the question you
-  put to it.
+  put to it. `install.sh` puts the version into an address, so a value that is not a release's version — three
+  numbers, and a pre-release part such as `-rc.1` after them — is refused before anything is read.
 - `--install-dir <path>` installs somewhere else — into a directory of its own, for the reason below. A directory
   whose name holds `:`, the character that separates the entries of PATH, is refused before anything is written, with
   `--no-modify-path` too: no PATH entry can name it, so neither you nor the agents Jason starts could reach that
