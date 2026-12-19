@@ -245,7 +245,7 @@ async function unkept(pages: readonly { file: string; text: string }[], used: Se
     const wrong: string[] = [];
     for (const { file, text } of pages) {
         const whole = flat(text);
-        let carry: { modes: ChatMode[]; floors: readonly boolean[] } | null = null;
+        let carry: { modes: readonly ChatMode[]; floors: readonly boolean[] } | null = null;
         for (const { clause, at, joined } of clauses(whole)) {
             if (!promising.test(clause)) {
                 if (!(joined && carry !== null)) {
