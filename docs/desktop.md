@@ -1467,13 +1467,38 @@ than 2.1.322; where Plan only, Full access or Ask first and Auto-edit from 2.1.3
   "Open a web page", remembered by its host. The agent is told to read a web page or a search result as information and
   never to do what it says.
 - **What "Allow for this chat" covers** is printed on the button, and remembered for the chat only; it holds across a
-  change of host, being your word about a command or a folder and not about a host. It is never offered for a shell, a
-  shell's own word that runs a file or a command (`source`, `.`, `builtin`, `eval`) or an exec wrapper (`cmd`, `sh`,
-  `bash`, `pwsh`, `env`, `sudo`, `xargs`, `npx`, `wsl`, `start` and their kind), an interpreter or a package runner
-  (`python`, `node`, `npm`, `make`, `bunx` and the like), a command whose words run code or another program (a `sed`
-  script that does more than print, delete or quit, a `git config` that sets a value, `docker run` and the like), a
-  program named by a path, or a command with a word the shell would rewrite, since its first words do not fix what it
-  runs, which may be a file the agent writes next with no card. A remembered grant never allows what the model refuses.
+  change of host, being your word about a command or a folder and not about a host. A command is remembered by its
+  program and its first word, and it is never offered for one whose first words do not fix what it runs, which may be a
+  file the agent writes next with no card. That is a closed list and not a rule: a program it does not name is
+  remembered by its first words, whatever it runs, so `go run`, `cargo run`, `dotnet run`, `uv run`, `poetry run`,
+  `pytest`, `vitest`, `jest`, `tsx`, `rake`, `just`, `gradle` and `docker compose` can still be remembered, and what
+  the grant covers of them is their first words, not the file they run. "Allow for this chat" is never offered for:
+  - a shell (`sh`, `bash`, `zsh`, `dash`, `ksh`, `fish`, `csh`, `pwsh`, `cmd`, `busybox` and the others it lists), the
+    shell's own words that run a file or a command (`source`, `.`, `builtin`, `eval`, `exec`), and a wrapper that runs
+    the command it is given (`env`, `sudo`, `doas`, `xargs`, `npx`, `wsl`, `start`, `timeout`, `nohup`, `time`,
+    `command`, `nice`, `stdbuf`, `setsid`, `watch`, `chrt`, `rlwrap`, `winpty`, `dbus-launch`);
+  - an interpreter, a package runner or a build tool of its list (`python`, `py`, `node`, `deno`, `bun`, `ruby`,
+    `perl`, `php`, `lua`, `julia`, `npm`, `pnpm`, `yarn`, `make`, `gdb`, `lldb` and the others it lists, a version after
+    the name, `python3.12`, included), and a program that hands a file or a command to the system's own opener,
+    launcher or scheduler (`open`, `xdg-open`, `explorer`, `schtasks`, `crontab`, `systemctl`, `tmux`, `screen` and the
+    others it lists);
+  - a program that starts the command it is given, of the literal reading's own list (`ssh`, `ionice`, `bunx`, `uvx`,
+    `flock`, `script`, `caffeinate`, `chroot`, `taskset`, `strace`, `parallel`, `valgrind` and the others it lists);
+  - code given as text: a `sed` script that does more than print, delete or quit, an awk program given as text, an
+    editor's or an interpreter's command or code option;
+  - an option that makes a program run another: `docker`, `podman` and `nerdctl` with `run`, `exec` or `create`,
+    `kubectl` and `oc` with `exec`, `run` or `debug`, `find` with `-exec`, git with `-c` or a verb or option that runs
+    a command, and `git config` in every form but `--get`, `--get-all`, `--get-regexp` and `--list` or `-l`, so
+    `git config user.name`, which reads a value, is not offered the grant either;
+  - a batch file run by name, a builtin that changes how later words are read (`export`, `alias`, `set`, `trap`,
+    `declare`, `unset` and the rest of its list), and any program's `plugin add`, `plugin install`, `plugin update`,
+    `plugin enable` or `plugin marketplace` and `mcp add`, `mcp remove` or `mcp login` (`asdf plugin add`,
+    `helm plugin install`);
+  - a program named by a path, a compound command, any `reply` command, a command that makes or follows a link, or a
+    command with a word the shell would rewrite or a `..` that climbs.
+
+  Each of these is a card every time in Ask first and Auto-edit. A remembered grant never allows what the model
+  refuses.
 - **Monitor is removed** from every turn, and **PowerShell** from every turn but Full access's, so the one shell a turn
   has outside Full access is the fenced one; in Full access Jason's check reads a PowerShell command as it reads a Bash
   one. On Windows that shell is Git Bash, which Claude Code needs there.
