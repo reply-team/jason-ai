@@ -4,7 +4,7 @@ import { followSent, maySendIn } from './agents-core'
 import type { Expected, RowWatch } from './agents-core'
 import {
   answered, armed, asOfIn, blank, CARD_TOOLS, carded, changedBy, contextFor, disarmed, disarmsAt, emptied, ended, eventKind, forgotten,
-  FRESH_CARD_TOOLS, goOf, isArmedAt, isPersonsPrompt, logLine, mayTickAt, noteLine, owedAfter, owedLine, START_TOOL,
+  FRESH_CARD_TOOLS, goOf, installOf, isArmedAt, isPersonsPrompt, logLine, mayTickAt, noteLine, owedAfter, owedLine, PLUGIN_TOOL, START_TOOL,
   pollMs, pressIn, putBack, readBox, recalled, rowWaitMs, seenIn, sends, spliced, stampSeen, stopped, tickAt, told, viewed, wasSent,
   WHISPER, WHISPER_LINES,
 } from './bridge-core'
@@ -343,7 +343,7 @@ function momentSoon($: Engine): Promise<number | null> {
  * A card's tool ran, by the call `call`: armed for ten minutes from now with one sentence to send for it, on the desktop
  * app alone and never in one of Jason's own runs, and only where no Stop and no end came since the call began (`stops`,
  * the count then). Where it was not armed, what the box holds now is accounted for, so only a fill made from now on is
- * sent. A Start card's call names `go`, the Go it allows. An Agents card's or Agent report's call starts its view's ten
+ * sent. A Start card's call names `go`, the Go it allows, and a Plugin card's `install`, whether its answer drew Install. An Agents card's or Agent report's call starts its view's ten
  * minutes where the page starts its own: at `asOf`, the moment its facts were read as the result says it; where the
  * result says none, at `began`, the moment the call began; the view is told no longer than the page whispers it.
  */
@@ -353,6 +353,7 @@ async function arm(
   tool: string,
   call: string,
   go: string | null | undefined,
+  install: boolean | undefined,
   stops: number,
   began: Promise<number | null>,
   asOf: number | null,
@@ -366,7 +367,7 @@ async function arm(
   const box = await $.prompt.read()
   if (held.stops !== stops) return
   // Armed on the session's memory at once; the stamps the store keeps for later sessions are joined when it answers.
-  held.bridge = armed(held.bridge, now, box.text, call, go)
+  held.bridge = armed(held.bridge, now, box.text, call, go, install)
   void recall($, held)
   keep($, held)
   held.memory = readBox(held.memory, box.text)
@@ -404,7 +405,8 @@ export const registerBridge = (on: On, rows: RowWatch): void => {
   // Each card's tool by its full name: the call itself is passed on untouched, and the bridge is armed once it ends,
   // where the tool answered; a call that ended in an error or a refusal drew no card and arms nothing. A Start card's
   // call allows the Go its arguments name: the start of the agent its campaign_id names, or the proposal's create where
-  // it names none. A fresh Agents card or Agent report shows its own first view: the view a whisper named before is
+  // it names none. A Plugin card's call allows Install where its answer drew it, and takes it away where it drew none.
+  // A fresh Agents card or Agent report shows its own first view: the view a whisper named before is
   // forgotten. A Stop that came while the call ran, or while it was armed, arms nothing.
   for (const tool of CARD_TOOLS) {
     on('tool.call', { tool: tool as `mcp__${string}__${string}` }, async ($, e, next) => {
@@ -414,7 +416,10 @@ export const registerBridge = (on: On, rows: RowWatch): void => {
       const result = await next(e)
       if (FRESH_CARD_TOOLS.includes(tool)) held.memory = forgotten(held.memory)
       const go = tool === START_TOOL ? goOf((e as { readonly campaign_id?: unknown }).campaign_id) : undefined
-      if (answered(result)) await arm($, held, tool, e.tool_use_id, go, stops, began, asOfIn(result.result)).catch(() => undefined)
+      const install = tool === PLUGIN_TOOL ? installOf(result.result) : undefined
+      if (answered(result)) {
+        await arm($, held, tool, e.tool_use_id, go, install, stops, began, asOfIn(result.result)).catch(() => undefined)
+      }
       return result
     })
   }

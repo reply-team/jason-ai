@@ -30,6 +30,9 @@ export const CARD_TOOLS: readonly string[] = ['show_today', 'show_agent', 'show_
 /** The Start card's tool: the one card whose call allows a Go. */
 export const START_TOOL = `${CARDS_SERVER_PREFIX}show_start`
 
+/** The Plugin card's tool: the one card whose call allows Install, where its answer draws it. */
+export const PLUGIN_TOOL = `${CARDS_SERVER_PREFIX}show_plugin`
+
 /** Go on a Start card that named no agent: the agent proposed is created. */
 const CREATE_GO = 'Go: create this agent as proposed.'
 
@@ -51,6 +54,29 @@ export function goOf(campaignId: unknown): string | null {
   if (id === '') return CREATE_GO
   const go = startGo(id)
   return isCardSentence(go) ? go : null
+}
+
+/** Whether a sentence is Install, the Plugin card's, by its form's name in the one table. */
+const isInstall = (text: string): boolean => formOf(text)?.name === 'install-plugin'
+
+/** A plain object, as JSON carries one; null for anything else. */
+const objectOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+/**
+ * Whether a Plugin card's answer draws Install, read from its result's `structuredContent` by the rule the card's page
+ * draws it by (`pluginView` in `ui/src/cards/plugins-view.ts`, held equal to this one by a test of the UI): a ready plugin
+ * of Jason's own, with the line that installs it, known not to be placed here. Anything else, a refusal, the runtime
+ * unread or no answer the bridge can read, draws none.
+ */
+export function installOf(result: unknown): boolean {
+  const card = objectOf(objectOf(result)?.['structuredContent'])
+  const plugin = objectOf(card?.['plugin'])
+  if (card?.['card'] !== 'plugin' || plugin === null) return false
+  const id = plugin['id']
+  const line = plugin['install_command']
+  return typeof id === 'string' && id !== '' && plugin['state'] === 'ready' && plugin['official'] === true
+    && typeof line === 'string' && line !== '' && card['placed'] === false
 }
 
 /** The tools whose fresh card shows its own first view: a view a whisper named before is forgotten when one runs. */
@@ -127,6 +153,12 @@ export type Bridge = {
   readonly spent: string | null
   /** The Go the last Start card's call allows, word for word; null for none since the bridge was armed. */
   readonly go: string | null
+  /**
+   * Whether the last Plugin card's call drew Install, which allows its sentence; false for none since the bridge was
+   * armed. The sentence names no plugin, so a press on an older card reads as a press on the last: where the last drew no
+   * Install, none is sent.
+   */
+  readonly install: boolean
   /** The box's text as last accounted for; null before the bridge was first armed. */
   readonly seen: string | null
   /** When the last bridged send was made; 0 for none. */
@@ -158,7 +190,7 @@ export type Bridge = {
 }
 
 export const disarmed: Bridge = {
-  armedAt: null, call: null, spent: null, go: null, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], presses: [],
+  armedAt: null, call: null, spent: null, go: null, install: false, seen: null, sentAt: 0, changes: 0, pending: null, stamps: [], presses: [],
   fresh: null,
 }
 
@@ -229,17 +261,28 @@ export const sends = (bridge: Bridge): boolean => bridge.armedAt !== null && bri
  * one sentence to send for this call; where the bridge was not armed, or the call is a Start card's, what the box holds
  * now is accounted for, so a sentence already standing there is never sent: only a fill made after the call is. A Start
  * card's call names `go`, the Go it allows or null for none; another card's call leaves it undefined, keeping the one
- * allowed.
+ * allowed. A Plugin card's call names `install`, whether its answer drew Install, and accounts the box anew as a Start
+ * card's does; another card's call leaves it undefined, keeping what the last Plugin card allowed.
  */
-export function armed(bridge: Bridge, now: number, box: string, call: string, go?: string | null): Bridge {
+export function armed(bridge: Bridge, now: number, box: string, call: string, go?: string | null, install?: boolean): Bridge {
   // A bridge a Stop ended sends from is armed anew as a disarmed one is: what the box holds now is the person's, and the
   // stamp of every press standing there, alone or in a draft, is spent.
   // A Start card's call accounts the box anew too, so a Go pressed before it and still waiting there is never sent by the
-  // Go this call allows: only a press made after it is.
-  const from = isArmedAt(bridge, now) && bridge.call !== null && go === undefined
+  // Go this call allows: only a press made after it is. So does a Plugin card's call, so an Install pressed on an earlier
+  // card and still waiting there is never sent as the yes to this one.
+  const from = isArmedAt(bridge, now) && bridge.call !== null && go === undefined && install === undefined
     ? bridge
-    : seenIn({ ...bridge, spent: null, go: null, seen: box, pending: null, fresh: null }, box)
-  return { ...from, armedAt: now, call, go: go === undefined ? from.go : go }
+    : seenIn({ ...bridge, spent: null, go: null, install: false, seen: box, pending: null, fresh: null }, box)
+  // A card's call that accounts the box anew keeps what the other kind of card allowed while armed: a Go stays a Go
+  // across a Plugin card, and Install across a Start card.
+  const kept = isArmedAt(bridge, now) && bridge.call !== null ? bridge : from
+  return {
+    ...from,
+    armedAt: now,
+    call,
+    go: go === undefined ? kept.go : go,
+    install: install === undefined ? kept.install : install,
+  }
 }
 
 /**
@@ -247,7 +290,8 @@ export function armed(bridge: Bridge, now: number, box: string, call: string, go
  * stays armed for the rest of its ten minutes only to take a whisper out of the box, which a press on the card may still
  * put there; a card's call arms its sends anew.
  */
-export const stopped = (bridge: Bridge): Bridge => ({ ...bridge, call: null, spent: null, go: null, pending: null, fresh: null })
+export const stopped = (bridge: Bridge): Bridge =>
+  ({ ...bridge, call: null, spent: null, go: null, install: false, pending: null, fresh: null })
 
 /** Ten minutes passed since the last card's call, or the session ended: disarmed, nothing kept for a later read. */
 export const ended = (bridge: Bridge): Bridge => ({ ...stopped(bridge), armedAt: null })
@@ -299,6 +343,8 @@ export type Note =
   /** A stamped sentence whose stamp stood more than the window from the engine's clock when first read. */
   | { readonly kind: 'late'; readonly sentence: string }
   | { readonly kind: 'go'; readonly sentence: string }
+  /** Install where the last Plugin card drawn showed none, or no Plugin card was drawn since the bridge was armed. */
+  | { readonly kind: 'install'; readonly sentence: string }
   | { readonly kind: 'spent'; readonly sentence: string }
   /** A sentence found after a Stop: never sent. */
   | { readonly kind: 'stopped'; readonly sentence: string }
@@ -377,8 +423,12 @@ function whisperInside(box: string, draft: string): View | null {
   return read.size === 1 && only !== undefined ? whisperView(only) : null
 }
 
-/** Whether the bridge may send `text`: one of the cards' sentences, and where it is a Go, the one a Start card allowed. */
-const sendable = (bridge: Bridge, text: string): boolean => isCardSentence(text) && (!isGo(text) || text === bridge.go)
+/**
+ * Whether the bridge may send `text`: one of the cards' sentences; where it is a Go, the one a Start card allowed; where it
+ * is Install, only while the last Plugin card drawn showed it.
+ */
+const sendable = (bridge: Bridge, text: string): boolean =>
+  isCardSentence(text) && (!isGo(text) || text === bridge.go) && (!isInstall(text) || bridge.install)
 
 /**
  * The draft a fill replaced or was put into: the box's text as last accounted for, by a read or by an event, where it was
@@ -491,9 +541,16 @@ function markedOf(box: string): string | null {
   return null
 }
 
-/** Why a stamped `sentence` that is not sent was not, for the log: a Go no Start card allowed, or a call already spent. */
+/**
+ * Why a stamped `sentence` that is not sent was not, for the log: a Go no Start card allowed, Install the last Plugin card
+ * did not draw, or a call already spent.
+ */
 const refusedFor = (bridge: Bridge, sentence: string): Note =>
-  isGo(sentence) && sentence !== bridge.go ? { kind: 'go', sentence } : { kind: 'spent', sentence }
+  isGo(sentence) && sentence !== bridge.go
+    ? { kind: 'go', sentence }
+    : isInstall(sentence) && !bridge.install
+      ? { kind: 'install', sentence }
+      : { kind: 'spent', sentence }
 
 /**
  * One read of the box at `now`: it read `box`, and `changes` events had been counted when the read began; `last` is the
@@ -506,8 +563,8 @@ const refusedFor = (bridge: Bridge, sentence: string): Note =>
  * sentence, alone or with a draft, and any other text are accounted for, every stamp in them spent, and left in the box;
  * the stamp is the one a read first found within the window of the engine's clock, and no event came since (a stamp seen
  * before, or one outside the window, is accounted for and left in the box); no Stop came since the card's call that
- * armed the bridge; a Go only where the last Start card's call allowed that Go; that card's call has not had its
- * sentence (a stamped sentence the bridge will not send spends its stamp, and is left for the person's Enter); no
+ * armed the bridge; a Go only where the last Start card's call allowed that Go; Install only where the last Plugin
+ * card's call drew it; that card's call has not had its sentence (a stamped sentence the bridge will not send spends its stamp, and is left for the person's Enter); no
  * bridged send was made in the last second (inside it the fill waits for a later read, unaccounted); the read before
  * this one found the same text, with no event between the two, since the engine reports a change only after the box
  * holds it (a box that changed in any way since a read found a press in it, with no event, its stamp's own characters
@@ -787,6 +844,8 @@ export const logLine = {
   appended: (separator: string): string =>
     `${LOG_PREFIX} saw a card sentence appended to a draft and did not send it; separator codes: ${codesOf(separator)}.`,
   goRefused: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: no Start card's call allowed it.`,
+  installRefused: (sentence: string): string =>
+    `${LOG_PREFIX} did not send ${named(sentence)}: the last Plugin card drawn showed no Install.`,
   spent: (sentence: string): string => `${LOG_PREFIX} did not send ${named(sentence)}: its card's call already had its sentence.`,
   event: (kind: string, sentence: string): string =>
     `${LOG_PREFIX} did not send ${named(sentence)}: an event changed the box (${kind}).`,
@@ -828,6 +887,7 @@ export function noteLine(note: Note): string {
     case 'seen': return logLine.seen(note.sentence)
     case 'late': return logLine.late(note.sentence)
     case 'go': return logLine.goRefused(note.sentence)
+    case 'install': return logLine.installRefused(note.sentence)
     case 'spent': return logLine.spent(note.sentence)
     case 'stopped': return logLine.afterStop(note.sentence)
     case 'waiting': return logLine.waiting(note.sentence)
