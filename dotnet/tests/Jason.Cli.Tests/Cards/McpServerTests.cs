@@ -1505,7 +1505,9 @@ public sealed class PluginsCardTests
         Assert.False(card["placed"]!.GetValue<bool>());
         Assert.Null(card["update_command"]);
         Assert.Equal(
-            "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. The card installs nothing.",
+            "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. "
+            + "Its Install button puts the sentence \"Install the plugin this card shows.\" into the message box: that sentence is the person's yes to installing reply, "
+            + "the plugin of the last Plugin card drawn, and where no Plugin card was drawn in the conversation, ask which plugin. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 
@@ -1560,6 +1562,24 @@ public sealed class PluginsCardTests
         Assert.True(card["placed"]!.GetValue<bool>());
         Assert.Null(card["update_command"]);
         Assert.DoesNotContain("jason plugin install", card["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The sentence the summary names is the one the composer bridge of Claude Code's plugin sends for Install, whose table
+    /// the UI's tests hold every press to: one sentence, three places, held to each other here.
+    /// </summary>
+    [Fact]
+    public void The_install_sentence_the_summary_names_is_the_one_the_plugin_s_table_holds()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var table = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "sentences.ts"));
+        Assert.Contains($"['install-plugin', words('{PluginsCard.InstallSentence}')]", table, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -102,6 +102,20 @@ public partial class InteractiveSkillTests
     }
 
     /// <summary>
+    /// The card's Install button puts fixed words into the message box, naming no plugin: the skill teaches that they are
+    /// the person's yes to the plugin of the last Plugin card drawn, and that with no such card the agent asks which plugin.
+    /// </summary>
+    [Fact]
+    [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
+    public void Offering_a_plugin_reads_the_install_button_s_sentence_as_a_yes_to_the_card_drawn_last()
+    {
+        var skill = Flattened(OfferingAPlugin);
+        Assert.Contains("\"Install the plugin this card shows.\"", skill, StringComparison.Ordinal);
+        Assert.Contains("is the person's yes to the plugin of the last Plugin card drawn in this conversation", skill, StringComparison.Ordinal);
+        Assert.Contains("With no Plugin card drawn in this conversation, it names no plugin: ask which one, and install nothing before the answer.", skill, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The skills that meet the same moment point to this one, each in one line where they meet it: a person who names a
     /// tool while customising Jason, during the quick start or before campaign work reaches a provider would otherwise be
     /// told only that nothing is connected, while the catalog may hold what they named.

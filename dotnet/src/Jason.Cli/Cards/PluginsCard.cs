@@ -58,6 +58,12 @@ internal static class PluginsCard
     public const string PlacedFailed =
         "Which plugins are placed here could not be read; `jason plugin list` says it.";
 
+    /// <summary>
+    /// The sentence the Install button of the card of one entry puts into the message box: fixed words, no id and no word of
+    /// the catalog, as the composer bridge of Claude Code's plugin holds every card's sentence.
+    /// </summary>
+    public const string InstallSentence = "Install the plugin this card shows.";
+
     /// <summary>The words every summary ends with: the card is no act.</summary>
     private const string NoAct = "The card installs nothing.";
 
@@ -206,7 +212,14 @@ internal static class PluginsCard
             _ => $"{entry.Id} cannot be installed: the catalog gives it a state this Jason does not know.",
         };
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
-        card["summary"] = $"{state} {here} {NoAct}";
+
+        // The card draws Install on a ready plugin of Jason's own known not to be placed here; its sentence names no plugin,
+        // so the agent is told here which one it means, and what to do where it meets the sentence with no card drawn.
+        var button = install is not null && official && placed.ById is not null && where is null
+            ? $" Its Install button puts the sentence \"{InstallSentence}\" into the message box: that sentence is the person's yes to installing {entry.Id}, "
+                + "the plugin of the last Plugin card drawn, and where no Plugin card was drawn in the conversation, ask which plugin."
+            : string.Empty;
+        card["summary"] = $"{state} {here}{button} {NoAct}";
         return CardAnswer.Of(card);
     }
 

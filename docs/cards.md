@@ -51,19 +51,33 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   a line or paragraph break of any kind a space.
 - **Plugins** (`show_plugins`): every entry of the plugin store's catalog, the same file `jason plugin search` reads, and
   what is placed here, the plugins the runtime has loaded as `jason plugin list` lists them. Its title line counts the
-  entries by state and those placed here. Each entry stands as a row, ready ones first, then Coming soon, then any in a
-  state this Jason does not know: its name with Official where it is Jason's own and Placed here where it is, its
-  one-line description cut to 160 characters, its state (Ready; Coming soon, "Planned, not installable yet"; or Not
-  installable), its kind and its tags. A row carries no version, digest, stars or command, and has no button. Under the
-  rows, the plugins placed here that the catalog does not list. Its header has Refresh.
-- **Plugin** (`show_plugin`, for one entry by its id): the card the agent shows when it offers a plugin. The entry's
+  entries by state and those placed here. Each entry stands as a row of one line, ready ones first, then Coming soon,
+  then any in a state this Jason does not know: its name with Official where it is Jason's own and Placed here where it
+  is, its state (Ready, Coming soon or Not installable), its kind, which never breaks inside a word, and its tags. So the
+  title line and every ready row stand above the fold (below); the description is the row's tooltip and the entry's own
+  card says it. A row carries no version, digest, stars or command, and has no button. Under the rows, a line says that
+  Coming soon is planned by the Reply team and not installable yet, and the plugins placed here that the catalog does not
+  list. Its header has Refresh.
+- **Plugin** (`show_plugin`, for one entry by its id): the card the agent shows when it offers a plugin, in short lines
+  so that a usual entry stands whole above the fold (below). The entry's
   name, its description, its state, Official where it is Jason's own, its kind, tags, author and category, whether it is
-  placed here, with the version placed, and for a ready entry its version, digest and licence, an outside author's
-  stars, and, where it is ready and one of Jason's own and not placed here, the one command that installs it, as text:
+  placed here, with the version placed, and for a ready entry its version, its digest whole, and its licence, an outside
+  author's stars, and, where it is ready and one of Jason's own and not placed here, the one command that installs it, as text:
   `jason plugin install <id>`, which places it where this release publishes it. A plugin placed here is not offered for
   install: the card says it is placed, with the version placed, and names `jason plugin update <id>` only where the
   catalog lists a newer version than the one placed (the answer's `update_command`, null otherwise). A Coming soon entry shows no command, version, digest or stars, whatever the file
-  says. Under it, All plugins asks for the Plugins card. An id the catalog does not list is said as that.
+  says. On a ready plugin of Jason's own that the card knows is not placed here, Install puts the sentence "Install the
+  plugin this card shows." into your message box: fixed words, with no id and no word of the catalog. Sent, it is your yes
+  to the plugin of the last Plugin card your agent drew in the conversation, and your agent installs that one; where it
+  drew none, your agent asks which plugin you mean. Where Claude Code's plugin does not send it for you, the sentence stays
+  in the box for you to send. Beside it, All plugins asks for the Plugins card. An id the catalog does not list is said as
+  that.
+
+Claude Code's desktop app folds every card of a server that is not its own once the card is taller than 280 pixels: it
+shows the first 280 under a Show more button, and remembers a press of Show more for that call, so the card stays open
+when you come back to it. The catalog's two cards are laid out for that height: on a chat column the width of a 15-inch
+laptop's, the card of one usual entry stands whole under it, Install counted, though a long description may still fold
+it; and the Plugins card shows its title line and its five ready rows above it, the Coming soon rows below.
 
 The two cards of the catalog read it by the same code as `jason plugin search`, from the one address the CLI was built
 with, `https://plugins.jasonharness.ai/catalog.json`, never another: one `GET` with no query and no body, so nothing you
@@ -75,10 +89,10 @@ catalog is still shown, and only what is placed here is left unknown, which the 
 
 Each card has Expand where the host can show it larger, which moves it into the pane beside the chat with more room.
 The buttons of a card never act. They steer in one of two ways. Review, More, Go, Open on a row of the Today or Needs
-you card, Refresh on every card but the Plugin card, New agent on the Agents card and All plugins on the Plugin card put
+you card, Refresh on every card but the Plugin card, New agent on the Agents card, and All plugins and Install on the Plugin card put
 a sentence of fixed words and ids into your message box, never a name or any text of a letter, and never a word of the
 catalog, a plugin's id included: the two cards of the catalog ask by fixed words alone ("Show the Plugins card
-again.", "Show the Plugins card."); shortly after a card was drawn, Claude Code's plugin sends it as
+again.", "Show the Plugins card.", "Install the plugin this card shows."); shortly after a card was drawn, Claude Code's plugin sends it as
 your message ("The sentence sent for you", below). Open on a row of the Agents card and All agents on an Agent report
 move inside the card, as the next part says.
 
@@ -220,7 +234,7 @@ the exception: they are drawn from the catalog all the same, and say that what i
 
 Nothing on a card approves, rejects, answers, starts, connects or installs anything, and the agent is taught never to
 say that one did. The command the Plugin card shows is text: a plugin is installed by the agent running it on your yes,
-which you give in words. You decide with the strip's buttons, or in your own words to the agent, which records your word as
+which you give in words, or by sending the sentence the card's Install puts into your message box. You decide with the strip's buttons, or in your own words to the agent, which records your word as
 [approvals-and-questions](../skills/runtime/approvals-and-questions/SKILL.md) says. The agent never presses for you, and
 a decision a press recorded is not recorded a second time. A press of the agents strip is not an act either: it starts a
 turn as if you had typed its sentence, writes nothing in Jason and runs no program. Nor is a card's sentence the plugin

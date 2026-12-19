@@ -103,7 +103,7 @@ describe('the Plugins card', () => {
         expect(page).not.toContain('<script>');
         expect(page).toContain('Ready');
         expect(page).toContain('Coming soon');
-        expect(page).toContain('Planned, not installable yet');
+        expect(page).toContain('Coming soon: planned by the Reply team, not installable yet.');
         expect(page).toContain('Not installable');
         expect(page).toContain('Official');
         expect(page).toContain('Placed here');
@@ -229,6 +229,24 @@ describe('the card of one plugin', () => {
         );
         expect(page).toContain('<code>plugin_not_in_catalog</code>');
         expect(page).toContain('<span class="card-head">Plugin</span>');
+    });
+
+    it("offers Install on a ready plugin of Jason's own that is not placed here, by fixed words with no id", () => {
+        const page = view(plugin(ready));
+        expect(page).toContain('data-action="cards.install"');
+        expect(page).toContain('>Install</button>');
+        expect(sentenceOf('cards.install', [])).toBe('Install the plugin this card shows.');
+        expect(sentenceOf('cards.install', ['reply'])).toBeNull();
+    });
+
+    it("offers no Install where the plugin is placed, not known to be unplaced, coming soon, an outside author's, or the host takes no message", () => {
+        expect(view(plugin(ready, { placed: true, placed_version: '1.4.0' }))).not.toContain('cards.install');
+        expect(view(plugin(ready, { placed: null, placed_unread: 'The runtime is not running.' }))).not.toContain(
+            'cards.install',
+        );
+        expect(view(plugin({ ...ready, state: 'coming_soon', install_command: null }))).not.toContain('cards.install');
+        expect(view(plugin({ ...ready, official: false, install_command: null }))).not.toContain('cards.install');
+        expect(view(plugin(ready), { canSend: false })).not.toContain('cards.install');
     });
 
     it('has All plugins, which asks for the Plugins card by fixed words, and no Refresh carrying the id', () => {

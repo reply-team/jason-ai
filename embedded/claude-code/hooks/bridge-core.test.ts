@@ -584,6 +584,8 @@ test('every sentence of the table has a name of its own, and the id it carries i
   // The catalog's two cards carry no id of any kind: a plugin's id is the catalog's text, never a sentence's.
   expect(formOf('Show the Plugins card again.')).toEqual({ name: 'refresh-plugins', id: null })
   expect(formOf('Show the Plugins card.')).toEqual({ name: 'all-plugins', id: null })
+  expect(formOf('Install the plugin this card shows.')).toEqual({ name: 'install-plugin', id: null })
+  expect(formOf('Install the plugin reply.')).toBeNull()
   expect(formOf('Show the card of the plugin reply.')).toBeNull()
   expect(formOf(`${TODAY} `)).toBeNull()
 })

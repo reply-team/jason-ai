@@ -72,6 +72,12 @@ the one sentence below. Where the tool is not there, the sentence alone.
   jason plugin install slack
   ```
 
+  On a ready plugin of Jason's own not placed here, the card has an Install button. A press puts the sentence
+  "Install the plugin this card shows." into the message box, and the person sends it: that sentence is the person's
+  yes to the plugin of the last Plugin card drawn in this conversation, the one whose `plugin_id` you gave, and you run
+  its `install_command` as above. With no Plugin card drawn in this conversation, it names no plugin: ask which one, and
+  install nothing before the answer.
+
   Then the plugin still has nothing granted and nothing goes to it: its grants follow, and then, for a provider, its
   route, as `customising-jason` says, or, for a notification plugin such as Slack, never a route but its channel in the
   settings file, as `operating-the-installation` says; each on the person's word, and a secret it needs is the

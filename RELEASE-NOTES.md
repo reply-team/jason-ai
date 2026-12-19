@@ -57,7 +57,9 @@ Your agent can offer a plugin from the conversation when you ask for something J
   [the Runtime API](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/runtime-api.md).
 - **Two cards in Claude Code's desktop app show the catalog.** The Plugins card lists every entry with its state, what is
   Official, what is placed here and its tags. The card of one plugin is the one your agent draws when it offers it.
-  A card installs nothing: a plugin is installed on your yes, in words.
+  A card installs nothing: a plugin is installed on your yes, in words or by Install on the card of one plugin, which
+  puts a sentence into your message box for you to send. A plugin placed here is said as placed, with its version, and
+  is not offered for install again.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
 - **Your agent offers a plugin when you ask for one.** A new skill, `offering-a-plugin`, loads when you name a tool,
   channel or service Jason does not work with for you yet, or ask what Jason connects to. Your agent reads the catalog's
