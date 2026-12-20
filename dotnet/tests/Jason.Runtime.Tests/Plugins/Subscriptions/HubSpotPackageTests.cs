@@ -363,13 +363,14 @@ public sealed class HubSpotPackageTests
     /// input is read the same.
     /// </summary>
     [Theory]
-    [InlineData(null, true)]
-    [InlineData(null, false)]
-    [InlineData("false", true)]
-    [InlineData("yes", true)]
-    public async Task A_contact_missing_in_hubspot_is_skipped_unless_creation_is_on(string? setting, bool as207)
+    [InlineData(null, "ErrorNamingTheInputInContext")]
+    [InlineData(null, "ErrorNamingTheInputById")]
+    [InlineData(null, "NoResult")]
+    [InlineData("false", "ErrorNamingTheInputInContext")]
+    [InlineData("yes", "NoResult")]
+    public async Task A_contact_missing_in_hubspot_is_skipped_unless_creation_is_on(string? setting, string missing)
     {
-        using var hubspot = new FakeHubSpot { NotFoundAs207 = as207 };
+        using var hubspot = new FakeHubSpot { Missing = Enum.Parse<FakeHubSpot.MissingAnswer>(missing) };
         await using var api = await StartAsync(hubspot, createContacts: setting);
         var line = Line("reply_classified", await PersonAsync(api));
 
@@ -385,15 +386,45 @@ public sealed class HubSpotPackageTests
     }
 
     /// <summary>
+    /// "None" is read exactly: a 207 with no result whose errors do not name this input, or name none, is not an answer that
+    /// the contact is missing, so nothing is created, even with creation on, and nothing is written.
+    /// </summary>
+    [Theory]
+    [InlineData("an error naming another input")]
+    [InlineData("an error naming no input")]
+    [InlineData("no error at all")]
+    public async Task A_207_that_does_not_name_the_input_is_unreadable_and_creates_nothing(string shape)
+    {
+        var error = shape switch
+        {
+            "an error naming another input" => new JsonObject { ["status"] = "error", ["category"] = "OBJECT_NOT_FOUND", ["context"] = new JsonObject { ["ids"] = new JsonArray("someone.else@kavali.example") } },
+            "an error naming no input" => new JsonObject { ["status"] = "error", ["category"] = "VALIDATION_ERROR", ["message"] = "Property values were not valid" },
+            _ => null,
+        };
+        using var hubspot = new FakeHubSpot();
+        hubspot.Override = request => request.Path != "/crm/v3/objects/contacts/batch/read" ? null
+            : error is null ? new FakeHubSpot.Reply(207, """{"status":"COMPLETE","results":[],"numErrors":0,"errors":[],"startedAt":"2026-12-20T09:00:00.000Z","completedAt":"2026-12-20T09:00:00.000Z"}""")
+            : FakeHubSpot.NotFound207(error);
+        await using var api = await StartAsync(hubspot, createContacts: "true");
+
+        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Permanent, "hubspot_answer_unreadable"), (failure.Class, failure.Code));
+        Assert.Equal(["/crm/v3/objects/contacts/batch/read"], hubspot.Requests.Select(request => request.Path));
+        Assert.Empty(hubspot.Notes);
+    }
+
+    /// <summary>
     /// With create_contacts true (a JSON true arrives as the text True), a missing contact is created with the address and the
     /// names Jason holds, in the body alone, and the note goes on it.
     /// </summary>
     [Theory]
-    [InlineData("true", true)]
-    [InlineData("True", false)]
-    public async Task A_contact_missing_in_hubspot_is_created_when_creation_is_on(string setting, bool as207)
+    [InlineData("true", "ErrorNamingTheInputInContext")]
+    [InlineData("True", "NoResult")]
+    [InlineData("true", "ErrorNamingTheInputById")]
+    public async Task A_contact_missing_in_hubspot_is_created_when_creation_is_on(string setting, string missing)
     {
-        using var hubspot = new FakeHubSpot { NotFoundAs207 = as207 };
+        using var hubspot = new FakeHubSpot { Missing = Enum.Parse<FakeHubSpot.MissingAnswer>(missing) };
         await using var api = await StartAsync(hubspot, createContacts: setting);
         var line = Line("message_sent_observed", await PersonAsync(api));
 

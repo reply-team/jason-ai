@@ -129,7 +129,7 @@ made the contact meanwhile, the plugin reads the address again and uses the cont
 | `hubspot_daily_limit` | transient | The account's daily limit of requests is reached (429, policy `DAILY`); it resets at midnight in the account's time zone. |
 | `hubspot_unavailable` | transient | HubSpot did not answer, timed out (408) or failed (5xx). |
 | `hubspot_refused` | permanent | Any other refusal of a request. |
-| `hubspot_answer_unreadable` | permanent | An answer that is not what HubSpot's reference describes. |
+| `hubspot_answer_unreadable` | permanent | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them. |
 | `hubspot_check_incomplete` | permanent | The contact has more than a thousand notes within a day of the fact's moment, more than the check reads, so nothing was written. |
 
 A transient failure is tried again three times, after 30, 60 and 120 seconds; then, like every other failure, the line's
@@ -154,9 +154,10 @@ a rewind is your later act. A note written twice says the same true thing twice,
 Each of these is what HubSpot's pages do not state, and the one step on a real account that settles it:
 
 1. **What a contact lookup answers for an address with no contact.** The batch read's reference documents a 200 and a
-   207 with an `errors` list, and neither for a missing input; the plugin reads an empty `results` as "no contact",
-   whichever status carries it. Step: look up an address the account does not hold, and see 200 or 207 with no result
-   (not a 404).
+   207 with an `errors` list, and neither for a missing input. The plugin reads "no contact" in exactly two shapes: a
+   200 with no result, or a 207 with no result whose `errors` name this address, by an entry's `id` or in its
+   `context.ids`. Any other answer ends `hubspot_answer_unreadable` and nothing is created. Step: with creating contacts
+   off, let a line about an address the account does not hold run, and see it skipped as `contact_not_in_hubspot`.
 2. **What creating a contact that already exists answers.** Not stated; HubSpot is commonly seen to answer 409. The plugin
    does not rely on the code: any refusal of the creation other than the token, the rate or HubSpot's own failure is
    followed by one more lookup. Step: with `create_contacts` on, create a contact HubSpot already holds, and see the note
@@ -168,8 +169,10 @@ Each of these is what HubSpot's pages do not state, and the one step on a real a
    line, with every value escaped. Step: look at a note on the timeline and see paragraphs, not tags.
 5. **Which scope a note needs.** HubSpot's scope list names no scope for notes; this page asks for
    `crm.objects.contacts.read` and `crm.objects.contacts.write`. Step: write a note with a token that has only those two.
-6. **The name of the ten-second rate limit's policy.** The usage guidelines show the daily one, `DAILY`; any other 429 is
-   read as the ten-second window. Step: none needed in use; both are transient.
+6. **The ten-second rate limit's answer.** The usage guidelines show the daily one's body, `DAILY`, and name the other
+   `TEN_SECONDLY_ROLLING` in prose only; any 429 that is not `DAILY` is read as the ten-second window. They state no
+   `Retry-After`, and the plugin reads none: the runtime's own retries wait 30, 60 and 120 seconds. Step: none needed in
+   use; both are transient.
 7. **A service key's token, as a bearer token.** Service keys are a beta; HubSpot's blog shows the key sent as a bearer
    token. Step: write a note with a service key.
 8. **Accounts hosted in the EU.** HubSpot's pages name `api.hubapi.com` alone. Step: write a note from an EU-hosted account.

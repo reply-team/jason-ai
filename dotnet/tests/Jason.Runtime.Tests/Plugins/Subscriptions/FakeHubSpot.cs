@@ -102,10 +102,24 @@ internal sealed class FakeHubSpot : IDisposable
 
     /// <summary>
     /// How a batch read answers for an address with no contact. The reference documents a 200 and a 207 with an
-    /// <c>errors</c> list, and states neither for a missing input (unconfirmed); the plugin reads only an empty
-    /// <c>results</c>, so a row may ask for either.
+    /// <c>errors</c> list (StandardError: <c>category</c>, <c>context</c>, <c>errors</c>, <c>id</c>, <c>links</c>,
+    /// <c>message</c>, <c>status</c>, <c>subCategory</c>), and states neither for a missing input (unconfirmed); a row asks
+    /// for each shape the plugin reads as "none".
     /// </summary>
-    public bool NotFoundAs207 { get; set; } = true;
+    public MissingAnswer Missing { get; set; } = MissingAnswer.ErrorNamingTheInputInContext;
+
+    /// <summary>The shapes a batch read may give a missing input, none of them stated by the reference.</summary>
+    public enum MissingAnswer
+    {
+        /// <summary>200, no result.</summary>
+        NoResult,
+
+        /// <summary>207, no result, an error whose <c>context.ids</c> holds the input, as HubSpot's answers are commonly seen.</summary>
+        ErrorNamingTheInputInContext,
+
+        /// <summary>207, no result, an error whose <c>id</c> is the input.</summary>
+        ErrorNamingTheInputById,
+    }
 
     /// <summary>The contact HubSpot holds for an address, made by the row; its id.</summary>
     public string AddContact(string email)
@@ -296,27 +310,35 @@ internal sealed class FakeHubSpot : IDisposable
             }.ToJsonString());
         }
 
-        if (!NotFoundAs207)
+        if (Missing == MissingAnswer.NoResult)
         {
             return new Reply(200, new JsonObject { ["status"] = "COMPLETE", ["results"] = new JsonArray(), ["startedAt"] = Stamp, ["completedAt"] = Stamp }.ToJsonString());
         }
 
-        return new Reply(207, new JsonObject
+        if (Missing == MissingAnswer.ErrorNamingTheInputById)
         {
-            ["status"] = "COMPLETE",
-            ["results"] = new JsonArray(),
-            ["numErrors"] = 1,
-            ["errors"] = new JsonArray(new JsonObject
-            {
-                ["status"] = "error",
-                ["category"] = "OBJECT_NOT_FOUND",
-                ["message"] = "Could not get some CONTACT objects, they may be deleted or not exist. Check that ids are valid.",
-                ["context"] = new JsonObject { ["ids"] = new JsonArray(email) },
-            }),
-            ["startedAt"] = Stamp,
-            ["completedAt"] = Stamp,
-        }.ToJsonString());
+            return NotFound207(new JsonObject { ["status"] = "error", ["category"] = "OBJECT_NOT_FOUND", ["id"] = email, ["message"] = "Could not get some CONTACT objects." });
+        }
+
+        return NotFound207(new JsonObject
+        {
+            ["status"] = "error",
+            ["category"] = "OBJECT_NOT_FOUND",
+            ["message"] = "Could not get some CONTACT objects, they may be deleted or not exist. Check that ids are valid.",
+            ["context"] = new JsonObject { ["ids"] = new JsonArray(email) },
+        });
     }
+
+    /// <summary>A 207 of the batch read's reference with no result and the one error given.</summary>
+    public static Reply NotFound207(JsonObject error) => new(207, new JsonObject
+    {
+        ["status"] = "COMPLETE",
+        ["results"] = new JsonArray(),
+        ["numErrors"] = 1,
+        ["errors"] = new JsonArray(error),
+        ["startedAt"] = Stamp,
+        ["completedAt"] = Stamp,
+    }.ToJsonString());
 
     private static JsonObject Contact(string id, string email) => new()
     {

@@ -194,8 +194,10 @@ function unreadable(step) {
 }
 
 // The contact's id, or null where HubSpot holds none for the address. The address is the batch read's one input, in the
-// body, so no path carries it. A contact is found where `results` holds one; an answer of 200 or 207 whose `results` is
-// empty is one that found none, whatever its `errors` say.
+// body, so no path carries it. A contact is found where `results` holds one. HubSpot's reference does not say how a
+// missing input is answered, so "none" is read exactly, in either of the two answers it documents: a 200 whose `results`
+// is empty, or a 207 whose `results` is empty and one of whose `errors` names this input, by its `id` or among its
+// `context.ids`. Any other answer is not read as "none".
 function findContact(token, email) {
   const response = hubspot(token, "/objects/contacts/batch/read", {
     idProperty: "email",
@@ -211,7 +213,21 @@ function findContact(token, email) {
     throw unreadable("finding the contact");
   }
   const found = answer.results.find((result) => result && result.id !== undefined && result.id !== null && String(result.id).length > 0);
-  return found ? String(found.id) : null;
+  if (found) {
+    return String(found.id);
+  }
+  if (answer.results.length === 0 && (response.status === 200 || namesInput(answer.errors, email))) {
+    return null;
+  }
+  throw unreadable("finding the contact");
+}
+
+// Whether an entry of a 207's `errors` names the one input, compared without regard to case as HubSpot compares addresses.
+function namesInput(errors, email) {
+  const wanted = email.toLowerCase();
+  const same = (value) => typeof value === "string" && value.toLowerCase() === wanted;
+  return Array.isArray(errors) && errors.some((error) => error && (same(error.id)
+    || (error.context && Array.isArray(error.context.ids) && error.context.ids.some(same))));
 }
 
 // A contact made for the address, with the names Jason holds for the person that are set. Where HubSpot refuses it for a
