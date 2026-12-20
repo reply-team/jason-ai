@@ -427,6 +427,11 @@ like any plugin, under `Plugins:Grants:<id>`, and a credential it needs is read 
 for a runtime started at logon, is the account's logon environment rather than a shell's
 ([release-and-update.md](release-and-update.md) §8).
 
+The binding is read from the settings file as a route's is, through a string store, so a value spelled like a number
+reaches the plugin as the number, quoted or not ([routing.md](routing.md), "What a global binding cannot express"), and
+a notification binding has no other door. A plugin whose binding may name something by digits alone, as Telegram's chat
+id and an ntfy topic may, takes the number as well as the text and sends it as text.
+
 Three are published with every release from 0.32.0 on, each placed by `jason plugin install <id>`:
 [ntfy](../plugins/ntfy/README.md), the reference plugin, [Slack](../plugins/slack/README.md) and
 [Telegram](../plugins/telegram/README.md). A fourth, a fifth and a sixth are published with every release from 0.52.5 on, placed the same

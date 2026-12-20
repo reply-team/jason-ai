@@ -27,7 +27,8 @@ What leaves the machine is that text, the chat it goes to and the bot's token, t
 - **A chat the bot can write to.** A bot cannot start a conversation: send it a message first (in a private chat, open
   the bot and press Start; in a group or channel, add the bot, and make it an administrator of a channel).
 - **The chat's id** (below).
-- **Jason 0.32.0 or newer**, which publishes this package for the install verb.
+- **Jason 0.32.0 or newer**, which publishes this package for the install verb. A chat id, the number below, needs the
+  package's 1.0.1, which Jason 0.52.5 and later publish; an `@name` works with every version.
 
 ## Finding the chat id
 
@@ -44,11 +45,20 @@ one but Telegram.
 
 `chat` in the binding is one of:
 
-- **A number**, as the answer above gives it: `-1001234567890`. The Bot API documents an integer, and the plugin sends one.
+- **A number**, as the answer above gives it: `-1001234567890`, written in `settings.json` with quotes or without. The
+  plugin sends it as text, which the Bot API's `chat_id` takes as well as an integer. Telegram's page says an id has at
+  most 52 significant bits, and a number past that is refused.
 - **`@name`**, the public name of a channel or a supergroup: `@jason_alerts`, five to thirty-two characters, a letter first
   and then letters, digits and underscores. It cannot name a private chat or a group without a public name.
 
 Anything else fails the binding's schema, and nothing is sent.
+
+**Before the package's 1.0.1, a number did not work in `settings.json`.** That file is read through a string store that
+turns `"-1001234567890"` back into the number `-1001234567890`, and the schema of 1.0.0 took text only, so every
+notification ended `not_attempted` `binding_invalid` with the detail `/chat type`, and `jason runtime status` said
+`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.0.1
+(`jason update apply` says `plugins: telegram 1.0.0 -> 1.0.1`), and so does `jason plugin update telegram` from such a
+Jason; the binding stays as you wrote it.
 
 ## Installing it
 
@@ -116,7 +126,7 @@ Every outcome is a line in the journal (`jason journal list --kind notification_
 | `failed` `notification_unreachable` (transient) | no answer, a 429 or a 5xx, or a 2xx that is not a Bot API answer. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401 or 404, or no token at all |
 | `failed` `notification_refused` (permanent) | any other 4xx (400 and 403 included), a redirect, or a 2xx that says `ok: false` |
-| `failed` `http_host_not_allowed` (permanent) | the host is not both in the manifest and in the grant |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after the install, or a host other than `api.telegram.org` is granted |
 | `not_attempted` `binding_invalid` | the binding has no `chat`, a `chat` in neither form above, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 

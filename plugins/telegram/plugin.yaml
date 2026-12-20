@@ -1,6 +1,6 @@
 manifest_version: 1
 id: telegram
-version: 1.0.0
+version: 1.0.1
 kind: notification
 name: Telegram
 description: Delivers Jason's notifications to a Telegram chat - the pointer the runtime composes, and nothing else.
@@ -20,8 +20,14 @@ capabilities:
 binding:
   type: object
   properties:
+    # A chat id, or the @name of a public channel or supergroup. The settings file is read through a string store that
+    # turns an id back into a number, quoted or not, so an id arrives as a number there and as text from anywhere else:
+    # the schema takes both, a number within the range Telegram gives (an id "has at most 52 significant bits"), and
+    # the plugin sends either as text, which the Bot API's chat_id takes.
     chat:
-      type: string
+      type: [integer, string]
       pattern: "^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$"
+      minimum: -4503599627370495
+      maximum: 4503599627370495
   required: [chat]
   additionalProperties: false
