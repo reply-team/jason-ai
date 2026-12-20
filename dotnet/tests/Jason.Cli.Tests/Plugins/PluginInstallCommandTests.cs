@@ -411,15 +411,16 @@ public sealed class PluginInstallCommandTests : IDisposable
     }
 
     /// <summary>
-    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the person's own address — a Teams flow's, an
-    /// ntfy server's, a receiver's — so the next step asks for that host. The host its manifest names is said as the
-    /// manifest's own, which may not be the person's, and is never the host to grant: for teams it is the example Microsoft's
-    /// documentation gives, granted, it is refused at the first send; for ntfy and the journal forwarder it is the default
-    /// the person may or may not use. The shapes are the three shipped manifests' own as the runtime answers them: the
-    /// declared host, any_granted_host, the variables, nothing granted.
+    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the address it sends to — a Teams flow's, an
+    /// ntfy server's, a receiver's: the person's own, or the plugin's default where the person set none — so the next step
+    /// asks for that host, with its port where that is not the scheme's default, since a grant is matched on both. The host
+    /// its manifest names is said as its default or an example, which may not be that host, and is never the host to grant:
+    /// for teams it is a made-up example of the shape a flow's host has, which is nobody's flow; for ntfy and the journal
+    /// forwarder it is the default the person may or may not use. The shapes are the three shipped manifests' own as the
+    /// runtime answers them: the declared host, any_granted_host, the variables, nothing granted.
     /// </summary>
     [Theory]
-    [InlineData("teams", "prod-00.westus.logic.azure.com", "TEAMS_WEBHOOK_URL")]
+    [InlineData("teams", "default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com", "TEAMS_WEBHOOK_URL")]
     [InlineData("ntfy", "ntfy.sh", "NTFY_TOKEN")]
     [InlineData("journal-forwarder", "localhost:8787", "JOURNAL_FORWARDER_URL|JOURNAL_FORWARDER_TOKEN|JOURNAL_FORWARDER_FILE")]
     public async Task Install_of_a_plugin_that_may_reach_any_granted_host_asks_for_the_host_of_the_person_s_own_address(string id, string declared, string variables)
@@ -440,8 +441,8 @@ public sealed class PluginInstallCommandTests : IDisposable
         Assert.Equal(2, lines.Length);
         Assert.Equal(
             $"{id} is loaded and granted nothing."
-            + $" It asks to reach the host of the address you set (its manifest names {declared}, which may not be yours)."
-            + $" Grant that host with `jason plugin grant {id} --http <the host of your address> --actor human:<Name>`, in force at once."
+            + $" It asks to reach the host of the address it sends to: the one you set, or its default where it has one and you set none (its manifest names {declared}, its default or an example, which may not be that host)."
+            + $" Grant that host with `jason plugin grant {id} --http <host[:port]> --actor human:<Name>`, the port only where it is not the scheme's default, in force at once."
             + $" It asks to read: {string.Join(", ", names)}. Grant {(names.Length == 1 ? "it" : "them")} with `jason plugin grant {id} --env <name> --actor human:<Name>`, in force at once.",
             lines[1]);
         Assert.DoesNotContain($"--http {declared}", lines[1], StringComparison.Ordinal);

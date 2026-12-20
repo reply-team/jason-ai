@@ -389,8 +389,10 @@ capability — and `settings_file`, the settings file this CLI uses; with `--hum
 with its message and, for each capability the plugin asks for and is granted nothing of, one sentence naming what it
 asks for and the `jason plugin grant` command that grants it, in force at once; `plugin list` and `plugin reload` say the
 same sentence under their tables. Where the manifest says `any_granted_host`, the sentence asks for the host of the address
-the person set, names the host the manifest declares only as the manifest's own, which may not be theirs, and never offers
-it as the host to grant: it is there as an example or a default, and the CLI cannot tell which. A
+the plugin sends to, the one the person set or, where they set none, the plugin's default, with its port where that is
+not the scheme's default, since a grant is matched on host and port; it names the host the manifest declares only as
+its default or an example, which may not be that host, and never offers it as the host to grant: the CLI cannot tell
+which of the two it is. A
 `.staging-<id>-…` or `.old-<id>-…` directory beside the
 packages is what an interrupted install, update or remove left: the runtime never reads it, and an `.old-` one holds
 the package an install or an update replaced, or the one a remove was taking off. Every other package is installed by

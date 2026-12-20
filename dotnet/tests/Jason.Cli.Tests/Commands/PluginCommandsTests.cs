@@ -411,14 +411,17 @@ public class PluginCommandsTests
 
     /// <summary>
     /// The sentence <c>jason plugin install</c> says of a plugin that may reach the host of the person's own address is the
-    /// one <c>plugin list</c> and <c>plugin reload</c> say: it asks for the host of the address the person set, names the
-    /// manifest's host as the manifest's own, and never offers it as the host to grant. A declared host that is the
-    /// plugin's default (ntfy's public server) and one that is only an example (teams') read alike.
+    /// one <c>plugin list</c> and <c>plugin reload</c> say: it asks for the host of the address the plugin sends to, the
+    /// person's own or, where the person set none, the plugin's default, names the manifest's host as its default or an
+    /// example, never offers it as the host to grant, and asks for the port with the host where the address is not on its
+    /// scheme's default port, since a grant is matched on both. The sentence is true of a declared host that is the
+    /// plugin's default (ntfy's public server, used by a binding that names no server), of one that is only an example
+    /// (teams'), and of one with a port (the journal forwarder's receiver).
     /// </summary>
     [Theory]
     [InlineData("list", "ntfy.sh")]
     [InlineData("reload", "ntfy.sh")]
-    [InlineData("list", "prod-00.westus.logic.azure.com")]
+    [InlineData("list", "default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com")]
     [InlineData("reload", "localhost:8787")]
     public async Task Human_mode_asks_for_the_host_of_the_person_s_own_address_where_the_manifest_says_any_granted_host(string verb, string declared)
     {
@@ -433,8 +436,8 @@ public class PluginCommandsTests
         Assert.Equal(ExitCodes.Success, exit);
         Assert.Equal(
             "reply is loaded and granted nothing."
-            + $" It asks to reach the host of the address you set (its manifest names {declared}, which may not be yours)."
-            + " Grant that host with `jason plugin grant reply --http <the host of your address> --actor human:<Name>`, in force at once.",
+            + $" It asks to reach the host of the address it sends to: the one you set, or its default where it has one and you set none (its manifest names {declared}, its default or an example, which may not be that host)."
+            + " Grant that host with `jason plugin grant reply --http <host[:port]> --actor human:<Name>`, the port only where it is not the scheme's default, in force at once.",
             Lines(cli.Text)[^1]);
         Assert.DoesNotContain($"--http {declared}", cli.Text, StringComparison.Ordinal);
     }
