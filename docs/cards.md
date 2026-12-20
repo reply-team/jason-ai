@@ -69,12 +69,12 @@ same reads a CLI verb makes; a card keeps nothing and changes nothing.
   says. On a ready plugin of Jason's own that the card knows is not placed here, the card shows Install by the plugin
   strip right under it, which its summary has your agent call (section 3): the card itself has no Install button, since
   a press inside a card reaches Claude Code's desktop app as an app's message, which your agent rightly does not take as
-  your yes. One press of the strip's Install sends the sentence "Install the plugin this card shows." as your own
-  message: fixed words, with no id and no word of the catalog. It is your yes only where the last Plugin card your agent
-  drew in the conversation shows Install, and no other Plugin card it drew showed Install for another plugin: your agent
-  then installs the plugin of that card. Where the last Plugin card drawn shows no Install, where Plugin cards showed
-  Install for more than one plugin, or where your agent drew none, it asks which plugin you mean and installs nothing
-  before your answer. A press under the strip of an older Plugin card, after a later one was drawn, sends nothing: the
+  your yes. One press of the strip's Install sends the sentence "Install the plugin <id>." as your own message, with
+  the id of the card's plugin, `Install the plugin telegram.` say: the id is the one word of the catalog it carries, read
+  from the card's summary as Jason's server writes it, and a summary whose id is not of an id's shape draws no Install.
+  That message is your yes to that plugin, and your agent installs it with no question, whatever other Plugin cards
+  showed. Your agent asks which plugin you mean, and installs nothing before your answer, only where your own words name
+  no plugin while Plugin cards showed Install for more than one. A press under the strip of an older Plugin card, after a later one was drawn, sends nothing: the
   strip says "This is no longer the last Plugin card. Ask the agent to show this plugin's card again, or tell it in
   words which plugin to install." On the card, All plugins asks for the Plugins card. An id the catalog does not list is said as
   that.
@@ -242,11 +242,12 @@ the exception: they are drawn from the catalog all the same, and say that what i
   says to ask the agent in words for a new agent or for the Agents card again.
 - **plugin**, right under the card of one plugin, where that card shows a ready plugin of Jason's own known not to be
   placed here, the one rule the card itself read before Install left it: one line and one button, Install. The card's
-  summary has your agent call the strip there. A press sends one fixed sentence as your own message, as the agents
-  strip's do and on the same rules: "Install the plugin this card shows.", with no id and no word of the catalog. It
-  installs nothing itself: your agent installs on that turn, and takes the sentence as your yes only as the Plugin card
-  above says (section 1). The sentence names no plugin, so the strip sends it only from under the last Plugin card drawn:
-  a press under the strip of an older card, after a later Plugin card was drawn, sends nothing and the strip says "This is no
+  summary has your agent call the strip there. A press sends one sentence as your own message, as the agents strip's
+  do and on the same rules: "Install the plugin <id>.", with the id of the card's plugin and no other word of the
+  catalog. The id is read only from the card's summary, where it is, whole, the one Jason's server writes for a card
+  that offers Install, and only where it is of an id's shape (a lowercase letter, then lowercase letters, digits and hyphens, 2 to 64 characters in all); any
+  other draws no Install. It installs nothing itself: your agent installs that plugin on that turn, with no question, as
+  the Plugin card above says (section 1). The strip sends it only from under the last Plugin card drawn: a press under the strip of an older card, after a later Plugin card was drawn, sends nothing and the strip says "This is no
   longer the last Plugin card. Ask the agent to show this plugin's card again, or tell it in words which plugin to
   install." An older strip is silent, and the way back to its plugin is its card shown again or your words. A Plugin
   card whose call failed or was refused counts as a later card, and offers no Install. Where the last Plugin card drawn offers no Install, or none was

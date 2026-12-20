@@ -249,7 +249,7 @@ person's yes. A strip's press is the person's own message, in one press.
 
 The tool reads nothing the model passes. The module hears each `show_plugin` call by its full name
 (`mcp__plugin_jason_jason__show_plugin`), passes it through untouched, and where it answered keeps whether its answer
-offers Install (`installOf` in `hooks/plugin-core.ts`). What a `tool.call` hook is given of an MCP tool's answer is the
+offers Install (`installOf` in `hooks/plugin-core.ts`) and the id of the plugin a press may name (`installIdOf`). What a `tool.call` hook is given of an MCP tool's answer is the
 engine's record of the call, the transcript's `toolUseResult`, never the MCP result whole: Claude Code keeps its
 `structuredContent` aside, out of a hook's reach. In the desktop app, which draws the card's page, that record is the
 content blocks, the summary alone. The server writes the summary of a card that offers Install, which tells the model to
@@ -257,27 +257,30 @@ call the strip, by the card page's rule, and it carries no word of the catalog b
 only where the record is one text block and that text is, whole and to the character, the summary the server writes where
 the card offers Install (`OFFERED_SUMMARY`, held equal to the server's own by a test of the CLI), for the id read at its
 start and held to an id's shape; never by a search in the text, so a summary cut short, reordered or with anything beside
-it offers none. In a host that draws no page the record is the card's facts as JSON text, read by their fields by that
+it offers none. That id is the only place the id a press sends comes from: facts, a result handed whole or anything
+else name no plugin, so a strip in the desktop app draws no Install for them. In a host that draws no page the record is the card's facts as JSON text, read by their fields by that
 rule itself (held equal to `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of
 Jason's own, with its install line, known not to be placed here. There the strip's answer to the model names what the last card offered,
 though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
 in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
-fixes what the last Plugin card offered and its count, and answers the model one sentence saying where the button is, or
+fixes what the last Plugin card offered, its plugin's id and its count, and answers the model one sentence saying where the button is, or
 why none is drawn.
 
 Under the call's row: one line ("A press sends its words as your message: Install asks the agent to install the plugin
 this card shows.") and one button, Install, keyed `plugin:install`, drawn only where the last Plugin card drawn before
-the call offered Install; where it offered none, or none was drawn, a line says so and no button is drawn. A press sends
-one fixed sentence, "Install the plugin this card shows.", with `$.prompt.submit({ text, asUser: true, consent })`, the
-consent saying only that the person pressed the strip's Install, and does nothing else: it installs nothing, starts no
-program, reads and writes no file, and writes nothing in Jason. The sentence carries no id and no word of the catalog.
-The agent installs on that turn, under the skills' rules: the sentence names no plugin, so a press reads the count again
-before anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
+the call offered Install and named its plugin; where it offered none, or none was drawn, a line says so and no button is
+drawn. A press sends one sentence, "Install the plugin <id>.", with the id fixed at the strip's call and held again to an
+id's shape (`installSentenceOf`), with `$.prompt.submit({ text, asUser: true, consent })`, the consent saying only that
+the person pressed the strip's Install, and does nothing else: it installs nothing, starts no program, reads and writes no
+file, and writes nothing in Jason. The sentence carries the id and no other word of the catalog: no name, description or
+publisher. The agent installs that plugin on that turn, under the skills' rules. A press reads the count again before
+anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
 sends nothing and the strip's line says "This is no longer the last Plugin card. Ask the agent to show this plugin's card
 again, or tell it in words which plugin to install." An older strip is silent, and the way back to its plugin is its card
-shown again or the person's words. Where the sentence is sent, the agent takes it as the yes to the last card's plugin only where that card showed
-Install and no other Plugin card drawn showed Install for another plugin (otherwise the agent asks which plugin and
-installs nothing before the answer); the card's summary and the skill `offering-a-plugin` tell it so.
+shown again or the person's words. Where the sentence is sent, the agent takes it as the yes to the plugin it names, with
+no question, whatever other Plugin cards showed; it asks which plugin, and installs nothing before the answer, only where
+the person's own words name none while Plugin cards showed Install for more than one. The card's summary and the skill
+`offering-a-plugin` tell it so.
 
 Every press rule of the agents strip holds, by its own code (`pressAt`, `pressEnded`, `maySendIn` in
 `hooks/agents-core.ts`), on a press record of the strip's own: the `desktop` surface alone, elsewhere a line saying to
