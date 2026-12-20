@@ -176,11 +176,20 @@
     },
     "released_plugins": [
       {
+        "id": "discord",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-1"
+        },
+        "installed": null
+      },
+      {
         "id": "journal-forwarder",
         "state": "not_installed",
         "released": {
           "version": "1.9.0",
-          "digest": "sha256:recorded-1"
+          "digest": "sha256:recorded-2"
         },
         "installed": null
       },
@@ -189,7 +198,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.3",
-          "digest": "sha256:recorded-2"
+          "digest": "sha256:recorded-3"
         },
         "installed": null
       },
@@ -198,7 +207,7 @@
         "state": "not_installed",
         "released": {
           "version": "0.20.1",
-          "digest": "sha256:recorded-3"
+          "digest": "sha256:recorded-4"
         },
         "installed": null
       },
@@ -207,7 +216,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-4"
+          "digest": "sha256:recorded-5"
         },
         "installed": null
       },
@@ -216,7 +225,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-5"
+          "digest": "sha256:recorded-6"
         },
         "installed": null
       }
