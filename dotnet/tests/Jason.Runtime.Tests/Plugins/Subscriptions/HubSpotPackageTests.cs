@@ -49,7 +49,7 @@ public sealed class HubSpotPackageTests
     /// host, the token's variable, the read family and every kind it declares; the token and the switch for creating
     /// contacts written under <c>Plugins:Config:hubspot</c>.
     /// </summary>
-    private static void Install(JasonPaths paths, string? host, string? token = Token, string? createContacts = null)
+    private static void Install(JasonPaths paths, string? host, string? token = Token, string? createContacts = null, string? doorFails = null)
     {
         var root = paths.PluginPackageDirectory(Id);
         Directory.CreateDirectory(root);
@@ -62,6 +62,11 @@ public sealed class HubSpotPackageTests
         {
             Replace(Path.Combine(root, "plugin.yaml"), "hosts: [api.hubapi.com]", $"hosts: [{host}]");
             Replace(Path.Combine(root, "main.js"), "https://api.hubapi.com/crm/v3", $"http://{host}/crm/v3");
+        }
+
+        if (doorFails is not null)
+        {
+            Replace(Path.Combine(root, "main.js"), "host.call(\"contact.get\", { contact_id: contactId })", AmbiguousDoor(doorFails));
         }
 
         TestPlugins.Grant(paths, Id, http: [host ?? "api.hubapi.com"], env: [TokenVariable], api: [OperationFamilies.Read]);
@@ -90,8 +95,17 @@ public sealed class HubSpotPackageTests
         }
     }
 
-    private static Task<RuntimeApiFixture> StartAsync(FakeHubSpot hubspot, string? token = Token, string? createContacts = null) =>
-        PluginInvokerTests.StartAsync(paths => Install(paths, hubspot.HostKey, token, createContacts));
+    /// <summary>
+    /// In place of the call to <c>contact.get</c>, the failure the plugin host's door throws where the runtime's answer was
+    /// lost or late (docs/plugins.md, section 6, <c>host.call</c>): an error built as <c>host.fail</c> builds one, of the
+    /// class <c>ambiguous</c>, with the door's code. The door builds its own failures the same way (<c>DoorService</c>), so
+    /// the plugin catches what it would catch from a runtime that is busy for a moment.
+    /// </summary>
+    internal static string AmbiguousDoor(string code) =>
+        "(() => { throw host.fail({ class: \"ambiguous\", code: \"" + code + "\", message: \"The runtime's answer to 'contact.get' did not come.\", details: { operation: \"contact.get\", status: null } }); })()";
+
+    private static Task<RuntimeApiFixture> StartAsync(FakeHubSpot hubspot, string? token = Token, string? createContacts = null, string? doorFails = null) =>
+        PluginInvokerTests.StartAsync(paths => Install(paths, hubspot.HostKey, token, createContacts, doorFails));
 
     /// <summary>The person as Jason holds them, made through the API: names, company, title and the email given.</summary>
     private static async Task<string> PersonAsync(RuntimeApiFixture api, string? email = Email, string lastName = "Okafor")
@@ -274,7 +288,7 @@ public sealed class HubSpotPackageTests
         var filters = hubspot.Requests[1].Json["filterGroups"]![0]!["filters"]!.AsArray();
         Assert.Equal(("associations.contact", "EQ", contactId), (filters[0]!["propertyName"]!.GetValue<string>(), filters[0]!["operator"]!.GetValue<string>(), filters[0]!["value"]!.GetValue<string>()));
         Assert.Equal(("hs_timestamp", "BETWEEN"), (filters[1]!["propertyName"]!.GetValue<string>(), filters[1]!["operator"]!.GetValue<string>()));
-        Assert.Equal(200, hubspot.Requests[1].Json["limit"]!.GetValue<int>());
+        Assert.Equal(100, hubspot.Requests[1].Json["limit"]!.GetValue<int>());
         Assert.Equal(
             """{"before":"kept","hubspot":{"outcome":"written","contact":"CONTACT","note":"NOTE"}}""".Replace("CONTACT", contactId, StringComparison.Ordinal).Replace("NOTE", note.Id, StringComparison.Ordinal),
             envelope.ToJsonString());
@@ -409,7 +423,10 @@ public sealed class HubSpotPackageTests
         Assert.Equal(1, hubspot.Requests.Count(request => request.Path == "/crm/v3/objects/notes"));
     }
 
-    /// <summary>The check reads every page of the contact's notes near the moment before it decides.</summary>
+    /// <summary>
+    /// The check reads every page of the contact's notes near the moment before it decides, 100 notes to a page: the marker
+    /// on the third page is found there.
+    /// </summary>
     [Fact]
     public async Task The_check_reads_the_next_page_and_finds_the_marker_there()
     {
@@ -428,9 +445,40 @@ public sealed class HubSpotPackageTests
 
         Assert.Equal("already_written", envelope["hubspot"]!["outcome"]!.GetValue<string>());
         var searches = hubspot.Requests.Where(request => request.Path == "/crm/v3/objects/notes/search").ToList();
-        Assert.Equal(2, searches.Count);
-        Assert.Equal("200", searches[1].Json["after"]!.GetValue<string>());
+        Assert.Equal(3, searches.Count);
+        Assert.All(searches, search => Assert.Equal(100, search.Json["limit"]!.GetValue<int>()));
+        Assert.Equal(["100", "200"], searches.Skip(1).Select(search => search.Json["after"]!.GetValue<string>()));
         Assert.Equal(231, hubspot.Notes.Count);
+    }
+
+    /// <summary>
+    /// Long notes are read 100 to a page, and a check that reads more than the plugin host's memory allows writes nothing.
+    /// HubSpot takes a note's body of up to 65,536 characters (notes guide), and the host counts every answer a run reads and
+    /// parses against the package's memory, 64 MiB by default, which this package does not raise: a contact whose notes near
+    /// the fact are pasted threads of 25,000 characters each, two and a half megabytes a page, ends the check on its first
+    /// page as <c>plugin_memory_exceeded</c>, the host's code, and no note is written. (Measured on this stand-in: pages of 100
+    /// notes of 8,000 characters are read whole; of 10,000, the check ends.)
+    /// </summary>
+    [Fact]
+    public async Task A_check_of_long_notes_beyond_the_hosts_memory_writes_nothing()
+    {
+        using var hubspot = new FakeHubSpot();
+        var contactId = hubspot.AddContact(Email);
+        var thread = new string('x', 25_000);
+        for (var i = 0; i < 230; i++)
+        {
+            hubspot.AddNote(contactId, Moment, $"<p>Thread {i}: {thread}</p>");
+        }
+
+        await using var api = await StartAsync(hubspot);
+
+        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Permanent, "plugin_memory_exceeded"), (failure.Class, failure.Code));
+        var search = Assert.Single(hubspot.Requests, request => request.Path == "/crm/v3/objects/notes/search");
+        Assert.Equal(100, search.Json["limit"]!.GetValue<int>());
+        Assert.DoesNotContain(hubspot.Requests, request => request.Path == "/crm/v3/objects/notes");
+        Assert.Equal(230, hubspot.Notes.Count);
     }
 
     /// <summary>A send Jason made and the same send read from the account's events are one note: one key for both kinds.</summary>
@@ -507,7 +555,7 @@ public sealed class HubSpotPackageTests
             : FakeHubSpot.NotFound207(error);
         await using var api = await StartAsync(hubspot, createContacts: "true");
 
-        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+        var failure = Failure(await HandAsync(api, Line("message_sent_observed", await PersonAsync(api))));
 
         Assert.Equal((FailureClass.Permanent, "hubspot_answer_unreadable"), (failure.Class, failure.Code));
         Assert.Equal(["/crm/v3/objects/contacts/batch/read"], hubspot.Requests.Select(request => request.Path));
@@ -538,6 +586,10 @@ public sealed class HubSpotPackageTests
             create.Json["properties"]!.ToJsonString());
         Assert.Equal(created.Value, Assert.Single(hubspot.Notes).ContactId);
         Assert.Equal("written", envelope["hubspot"]!["outcome"]!.GetValue<string>());
+        Assert.All(hubspot.Requests, request => Assert.DoesNotContain("@", request.Path + request.Query, StringComparison.Ordinal));
+        var records = InvocationFiles(api) + RuntimeLogs(api) + envelope.ToJsonString();
+        Assert.DoesNotContain(Email, records, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("kavali.example", records, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -562,7 +614,7 @@ public sealed class HubSpotPackageTests
                 : null;
         };
         await using var api = await StartAsync(hubspot, createContacts: "true");
-        var line = Line("inbound_reply_observed", await PersonAsync(api));
+        var line = Line("message_sent_observed", await PersonAsync(api));
 
         var envelope = Envelope(await HandAsync(api, line));
 
@@ -583,7 +635,7 @@ public sealed class HubSpotPackageTests
         };
         await using var api = await StartAsync(hubspot, createContacts: "true");
 
-        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+        var failure = Failure(await HandAsync(api, Line("message_sent_observed", await PersonAsync(api))));
 
         Assert.Equal((FailureClass.Permanent, "hubspot_refused"), (failure.Class, failure.Code));
         Assert.Empty(hubspot.Notes);
@@ -601,6 +653,50 @@ public sealed class HubSpotPackageTests
         Assert.Equal("contact_not_in_hubspot", envelope["hubspot"]!["reason"]!.GetValue<string>());
         Assert.Empty(hubspot.Contacts);
         Assert.DoesNotContain(hubspot.Requests, request => request.Path == "/crm/v3/objects/contacts");
+    }
+
+    /// <summary>
+    /// One kind creates, as in the Pipedrive plugin: with create_contacts on, a send read from the account's events, a bounce
+    /// (a hard one included, for an address just proven undeliverable), a reply and a verdict about an address HubSpot does
+    /// not hold write nothing and create nobody, skipped by their reason after the one lookup.
+    /// </summary>
+    [Theory]
+    [InlineData("provider_send_observed")]
+    [InlineData("message_bounce_observed")]
+    [InlineData("inbound_reply_observed")]
+    [InlineData("reply_classified")]
+    public async Task A_kind_other_than_a_message_sent_for_an_address_hubspot_does_not_hold_creates_nothing(string kind)
+    {
+        using var hubspot = new FakeHubSpot();
+        await using var api = await StartAsync(hubspot, createContacts: "true");
+
+        var envelope = Envelope(await HandAsync(api, Line(kind, await PersonAsync(api))));
+
+        Assert.Equal("""{"hubspot":{"outcome":"skipped","reason":"contact_not_in_hubspot"}}""", envelope.ToJsonString());
+        Assert.Equal(["/crm/v3/objects/contacts/batch/read"], hubspot.Requests.Select(request => request.Path));
+        Assert.Empty(hubspot.Contacts);
+        Assert.Empty(hubspot.Notes);
+    }
+
+    /// <summary>
+    /// A read of the person from Jason whose answer was lost or late, the door's <c>runtime_answer_lost</c> or
+    /// <c>runtime_timeout</c> of the class ambiguous, is handed on as transient under the door's own code, so the
+    /// subscription's wait tries the line again: <c>contact.get</c> is a read, safe to repeat. Nothing reaches HubSpot.
+    /// </summary>
+    [Theory]
+    [InlineData("runtime_answer_lost")]
+    [InlineData("runtime_timeout")]
+    public async Task A_read_of_the_person_whose_answer_did_not_come_is_transient(string code)
+    {
+        using var hubspot = new FakeHubSpot();
+        hubspot.AddContact(Email);
+        await using var api = await StartAsync(hubspot, doorFails: code);
+
+        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Transient, code), (failure.Class, failure.Code));
+        Assert.DoesNotContain("did not come", failure.Message, StringComparison.Ordinal);
+        Assert.Empty(hubspot.Requests);
     }
 
     /// <summary>Each line that names nobody HubSpot could hold is skipped before any request, by its own reason.</summary>
@@ -820,13 +916,15 @@ public sealed class HubSpotPackageTests
     /// <summary>
     /// Through the real subscription runner, a verdict recorded through the API is written as a note; the run records the
     /// envelope. A rewind hands the line again in a new chain, at attempt 1, and it writes nothing more. The address the note
-    /// is about, and the one of a contact created on the way, travel in request bodies alone: in no path or query, no line of
-    /// the invocation's stderr, no record of the run, no envelope, no runtime log.
+    /// is about travels in the lookup's body alone, and a verdict creates no contact even with creating on: the address is in
+    /// no path or query, no line of the invocation's stderr, no record of the run, no envelope, no runtime log. (A contact
+    /// created on the way, for a message sent, is held to the same in the test of creating.)
     /// </summary>
     [Fact]
     public async Task Through_the_runner_a_verdict_is_written_once_a_rewind_writes_nothing_more_and_no_address_is_anywhere_but_a_body()
     {
         using var hubspot = new FakeHubSpot();
+        hubspot.AddContact(Email);
         await using var api = await StartAsync(hubspot, createContacts: "true");
         var campaign = (await api.PostOkAsync<CampaignDto>(Operations.CampaignCreate, new { name = "Spring outreach" }, Ct)).Id;
         var contact = await PersonAsync(api);
@@ -862,7 +960,7 @@ public sealed class HubSpotPackageTests
 
         Assert.All(hubspot.Requests, request => Assert.DoesNotContain("@", request.Path + request.Query, StringComparison.Ordinal));
         Assert.Equal(
-            ["/crm/v3/objects/contacts", "/crm/v3/objects/contacts/batch/read"],
+            ["/crm/v3/objects/contacts/batch/read"],
             hubspot.Requests.Where(request => request.Body.Contains(Email, StringComparison.Ordinal)).Select(request => request.Path).Distinct().Order(StringComparer.Ordinal));
         var records = InvocationFiles(api) + RuntimeLogs(api) + first.Handlers.ToJsonString() + second.Handlers.ToJsonString() + first.Envelope.ToJsonString() + second.Envelope.ToJsonString();
         Assert.Contains("\"http\"", InvocationFiles(api), StringComparison.Ordinal);
@@ -892,7 +990,7 @@ public sealed class HubSpotPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.0.2", plugin.Manifest.Version);
+        Assert.Equal("1.0.3", plugin.Manifest.Version);
         Assert.Equal(["api.hubapi.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -955,9 +1053,10 @@ public sealed class HubSpotPackageTests
         Assert.All(codes.Concat(reasons), word => Assert.Contains($"`{word}`", readme, StringComparison.Ordinal));
         var unproven = readme[readme.IndexOf("\n## Not yet proven against a real HubSpot account\n", StringComparison.Ordinal)..];
         var items = Regex.Matches(unproven, "\n[0-9]+\\. \\*\\*").Count;
-        Assert.True(items >= 9, unproven);
+        Assert.True(items >= 10, unproven);
         Assert.Equal(items, Regex.Matches(unproven, "Step: ").Count);
     }
+
 
     private const string DigestList = "plugins/hubspot.digests";
 

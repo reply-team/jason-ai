@@ -1,8 +1,8 @@
 // The HubSpot subscriber: for each journal line about a person that it was granted, it finds the person's HubSpot contact by
 // email, looks whether it already wrote this fact there, and if not adds one note to that contact. It reads Jason through
-// contact.get alone, writes nothing into Jason, never changes or deletes a HubSpot record, and creates a contact only where
-// the setting create_contacts is true. The envelope it was handed goes on with one key of its own, `hubspot`, which says
-// what became of the line.
+// contact.get alone, writes nothing into Jason, never changes or deletes a HubSpot record, and creates a contact only for a
+// message Jason sent and only where the setting create_contacts is true. The envelope it was handed goes on with one key of
+// its own, `hubspot`, which says what became of the line.
 //
 // An address travels in a request's body and nowhere else: the plugin host logs the path of every request, so no path here
 // carries one, and no log line, failure or envelope does either.
@@ -14,9 +14,11 @@ const API = "https://api.hubapi.com/crm/v3";
 // https://developers.hubspot.com/docs/guides/api/crm/associations/associations-v4).
 const NOTE_TO_CONTACT = 202;
 
-// The replay check reads the contact's notes whose moment is within a day of the fact's, 200 at a page, five pages at most.
+// The replay check reads the contact's notes whose moment is within a day of the fact's, 100 at a page, five pages at most.
+// HubSpot takes a note's body of up to 65,536 characters, so a page of 100 long notes stays under the plugin host's cap on an
+// answer (4 MiB by default) where a page of HubSpot's maximum of 200 would not.
 const DAY_MS = 86400000;
-const PAGE = 200;
+const PAGE = 100;
 const PAGES = 5;
 
 const REACTIONS = { act: "act on it", draft: "a draft to review", escalate: "a person to look", none: "nothing" };
@@ -66,7 +68,10 @@ function sendKey(plugin, message, line) {
   return named(message) ? "msg:" + part(plugin) + ":" + part(message) : "line:" + part(line.id);
 }
 
-// Each kind's fact: who it is about, the note's paragraphs (every inserted value escaped), its key and its moment.
+// Each kind's fact: who it is about, the note's paragraphs (every inserted value escaped), its key and its moment, and
+// whether a contact missing in HubSpot may be created for it. Only a message Jason sent may create one, as in the Pipedrive
+// plugin: a bounce, a reply, a verdict, an opt-out or a send read from the account's events about an address HubSpot does
+// not hold is skipped, never made into a contact.
 const KINDS = {
   message_sent_observed(line, n) {
     return {
@@ -85,7 +90,7 @@ const KINDS = {
       contact: line.contact_id || n.contact_id,
       key: sendKey(n.plugin, n.message, line),
       moment: n.occurred_at || line.ts,
-      creates: true,
+      creates: false,
       paragraphs: [
         "A message went by " + escape(n.channel) + " in the provider's campaign behind " + escape(campaign(line)) + ", read from the account.",
         "Read through " + escape(n.plugin) + ".",
@@ -100,7 +105,7 @@ const KINDS = {
     if (typeof line.key === "string" && line.key.endsWith("/stop")) {
       paragraphs.push("Jason stopped writing to this address.");
     }
-    return { contact: line.contact_id, key: "bounce:" + part(line.key), moment: n.bounced_at || line.ts, creates: true, paragraphs };
+    return { contact: line.contact_id, key: "bounce:" + part(line.key), moment: n.bounced_at || line.ts, creates: false, paragraphs };
   },
   inbound_reply_observed(line, n) {
     const paragraphs = [
@@ -110,7 +115,7 @@ const KINDS = {
     if (n.has_meeting_intent === true) {
       paragraphs.push("The provider marks it as asking for a meeting.");
     }
-    return { contact: line.contact_id || n.contact_id, key: "reply:" + part(line.key), moment: n.last_activity_at || line.ts, creates: true, paragraphs };
+    return { contact: line.contact_id || n.contact_id, key: "reply:" + part(line.key), moment: n.last_activity_at || line.ts, creates: false, paragraphs };
   },
   reply_classified(line, n) {
     const nature = n.nature === null || n.nature === undefined ? "" : ", " + word(NATURES, n.nature);
@@ -126,7 +131,7 @@ const KINDS = {
     if (confined) {
       paragraphs.push("Recorded under Jason's chat marker, not as a person's own verdict.");
     }
-    return { contact: line.contact_id || n.contact_id, key: "line:" + part(line.id), moment: n.message_at || line.ts, creates: true, paragraphs };
+    return { contact: line.contact_id || n.contact_id, key: "line:" + part(line.id), moment: n.message_at || line.ts, creates: false, paragraphs };
   },
   suppression_added(line, n) {
     if (n.channel !== "email") {
@@ -357,13 +362,18 @@ function skipped(input, reason) {
   return answer(input, { outcome: "skipped", reason });
 }
 
-// The person Jason holds, or null where Jason holds none by the line's id. Any other refusal of the API goes on as it came.
+// The person Jason holds, or null where Jason holds none by the line's id. A read whose answer was lost or late (the door's
+// class ambiguous: it "may have acted") goes on as transient under the door's own code, since contact.get is a read and safe
+// to repeat; any other refusal of the API goes on as it came.
 function person(contactId) {
   try {
     return host.call("contact.get", { contact_id: contactId });
   } catch (refused) {
     if (refused && refused.code === "contact_not_found") {
       return null;
+    }
+    if (refused && refused.class === "ambiguous" && typeof refused.code === "string") {
+      throw host.fail({ class: "transient", code: refused.code, message: "Jason's answer to contact.get was lost or late; the read is safe to repeat" });
     }
     throw refused;
   }
