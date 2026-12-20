@@ -27,6 +27,8 @@
     <None Include="../../../plugins/journal-forwarder/**" LinkBase="Fixtures/plugins/journal-forwarder" CopyToOutputDirectory="PreserveNewest" />
     <!-- The slack notification package, linked the same way. -->
     <None Include="../../../plugins/slack/**" LinkBase="Fixtures/plugins/slack" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The pushover notification package, linked the same way. -->
+    <None Include="../../../plugins/pushover/**" LinkBase="Fixtures/plugins/pushover" CopyToOutputDirectory="PreserveNewest" />
     <!-- The one table of LinkedIn profile links, which the migration that re-keys stored links is fed. -->
     <Compile Include="../Jason.Contracts.Tests/Channels/LinkedInKeyVectors.cs" Link="LinkedInKeyVectors.cs" />
   </ItemGroup>
