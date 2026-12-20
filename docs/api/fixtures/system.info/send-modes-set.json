@@ -188,7 +188,7 @@
         "id": "hubspot",
         "state": "not_installed",
         "released": {
-          "version": "1.0.2",
+          "version": "1.0.3",
           "digest": "sha256:recorded-2"
         },
         "installed": null
@@ -215,7 +215,7 @@
         "id": "pipedrive",
         "state": "not_installed",
         "released": {
-          "version": "1.0.2",
+          "version": "1.0.3",
           "digest": "sha256:recorded-5"
         },
         "installed": null

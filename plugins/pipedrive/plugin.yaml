@@ -1,9 +1,9 @@
 manifest_version: 1
 id: pipedrive
-version: 1.0.2
+version: 1.0.3
 kind: subscriber
 name: Pipedrive
-description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes and deletes nothing, and creates a person only where you turn that on.
+description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a person only for a message Jason sent, where you turn that on.
 homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/pipedrive
 contracts:
   protocol: [1]
@@ -30,6 +30,7 @@ subscriptions:
 limits:
   timeout_ms: 120000
   # The host counts what a run allocates, every answer read and parsed among it, not what it holds. A person's notes can
-  # be long pasted threads, read 100 at a page and eight pages at most: 64 MiB, the default, ends such a check after
-  # about a megabyte and a half of notes.
+  # be long pasted threads, read 100 at a page and eight pages at most. Measured against the test stand-in: 64 MiB, the
+  # default, ends the check on a first page of a hundred notes of 15,000 characters, and eight pages near the host's 4 MiB
+  # cap on an answer fit in 384 MiB, not in 256. 512 is the most a default installation allows (Plugins:Limits:MaxMemoryMb).
   memory_mb: 512

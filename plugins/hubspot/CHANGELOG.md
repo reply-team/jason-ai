@@ -2,6 +2,33 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.3
+
+With `create_contacts` on, a contact is created only for a message Jason sent (`message_sent_observed`), the rule the
+Pipedrive plugin has. A send read from the account's events, a bounce, a reply and a verdict about an address HubSpot does
+not hold are skipped as `contact_not_in_hubspot`, creating on or not, where 1.0.2 created a contact for each of them. A
+bounce creates nothing itself, but the send it follows writes `message_sent_observed`, which creates the contact when
+creating is on, so an address that bounced has a contact once its send was read; a bounce read in the same moment as its
+send can run first and be skipped, until `message_bounce_observed` is rewound to it. Creating on later brings earlier sends
+in by a rewind of `message_sent_observed`, then of the other kinds about a person, so that what came after each send lands
+on the contacts the first rewind made; the README says what the first rewind alone leaves, and that the plugin does not
+consult Jason's do-not-contact register before it creates.
+
+The check reads a contact's notes 100 to a page, where 1.0.2 read 200; five pages, so a check now covers 500 notes within a
+day of the fact's moment, not 1,000. The manifest asks the plugin host for 512 MiB of memory (`memory_mb: 512`), where
+1.0.2 had the host's default of 64 MiB, which ended the check on a first page of a hundred long notes (25,000 characters
+each) as `plugin_memory_exceeded`; measured against the test stand-in, the longest check the host's 4 MiB cap on an answer
+allows, five pages, fits in 320 MiB and not in 256. An installation that lowered `Plugins:Limits:MaxMemoryMb` below 512
+refuses the package's manifest: a reload is refused whole and the plugins running keep running, and a start loads no
+plugin, until the ceiling is raised to 512 or more or the package is taken off with `jason plugin remove hubspot`.
+
+A read of the person from Jason whose answer was lost or late (the plugin host's `runtime_answer_lost` or
+`runtime_timeout`, of the class ambiguous) is handed on as transient under the same code and tried again, since
+`contact.get` is a read, where 1.0.2 ended the line. The README says when two lines about one send make two notes, a note
+deleted while the check pages among them, that a step a provider's own sequence sends creates no contact, what the
+package's memory is, what a page past the answer cap ends with and what a lowered ceiling does to it, that the contact's
+own computed activity fields move with any note, and that the notes search path is not yet proven against a real account.
+
 ## 1.0.2
 
 Words only; no change to the code. The README no longer promises a retry after a fixed number of seconds: a transient
