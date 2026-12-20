@@ -637,6 +637,9 @@ public class SubscriptionRunnerTests
     /// A backoff that ends between two of the loop's looks at the clock still starts its retry by itself: the look that
     /// takes what is due finds the retry a moment early, the next finds it due already, and the loop neither sleeps with
     /// no wake-up of its own nor waits for a line of another kind. Nothing moves the clock and nothing else wakes the loop.
+    /// The test pins the loop's reads of the clock one by one, the read for its delay included, by design: a later change
+    /// to how many times the loop reads the clock may turn it red for a reason other than the defect, and it then fails
+    /// closed, never passing for a loop that has the defect.
     /// </summary>
     [Fact]
     public async Task A_backoff_that_ends_between_two_of_the_loop_s_looks_at_the_clock_still_starts_its_retry_by_itself()
@@ -661,9 +664,10 @@ public class SubscriptionRunnerTests
             Assert.True(await DispatchHarness.EventuallyAsync(() => harness.Handlers.Requests.Count == 1 && clock.LoopReads == 2, Ct));
 
             // The turn's own read is the clock's, so the retry is due 30 s after noon; the loop's next look finds it a
-            // millisecond early, and every look after that finds it due.
+            // millisecond early, and every look after that finds it a millisecond past due: a look made later than the
+            // due moment, as every real second look is, and never on it, where a filter's ">" and ">=" would part.
             var due = new DateTimeOffset(Noon.AddSeconds(30));
-            clock.HoldLoopReads(due.AddMilliseconds(-1), due);
+            clock.HoldLoopReads(due.AddMilliseconds(-1), due.AddMilliseconds(1));
             answer.Set();
 
             var retried = await DispatchHarness.EventuallyAsync(() => harness.Handlers.Requests.Count == 2, Ct);
