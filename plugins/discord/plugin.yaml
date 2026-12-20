@@ -1,6 +1,6 @@
 manifest_version: 1
 id: discord
-version: 1.0.2
+version: 1.0.3
 kind: notification
 name: Discord
 description: Delivers Jason's notifications to a Discord channel through a webhook - the pointer the runtime composes, and nothing else.

@@ -219,6 +219,11 @@ public static class PluginRenderers
     /// asks for and the <c>jason plugin grant</c> command that grants it, in force at once, per capability in the
     /// manifest's order. A capability granted part of what it asks has no sentence: it is granted something, and the
     /// table counts the rest. The CLI compares granted with requested, as the table's counts do, and reads no manifest.
+    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the person's own address, a flow's or a
+    /// server's, so its sentence asks for that host and names the host the manifest declares only as the manifest's own,
+    /// which may not be the person's: a declared host is there as an example (a Teams flow's) or a default (ntfy's public
+    /// server), and offered as the answer it is the wrong one for anybody whose address is elsewhere. The CLI cannot tell
+    /// which of the two it is, so it never says.
     /// Null when there is nothing to say. What the manifest asks for is its author's text, so the sentence is shown inert.
     /// </summary>
     /// <param name="id">The plugin's id.</param>
@@ -247,8 +252,11 @@ public static class PluginRenderers
             : $"{id} is loaded and granted nothing.");
         foreach (var (key, verb, names) in asked)
         {
-            sentence.Append(verb is null
-                ? $" It asks for directories to write to; grant one with `jason plugin grant {id} --files <absolute path> --actor human:<Name>`."
+            sentence.Append(
+                verb is null
+                    ? $" It asks for directories to write to; grant one with `jason plugin grant {id} --files <absolute path> --actor human:<Name>`."
+                : key == "Http" && capabilities.AnyGrantedHost == true
+                    ? $" It asks to reach the host of the address you set (its manifest names {string.Join(", ", names)}, which may not be yours). Grant that host with `jason plugin grant {id} --http <the host of your address> --actor human:<Name>`, in force at once."
                 : $" It asks to {verb}: {string.Join(", ", names)}. Grant {(names.Count == 1 ? "it" : "them")} with `jason plugin grant {id} {GrantFlags[key]} --actor human:<Name>`, in force at once.");
         }
 

@@ -648,7 +648,7 @@ public sealed class PushoverPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.1", plugin.Manifest.Version);
+        Assert.Equal("1.0.2", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["api.pushover.net"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);

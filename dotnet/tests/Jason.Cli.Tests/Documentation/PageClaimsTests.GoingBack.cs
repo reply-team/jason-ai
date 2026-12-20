@@ -75,6 +75,7 @@ public partial class PageClaimsTests
         ("discord", "1.0.1 sha256:fe23ce4b5e08059f60003e5887ad2eeed303837459ef00ccea44024b70ea4cff"),
         ("hubspot", "1.0.0 sha256:cd43c18984e33e2cb7daf34d5b841d04b1c18612584112f0f9953fb73a8e08b5"),
         ("hubspot", "1.0.1 sha256:d793b30dc136656e323409e2cbda1b46a973639dc4722fc60b9e8e416041c277"),
+        ("hubspot", "1.0.2 sha256:4f59cc784d19701c6412d25c050405981712371a045793ae771be4db784e0cbb"),
         ("pushover", "1.0.0 sha256:b17111b556c88edc9905912bc5b2b71d4590bc97d0cdc0ca2851051d156b8aae"),
         ("teams", "1.0.0 sha256:786609800a162930b94d4ab943e238a0e48f6973c1255872463457283d4899a9"),
         ("ntfy", "1.0.4 sha256:14e8ba97b88ebe1dcc478fcc3f8589ec63ca0ac73736cd7c41990b73b9f0c3b9"),
@@ -82,11 +83,15 @@ public partial class PageClaimsTests
         ("resend-email", "1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17"),
         ("pipedrive", "1.0.0 sha256:25920dd00ff91050507c077678ec5d00ae00929acdd14b9ad1328402312bf8b4"),
         ("discord", "1.0.2 sha256:7ec4b67d2750313ae7ffe7a278fbccb7eaf79f67755f92d32649f52c2c5012ce"),
+        ("discord", "1.0.3 sha256:3f39e815f11a5b6df3374e6d88c7f57a099fe528d476397ac71c2a5854c33672"),
         ("pushover", "1.0.1 sha256:19c79943dccec8d9cead55ac7ccba254acb832cfaf28265498577c5cd312baad"),
+        ("pushover", "1.0.2 sha256:827d6d622d376fc5ef751b02a3182de921bfa42b578c2193041c55ca2b5ccbda"),
         ("teams", "1.0.1 sha256:24605e171a173599dd6304039eadbc7c3d28ec2a3e87eb68792311eb6ca9c6e9"),
+        ("teams", "1.0.2 sha256:74132fba5de42b63405e4a35cf7c9413e10daecd24aeab599c196c9e297f0a9c"),
         ("telegram", "1.0.2 sha256:9d3e2df2beb98642542c0241e39ba6521eecf6e66714b8b5e17f6bf6b6ff371f"),
         ("resend-email", "1.0.1 sha256:6a01a092d7cef950bbd0c3fa2a754174529dcb46e7f1e3decb9b13821481039e"),
         ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
+        ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
     ];
 
     /// <summary>

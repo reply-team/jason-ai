@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+Words only. The README's check step says that a granted host that is not your flow's, the example host left in or a mistyped one, is not named under `plugin_grants` either, since Teams takes any granted host: compare the two by eye.
+
 ## 1.0.1
 
 Words only. The refusal of a URL that holds a space or a `#` read "holds holds"; it now reads "holds has a space or a #".

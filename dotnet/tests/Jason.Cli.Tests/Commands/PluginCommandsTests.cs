@@ -409,6 +409,36 @@ public class PluginCommandsTests
             Lines(cli.Text)[^2..]);
     }
 
+    /// <summary>
+    /// The sentence <c>jason plugin install</c> says of a plugin that may reach the host of the person's own address is the
+    /// one <c>plugin list</c> and <c>plugin reload</c> say: it asks for the host of the address the person set, names the
+    /// manifest's host as the manifest's own, and never offers it as the host to grant. A declared host that is the
+    /// plugin's default (ntfy's public server) and one that is only an example (teams') read alike.
+    /// </summary>
+    [Theory]
+    [InlineData("list", "ntfy.sh")]
+    [InlineData("reload", "ntfy.sh")]
+    [InlineData("list", "prod-00.westus.logic.azure.com")]
+    [InlineData("reload", "localhost:8787")]
+    public async Task Human_mode_asks_for_the_host_of_the_person_s_own_address_where_the_manifest_says_any_granted_host(string verb, string declared)
+    {
+        var capabilities = new PluginCapabilitiesDto(null, new ListCapabilityDto([declared], []), null)
+        {
+            AnyGrantedHost = true,
+        };
+        using var cli = new CliRun(Serialize(OnePlugin(PluginStatus.Valid, capabilities)));
+
+        var exit = await cli.RunAsync("plugin", verb, "--human");
+
+        Assert.Equal(ExitCodes.Success, exit);
+        Assert.Equal(
+            "reply is loaded and granted nothing."
+            + $" It asks to reach the host of the address you set (its manifest names {declared}, which may not be yours)."
+            + " Grant that host with `jason plugin grant reply --http <the host of your address> --actor human:<Name>`, in force at once.",
+            Lines(cli.Text)[^1]);
+        Assert.DoesNotContain($"--http {declared}", cli.Text, StringComparison.Ordinal);
+    }
+
     /// <summary>What a manifest asks for and what a runtime says of it are text nobody wrote here: shown inert.</summary>
     [Theory]
     [InlineData("list")]

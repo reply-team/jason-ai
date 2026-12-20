@@ -2,6 +2,11 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+Words only; no change to the code. The README no longer promises a retry after a fixed number of seconds: a transient
+failure is tried again later, by the subscription's wait.
+
 ## 1.0.1
 
 A note is counted as written only when HubSpot answers its creation with a JSON object that has an `id`. Any other success

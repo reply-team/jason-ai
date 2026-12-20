@@ -2,6 +2,12 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.1
+
+Words only; no change to the code. The README names the second way a duplicate person can follow: one send, a run that
+fails after a confirmed create, and a search that does not yet show the new person at the retry. It says what a run without
+the read family ends with (`plugin_exception`, not `capability_not_granted`), and it promises no fixed time for a retry.
+
 ## 1.0.0
 
 First release. A subscriber of six journal kinds - `message_sent_observed`, `provider_send_observed`,

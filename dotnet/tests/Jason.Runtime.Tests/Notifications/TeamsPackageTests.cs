@@ -579,7 +579,7 @@ public sealed class TeamsPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.1", plugin.Manifest.Version);
+        Assert.Equal("1.0.2", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.True(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
         Assert.Equal(["prod-00.westus.logic.azure.com"], plugin.Manifest.Capabilities.Http.Hosts);

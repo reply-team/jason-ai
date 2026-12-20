@@ -1136,7 +1136,7 @@ public sealed class PipedrivePackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.0.0", plugin.Manifest.Version);
+        Assert.Equal("1.0.1", plugin.Manifest.Version);
         Assert.Equal(["api.pipedrive.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -1211,6 +1211,16 @@ public sealed class PipedrivePackageTests
         Assert.DoesNotContain("never make two persons", flat, StringComparison.Ordinal);
         Assert.Contains("**How soon the search shows a person just made.**", readme, StringComparison.Ordinal);
         Assert.Contains("`capability_not_granted`", readme, StringComparison.Ordinal);
+        Assert.Contains("ends `plugin_exception`, the host's code", flat, StringComparison.Ordinal);
+        Assert.Contains("second way, with one send: creating is on, the person is created and confirmed", flat, StringComparison.Ordinal);
+        Assert.Contains("No number of seconds is promised as safe", flat, StringComparison.Ordinal);
+        foreach (var package in new[] { "pipedrive", "hubspot", "journal-forwarder" })
+        {
+            var text = Regex.Replace(File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", package, "README.md")), "\\s+", " ");
+            Assert.DoesNotContain("30, 60 and 120", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("after 30 seconds", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("at least 30 seconds", text, StringComparison.Ordinal);
+        }
         Assert.DoesNotContain("`http_host_not_allowed`", readme, StringComparison.Ordinal);
         Assert.Contains("a host other than `api.pipedrive.com` was granted", flat, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(pipedrive_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
