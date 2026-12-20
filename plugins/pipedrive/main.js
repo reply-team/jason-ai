@@ -433,13 +433,18 @@ function skipped(input, reason) {
   return answer(input, { outcome: "skipped", reason });
 }
 
-// The person Jason holds, or null where Jason holds none by the line's id. Any other refusal of the API goes on as it came.
+// The person Jason holds, or null where Jason holds none by the line's id. A read whose answer was lost or late (the door's
+// class ambiguous: it "may have acted") goes on as transient under the door's own code, since contact.get is a read and safe
+// to repeat; any other refusal of the API goes on as it came.
 function person(contactId) {
   try {
     return host.call("contact.get", { contact_id: contactId });
   } catch (refused) {
     if (refused && refused.code === "contact_not_found") {
       return null;
+    }
+    if (refused && refused.class === "ambiguous" && typeof refused.code === "string") {
+      throw host.fail({ class: "transient", code: refused.code, message: "Jason's answer to contact.get was lost or late; the read is safe to repeat" });
     }
     throw refused;
   }

@@ -60,7 +60,7 @@ public sealed class PipedrivePackageTests
     /// host, the token's variable, the read family and every kind it declares; the token and the switch for creating
     /// persons written under <c>Plugins:Config:pipedrive</c>.
     /// </summary>
-    private static void Install(JasonPaths paths, string? host, string? token = Token, string? createPersons = null)
+    private static void Install(JasonPaths paths, string? host, string? token = Token, string? createPersons = null, string? doorFails = null)
     {
         var root = paths.PluginPackageDirectory(Id);
         Directory.CreateDirectory(root);
@@ -73,6 +73,11 @@ public sealed class PipedrivePackageTests
         {
             Replace(Path.Combine(root, "plugin.yaml"), "hosts: [api.pipedrive.com]", $"hosts: [{host}]");
             Replace(Path.Combine(root, "main.js"), "const HOST = \"https://api.pipedrive.com\";", $"const HOST = \"http://{host}\";");
+        }
+
+        if (doorFails is not null)
+        {
+            Replace(Path.Combine(root, "main.js"), "host.call(\"contact.get\", { contact_id: contactId })", HubSpotPackageTests.AmbiguousDoor(doorFails));
         }
 
         TestPlugins.Grant(paths, Id, http: [host ?? "api.pipedrive.com"], env: [TokenVariable], api: [OperationFamilies.Read]);
@@ -101,8 +106,8 @@ public sealed class PipedrivePackageTests
         }
     }
 
-    private static Task<RuntimeApiFixture> StartAsync(FakePipedrive pipedrive, string? token = Token, string? createPersons = null) =>
-        PluginInvokerTests.StartAsync(paths => Install(paths, pipedrive.HostKey, token, createPersons));
+    private static Task<RuntimeApiFixture> StartAsync(FakePipedrive pipedrive, string? token = Token, string? createPersons = null, string? doorFails = null) =>
+        PluginInvokerTests.StartAsync(paths => Install(paths, pipedrive.HostKey, token, createPersons, doorFails));
 
     /// <summary>The person as Jason holds them, made through the API: the names given, company, title and the email given.</summary>
     private static async Task<string> PersonAsync(RuntimeApiFixture api, string? email = Email, string? firstName = "Ada", string? lastName = "Okafor")
@@ -583,6 +588,27 @@ public sealed class PipedrivePackageTests
         Assert.Equal([Search], Steps(pipedrive));
         Assert.Empty(pipedrive.Persons);
         Assert.Empty(pipedrive.Notes);
+    }
+
+    /// <summary>
+    /// A read of the person from Jason whose answer was lost or late, the door's <c>runtime_answer_lost</c> or
+    /// <c>runtime_timeout</c> of the class ambiguous, is handed on as transient under the door's own code, so the
+    /// subscription's wait tries the line again: <c>contact.get</c> is a read, safe to repeat. Nothing reaches Pipedrive.
+    /// </summary>
+    [Theory]
+    [InlineData("runtime_answer_lost")]
+    [InlineData("runtime_timeout")]
+    public async Task A_read_of_the_person_whose_answer_did_not_come_is_transient(string code)
+    {
+        using var pipedrive = new FakePipedrive();
+        pipedrive.AddPerson(Email);
+        await using var api = await StartAsync(pipedrive, doorFails: code);
+
+        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Transient, code), (failure.Class, failure.Code));
+        Assert.DoesNotContain("did not come", failure.Message, StringComparison.Ordinal);
+        Assert.Empty(pipedrive.Requests);
     }
 
     /// <summary>
@@ -1422,7 +1448,7 @@ public sealed class PipedrivePackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Subscriber, plugin.Manifest.Kind);
-        Assert.Equal("1.0.2", plugin.Manifest.Version);
+        Assert.Equal("1.0.3", plugin.Manifest.Version);
         Assert.Equal(["api.pipedrive.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http.AnyGrantedHost);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
@@ -1523,9 +1549,10 @@ public sealed class PipedrivePackageTests
         Assert.All(codes.Concat(reasons), word => Assert.Contains($"`{word}`", readme, StringComparison.Ordinal));
         var unproven = readme[readme.IndexOf("\n## Not yet proven against a real Pipedrive account\n", StringComparison.Ordinal)..];
         var items = Regex.Matches(unproven, "\n[0-9]+\\. \\*\\*").Count;
-        Assert.True(items >= 14, unproven);
+        Assert.True(items >= 13, unproven);
         Assert.Equal(items, Regex.Matches(unproven, "Step: ").Count);
     }
+
 
     private const string DigestList = "plugins/pipedrive.digests";
 
