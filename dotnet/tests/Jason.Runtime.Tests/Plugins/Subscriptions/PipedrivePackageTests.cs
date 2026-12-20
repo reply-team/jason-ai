@@ -805,6 +805,7 @@ public sealed class PipedrivePackageTests
     [InlineData(403, false, "permanent", "pipedrive_forbidden")]
     [InlineData(403, true, "transient", "pipedrive_rate_limited")]
     [InlineData(429, false, "transient", "pipedrive_rate_limited")]
+    [InlineData(408, false, "transient", "pipedrive_unavailable")]
     [InlineData(500, false, "transient", "pipedrive_unavailable")]
     [InlineData(400, false, "permanent", "pipedrive_refused")]
     public async Task A_refusal_at_the_list_ends_in_its_class_and_code_and_nobody_is_created(int status, bool html, string failureClass, string code)
@@ -825,6 +826,27 @@ public sealed class PipedrivePackageTests
         Assert.Equal([Search, Search, Newest], Steps(pipedrive));
         Assert.Empty(pipedrive.Persons);
         Assert.DoesNotContain(Words, InvocationFiles(api) + failure.Message, StringComparison.Ordinal);
+        NoAddressIn(InvocationFiles(api) + RuntimeLogs(api) + failure.Message + failure.Details?.ToJsonString());
+    }
+
+    /// <summary>
+    /// A list read that gets no answer at all (the host reports status 0) is Pipedrive not answering for now: transient,
+    /// and nothing is created.
+    /// </summary>
+    [Fact]
+    public async Task A_list_that_gets_no_answer_is_transient_and_nobody_is_created()
+    {
+        using var pipedrive = new FakePipedrive
+        {
+            Override = request => Step(request) == Newest ? FakePipedrive.Reply.Lost : null,
+        };
+        await using var api = await StartAsync(pipedrive, createPersons: "true");
+
+        var failure = Failure(await HandAsync(api, Line("message_sent_observed", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Transient, "pipedrive_unavailable"), (failure.Class, failure.Code));
+        Assert.Equal([Search, Search, Newest], Steps(pipedrive));
+        Assert.Empty(pipedrive.Persons);
         NoAddressIn(InvocationFiles(api) + RuntimeLogs(api) + failure.Message + failure.Details?.ToJsonString());
     }
 
@@ -1449,7 +1471,8 @@ public sealed class PipedrivePackageTests
         Assert.Equal(8, pages);
         Assert.Equal(100, int.Parse(Regex.Match(code, "const NEWEST = ([0-9]+);").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
         var most = Math.Max(3 + pages + 1, 3 + 1 + 1 + 1);
-        Assert.True(most * perCall <= limit, $"{most} calls of {perCall} ms exceed the limit of {limit} ms");
+        Assert.Equal(12, most);
+        Assert.True(most * perCall <= 110_000 && most * perCall < limit, $"{most} calls of {perCall} ms leave less than 10 s of the limit of {limit} ms");
     }
 
     /// <summary>
