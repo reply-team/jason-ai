@@ -317,8 +317,8 @@ public class RuntimeStatusCommandTests
     private static readonly DateTimeOffset NineOhSix = new(2026, 10, 1, 9, 6, 0, TimeSpan.Zero);
 
     /// <summary>A plugin channel that is on, has sent what <paramref name="outcome"/> says, and reads <paramref name="readiness"/> now.</summary>
-    private static NotificationChannelInfo Plugin(string id, string readiness, string? readinessDetail, string? outcome = null, string? code = null) =>
-        new(id, "plugin", true, outcome, null, code, code is null ? null : "transient", null, outcome is null ? null : NineOhSix, Readiness: readiness, ReadinessDetail: readinessDetail);
+    private static NotificationChannelInfo Plugin(string id, string readiness, string? readinessDetail, string? outcome = null, string? code = null, string? reason = null, string? detail = null) =>
+        new(id, "plugin", true, outcome, reason, code, code is null ? null : "transient", detail, outcome is null ? null : NineOhSix, Readiness: readiness, ReadinessDetail: readinessDetail);
 
     /// <summary>The channels a recorded exchange answered, which are the notifications section's own shape.</summary>
     private static NotificationsInfo Recorded(string operation, string name)
@@ -398,6 +398,25 @@ public class RuntimeStatusCommandTests
         {
             InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "unavailable", "not loaded", "failed", "notification_unreachable")], "ntf_01K", NineOhSix)),
             "ntfy on, cannot deliver: unavailable (not loaded); last failed (notification_unreachable) at 09:06 UTC"
+        },
+
+        // The reason a notification was refused is the reason the channel cannot deliver now: said once, not twice. A refusal
+        // for another reason, or with another thing missing, is still history and is said after.
+        {
+            InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "binding_invalid", "/topic required", "not_attempted", reason: "binding_invalid", detail: "/topic required")], "ntf_01K", NineOhSix)),
+            "ntfy on, cannot deliver: binding_invalid (/topic required)"
+        },
+        {
+            InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "binding_invalid", null, "not_attempted", reason: "binding_invalid")], "ntf_01K", NineOhSix)),
+            "ntfy on, cannot deliver: binding_invalid"
+        },
+        {
+            InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "binding_invalid", "/topic required", "not_attempted", reason: "unavailable", detail: "not loaded")], "ntf_01K", NineOhSix)),
+            "ntfy on, cannot deliver: binding_invalid (/topic required); last not attempted (unavailable: not loaded)"
+        },
+        {
+            InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "binding_invalid", "/topic required", "not_attempted", reason: "binding_invalid", detail: "/server must be a URL")], "ntf_01K", NineOhSix)),
+            "ntfy on, cannot deliver: binding_invalid (/topic required); last not attempted (binding_invalid: /server must be a URL)"
         },
 
         // A channel that reads ready says what it did last, as it always has.

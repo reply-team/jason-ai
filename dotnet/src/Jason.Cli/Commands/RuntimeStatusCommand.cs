@@ -163,7 +163,7 @@ public static class RuntimeStatusCommand
     /// toast with no desktop says it before anything has been sent, because that is decided when the runtime starts —
     /// a runtime in session 0 is the one place nothing it shows can reach a person — and says it again when one of this
     /// runtime's own sends found none. A plugin channel whose readiness is not <c>ready</c> says first that it cannot
-    /// deliver and why, as the runtime read it, and what it did before only after that, as history.
+    /// deliver and why, as the runtime read it, and what it did before only after that, as history, unless that was a refusal for the very reason it now gives.
     /// </summary>
     private static string Notifications(NotificationsInfo? notifications, DateTimeOffset startedAt)
     {
@@ -199,7 +199,10 @@ public static class RuntimeStatusCommand
                 var cannot = channel.ReadinessDetail is { } missing
                     ? $"{channel.Channel} on, cannot deliver: {readiness} ({missing})"
                     : $"{channel.Channel} on, cannot deliver: {readiness}";
-                return Last(channel, startedAt, at) is { } last ? $"{cannot}; last {last}" : cannot;
+
+                // A refusal for this very reason, with this very thing missing, is what the line already says: once is enough.
+                var repeats = channel.Outcome == ChannelResults.NotAttempted && channel.Reason == readiness && channel.Detail == channel.ReadinessDetail;
+                return !repeats && Last(channel, startedAt, at) is { } last ? $"{cannot}; last {last}" : cannot;
             }
 
             // The person's own earlier "off" on a channel that is on again: nothing sent since, which is not "yet".

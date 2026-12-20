@@ -411,34 +411,40 @@ public sealed class PluginInstallCommandTests : IDisposable
     }
 
     /// <summary>
-    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the person's own address — a Teams flow's, a
-    /// server of their own — so the next step says to grant that host, and never offers the host the manifest names, which
-    /// for teams is the example Microsoft's documentation gives: granted, it is refused at the first send. The shape is
-    /// teams' own manifest as the runtime answers it: one declared host, any_granted_host, one variable, nothing granted.
+    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the person's own address — a Teams flow's, an
+    /// ntfy server's, a receiver's — so the next step asks for that host. The host its manifest names is said as the
+    /// manifest's own, which may not be the person's, and is never the host to grant: for teams it is the example Microsoft's
+    /// documentation gives, granted, it is refused at the first send; for ntfy and the journal forwarder it is the default
+    /// the person may or may not use. The shapes are the three shipped manifests' own as the runtime answers them: the
+    /// declared host, any_granted_host, the variables, nothing granted.
     /// </summary>
-    [Fact]
-    public async Task Install_of_a_plugin_that_may_reach_any_granted_host_says_to_grant_the_host_of_the_person_s_own_address()
+    [Theory]
+    [InlineData("teams", "prod-00.westus.logic.azure.com", "TEAMS_WEBHOOK_URL")]
+    [InlineData("ntfy", "ntfy.sh", "NTFY_TOKEN")]
+    [InlineData("journal-forwarder", "localhost:8787", "JOURNAL_FORWARDER_URL|JOURNAL_FORWARDER_TOKEN|JOURNAL_FORWARDER_FILE")]
+    public async Task Install_of_a_plugin_that_may_reach_any_granted_host_asks_for_the_host_of_the_person_s_own_address(string id, string declared, string variables)
     {
-        var (release, _) = Release(id: "teams");
+        var (release, _) = Release(id: id);
         _paths.WriteDescriptor(Live);
-        var teams = new PluginCapabilitiesDto(null, new ListCapabilityDto(["prod-00.westus.logic.azure.com"], []), new ListCapabilityDto(["TEAMS_WEBHOOK_URL"], []))
+        var names = variables.Split('|');
+        var capabilities = new PluginCapabilitiesDto(null, new ListCapabilityDto([declared], []), new ListCapabilityDto(names, []))
         {
             AnyGrantedHost = true,
         };
-        _reload = () => Answered(PluginStatus.Valid, [], "teams", teams);
+        _reload = () => Answered(PluginStatus.Valid, [], id, capabilities);
 
-        var exit = await RunAsync(release, "plugin", "install", "teams", "--human");
+        var exit = await RunAsync(release, "plugin", "install", id, "--human");
 
         Assert.True(exit == ExitCodes.Success, _out.ToString() + _error.ToString());
         var lines = _out.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(2, lines.Length);
         Assert.Equal(
-            "teams is loaded and granted nothing."
-            + " It asks to reach the host of your own address, whichever host that is."
-            + " Grant it with `jason plugin grant teams --http <the host of your address> --actor human:<Name>`, in force at once."
-            + " It asks to read: TEAMS_WEBHOOK_URL. Grant it with `jason plugin grant teams --env <name> --actor human:<Name>`, in force at once.",
+            $"{id} is loaded and granted nothing."
+            + $" It asks to reach the host of the address you set (its manifest names {declared}, which may not be yours)."
+            + $" Grant that host with `jason plugin grant {id} --http <the host of your address> --actor human:<Name>`, in force at once."
+            + $" It asks to read: {string.Join(", ", names)}. Grant {(names.Length == 1 ? "it" : "them")} with `jason plugin grant {id} --env <name> --actor human:<Name>`, in force at once.",
             lines[1]);
-        Assert.DoesNotContain("prod-00.westus.logic.azure.com", lines[1], StringComparison.Ordinal);
+        Assert.DoesNotContain($"--http {declared}", lines[1], StringComparison.Ordinal);
     }
 
     /// <summary>
