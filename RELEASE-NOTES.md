@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.4-rc.5
+# Jason 0.52.4
 
 Jason 0.52.4 brings the plugin store to Jason. You can now see which plugins exist, including the ones the Reply team plans
 and has not built, look at one in full, keep the plugins you placed in step with the release, take one off, and, if you
@@ -111,3 +111,7 @@ Your agent can offer a plugin from the conversation when you ask for something J
   the package as `plugins/.old-<id>-<n>` in your plugins folder, and a route that still names the plugin then keeps the
   next start from loading any plugin. The page says how to put it back.
   [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md).
+- In Claude Code's desktop app on Windows (Claude for Windows 19.39161.1), after a press under a card, the plugin strip's
+  Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
+  move, so the message and what it brings may be below the window until you scroll down.
+  [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
