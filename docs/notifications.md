@@ -272,7 +272,7 @@ such a unit exists only while the person is signed in.
   UI's.
 
 A notification plugin reaches wherever its service does — a phone following an ntfy topic, a Slack channel, a Telegram
-chat, a Discord channel — whatever session the runtime runs in.
+chat, a Discord channel, a Microsoft Teams channel — whatever session the runtime runs in.
 
 ## 5. What happened to each one
 
@@ -419,7 +419,7 @@ jason journal list --kind notification_sent
   **What stays**: the notifications already in the notification center, which are the person's to dismiss, and Windows'
   own database of them.
 
-## 8. ntfy, Slack, Telegram, Discord and other plugins
+## 8. ntfy, Slack, Telegram, Discord, Microsoft Teams and other plugins
 
 A notification plugin is a channel only when it is named, under `Notifications:Plugins:<id>`, with its `Binding` — or
 with `"Enabled": true` for a plugin that needs none, because the settings file drops an empty object. It is granted
@@ -429,8 +429,8 @@ for a runtime started at logon, is the account's logon environment rather than a
 
 Three are published with every release from 0.32.0 on, each placed by `jason plugin install <id>`:
 [ntfy](../plugins/ntfy/README.md), the reference plugin, [Slack](../plugins/slack/README.md) and
-[Telegram](../plugins/telegram/README.md). A fourth is published with every release from 0.52.5 on, placed the same
-way: [Discord](../plugins/discord/README.md). Writing one is
+[Telegram](../plugins/telegram/README.md). A fourth and a fifth are published with every release from 0.52.5 on, placed
+the same way: [Discord](../plugins/discord/README.md) and [Microsoft Teams](../plugins/teams/README.md). Writing one is
 [plugins.md](plugins.md) §14; what it is invoked for is the delivery contract
 [`notification.send`](contracts/notifications/notification.send.md).
 

@@ -32,6 +32,7 @@ at this version and released only after its tests passed.
 | `jason-plugin-slack.zip` | the Slack plugin's package: the files of `plugins/slack` at `v{{version}}`, which `jason plugin install slack` places in `~/.jason/plugins/slack` |
 | `jason-plugin-telegram.zip` | the Telegram plugin's package: the files of `plugins/telegram` at `v{{version}}`, which `jason plugin install telegram` places in `~/.jason/plugins/telegram` |
 | `jason-plugin-discord.zip` | the Discord plugin's package: the files of `plugins/discord` at `v{{version}}`, which `jason plugin install discord` places in `~/.jason/plugins/discord` |
+| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at `v{{version}}`, which `jason plugin install teams` places in `~/.jason/plugins/teams` |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |
 | `jason-skills.zip` | the skills' package: `skills/` at `v{{version}}` and a `source.json` naming the tag and its commit, which `jason skills install` deploys when it is given no `--source` |
 | `jason-desktop-windows-x64-setup.exe` | Jason Desktop for Windows on x64: the installer, signed |
@@ -58,7 +59,7 @@ included) and `THIRD-PARTY-NOTICES`, nothing else. The Reply plugin's package is
 `checksums.txt` and the manifest's content digest; step 3 of `docs/golden-path.md` runs it. The journal forwarder's
 package is installed the same way, by `jason plugin install journal-forwarder`, into
 `~/.jason/plugins/journal-forwarder`; its README says how a receiver on another host takes a grant and a configuration
-and no edit of the package. The packages of ntfy, Slack, Telegram and Discord are installed the same way, each by
+and no edit of the package. The packages of ntfy, Slack, Telegram, Discord and Microsoft Teams are installed the same way, each by
 `jason plugin install <id>`, into `~/.jason/plugins/<id>`; each one's README says what it takes to name it as a
 notification channel. The UI's package is placed by `jason ui install`, which the install guide runs and
 `jason update apply` runs at its end.
