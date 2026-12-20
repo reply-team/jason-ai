@@ -126,8 +126,7 @@ Every outcome is a line in the journal (`jason journal list --kind notification_
 | `failed` `notification_unreachable` (transient) | no answer, a 429 or a 5xx, or a 2xx that is not a Bot API answer. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401 or 404, or no token at all |
 | `failed` `notification_refused` (permanent) | any other 4xx (400 and 403 included), a redirect, or a 2xx that says `ok: false` |
-| `failed` `http_host_not_allowed` (permanent) | the host is not both in the manifest and in the grant |
-| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after the install |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after the install, or a host other than `api.telegram.org` is granted |
 | `not_attempted` `binding_invalid` | the binding has no `chat`, a `chat` in neither form above, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 
