@@ -1,9 +1,9 @@
 manifest_version: 1
 id: hubspot
-version: 1.0.2
+version: 1.0.3
 kind: subscriber
 name: HubSpot
-description: Adds a note to the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes and deletes nothing, and creates a contact only where you turn that on.
+description: Adds a note to the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a contact only for a message Jason sent, where you turn that on.
 homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/hubspot
 contracts:
   protocol: [1]

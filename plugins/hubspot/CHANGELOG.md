@@ -2,6 +2,21 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.3
+
+With `create_contacts` on, a contact is created only for a message Jason sent (`message_sent_observed`), the rule the
+Pipedrive plugin has. A send read from the account's events, a bounce, a reply and a verdict about an address HubSpot does
+not hold are skipped as `contact_not_in_hubspot`, creating on or not, where 1.0.2 created a contact for each of them, a hard
+bounce's undeliverable address among them. Creating on later brings earlier sends in by a rewind of
+`message_sent_observed`.
+
+The check reads a contact's notes 100 to a page, where 1.0.2 read 200; five pages, so a check now covers 500 notes within a
+day of the fact's moment, not 1,000. A read of the person from Jason whose answer was lost or late (the plugin host's
+`runtime_answer_lost` or `runtime_timeout`, of the class ambiguous) is handed on as transient under the same code and tried
+again, since `contact.get` is a read, where 1.0.2 ended the line. The README says when two lines about one send make two
+notes, what a check of long notes ends with, that the contact's own computed activity fields move with any note, and that
+the notes search path is not yet proven against a real account.
+
 ## 1.0.2
 
 Words only; no change to the code. The README no longer promises a retry after a fixed number of seconds: a transient
