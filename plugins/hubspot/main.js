@@ -15,9 +15,9 @@ const API = "https://api.hubapi.com/crm/v3";
 const NOTE_TO_CONTACT = 202;
 
 // The replay check reads the contact's notes whose moment is within a day of the fact's, 100 at a page, five pages at most.
-// HubSpot takes a note's body of up to 65,536 characters. A page of 100 notes of up to about 41,000 characters stays
+// HubSpot takes a note's body of up to 65,536 characters. A page of 100 notes of up to about 41,000 characters of Latin text (a byte each) stays
 // under the plugin host's cap on an answer (4 MiB by default), where a page of HubSpot's maximum of 200 would hold only
-// notes half as long; a page of longer notes is cut short and ends hubspot_answer_unreadable, with nothing written.
+// notes half as long; a page of longer notes is cut short and ends hubspot_answer_unreadable, with no note written.
 const DAY_MS = 86400000;
 const PAGE = 100;
 const PAGES = 5;

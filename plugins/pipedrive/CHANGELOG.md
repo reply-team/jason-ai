@@ -12,7 +12,10 @@ The README says when two lines about one send make two notes, that the offset pa
 that a step a provider's own sequence sends creates no person, that a fact can be skipped while the search does not yet
 show a person just made, that an address over 100 characters is refused by the search, that a page of notes past the
 answer cap ends `pipedrive_answer_unreadable`, what an installation that lowered `Plugins:Limits:MaxMemoryMb` gets (a
-reload refused whole while the running plugins keep running, a start with no plugin loaded) and the way out, that
+reload refused whole while the running plugins keep running, a start with no plugin loaded) and the way out, `jason plugin remove
+pipedrive` or a raised ceiling, how earlier sends are brought in when creating is turned on later (a rewind of
+`message_sent_observed`, then of the other kinds about a person, and what the first rewind alone leaves, among it that the
+plugin does not consult Jason's do-not-contact register before it creates), that
 the person's own computed fields move with any note, and it moves the format of a note's `add_time` from the unproven list
 to what Pipedrive's reference states.
 
