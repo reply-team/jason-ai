@@ -1,0 +1,251 @@
+# The Pipedrive plugin
+
+What Jason did and what came back, written down on the Pipedrive person it concerns: for each message Jason sent, each
+reply, Jason's verdict on a reply, each bounce and each opt-out, one note on the person in
+[Pipedrive](https://www.pipedrive.com). Facts and classification only, never a reply's text.
+
+**Proven against Pipedrive's documentation only, not yet against a real Pipedrive account.** Its tests run against a
+stand-in that answers in the shapes Pipedrive's API reference gives; what that reference leaves open is listed under
+[Not yet proven against a real Pipedrive account](#not-yet-proven-against-a-real-pipedrive-account), each with the one
+step that settles it.
+
+## What it does
+
+One thing: the subscription contract
+[`subscription.handle`](../../docs/contracts/subscriptions/subscription.handle.md), for six journal kinds. For each line of
+a kind you grant it, after Jason wrote the line, it finds the Pipedrive person by the person's email address, looks
+whether it already wrote this fact on that person, and if not adds one note:
+
+| Journal kind | The note says |
+|---|---|
+| `message_sent_observed` | Jason sent a message by email (or LinkedIn) in the campaign, and through which plugin. |
+| `provider_send_observed` | A message went in the provider's campaign behind the Jason campaign, read from the account. |
+| `message_bounce_observed` | A message Jason sent bounced: hard or soft, with the provider's own word for it; where the bounce stops the address, that Jason stopped writing to it. |
+| `inbound_reply_observed` | The person wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does. |
+| `reply_classified` | The verdict on a reply: its category, what the reply is, how sure the verdict is, and what is to be done. It is called a verdict recorded by a person where a person recorded it, and Jason's verdict otherwise; one recorded under Jason's chat marker is Jason's, and says it is not a person's own verdict. |
+| `suppression_added` | The address was put on Jason's do-not-contact list. |
+
+A note, not an activity: an activity in Pipedrive is an appointment or a task on someone's calendar, with an assignee and
+a type, and a fact Jason observed is neither. The note's time (`add_time`) is the fact's own, when the message went,
+bounced or arrived, in UTC, and its last line is a marker such as `jason:line:jrn_01K…` that the plugin finds the note by
+when the same line comes again.
+
+**Which person.** The person is found by Pipedrive's search, exactly, on the email field, and counts as found only where
+one of its addresses is the address Jason holds, without regard to case. Pipedrive lets two persons hold one address.
+Where several persons hold the address, the note goes to the one with the lowest id, every time, so every fact about one
+person lands on the same Pipedrive person, and a line handed again finds its note there; this holds while the persons
+holding the address do not change. Where someone later adds the address to an older person, or the token's user comes to
+see one it could not, new facts go to that person, and a rewind writes the earlier facts again there.
+
+**What it never does.** It never reads or writes a reply's text: no kind it takes carries one, and the one Runtime API
+operation it calls is `contact.get`, for the address; the operations that read a conversation are never granted to any
+plugin. It never changes or deletes a Pipedrive record: every request is a `GET` that searches or lists, or a `POST` that
+adds, and a person Pipedrive already holds is used as it stands. It creates no deal, no organization and no activity. It
+writes nothing into Jason. It creates a person only where you turn that on, and only for a message Jason sent
+([below](#creating-persons)).
+
+**What leaves the machine** is requests to `api.pipedrive.com`. The person's email address is sent to Pipedrive in the
+query of the search request, as Pipedrive's own API asks: Pipedrive finds a person by address only through a search
+whose term is in the URL. The plugin host logs a request's path and never its query, so the address is in no log line,
+failure or envelope of Jason's; Pipedrive's own records of the requests it served may keep it. Besides the address go the
+Pipedrive ids of the person and its notes, and the note itself, which carries the campaign's name and, for a reply, the
+person's name as Jason holds it. With creating persons on, the address and the person's first and last name go in the body of the request
+that creates the person, too.
+The token goes in the `x-api-token` header of every request, as Pipedrive's reference asks, and never in a URL.
+
+## What you need
+
+- **A Pipedrive company account** and the API token of one of its users (next section).
+- **A Jason release that publishes the package**, from 0.52.5 on, which installs it with `jason plugin install pipedrive`.
+
+## The token
+
+The plugin sends a user's personal API token in the `x-api-token` header. In Pipedrive, open the account menu (top right)
+→ *Company settings* → *Personal preferences* → *API*, or go to <https://app.pipedrive.com/settings/api>, and copy the
+token ([Pipedrive's page](https://pipedrive.readme.io/docs/how-to-find-the-api-token)). There are no scopes to choose:
+"an API token is tied to a specific user and company, giving access to all user's data"
+([Pipedrive's page](https://pipedrive.readme.io/docs/core-api-concepts-authentication)). What that means here:
+
+- **Take the token of a user who sees every person**: an admin, or a user whose visibility covers the entire company. A
+  person that user cannot see is, for the plugin, a person Pipedrive does not hold; with creating persons on, a second
+  person would be made for a message Jason sent.
+- **Every note's author is that user.** Pipedrive says that "only an admin can change the author" of a note.
+- **One company per installation.** A user has a different token for each company they belong to, and the plugin writes
+  into the company whose token it holds.
+- **One token at a time.** Pipedrive keeps one active token per user: making a new one ends the old, which then answers
+  401 (`pipedrive_unauthorized`) until you give the plugin the new one.
+
+## Installing it
+
+**1. Install the package.** Every release of Jason from 0.52.5 on publishes it as `jason-plugin-pipedrive.zip`, listed
+in that release's `checksums.txt`, and the Jason you run installs the one its own release published:
+
+```sh
+jason plugin install pipedrive
+```
+
+**2. Give it the token.** Keep it out of `settings.json`: give it as a variable of the runtime's environment,
+`JASON_Plugins__Config__pipedrive__token`, and restart the runtime. Or set `PIPEDRIVE_API_TOKEN` in the runtime's
+environment and grant the plugin that variable (`--env PIPEDRIVE_API_TOKEN` below). The key `token` under
+`Plugins:Config:pipedrive` comes first, the variable after it. Why a secret stays out of `settings.json` is in
+[docs/plugins.md](../../docs/plugins.md), section 6 (`host.config`).
+
+**3. Grant it what it asks for**, each with your name:
+
+```sh
+jason plugin grant pipedrive --http api.pipedrive.com --actor human:<Your name>
+jason plugin grant pipedrive --api read --actor human:<Your name>
+jason plugin grant pipedrive --subscription '*' --actor human:<Your name>
+```
+
+`--subscription '*'` admits the six kinds; name one kind at a time instead to take fewer. Add
+`jason plugin grant pipedrive --env PIPEDRIVE_API_TOKEN --actor human:<Your name>` where the token is in
+`PIPEDRIVE_API_TOKEN`. A run that ends `capability_not_granted` was not granted the host at all, or a host other than
+`api.pipedrive.com` was granted (the plugin asks for that one host, so another is dropped when the plugin loads), or the
+read family was not granted, for `contact.get`: run the grant above.
+
+**4. From then on**, each new line of a granted kind becomes a note. A kind starts after the journal's last line, never at
+its beginning. Older facts come only when you ask for them, by `jason subscription rewind`, which is safe: a fact already
+written is found and not written again.
+
+## Creating persons
+
+By default a fact about a person Pipedrive does not hold is skipped. To have the plugin create the person for a message
+Jason sent, set `create_persons` to `true`:
+
+```json
+{ "Plugins": { "Config": { "pipedrive": { "create_persons": "true" } } } }
+```
+
+and run `jason plugin reload`. The boolean `true`, without quotes, works the same: a setting comes to a plugin as text,
+so it arrives as `True`, and the plugin reads the word without regard to case. Any other value leaves creating off.
+
+Only `message_sent_observed` creates. Its lines are handled one at a time, and before it creates, the plugin searches once
+more and uses a person the search shows since the first search. A duplicate person can still follow two sends to one new
+address handled while Pipedrive's search has not yet indexed the person the first one made: two campaigns, or an email
+and a LinkedIn step, in one scan. Pipedrive's pages do not say how soon its search shows a new person
+([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A create whose answer was lost, came
+back as an answer Pipedrive's reference does not describe, or was a 5xx other than 503, is not tried again, since the
+retry could make a second person: it ends `pipedrive_create_unconfirmed` ([below](#failures)). The person
+is created with the address as its primary email, and with the first and last name Jason holds where both are set, else
+the one name set, else the address as the name; with no organization, which in Pipedrive is a record of its own. Every
+other kind about a person Pipedrive does not hold is skipped (`person_not_in_pipedrive`), creating on or not. A send read
+from the account's events shares its note with the message Jason sent, so it is not lost. A reply, a verdict or a bounce
+that comes before any message of Jason's made the person is: rewind its kind to that line once the person exists.
+
+## What becomes of each line
+
+`jason subscription runs --kind <kind>` shows each line's run and the envelope the plugin answered, under the key
+`pipedrive`:
+
+- `{"outcome": "written", "person": "<id>", "note": "<id>"}`: the note was added.
+- `{"outcome": "already_written", "person": "<id>"}`: the person already has this fact's note; nothing was written.
+- `{"outcome": "skipped", "reason": "…"}`: nothing was written, and this is no failure. The reasons:
+  `no_contact_on_line` (the line names no contact), `contact_not_in_jason`, `no_email` (Jason holds no email address for
+  the person), `person_not_in_pipedrive` (and the kind is not one that creates, or creating persons is off),
+  `channel_not_email` (an opt-out of a phone number or another channel).
+
+## Failures
+
+| Code | Class | Means |
+|---|---|---|
+| `pipedrive_token_missing` | permanent | No token in the settings or the environment. |
+| `pipedrive_unauthorized` | permanent | Pipedrive refused the token (401): paste a current one. A token replaced by a new one ends this way. |
+| `pipedrive_forbidden` | permanent | Pipedrive did not allow the token's user the request (a 403 in JSON), or the account reached a limit for an entity. |
+| `pipedrive_account_closed` | permanent | The company's account is not open (402): a trial that ended, payment details missing. |
+| `pipedrive_gone` | permanent | Pipedrive no longer serves the request (410): the plugin needs an update. |
+| `pipedrive_rate_limited` | transient | Pipedrive's limits (429), the burst one or the company's daily budget; or the HTML 403 Pipedrive's edge answers traffic that goes on after a 429. |
+| `pipedrive_unavailable` | transient | Pipedrive did not answer, timed out (408) or failed (5xx; at the create, a 503 only). |
+| `pipedrive_refused` | permanent | Any other refusal of a request, a refused create among them. |
+| `pipedrive_answer_unreadable` | transient | An answer that worked by its status and is not the one Pipedrive's reference describes (`success` true and the data the step expects, an id where a note was written), at the search, the check or the note. Nothing is taken as found or written. It is tried again because every attempt searches and reads the notes before it writes. |
+| `pipedrive_create_unconfirmed` | permanent | A create whose answer was lost (no answer, a timeout), was not the one Pipedrive's reference describes, or was a 5xx other than 503 (500 and the codes its reference does not list for the endpoint; a 503 is its "Scheduled maintenance" and stays transient): the person may have been made, and nothing is tried again, since a retry could make a second person. Look in Pipedrive for the person, then rewind the kind to that line (below): the check then finds the person, or creates it. |
+| `pipedrive_search_incomplete` | permanent | The search says more persons hold the address than one answer gives, so the plugin cannot choose the lowest id, and nothing was written. |
+| `pipedrive_check_incomplete` | permanent | The person has more than 800 notes, more than the check reads (eight pages of 100), so nothing was written. |
+
+The check reads a person's notes 100 at a time, and the plugin asks the plugin host for 512 MiB, which the host counts as
+everything a run reads and parses. A person whose notes before the fact's own run to more than a few megabytes of text can
+still end `plugin_memory_exceeded`, the host's code, with nothing written.
+
+A transient failure is tried again, by default three times, after 30, 60 and 120 seconds
+(`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
+chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the step and the
+status only, never the token, an address or Pipedrive's own words.
+
+**The daily budget is the company's.** Pipedrive gives each company a daily budget of request tokens, "30,000 base tokens
+× subscription plan multiplier × number of seats", shared by every user and every integration of the company and reset
+at midnight server time ([Pipedrive's page](https://pipedrive.readme.io/docs/core-api-concepts-rate-limiting)). A line
+costs about 50 of them: 20 for the search, 20 for each page of 100 notes, 10 for the note, and 5 more for a person created.
+A one-seat company on the lowest plan has room for about 600 lines a day if nothing else uses the budget.
+
+**A token that stops working loses the lines until you mend it.** While the token is missing (`pipedrive_token_missing`),
+refused (`pipedrive_unauthorized`, after a new token replaced it), not allowed (`pipedrive_forbidden`), while the account
+is closed (`pipedrive_account_closed`), and while the daily budget is spent (`pipedrive_rate_limited`, once its
+retries are spent), every line of a granted kind ends that way and is not written. Nothing tells you so: none of Jason's
+notifications is about a failed subscription, so look for yourself, with `jason journal list --kind subscription_failed`,
+whose lines name the kind and the line, or `jason subscription runs --kind <kind>`. To bring those lines back, mend the
+cause first (a current token, a user allowed the request, an open account, or the next day), then rewind each kind to the
+first line that failed:
+
+```sh
+jason subscription rewind --kind <kind> --line <jrn_id of the first failed line> --actor human:<Your name>
+```
+
+The kind hands every line from that one on again, and a line whose note was already written is found and not written
+twice.
+
+## A line that comes again
+
+A line can be handed to the plugin more than once: after the runtime restarts in the middle of its chain, on a retry,
+and after a rewind. The plugin therefore reads the person's notes before it writes, every time, as a list and with no
+window of dates, and writes nothing where one carries the fact's marker. A message Jason sent and the same message read
+from the account's events share one marker, so they make one note, however far apart their moments are.
+
+The list is not a search index, and Pipedrive's pages say nothing of it lagging behind a note just added. A second note
+remains possible only where two attempts write the same fact at the same moment: one send's two kinds,
+`message_sent_observed` and `provider_send_observed`, handled side by side in the same second (two handlers run at once
+unless `Subscriptions:MaxParallel` says otherwise), or a note that landed while its answer was lost and the list had not
+yet shown it when the retry read it. A note written twice says the same true thing twice, on a timeline only your team
+reads.
+
+## Not yet proven against a real Pipedrive account
+
+Each of these is what Pipedrive's pages do not state, and the one step on a real account that settles it:
+
+1. **What a search finds for an address with no person.** The persons reference does not show an empty result. The
+   plugin reads "no person" only from a documented answer whose `data.items` is empty or holds no person with the
+   address; any other answer, `data: null` among them, ends `pipedrive_answer_unreadable` and nothing is created.
+   Step: with creating persons off, let a line about an address the company does not hold run, and see it skipped as
+   `person_not_in_pipedrive`.
+2. **Persons hidden from the token's user.** The search is taken to return only what that user may see; the pages imply
+   it and do not say it. Step: with a non-admin user's token, write a fact about a person that user cannot see, and see
+   whether it is skipped.
+3. **Whether `api.pipedrive.com` serves calls made with a token.** Pipedrive's OpenAPI files name it as the server; its
+   pages "advise" the company's own domain "for faster requests". Step: write one note. If `api.pipedrive.com` refuses,
+   the plugin needs a version that takes the company's domain as a setting and asks for that host.
+4. **The format of a note's `add_time`.** The notes reference says it "can be set in the past or in the future" and not
+   in what format; the plugin sends `YYYY-MM-DD HH:MM:SS` in UTC. Step: write a fact from yesterday and see the note's
+   time.
+5. **Whether a note's paragraphs survive.** The content is "subject to sanitization on the back-end", with no list of the
+   tags kept. The plugin writes one `<p>` per line, with every value escaped. Step: look at a note and see paragraphs,
+   not tags.
+6. **The HTML 403 after a 429.** The rate limits page says traffic that goes on after a 429 "will also get the 403
+   response code"; its body is not published, and the plugin tells it from other 403s by its HTML content type alone.
+   Step: none needed in use; it is transient, and a JSON 403 is not.
+7. **Two persons with one address.** Taken from what is commonly seen, not stated: the plugin does not rely on Pipedrive
+   refusing the second, and takes the lowest id where several are found. Step: add a second person with an address the
+   company already holds, write a fact, and see the note on the older person.
+8. **Whether the notes list lags.** Not stated either way. Step: write a fact, rewind its kind at once
+   (`jason subscription rewind`), and see `already_written` and no second note.
+9. **What an empty notes list answers.** `data: null` or an empty list; the plugin reads either as no note, and either way
+   the answer must carry `additional_data.pagination` with `more_items_in_collection`, or it is unreadable. Step: write
+   the first fact about a person with no note, and see it `written`.
+10. **One note for one send seen twice.** Whether a provider's identifier for a message read from a send's status equals
+    the one its events give. Step: send one message through a provider whose events Jason reads, and count the notes.
+11. **How soon the search shows a person just made.** Pipedrive's persons search is "a wrapper of /v1/itemSearch", its
+    search index, and its pages say nothing of how far that lags behind a person just created. Until it is known, two
+    sends to one new address handled close together, with creating persons on, can make two persons. Step: create a
+    person by hand, search for its address at once, and see whether the search finds it.
+12. **A note deleted while the check reads.** The check reads the person's notes by offset, 100 at a time. A note deleted
+    between two pages moves every later note up by one, so the one at the boundary is not read, and where that one was
+    the fact's own note, a second is written. It matters only for a person with more than 100 notes. Step: none needed in
+    use; a second note says the same true thing twice.

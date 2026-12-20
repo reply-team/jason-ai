@@ -37,9 +37,10 @@ The index so far:
 | [`pushover/`](pushover/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — sent to a Pushover user or group by an application you register. Its README says how it is installed from the release, how to register the application, the settings that name it, the token and the user key, every outcome it reports, and that it is proven against Pushover's documentation only. |
 | [`teams/`](teams/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Microsoft Teams channel or chat by a Workflows flow you make. Its README says how it is installed from the release, how to make the flow, the settings that name it, the URL that is its one secret, every outcome it reports, and that it is proven against Microsoft's documentation only. |
 | [`resend-email/`](resend-email/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — sent as an email through Resend. Its README says how it is installed from the release, what Resend needs of a sender, the settings that hold the key and the addresses, every outcome it reports, and that it is proven against Resend's documentation only. |
+| [`pipedrive/`](pipedrive/README.md) | the subscription contract `subscription.handle`: one note on the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, never a reply's text; it changes and deletes nothing, and creates a person only where you turn that on. Its README says how it is installed from the release, the token, the grants, which person a note goes to, what becomes of each line, every failure it reports, and what is proven against Pipedrive's documentation only. |
 
 Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's,
-Slack's and Telegram's from 0.32.0, and Discord's, HubSpot's, Pushover's, Microsoft Teams' and Resend email's from 0.52.5, as `jason-plugin-<id>.zip`, and
+Slack's and Telegram's from 0.32.0, and Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's from 0.52.5, as `jason-plugin-<id>.zip`, and
 `jason plugin install <id>` places it.
 
 [`reply.digests`](reply.digests) lists the digest of each version the Reply package has had from 0.9.0 on, and of the
@@ -49,7 +50,8 @@ package against its version's line, and a copy whose digest is not its version's
 [`journal-forwarder.digests`](journal-forwarder.digests) does the same for the journal forwarder's package, from 1.0.0,
 the package 0.29.0 shipped in its tree; [`ntfy.digests`](ntfy.digests) for ntfy's, from the 1.0.0 that 0.2.0 shipped in
 its tree; and [`slack.digests`](slack.digests), [`telegram.digests`](telegram.digests), [`discord.digests`](discord.digests),
-[`hubspot.digests`](hubspot.digests), [`pushover.digests`](pushover.digests), [`teams.digests`](teams.digests) and [`resend-email.digests`](resend-email.digests) for Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams' and Resend email's.
+[`hubspot.digests`](hubspot.digests), [`pushover.digests`](pushover.digests), [`teams.digests`](teams.digests), [`resend-email.digests`](resend-email.digests) and
+[`pipedrive.digests`](pipedrive.digests) for Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's.
 
 **Writing one?** [docs/plugins.md](../docs/plugins.md) is the author's guide — package layout, every
 manifest rule and its problem code, the Host SDK with every limit, capabilities and grants, the
