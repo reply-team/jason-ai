@@ -334,12 +334,20 @@ public sealed class TeamsPackageTests
     {
         using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
 
-        var outcome = await DeliverAsync(flow, Url(UrlOf(flow)), new JsonObject { [field] = value });
+        string written = string.Empty;
+
+        var outcome = await DeliverAsync(flow, Url(UrlOf(flow)), new JsonObject { [field] = value }, inspect: api => written = Written(api));
 
         Assert.Equal((ChannelResult.NotAttempted, NotAttemptedReasons.BindingInvalid), (outcome.Result, outcome.Reason));
         Assert.Empty(flow.Requests);
-        Assert.DoesNotContain(Sig, outcome.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain(WorkflowPath, outcome.ToString(), StringComparison.Ordinal);
+        // The schema's refusal names the field and the rule it broke, never the value: not in the outcome, which is what the
+        // journal line carries, and not in any file the runtime wrote.
+        Assert.StartsWith("/" + field, outcome.Detail, StringComparison.Ordinal);
+        foreach (var part in new[] { Sig, WorkflowPath, "sig=" })
+        {
+            Assert.DoesNotContain(part, outcome.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(part, written, StringComparison.Ordinal);
+        }
     }
 
     [Theory]
@@ -445,6 +453,8 @@ public sealed class TeamsPackageTests
         });
 
         Assert.Single(flow.Requests);
+        // The host's whole stderr of the run is among what was read: its line about the call is there.
+        Assert.Contains("\"source\":\"host\"", written, StringComparison.Ordinal);
         // The settings hold it, where the person put it, so its absence below is the host's and the runtime's doing.
         Assert.Contains(Sig, settings, StringComparison.Ordinal);
         Assert.Contains($"\"path\":\"{WorkflowPath}\"", written, StringComparison.Ordinal);
