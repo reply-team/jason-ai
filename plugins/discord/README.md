@@ -5,9 +5,9 @@ waiting for you â€” an approval parked at a claim, or a question a role raised â
 
 **Proven against Discord's documentation only, not yet against the real service.** Its tests run the package in Jason's
 plugin host against a stand-in that answers as Discord's published reference says Discord answers
-([Execute Webhook](https://discord.com/developers/docs/resources/webhook#execute-webhook), the
-[status and error codes](https://discord.com/developers/docs/topics/opcodes-and-status-codes) and the
-[rate limits](https://discord.com/developers/docs/topics/rate-limits)); no message has been sent to Discord itself.
+([Execute Webhook](https://docs.discord.com/developers/resources/webhook#execute-webhook), the
+[status and error codes](https://docs.discord.com/developers/topics/opcodes-and-status-codes) and the
+[rate limits](https://docs.discord.com/developers/topics/rate-limits)); no message has been sent to Discord itself.
 
 ## What it does
 

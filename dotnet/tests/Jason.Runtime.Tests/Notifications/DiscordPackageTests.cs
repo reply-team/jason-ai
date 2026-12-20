@@ -32,12 +32,12 @@ public sealed class DiscordPackageTests
     private const string Webhook = "1301234567890123456";
 
     // The pages every exchange below is shaped from.
-    private const string ExecuteWebhook = "https://discord.com/developers/docs/resources/webhook#execute-webhook";
-    private const string MessageObject = "https://discord.com/developers/docs/resources/message#message-object";
-    private const string HttpCodes = "https://discord.com/developers/docs/topics/opcodes-and-status-codes#http-http-response-codes";
-    private const string JsonCodes = "https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes";
-    private const string ErrorBody = "https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-example-json-error-response";
-    private const string RateLimited = "https://discord.com/developers/docs/topics/rate-limits#exceeding-a-rate-limit";
+    private const string ExecuteWebhook = "https://docs.discord.com/developers/resources/webhook#execute-webhook";
+    private const string MessageObject = "https://docs.discord.com/developers/resources/message#message-object";
+    private const string HttpCodes = "https://docs.discord.com/developers/topics/opcodes-and-status-codes#http-http-response-codes";
+    private const string JsonCodes = "https://docs.discord.com/developers/topics/opcodes-and-status-codes#json-json-error-codes";
+    private const string ErrorBody = "https://docs.discord.com/developers/topics/opcodes-and-status-codes#json-example-json-error-response";
+    private const string RateLimited = "https://docs.discord.com/developers/topics/rate-limits#exceeding-a-rate-limit";
 
     /// <summary>
     /// What Execute Webhook answers with <c>wait=true</c>: "the created message body", a message object, whose <c>id</c> is
