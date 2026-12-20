@@ -517,6 +517,27 @@ public sealed class PushoverPackageTests
         }
     }
 
+    /// <summary>
+    /// A secret of digits alone is a valid one (the format is [A-Za-z0-9]), and a settings file written by hand holds it as
+    /// text between quotes. It is read by the runtime from that file, as every setting is, and the plugin gets text: sent as
+    /// the digits it was written with, not refused as a value that is not one.
+    /// </summary>
+    [Fact]
+    public async Task A_secret_of_digits_alone_in_the_settings_file_is_read_as_text_and_sent()
+    {
+        const string Digits = "123456789012345678901234567890";
+        const string MoreDigits = "098765432109876543210987654321";
+        var (outcome, server, api) = await DeliverAsync(200, Answered, configToken: Digits, configUser: MoreDigits);
+        using (server)
+        await using (api)
+        {
+            Assert.Contains($"\"token\":\"{Digits}\"", File.ReadAllText(api.Resolve<JasonPaths>().UserSettingsFile), StringComparison.Ordinal);
+            Assert.Equal(ChannelResult.Delivered, outcome.Result);
+            var body = JsonNode.Parse(Assert.Single(server.Requests).Body)!.AsObject();
+            Assert.Equal((Digits, MoreDigits), (body["token"]!.GetValue<string>(), body["user"]!.GetValue<string>()));
+        }
+    }
+
     /// <summary>The binding names an account and never a credential, and Pushover's account is the two secrets: the binding takes no field at all, so a secret put in it is refused and never sent.</summary>
     [Theory]
     [InlineData("""{"token":"mAdEuPbindingToken0123456789ab"}""")]
@@ -545,21 +566,25 @@ public sealed class PushoverPackageTests
     }
 
     /// <summary>
-    /// The grant is the person's: with none, or with a host the manifest does not declare (this package takes no host of the
-    /// person's own), the plugin has no http capability, which is a recorded failure and no request.
+    /// With no host granted, which is how the package stands right after it is installed, there is no http capability to call
+    /// with, and Jason records <c>capability_not_granted</c>; with a host granted that is not the one the plugin calls, the
+    /// host refuses that call and Jason records <c>http_host_not_allowed</c>. Neither sends anything.
     /// </summary>
     [Theory]
-    [InlineData("another host", "capability_not_granted")]
     [InlineData("no grant", "capability_not_granted")]
+    [InlineData("another host", "http_host_not_allowed")]
     public async Task A_host_that_is_not_granted_is_a_recorded_failure(string grant, string code)
     {
         using var server = new LoopbackNtfy { Body = Answered };
+        var other = $"127.0.0.1:{LoopbackNtfy.FreePort()}";
         await using var api = await PluginInvokerTests.StartAsync(paths =>
         {
             Install(paths, server.HostKey, ConfigToken, ConfigUser);
             if (grant == "another host")
             {
-                TestPlugins.Grant(paths, Id, http: [$"127.0.0.1:{LoopbackNtfy.FreePort()}"], env: [TokenVariable, UserVariable]);
+                // The manifest declares both hosts, so the grant of the other one is honoured, and the call to the first is refused.
+                Edit(Path.Combine(paths.PluginPackageDirectory(Id), "plugin.yaml"), $"hosts: [{server.HostKey}]", $"hosts: [{server.HostKey}, {other}]");
+                TestPlugins.Grant(paths, Id, http: [other], env: [TokenVariable, UserVariable]);
             }
             else
             {
