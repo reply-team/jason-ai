@@ -65,6 +65,8 @@ whose only releases are flagged has no "latest" for anything to resolve to.
 | `jason-plugin-telegram.zip` | the Telegram plugin's package: the files of `plugins/telegram` at the tag, at the archive's root |
 | `jason-plugin-discord.zip` | the Discord plugin's package: the files of `plugins/discord` at the tag, at the archive's root |
 | `jason-plugin-hubspot.zip` | the HubSpot plugin's package: the files of `plugins/hubspot` at the tag, at the archive's root |
+| `jason-plugin-pushover.zip` | the Pushover plugin's package: the files of `plugins/pushover` at the tag, at the archive's root |
+| `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at the tag, at the archive's root |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at the tag, with the release's version in its `manifest.json`; `jason ui install` places it |
 | `jason-skills.zip` | the skills' package: `skills/` at the tag, under `skills/`, and a `source.json` naming the repository, the tag and its commit; `jason skills install` deploys from it when it is given no `--source` |
 | `jason-desktop-windows-x64-setup.exe` | the desktop's Windows installer, signed, carrying this release's signed `jason.exe` |
@@ -113,8 +115,8 @@ at the tag, and `jason plugin install journal-forwarder` places it in `~/.jason/
 on another host takes a grant and a configuration and no edit of the package, as
 [its README](../plugins/journal-forwarder/README.md) says, and a copy a person does edit is theirs, which an update
 leaves in place. ntfy, Slack and Telegram are published the same way from 0.32.0 on, as `jason-plugin-ntfy.zip`,
-`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`, and Discord and
-HubSpot from 0.52.5 on, as `jason-plugin-discord.zip` and `jason-plugin-hubspot.zip`, placed the same way. Any other plugin is installed as `docs/plugins.md` §4 says.
+`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each placed by `jason plugin install <id>`, and Discord,
+HubSpot, Pushover and Microsoft Teams from 0.52.5 on, as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip` and `jason-plugin-teams.zip`, placed the same way. Any other plugin is installed as `docs/plugins.md` §4 says.
 
 **The UI Jason Desktop draws is published the same way, as `jason-ui.zip`:** `ui/` built once per release at the tag, with the
 release's version in its `manifest.json`, and listed in `checksums.txt` but not in the manifest. It is built at the
@@ -261,7 +263,7 @@ nothing to break when an API version retires.
 | `asset` (in `artifacts.<rid>`) | a file name, and only a file name: letters, digits, dot, dash, underscore. Never a path and never a URL. |
 | `sha256` (in `artifacts.<rid>`) | 64 lowercase hexadecimal characters, with no `sha256:` prefix. |
 | `size` (in `artifacts.<rid>`) | the archive's size in bytes, a positive number. |
-| `plugins` | the plugin packages the release publishes beside its archives, by plugin id, or `null`: every release from 0.20.0 names the Reply plugin's, every release from 0.30.0 the journal forwarder's beside it, every release from 0.32.0 ntfy's, Slack's and Telegram's beside those, every release from 0.52.5 Discord's and HubSpot's beside them, and a release with no list names none. The last field, after `artifacts`. A reader before 0.20.0 skips it, as it skips every root field it does not read. Read by `jason update check` (§5) and by the applier's `plugins` step (§7), not by the advertisement. A malformed `plugins` is refused with the whole feed by every reader from 0.20.0 on, the applier included, so its shape changes only with the schema. |
+| `plugins` | the plugin packages the release publishes beside its archives, by plugin id, or `null`: every release from 0.20.0 names the Reply plugin's, every release from 0.30.0 the journal forwarder's beside it, every release from 0.32.0 ntfy's, Slack's and Telegram's beside those, every release from 0.52.5 Discord's, HubSpot's, Pushover's and Microsoft Teams' beside them, and a release with no list names none. The last field, after `artifacts`. A reader before 0.20.0 skips it, as it skips every root field it does not read. Read by `jason update check` (§5) and by the applier's `plugins` step (§7), not by the advertisement. A malformed `plugins` is refused with the whole feed by every reader from 0.20.0 on, the applier included, so its shape changes only with the schema. |
 | `version` (in `plugins.<id>`) | the version of the package the release publishes, SemVer. |
 | `asset` (in `plugins.<id>`) | the package's file name beside the archives, under the rule an archive's `asset` follows; its line in `checksums.txt` is the one the package is checked against. |
 | `digest` (in `plugins.<id>`) | the package's content digest, `sha256:` and 64 hexadecimal characters: what the runtime computes over the unpacked files, and what `jason plugin list` shows for an installed copy. |
@@ -350,7 +352,7 @@ published, and none that came before.
 
 `system.info` carries a `released_plugins` section as well, read with no network: the runtime carries the plugin
 packages its own release publishes beside its archives — today the Reply plugin's, the journal forwarder's, ntfy's,
-Slack's, Telegram's, Discord's and HubSpot's — and says, for each, how the package of that id installed stands against it:
+Slack's, Telegram's, Discord's, HubSpot's, Pushover's and Microsoft Teams' — and says, for each, how the package of that id installed stands against it:
 
 ```json
 [{ "id": "journal-forwarder", "state": "not_installed", "released": { "version": "1.0.1", "digest": "sha256:…" }, "installed": null },
