@@ -130,7 +130,7 @@ made the contact meanwhile, the plugin reads the address again and uses the cont
 | `hubspot_daily_limit` | transient | The account's daily limit of requests is reached (429, policy `DAILY`); it resets at midnight in the account's time zone. |
 | `hubspot_unavailable` | transient | HubSpot did not answer, timed out (408) or failed (5xx). |
 | `hubspot_refused` | permanent | Any other refusal of a request. |
-| `hubspot_answer_unreadable` | permanent | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them. |
+| `hubspot_answer_unreadable` | permanent | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them, or a success answer to a note's creation that is not a JSON object with an `id` (a proxy's page, an empty body); no note is counted as written then, and the retry reads the notes first. |
 | `hubspot_check_incomplete` | permanent | The contact has more than a thousand notes within a day of the fact's moment, more than the check reads, so nothing was written. |
 
 A transient failure is tried again three times, after 30, 60 and 120 seconds; then, like every other failure, the line's

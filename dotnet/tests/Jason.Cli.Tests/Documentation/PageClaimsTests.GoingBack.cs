@@ -56,8 +56,8 @@ public partial class PageClaimsTests
     /// 1.9.0, which the release after 0.50 places for a send that did not go, and Reply's 0.19.1, which 0.50 places for a
     /// reply's text written as the person it reaches reads it, and its 0.20.0, which the release after 0.50 places for a
     /// message sent into the thread of the email it follows, and its 0.20.1, which the release after 0.51.1 places for the
-    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, and Discord's 1.0.0 and HubSpot's 1.0.0,
-    /// packages 0.48.7 never had, which the release after 0.52.4 first publishes. A package a later release placed is data in the data
+    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, and Discord's 1.0.0 and HubSpot's 1.0.0 and
+    /// 1.0.1, packages 0.48.7 never had, which the release after 0.52.4 first publishes. A package a later release placed is data in the data
     /// directory that no release after 0.49 has opened, as the section's steps say of every such data, and a package that
     /// moves in a later release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -70,6 +70,7 @@ public partial class PageClaimsTests
         ("reply", "0.20.1 sha256:60de4aba54afdbab2d7f6d20228d7964b6c5216e74141a6afbfc9816ff569630"),
         ("discord", "1.0.0 sha256:d2f244002c831e8f92b03cbdb50fd36351670e080fb34b9e126ea72ba766f343"),
         ("hubspot", "1.0.0 sha256:cd43c18984e33e2cb7daf34d5b841d04b1c18612584112f0f9953fb73a8e08b5"),
+        ("hubspot", "1.0.1 sha256:90dda98e9f1abefadf075e6956809635ab7de73befaf0d56d68b0dff8163849a"),
     ];
 
     /// <summary>

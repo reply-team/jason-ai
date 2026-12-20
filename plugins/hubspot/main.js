@@ -330,8 +330,13 @@ function writeNote(token, contactId, fact, marker) {
   if (!ok(response)) {
     throw refusal(response, "writing the note");
   }
+  // Only HubSpot's documented create answer, a JSON object with an id, says a note was written: any other 2xx (a proxy's page,
+  // an empty body, an object with no id) may mean none exists, so it ends unreadable and the retry reads the notes first.
   const answer = parsed(response);
-  return answer && answer.id !== undefined && answer.id !== null ? String(answer.id) : null;
+  if (!answer || typeof answer !== "object" || Array.isArray(answer) || answer.id === undefined || answer.id === null || String(answer.id).length === 0) {
+    throw unreadable("writing the note");
+  }
+  return String(answer.id);
 }
 
 // The envelope handed on, with what became of the line under `hubspot`.
