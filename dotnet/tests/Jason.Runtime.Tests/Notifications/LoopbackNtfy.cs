@@ -92,7 +92,7 @@ internal sealed class LoopbackNtfy : IDisposable
     public string Body { get; set; } = """{"id":"abc","event":"message","topic":"jason-test"}""";
 
     /// <summary>Headers the server adds to every answer, such as a rate limit's; none unless a test sets them.</summary>
-    public IReadOnlyDictionary<string, string> ResponseHeaders { get; set; } = new Dictionary<string, string>();
+    public Dictionary<string, string> ResponseHeaders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public void Dispose()
     {

@@ -143,7 +143,7 @@ public sealed class PushoverPackageTests
         string? envUser = null,
         IReadOnlyDictionary<string, string>? headers = null)
     {
-        var server = new LoopbackNtfy { Status = status, Body = body, ResponseHeaders = headers ?? new Dictionary<string, string>() };
+        var server = new LoopbackNtfy { Status = status, Body = body, ResponseHeaders = new Dictionary<string, string>(headers ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase) };
         var previousToken = Environment.GetEnvironmentVariable(TokenVariable);
         var previousUser = Environment.GetEnvironmentVariable(UserVariable);
         Environment.SetEnvironmentVariable(TokenVariable, envToken);

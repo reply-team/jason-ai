@@ -34,6 +34,7 @@
     <EmbeddedResource Include="../../../plugins/slack/**/*" Exclude="../../../plugins/slack/**/.*;../../../plugins/slack/**/.*/**" LogicalName="ReleasedPlugins/slack/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/telegram/**/*" Exclude="../../../plugins/telegram/**/.*;../../../plugins/telegram/**/.*/**" LogicalName="ReleasedPlugins/telegram/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/discord/**/*" Exclude="../../../plugins/discord/**/.*;../../../plugins/discord/**/.*/**" LogicalName="ReleasedPlugins/discord/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/hubspot/**/*" Exclude="../../../plugins/hubspot/**/.*;../../../plugins/hubspot/**/.*/**" LogicalName="ReleasedPlugins/hubspot/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/pushover/**/*" Exclude="../../../plugins/pushover/**/.*;../../../plugins/pushover/**/.*/**" LogicalName="ReleasedPlugins/pushover/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
