@@ -69,8 +69,8 @@ internal sealed class LoopbackNtfy : IDisposable
         return listener;
     }
 
-    /// <summary>One request as the server saw it: the method, the path, every header and the body.</summary>
-    public sealed record Received(string Method, string Path, IReadOnlyDictionary<string, string> Headers, string Body);
+    /// <summary>One request as the server saw it: the method, the path, every header, the body and the query string, with its <c>?</c>, or empty.</summary>
+    public sealed record Received(string Method, string Path, IReadOnlyDictionary<string, string> Headers, string Body, string Query = "");
 
     public int Port { get; }
 
@@ -144,7 +144,7 @@ internal sealed class LoopbackNtfy : IDisposable
 
                 using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
                 var body = await reader.ReadToEndAsync(_stopping.Token).ConfigureAwait(false);
-                _requests.Enqueue(new Received(context.Request.HttpMethod, context.Request.Url?.AbsolutePath ?? "/", headers, body));
+                _requests.Enqueue(new Received(context.Request.HttpMethod, context.Request.Url?.AbsolutePath ?? "/", headers, body, context.Request.Url?.Query ?? string.Empty));
 
                 var bytes = Encoding.UTF8.GetBytes(Body);
                 context.Response.StatusCode = Status;
