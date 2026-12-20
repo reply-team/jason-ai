@@ -101,8 +101,9 @@ jason plugin grant pipedrive --subscription '*' --actor human:<Your name>
 `--subscription '*'` admits the six kinds; name one kind at a time instead to take fewer. Add
 `jason plugin grant pipedrive --env PIPEDRIVE_API_TOKEN --actor human:<Your name>` where the token is in
 `PIPEDRIVE_API_TOKEN`. A run that ends `capability_not_granted` was not granted the host at all, or a host other than
-`api.pipedrive.com` was granted (the plugin asks for that one host, so another is dropped when the plugin loads), or the
-read family was not granted, for `contact.get`: run the grant above.
+`api.pipedrive.com` was granted (the plugin asks for that one host, so another is dropped when the plugin loads). A run
+without the read family, which `contact.get` needs, ends `plugin_exception`, the host's code: with that family not
+granted the run has no `host.call` to make. `jason status` names the missing grant: run the grant above.
 
 **4. From then on**, each new line of a granted kind becomes a note. A kind starts after the journal's last line, never at
 its beginning. Older facts come only when you ask for them, by `jason subscription rewind`, which is safe: a fact already
@@ -123,7 +124,11 @@ so it arrives as `True`, and the plugin reads the word without regard to case. A
 Only `message_sent_observed` creates. Its lines are handled one at a time, and before it creates, the plugin searches once
 more and uses a person the search shows since the first search. A duplicate person can still follow two sends to one new
 address handled while Pipedrive's search has not yet indexed the person the first one made: two campaigns, or an email
-and a LinkedIn step, in one scan. Pipedrive's pages do not say how soon its search shows a new person
+and a LinkedIn step, in one scan. It can follow a second way, with one send: creating is on, the person is created and
+confirmed, and a later step of the same run fails (the check of the notes after a 429, or the note itself after a 500 or
+an unreadable answer); the run is tried again from the start, and if Pipedrive's search does not yet show the person just
+made, a second one is created. The plugin deletes and merges nothing: you merge the two in Pipedrive. No number of
+seconds is promised as safe, because how soon the search shows a new person is Pipedrive's, and its pages do not say
 ([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A create whose answer was lost, came
 back as an answer Pipedrive's reference does not describe, or was a 5xx other than 503, is not tried again, since the
 retry could make a second person: it ends `pipedrive_create_unconfirmed` ([below](#failures)). The person
@@ -166,7 +171,7 @@ The check reads a person's notes 100 at a time, and the plugin asks the plugin h
 everything a run reads and parses. A person whose notes before the fact's own run to more than a few megabytes of text can
 still end `plugin_memory_exceeded`, the host's code, with nothing written.
 
-A transient failure is tried again, by default three times, after 30, 60 and 120 seconds
+A transient failure is tried again later, by the subscription's wait, by default three times
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
 chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the step and the
 status only, never the token, an address or Pipedrive's own words.
@@ -243,7 +248,7 @@ Each of these is what Pipedrive's pages do not state, and the one step on a real
     the one its events give. Step: send one message through a provider whose events Jason reads, and count the notes.
 11. **How soon the search shows a person just made.** Pipedrive's persons search is "a wrapper of /v1/itemSearch", its
     search index, and its pages say nothing of how far that lags behind a person just created. Until it is known, two
-    sends to one new address handled close together, with creating persons on, can make two persons. Step: create a
+    sends to one new address handled close together, or one send whose run fails after the create and is tried again, with creating persons on, can make two persons. Step: create a
     person by hand, search for its address at once, and see whether the search finds it.
 12. **A note deleted while the check reads.** The check reads the person's notes by offset, 100 at a time. A note deleted
     between two pages moves every later note up by one, so the one at the boundary is not read, and where that one was
