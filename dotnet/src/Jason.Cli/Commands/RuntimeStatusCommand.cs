@@ -162,7 +162,8 @@ public static class RuntimeStatusCommand
     /// What each notification channel did last. Off is said as off; a channel that has sent nothing yet says so; and a
     /// toast with no desktop says it before anything has been sent, because that is decided when the runtime starts —
     /// a runtime in session 0 is the one place nothing it shows can reach a person — and says it again when one of this
-    /// runtime's own sends found none.
+    /// runtime's own sends found none. A plugin channel whose readiness is not <c>ready</c> says first that it cannot
+    /// deliver and why, as the runtime read it, and what it did before only after that, as history.
     /// </summary>
     private static string Notifications(NotificationsInfo? notifications, DateTimeOffset startedAt)
     {
@@ -192,25 +193,40 @@ public static class RuntimeStatusCommand
                     : $"{channel.Channel} has no desktop ({noDesktop}), nothing sent yet";
             }
 
+            // A plugin channel that cannot deliver now: its present state, in the runtime's own word, before any history.
+            if (channel.Readiness is { } readiness && readiness != ChannelReadiness.Ready)
+            {
+                var cannot = channel.ReadinessDetail is { } missing
+                    ? $"{channel.Channel} on, cannot deliver: {readiness} ({missing})"
+                    : $"{channel.Channel} on, cannot deliver: {readiness}";
+                return Last(channel, startedAt, at) is { } last ? $"{cannot}; last {last}" : cannot;
+            }
+
             // The person's own earlier "off" on a channel that is on again: nothing sent since, which is not "yet".
             if (Status.NotificationReading.OnAgain(channel))
             {
                 return $"{channel.Channel} on again, nothing sent since";
             }
 
-            return Status.NotificationReading.Outcome(channel, startedAt) switch
-            {
-                null when hidden => $"{channel.Channel} on, nothing sent since this runtime started",
-                null => $"{channel.Channel} on, nothing sent yet",
-                ChannelResults.Delivered => $"{channel.Channel} delivered{at}",
-                ChannelResults.Silenced => $"{channel.Channel} silenced ({channel.Reason}){at}",
-                ChannelResults.Failed => $"{channel.Channel} failed ({channel.Code}){at}",
-                ChannelResults.NotAttempted => channel.Detail is { } detail
-                    ? $"{channel.Channel} not attempted ({channel.Reason}: {detail})"
-                    : $"{channel.Channel} not attempted ({channel.Reason})",
-                var other => $"{channel.Channel} {other}{at}",
-            };
+            return Last(channel, startedAt, at) is { } outcome
+                ? $"{channel.Channel} {outcome}"
+                : hidden ? $"{channel.Channel} on, nothing sent since this runtime started"
+                : $"{channel.Channel} on, nothing sent yet";
         }
+
+        // What the channel did with the last notification this runtime can speak for, without its name; null before any.
+        static string? Last(NotificationChannelInfo channel, DateTimeOffset startedAt, string at) =>
+            Status.NotificationReading.Outcome(channel, startedAt) switch
+            {
+                null => null,
+                ChannelResults.Delivered => $"delivered{at}",
+                ChannelResults.Silenced => $"silenced ({channel.Reason}){at}",
+                ChannelResults.Failed => $"failed ({channel.Code}){at}",
+                ChannelResults.NotAttempted => channel.Detail is { } detail
+                    ? $"not attempted ({channel.Reason}: {detail})"
+                    : $"not attempted ({channel.Reason})",
+                var other => $"{other}{at}",
+            };
     }
 
     /// <summary>

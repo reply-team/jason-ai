@@ -169,6 +169,12 @@ Your agent can offer a plugin from the conversation when you ask for something J
   your settings stay as they are.
   [The Telegram plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/telegram/README.md),
   [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md).
+- **`jason plugin install` no longer offers a plugin's example host as the one to grant:** for a plugin that may reach a
+  host of your own, such as a Teams flow or your own ntfy server, the next step it prints asks you to grant the host of
+  your own address.
+- **`jason runtime status --human` says when a notification channel cannot deliver:** a channel whose plugin is not loaded,
+  or whose settings its plugin refuses, now reads `cannot deliver` with the reason, as `jason status` says, where it read
+  `on, nothing sent yet`.
 
 ## Upgrading from 0.52.3
 

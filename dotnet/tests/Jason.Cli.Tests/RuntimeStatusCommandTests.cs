@@ -316,6 +316,18 @@ public class RuntimeStatusCommandTests
 
     private static readonly DateTimeOffset NineOhSix = new(2026, 10, 1, 9, 6, 0, TimeSpan.Zero);
 
+    /// <summary>A plugin channel that is on, has sent what <paramref name="outcome"/> says, and reads <paramref name="readiness"/> now.</summary>
+    private static NotificationChannelInfo Plugin(string id, string readiness, string? readinessDetail, string? outcome = null, string? code = null) =>
+        new(id, "plugin", true, outcome, null, code, code is null ? null : "transient", null, outcome is null ? null : NineOhSix, Readiness: readiness, ReadinessDetail: readinessDetail);
+
+    /// <summary>The channels a recorded exchange answered, which are the notifications section's own shape.</summary>
+    private static NotificationsInfo Recorded(string operation, string name)
+    {
+        var path = Path.Combine(Human.CopyPromptTests.RepositoryRoot(), "docs", "api", "fixtures", operation, name + ".json");
+        using var exchange = JsonDocument.Parse(File.ReadAllText(path));
+        return exchange.RootElement.GetProperty("response").Deserialize<NotificationsInfo>(JasonJson.Options)!;
+    }
+
     private static NotificationChannelInfo Toast(string? outcome = null, string? reason = null, string? detail = null, bool on = true, string presence = "available", string? presenceDetail = null) =>
         new("toast", "toast", on, outcome, reason, null, null, detail, outcome is null ? null : NineOhSix, presence, presenceDetail);
 
@@ -371,6 +383,25 @@ public class RuntimeStatusCommandTests
         // runtime running where nothing it shows reaches a desktop.
         { InfoJson(new NotificationsInfo(true, [Toast(presence: "no_desktop", presenceDetail: "session 0")], null, null)), "toast has no desktop (session 0), nothing sent yet" },
         { InfoJson(notifications: null), "unknown" },
+
+        // A plugin channel that cannot deliver now says why, as the runtime reads it, never "nothing sent yet": the recorded
+        // exchange's chat-room is on with a binding its plugin's schema refuses, and its pager is off.
+        { InfoJson(Recorded("notification.disable", "plugin")), "toast on, nothing sent yet | chat-room on, cannot deliver: binding_invalid (/chat required)" },
+        { InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "unavailable", "not loaded")], null, null)), "ntfy on, cannot deliver: unavailable (not loaded)" },
+        { InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "not_declared", null)], null, null)), "ntfy on, cannot deliver: not_declared" },
+
+        // What it did before is history beside what it can do now, and said after it.
+        {
+            InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "binding_invalid", "/topic required", "delivered")], "ntf_01K", NineOhSix)),
+            "ntfy on, cannot deliver: binding_invalid (/topic required); last delivered at 09:06 UTC"
+        },
+        {
+            InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "unavailable", "not loaded", "failed", "notification_unreachable")], "ntf_01K", NineOhSix)),
+            "ntfy on, cannot deliver: unavailable (not loaded); last failed (notification_unreachable) at 09:06 UTC"
+        },
+
+        // A channel that reads ready says what it did last, as it always has.
+        { InfoJson(new NotificationsInfo(true, [Plugin("ntfy", "ready", null)], null, null)), "ntfy on, nothing sent yet" },
     };
 
     [Fact]
