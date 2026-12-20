@@ -2038,6 +2038,7 @@ public partial class ReleaseWorkflowTests
                 (DiscordId, ReleaseAssets.DiscordPlugin),
                 (HubSpotId, ReleaseAssets.HubSpotPlugin),
                 (PushoverId, ReleaseAssets.PushoverPlugin),
+                (TeamsId, ReleaseAssets.TeamsPlugin),
             ],
             packages);
         Assert.All(packages, package => Assert.True(
@@ -4447,6 +4448,7 @@ public partial class ReleaseWorkflowTests
 
     private const string HubSpotId = "hubspot";
     private const string PushoverId = "pushover";
+    private const string TeamsId = "teams";
 
     /// <summary>A package's digest list, beside the package and outside it.</summary>
     private static string Digests(string id) => $"plugins/{id}.digests";

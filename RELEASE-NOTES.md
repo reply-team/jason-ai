@@ -112,6 +112,16 @@ Your agent can offer a plugin from the conversation when you ask for something J
   is proven against Pushover's published documentation only, by tests against a stand-in that answers as that documentation
   says; it has not yet sent a message to Pushover itself.
   [The Pushover plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pushover/README.md).
+- **Jason's notifications reach a Microsoft Teams channel or chat.** A new plugin of Jason's own, `teams`, posts the
+  pointer Jason sends when something waits for you or went wrong as an Adaptive Card, through a Workflows flow you make
+  in Teams with the trigger "When a Teams webhook request is received". The release publishes its package, and
+  `jason plugin install teams` places it. The flow's whole URL is its one secret: it is pasted as copied into
+  `Plugins:Config:teams:url` or a variable you grant, never into the binding, the plugin host masks it in every line it
+  writes, and the plugin repeats no part of it in a failure. A URL that is not https or carries no `sig` parameter is
+  refused before any request. Its host is your tenant's, so you grant it by name. A 202 from the flow means the flow
+  accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
+  only, by tests against a stand-in that answers as that documentation says; it has not yet posted to Teams itself.
+  [The Microsoft Teams plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/teams/README.md).
 
 ## Upgrading from 0.52.3
 

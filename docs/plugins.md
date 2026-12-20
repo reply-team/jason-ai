@@ -68,10 +68,11 @@ package look like one edited here, so `jason status` would not say it was left b
 of each version the Reply package has had from 0.9.0 on, and of the earlier versions a release published, in
 [`plugins/reply.digests`](../plugins/reply.digests), and of each version the journal forwarder's has had, from the 1.0.0
 that 0.29.0 shipped in its tree, in [`plugins/journal-forwarder.digests`](../plugins/journal-forwarder.digests); ntfy's,
-Slack's, Telegram's, Discord's, HubSpot's and Pushover's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
+Slack's, Telegram's, Discord's, HubSpot's, Pushover's and Microsoft Teams' have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
 the 1.0.0 that 0.2.0 shipped in its tree, [`plugins/slack.digests`](../plugins/slack.digests),
 [`plugins/telegram.digests`](../plugins/telegram.digests), [`plugins/discord.digests`](../plugins/discord.digests),
-[`plugins/hubspot.digests`](../plugins/hubspot.digests) and [`plugins/pushover.digests`](../plugins/pushover.digests).
+[`plugins/hubspot.digests`](../plugins/hubspot.digests), [`plugins/pushover.digests`](../plugins/pushover.digests) and
+[`plugins/teams.digests`](../plugins/teams.digests).
 
 ## 3. The manifest
 
@@ -370,8 +371,8 @@ Installing a plugin is placing its directory in `~/.jason/plugins/` (override th
 with `JASON_DATA_DIR`). Seven packages of this repository are also published with every release: the Reply
 plugin from 0.11.0 on as `jason-plugin-reply.zip`, the journal forwarder from 0.30.0 on as
 `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`,
-`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot and Pushover
-from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip` and `jason-plugin-pushover.zip`, laid out the same way, and the release's
+`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover and Microsoft Teams
+from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip` and `jason-plugin-teams.zip`, laid out the same way, and the release's
 `manifest.json`
 names each with the content digest of the tree it unpacks to. `jason plugin install <id>`
 installs a package the release you run publishes: it downloads the file the manifest names, from that

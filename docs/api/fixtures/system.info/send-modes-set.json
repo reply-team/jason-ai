@@ -239,11 +239,20 @@
         "installed": null
       },
       {
-        "id": "telegram",
+        "id": "teams",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
           "digest": "sha256:recorded-8"
+        },
+        "installed": null
+      },
+      {
+        "id": "telegram",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-9"
         },
         "installed": null
       }

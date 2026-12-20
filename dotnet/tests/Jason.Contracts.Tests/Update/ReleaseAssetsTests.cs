@@ -60,8 +60,8 @@ public class ReleaseAssetsTests
     [Fact]
     public void The_notification_packages_each_have_one_stable_asset_name() =>
         Assert.Equal(
-            ["jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-pushover.zip"],
-            [ReleaseAssets.NtfyPlugin, ReleaseAssets.SlackPlugin, ReleaseAssets.TelegramPlugin, ReleaseAssets.DiscordPlugin, ReleaseAssets.PushoverPlugin]);
+            ["jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip"],
+            [ReleaseAssets.NtfyPlugin, ReleaseAssets.SlackPlugin, ReleaseAssets.TelegramPlugin, ReleaseAssets.DiscordPlugin, ReleaseAssets.PushoverPlugin, ReleaseAssets.TeamsPlugin]);
 
     /// <summary>
     /// The UI's package, which <c>jason ui install</c> fetches beside the checksums: one name for every release, its
@@ -91,7 +91,7 @@ public class ReleaseAssetsTests
     [Critical(Family.I1, "the release's asset set")]
     public void A_release_publishes_exactly_these_thirty_three_files() =>
         Assert.Equal(
-            ["jason-win-x64.zip", "jason-linux-x64.tar.gz", "jason-osx-arm64.tar.gz", "manifest.json", "checksums.txt", "install.sh", "install.ps1", "jason-plugin-reply.zip", "jason-plugin-journal-forwarder.zip", "jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-hubspot.zip", "jason-plugin-pushover.zip", "jason-ui.zip", "jason-skills.zip",
+            ["jason-win-x64.zip", "jason-linux-x64.tar.gz", "jason-osx-arm64.tar.gz", "manifest.json", "checksums.txt", "install.sh", "install.ps1", "jason-plugin-reply.zip", "jason-plugin-journal-forwarder.zip", "jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-hubspot.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip", "jason-ui.zip", "jason-skills.zip",
                 "jason-desktop-windows-x64-setup.exe", "jason-desktop-windows-x64-setup.exe.blockmap", "latest.yml",
                 "jason-desktop-macos-arm64.dmg", "jason-desktop-macos-arm64.zip", "jason-desktop-macos-arm64.zip.blockmap",
                 "jason-desktop-macos-x64.dmg", "jason-desktop-macos-x64.zip", "jason-desktop-macos-x64.zip.blockmap", "latest-mac.yml",
