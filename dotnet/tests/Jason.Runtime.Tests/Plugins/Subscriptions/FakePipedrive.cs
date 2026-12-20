@@ -85,7 +85,7 @@ internal sealed class FakePipedrive : IDisposable
     /// <summary>An answer a row sets in place of the stand-in's own: a status, a body and its type, or <see cref="Lost"/>.</summary>
     public sealed record Reply(int Status, string Body, string ContentType = "application/json")
     {
-        /// <summary>The connection is cut after the request was taken: the plugin sees no answer at all.</summary>
+        /// <summary>The connection is cut after the request was taken (<see cref="LostAnswer"/>): the plugin host hands the plugin no answer, status 0, on every system.</summary>
         public static readonly Reply Lost = new(-1, string.Empty);
     }
 
@@ -242,7 +242,7 @@ internal sealed class FakePipedrive : IDisposable
                 var own = Answer(received);
                 if (reply == Reply.Lost)
                 {
-                    context.Response.Abort();
+                    LostAnswer.Cut(context.Response);
                     continue;
                 }
 

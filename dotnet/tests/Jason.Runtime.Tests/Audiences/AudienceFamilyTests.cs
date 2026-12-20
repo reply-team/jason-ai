@@ -606,7 +606,7 @@ public sealed class AudienceFamilyTests
                 }
                 catch (Exception ex) when (ex is HttpListenerException or IOException or OperationCanceledException or InvalidOperationException or KeyNotFoundException)
                 {
-                    context.Response.Abort();
+                    LostAnswer.Cut(context.Response);
                 }
             }
         }
