@@ -42,8 +42,8 @@ their URLs do not work here.
 
 **1. Make the flow and copy its URL.** In Teams, open **Workflows**, create a flow from the template that posts to a
 channel (or a chat) when a webhook request is received, choose the team and channel, and finish. Leave **Who can trigger
-the flow** at **Anyone**: the `sig` in the URL is the credential, and with any other choice every post is refused with a
-401. The last step shows the flow's URL: copy it whole. Do not cut it anywhere.
+the flow** at **Anyone**: the `sig` in the URL is the credential, and with any other choice the flow will most likely
+refuse the post, probably with a 401 (Microsoft does not document what that setting answers). The last step shows the flow's URL: copy it whole. Do not cut it anywhere.
 
 **2. Place the package:**
 
@@ -139,7 +139,7 @@ text or the host's.
 |---|---|
 | `delivered` | the flow answered a 2xx: 202 Accepted is what the template's flow answers, the one answer Microsoft documents for a flow without a Response action, and another 2xx from the flow's host is taken as accepted too. It means the flow accepted the request, not that Teams showed the card; there is no receipt |
 | `failed` `notification_unreachable` (transient) | the flow's host did not answer, or answered 408, 429 or 5xx; a 429's `Retry-After` is said in the detail. The runtime tries once more, thirty seconds later |
-| `failed` `notification_unauthorized` (permanent) | no URL was found; the value is not an `https` URL with a host, a path and a `sig` parameter, or holds a space or a `#`; or the flow answered 401, 403 or 404 (a wrong URL, a flow turned off or deleted, or **Who can trigger the flow** set to anything but **Anyone**) |
+| `failed` `notification_unauthorized` (permanent) | no URL was found; the value is not an `https` URL with a host, a path and a `sig` parameter, or holds a space or a `#`; or the flow answered 401, 403 or 404 (a wrong URL, a flow turned off or deleted, or, most likely, **Who can trigger the flow** set to anything but **Anyone**) |
 | `failed` `notification_refused` (permanent) | any other answer, such as 400 for a body the flow does not read |
 | `failed` `http_host_not_allowed` (permanent) | a host is granted, but not the URL's: grant the host the URL names. The refusal names the host, never the path or the query |
 | `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after `jason plugin install teams`: grant your flow's host (step 3) |
@@ -150,7 +150,9 @@ Any 2xx is delivered, not only the 202 the template's flow answers: no Microsoft
 trigger itself, the answer comes from the host the URL names, and a 2xx tried again would post a card the flow may
 already have taken a second time. A lost answer is the other way round: when the flow's host does not answer, or the
 answer does not come back in time, after the flow took the request, the runtime tries once more, as for every transient
-failure, and the card may be posted twice; a Workflows webhook takes no key that would let the flow see a repeat.
+failure, and the card may be posted twice. A 408 or a 5xx is tried again the same way and can post it twice as well: a
+flow can post the card and then answer one of them, by a Response action that times out or a gateway that fails after it
+took the request. A Workflows webhook takes no key that would let the flow see a repeat.
 
 Every refusal the plugin makes of the URL is made before any request. A failure never fails the approval or the question
 the pointer was about: nothing waits on a notification.
@@ -169,4 +171,6 @@ the pointer was about: nothing waits on a notification.
 - **It is not yet proven against a real tenant.** The answers it maps — the 401, 403 and 404 a wrong or deleted flow
   gets, a 429's `Retry-After`, whether a body other than a card is shown — are Microsoft's to confirm, and so is the status
   a real flow answers on success: 202 is documented only for the Logic Apps Request trigger, and the Teams pages give no
-  status at all, so any 2xx is taken as delivered. The first real post is the check.
+  status at all, so any 2xx is taken as delivered. No Microsoft page says what **Who can trigger the flow** set to
+  anything but **Anyone** answers either: a 401 is the likely answer, not a documented one. The first real post is the
+  check.

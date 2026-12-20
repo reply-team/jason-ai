@@ -11,8 +11,8 @@ status of the Teams trigger itself.
 
 Words: the README's example URL, its grant line and the manifest's example host take the shape a flow's URL has today, a
 host under `environment.api.powerplatform.com` with `:443` written out and an `sp` whose slashes are escaped; a test
-holds that shape. Step 1 says to leave **Who can trigger the flow** at **Anyone**, and the 401 row names it as a cause. A
-destination named `true` or `false` is said to be unusable, and an answer lost after the flow took the request is said
+holds that shape. Step 1 says to leave **Who can trigger the flow** at **Anyone**, and the 401 row names it as the likely cause, not a documented one. A
+destination named `true` or `false` is said to be unusable, and an answer lost after the flow took the request, or a 408 or a 5xx after it, is said
 to be tried once more and to post the card twice.
 
 ## 1.0.2
