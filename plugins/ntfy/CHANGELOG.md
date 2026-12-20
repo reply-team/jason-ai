@@ -2,6 +2,13 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.4
+
+A topic of digits only, written in `settings.json`, is published to. That file is read through a string store that turns
+such a topic back into a number, quoted or not, and the binding schema took text only, so every notification to it ended
+`not_attempted` `binding_invalid` (`/topic type`) and nothing was sent. The schema now takes the topic as a number too,
+while a number holds it exactly, and the plugin sends the topic as text, which ntfy's JSON publishing takes.
+
 ## 1.0.3
 
 A server of your own no longer needs an edit of the package: the manifest says `capabilities.http.any_granted_host: true`,

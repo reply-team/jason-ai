@@ -65,6 +65,13 @@ Naming it under `Notifications:Plugins` is what makes it a channel; a plugin not
 binding takes `topic` and, for another server, `server` (`https://your.host`). The grant gives the package the host
 its manifest asks for; declaring is not permission.
 
+**A topic of digits only works from 1.0.4.** `settings.json` is read through a string store that turns `"1234567890"`
+back into the number `1234567890`, and the schema of every earlier version took text only, so every notification to
+such a topic ended `not_attempted` `binding_invalid` with the detail `/topic type`. 1.0.4 takes the number and sends it
+as text. A topic of digits past 9007199254740991, the largest whole number every runtime holds exactly, is refused
+rather than sent to other digits. A topic of digits with one `e` among them, such as `1e5`, reads as a number with an
+exponent, and is sent as the number it spells, `100000`: give such a topic another letter.
+
 **3. Reload:**
 
 ```sh
@@ -111,7 +118,7 @@ Every outcome is a line in the journal (`jason journal list --kind notification_
 | `failed` `http_host_not_allowed` (permanent) | the binding names a server the grant does not name; the star means `ntfy.sh` alone |
 | `failed` `capability_not_granted` (permanent) | no host is granted to the package at all |
 | `failed` `http_scheme_not_allowed` (permanent) | the binding names an `http://` server that is not `localhost`, `127.0.0.1` or `::1` |
-| `not_attempted` `binding_invalid` | the binding fails the package's schema: no `topic`, a topic with other than letters, digits, `-` and `_`, or a `server` with a path |
+| `not_attempted` `binding_invalid` | the binding fails the package's schema: no `topic`, a topic with other than letters, digits, `-` and `_`, a topic of digits past 9007199254740991, or a `server` with a path |
 | `not_attempted` `unavailable` | the package is not loaded |
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.

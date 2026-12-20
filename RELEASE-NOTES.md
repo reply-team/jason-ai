@@ -92,6 +92,20 @@ Your agent can offer a plugin from the conversation when you ask for something J
   documentation says; it has not yet sent a message to Discord itself.
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
 
+## Fixed since 0.52.3
+
+- **Telegram sends to a chat named by its id, and ntfy to a topic of digits only.** Since Jason 0.32.0, a Telegram chat
+  id written in `settings.json` never reached the chat. That is the form the Telegram plugin's README shows, and what
+  Jason Desktop's Telegram setup has written since 0.34.0 when you type an id, so a channel set up that way in the desktop
+  was silent too. The settings file is read through a store that turns a value of digits back into a number, quoted or
+  not, and the plugin took text only: every notification ended `not_attempted` `binding_invalid` with the detail
+  `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of the channel. A chat named by its
+  `@name` was sent. The ntfy plugin had the same fault for a topic of digits only. The Telegram plugin 1.0.1 and the ntfy
+  plugin 1.0.4 take the number and send it as text; the update places them, and after a package manager's upgrade
+  `jason plugin update` does. Your settings stay as they are.
+  [The Telegram plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/telegram/README.md),
+  [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md).
+
 ## Upgrading from 0.52.3
 
 - **Updating from 0.52.3.** On macOS and Windows, Jason Desktop's update item takes this version, and so does

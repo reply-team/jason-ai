@@ -243,12 +243,14 @@ public sealed class NtfyPackageTests
     /// <summary>
     /// The binding as a person writes it in <c>settings.json</c>, read by the runtime: a topic of words, and a topic of
     /// digits only, which the file's string store turns into a number. Before 1.0.4 the second ended <c>binding_invalid</c>
-    /// <c>/topic type</c> and nothing was sent.
+    /// <c>/topic type</c> and nothing was sent. The limit the README names stays: digits with one <c>e</c> among them read
+    /// as a number with an exponent, and the number they spell is what is sent.
     /// </summary>
     [Theory]
-    [InlineData("jason-alerts")]
-    [InlineData("1234567890")]
-    public async Task A_topic_written_in_the_settings_file_is_ready_and_reaches_that_topic(string topic)
+    [InlineData("jason-alerts", "jason-alerts")]
+    [InlineData("1234567890", "1234567890")]
+    [InlineData("1e5", "100000")]
+    public async Task A_topic_written_in_the_settings_file_is_ready_and_reaches_that_topic(string topic, string sent)
     {
         using var ntfy = new LoopbackNtfy();
         await using var api = await PluginInvokerTests.StartAsync(paths =>
@@ -263,7 +265,7 @@ public sealed class NtfyPackageTests
         var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
 
         Assert.Equal(ChannelResult.Delivered, outcome.Result);
-        Assert.Equal(topic, JsonNode.Parse(Assert.Single(ntfy.Requests).Body)!["topic"]!.GetValue<string>());
+        Assert.Equal(sent, JsonNode.Parse(Assert.Single(ntfy.Requests).Body)!["topic"]!.GetValue<string>());
     }
 
     [Fact]
