@@ -33,7 +33,17 @@ public static class ManifestReader
         Read(yamlText, directoryName, packageRoot, bounds, timing, probeTimeoutsHoldOnlyThePlugin, SubscribableKinds.Catalog);
 
     /// <summary>The same read, with the declared subscriptions read against <paramref name="kinds"/> rather than the catalog.</summary>
-    public static ManifestReadResult Read(string yamlText, string directoryName, string packageRoot, ManifestBounds bounds, PatternTiming timing, bool probeTimeoutsHoldOnlyThePlugin, SubscribableKinds kinds)
+    public static ManifestReadResult Read(string yamlText, string directoryName, string packageRoot, ManifestBounds bounds, PatternTiming timing, bool probeTimeoutsHoldOnlyThePlugin, SubscribableKinds kinds) =>
+        Read(yamlText, directoryName, packageRoot, bounds, timing, probeTimeoutsHoldOnlyThePlugin, kinds, walked: null);
+
+    /// <summary>
+    /// The read <c>plugin.validate</c> makes, of a package whose files a bounded walk has already listed: the entry module is
+    /// looked for among <paramref name="walked"/>, never on disk, and one under a name that starts with a dot is refused,
+    /// since the digest leaves such a name out and the code that ran would not be the code that was hashed. A reload, which
+    /// reads with no list, keeps such a module.
+    /// </summary>
+    /// <param name="walked">The forward-slashed paths, relative to the package, of the files the walk found.</param>
+    public static ManifestReadResult Read(string yamlText, string directoryName, string packageRoot, ManifestBounds bounds, PatternTiming timing, bool probeTimeoutsHoldOnlyThePlugin, SubscribableKinds kinds, IReadOnlySet<string>? walked)
     {
         ArgumentNullException.ThrowIfNull(yamlText);
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryName);
@@ -59,7 +69,7 @@ public static class ManifestReader
             return new ManifestReadResult(null, [new ManifestProblem(ProblemCodes.YamlInvalid, "(root)", "A manifest is one YAML mapping of fields.")]);
         }
 
-        var rules = new ManifestRules(root, directoryName, packageRoot, bounds, timing, kinds);
+        var rules = new ManifestRules(root, directoryName, packageRoot, bounds, timing, kinds, walked);
         var manifest = rules.Build();
         if (probeTimeoutsHoldOnlyThePlugin && rules.Problems.Count > 0 && rules.Problems.All(problem => problem.Unmeasured))
         {

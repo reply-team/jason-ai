@@ -2,8 +2,8 @@
 
 The plugin that brings Jason's cards into a Claude Code conversation. The cards themselves are pages that Jason's
 MCP server (`jason mcp-server`) serves; this folder's hooks module draws only the small native strips under them where
-the act is the person's own: the decide strip (Approve, Reject, a question's options), the connect strip, and the
-agents strip (New agent, Refresh). It also sends a card's sentence from the message box: the composer bridge.
+the act is the person's own: the decide strip (Approve, Reject, a question's options), the connect strip, the
+agents strip (New agent, Refresh) and the plugin strip (Install). It also sends a card's sentence from the message box: the composer bridge.
 
 Jason places and registers the plugin itself; nothing here is installed by hand.
 
@@ -11,7 +11,7 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
 
 - `.claude-plugin/plugin.json`: the manifest. Its `version` follows Jason's.
 - `hooks/register.ts`: the one hooks module; each strip keeps its hooks in a file of its own. It makes the one watch
-  of the transcript's rows that the agents strip and the composer bridge share.
+  of the transcript's rows that the agents strip, the plugin strip and the composer bridge share.
 - `hooks/decide.tsx`: the decide strip, its tool and its drawing. `hooks/decide-core.ts`: the press rules, a plain
   core with no engine in it. `hooks/decide-mark.ts`: the mark. `hooks/installation.ts`: which Jason the strip runs.
 - `hooks/connect.tsx`: the connect strip, its tool and its drawing. `hooks/connect-core.ts`: how it reads the
@@ -21,6 +21,9 @@ Jason places and registers the plugin itself; nothing here is installed by hand.
   (`watchRows`). `hooks/agents-core.ts`: its two sentences, its press rules, which transcript row is the message the
   plugin sent, after a press of the strip or a send of the composer bridge (`rowWatch`), and how a move of the view to
   it ends (`followSent`), a plain core with no engine in it.
+- `hooks/plugin.tsx`: the plugin strip, its tool, its drawing and its read of the Plugin card's answer.
+  `hooks/plugin-core.ts`: its sentence, its words and the one rule of where it draws Install (`installOf`), a plain core
+  with no engine in it and no import; when a press may send is the agents strip's rule, shared.
 - `hooks/bridge.ts`: the composer bridge, its hooks and its timer. `hooks/bridge-core.ts`: when a read of the message
   box sends or takes a whisper out, and what the person's next prompt is told, a plain core with no engine in it.
   `hooks/sentences.ts`: the cards' closed sentences and the whispers, one table, which imports nothing, so the UI's
@@ -232,17 +235,79 @@ every way it can fail moves nothing further and writes one fixed line to the deb
 not drawn within two seconds, an engine with no such call, the engine's refusal (`not person-initiated`,
 `the window moved meanwhile`, `transcript not scrollable here`, `no surface` or `another reason`, never the engine's
 own words), or a throw; a move made says so too. The test kit answers no move of a transcript row, so how one move
-ends is `followSent` in the core, with the move passed in.
+ends is `followSent` in the core, with the move passed in. Seen on Windows in Claude Code's desktop app in December
+2026's first week: after the strip's Refresh the new card stood at the top of the view, while the engine answered
+the move after the header's Refresh with `transcript not scrollable here` (the composer bridge, below), so what put the
+card there is not known. On Claude for Windows 19.39161.1 (Claude Code 2.1.352), the card the strip's Refresh brings
+stands at the bottom of the view, above the message box, and the plugin cannot move a conversation row there: the app
+refuses it.
+
+## The plugin strip
+
+The model calls `mcp__jason__plugin` (no input) right after the card of one plugin (`show_plugin`), where that card's
+summary says to: on a ready plugin of Jason's own known not to be placed here, in a host that draws the card's page.
+The card itself has no Install button: in Claude Code's desktop app a press inside a card reaches the conversation as
+an app's message, behind the app's own consent, and the agent rightly reads an app's words as the app's and not as the
+person's yes. A strip's press is the person's own message, in one press.
+
+The tool reads nothing the model passes. The module hears each `show_plugin` call by its full name
+(`mcp__plugin_jason_jason__show_plugin`), passes it through untouched, and where it answered keeps whether its answer
+offers Install (`installOf` in `hooks/plugin-core.ts`) and the id of the plugin a press may name (`installIdOf`). What a `tool.call` hook is given of an MCP tool's answer is the
+engine's record of the call, the transcript's `toolUseResult`, never the MCP result whole: Claude Code keeps its
+`structuredContent` aside, out of a hook's reach. In the desktop app, which draws the card's page, that record is the
+content blocks, the summary alone. The server writes the summary of a card that offers Install, which tells the model to
+call the strip, by the card page's rule, and it carries no word of the catalog but the id. So Install is offered there
+only where the record is one text block and that text is, whole and to the character, the summary the server writes where
+the card offers Install (`OFFERED_SUMMARY`, held equal to the server's own by a test of the CLI), for the id read at its
+start and held to an id's shape; never by a search in the text, so a summary cut short, reordered or with anything beside
+it offers none. That id is the only place the id a press sends comes from: facts, a result handed whole or anything
+else name no plugin, so a strip in the desktop app draws no Install for them. In a host that draws no page the record is the card's facts as JSON text, read by their fields by that
+rule itself (held equal to `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of
+Jason's own, with its install line, known not to be placed here. Outside the desktop app the strip's answer to the model names what the last card offered, and where the strip holds
+the plugin's id the sentence a press would send there, though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
+in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
+fixes what the last Plugin card offered, its plugin's id and its count, and answers the model one sentence saying where the button is, or
+why none is drawn.
+
+Under the call's row: one line ("A press sends its words as your message: Install asks the agent to install the plugin
+this card shows.") and one button, Install, keyed `plugin:install`, drawn only where the last Plugin card drawn before
+the call offered Install and named its plugin; where it offered none, or none was drawn, a line says so and no button is
+drawn. A press sends one sentence, "Install the plugin <id>.", with the id fixed at the strip's call and held again to an
+id's shape (`installSentenceOf`), with `$.prompt.submit({ text, asUser: true, consent })`, the consent saying only that
+the person pressed the strip's Install, and does nothing else: it installs nothing, starts no program, reads and writes no
+file, and writes nothing in Jason. The sentence carries the id and no other word of the catalog: no name, description or
+publisher. The agent installs that plugin on that turn, under the skills' rules. A press reads the count again before
+anything else, and where it is not the one fixed at the strip's call, because a later Plugin card was called, it
+sends nothing and the strip's line says "This is no longer the last Plugin card. Ask the agent to show this plugin's card
+again, or tell it in words which plugin to install." An older strip is silent, and the way back to its plugin is its card
+shown again or the person's words. Where the sentence is sent, the agent takes it as the yes to the plugin it names, with
+no question, whatever other Plugin cards showed; it asks which plugin, and installs nothing before the answer, only where
+the person's own words name none while Plugin cards showed Install for more than one. The card's summary and the skill
+`offering-a-plugin` tell it so.
+
+Every press rule of the agents strip holds, by its own code (`pressAt`, `pressEnded`, `maySendIn` in
+`hooks/agents-core.ts`), on a press record of the strip's own: the `desktop` surface alone, elsewhere a line saying to
+tell the agent in words; no hotkey, `autoFocus`, `action` or `role`; one press at a time, and for a second after any
+press the button does not act, whichever row it stands in; a press reads again where it came from and inert; while the
+session is busy or waiting on the person a press sends nothing and says "The agent is still working: press again once
+its turn has ended."; a send the engine dropped says "It was not sent: ask the agent in words.". After a press whose
+sentence entered, the strip asks for the view to follow it as the agents strip asks: the same `revealSent`, the same
+one watch of the transcript's rows, which notes the strip's sentence as it notes the cards' (`isPluginSentence` in
+`hooks/sentences.ts`). It is only an ask: where the host refuses the move of a conversation row, as Claude Code's
+desktop app does, the view stays where it is and the debug log says so.
+
+The sentence is in the one table of `hooks/sentences.ts` as a strip's own (`kind: 'strip'`): no card's page makes it, a
+test of the UI holds that no press does, and the composer bridge never sends it from the box.
 
 ## The composer bridge
 
-A card's page has no way to send a message: Review, More, Go, Refresh, New agent and Open on a Today or Needs you row
-put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
+A card's page has no way to send a message: Review, More, Go, Refresh, New agent, All plugins and Open on a Today or
+Needs you row put one of the cards' closed sentences into the message box, unsent (`ui/message`), and Claude Code raises no event a
 plugin hears for that fill. The bridge sends it: only a sentence that carries the press's stamp, and without it.
 
 - **Armed** on the `desktop` surface alone, and never in one of Jason's own runs (the same `inert` test as the strips),
   when one of the cards' tools runs in the session, heard by its full name: `mcp__plugin_jason_jason__show_today`,
-  `show_agent`, `show_agents`, `show_needs` and `show_start` under the same prefix (the plugin's name, then the server's
+  `show_agent`, `show_agents`, `show_needs`, `show_start`, `show_plugins` and `show_plugin` under the same prefix (the plugin's name, then the server's
   key in the `.mcp.json` a deployment writes; a guard of the C# tests holds both to the registration). The call itself
   passes untouched; one that ended in an error or a hook's refusal arms nothing. Disarmed ten minutes after the last
   such call; a send does not extend them.
@@ -339,9 +404,9 @@ plugin hears for that fill. The bridge sends it: only a sentence that carries th
   before, so what the box is owed goes back at once and the reads go on, and the follow never sends anything nor
   delays a read; a later send, the bridge's or the strip's, takes its wait over. However it ends, it writes one fixed
   line, led `jason bridge:`, and moves nothing further: the view followed, the row not drawn within five seconds, the
-  engine's refusal in the strip's closed words, no such call, or a throw. In Claude Code's desktop app on Windows the
-  row came about 1.2 seconds after the read that sent it; the strip waits two seconds, and five leave room on a slower
-  machine, with nothing waiting on them. Seen there: after Refresh in the Agents card's header, with a draft in the box
+  engine's refusal in the strip's closed words, no such call, or a throw. In Claude Code's desktop app on Windows, in
+  December 2026's first week, the row came about 1.2 seconds after the read that sent it; the strip waits two seconds,
+  and five leave room on a slower machine, with nothing waiting on them. Seen there: after Refresh in the Agents card's header, with a draft in the box
   and without, and after the Today card's Refresh, the new card stood at the top of the view, while the engine answered
   the move after the header's Refresh, each time its answer was read, with `transcript not scrollable here`. So what
   puts the card there is not known, and the line saying the view did not follow speaks of the move asked, not of where
@@ -442,24 +507,24 @@ for each card the agent drew, though never any other text (Limits, below).
 
 In Claude Code's permission mode Auto, a call that no rule, hook or check settled is put to auto mode's classifier,
 and its verdict on the model's call of a strip's tool is not stable: a refused call leaves no strip under the card. So
-the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its three tools
+the module hooks `tool.judge`, the event raised just before the classifier is asked, and for any call of its four tools
 that auto mode would put to its classifier answers allow in the classifier's place, with a sentence saying why.
 Whatever the input, the decide strip's run only reads (`jason approval get`, `jason decision get`, through the
 installation's own program); the connect strip's run never reads its input and only runs `jason route list`, through
 the same program, and the Reply CLI's own read verbs (`--version`, `profile list`, `auth status`, `account list`,
-`account pending`), and what those do to their own sign-in is the CLI's; the agents strip's run never reads its input
-and runs nothing. Each run fixes what its row draws, and every decision, sign-in, connected mailbox or LinkedIn account
+`account pending`), and what those do to their own sign-in is the CLI's; the agents strip's and the plugin strip's runs
+never read their input and run nothing. Each run fixes what its row draws, and every decision, sign-in, connected mailbox or LinkedIn account
 and sentence sent is the person's own press. Three conditions hold it:
 
-- only its own three tools, each heard by its full name, `mcp__jason__decide`, `mcp__jason__connect` and
-  `mcp__jason__agents`; the question about any other tool is never the module's;
+- only its own four tools, each heard by its full name, `mcp__jason__decide`, `mcp__jason__connect`,
+  `mcp__jason__agents` and `mcp__jason__plugin`; the question about any other tool is never the module's;
 - never over an organization's limit: where the question carries a ceiling, or says the organization's rules could not
   be read, the module answers what lies beneath;
 - never where the module registers no tool: in one of Jason's own runs, a confined call or a Desktop chat turn, the
   module answers what lies beneath, and the run itself still refuses the call.
 
 The module answers in a classifier's place and never in a person's: it hooks no `tool.check`, so in a mode that asks
-the person about a tool, Claude Code asks about these three as about any other, and a person's own rule or refusal is
+the person about a tool, Claude Code asks about these four as about any other, and a person's own rule or refusal is
 settled before the event is raised. The hook has no `.catch`: a hook that fails is skipped, and the classifier decides.
 
 ## The mark
@@ -547,7 +612,7 @@ is caught even where the hash would not show it.
 ## installation.json
 
 The decide and connect strips run the Jason of the installation that placed the plugin, never one found on the
-`PATH`; the agents strip runs nothing. That
+`PATH`; the agents strip and the plugin strip run nothing. That
 installation writes, beside `.claude-plugin/`, one file:
 
 ```json
@@ -571,7 +636,8 @@ Named here, not mended:
 
 - Another plugin installed in the same Claude Code can hook this one's presses, its state and the programs it runs;
   the connect strip's link travels in the opener's argv through the engine's process runner, where such a hook can
-  read it, and the agents strip's sentence passes every `prompt.submit` hook, which can rewrite or drop it.
+  read it, and the agents strip's and the plugin strip's sentences pass every `prompt.submit` hook, which can rewrite or
+  drop them.
 - Whoever sets the session's environment chooses the programs the connect strip starts: `PATH` (and `PATHEXT`) finds
   `reply`, the `node` npm's shim needs on Windows and `xdg-open` on Linux, and on Windows `SystemRoot`, when it is a
   plain drive path, names the folder whose `rundll32.exe` and `url.dll` open a link. Every child gets the session's

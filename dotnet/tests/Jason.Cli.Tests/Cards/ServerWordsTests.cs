@@ -154,6 +154,27 @@ public sealed class ServerWordsTests
         Assert.Contains("Right after this card, " + Line, answers[1]["result"]!["structuredContent"]!["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The Plugin card tells the model, in its description and, where it offers Install in a host that draws its page, in
+    /// its summary, to call the plugin strip under it, as the Agents card names mcp__jason__agents. Breaks if either loses
+    /// the line.
+    /// </summary>
+    [Fact]
+    public async Task The_plugin_card_names_its_strip_in_the_description()
+    {
+        using var runtime = new CardsRuntime();
+
+        var answers = await runtime.TranscriptAsync("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}");
+
+        var tool = answers[0]["result"]!["tools"]!.AsArray().Single(each => each!["name"]!.GetValue<string>() == "show_plugin")!;
+        var description = tool["description"]!.GetValue<string>();
+        Assert.Contains(
+            "Right after it, where its summary says to, call mcp__jason__plugin so the person can install the plugin with one press under the card",
+            description,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Install button puts", description, StringComparison.Ordinal);
+    }
+
     /// <summary>A runtime operation's refusal is said in the summary by its code alone, never its message.</summary>
     [Fact]
     public async Task A_refusal_is_said_in_the_summary_by_its_code_alone()

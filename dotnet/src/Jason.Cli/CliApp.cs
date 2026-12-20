@@ -16,7 +16,7 @@ namespace Jason.Cli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Thirteen names are not one-to-one with anything, and they are named here because this is where the rule is
+/// <b>Nineteen names are not one-to-one with anything, and they are named here because this is where the rule is
 /// written.</b> <c>status</c> is a verb rather than a noun, because half of what it reports is not the
 /// runtime's to know: an executable on PATH, another vendor's CLI and whether it answers, files in a folder in
 /// the operator's home directory. No API operation can answer "am I ready to work?", because the runtime is
@@ -113,10 +113,48 @@ namespace Jason.Cli;
 /// <c>ui pair</c> asks.
 /// </para>
 /// <para>
+/// <c>plugin search</c> and <c>plugin info</c> are the fourteenth and fifteenth, the second and third verbs of the
+/// <c>plugin</c> group that are no operation. They read the plugin store's catalog, one file on the web, from the address
+/// this CLI was built with, or the one <c>--catalog</c> names, as <c>plugin install</c> reads the release feed: they read
+/// no settings, and no runtime route stands behind them, since the catalog is not the runtime's to know. They ask the
+/// runtime nothing but <c>plugin.list</c> under <c>info --human</c>, so a plugin placed here is said as placed rather than
+/// offered for install. <c>search</c> filters the catalog on this machine, so the words it is given are never sent.
+/// </para>
+/// <para>
+/// <c>plugin new</c> is the sixteenth. It writes the skeleton of a new plugin package — one of those this executable
+/// carries, one per kind, each of which passes <c>plugin validate</c> — as a new folder in the plugins directory, whole or
+/// not at all and never over a folder that is there. It changes this installation's files as <c>plugin install</c> does
+/// and asks the runtime nothing: a skeleton is loaded only by the next reload. The manifest's rules stay the runtime's:
+/// <c>plugin validate</c>, one to one with <c>plugin.validate</c>, is how an author learns what a reload would say of a
+/// package, and the CLI reads no manifest.
+/// </para>
+/// <para>
+/// <c>plugin submit</c> is the seventeenth. It asks only what <c>plugin validate</c> asks, then reads the catalog as
+/// <c>plugin search</c> does, and where the runtime takes the package it opens in the default browser, or prints, the
+/// form the catalog publishes for an update of a listing — where the catalog lists the package's id from the package's
+/// own repository — or for a new one. The person fills the form in and sends it; the verb sends nothing, so no operation
+/// can stand behind it.
+/// </para>
+/// <para>
+/// <c>plugin update</c> and <c>plugin remove</c> are the eighteenth and nineteenth, made as <c>plugin install</c> is: they
+/// change the plugins directory, which the runtime reads and is never asked to change. <c>update</c> brings the packages
+/// placed here that the running release publishes to that release's, through the installer <c>install</c> uses, and leaves a
+/// package the release's record does not know as it is. <c>remove</c> moves a package aside, asks the reload, and deletes
+/// it only once the runtime has loaded its plugins without it; a refused reload, or no runtime answering, puts it back,
+/// since a route that names a plugin no package is placed for keeps the runtime's next start from loading any plugin,
+/// unless the plugins in force do not hold it. Of the runtime both ask the reload <c>plugin reload</c> asks, and
+/// <c>remove</c>, when it is refused, <c>plugin.list</c>; neither reads the catalog or writes a setting, and <c>remove</c>
+/// reads the settings file only to name, by key and never by value, the grants, configuration and notification channel it
+/// leaves.
+/// </para>
+/// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
-/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's two operations and
-/// <c>install</c>, and the <c>session</c> noun's one verb, <c>open</c>. A fourteenth has to be added in the open rather
-/// than arriving as one more verb somebody thought was obviously fine.
+/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's five operations,
+/// <c>install</c>, <c>search</c>, <c>info</c>, <c>new</c>, <c>submit</c>, <c>update</c> and <c>remove</c>, held by name and,
+/// for <c>validate</c> and <c>new</c>, by what they send, and the
+/// <c>session</c> noun's one verb,
+/// <c>open</c>. A twentieth has to be added in the open rather than arriving as one more verb somebody thought was
+/// obviously fine.
 /// </para>
 /// </remarks>
 public static class CliApp
@@ -163,7 +201,7 @@ public static class CliApp
         // or asked, the layout's stamp included.
         if (parseResult.Action is not System.CommandLine.Help.HelpAction && RunVerbs.Refuses(env, Verb(parseResult)))
         {
-            env.Error.WriteLine(RunVerbs.Sentence);
+            env.Error.WriteLine(RunVerbs.SentenceFor(Verb(parseResult)));
             return ExitCodes.ApiError;
         }
 

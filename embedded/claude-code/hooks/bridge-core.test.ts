@@ -40,13 +40,15 @@ const read = (bridge: Bridge, now: number, box: string) => tickAt(bridge, now, b
 /** Two reads of `box`, at `now` and one poll later, with no event during or between them. */
 const twice = (bridge: Bridge, now: number, box: string) => read(read(bridge, now, box).bridge, now + pollMs, box)
 
-test('the cards\' tools are the five of the cards\' server, by their full names', () => {
+test('the cards\' tools are the seven of the cards\' server, by their full names', () => {
   expect(CARD_TOOLS).toEqual([
     'mcp__plugin_jason_jason__show_today',
     'mcp__plugin_jason_jason__show_agent',
     'mcp__plugin_jason_jason__show_agents',
     'mcp__plugin_jason_jason__show_needs',
     'mcp__plugin_jason_jason__show_start',
+    'mcp__plugin_jason_jason__show_plugins',
+    'mcp__plugin_jason_jason__show_plugin',
   ])
   expect(pollMs).toBe(300)
   expect(armedForMs).toBe(600_000)
@@ -250,6 +252,20 @@ test('the Go a Start card\'s call allows: create where it named no agent, else t
   expect(goOf(` ${CMP}\n`)).toBe(GO)
   for (const wrong of ['cmp_1', `${CMP}x`, 'apr_01ARZ3NDEKTSV4RRFFQ69G5FAV', 42, {}, [CMP]]) expect(goOf(wrong)).toBeNull()
   for (const go of [CREATE, GO]) expect(isCardSentence(go)).toBe(true)
+})
+
+test('Install is the plugin strip\'s alone: the bridge never sends it from the box, stamped or bare, after any card', () => {
+  const INSTALL = 'Install the plugin telegram.'
+  // No card's page puts it into the box: it is in the table as a strip's sentence, never as one the bridge sends.
+  expect(formOf(INSTALL)).toEqual({ name: 'install-plugin', id: null })
+  expect(isCardSentence(INSTALL)).toBe(false)
+  // It names its plugin by an id of an id's shape and by nothing else.
+  for (const other of ['Install the plugin Telegram.', 'Install the plugin tele gram.', 'Install the plugin this card shows.', `Install the plugin a${'b'.repeat(64)}.`]) {
+    expect(formOf(other), other).toBeNull()
+  }
+  for (const box of [pressed(INSTALL), INSTALL]) {
+    for (const bridge of [fresh(), armed(disarmed, T0, '', 'toolu_1', CREATE)]) expect(twice(bridge, T0 + 300, box).act, box).toBe('none')
+  }
 })
 
 test('a Go is sent only after a Start card\'s call, and only the one that call allows; every other sentence after any card', () => {
@@ -579,6 +595,10 @@ test('every sentence of the table has a name of its own, and the id it carries i
   for (const name of names) expect(name).toMatch(/^[a-z]+(?:-[a-z]+)*$/)
   expect(formOf(`Show the approval apr_${CMP.slice(4)} in the Needs you card.`)).toEqual({ name: 'open-approval', id: `apr_${CMP.slice(4)}` })
   expect(formOf('Show the Agents card for the status paused.')).toEqual({ name: 'agents-by-status', id: null })
+  // The catalog's two cards carry no id of any kind: a plugin's id is the catalog's text, never a sentence's.
+  expect(formOf('Show the Plugins card again.')).toEqual({ name: 'refresh-plugins', id: null })
+  expect(formOf('Show the Plugins card.')).toEqual({ name: 'all-plugins', id: null })
+  expect(formOf('Show the card of the plugin reply.')).toBeNull()
   expect(formOf(`${TODAY} `)).toBeNull()
 })
 

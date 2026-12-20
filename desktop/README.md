@@ -482,9 +482,9 @@ and, where a Full access turn could follow in this run, that only a Full access 
   - a change outside the chat's folders is one card, "Change a file outside the chat's folders", for Write and Edit
     alike, an append among them, a `~` of the home folder taken as the file tools take it; inside them as before;
   - every `jason` verb runs with no card but the forms of `askingCardedForms`: `uninstall`, `import`, `export`,
-    `update rollback` and `plugin grant` in every form, and a verb that changes the installation in a form that names
+    `update rollback`, `plugin grant` and `plugin remove` in every form, and a verb that changes the installation in a form that names
     another source, place, ref or version, while its plain form, which takes the release's own, runs with no card:
-    `update apply` with `--version` or `--feed`; `plugin install` with `--feed` or `--replace`; `skills install` and
+    `update apply` with `--version` or `--feed`; `plugin install` with `--feed` or `--replace`; `plugin update` with `--feed`; `skills install` and
     `skills update` with `--source`, `--feed`, `--root` or `--ref`; `ui install` with `--feed`; and `install` with
     `--retire`. The program or the command a role will be run by is such a source too: `profile create` and
     `profile update` keep a card with `--program`, `--cli-command` or `--file`. Each is a card, its words told in any
@@ -492,10 +492,24 @@ and, where a Full access turn could follow in this run, that only a Full access 
     or `:` too, and in a compound; the help of one of them, a `--help` or `-h` before any `--`, runs;
   - a `jason` whose words do not begin with a verb of `cliCommandTree`, the CLI's own tree held to
     `CliApp.BuildRootCommand` by DesktopDenyListTests, or with a noun's help, is a card (`namesCliVerb`): a word before
-    the noun that the parser takes, the root's own name or a directive, and the executable's modes that are no verb
-    (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, a link); Full access runs them, as it runs any program;
+    the noun that the parser takes, the root's own name or a directive, the executable's modes that are no verb
+    (`runtime run`, `plugin-host`, `toast-host`, `host-hook`, a link), and a verb a newer CLI has that this tree does
+    not, which the same tests keep from being nested under a verb the CLI has, where this tree would take it for that
+    verb, a read say, and the host's rule for that verb, `Bash(jason <verb>:*)`, would run it: no verb of the CLI has a
+    command under it, and no verb of the tree begins with another's words; Plan only refuses each of these and every
+    form of `askingCardedForms`, and Full access runs them all with no card, `plugin remove` among them, as it runs any
+    program (`chat-card-promises-pages.test.ts` holds every card the pages promise for a verb they name in code, in any
+    of the phrasings it reads, to what the chat does, mode by mode);
   - jason's own `--help`, `-h` and `--version`, each alone, and any noun's or verb's help run with no card; any other
     option before the verb is refused (`optionRefusal`);
+  - `plugin search` and `plugin info` run with no card, in Plan too (both are in `chat-allow-list.txt` and
+    `chat-plan-list.txt`): they read one file, the plugin store's catalog, from the address the CLI was compiled with, and
+    in a chat the CLI itself refuses `--catalog` (`JASON_CONFINED` or `JASON_CHAT_TURN`) before any request, so the
+    desktop adds no rule for it;
+  - `plugin validate` runs with no card, in Plan too (it is in both lists as well), on a folder outside the chat's
+    folders too: it is a `jason` verb that reads, so the card a read of a folder there is does not apply to it. The
+    runtime walks that folder and refuses the home directory, the data directory and shares itself (`not_allowed`),
+    and says `not_found` of a folder that is not there, to any caller;
   - a pipeline or a sequence whose every part is such a `jason` or a program of `noCardFilters` (`jq`, `grep`, `head`,
     `tail`, `wc`, `sort`, `uniq` with one file at most, `cut`, `tr`, `cat`, `ls`, `echo`), each with only the options of
     its own table (`optionTables`: none that descends, reads a file it is told of on its input or by another file,
@@ -519,7 +533,8 @@ and, where a Full access turn could follow in this run, that only a Full access 
   rule, and the allow list is replaced by `chat-plan-list.txt`: the allow list's verbs that change nothing, written by
   the CLI's tests, where each verb of the allow list is declared a read or a change. The desktop refuses every other
   request, with no card, but two kinds of card: reading a file or a folder outside the chat's folders, and opening a web
-  page. Every deny rule stays. It carries no hook: no verb of `chat-plan-list.txt` takes a request on standard input,
+  page, `plugin validate` aside, which is in `chat-plan-list.txt` and runs with no card on any folder (above). Every
+  deny rule stays. It carries no hook: no verb of `chat-plan-list.txt` takes a request on standard input,
   which the CLI's tests hold (`DesktopDenyListTests`), so a redirection into one is neither stored nor printed back;
   every other command is refused already; and a redirection's target meets the host's own rules for the data directory
   (`dataRules`), which every mode carries. That those rules hold a redirection's target, here and below the floor for a

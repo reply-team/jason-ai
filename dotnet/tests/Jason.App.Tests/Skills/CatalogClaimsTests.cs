@@ -45,7 +45,7 @@ public sealed partial class CatalogClaimsTests
     /// <summary>
     /// The catalog and the walkthrough count the skills a person's session reads, and a count is the claim that goes
     /// stale when a skill is added: the sixth arrived while three sentences still said five, and a reader told five
-    /// never looks for the sixth.
+    /// never looks for the sixth. The handbook's count was left at five while the pack grew to nine, so it is held too.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill pack teaches what was not decided")]
@@ -54,12 +54,14 @@ public sealed partial class CatalogClaimsTests
         var word = InteractiveCount();
         var catalog = Whitespace().Replace(File.ReadAllText(SkillPack.Catalog()), " ");
         var golden = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "docs", "golden-path.md")), " ");
+        var handbook = Whitespace().Replace(File.ReadAllText(Path.Combine(SkillPack.RepositoryRoot(), "docs", "handbook.md")), " ");
 
         foreach (var (page, text, pattern, expected) in new[]
         {
             ("skills/runtime/README.md", catalog, @"Of the (\w+), `jason skills install`", word),
             ("skills/runtime/README.md", catalog, @"That deploys the (\w+) interactive skills", word),
             ("docs/golden-path.md", golden, @"(\w+) skills, one per moment", char.ToUpperInvariant(word[0]) + word[1..]),
+            ("docs/handbook.md", handbook, @"\): (\w+) for a person's own session", word),
         })
         {
             var said = Regex.Match(text, pattern);

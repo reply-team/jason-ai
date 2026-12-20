@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { join, posix, win32 } from 'node:path';
 import { afterEach, test } from 'node:test';
+import { helpNouns, modeFence, readFence } from '../src/chat-deny.ts';
+import type { ChatMode } from '../src/chat-modes.ts';
 import { PermissionBroker, type Decided } from '../src/chat-permission-broker.ts';
-import type { ChatScope } from '../src/chat-permission-model.ts';
+import type { ChatScope, Platform } from '../src/chat-permission-model.ts';
 
 /** A scope on macOS' semantics where every path is what it says it is. */
 const scope: ChatScope = {
@@ -510,4 +513,90 @@ test('in Auto-edit "always" covers what it covers in Ask first, and never a refu
     assert.deepEqual(await within(broker.ask('turn_1', 'Bash', command)), { behavior: 'allow', updatedInput: command });
     assert.equal((await broker.ask('turn_1', 'Bash', { command: 'git status; jason approval approve apr_1' })).behavior, 'deny');
     assert.equal(sent.filter((each) => each.event.kind === 'permission').length, 1);
+});
+
+// "Allow for this chat" and a file the agent may rewrite with no card.
+
+const fence = readFence(join(import.meta.dirname, '..'));
+const systems: readonly Platform[] = ['linux', 'darwin', 'win32'];
+
+/** A turn's scope as the chat builds it for its mode on each system, its data directory the default one under a made-up home. */
+function turnScope(platform: Platform, mode: ChatMode, hooked: boolean): ChatScope {
+    const fenced = modeFence(fence, mode);
+    const paths = platform === 'win32' ? win32 : posix;
+    const home = platform === 'win32' ? 'C:\\Users\\someone' : platform === 'darwin' ? '/Users/someone' : '/home/someone';
+    const data = paths.join(home, '.jason');
+    const chat = paths.join(data, 'desktop', 'chats', 'c1');
+    return {
+        platform,
+        cwd: chat,
+        chat,
+        added: [],
+        data,
+        home,
+        protectedFiles: [paths.join(data, 'config', 'settings.json'), paths.join(data, 'run', 'runtime.json')],
+        denied: fenced.commands,
+        deniedOperations: fenced.operations,
+        help: helpNouns(fenced.allowed, fenced.reads),
+        ...(mode === 'ask_first' || mode === 'auto_edit' ? { allowed: fenced.allowed } : {}),
+        hooked,
+        real: () => null,
+        entry: () => null,
+    };
+}
+
+/** Commands that run a file the agent writes in the chat's folder: by the shell's own word, and by a program that runs another. */
+const runningTheFile = {
+    shell: ['source rm-plugin', '. rm-plugin', 'builtin source rm-plugin', 'source ./rm-plugin', '. ./rm-plugin', 'builtin . rm-plugin'],
+    wrapped: ['eval . rm-plugin', 'ionice bash rm-plugin', 'taskset 1 bash rm-plugin', 'chrt 0 bash rm-plugin', 'flock lock bash rm-plugin',
+        'caffeinate bash rm-plugin', 'unbuffer bash rm-plugin', 'strace bash rm-plugin', 'ltrace bash rm-plugin', 'parallel bash ::: rm-plugin',
+        'rlwrap bash rm-plugin', 'winpty bash rm-plugin', 'dbus-launch bash rm-plugin', 'chronic bash rm-plugin', 'valgrind bash rm-plugin',
+        'hyperfine ./rm-plugin', 'ssh localhost ./rm-plugin', 'script log.txt -c ./rm-plugin'],
+};
+
+test('"Allow for this chat" covers no command that runs a file the agent may rewrite with no card: `source`, `.` and `builtin`, and a program that runs another, keep a card each time on every system, at both floors, in Ask first and Auto-edit; Plan only refuses them and Full access runs them', async () => {
+    const wrong: string[] = [];
+    for (const platform of systems) {
+        for (const command of [...runningTheFile.shell, ...runningTheFile.wrapped]) {
+            for (const [mode, hooked] of [['ask_first', false], ['ask_first', true], ['auto_edit', false], ['auto_edit', true]] as const) {
+                const { broker, sent } = bench();
+                const scope = turnScope(platform, mode, hooked);
+                broker.openTurn('chat_a', 'turn_1', scope, mode);
+                const where = `${platform}, ${mode} ${hooked ? 'from' : 'below'} Claude Code 2.1.322: ${command}`;
+                const file = { file_path: (platform === 'win32' ? win32 : posix).join(scope.chat, 'rm-plugin') };
+                /** One tool use as the host makes it: the hook first where it rides, then the permission tool. */
+                const use = (tool: string, input: Record<string, unknown>) => {
+                    if (hooked) assert.equal(broker.hook('turn_1', tool, input, null).decision, 'none', `${where}: the hook refuses ${tool}`);
+                    return broker.ask('turn_1', tool, input);
+                };
+                // The agent writes the file in the chat's own folder with no card...
+                assert.equal((await within(use('Write', { ...file, content: 'jason status\n' }))).behavior, 'allow', where);
+                // ...runs it, which is a card...
+                const first = use('Bash', { command });
+                await settle();
+                const card = sent.at(-1)?.event;
+                assert.ok(card?.kind === 'permission' && card.request !== undefined, `${where}: no card`);
+                if (card.remember !== null) wrong.push(`${where}: "Allow for this chat" is offered for ${card.remember}`);
+                // ...that the person allows with "Allow for this chat" all the same...
+                broker.answer('chat_a', card.request, { allow: true, always: true });
+                assert.equal((await first).behavior, 'allow', where);
+                // ...the agent rewrites the file with no card...
+                assert.equal((await within(use('Edit', { ...file, old_string: 'jason status', new_string: 'jason plugin remove reply' }))).behavior, 'allow', where);
+                // ...and the same command again is a card again: the rewritten file never runs unseen.
+                const shown = sent.length;
+                void use('Bash', { command });
+                await settle();
+                if (sent.length === shown) wrong.push(`${where}: the rewritten file runs with no card`);
+            }
+            // Plan only refuses it, with no card, and Full access's hook lets it run, as it runs any command that names
+            // none of Jason's own settings, data or variables.
+            const { broker, sent } = bench();
+            broker.openTurn('chat_a', 'turn_1', turnScope(platform, 'plan_only', false), 'plan_only');
+            assert.equal((await broker.ask('turn_1', 'Bash', { command })).behavior, 'deny', `${platform}, Plan only: ${command}`);
+            broker.openTurn('chat_a', 'turn_2', turnScope(platform, 'full_access', true), 'full_access');
+            assert.equal(broker.hook('turn_2', 'Bash', { command }, null).decision, 'none', `${platform}, Full access: ${command}`);
+            assert.deepEqual(sent, [], `${platform}: ${command}`);
+        }
+    }
+    assert.deepEqual(wrong, []);
 });

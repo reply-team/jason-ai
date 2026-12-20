@@ -41,7 +41,9 @@ public sealed partial class ProductAddressTests : IDisposable
     /// is the address's own, answered by <c>get/</c>: the install page, and a desktop download by system, with or without
     /// the source a link names; the files those redirect to are held by <c>DownloadPathsTests</c>. The apt repository is
     /// the path <c>/apt/</c>, which the address redirects, file by file, to the latest release's downloads: the source
-    /// the deb writes names it with its slash, and a file under it is a release's asset.
+    /// the deb writes names it with its slash, and a file under it is a release's asset. One address on the product's domain
+    /// is no path of the redirect's: the plugin store's catalog, <c>catalog.json</c> on the store's own site, which
+    /// <c>jason plugin search</c> and <c>jason plugin info</c> read; that file and no other path of that site.
     /// </summary>
     internal static readonly IReadOnlyList<(string Shape, Regex Pattern)> Shapes =
     [
@@ -52,6 +54,7 @@ public sealed partial class ProductAddressTests : IDisposable
         ("the releases index", ReleasesIndex()),
         ("a short path", ShortPath()),
         ("the apt repository", AptRepository()),
+        ("the plugin store's catalog", PluginCatalog()),
     ];
 
     /// <summary>
@@ -145,6 +148,27 @@ public sealed partial class ProductAddressTests : IDisposable
     }
 
     /// <summary>
+    /// The plugin store's catalog is read from one address, and the code writes it once: the CLI's constant. A second
+    /// copy in any program, script or workflow is a second place that could name another address; a page that says where
+    /// the catalog is read from is prose and may name it.
+    /// </summary>
+    [Fact]
+    public void The_plugin_store_s_address_is_written_in_code_once()
+    {
+        const string Holder = "dotnet/src/Jason.Cli/Plugins/PluginCatalog.cs";
+        var root = RepositoryTree.Root();
+
+        var found = Files(root)
+            .Where(file => !file.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && file != Holder)
+            .Where(file => (Text(root, file) ?? string.Empty).Contains("plugins.jasonharness.ai", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        Assert.Contains(Holder, Files(root));
+        Assert.Contains("plugins.jasonharness.ai", Text(root, Holder), StringComparison.Ordinal);
+        Assert.True(found.Count == 0, "The plugin store's address is written outside its one constant in: " + string.Join(", ", found));
+    }
+
+    /// <summary>
     /// The files that write and describe a release are read under these names: a renamed workflow or page would
     /// otherwise leave the guard reading nothing there and passing.
     /// </summary>
@@ -227,6 +251,10 @@ public sealed partial class ProductAddressTests : IDisposable
     [InlineData("https://get.jasonharness.ai/apt", null)]
     [InlineData("https://get.jasonharness.ai/apt/dists/stable/InRelease", null)]
     [InlineData("https://get.jasonharness.ai/apt/jason-desktop.deb", null)]
+    [InlineData("from `https://plugins.jasonharness.ai/catalog.json`, the store's", "the plugin store's catalog")]
+    [InlineData("https://plugins.jasonharness.ai/", null)]
+    [InlineData("https://plugins.jasonharness.ai/catalog.json?q=crm", null)]
+    [InlineData("https://get.jasonharness.ai/catalog.json", null)]
     public void The_address_detector_reads_the_shape_a_line_names(string line, string? shape)
     {
         var address = Assert.Single(Address().Matches(line)).Value.TrimEnd('.', ',', ';', ':', '!', '?');
@@ -487,6 +515,9 @@ public sealed partial class ProductAddressTests : IDisposable
 
     [GeneratedRegex(@"^https://get\.jasonharness\.ai/apt/(?<asset>[^/?#]+)?$")]
     private static partial Regex AptRepository();
+
+    [GeneratedRegex(@"^https://plugins\.jasonharness\.ai/catalog\.json$")]
+    private static partial Regex PluginCatalog();
 
     private sealed record Finding(string File, int Line, string What)
     {

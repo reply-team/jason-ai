@@ -74,6 +74,9 @@ jason sender list --campaign cmp_01JB6K8TQ2W9V4MZ0C3Y7H5NRD --channel linkedin -
 The channels decide the form of the first message: email only; LinkedIn only, where it is an invitation and not a
 letter; or both, and then several channels together. Draft nothing before they are known.
 
+Where the person's answer names a channel, tool or service that no route here serves, the plan still says only what
+is connected; `offering-a-plugin` says, in a reply of its own after the plan, whether the plugin catalog holds one.
+
 ## 3. One message, one stop
 
 Send one message that holds the plan: the goal, who Jason will look for, the channel or channels, how it will write

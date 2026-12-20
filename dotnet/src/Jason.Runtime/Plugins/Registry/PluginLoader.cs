@@ -10,6 +10,7 @@ using Jason.Contracts.Plugins;
 using Jason.Runtime.Configuration;
 using Jason.Runtime.Harness;
 using Jason.Runtime.Plugins.Manifest;
+using Jason.Runtime.Plugins.Subscriptions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -118,7 +119,7 @@ public sealed class PluginLoader(
                 continue;
             }
 
-            var (loaded, plugin) = await LoadCandidateAsync(candidate, bounds, settings, environment, probeTimeoutsHoldOnlyThePlugin, cancellationToken).ConfigureAwait(false);
+            var (loaded, plugin) = await LoadCandidateAsync(candidate, bounds, settings, environment, probeTimeoutsHoldOnlyThePlugin, startsPrograms: true, bounded: false, cancellationToken).ConfigureAwait(false);
             candidates.Add(loaded);
             if (plugin is not null)
             {
@@ -146,6 +147,75 @@ public sealed class PluginLoader(
         return new LoadResult(
             activated ? new PluginSnapshot(PublicId.New(PluginProtocol.SnapshotIdPrefix), now, source, plugins) : null,
             report);
+    }
+
+    /// <summary>
+    /// The checks a reload makes of one package, on a folder that need not be in the plugins directory: the manifest read
+    /// against the same rules and ceilings, the package hashed, the grants the settings give its id resolved, and the
+    /// declared programs looked for. It loads nothing — the snapshot, the last reload's report and the journal are not
+    /// touched — and it starts no program: the version command a reload runs for a granted program is not run, so a
+    /// manifest read from anywhere never chooses the arguments a program the person granted is started with. A folder
+    /// with no manifest is reported as a reload reports it, <c>skipped</c> with <c>manifest_missing</c>. Nothing is
+    /// logged: the folder is a value a request carried.
+    /// </summary>
+    /// <param name="folder">A full path to a folder that is there; the caller holds it to where a package may be read from.</param>
+    /// <returns>The report a reload would make of the package, and the plugin it would load, or null where it would load none.</returns>
+    /// <exception cref="OptionsValidationException">The <c>Plugins</c> section is invalid, so no package can be measured against it.</exception>
+    public async Task<(CandidateReport Report, LoadedPlugin? Plugin)> ValidateAsync(string folder, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        var settings = options.CurrentValue;
+        var candidate = new CandidateDirectory(OnDiskName(folder), folder, File.Exists(Path.Combine(folder, PackageScanner.ManifestFileName)));
+        if (!candidate.HasManifest)
+        {
+            return (new CandidateReport(
+                candidate.Name,
+                null,
+                CandidateStatus.Skipped,
+                [new ManifestProblem(ProblemCodes.ManifestMissing, PackageScanner.ManifestFileName, $"'{candidate.Name}' holds no {PackageScanner.ManifestFileName}.")]), null);
+        }
+
+        var bounds = new ManifestBounds(settings.Limits.MaxTimeoutMs, settings.Limits.MaxMemoryMb);
+        return await LoadCandidateAsync(candidate, bounds, settings, CurrentEnvironment(), probeTimeoutsHoldOnlyThePlugin: false, startsPrograms: false, bounded: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The name a folder has on disk, which is the name a reload reads from the directory that holds it. A request's
+    /// spelling can differ from it only in case, and only where the file system ignores case (Windows, and macOS by
+    /// default); that difference is taken from the disk, so the id is compared as a reload compares it. Only the names in
+    /// the folder that holds it are read, never what they hold.
+    /// </summary>
+    private static string OnDiskName(string folder)
+    {
+        var spelt = Path.GetFileName(folder);
+        if (Path.GetDirectoryName(folder) is not { } parent)
+        {
+            return spelt;
+        }
+
+        try
+        {
+            string? found = null;
+            var names = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true, RecurseSubdirectories = false };
+            foreach (var entry in new DirectoryInfo(parent).EnumerateDirectories("*", names))
+            {
+                if (string.Equals(entry.Name, spelt, StringComparison.Ordinal))
+                {
+                    return spelt;
+                }
+
+                if (string.Equals(entry.Name, spelt, StringComparison.OrdinalIgnoreCase))
+                {
+                    found ??= entry.Name;
+                }
+            }
+
+            return found ?? spelt;
+        }
+        catch (Exception unread) when (unread is IOException or UnauthorizedAccessException)
+        {
+            return spelt;
+        }
     }
 
     /// <summary>
@@ -209,19 +279,60 @@ public sealed class PluginLoader(
         PluginsOptions settings,
         Dictionary<string, string> environment,
         bool probeTimeoutsHoldOnlyThePlugin,
+        bool startsPrograms,
+        bool bounded,
         CancellationToken cancellationToken)
     {
+        // A validation reads a folder a request named, so it walks it bounded before it reads a byte (BoundedPackageRead):
+        // the files it hashes are the ones that walk found, and the manifest is read from among them, up to its size.
+        IReadOnlyList<PackageFile>? walked = null;
         string yaml;
-        try
+        if (bounded)
         {
-            yaml = await File.ReadAllTextAsync(Path.Combine(candidate.Path, PackageScanner.ManifestFileName), cancellationToken).ConfigureAwait(false);
+            var location = "(package)";
+            try
+            {
+                walked = BoundedPackageRead.Files(candidate.Path);
+                location = PackageScanner.ManifestFileName;
+                yaml = BoundedPackageRead.Manifest(walked, PackageScanner.ManifestFileName, PluginValidation.MaxManifestBytes);
+            }
+            catch (PackageTooLargeException exception)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageTooLarge, location, exception.Message), null);
+            }
+            catch (PackageEntryRefusedException exception)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, location, exception.Message), null);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, location, Unread(exception)), null);
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        else
         {
-            return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, PackageScanner.ManifestFileName, exception.Message), null);
+            try
+            {
+                yaml = await File.ReadAllTextAsync(Path.Combine(candidate.Path, PackageScanner.ManifestFileName), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return (Invalid(candidate, null, ProblemCodes.PackageUnreadable, PackageScanner.ManifestFileName, exception.Message), null);
+            }
         }
 
-        var read = ManifestReader.Read(yaml, candidate.Name, candidate.Path, bounds, _timing, probeTimeoutsHoldOnlyThePlugin);
+        // A validation looks for the entry module among the files its walk found, and refuses one under a hidden name.
+        var read = walked is null
+            ? ManifestReader.Read(yaml, candidate.Name, candidate.Path, bounds, _timing, probeTimeoutsHoldOnlyThePlugin)
+            : ManifestReader.Read(
+                yaml,
+                candidate.Name,
+                candidate.Path,
+                bounds,
+                _timing,
+                probeTimeoutsHoldOnlyThePlugin,
+                SubscribableKinds.Catalog,
+                walked.Select(file => file.Path).ToHashSet(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase));
         if (read.Manifest is null)
         {
             return (new CandidateReport(candidate.Name, null, CandidateStatus.Invalid, read.Problems), null);
@@ -231,20 +342,27 @@ public sealed class PluginLoader(
         PackageDigestResult digest;
         try
         {
-            digest = PackageDigest.Compute(candidate.Path);
+            digest = walked is null ? PackageDigest.Compute(candidate.Path) : PackageDigest.Compute(walked);
         }
         catch (PackageTooLargeException exception)
         {
             return (Invalid(candidate, manifest.Id, ProblemCodes.PackageTooLarge, "(package)", exception.Message), null);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (PackageEntryRefusedException exception)
         {
             return (Invalid(candidate, manifest.Id, ProblemCodes.PackageUnreadable, "(package)", exception.Message), null);
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (Invalid(candidate, manifest.Id, ProblemCodes.PackageUnreadable, "(package)", bounded ? Unread(exception) : exception.Message), null);
+        }
 
         var grants = GrantResolver.Resolve(manifest, settings.Grants.GetValueOrDefault(manifest.Id));
-        GrantsResolved(logger, manifest.Id, grants.Exec.Count, grants.Http.Count, grants.Env.Count, null);
-        SubscriptionsGranted(logger, manifest.Id, grants.Subscriptions.Count, null);
+        if (!bounded)
+        {
+            GrantsResolved(logger, manifest.Id, grants.Exec.Count, grants.Http.Count, grants.Env.Count, null);
+            SubscriptionsGranted(logger, manifest.Id, grants.Subscriptions.Count, null);
+        }
 
         // A directory is frozen as written and as it leads, so the door can tell a path it was given from one that has
         // moved since. Each that may not stand is named, and one that may does not save the load.
@@ -256,7 +374,7 @@ public sealed class PluginLoader(
 
         grants = grants with { FileDirectories = [.. grants.Files.Select(directory => new FileDirectoryGrant(directory, FolderPaths.Real(directory)))] };
 
-        var executables = await ResolveExecutablesAsync(manifest, grants, settings, environment, cancellationToken).ConfigureAwait(false);
+        var executables = await ResolveExecutablesAsync(manifest, grants, settings, environment, startsPrograms, cancellationToken).ConfigureAwait(false);
         // A manifest read with problems is one the start's second load kept for its unfinished probes alone: those come
         // first, environmental, and hold the plugin back like any other.
         var problems = new List<ManifestProblem>(read.Problems);
@@ -289,6 +407,7 @@ public sealed class PluginLoader(
         ResolvedGrants grants,
         PluginsOptions settings,
         Dictionary<string, string> environment,
+        bool startsPrograms,
         CancellationToken cancellationToken)
     {
         if (manifest.Capabilities.Exec is null)
@@ -304,8 +423,10 @@ public sealed class PluginLoader(
             var executable = resolver.Resolve(request, index);
 
             // Presence is established for every declared program; the version command runs only for one the user
-            // granted, because a reload must never start a program nobody consented to.
-            if (executable.Path is not null
+            // granted, because a reload must never start a program nobody consented to; and never for a validation, whose
+            // manifest may be read from any folder and would otherwise choose what a granted program is started with.
+            if (startsPrograms
+                && executable.Path is not null
                 && request.VersionCommand is not null
                 && grants.Exec.Contains(request.Name, StringComparer.Ordinal))
             {
@@ -354,6 +475,15 @@ public sealed class PluginLoader(
 
     private static CandidateReport Invalid(CandidateDirectory candidate, string? id, string code, string path, string message) =>
         new(candidate.Name, id, CandidateStatus.Invalid, [new ManifestProblem(code, path, message)]);
+
+    /// <summary>
+    /// What a validation says of a file or folder the system would not let it read: the kind of failure, never the path
+    /// the system's own message carries, which a request named and is not said back.
+    /// </summary>
+    private static string Unread(Exception exception) =>
+        exception is UnauthorizedAccessException
+            ? "a file or folder of the package could not be read: this account may not read it."
+            : $"a file or folder of the package could not be read ({exception.GetType().Name}).";
 
     private static int Clamp(int asked, int ceiling) => Math.Min(asked, ceiling);
 

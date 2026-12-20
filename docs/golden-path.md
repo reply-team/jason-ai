@@ -424,7 +424,7 @@ at the provider is the contract's to say ([`message.send`](contracts/operations/
 - [`docs/plugins.md`](plugins.md) — writing a package for another provider.
 - [`docs/contracts/`](contracts/README.md) — the operations themselves, one document each, and what a plugin has to
   demonstrate.
-- [`skills/runtime/`](../skills/runtime) — the same ground, written for an AI agent to drive. Ten skills,
+- [`skills/runtime/`](../skills/runtime) — the same ground, written for an AI agent to drive. Eleven skills,
   one per moment somebody asks for something: `quick-start` takes a person from a fresh install to a first
   campaign; `managed-campaign-work` turns an objective into durable work;
   `approvals-and-questions` presents what is waiting on a person; `operating-the-installation` covers the
@@ -432,5 +432,6 @@ at the provider is the contract's to say ([`message.send`](contracts/operations/
   `reporting-outside-effects` tells Jason about an effect produced somewhere else; `planner-in-session` brings the
   planner's judgement into the conversation where a campaign is planned; `researcher-in-session` brings the
   researcher's into the one where an account or a person is looked into; `customising-jason` changes Jason itself:
-  its roles, its plugins and its settings; and `feedback-on-jason` sends what a person thinks of Jason to the team that
-  makes it, on their word.
+  its roles, its plugins and its settings; `feedback-on-jason` sends what a person thinks of Jason to the team that
+  makes it, on their word; and `offering-a-plugin` offers a plugin from the plugin store's catalog
+  when a person names a tool, channel or service Jason does not work with for them yet.

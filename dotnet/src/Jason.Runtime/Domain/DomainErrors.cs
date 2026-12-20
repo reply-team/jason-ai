@@ -207,6 +207,22 @@ public static class DomainErrors
             details);
 
     /// <summary>
+    /// A package <c>plugin.validate</c> refused: each detail is a problem a reload gives it, located in the same words, or one
+    /// of the validation's own, stricter checks of a folder a request named, which a reload of the same package does not
+    /// make (a link, more folders than a package may hold, a manifest over its size, an entry module under a hidden name).
+    /// So the sentence is the validation's, never that a reload would refuse it. Nothing was loaded either way.
+    /// </summary>
+    public static DomainException PluginInvalid(IReadOnlyList<ErrorDetail> details) =>
+        new(
+            StatusCodes.Status409Conflict,
+            "plugin_invalid",
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"The validation refuses this package: {details.Count} problem(s), each one a reload gives it or one of the validation's own (a link, more than {Jason.Contracts.Plugins.PackageDigest.MaxFiles} folders, a plugin.yaml over 1 MiB, an entry module under a hidden name). Nothing was loaded."),
+            retryable: false,
+            details);
+
+    /// <summary>
     /// A campaign route write refused because it would leave searches still followed with no route to the account each
     /// ran under. The details name each search; nothing was written and the routes in force stay active.
     /// </summary>

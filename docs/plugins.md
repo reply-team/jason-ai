@@ -20,8 +20,12 @@ The runtime starts the shipped executable in plugin-host mode, which runs exactl
 and exits**: globals do not survive, there is no plugin-local state and no warm pool. The engine is
 Jint, embedded in that host, so there is no Node, no npm install step and no native module — a
 package is the JavaScript you ship in it. Official and community plugins use exactly this mechanism;
-there is no private extension path. What is **not** here yet: `plugin update|remove` (`plugin install`
-places only a package a release publishes, and any other is a directory copied in); signing and trust.
+there is no private extension path. What is **not** here yet: a command that installs a package
+no release publishes (`plugin install` and `plugin update` place only a release's own, `plugin remove` takes any
+package off, and any other is a directory copied in); signing and trust.
+The plugin store's catalog lists Jason's own plugins, the ones the Reply team plans, and plugins of outside authors once
+accepted; `jason plugin search` and
+`jason plugin info` read it (§4).
 
 ## 2. The package
 
@@ -52,7 +56,10 @@ path has no segment starting with `.`, sorted ordinally by its forward-slashed r
 contributing its path, a zero byte, its decimal byte length, a zero byte, then its bytes. Line
 endings are not normalised — the bytes that will run are the bytes that are hashed, so a digest is
 the identity of *this* package on *this* machine. It is shown by `plugin list`, carried in every
-invocation, and recomputed by the child before it runs a line of JavaScript.
+invocation, and recomputed by the child before it runs a line of JavaScript. The one exception is
+code under a hidden name — an `entry.module` or an imported module with a segment that starts with `.` — which
+a reload still loads and runs and the digest leaves out; `plugin validate` refuses such an entry module, so keep
+a package's code under names without a leading dot.
 
 **A package's version is its content:** change any file of a package, its README and its changelog included, and the
 version changes with it, because the runtime compares an installed package's digest with the package its own release
@@ -317,6 +324,48 @@ manifest could name the arguments, a version check would be a way to run anythin
 
 ## 4. Installing, reloading and listing
 
+**Finding one: the catalog.** The plugin store at `plugins.jasonharness.ai` publishes one file, `catalog.json`, that
+lists each plugin it knows: Jason's own, which a release publishes, the ones the Reply team plans, marked Coming soon,
+which have no package and cannot be installed, and plugins of outside authors once accepted. `jason plugin search [<words>]` reads it and prints each entry brief — its
+`id`, `name`, `state` (`ready`, `coming_soon` or `not_installable`), `kind` and `tags` — every entry with no words, and with words the
+entries every word occurs in, in the id, name, description, kind, category or a tag, in any case. The words are matched on
+this machine after the file arrived and are never sent anywhere. The JSON keeps the catalog's order; under `--human` the
+entries stand in the Plugins card's order, ready ones first, then Coming soon, then any other, each group as the catalog
+lists it. `jason plugin info <id>` prints one entry whole: its
+state, description, author, version, content digest, licence, what its package asks for, and `install_command`, the line
+that installs it where this release publishes that plugin (the catalog runs ahead of releases, so a ready plugin of Jason's
+own may be one a newer release publishes, and `jason update check` says whether one is out); a Coming soon entry has every package field (version, digest,
+licence, stars) null whatever the file says and is said to be planned and not installable, and a ready entry of Jason's own
+has no stars, Official standing in their place, as on the catalog card. Under `--human` it also says whether the plugin is
+placed here, with the version placed, as `jason plugin list` says it: a ready plugin of Jason's own that is placed here is
+not offered for install, and where the catalog lists a newer version than the one placed it names `jason plugin update
+<id>`, which brings it to what this release publishes. That is the one thing it asks the runtime, `plugin.list`, and only
+under `--human`, waited for five seconds at most; with no runtime answering in time, a token or a descriptor refused, or
+an answer it cannot read, it says that was not read and why, and still answers. The JSON is the catalog's entry
+alone and asks the runtime nothing: `jason plugin list` says what is placed. An entry whose availability is neither of the two is `not_installable`. An entry of the
+file that is no entry this Jason reads (an element that is no object, an id that is no plugin's, a name, description,
+kind, availability or tags missing, a field of the wrong type, a null in one of its lists) is left out and counted, as
+`skipped` in `plugin search`'s answer, and the others answer; so are both entries of an id listed twice. Only the file's
+own fields (`schemaVersion`, `generatedAt`, `links`, a `plugins` that is a list) refuse the whole file, as
+`plugin_catalog_invalid`. `plugin info` names the count when it finds no entry of the id asked for. Under `--human` every
+word the catalog gave reaches the terminal by the one rule the human views hold for a person's text: a control character,
+a direction override or a line separator is shown as U+FFFD, a mark that can be seen. A catalog's answer of 404 is not retryable. Both read the
+address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another — https,
+or http on this machine — as `plugin install` reads the release feed: they read no settings and ask the runtime nothing
+but that one read of `plugin info --human`,
+and in a chat of Jason Desktop (`JASON_CONFINED` or `JASON_CHAT_TURN` set) or inside a run (`JASON_ATTEMPT_ID` set)
+`--catalog` is refused, so a chat or a run reads only that address. Offline they say so and exit 1 (`plugin_catalog_unreachable`), and a certificate this machine
+does not trust is said as that, under the same code, never as a machine offline, with the two places it comes from: the
+site, or a network between that intercepts secure connections. A connection closed during the handshake, or an answer in
+plain text where a secure one was asked, is said as offline. Nothing else needs the catalog; a
+catalog written in a newer version of its format than the one this Jason reads, 2, is refused
+(`plugin_catalog_newer`), and a newer Jason reads it. `plugin install` reads no catalog: it installs what the release
+publishes, and for an id the release does not publish its refusal names `jason plugin info <id>` and `jason update check`,
+which says whether a newer release publishes it. In Claude Code's desktop app the agent shows the same catalog on two
+cards, `show_plugins` for every entry and `show_plugin` for the one it offers, read by the same code from the compiled
+address alone; neither installs anything, and Install, a button right under the card of one entry, only sends a
+sentence of fixed words as the person's own message ([docs/cards.md](cards.md)).
+
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
 with `JASON_DATA_DIR`). Five packages of this repository are also published with every release: the Reply
 plugin from 0.11.0 on as `jason-plugin-reply.zip`, the journal forwarder from 0.30.0 on as
@@ -337,9 +386,51 @@ capability — and `settings_file`, the settings file this CLI uses; with `--hum
 with its message and, for each capability the plugin asks for and is granted nothing of, one sentence naming what it
 asks for and the `jason plugin grant` command that grants it, in force at once. A
 `.staging-<id>-…` or `.old-<id>-…` directory beside the
-packages is what an interrupted install left: the runtime never reads it, and an `.old-` one holds the package
-the install replaced. Every other package is installed by copying its directory in.
-Step 3 of [the wiring check](golden-path.md) runs the verb.
+packages is what an interrupted install, update or remove left: the runtime never reads it, and an `.old-` one holds
+the package an install or an update replaced, or the one a remove was taking off. Every other package is installed by
+copying its directory in.
+
+**Keeping one current, taking one off.** `jason plugin update [<id>]` brings the packages placed here that the release
+you run publishes to the version it publishes, from the release `plugin install` reads and through the same two
+checks. A package at an earlier version the release's record holds is replaced whole; one already at the published
+digest is left, and said so (`current`); one the record does not know — built or edited on this machine, or older
+than the record — a later one, and one that cannot be read are left as they are (`left`), and
+`jason plugin install <id> --replace` swaps one. With no id it looks at every package placed here that the release
+publishes, and its body says of each its `installed` and `published` versions and its `state`; with an id, an id the
+release does not publish is refused (`plugin_not_published`), naming those it does publish, and so is one that is not
+placed (`plugin_not_placed`), naming `jason plugin install <id>`. Where a package was replaced it asks the reload
+once, as `plugin install` does, and a reload the runtime refuses leaves the packages placed and exits 1 with
+`load: rejected`; one it took and did not answer in time leaves them placed too and exits 1 with `request_timed_out`
+under `error` and no `load`, and `jason plugin list` says what it loaded. A package that could not be fetched, checked or moved in is left as it was (`failed`), and the verb
+exits 1. `jason plugin remove <id>` takes the package placed as `<id>` off, the release's or one of your own: it moves
+`~/.jason/plugins/<id>` aside, asks the runtime to reload without it, and deletes it once the runtime has loaded its
+plugins without it. A runtime that refuses — a route still names the plugin (`route_plugin_unknown`,
+[docs/routing.md](routing.md) §6), say — keeps the plugins it had, and the package is put back as it was: the verb
+exits 1 with `removed: false`, `load: rejected`, the refusal under `error`, each such route under `routes` and each
+package the refusal names under `refused_packages`, and `jason route unset` takes a route away; a refusal for another
+package than `<id>` says so in words, by that package's id. After a refused reload the verb asks `plugin.list` whether the
+plugins in force hold `<id>`, and a package they do not hold — one the load that started the runtime refused, or one
+placed since — is taken off whatever the reload answered, since taking it off changes nothing they run: the verb exits 1
+with `removed: true`, `load: rejected` and the refusal, so two broken packages never keep each other in. With no runtime answering nothing is removed and the verb exits 3: only the
+runtime can say whether a route names the plugin, and a route that names a plugin no package is placed for keeps the
+next start from loading any plugin. A runtime that takes the reload and does not answer it in time is
+`request_timed_out`, exit 1: the package is put back, since only an answer says the runtime loaded its plugins
+without it; it may have, so `jason plugin list` says what it loaded, and `jason plugin reload` loads the package again.
+A remove stopped between the move and the runtime's answer (its console closed, say) can leave the package as
+`~/.jason/plugins/.old-<id>-<n>` with nothing at `~/.jason/plugins/<id>`, which a route that still names the plugin
+keeps the next start from loading any plugin with: move it back as `~/.jason/plugins/<id>`, and run
+`jason plugin remove <id>` again if it is to go. A package taken off that could not be deleted (a file a plugin child
+still holds on Windows, say), or one refused that could not be put back, is named where it now is, under `left_at`.
+Its grants and configuration under `Plugins:Grants:<id>` and `Plugins:Config:<id>`, a notification channel under
+`Notifications:Plugins:<id>`, its routes and the data are never touched; the body's `settings_kept` names the keys the
+settings file still holds for the id, never a value, and a package placed again under that id is granted, configured
+and delivered through by them. A notification plugin is never routed, so no reload refuses its removal: a channel left
+under `Notifications:Plugins:<id>` stops delivering, each notification saying it was not attempted, until a package of
+that id is placed again or the entry is taken out, and `--human` says so. Neither verb reads the catalog or writes a
+setting, and neither starts a runtime; of the runtime `update` asks only the reload, and `remove` the reload and, when
+that is refused, `plugin.list`; `remove` reads the settings file only to name, by key and never by value, the grants,
+configuration and notification channel it leaves for the id.
+Step 3 of [the wiring check](golden-path.md) runs `jason plugin install reply`.
 The runtime carries each package its own release publishes and says in `system.info`'s `released_plugins` whether the
 one installed of that id is it, by content digest, so `jason status` names an earlier release's package left behind
 by a package manager's upgrade, or by an update that could not replace it. Before the update, `jason update check`
@@ -349,6 +440,41 @@ does not know: built or edited on that machine, or, for Reply's package, a versi
 0.3.2. Whether that one is behind is `jason status`'s to say, by its version. `jason update apply` replaces exactly
 the packages the check names with the new release's, held to the same two checks before anything moves, and leaves
 every other package as it is.
+
+`jason plugin new <id> [--kind provider|notification|subscriber]` writes a package to start from: the skeleton of that
+kind this release carries, `provider` by default, as the new folder `~/.jason/plugins/<id>` — whole or not at all, and
+never over a folder already there, which exits 1 with `plugin_folder_exists` and is left as it is. The id names the
+folder, the manifest's `id` and where the README mentions it. It holds `plugin.yaml`, `main.js`, a README and a changelog, with the
+provider's calls in `modules/api.js`; each skeleton passes `plugin validate`, and its name, its description, its
+vendor's address, the variable that holds its token, its `homepage`, a repository on github.com under `yourname`, which
+`plugin submit` reads as the package's own, and its README, which says so under its title, are placeholders to replace.
+It asks the
+runtime nothing and loads nothing: the next reload does. Inside a run it is refused before anything is written, as
+`plugin install` is.
+
+`jason plugin submit <dir> [--repo <url>]` checks a package as `plugin validate` does (§12), then reads the plugin
+store's catalog as `jason plugin search` does, and opens in the default browser one of the two forms the catalog
+publishes, or prints its address, with `--no-open` or where no browser can be started: the update form where the
+catalog already lists the package's id from the package's own repository, the submission form otherwise. The package's
+repository is `--repo`, else the manifest's `homepage`, each compared as `https://github.com/<owner>/<name>` in any
+case, where an address in a repository's tree, `https://github.com/<owner>/<name>/tree/<ref>/<path>` as the homepage of
+most packages Jason's release publishes is, names that repository; a homepage that is no repository's address, as
+`reply`'s `https://reply.io` is, names none, so for such a package the verb needs `--repo` wherever the catalog lists the id. Where the catalog lists the id from another
+repository the verb says so on stderr, since the catalog refuses a second listing of an id; where it lists the id and
+neither `--repo` nor the homepage names a repository on github.com, no form fits, so the verb opens and prints none and
+exits 1 with `plugin_repository_unknown`, saying to pass `--repo`. Under `--human` the form's address is said once, in
+the text on stdout; beside the JSON document a line on stderr says it for a person. It sends nothing: the form asks for the public repository the
+package is published in, and the author fills it in and sends it there. Whatever a catalog says, a form is opened or
+printed only where it is a repository's new-issue form on github.com, `https://github.com/<owner>/<repository>/issues/new`
+with its query, over https, on github.com's own port, with no user in the address and nothing after the query: the
+store's forms are GitHub issue forms, and the browser it is handed is one the person is signed in to, so no other page
+of github.com, an app's consent page say, is opened either. A package the
+check refuses opens nothing and reads no catalog, and the verb exits 1 with the refusal; a catalog that cannot be read,
+or that names its form anywhere else, exits 1 too. `--catalog` reads another catalog, and in a chat of Jason Desktop it
+is refused before any request, as for `plugin search`. Inside a run the verb is refused whole before anything is read or
+asked, as `plugin install` is: the store's form it hands the person's browser is the person's to open and send, not a run's. Under `JASON_CONFINED`, set on a chat turn that
+can only read and propose, the verb is refused whole before any request, as `ui` and `session` are: such a turn opens no
+page in the person's browser. There is no verb that takes a listing away.
 
 ```sh
 cp -r ./fake-provider ~/.jason/plugins/
@@ -1544,7 +1670,7 @@ family, or in none:
 | `journal.append` | `journal.append` |
 
 No grant opens the rest: the installation's and the UI's own doors (every `system.` and `ui.` operation,
-`plugin.reload`, `plugin.grant`, `plugin.revoke`, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
+`plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.validate`, which reads a folder of the machine, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
 `preference.unset`, `role.add`, `role.set_profile`, `rolenote.set`, the profiles' writes, `notification.enable`,
 `notification.disable`, `events.backfill`, `events.signal`, `subscription.rewind`), a person's decisions (`approval.approve`, `approval.reject`, `approval.set_standing`,
 `approval.unset_standing`, `decision.raise`, `decision.answer`, `block.clear`, `reply.record`, `workitem.resume`,
@@ -1748,6 +1874,27 @@ jason plugin reload --human        # exit 1 and the 409 body if any package is b
 jason plugin list --human          # status, granted-over-requested, digest
 ```
 
+**Without loading it.** `jason plugin validate <dir>` has the runtime hold one package to the checks a reload makes,
+and hash it, while the plugins in force stay as they are: the operation `plugin.validate`
+([the Runtime API](runtime-api.md)). The folder is named by the plugin's id, as a package in the plugins directory is,
+and may be anywhere on this machine but on a share (on Windows, where a path names one or a link in it leads to one;
+elsewhere a share is the folder it is mounted at), the home directory, the top of a drive, the data directory or a
+folder holding any of them, or a folder inside the data directory that is not below its plugins directory (the plugins
+directory itself is refused). Inside it, a link or a junction is refused where it
+is met, `plugin.yaml` among them, and never followed; a hidden name is neither entered nor counted; the walk stops at a
+package's size, a `plugin.yaml` over 1 MiB is refused before it is read, and an `entry.module` under a hidden name is
+refused, since the digest would not cover the code that runs ([the Runtime API](runtime-api.md) says each rule). Those
+are the validation's own refusals, stricter than a reload's, since a validation reads a folder anyone may name: a reload
+of the same package refuses none of them. A package that passes is answered as `plugin list` shows one, its digest among
+it; one that does not exits 1 with `plugin_invalid`, each problem either one a reload gives it, with the reload's own code
+and located as a rejected reload locates it, or one of the validation's own. Nothing is loaded, written or journaled, and no program is
+started, so a granted program's version is left unread: `executable_incompatible` and
+`executable_version_check_failed` are a reload's to say.
+
+```sh
+jason plugin validate ./my-plugin --human
+```
+
 **By hand.** The plugin host is a mode of the same executable and the envelope is public, so you can
 drive one invocation yourself without going near the runtime's state:
 
@@ -1841,8 +1988,10 @@ are the operations' own examples; §7 says how to drive one through the host by 
   through a role; nothing in this version follows a cause further back, or bounds how often a kind's chains run.
 - **Notification plugins are not routed**: a route to one is refused at activation with
   `route_plugin_kind_not_invocable`; they are reached through the `Notifications` settings instead (§14).
-- **One install verb, for a release's own packages; no signing, no trust model.** Any other package is
-  installed by copying a directory.
+- **A release's own packages are installed and updated by a command; no signing, no trust model.** Any other package
+  is installed, and updated, by copying a directory; `jason plugin remove` takes any package off.
+- **The catalog is read, not installed from.** `plugin search` and `plugin info` say what the plugin store lists; an
+  entry that is not a package a release publishes, an outside author's or one coming soon, is installed by no command.
 
 The operations themselves, with their schemas, fixtures and the dialect they are written in, are in
 [docs/contracts/](contracts/README.md). Nothing else is part of the contract: Jason's own design notes are

@@ -432,3 +432,103 @@ body {
         padding-right: 7px;
     }
 }
+
+/* The Plugins card: one short line a row, so that the title and the five ready entries end above the fade Claude Code's
+   desktop app lays over the bottom of a folded card (about 80 pixels over the 280 at which it folds one): the status line
+   and the table close under the title, a low head row, and the chips and pills of a row no taller than its text. The
+   state and the kind never break inside a word; the tags keep to one line. */
+.jc-console .jcards-card > .card-top + .card-status:has(+ .jcards-agents-wrap > .jcards-plugins) {
+    margin-top: 6px;
+}
+.jc-console .chat-data .card-tbl.jcards-plugins {
+    margin-top: 4px;
+    font-size: 13px;
+}
+.jc-console .chat-data .jcards-plugins th {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    font-size: 10.5px;
+    line-height: 14px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.jc-console .chat-data .jcards-plugins td {
+    padding-top: 1px;
+    padding-bottom: 1px;
+    line-height: 17px;
+    vertical-align: middle;
+}
+.jc-console .chat-data .jcards-plugins .acct-chip,
+.jc-console .chat-data .jcards-plugins .pillc {
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 11px;
+    line-height: 14px;
+}
+.jc-console .chat-data .jcards-plugins .acct-name {
+    font-weight: 600;
+}
+.jc-console .chat-data .jcards-plugins td.jcards-plugin {
+    min-width: 9em;
+    overflow-wrap: break-word;
+}
+.jc-console .chat-data .jcards-plugins td.jcards-word {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
+.jc-console .chat-data .jcards-plugins td.jcards-tags {
+    max-width: 14em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* A narrower chat column gives the tags less, so a name with Official and Placed here stays on one line and the five
+   ready rows above the fade. */
+@media (max-width: 680px) {
+    .jc-console .chat-data .jcards-plugins td.jcards-tags {
+        max-width: 8em;
+    }
+}
+.jc-console .jcards-official,
+.jc-console .jcards-placed {
+    margin-left: 6px;
+    vertical-align: middle;
+}
+
+/* The card of one entry: the facts as short lines, so that a usual entry stands whole under the fold. */
+.jc-console .jcards-card .jcards-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+}
+.jc-console .jcards-card .jcards-facts .jcards-official {
+    margin-left: 0;
+}
+.jc-console .jcards-card .card-line.meta + .card-line.meta,
+.jc-console .jcards-card .jcards-facts + .card-line.meta {
+    margin-top: 2px;
+}
+.jc-console .jcards-card .jcards-build {
+    overflow-wrap: anywhere;
+}
+.jc-console .chat-data .jcards-command {
+    margin-top: 4px;
+}
+.jc-console .chat-data .jcards-command .card-lab {
+    display: inline;
+    margin: 0 6px 0 0;
+}
+.jc-console .jcards-card .jcards-plugin-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: 8px;
+}
+.jc-console .jcards-card .jcards-plugin-acts .jcards-foot {
+    margin: 0 0 0 auto;
+}

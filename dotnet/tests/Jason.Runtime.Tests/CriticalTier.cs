@@ -99,7 +99,7 @@ internal static partial class CriticalTier
         [Family.D1] =  [ 13,  13,   0,   0,   2,   0],
         [Family.D2] =  [  4,   0,   0,   0,   0,   0],
         [Family.D3] =  [  2, 301,   0,   0, 237,   0],
-        [Family.D4] =  [406, 125,   0,   0,   5,   0],
+        [Family.D4] =  [414, 126,   0,   0,   5,   0],
         [Family.X1] =  [  0,  10,   3,   1,  14,   0],
         [Family.X2] =  [  0,  20,   4,   3,  24,   0],
         [Family.X3] =  [  0,   1,   0,   0,   6,   0],
@@ -116,11 +116,11 @@ internal static partial class CriticalTier
     /// </summary>
     public static readonly (int TierMethods, int Methods, int Cases, int TierRows)[] Sizes =
     [
-        (366, 603, 931, 455),     // Jason.App.Tests
-        (417, 3920, 7503, 921),   // Jason.Cli.Tests
+        (372, 610, 940, 463),     // Jason.App.Tests
+        (418, 4061, 7786, 922),   // Jason.Cli.Tests
         (108, 924, 4817, 139),    // Jason.Contracts.Tests
         (49, 310, 493, 55),       // Jason.PluginHost.Tests
-        (864, 6896, 14535, 1338), // Jason.Runtime.Tests
+        (864, 6925, 14586, 1338), // Jason.Runtime.Tests
         (8, 36, 165, 8),          // Jason.Prompt.Tests
     ];
 

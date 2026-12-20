@@ -184,6 +184,8 @@ const noCard = [
     'jason route set campaign.enroll --plugin reply',
     'jason plugin revoke reply --host api.reply.io',
     'jason plugin install reply',
+    'jason plugin update',
+    'jason plugin update reply',
     'jason suppression remove someone@example.com',
     'jason runtime stop',
     'jason update apply',
@@ -215,6 +217,8 @@ const noCard = [
     'jason plugin grant -h --host api.reply.io',
     'jason plugin grant reply --help',
     'jason plugin install reply --replace --help',
+    'jason plugin remove reply --help',
+    'jason plugin update --feed https://example.com/manifest.json --help',
     'jason skills install --source packs -h',
     'jason preference set --help',
     'jason campaign -h',
@@ -235,6 +239,10 @@ const carded = [
     'jason plugin grant reply --host api.reply.io',
     'jason plugin install reply --feed https://example.com/manifest.json',
     'jason plugin install reply --replace',
+    'jason plugin update --feed https://example.com/manifest.json',
+    'jason plugin update reply --feed=https://example.com/manifest.json',
+    'jason plugin remove reply',
+    "jason plugin remove reply --reason 'not used'",
     'jason skills install --source packs',
     'jason skills install --feed https://example.com/manifest.json',
     'jason skills install --root harness',
@@ -261,7 +269,7 @@ const carded = [
     'jason profile update local-claude --file=profile.json',
 ];
 
-test('in Ask first and Auto-edit every jason verb runs with no card, its help and its reads among them, but the carded forms: uninstall, import, export, update rollback and plugin grant in every form, and a verb that changes the installation in a form that names another source, place, ref or version, its plain form running with no card', () => {
+test('in Ask first and Auto-edit every jason verb runs with no card, its help and its reads among them, but the carded forms: uninstall, import, export, update rollback, plugin grant and plugin remove in every form, and a verb that changes the installation in a form that names another source, place, ref or version, its plain form running with no card', () => {
     assert.deepEqual(askingCardedForms.map(({ verb, options }) => [verb, [...(options ?? [])]]), [
         ['uninstall', []],
         ['import', []],
@@ -270,6 +278,8 @@ test('in Ask first and Auto-edit every jason verb runs with no card, its help an
         ['update apply', ['--version', '--feed']],
         ['plugin grant', []],
         ['plugin install', ['--feed', '--replace']],
+        ['plugin update', ['--feed']],
+        ['plugin remove', []],
         ['skills install', ['--source', '--feed', '--root', '--ref']],
         ['skills update', ['--source', '--feed', '--root', '--ref']],
         ['ui install', ['--feed']],
