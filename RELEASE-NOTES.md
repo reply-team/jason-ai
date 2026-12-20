@@ -19,7 +19,7 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.1
+# Jason 0.52.5-rc.2
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
@@ -42,8 +42,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as soon as
   Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes nothing in
   HubSpot, and it creates a contact only where you turn `create_contacts` on. The contact is found by the person's email
-  address, which travels only in the body of HubSpot's lookup, never in a request's path or a log line. A fact handed to
-  the plugin again, after a restart, a retry or a rewind, finds its note and writes no second, except within moments of
+  address, which travels only in the body of a request to HubSpot, the lookup's and, where creating is on, the create's,
+  never in a request's path or a log line. A fact handed to the plugin again, after a restart, a retry or a rewind, finds its note and writes no second, except within moments of
   the first, before HubSpot's search shows it, or where one send's two kinds are handled side by side in those moments,
   or where the moments of the two kinds are more than a day apart, as its README says. A token that stops working, or HubSpot's daily limit, leaves
   the lines in between unwritten until you rewind them, and the README says how. The release publishes its package, and `jason plugin install hubspot` places
@@ -113,16 +113,19 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   plugin 1.0.5 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
   update item places them when the new version first starts, with nothing to type. In a terminal, `jason update apply`
   replaces them and prints `plugins: telegram 1.0.0 -> 1.0.2`. After a package manager's upgrade (Homebrew, winget or apt),
-  which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update telegram` for this one alone. A
-  package that was never placed here is placed by `jason plugin install telegram`. After that, the same setting works, a
+  which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update telegram` or `jason plugin update
+  ntfy` for one of the two. A package edited on this machine is left as it is, and `jason plugin install <id> --replace`
+  brings this release's, dropping the edit. A package that was never placed here is placed by `jason plugin install
+  telegram` or `jason plugin install ntfy`. After that, the same setting works, a
   chat id set through Jason Desktop or written as a number in `settings.json` included: no setting is entered again, and
   your settings stay as they are.
   [The Telegram plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/telegram/README.md),
   [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md).
 - **`jason plugin install` no longer offers a plugin's declared host as the one to grant:** for a plugin that may reach a
   host of your own, such as a Teams flow or your own ntfy server, the next step it prints (and `jason plugin list` and
-  `jason plugin reload` print the same) asks you to grant the host of the address you set, and names the host the plugin
-  declares, such as `ntfy.sh`, only as the plugin's own, which may not be yours.
+  `jason plugin reload` print the same) asks you to grant the host of the address the plugin sends to, the one you set
+  or, where you set none, the plugin's default, with its port where that is not the scheme's default, and names the host
+  the plugin declares, such as `ntfy.sh`, only as its default or an example, which may not be that host.
 - **`jason runtime status --human` says when a notification channel cannot deliver:** a channel whose plugin is not loaded,
   or whose settings its plugin refuses, now reads `cannot deliver` with the reason, as `jason status` says, where it read
   `on, nothing sent yet`.
@@ -132,11 +135,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 ## Upgrading from 0.52.4
 
-- **The plugins you placed are brought to this release's versions.** Jason Desktop's update item places them when the new
-  version first starts, with nothing to type, and in a terminal `jason update apply` does. After a package manager's
-  upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update
-  telegram` for the Telegram plugin alone, whose fix this release brings. No setting is entered again, and your settings
-  stay as they are.
+- **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
+  places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
+  a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or
+  `jason plugin update telegram` or `jason plugin update ntfy` for one of the two whose fix this release brings. A package
+  edited on this machine, such as an ntfy package changed for your own server, is left as it is by every one of these,
+  and an edited Telegram or ntfy keeps the fault this release mends; `jason update apply` and `jason plugin update` say
+  so of it. `jason plugin install <id> --replace` puts this release's package in its place and drops your edit. No
+  setting is entered again, and your settings stay as they are.
 - **The six new plugins are not placed for you.** Place one with `jason plugin install <id>`: `discord`, `hubspot`,
   `pushover`, `teams`, `resend-email` or `pipedrive`.
 - **This version does not migrate the database.**
