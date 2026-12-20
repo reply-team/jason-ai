@@ -239,7 +239,7 @@
         "installed": null
       },
       {
-        "id": "teams",
+        "id": "slack",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
@@ -248,7 +248,7 @@
         "installed": null
       },
       {
-        "id": "slack",
+        "id": "teams",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
@@ -261,7 +261,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-8"
+          "digest": "sha256:recorded-10"
         },
         "installed": null
       }

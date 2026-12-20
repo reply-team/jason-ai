@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Jason.Contracts.Discovery;
@@ -20,8 +22,13 @@ namespace Jason.Runtime.Tests.Notifications;
 /// interface. The package is copied and the manifest's one host and the one base-URL constant of <c>main.js</c> are
 /// replaced by the stand-in's, which is an edit of the package and so a package of a different identity; the digest test
 /// reads the shipped directory. Every answer the stand-in gives is shaped from Resend's published reference, and each
-/// names its page; no exchange was recorded from the real service. The keys and the addresses here are made up, on a
-/// domain reserved for tests.
+/// names its page; no exchange was recorded from the real service. The one thing the reference does not give is the JSON
+/// of an error's body: its errors page has a table of a status, a name and a message and no example body. The field
+/// names the stand-in writes, <c>statusCode</c>, <c>name</c> and <c>message</c>, are the official Node SDK's, which types
+/// an error that way and returns the parsed body of a failed request as it came
+/// (<see href="https://github.com/resend/resend-node/blob/6cb3ea00e80075530769a32c0ca1f9cc20a21628/src/interfaces.ts#L42-L48">interfaces.ts, lines 42 to 48</see>, <see href="https://github.com/resend/resend-node/blob/6cb3ea00e80075530769a32c0ca1f9cc20a21628/src/resend.ts#L146-L153">resend.ts, lines 146 to 153</see>, both at one
+/// pinned commit): they are the SDK's reading of the service, not the reference's and not an exchange seen. The keys and
+/// the addresses here are made up, on a domain reserved for tests.
 /// </summary>
 public sealed class ResendEmailPackageTests
 {
@@ -45,6 +52,7 @@ public sealed class ResendEmailPackageTests
     private const string RateLimit = "https://resend.com/docs/api-reference/rate-limit";
     private const string Introduction = "https://resend.com/docs/api-reference/introduction";
     private const string DevDomain = "https://resend.com/docs/knowledge-base/403-error-resend-dev-domain";
+    private const string Idempotency = "https://resend.com/docs/dashboard/emails/idempotency-keys";
 
     /// <summary>What Send Email answers: <c>{ "id": "49a3999c-..." }</c>, the example response on <see cref="SendEmail"/>.</summary>
     private const string Answered = """{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}""";
@@ -57,14 +65,16 @@ public sealed class ResendEmailPackageTests
 
     private static string Shipped => Path.Combine(AppContext.BaseDirectory, "Fixtures", "plugins", Id);
 
+    private static string ShippedVersion => YamlToJson.Convert(File.ReadAllText(Path.Combine(Shipped, "plugin.yaml")))!["version"]!.GetValue<string>();
+
     /// <summary>
     /// The package copied into a data directory with its host and base URL replaced, granted that host and the three
     /// variables, and given what <paramref name="config"/> holds under <c>Plugins:Config:resend-email</c>, as a settings
     /// file holds it.
     /// </summary>
-    private static void Install(JasonPaths paths, string? host, JsonObject? config = null)
+    private static void Install(JasonPaths paths, string? host, JsonObject? config = null, string id = Id)
     {
-        var root = paths.PluginPackageDirectory(Id);
+        var root = paths.PluginPackageDirectory(id);
         Directory.CreateDirectory(root);
         foreach (var file in Directory.EnumerateFiles(Shipped))
         {
@@ -76,14 +86,22 @@ public sealed class ResendEmailPackageTests
             return;
         }
 
+        // A second package is a copy of this one under another id, as the README says a second channel is made.
+        if (id != Id)
+        {
+            Edit(Path.Combine(root, "plugin.yaml"), $"\nid: {Id}\n", $"\nid: {id}\n");
+        }
+
         Edit(Path.Combine(root, "plugin.yaml"), "hosts: [api.resend.com]", $"hosts: [{host}]");
         Edit(Path.Combine(root, "main.js"), "const API = \"https://api.resend.com/emails\";", $"const API = \"http://{host}/emails\";");
-        TestPlugins.Grant(paths, Id, http: [host], env: [KeyVariable, FromVariable, ToVariable]);
+        TestPlugins.Grant(paths, id, http: [host], env: [KeyVariable, FromVariable, ToVariable]);
 
         if (config is not null)
         {
             var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
-            settings["Plugins"]!["Config"] = new JsonObject { [Id] = config };
+            var configs = settings["Plugins"]!["Config"] as JsonObject ?? new JsonObject();
+            configs[id] = config;
+            settings["Plugins"]!["Config"] = configs;
             File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString());
         }
     }
@@ -118,8 +136,8 @@ public sealed class ResendEmailPackageTests
         File.WriteAllText(file, edited);
     }
 
-    private static PluginNotificationChannel Channel(RuntimeApiFixture api, JsonObject binding) =>
-        new(Id, new NotificationPluginEntry { Binding = binding }, api.Resolve<PluginRegistry>(), api.Resolve<IServiceScopeFactory>());
+    private static PluginNotificationChannel Channel(RuntimeApiFixture api, JsonObject binding, string id = Id) =>
+        new(id, new NotificationPluginEntry { Binding = binding }, api.Resolve<PluginRegistry>(), api.Resolve<IServiceScopeFactory>());
 
     /// <summary>The binding a person writes for the default destination: none.</summary>
     private static JsonObject NoBinding() => [];
@@ -204,10 +222,12 @@ public sealed class ResendEmailPackageTests
             Assert.Equal(("POST", "/emails", string.Empty), (request.Method, request.Path, request.Query));
             Assert.StartsWith("application/json", request.Headers["Content-Type"], StringComparison.Ordinal);
             Assert.Equal("Bearer " + ConfigKey, request.Headers["Authorization"]);
-            // "All API requests must include a User-Agent header" (the introduction); a missing one is a 403.
-            Assert.Equal("jason-resend-email/1.0.0", request.Headers["User-Agent"]);
-            // The notification's id is the idempotency key, so the runtime's one repeat of a pointer cannot send it twice.
-            Assert.Equal("ntf_01K0test", request.Headers["Idempotency-Key"]);
+            // "All API requests must include a User-Agent header" (the introduction); a missing one is a 403. Its version is the
+            // manifest's, which the host hands the package.
+            Assert.Equal("jason-resend-email/" + ShippedVersion, request.Headers["User-Agent"]);
+            // The key is the package's id, the destination and the notification's id: the runtime's one repeat of a pointer
+            // carries the same, so it cannot send the email twice, and no other package or destination shares it.
+            Assert.Equal("resend-email/default/ntf_01K0test", request.Headers["Idempotency-Key"]);
             var body = JsonNode.Parse(request.Body)!.AsObject();
             Assert.Equal(["from", "to", "subject", "text"], body.Select(pair => pair.Key));
             Assert.Equal(From, body["from"]!.GetValue<string>());
@@ -233,17 +253,23 @@ public sealed class ResendEmailPackageTests
         { 401, """{"statusCode":401,"name":"missing_api_key","message":"Missing API Key"}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         { 401, """{"statusCode":401,"name":"restricted_api_key","message":"This API key is restricted to only send emails."}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         { 401, """{"statusCode":401,"name":"validation_error","message":"API key is invalid"}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
+        // 400 validation_error "API key is invalid": the errors page lists it beside the 401 form, and says every endpoint returns
+        // it when the Authorization header is not a valid key. It is the key that is refused, whatever the status.
+        { 400, """{"statusCode":400,"name":"validation_error","message":"API key is invalid"}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         // 403 restricted_api_key "API key is not active", suspended_api_key and invalid_permission (errors).
         { 403, """{"statusCode":403,"name":"restricted_api_key","message":"API key is not active"}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         { 403, """{"statusCode":403,"name":"suspended_api_key","message":"This API key is suspended"}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         { 403, """{"statusCode":403,"name":"invalid_permission","message":"Access token is missing required scopes."}""", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
-        // 403 with no JSON at all (a gateway's page, or a missing User-Agent's 1010): the key is what is refused.
+        // 403 with no JSON at all (a gateway's page, or a missing User-Agent's 1010): the key, the sender or the recipient, or
+        // something in front of Resend; the code stays the key's, and the detail says the rest.
         { 403, "error code: 1010", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         // 403 validation_error: the test sender writing to another address (DevDomain), and a domain not verified (errors).
         { 403, """{"statusCode":403,"name":"validation_error","message":"You can only send testing emails to your own email address (made-up-account@example.test). To send emails to other recipients, please verify a domain at resend.com/domains, and change the `from` address to an email using this domain."}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
         { 403, """{"statusCode":403,"name":"validation_error","message":"The example.test domain is not verified. Please, add and verify your domain."}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
         // 400 validation_error: "An error was found with one or more fields in the request." (errors).
         { 400, """{"statusCode":400,"name":"validation_error","message":"Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format."}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
+        // Only the documented message is the key's: a 400 validation_error that says anything else is the message's fields.
+        { 400, """{"statusCode":400,"name":"validation_error","message":"The API key is invalid for this field."}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
         // 422 missing_required_field and invalid_parameter (errors).
         { 422, """{"statusCode":422,"name":"missing_required_field","message":"Missing `subject` field."}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
         { 422, """{"statusCode":422,"name":"invalid_parameter","message":"The `parameter` must be a valid UUID."}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
@@ -294,7 +320,12 @@ public sealed class ResendEmailPackageTests
     [Theory]
     [InlineData(401, """{"statusCode":401,"name":"missing_api_key","message":"Missing API Key"}""", null, "Resend did not accept the API key (401): missing_api_key")]
     [InlineData(403, """{"statusCode":403,"name":"suspended_api_key","message":"This API key is suspended"}""", null, "Resend did not accept the API key (403): suspended_api_key")]
-    [InlineData(403, "error code: 1010", null, "Resend did not accept the API key (403)")]
+    [InlineData(400, """{"statusCode":400,"name":"validation_error","message":"API key is invalid"}""", null, "Resend did not accept the API key (400): validation_error")]
+    [InlineData(401, """{"statusCode":401,"name":"validation_error","message":"API key is invalid"}""", null, "Resend did not accept the API key (401): validation_error")]
+    // A 403 whose type cannot be read is not said to be the key alone: it may be the key, the sender or the recipient, or
+    // something in front of Resend.
+    [InlineData(403, "error code: 1010", null, "Resend, or something in front of it, refused the request (403): the key, or the sender or recipient the account may use")]
+    [InlineData(403, """{"message":"Forbidden"}""", null, "Resend, or something in front of it, refused the request (403): the key, or the sender or recipient the account may use")]
     [InlineData(403, """{"statusCode":403,"name":"validation_error","message":"You can only send testing emails to your own email address (made-up-account@example.test)."}""", null, "Resend refused the message (403): validation_error; usually a sender whose domain is not verified, or the test sender writing to an address that is not the account's own")]
     [InlineData(400, """{"statusCode":400,"name":"validation_error","message":"Invalid `to` field."}""", null, "Resend refused the message (400): validation_error")]
     [InlineData(422, """{"statusCode":422,"name":"missing_required_field","message":"Missing `subject` field."}""", null, "Resend refused the message (422): missing_required_field")]
@@ -638,6 +669,251 @@ public sealed class ResendEmailPackageTests
 
         Assert.Single(lines, line => line == "const API = \"https://api.resend.com/emails\";");
         Assert.Single(lines, line => line.Contains("resend.com", StringComparison.Ordinal) && !line.TrimStart().StartsWith("//", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A stand-in for Resend's idempotency, as <see cref="Idempotency"/> and <see cref="Errors"/> document it: a key seen
+    /// with the same body is answered with the first response and sends nothing again; a key seen with another body is
+    /// answered 409 <c>invalid_idempotent_request</c>, and neither sends. It counts the emails it sent, by key.
+    /// </summary>
+    private sealed class IdempotentResend : IDisposable
+    {
+        private readonly HttpListener _listener = new();
+        private readonly object _gate = new();
+        private readonly Dictionary<string, (string Body, string Id)> _keys = new(StringComparer.Ordinal);
+        private readonly List<(string Key, string Body)> _requests = [];
+        private readonly Task _serving;
+
+        public IdempotentResend()
+        {
+            var port = LoopbackNtfy.FreePort();
+            HostKey = $"127.0.0.1:{port}";
+            _listener.Prefixes.Add($"http://{HostKey}/");
+            _listener.Start();
+            _serving = Task.Run(ServeAsync);
+        }
+
+        public string HostKey { get; }
+
+        /// <summary>Every request, in the order it came: its key and its body.</summary>
+        public IReadOnlyList<(string Key, string Body)> Requests
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _requests];
+                }
+            }
+        }
+
+        /// <summary>The emails sent: one for each key, however many times it came.</summary>
+        public int EmailsSent
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _keys.Count;
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            _listener.Close();
+            try
+            {
+                _serving.Wait(TimeSpan.FromSeconds(5));
+            }
+            catch (AggregateException)
+            {
+                // The listener was closed under it; that is how this stand-in stops.
+            }
+        }
+
+        private async Task ServeAsync()
+        {
+            while (true)
+            {
+                HttpListenerContext context;
+                try
+                {
+                    context = await _listener.GetContextAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+                {
+                    return;
+                }
+
+                try
+                {
+                    using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
+                    var body = await reader.ReadToEndAsync().ConfigureAwait(false);
+                    var key = context.Request.Headers["Idempotency-Key"] ?? string.Empty;
+                    int status;
+                    string answer;
+                    lock (_gate)
+                    {
+                        _requests.Add((key, body));
+                        if (!_keys.TryGetValue(key, out var seen))
+                        {
+                            seen = (body, $"49a3999c-0ce1-4ea6-ab68-{_keys.Count + 1:D12}");
+                            _keys[key] = seen;
+                        }
+
+                        (status, answer) = seen.Body == body
+                            ? (200, $$"""{"id":"{{seen.Id}}"}""")
+                            : (409, """{"statusCode":409,"name":"invalid_idempotent_request","message":"This idempotency key has been used with this HTTP method and endpoint within the last 24 hours, but the request body was modified and doesn't match the original request."}""");
+                    }
+
+                    var bytes = Encoding.UTF8.GetBytes(answer);
+                    context.Response.StatusCode = status;
+                    context.Response.ContentType = "application/json";
+                    context.Response.ContentLength64 = bytes.Length;
+                    await context.Response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+                    context.Response.Close();
+                }
+                catch (Exception ex) when (ex is HttpListenerException or IOException)
+                {
+                    // The client went away mid-answer; the test it belongs to has what it needed.
+                }
+            }
+        }
+    }
+
+    private const string SecondId = "resend-email-second";
+
+    /// <summary>
+    /// The README's way to a second recipient at once is a second package under another id. Every channel is handed the same
+    /// notification id for one pointer, and the two packages send to one Resend account, so the key cannot be the id alone:
+    /// Resend answers a key it has seen with another body 409 <c>invalid_idempotent_request</c> (<see cref="Idempotency"/>,
+    /// <see cref="Errors"/>), which would leave the second recipient with no email at all, on every pointer. The key names
+    /// the package, so each package's email is its own.
+    /// </summary>
+    [Fact]
+    public async Task Two_packages_given_one_notification_id_each_deliver_their_own_email()
+    {
+        using var resend = new IdempotentResend();
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, resend.HostKey, Config());
+            Install(paths, resend.HostKey, Config(to: SalesTo), SecondId);
+        });
+
+        var outcomes = await Task.WhenAll(
+            Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct),
+            Channel(api, NoBinding(), SecondId).DeliverAsync(Message, "ntf_01K0test", Ct));
+
+        Assert.All(outcomes, outcome => Assert.Equal(ChannelResult.Delivered, outcome.Result));
+        Assert.Equal(2, resend.EmailsSent);
+        var sentTo = resend.Requests.ToDictionary(request => request.Key, request => JsonNode.Parse(request.Body)!["to"]!.GetValue<string>());
+        Assert.Equal(To, sentTo["resend-email/default/ntf_01K0test"]);
+        Assert.Equal(SalesTo, sentTo["resend-email-second/default/ntf_01K0test"]);
+    }
+
+    /// <summary>The same for the two destinations of one package: the channel names the destination, and so does its key.</summary>
+    [Fact]
+    public async Task Two_destinations_of_one_package_given_one_notification_id_each_deliver_their_own_email()
+    {
+        using var resend = new IdempotentResend();
+        var config = Config();
+        config["sales_to"] = SalesTo;
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, resend.HostKey, config));
+
+        var outcomes = await Task.WhenAll(
+            Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct),
+            Channel(api, new JsonObject { ["destination"] = "sales" }).DeliverAsync(Message, "ntf_01K0test", Ct));
+
+        Assert.All(outcomes, outcome => Assert.Equal(ChannelResult.Delivered, outcome.Result));
+        Assert.Equal(2, resend.EmailsSent);
+        Assert.Equal(
+            ["resend-email/default/ntf_01K0test", "resend-email/sales/ntf_01K0test"],
+            resend.Requests.Select(request => request.Key).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// What the key is for: the runtime tries a pointer once more after a transient failure, and the repeat carries the same
+    /// key and the same message, so Resend answers it with the first response and sends nothing again. The key holds no
+    /// address and no secret, only the package's id, the destination's name and the notification's id.
+    /// </summary>
+    [Fact]
+    public async Task A_repeat_of_one_pointer_carries_the_same_key_and_sends_one_email()
+    {
+        using var resend = new IdempotentResend();
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, resend.HostKey, Config()));
+
+        var first = await Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct);
+        var repeat = await Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct);
+        var another = await Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0other", Ct);
+
+        Assert.Equal((ChannelResult.Delivered, first.Receipt), (repeat.Result, repeat.Receipt));
+        Assert.Equal(ChannelResult.Delivered, another.Result);
+        Assert.Equal(2, resend.EmailsSent);
+        Assert.Equal(3, resend.Requests.Count);
+        Assert.Equal(resend.Requests[0].Key, resend.Requests[1].Key);
+        Assert.NotEqual(resend.Requests[0].Key, resend.Requests[2].Key);
+        Assert.All(resend.Requests, request =>
+        {
+            Assert.DoesNotContain("example.test", request.Key, StringComparison.Ordinal);
+            Assert.DoesNotContain(ConfigKey, request.Key, StringComparison.Ordinal);
+            Assert.InRange(request.Key.Length, 1, 256);
+        });
+    }
+
+    /// <summary>
+    /// The User-Agent Resend asks of every client names this package's version, which is the manifest's: the host hands it
+    /// to the package, so a bump of the manifest is the whole bump. The copy here says 1.2.3, and so does the request.
+    /// </summary>
+    [Fact]
+    public async Task The_user_agent_carries_the_version_the_manifest_names()
+    {
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, server.HostKey, Config());
+            Edit(Path.Combine(paths.PluginPackageDirectory(Id), "plugin.yaml"), "\nversion: " + ShippedVersion + "\n", "\nversion: 1.2.3\n");
+        });
+
+        await Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal("jason-resend-email/1.2.3", Assert.Single(server.Requests).Headers["User-Agent"]);
+    }
+
+    /// <summary>
+    /// A settings file is read as text, and the runtime hands a string that spells <c>true</c> or <c>false</c> back as a
+    /// boolean, as it does a string of digits as a number; the binding's schema, which asks for a string, then refuses it. The
+    /// dialect of a pattern has no look-ahead to leave the two words out, so the README names them.
+    /// </summary>
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public async Task A_destination_named_true_or_false_is_read_back_from_a_settings_file_as_a_boolean_and_refused(string name)
+    {
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, server.HostKey);
+            File.WriteAllText(
+                paths.UserSettingsFile,
+                $$"""
+                {
+                  "Dispatcher": { "Enabled": false },
+                  "Notifications": { "Plugins": { "resend-email": { "Binding": { "destination": "{{name}}" } } } },
+                  "Plugins": {
+                    "Grants": { "resend-email": { "Http": [ "{{server.HostKey}}" ] } },
+                    "Config": { "resend-email": { "api_key": "{{ConfigKey}}", "from": "{{From}}", "{{name}}_to": "{{SalesTo}}" } }
+                  }
+                }
+                """);
+        });
+
+        var options = api.Resolve<IOptionsMonitor<NotificationsOptions>>().CurrentValue;
+        var channel = Assert.Single(api.Resolve<INotificationChannels>().Resolve(options), candidate => candidate.Name == Id);
+        var outcome = await channel.DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.NotAttempted, "binding_invalid"), (outcome.Result, outcome.Reason));
+        Assert.Empty(server.Requests);
     }
 
     private const string DigestList = "plugins/resend-email.digests";

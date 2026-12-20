@@ -54,14 +54,14 @@ public class ReleaseAssetsTests
         Assert.Equal("jason-plugin-journal-forwarder.zip", ReleaseAssets.JournalForwarderPlugin);
 
     /// <summary>
-    /// The five packages that deliver Jason's notifications are named the same way, each by its id, which is the name
+    /// The seven packages that deliver Jason's notifications are named the same way, each by its id, which is the name
     /// <c>jason plugin install</c> downloads.
     /// </summary>
     [Fact]
     public void The_notification_packages_each_have_one_stable_asset_name() =>
         Assert.Equal(
             ["jason-plugin-ntfy.zip", "jason-plugin-slack.zip", "jason-plugin-telegram.zip", "jason-plugin-discord.zip", "jason-plugin-pushover.zip", "jason-plugin-teams.zip", "jason-plugin-resend-email.zip"],
-            [ReleaseAssets.NtfyPlugin, ReleaseAssets.SlackPlugin, ReleaseAssets.TelegramPlugin, ReleaseAssets.DiscordPlugin, ReleaseAssets.PushoverPlugin, ReleaseAssets.TeamsPlugin]);
+            [ReleaseAssets.NtfyPlugin, ReleaseAssets.SlackPlugin, ReleaseAssets.TelegramPlugin, ReleaseAssets.DiscordPlugin, ReleaseAssets.PushoverPlugin, ReleaseAssets.TeamsPlugin, ReleaseAssets.ResendEmailPlugin]);
 
     /// <summary>
     /// The UI's package, which <c>jason ui install</c> fetches beside the checksums: one name for every release, its

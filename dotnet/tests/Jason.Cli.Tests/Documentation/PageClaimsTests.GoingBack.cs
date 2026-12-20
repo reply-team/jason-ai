@@ -74,7 +74,7 @@ public partial class PageClaimsTests
         ("hubspot", "1.0.0 sha256:cd43c18984e33e2cb7daf34d5b841d04b1c18612584112f0f9953fb73a8e08b5"),
         ("pushover", "1.0.0 sha256:b17111b556c88edc9905912bc5b2b71d4590bc97d0cdc0ca2851051d156b8aae"),
         ("teams", "1.0.0 sha256:786609800a162930b94d4ab943e238a0e48f6973c1255872463457283d4899a9"),
-        ("resend-email", "1.0.0 sha256:2d2a97e1cba14108f95d4f678ba9efb268ad6216fa015369c77b6ddc799b8371"),
+        ("resend-email", "1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17"),
     ];
 
     /// <summary>

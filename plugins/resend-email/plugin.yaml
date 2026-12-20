@@ -24,7 +24,8 @@ binding:
   properties:
     # The name of a second recipient, whose address is the key <name>_to of Plugins:Config:resend-email; without it, to.
     # A name, never an address: it starts with a letter because a settings file reads a string of digits back as a number,
-    # which the binding's schema would then refuse.
+    # which the binding's schema would then refuse. The two names true and false are read back as booleans in the same way
+    # and are refused likewise; the pattern's dialect has no look-ahead to leave them out, so the README names them.
     destination:
       type: string
       pattern: "^[a-z][a-z0-9_-]{0,39}$"

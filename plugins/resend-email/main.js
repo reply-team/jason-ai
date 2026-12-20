@@ -4,8 +4,13 @@
 const API = "https://api.resend.com/emails";
 
 // What Resend's reference asks every client to send: a User-Agent, without which a request is answered with a 403. The
-// version is this package's, the one plugin.yaml names; a bump of one is a bump of the other.
-const USER_AGENT = "jason-resend-email/1.0.0";
+// version is the one plugin.yaml names, which the host hands the package as context.plugin.version, so a bump of the
+// manifest is the whole bump.
+const PRODUCT = "jason-resend-email";
+
+// What may stand in an Idempotency-Key as this package writes it: the package's id, the destination's name and the
+// notification's id, joined by '/'. Resend states a length of 1 to 256 characters and no character set.
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_\/-]{1,256}$/;
 
 // An API key as Resend makes them: re_ and letters, digits, '_' and '-'. The prefix is not required; the alphabet is, so
 // that nothing but a key can reach the Authorization header, and at least eight, since the host masks no shorter value.
@@ -64,6 +69,15 @@ function nameOf(response) {
   } catch (e) { return ""; }
 }
 
+// The one message of Resend's that is read, and never repeated: its errors page lists a 400 and a 401 validation_error
+// "API key is invalid" and says every endpoint returns it when the Authorization header is not a valid key.
+function isInvalidKey(response) {
+  try {
+    const body = JSON.parse(response.body);
+    return body.name === "validation_error" && body.message === "API key is invalid";
+  } catch (e) { return false; }
+}
+
 export function invoke(operation, input, context) {
   if (operation !== "notification.send") {
     throw host.fail({ class: "validation", code: "unknown_operation", message: "resend-email delivers notification.send only" });
@@ -96,11 +110,17 @@ export function invoke(operation, input, context) {
   if (!isAddress(to)) {
     throw host.fail({ class: "permanent", code: "notification_refused", message: "the recipient is not one address: it is a single email address, with no name and no list" });
   }
-  const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key, "User-Agent": USER_AGENT };
-  // The notification's id: the runtime tries a pointer once more after a transient failure, and an idempotency key is what
-  // Resend's reference gives to prevent duplicated emails; it keeps one for 24 hours.
-  if (typeof context.correlation_id === "string" && /^[A-Za-z0-9_-]{1,256}$/.test(context.correlation_id)) {
-    headers["Idempotency-Key"] = context.correlation_id;
+  const plugin = context.plugin || {};
+  const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key, "User-Agent": PRODUCT + "/" + plugin.version };
+  // The runtime tries a pointer once more after a transient failure, and an idempotency key is what Resend's reference
+  // gives to prevent duplicated emails; it keeps one for 24 hours and answers a key it has seen with a different body 409.
+  // Every channel is handed the same notification id for one pointer, and a second package, or a second destination, sends
+  // to the same Resend account with another recipient, so the key names the package and the destination as well: it is the
+  // same across a pointer's two tries and no other package's or destination's, and holds no address.
+  const correlation = context.correlation_id;
+  const idempotencyKey = plugin.id + "/" + (named ? binding.destination : "default") + "/" + correlation;
+  if (typeof correlation === "string" && IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    headers["Idempotency-Key"] = idempotencyKey;
   }
   const subject = typeof input.title === "string" && input.title.length > 0 ? input.title.slice(0, 200) : "Jason";
   const response = host.http({ method: "POST", url: API, headers: headers,
@@ -108,8 +128,14 @@ export function invoke(operation, input, context) {
   if (response.status === 0) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "Resend did not answer: " + response.error });
   }
-  if (response.status === 401 || (response.status === 403 && nameOf(response) !== "validation_error")) {
-    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "Resend did not accept the API key (" + response.status + ")" + describe(response, false) });
+  if (response.status === 401 || (response.status === 403 && nameOf(response) !== "validation_error") || (response.status === 400 && isInvalidKey(response))) {
+    const said = describe(response, false);
+    // A 403 whose type cannot be read may be the key, the sender or the recipient, or a gateway in front of Resend; the
+    // code stays the key's, since that is where a person looks first, and the words say the rest.
+    const message = response.status === 403 && !said
+      ? "Resend, or something in front of it, refused the request (403): the key, or the sender or recipient the account may use"
+      : "Resend did not accept the API key (" + response.status + ")" + said;
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: message });
   }
   if (response.status === 429 || response.status >= 500 || (response.status === 409 && nameOf(response) === "concurrent_idempotent_requests")) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "Resend cannot take messages for now (" + response.status + ")" + describe(response, true) });

@@ -11,6 +11,15 @@ plugin host against a stand-in that answers as Resend's published reference says
 [error codes](https://resend.com/docs/api-reference/errors) and the
 [rate limits](https://resend.com/docs/api-reference/rate-limit)); no email has been sent through Resend itself.
 
+One shape the tests give is not from that reference. Its errors page gives each error as a status, a name and a message, with no
+example of the body, so the field names the plugin reads an error by (`name`, beside `statusCode` and `message`) are the
+ones the official Node SDK types an error with and returns a failed request's parsed body as
+([the type](https://github.com/resend/resend-node/blob/6cb3ea00e80075530769a32c0ca1f9cc20a21628/src/interfaces.ts#L42-L48) and
+[the parsing](https://github.com/resend/resend-node/blob/6cb3ea00e80075530769a32c0ca1f9cc20a21628/src/resend.ts#L146-L153),
+both pinned to one commit). That the service sends them so is the SDK's reading, not an exchange seen. If a real body
+names the error's type under another field, the two outcomes that tell their kinds apart by it, a 403's and a 409's, fall to
+their status's default, and a 403 is worded as one whose type cannot be read, below.
+
 ## What it does
 
 One thing: the delivery contract [`notification.send`](../../docs/contracts/notifications/notification.send.md). It sends
@@ -105,11 +114,13 @@ as shown as a toast; `jason runtime status --human` says what each channel did l
 Put a second address beside the first under a name of your choosing — lower-case letters, digits, `-` and `_`, starting
 with a letter, such as `sales` — as `<name>_to` under `Plugins:Config:resend-email` (`"sales_to": "…"`), and name it in the
 binding: `"Binding": { "destination": "sales" }`. The name must start with a letter because a settings file reads a string of
-digits back as a number, so a name of digits alone would never reach the plugin as the string it asks for; a name that is
+digits back as a number, so a name of digits alone would never reach the plugin as the string it asks for; for the same
+reason the two names `true` and `false` are not usable, since a settings file reads them back as booleans. A name that is
 not one is `binding_invalid`. The binding holds that name and nothing else. The key and the sender are the account's and
 are the same for every destination. The installation still has one `resend-email` channel, which sends to the one
 recipient its binding names: to send to two at once, a second package under another id is needed, as for any notification
-plugin. The variable `RESEND_TO` stands in for the default recipient only, and a named destination never falls back to the
+plugin. Each package, and each destination, sends under a key of its own (see What it reports), so one
+notification reaches both recipients. The variable `RESEND_TO` stands in for the default recipient only, and a named destination never falls back to the
 default's address or to the variable.
 
 ## What it reports
@@ -122,17 +133,21 @@ own name for the error, from the table on its errors page, is passed on in the f
 |---|---|
 | `delivered` | Resend answered 200 with the id of the email, which is the receipt |
 | `failed` `notification_unreachable` (transient) | no answer, a 429 (a rate limit, or the daily or monthly quota), a 5xx, a 409 that says another request with the same key is in progress, or a 200 whose body is not the id Resend documents. The runtime tries once more, thirty seconds later |
-| `failed` `notification_unauthorized` (permanent) | 401 or 403 — a key that is missing, restricted, not active, suspended or invalid — or no key at all, or a value where the key belongs that is not one. Nothing is sent in the last two cases |
+| `failed` `notification_unauthorized` (permanent) | 401, a 400 whose error is Resend's `validation_error` "API key is invalid", or 403 — a key that is missing, restricted, not active, suspended or invalid — or no key at all, or a value where the key belongs that is not one. Nothing is sent in the last two cases. A 403 whose error type cannot be read, such as a page a gateway answers in Resend's place, is worded "Resend, or something in front of it, refused the request (403): the key, or the sender or recipient the account may use", since it is not known to be the key |
 | `failed` `notification_refused` (permanent) | a 403 `validation_error`, which Resend answers an email it will not send as it stands: a sender whose domain is not verified, or the test sender writing to an address that is not your account's own; any other answer, such as a 400 or a 422; and, before any request, no sender or no recipient, or a value for either that is not an address |
-| `failed` `http_host_not_allowed` (permanent) | a host is granted to the package, but not `api.resend.com` |
-| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, which is how it stands right after the install, until step 2 |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package, which is how it stands right after the install, until step 2, or a host other than `api.resend.com` is granted: the manifest asks for that one host, so a grant of another is dropped when the plugins load and the package stands with none |
 | `not_attempted` `binding_invalid` | the binding has a `destination` that is not a name, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 
 A 200 with any other body, such as the page a proxy or a captive gateway answers in Resend's place, is
 `notification_unreachable`: nothing may have been sent, and a pointer that did not arrive is better tried again than counted as
-delivered. The notification's own id travels as the `Idempotency-Key`, so the one repeat the runtime makes cannot send the
-email twice: a key is kept for 24 hours, and Resend's reference gives it to prevent duplicated emails. The request carries the `User-Agent` Resend's
+delivered. The `Idempotency-Key` is the package's id, the destination's name (`default` for the recipient `to`) and the
+notification's own id, joined by `/`, as in `resend-email/default/ntf_…`, so the one repeat the runtime makes carries the
+same key and cannot send the email twice: a key is kept for 24 hours, and Resend's reference gives it to prevent duplicated
+emails. The package and the destination are in the key because every channel is handed the same notification id for one
+pointer: with the id alone, a second package or a second destination sending to the same Resend account would send its own
+recipient's email under a key Resend had already seen with another body, and Resend answers that with a 409 and sends
+nothing. The key holds no address and no secret. The request carries the `User-Agent` Resend's
 reference asks of every client, since a request without one is answered with a 403.
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
