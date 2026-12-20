@@ -159,10 +159,10 @@ Your agent can offer a plugin from the conversation when you ask for something J
   was silent too. The settings file is read through a store that turns a value of digits back into a number, quoted or
   not, and the plugin took text only: every notification ended `not_attempted` `binding_invalid` with the detail
   `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of the channel. A chat named by its
-  `@name` was sent. The ntfy plugin had the same fault for a topic of digits only. The Telegram plugin 1.0.1 and the ntfy
-  plugin 1.0.4 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
+  `@name` was sent. The ntfy plugin had the same fault for a topic of digits only. The Telegram plugin 1.0.2 and the ntfy
+  plugin 1.0.5 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
   update item places them when the new version first starts, with nothing to type. In a terminal, `jason update apply`
-  replaces them and prints `plugins: telegram 1.0.0 -> 1.0.1`. After a package manager's upgrade (Homebrew, winget or apt),
+  replaces them and prints `plugins: telegram 1.0.0 -> 1.0.2`. After a package manager's upgrade (Homebrew, winget or apt),
   which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update telegram` for this one alone. A
   package that was never placed here is placed by `jason plugin install telegram`. After that, the same setting works, a
   chat id set through Jason Desktop or written as a number in `settings.json` included: no setting is entered again, and
@@ -201,6 +201,6 @@ Your agent can offer a plugin from the conversation when you ask for something J
   Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
   move, so the message and what it brings may be below the window until you scroll down.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
-- The Telegram plugin 1.0.1 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
+- The Telegram plugin 1.0.2 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
   integer or a string). It has been proven against a stand-in that answers as that documentation says, and has not yet
   sent to a real chat.
