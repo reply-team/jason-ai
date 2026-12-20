@@ -75,8 +75,8 @@ public partial class PageClaimsTests
         ("hubspot", "1.0.0 sha256:cd43c18984e33e2cb7daf34d5b841d04b1c18612584112f0f9953fb73a8e08b5"),
         ("pushover", "1.0.0 sha256:b17111b556c88edc9905912bc5b2b71d4590bc97d0cdc0ca2851051d156b8aae"),
         ("teams", "1.0.0 sha256:786609800a162930b94d4ab943e238a0e48f6973c1255872463457283d4899a9"),
-        ("ntfy", "1.0.4 sha256:62bbbbfa9c203e01f04165f6971d8c3ae27f372af3545dcd65985419df4e3dfa"),
-        ("telegram", "1.0.1 sha256:e81ae07b3b7ce8e52c761f47f89dd3bc65f0a36873d9ebe46dbbd999c53a9539"),
+        ("ntfy", "1.0.4 sha256:14e8ba97b88ebe1dcc478fcc3f8589ec63ca0ac73736cd7c41990b73b9f0c3b9"),
+        ("telegram", "1.0.1 sha256:b3c4973cdc5421be188bd11295190ee317fc5fd4e120c2e1f9d1a71d92616555"),
     ];
 
     /// <summary>
