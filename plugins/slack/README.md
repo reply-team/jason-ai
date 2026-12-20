@@ -62,6 +62,14 @@ The grant gives the package the one host its manifest asks for; declaring is not
 shows it at the bottom): an id survives a rename. A name, with or without the leading `#`, is sent as written. The
 binding takes `channel` and nothing else.
 
+**A channel name of digits only works from 1.0.1.** `settings.json` is read through a string store that turns `"2026"`
+back into the number `2026`, and 1.0.0's schema took text only, so every notification to such a channel ended
+`not_attempted` `binding_invalid` with the detail `/channel type`. 1.0.1 takes the number and sends it as text. A name of
+digits past 9007199254740991, the largest whole number every runtime holds exactly, is refused rather than sent to other
+digits. The file's store reads other spellings as numbers too, and a number is sent as JavaScript writes it: `12e2`
+reaches the channel `1200`, so a name of digits and one `e` is better given by the channel's id. A name with any other
+letter in it stays text; `true` and `false` are read back as booleans and refused.
+
 **The token** is read from `Plugins:Config:slack:token`, and where that says nothing from the environment variable
 `SLACK_BOT_TOKEN`. To keep it out of the settings file, grant the variable instead —
 `"slack": { "Http": ["slack.com"], "Env": ["SLACK_BOT_TOKEN"] }` — and put `SLACK_BOT_TOKEN` in the environment of the
