@@ -15,16 +15,17 @@ capabilities:
     # Discord's API, one host for every server and channel.
     hosts: [discord.com]
   env:
-    # The webhook's token, read with host.env where Plugins:Config:discord:token says nothing. It is never part of the
-    # binding. Discord takes it in the path of the request; the plugin host masks it wherever it would write it.
-    variables: [DISCORD_WEBHOOK_TOKEN]
+    # The webhook's id and token, read with host.env where Plugins:Config:discord says nothing and the binding names no
+    # destination. Neither is ever part of the binding. Discord takes both in the path of the request; the plugin host
+    # masks them wherever it would write them.
+    variables: [DISCORD_WEBHOOK_ID, DISCORD_WEBHOOK_TOKEN]
 binding:
   type: object
   properties:
-    # The webhook's id, the digits between /webhooks/ and the token in the URL Discord copies. The id alone cannot post;
-    # the token can, which is why it is kept out of the binding.
-    webhook:
+    # The name of a second destination, whose id and token are the keys <name>_webhook_id and <name>_token of
+    # Plugins:Config:discord; without it, webhook_id and token. A name, never an id: it starts with a letter because a
+    # settings file reads a string of digits back as a number, which the binding's schema would then refuse.
+    destination:
       type: string
-      pattern: "^[0-9]{17,20}$"
-  required: [webhook]
+      pattern: "^[a-z][a-z0-9_-]{0,39}$"
   additionalProperties: false

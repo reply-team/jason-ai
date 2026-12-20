@@ -11,6 +11,7 @@ using Jason.Runtime.Tests.Documentation;
 using Jason.Runtime.Tests.Plugins;
 using Jason.Runtime.Tests.Plugins.Invocation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Jason.Runtime.Tests.Notifications;
 
@@ -25,11 +26,14 @@ public sealed class DiscordPackageTests
 {
     private const string Id = "discord";
     private const string TokenVariable = "DISCORD_WEBHOOK_TOKEN";
+    private const string IdVariable = "DISCORD_WEBHOOK_ID";
 
     // Sixty-eight characters of the webhook token's alphabet, long enough to be found if they leaked anywhere.
     private const string ConfigToken = "made-up-config-token_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJ";
     private const string EnvToken = "made-up-env-token_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM";
     private const string Webhook = "1301234567890123456";
+    private const string OtherWebhook = "1309999999999999999";
+    private const string OtherToken = "made-up-sales-token_0123456789abcdefghijklmnopqrstuvwxyzABCDEFGH";
 
     // The pages every exchange below is shaped from.
     private const string ExecuteWebhook = "https://docs.discord.com/developers/resources/webhook#execute-webhook";
@@ -66,10 +70,11 @@ public sealed class DiscordPackageTests
     private static string Shipped => Path.Combine(AppContext.BaseDirectory, "Fixtures", "plugins", Id);
 
     /// <summary>
-    /// The package copied into a data directory with its host and base URL replaced, granted that host and the token
-    /// variable, and given the token under <c>Plugins:Config</c> when one is passed.
+    /// The package copied into a data directory with its host and base URL replaced, granted that host and both
+    /// variables, and given what <paramref name="config"/> holds under <c>Plugins:Config:discord</c>, as a settings file
+    /// holds it.
     /// </summary>
-    private static void Install(JasonPaths paths, string? host, string? configToken = null)
+    private static void Install(JasonPaths paths, string? host, JsonObject? config = null)
     {
         var root = paths.PluginPackageDirectory(Id);
         Directory.CreateDirectory(root);
@@ -85,14 +90,31 @@ public sealed class DiscordPackageTests
 
         Edit(Path.Combine(root, "plugin.yaml"), "hosts: [discord.com]", $"hosts: [{host}]");
         Edit(Path.Combine(root, "main.js"), "const BASE = \"https://discord.com/api/v10/webhooks/\";", $"const BASE = \"http://{host}/api/v10/webhooks/\";");
-        TestPlugins.Grant(paths, Id, http: [host], env: [TokenVariable]);
+        TestPlugins.Grant(paths, Id, http: [host], env: [IdVariable, TokenVariable]);
 
-        if (configToken is not null)
+        if (config is not null)
         {
             var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
-            settings["Plugins"]!["Config"] = new JsonObject { [Id] = new JsonObject { ["token"] = configToken } };
+            settings["Plugins"]!["Config"] = new JsonObject { [Id] = config };
             File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString());
         }
+    }
+
+    /// <summary>What a person writes under <c>Plugins:Config:discord</c> for the default destination: the webhook's id and its token.</summary>
+    private static JsonObject Config(string? token, string? webhook = Webhook)
+    {
+        var config = new JsonObject();
+        if (webhook is not null)
+        {
+            config["webhook_id"] = webhook;
+        }
+
+        if (token is not null)
+        {
+            config["token"] = token;
+        }
+
+        return config;
     }
 
     private static void Edit(string file, string from, string to)
@@ -106,7 +128,8 @@ public sealed class DiscordPackageTests
     private static PluginNotificationChannel Channel(RuntimeApiFixture api, JsonObject binding) =>
         new(Id, new NotificationPluginEntry { Binding = binding }, api.Resolve<PluginRegistry>(), api.Resolve<IServiceScopeFactory>());
 
-    private static JsonObject WebhookBinding(string webhook = Webhook) => new() { ["webhook"] = webhook };
+    /// <summary>The binding a person writes for the default destination: none.</summary>
+    private static JsonObject NoBinding() => [];
 
     /// <summary>Everything the invocations wrote in their own directories.</summary>
     private static string InvocationFiles(RuntimeApiFixture api)
@@ -117,21 +140,29 @@ public sealed class DiscordPackageTests
             : string.Empty;
     }
 
-    /// <summary>Delivers once to a stand-in answering as given, with the token in the places the test says; the stand-in and the runtime are returned with the outcome.</summary>
+    /// <summary>
+    /// Delivers once to a stand-in answering as given, with the id and the token in the places the test says; the
+    /// stand-in and the runtime are returned with the outcome.
+    /// </summary>
     private static async Task<(ChannelOutcome Outcome, LoopbackNtfy Server, RuntimeApiFixture Api)> DeliverAsync(
         int status,
         string body,
         string? configToken,
         string? envToken,
-        string webhook = Webhook)
+        string? webhook = Webhook,
+        string? envWebhook = null,
+        JsonObject? config = null,
+        JsonObject? binding = null)
     {
         var server = new LoopbackNtfy { Status = status, Body = body };
-        var previous = Environment.GetEnvironmentVariable(TokenVariable);
+        var previousToken = Environment.GetEnvironmentVariable(TokenVariable);
+        var previousId = Environment.GetEnvironmentVariable(IdVariable);
         Environment.SetEnvironmentVariable(TokenVariable, envToken);
+        Environment.SetEnvironmentVariable(IdVariable, envWebhook);
         try
         {
-            var api = await PluginInvokerTests.StartAsync(paths => Install(paths, server.HostKey, configToken));
-            var outcome = await Channel(api, WebhookBinding(webhook)).DeliverAsync(Message, "ntf_01K0test", Ct);
+            var api = await PluginInvokerTests.StartAsync(paths => Install(paths, server.HostKey, config ?? Config(configToken, webhook)));
+            var outcome = await Channel(api, binding ?? NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct);
             return (outcome, server, api);
         }
         catch
@@ -141,7 +172,8 @@ public sealed class DiscordPackageTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable(TokenVariable, previous);
+            Environment.SetEnvironmentVariable(TokenVariable, previousToken);
+            Environment.SetEnvironmentVariable(IdVariable, previousId);
         }
     }
 
@@ -170,9 +202,10 @@ public sealed class DiscordPackageTests
             Assert.Equal("""{"parse":[]}""", body["allowed_mentions"]!.ToJsonString());
             Assert.DoesNotContain(ConfigToken, request.Body, StringComparison.Ordinal);
             Assert.DoesNotContain(ConfigToken, outcome.ToString(), StringComparison.Ordinal);
-            // The positive control: the host's own line about the call is in the files, with the token masked in the path.
+            // The positive control: the host's own line about the call is in the files, with the id and the token both masked in the path, being values of Plugins:Config.
             var written = InvocationFiles(api);
-            Assert.Contains($"\"path\":\"/api/v10/webhooks/{Webhook}/[redacted]\"", written, StringComparison.Ordinal);
+            Assert.Contains("\"path\":\"/api/v10/webhooks/[redacted]/[redacted]\"", written, StringComparison.Ordinal);
+            Assert.DoesNotContain(Webhook, written, StringComparison.Ordinal);
             Assert.DoesNotContain("made-up-config-token", written, StringComparison.Ordinal);
         }
     }
@@ -283,14 +316,15 @@ public sealed class DiscordPackageTests
     public async Task A_server_that_does_not_answer_is_unreachable_and_the_token_is_not_in_the_outcome()
     {
         var host = $"127.0.0.1:{LoopbackNtfy.FreePort()}";
-        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, host, ConfigToken));
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, host, Config(ConfigToken)));
 
-        var outcome = await Channel(api, WebhookBinding()).DeliverAsync(Message, "ntf_01K0test", Ct);
+        var outcome = await Channel(api, NoBinding()).DeliverAsync(Message, "ntf_01K0test", Ct);
 
         Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
         Assert.DoesNotContain(ConfigToken, outcome.ToString(), StringComparison.Ordinal);
         var written = InvocationFiles(api);
-        Assert.Contains($"\"path\":\"/api/v10/webhooks/{Webhook}/[redacted]\"", written, StringComparison.Ordinal);
+        Assert.Contains("\"path\":\"/api/v10/webhooks/[redacted]/[redacted]\"", written, StringComparison.Ordinal);
+        Assert.DoesNotContain(Webhook, written, StringComparison.Ordinal);
         Assert.DoesNotContain("made-up-config-token", written, StringComparison.Ordinal);
     }
 
@@ -342,7 +376,8 @@ public sealed class DiscordPackageTests
             Assert.Equal($"/api/v10/webhooks/{Webhook}/{EnvToken}", Assert.Single(server.Requests).Path);
             Assert.DoesNotContain(EnvToken, outcome.ToString(), StringComparison.Ordinal);
             var written = InvocationFiles(api);
-            Assert.Contains($"\"path\":\"/api/v10/webhooks/{Webhook}/[redacted]\"", written, StringComparison.Ordinal);
+            Assert.Contains("\"path\":\"/api/v10/webhooks/[redacted]/[redacted]\"", written, StringComparison.Ordinal);
+            Assert.DoesNotContain(Webhook, written, StringComparison.Ordinal);
             Assert.DoesNotContain("made-up-env-token", written, StringComparison.Ordinal);
         }
     }
@@ -359,7 +394,10 @@ public sealed class DiscordPackageTests
         }
     }
 
-    /// <summary>The webhook's id is a snowflake (<see cref="ExecuteWebhook"/>, the webhook object's <c>id</c>): digits, seventeen to twenty of them.</summary>
+    /// <summary>
+    /// The webhook's id is a snowflake (<see cref="ExecuteWebhook"/>, the webhook object's <c>id</c>): digits, seventeen to
+    /// twenty of them, held as text. One that is not is refused before any request, and what was written is never repeated.
+    /// </summary>
     [Theory]
     [InlineData("1301234567890123456", true)]
     [InlineData("81384788765712384", true)]
@@ -368,31 +406,125 @@ public sealed class DiscordPackageTests
     [InlineData("184467440737095516150", false)]
     [InlineData("", false)]
     [InlineData("13012345678901234a6", false)]
+    [InlineData("1301234567890123456/made-up-token-after-the-id_0123456789", false)]
     [InlineData("https://discord.com/api/webhooks/1301234567890123456/token", false)]
     [InlineData("1301234567890123456\n", false)]
-    public async Task The_binding_takes_the_webhook_s_id_and_nothing_else(string webhook, bool accepted)
+    public async Task The_webhook_s_id_is_seventeen_to_twenty_digits_or_nothing_is_sent(string webhook, bool accepted)
     {
         var (outcome, server, api) = await DeliverAsync(200, Answered, ConfigToken, null, webhook);
         using (server)
         await using (api)
         {
-            Assert.Equal(accepted ? ChannelResult.Delivered : ChannelResult.NotAttempted, outcome.Result);
-            if (!accepted)
+            if (accepted)
             {
-                Assert.Equal("binding_invalid", outcome.Reason);
-                Assert.Empty(server.Requests);
+                Assert.Equal(ChannelResult.Delivered, outcome.Result);
+                Assert.Equal($"/api/v10/webhooks/{webhook}/{ConfigToken}", Assert.Single(server.Requests).Path);
+                return;
             }
+
+            Assert.Equal((ChannelResult.Failed, "notification_unauthorized", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
+            Assert.Empty(server.Requests);
+            Assert.DoesNotContain("made-up", outcome.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("13012345678901234", outcome.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Without_an_id_from_either_source_nothing_is_sent_and_the_channel_is_unauthorized()
+    {
+        var (outcome, server, api) = await DeliverAsync(200, Answered, ConfigToken, null, webhook: null);
+        using (server)
+        await using (api)
+        {
+            Assert.Equal((ChannelResult.Failed, "notification_unauthorized", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
+            Assert.Contains("webhook_id", outcome.Detail, StringComparison.Ordinal);
+            Assert.Empty(server.Requests);
+        }
+    }
+
+    /// <summary>Both values may come from the granted variables, the id as well as the token; the settings are read first.</summary>
+    [Fact]
+    public async Task The_id_and_the_token_in_the_environment_alone_are_used()
+    {
+        var (outcome, server, api) = await DeliverAsync(200, Answered, configToken: null, envToken: EnvToken, webhook: null, envWebhook: OtherWebhook);
+        using (server)
+        await using (api)
+        {
+            Assert.Equal(ChannelResult.Delivered, outcome.Result);
+            Assert.Equal($"/api/v10/webhooks/{OtherWebhook}/{EnvToken}", Assert.Single(server.Requests).Path);
+        }
+    }
+
+    [Fact]
+    public async Task The_id_written_in_the_settings_is_read_before_the_environment()
+    {
+        var (outcome, server, api) = await DeliverAsync(200, Answered, ConfigToken, EnvToken, Webhook, envWebhook: OtherWebhook);
+        using (server)
+        await using (api)
+        {
+            Assert.Equal($"/api/v10/webhooks/{Webhook}/{ConfigToken}", Assert.Single(server.Requests).Path);
+        }
+    }
+
+    /// <summary>
+    /// A binding may name a second destination, whose id and token are <c>&lt;name&gt;_webhook_id</c> and
+    /// <c>&lt;name&gt;_token</c>: the default pair is not used for it, and neither are the variables, which stand in for
+    /// the default destination alone.
+    /// </summary>
+    [Fact]
+    public async Task A_named_destination_reads_its_own_pair_of_keys()
+    {
+        var config = Config(ConfigToken);
+        config["sales_webhook_id"] = OtherWebhook;
+        config["sales_token"] = OtherToken;
+
+        var (outcome, server, api) = await DeliverAsync(200, Answered, null, EnvToken, config: config, envWebhook: Webhook, binding: new JsonObject { ["destination"] = "sales" });
+        using (server)
+        await using (api)
+        {
+            Assert.Equal(ChannelResult.Delivered, outcome.Result);
+            Assert.Equal($"/api/v10/webhooks/{OtherWebhook}/{OtherToken}", Assert.Single(server.Requests).Path);
         }
     }
 
     [Theory]
-    [InlineData("{}")]
-    [InlineData("""{"webhook":"1301234567890123456","token":"made-up-token-in-a-binding_0123456789"}""")]
-    [InlineData("""{"webhook":"1301234567890123456","username":"Jason"}""")]
-    public async Task A_binding_needs_a_webhook_and_takes_no_other_field(string binding)
+    [InlineData("sales_token")]
+    [InlineData("sales_webhook_id")]
+    public async Task A_named_destination_never_falls_back_to_the_default_pair_or_the_variables(string missing)
+    {
+        var config = Config(ConfigToken);
+        config["sales_webhook_id"] = OtherWebhook;
+        config["sales_token"] = OtherToken;
+        config.Remove(missing);
+
+        var (outcome, server, api) = await DeliverAsync(200, Answered, null, EnvToken, config: config, envWebhook: Webhook, binding: new JsonObject { ["destination"] = "sales" });
+        using (server)
+        await using (api)
+        {
+            Assert.Equal((ChannelResult.Failed, "notification_unauthorized"), (outcome.Result, outcome.Code));
+            Assert.Contains(missing, outcome.Detail, StringComparison.Ordinal);
+            Assert.Empty(server.Requests);
+        }
+    }
+
+    /// <summary>
+    /// The binding holds a destination's name and nothing else. The name starts with a letter: a settings file is read as
+    /// text and a string of digits is read back as a number, so a name of digits would never be the string the schema asks for.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"webhook":"1301234567890123456"}""")]
+    [InlineData("""{"destination":"sales","token":"made-up-token-in-a-binding_0123456789"}""")]
+    [InlineData("""{"destination":"sales","webhook_id":"1301234567890123456"}""")]
+    [InlineData("""{"destination":"1301234567890123456"}""")]
+    [InlineData("""{"destination":1301234567890123456}""")]
+    [InlineData("""{"destination":"Sales"}""")]
+    [InlineData("""{"destination":"_sales"}""")]
+    [InlineData("""{"destination":"a/b"}""")]
+    [InlineData("""{"destination":""}""")]
+    public async Task A_binding_takes_a_destination_name_and_no_other_field(string binding)
     {
         using var server = new LoopbackNtfy { Body = Answered };
-        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, server.HostKey, ConfigToken));
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, server.HostKey, Config(ConfigToken)));
 
         var outcome = await Channel(api, JsonNode.Parse(binding)!.AsObject()).DeliverAsync(Message, "ntf_01K0test", Ct);
 
@@ -400,8 +532,45 @@ public sealed class DiscordPackageTests
         Assert.Empty(server.Requests);
     }
 
+    /// <summary>
+    /// The one that was missing: the plugin is set up the way its README says, in a real <c>settings.json</c>, which the
+    /// runtime reads through .NET configuration as it does for a person — a string store that hands a string of digits back
+    /// as a number — and a notification then reaches the stand-in. The package tests above hand the binding over as an
+    /// object and so never saw an id turned into a number.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"Binding":{}}""", "webhook_id", "token")]
+    [InlineData("""{"Binding":{"destination":"sales"}}""", "sales_webhook_id", "sales_token")]
+    public async Task A_plugin_set_up_in_a_settings_file_as_its_readme_says_delivers(string entry, string idKey, string tokenKey)
+    {
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, server.HostKey);
+            File.WriteAllText(
+                paths.UserSettingsFile,
+                $$"""
+                {
+                  "Dispatcher": { "Enabled": false },
+                  "Notifications": { "Plugins": { "discord": {{entry}} } },
+                  "Plugins": {
+                    "Grants": { "discord": { "Http": [ "{{server.HostKey}}" ] } },
+                    "Config": { "discord": { "{{idKey}}": "{{Webhook}}", "{{tokenKey}}": "{{ConfigToken}}" } }
+                  }
+                }
+                """);
+        });
+
+        var options = api.Resolve<IOptionsMonitor<NotificationsOptions>>().CurrentValue;
+        var channel = Assert.Single(api.Resolve<INotificationChannels>().Resolve(options), candidate => candidate.Name == Id);
+        var outcome = await channel.DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.Delivered, "1312345678901234567"), (outcome.Result, outcome.Receipt));
+        Assert.Equal($"/api/v10/webhooks/{Webhook}/{ConfigToken}", Assert.Single(server.Requests).Path);
+    }
+
     [Fact]
-    public async Task The_shipped_package_loads_as_a_notification_plugin_asking_for_the_one_host_and_the_one_variable()
+    public async Task The_shipped_package_loads_as_a_notification_plugin_asking_for_the_one_host_and_the_two_variables()
     {
         await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, host: null));
 
@@ -414,7 +583,7 @@ public sealed class DiscordPackageTests
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["discord.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
-        Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
+        Assert.Equal([IdVariable, TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);
     }
 
     [Fact]
