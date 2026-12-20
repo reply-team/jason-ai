@@ -111,9 +111,12 @@ Your agent can offer a plugin from the conversation when you ask for something J
   `create_persons` on. The person is found by an exact search for the email address, which Pipedrive's API takes in the
   search's query, so the address is sent to Pipedrive there; it is in no log line, failure or envelope of Jason's, and the
   token travels in a header, never in a URL. Where several persons hold the address, the note goes to the one with the
-  lowest id, every time. A fact handed to the plugin again, after a restart, a retry or a rewind, finds its note on the
-  person's list of notes and writes no second, except where one send's two kinds are written in the same second, as its
-  README says. A token that stops working, or the company's daily budget of requests, leaves the lines in between
+  lowest id, every time while the persons holding the address do not change. A fact handed to the plugin again, after a
+  restart, a retry or a rewind, finds its note on the person's list of notes and writes no second, except where two
+  attempts write the same fact at the same moment: one send's two kinds handled side by side, or a note that landed while
+  its answer was lost and the list did not yet show it, as its README says. With creating persons on, two sends to one new
+  address handled close together can make two persons while Pipedrive's search does not yet show the first, and a create
+  whose answer was lost is not tried again: it ends saying so, for you to look in Pipedrive and rewind. A token that stops working, or the company's daily budget of requests, leaves the lines in between
   unwritten until you rewind them, and the README says how. The release publishes its package, and
   `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
   rather than in `settings.json`. The plugin is proven against Pipedrive's documentation only, by tests against a
