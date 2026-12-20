@@ -1,0 +1,31 @@
+manifest_version: 1
+id: pipedrive
+version: 1.0.0
+kind: subscriber
+name: Pipedrive
+description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes and deletes nothing, and creates a person only where you turn that on.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/pipedrive
+contracts:
+  protocol: [1]
+capabilities:
+  http:
+    # Pipedrive's API, the one server its reference names for every company.
+    hosts: [api.pipedrive.com]
+  env:
+    # The token, read with host.env where Plugins:Config:pipedrive:token says nothing, and sent in the x-api-token header.
+    # A secret never belongs in this file.
+    variables: [PIPEDRIVE_API_TOKEN]
+  # contact.get, to find the person's email address. The read family opens no conversation: contact.threads and
+  # contact.thread are never granted, so a reply's text cannot be read.
+  api: [read]
+# The facts about a person this package writes down, one note each. The person narrows them by the grant
+# (Plugins:Grants:pipedrive:Subscriptions).
+subscriptions:
+  - message_sent_observed
+  - provider_send_observed
+  - message_bounce_observed
+  - inbound_reply_observed
+  - reply_classified
+  - suppression_added
+limits:
+  timeout_ms: 120000
