@@ -2017,7 +2017,7 @@ public partial class ReleaseWorkflowTests
     /// <summary>
     /// The plugin packages a release publishes, read from the names the code publishes: every file named
     /// <c>jason-plugin-&lt;id&gt;.zip</c>, the name the manifest's writer requires of a package it lists under
-    /// <c>plugins</c>. Five, each a directory of the tree's <c>plugins/</c>; a sixth is a decision of
+    /// <c>plugins</c>. Six, each a directory of the tree's <c>plugins/</c>; a seventh is a decision of
     /// <see cref="ReleaseAssets"/>, and every test reading this follows it.
     /// </summary>
     private static IReadOnlyList<(string Id, string Asset)> ReleasedPackages()
@@ -2035,6 +2035,7 @@ public partial class ReleaseWorkflowTests
                 (NtfyId, ReleaseAssets.NtfyPlugin),
                 (SlackId, ReleaseAssets.SlackPlugin),
                 (TelegramId, ReleaseAssets.TelegramPlugin),
+                (DiscordId, ReleaseAssets.DiscordPlugin),
             ],
             packages);
         Assert.All(packages, package => Assert.True(
@@ -4439,6 +4440,8 @@ public partial class ReleaseWorkflowTests
     private const string SlackId = "slack";
 
     private const string TelegramId = "telegram";
+
+    private const string DiscordId = "discord";
 
     /// <summary>A package's digest list, beside the package and outside it.</summary>
     private static string Digests(string id) => $"plugins/{id}.digests";
