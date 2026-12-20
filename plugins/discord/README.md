@@ -1,7 +1,9 @@
 # The Discord plugin
 
-Jason's notifications, posted to a [Discord](https://discord.com) channel by a webhook you make: when Jason starts
-waiting for you — an approval parked at a claim, or a question a role raised — a pointer arrives in the channel you chose.
+Jason's notifications, posted to a [Discord](https://discord.com) channel by a webhook you make: when something waits
+for you or went wrong — an approval, a question, a reply, work that failed, a block, an email that bounced, an account
+whose events were not read, an item held at a daily limit — a pointer arrives in the channel you chose. The pointer says
+how many, and where to look; [the notifications page](../../docs/notifications.md) lists what it is sent for.
 
 **Proven against Discord's documentation only, not yet against the real service.** Its tests run the package in Jason's
 plugin host against a stand-in that answers as Discord's published reference says Discord answers
@@ -103,16 +105,19 @@ a rate limit's `retry_after` with them.
 
 | Outcome | When |
 |---|---|
-| `delivered` | Discord answered 2xx; the receipt is the id of the message it returns |
-| `failed` `notification_unreachable` (transient) | no answer, a 429 (a rate limit, whichever its scope) or a 5xx. The runtime tries once more, thirty seconds later |
+| `delivered` | Discord answered 200 with the message it created, whose id is the receipt, or 204 |
+| `failed` `notification_unreachable` (transient) | no answer, a 429 (a rate limit, whichever its scope), a 5xx, or a 200 whose body is not the message Discord documents. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401, 403 or 404 — a token that does not work, or a webhook that was deleted — or no token at all, or a value where the token belongs that is not one |
 | `failed` `notification_refused` (permanent) | any other answer, such as a 400, and a redirect |
 | `failed` `http_host_not_allowed` (permanent) | the grant does not name `discord.com` |
 | `not_attempted` `binding_invalid` | the binding has no `webhook`, a `webhook` that is not 17 to 20 digits, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 
-A 2xx is a delivery whatever its body says: the plugin asks Discord to confirm the message (`wait=true`) so that the
-receipt is its id, and a confirmation without one still means Discord took the message, which is never sent twice.
+The plugin asks Discord to confirm the message (`wait=true`), so a delivery is Discord's answer with the message it created
+and its id. A 200 with any other body, such as the page a proxy or a captive gateway answers in Discord's place, is
+`notification_unreachable`: nothing may have reached the channel, and a pointer that did not arrive is better tried
+again than counted as delivered. The cost is the other way round, a pointer that arrived and was answered wrongly on the
+way back is posted twice. The request carries the `User-Agent` Discord's reference asks of every client.
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
 

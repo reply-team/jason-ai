@@ -162,6 +162,8 @@ public sealed class DiscordPackageTests
             Assert.Equal(("POST", $"/api/v10/webhooks/{Webhook}/{ConfigToken}", "?wait=true"), (request.Method, request.Path, request.Query));
             Assert.StartsWith("application/json", request.Headers["Content-Type"], StringComparison.Ordinal);
             Assert.False(request.Headers.ContainsKey("Authorization"));
+            // "HTTP clients must provide a valid User Agent": DiscordBot ($url, $versionNumber) (docs.discord.com, "HTTP API").
+            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.0.0)", request.Headers["User-Agent"]);
             var body = JsonNode.Parse(request.Body)!.AsObject();
             Assert.Equal(["content", "allowed_mentions"], body.Select(pair => pair.Key));
             Assert.Equal(Message.Text, body["content"]!.GetValue<string>());
@@ -207,9 +209,11 @@ public sealed class DiscordPackageTests
         { 502, "", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
         { 500, "", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
         { 503, "<html>upstream</html>", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
-        // A 2xx is Discord having taken the message, whatever its body: a pointer that may have arrived is not sent twice.
-        { 200, "<html>not json</html>", ChannelResult.Delivered, null, null },
-        { 200, "{}", ChannelResult.Delivered, null, null },
+        // A 200 whose body is not the message Discord documents (a proxy's or a gateway's page) is not a delivery, as with
+        // Slack and Telegram: the person is told, and the pointer is tried once more.
+        { 200, "<html>not json</html>", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
+        { 200, "{}", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
+        { 200, """{"id":1312345678901234567}""", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
     };
 
     [Theory]
@@ -231,8 +235,8 @@ public sealed class DiscordPackageTests
     [InlineData(401, """{"message":"Invalid Webhook Token","code":50027}""", "Discord did not accept the webhook (401): Invalid Webhook Token (50027)")]
     [InlineData(404, """{"message":"Unknown Webhook","code":10015}""", "Discord did not accept the webhook (404): Unknown Webhook (10015)")]
     [InlineData(400, """{"message":"Cannot send an empty message","code":50006}""", "Discord refused the message (400): Cannot send an empty message (50006)")]
-    [InlineData(429, UserLimited, "Discord cannot take messages for now (429): You are being rate limited., retry after 64.57 s")]
-    [InlineData(429, GlobalLimited, "Discord cannot take messages for now (429): You are being rate limited., retry after 64.57 s")]
+    [InlineData(429, UserLimited, "Discord cannot take messages for now (429): You are being rate limited; retry after 64.57 s")]
+    [InlineData(429, GlobalLimited, "Discord cannot take messages for now (429): You are being rate limited; retry after 64.57 s")]
     [InlineData(503, "", "Discord cannot take messages for now (503)")]
     [InlineData(302, "", "Discord refused the message (302)")]
     public async Task Discord_s_message_is_the_detail_of_a_failure(int status, string body, string detail)
@@ -285,7 +289,9 @@ public sealed class DiscordPackageTests
 
         Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
         Assert.DoesNotContain(ConfigToken, outcome.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("made-up-config-token", InvocationFiles(api), StringComparison.Ordinal);
+        var written = InvocationFiles(api);
+        Assert.Contains($"\"path\":\"/api/v10/webhooks/{Webhook}/[redacted]\"", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("made-up-config-token", written, StringComparison.Ordinal);
     }
 
     /// <summary>No token from either source is a refusal before any URL is built: nothing is sent.</summary>
@@ -335,7 +341,9 @@ public sealed class DiscordPackageTests
             Assert.Equal(ChannelResult.Delivered, outcome.Result);
             Assert.Equal($"/api/v10/webhooks/{Webhook}/{EnvToken}", Assert.Single(server.Requests).Path);
             Assert.DoesNotContain(EnvToken, outcome.ToString(), StringComparison.Ordinal);
-            Assert.DoesNotContain("made-up-env-token", InvocationFiles(api), StringComparison.Ordinal);
+            var written = InvocationFiles(api);
+            Assert.Contains($"\"path\":\"/api/v10/webhooks/{Webhook}/[redacted]\"", written, StringComparison.Ordinal);
+            Assert.DoesNotContain("made-up-env-token", written, StringComparison.Ordinal);
         }
     }
 

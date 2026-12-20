@@ -7,6 +7,11 @@ const BASE = "https://discord.com/api/v10/webhooks/";
 // so a token in the path is never written as it is. A whole URL pasted where the token belongs is refused here.
 const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
 
+// What Discord's reference asks every HTTP client to send: DiscordBot ($url, $versionNumber). The version is this package's,
+// the one plugin.yaml names; a bump of one is a bump of the other. Without it Discord's edge may answer a 403, which would
+// read as a token that does not work.
+const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.0.0)";
+
 // Discord's own words for a refusal, from the error body it documents (a message and a code), never more than a line;
 // a 429 adds the seconds its retry_after says to wait.
 function describe(response) {
@@ -15,12 +20,12 @@ function describe(response) {
   if (answer === null || typeof answer !== "object") {
     return "";
   }
-  let said = typeof answer.message === "string" && answer.message.length > 0 ? ": " + answer.message.slice(0, 200) : "";
+  let said = typeof answer.message === "string" && answer.message.length > 0 ? ": " + answer.message.slice(0, 200).replace(/\.$/, "") : "";
   if (said && Number.isInteger(answer.code) && answer.code > 0) {
     said += " (" + answer.code + ")";
   }
   if (said && typeof answer.retry_after === "number" && isFinite(answer.retry_after) && answer.retry_after >= 0) {
-    said += ", retry after " + answer.retry_after + " s";
+    said += "; retry after " + answer.retry_after + " s";
   }
   return said;
 }
@@ -40,7 +45,7 @@ export function invoke(operation, input, context) {
   // wait=true asks Discord to confirm the message and return it, so the receipt is its id. No mention is parsed from the
   // text, so nothing in a pointer can ever notify a member of the channel by name or role.
   const response = host.http({ method: "POST", url: BASE + binding.webhook + "/" + token + "?wait=true",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "User-Agent": USER_AGENT },
     body: JSON.stringify({ content: input.message, allowed_mentions: { parse: [] } }) });
   if (response.status === 0) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "Discord did not answer: " + response.error });
@@ -54,9 +59,16 @@ export function invoke(operation, input, context) {
   if (response.status < 200 || response.status >= 300) {
     throw host.fail({ class: "permanent", code: "notification_refused", message: "Discord refused the message (" + response.status + ")" + describe(response) });
   }
-  // A 2xx is Discord having taken the message. Its id is the receipt where the body is the message it documents; any other
-  // body is still a delivery, since a pointer that may have arrived is never sent twice.
+  // 204 is what Execute Webhook answers without wait=true, so it is a delivery with no receipt. With wait=true a 200 carries
+  // the created message, whose id is the receipt; a 2xx with any other body (a proxy's or a gateway's page) is not Discord's
+  // answer, and nothing may have reached the channel, so it is unreachable and tried once more, as Slack's and Telegram's are.
+  if (response.status === 204) {
+    return { result: {} };
+  }
   let id;
   try { id = JSON.parse(response.body).id; } catch (e) { id = undefined; }
-  return { result: typeof id === "string" && id.length > 0 ? { receipt: id.slice(0, 256) } : {} };
+  if (typeof id !== "string" || id.length === 0) {
+    throw host.fail({ class: "transient", code: "notification_unreachable", message: "Discord's answer was not the message it documents" });
+  }
+  return { result: { receipt: id.slice(0, 256) } };
 }

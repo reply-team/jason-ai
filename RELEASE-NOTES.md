@@ -84,7 +84,7 @@ Your agent can offer a plugin from the conversation when you ask for something J
   reads nothing on the web.
   [Responsible use](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/responsible-use.md).
 - **Jason's notifications reach a Discord channel.** A new plugin of Jason's own, `discord`, posts the pointer Jason
-  sends when it starts waiting for you to one channel, through an incoming webhook you make in Discord. The release
+  sends when something waits for you or went wrong to one channel, through an incoming webhook you make in Discord. The release
   publishes its package, and `jason plugin install discord` places it. The webhook's id names it in the settings, and its
   token, the part of the webhook's URL that can post, is read only from `Plugins:Config:discord:token` or a variable you
   grant, so the plugin host masks it in every line it writes. The message is sent with no mention parsed from it. The
