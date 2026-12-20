@@ -91,6 +91,9 @@ internal sealed class LoopbackNtfy : IDisposable
 
     public string Body { get; set; } = """{"id":"abc","event":"message","topic":"jason-test"}""";
 
+    /// <summary>Headers the server adds to every answer, such as a rate limit's; none unless a test sets them.</summary>
+    public Dictionary<string, string> ResponseHeaders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public void Dispose()
     {
         _stopping.Cancel();
@@ -150,6 +153,11 @@ internal sealed class LoopbackNtfy : IDisposable
                 context.Response.StatusCode = Status;
                 context.Response.ContentType = "application/json";
                 context.Response.ContentLength64 = bytes.Length;
+                foreach (var (name, value) in ResponseHeaders)
+                {
+                    context.Response.AddHeader(name, value);
+                }
+
                 await context.Response.OutputStream.WriteAsync(bytes, _stopping.Token).ConfigureAwait(false);
                 context.Response.Close();
             }

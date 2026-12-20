@@ -104,6 +104,14 @@ Your agent can offer a plugin from the conversation when you ask for something J
   plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
+- **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
+  Jason sends when something waits for you or went wrong to your Pushover account or a delivery group, as one ordinary message
+  to every device on it. The release publishes its package, and `jason plugin install pushover` places it. The application's
+  token and your user key are both secrets: they are read only from `Plugins:Config:pushover` or variables you grant, and
+  travel in the body of the request, never in its address, so the plugin host masks them in every line it writes. The plugin
+  is proven against Pushover's published documentation only, by tests against a stand-in that answers as that documentation
+  says; it has not yet sent a message to Pushover itself.
+  [The Pushover plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pushover/README.md).
 
 ## Upgrading from 0.52.3
 
