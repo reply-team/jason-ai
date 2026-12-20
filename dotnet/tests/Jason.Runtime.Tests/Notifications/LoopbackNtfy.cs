@@ -89,6 +89,9 @@ internal sealed class LoopbackNtfy : IDisposable
 
     public int Status { get; set; } = 200;
 
+    /// <summary>Headers the answer carries beside its content type, as a service names a wait or a quota.</summary>
+    public IDictionary<string, string> ResponseHeaders { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
     public string Body { get; set; } = """{"id":"abc","event":"message","topic":"jason-test"}""";
 
     public void Dispose()
@@ -149,6 +152,11 @@ internal sealed class LoopbackNtfy : IDisposable
                 var bytes = Encoding.UTF8.GetBytes(Body);
                 context.Response.StatusCode = Status;
                 context.Response.ContentType = "application/json";
+                foreach (var (name, value) in ResponseHeaders)
+                {
+                    context.Response.Headers[name] = value;
+                }
+
                 context.Response.ContentLength64 = bytes.Length;
                 await context.Response.OutputStream.WriteAsync(bytes, _stopping.Token).ConfigureAwait(false);
                 context.Response.Close();

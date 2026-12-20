@@ -212,7 +212,7 @@
         "installed": null
       },
       {
-        "id": "slack",
+        "id": "resend-email",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
@@ -221,11 +221,20 @@
         "installed": null
       },
       {
-        "id": "telegram",
+        "id": "slack",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
           "digest": "sha256:recorded-6"
+        },
+        "installed": null
+      },
+      {
+        "id": "telegram",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-7"
         },
         "installed": null
       }

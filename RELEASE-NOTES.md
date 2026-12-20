@@ -91,6 +91,15 @@ Your agent can offer a plugin from the conversation when you ask for something J
   plugin is proven against Discord's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet sent a message to Discord itself.
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
+- **Jason's notifications reach an inbox, by email through Resend.** A new plugin of Jason's own, `resend-email`, sends the
+  pointer Jason sends when something waits for you or went wrong as one plain-text email, through your Resend account. The
+  release publishes its package, and `jason plugin install resend-email` places it. The API key, the sender and the
+  recipient are read only from `Plugins:Config:resend-email` or from variables you grant, never from the binding, and none
+  of the three is written to a log line or repeated in a failure. Resend's test sender writes only to your own account's
+  address; any other recipient needs a sender on a domain you have verified in Resend. The plugin is proven against Resend's
+  published documentation only, by tests against a stand-in that answers as that documentation says; it has not yet sent an
+  email through Resend itself.
+  [The Resend email plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/resend-email/README.md).
 
 ## Upgrading from 0.52.3
 
