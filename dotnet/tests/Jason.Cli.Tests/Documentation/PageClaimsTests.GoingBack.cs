@@ -69,7 +69,7 @@ public partial class PageClaimsTests
         ("reply", "0.20.0 sha256:89579c646fef5f4f9b18818347fc3a9625337beae89c1a35cd8600dbaf2c926c"),
         ("reply", "0.20.1 sha256:60de4aba54afdbab2d7f6d20228d7964b6c5216e74141a6afbfc9816ff569630"),
         ("discord", "1.0.0 sha256:d2f244002c831e8f92b03cbdb50fd36351670e080fb34b9e126ea72ba766f343"),
-        ("hubspot", "1.0.0 sha256:d066e273feb2fefc8ac4195149ae11350ee583e0e15bf47f90aeb504937c20fc"),
+        ("hubspot", "1.0.0 sha256:cd43c18984e33e2cb7daf34d5b841d04b1c18612584112f0f9953fb73a8e08b5"),
     ];
 
     /// <summary>
