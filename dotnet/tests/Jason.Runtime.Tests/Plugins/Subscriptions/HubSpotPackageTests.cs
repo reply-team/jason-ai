@@ -8,6 +8,7 @@ using Jason.Contracts.Json;
 using Jason.Contracts.Plugins;
 using Jason.Runtime.Persistence;
 using Jason.Runtime.Plugins.Invocation;
+using Jason.Runtime.Plugins.Manifest;
 using Jason.Runtime.Plugins.Registry;
 using Jason.Runtime.Plugins.Subscriptions;
 using Jason.Runtime.Tests.Documentation;
@@ -808,5 +809,37 @@ public sealed class HubSpotPackageTests
         var items = Regex.Matches(unproven, "\n[0-9]+\\. \\*\\*").Count;
         Assert.True(items >= 9, unproven);
         Assert.Equal(items, Regex.Matches(unproven, "Step: ").Count);
+    }
+
+    private const string DigestList = "plugins/hubspot.digests";
+
+    /// <summary>
+    /// A package's version is its content: the digest of the shipped package has one line on the list beside it, for the
+    /// version its manifest names, and that line is the last. The list starts at 1.0.0, the package's first version.
+    /// </summary>
+    [Fact]
+    [Critical(Family.R1, "a package's version is its content")]
+    public void The_package_is_the_digest_its_version_has_on_the_list()
+    {
+        var root = RepositoryTree.Root();
+        var package = Path.Combine(root, "plugins", Id);
+        var version = YamlToJson.Convert(File.ReadAllText(Path.Combine(package, "plugin.yaml")))!["version"]!.GetValue<string>();
+        var line = $"{version} {PackageDigest.Compute(package).Digest}";
+
+        var path = Path.Combine(root, DigestList);
+        Assert.True(File.Exists(path), $"{DigestList} is missing. Create it with a header comment and this line:{Environment.NewLine}{line}");
+
+        var listed = File.ReadAllLines(path).Where(entry => entry.Length > 0 && !entry.StartsWith('#')).ToList();
+        foreach (var entry in listed)
+        {
+            Assert.Matches(new Regex("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*) sha256:[0-9a-f]{64}$"), entry);
+        }
+
+        Assert.True(listed.Count > 0, $"{DigestList} has no line. Append this line, after the last edit to the package:{Environment.NewLine}{line}");
+        Assert.StartsWith("1.0.0 sha256:", listed[0], StringComparison.Ordinal);
+        Assert.Equal(listed.Count, listed.Select(entry => entry.Split(' ')[0]).Distinct(StringComparer.Ordinal).Count());
+        Assert.True(
+            listed[^1] == line,
+            $"The last line of {DigestList} is the shipped package's, version {version}. Append this line, after the last edit to the package:{Environment.NewLine}{line}");
     }
 }
