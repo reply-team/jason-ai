@@ -29,6 +29,7 @@ public class ReleasedPluginsTests
     [InlineData("slack")]
     [InlineData("telegram")]
     [InlineData("discord")]
+    [InlineData("pushover")]
     public void The_build_carries_each_released_package_as_the_tree_holds_it(string id)
     {
         var tree = Path.Combine(RepositoryTree.Root(), "plugins", id);
@@ -60,7 +61,7 @@ public class ReleasedPluginsTests
             .Select(name => name[Prefix.Length..^Suffix.Length])
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["discord", "journal-forwarder", "ntfy", "reply", "slack", "telegram"], ReleasedPlugins.Embedded().Packages.Select(package => package.Id));
+        Assert.Equal(["discord", "journal-forwarder", "ntfy", "pushover", "reply", "slack", "telegram"], ReleasedPlugins.Embedded().Packages.Select(package => package.Id));
         Assert.Equal(published, ReleasedPlugins.Embedded().Packages.Select(package => package.Id));
     }
 

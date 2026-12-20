@@ -203,11 +203,20 @@
         "installed": null
       },
       {
+        "id": "pushover",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-4"
+        },
+        "installed": null
+      },
+      {
         "id": "reply",
         "state": "not_installed",
         "released": {
           "version": "0.20.1",
-          "digest": "sha256:recorded-4"
+          "digest": "sha256:recorded-5"
         },
         "installed": null
       },
@@ -216,7 +225,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-5"
+          "digest": "sha256:recorded-6"
         },
         "installed": null
       },
@@ -225,7 +234,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-6"
+          "digest": "sha256:recorded-7"
         },
         "installed": null
       }
