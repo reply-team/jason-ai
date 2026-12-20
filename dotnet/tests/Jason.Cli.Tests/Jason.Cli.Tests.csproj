@@ -43,6 +43,8 @@
     <None Include="../../../docs/golden-path.md" LinkBase="Documentation" CopyToOutputDirectory="PreserveNewest" />
     <!-- Items a scratch installation's approval get and decision get printed, with the marks the strip computes from them. -->
     <None Include="Cards/MarkReads/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The plugin catalog as the store published it when plugin search and plugin info were written. -->
+    <None Include="Plugins/Catalog/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- The test platform's repeat of a failed test, which CI turns on: a failed test is run again, alone, at most twice. -->

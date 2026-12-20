@@ -297,8 +297,14 @@ before 0.7.0 asks GitHub directly; both answer with the same file. An installati
 earlier address, `jasonharness.ai`, which keeps redirecting the same paths; if it ever stops,
 `jason update apply --feed https://get.jasonharness.ai/releases/latest/download/manifest.json`, or a reinstall with
 the current one-liner, moves it, and the executable that arrives asks `get.jasonharness.ai` from then on.
-`Update:FeedUrl` set to that address moves only that runtime's own check: `jason update`, `jason ui install` and
-`jason plugin install` read no settings and ask the address they were built with unless `--feed` names another.
+`Update:FeedUrl` set to that address moves only that runtime's own check: `jason update`, `jason ui install`,
+`jason plugin install` and `jason plugin update` read no settings and ask the address they were built with unless
+`--feed` names another.
+`jason plugin search` and `jason plugin info` read the plugin store's catalog the same way: no settings, and the
+address they were built with, `https://plugins.jasonharness.ai/catalog.json`, unless `--catalog` names another; it is a
+file of its own, not a release's, and neither `jason status` nor the runtime's check ever reads it; the cards
+`show_plugins` and `show_plugin` read it from the compiled address alone ([docs/cards.md](cards.md))
+([docs/plugins.md](plugins.md) §4).
 
 A check that fails — offline, a page that answers 500, something that is not a manifest — is a log line at
 warning and never an error to any caller. An offline machine is a normal machine. A feed that has not answered
@@ -445,7 +451,9 @@ a package that cannot be read is passed over in silence, since what is wrong the
 Beside `install_first`'s null, `plugin_updates` is null where no package is named or the release is not newer, and `[]`
 where the release is newer and nothing installed here that the record holds is behind. The list and the `plugins` step
 of `jason update apply` (§7) read one plan, so it names exactly the packages the apply replaces; a manager's upgrade
-runs no apply, so after one `jason plugin install <id> --replace` places each.
+runs no apply, so after one `jason plugin update` places each: it reads the same plan against the release the
+running executable is, replaces each package behind it, and leaves the rest as the apply leaves them
+([docs/plugins.md](plugins.md) §4).
 
 ## 6. Installing
 
@@ -816,8 +824,9 @@ its line says why and ends `run: jason plugin install <id> --replace`, and until
 optional `plugin_package` check, naming the installed version and the version this release published. A release that
 publishes no plugin package says so and names nothing to run. A newer package may request a capability you have not
 granted; the apply grants nothing, and `jason plugin list` shows what each package requests beside what is granted. A
-package manager's upgrade runs no `jason update apply`, so after it `jason plugin install <id> --replace` places the
-package, as step 3 of [the wiring check](golden-path.md) does.
+package manager's upgrade runs no `jason update apply`, so after it `jason plugin update` places the packages
+behind, by the same plan, or `jason plugin install <id> --replace` one package, as step 3 of
+[the wiring check](golden-path.md) does.
 
 Its last step, after `complete`, is the skills: exactly what `jason skills update` does, at the new release's tag.
 The runtime's own role skills, and each agent harness this machine detects, are redeployed wherever a deployment

@@ -154,6 +154,34 @@ public static class PluginRenderers
     }
 
     /// <summary>
+    /// What a validation found: the package, its kind and status as a reload would load it, its digest in full, and each
+    /// problem with the runtime's message, then that nothing was loaded. A package the validation refuses never reaches here:
+    /// it is an API error, printed verbatim with exit code 1.
+    /// </summary>
+    /// <param name="json">The body <c>plugin.validate</c> answered.</param>
+    public static string? Validated(string json)
+    {
+        var plugin = RenderText.Read<PluginDto>(json);
+        if (plugin?.Id is null || plugin.Digest is null)
+        {
+            return null;
+        }
+
+        var lines = new List<string>
+        {
+            RenderText.Shown($"{plugin.Id} {plugin.Version} ({RenderText.Snake(plugin.Kind)}) passes the checks a reload makes: {RenderText.Snake(plugin.Status)}.")!,
+            $"Digest: {plugin.Digest}",
+        };
+        foreach (var problem in plugin.Problems ?? [])
+        {
+            lines.Add(RenderText.Shown($"{problem.Code} — {problem.Message}")!);
+        }
+
+        lines.Add("Nothing was loaded.");
+        return RenderText.Lines(lines);
+    }
+
+    /// <summary>
     /// What each plugin that cannot do its work yet still needs, in the snapshot's order: for a plugin the machine cannot
     /// run, its problems (<see cref="Problems"/>); then, for it and for one that loaded <c>valid</c>, the capabilities it
     /// asks for and is granted nothing of (<see cref="Ungranted"/>), as <c>jason plugin install</c> says them. The runtime

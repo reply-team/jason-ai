@@ -711,16 +711,18 @@ export function isCompound(command: string): boolean {
 
 /**
  * The programs whose first word is another program or a whole script, so that "the program and its first word" would
- * cover anything: shells and the wrappers that run a command they are given, and the interpreters, package scripts and
- * build tools that run a file the agent may write with no card. It is a closed list: a program it does not name is
- * remembered by its first word. They are names to recognise, never to run, and are written as one string so the process
- * guard, which refuses a quoted shell name in any module but the login-shell lookup, keeps holding this one as it holds
- * the others. An interpreter is also matched by its stem followed by a version (`python3.12`, `node22`).
+ * cover anything: shells, the shell's own words that run a file or a command (`source`, `.`, `builtin`), the wrappers
+ * that run a command they are given, and the interpreters, package scripts and build tools that run a file the agent may
+ * write with no card. It is a closed list: a program it does not name is remembered by its first word, unless the
+ * literal reading holds it by what runs (`commandPrefix`). They are names to recognise, never to run, and are written as
+ * one string so the process guard, which refuses a quoted shell name in any module but the login-shell lookup, keeps
+ * holding this one as it holds the others. An interpreter is also matched by its stem followed by a version
+ * (`python3.12`, `node22`).
  */
 const runsAnother = new Set(
     ('cmd sh bash zsh dash ksh mksh ash yash fish csh tcsh busybox pwsh powershell env sudo xargs npx wsl start python python3 py node deno bun '
         + 'ruby perl php tclsh wish expect lua luajit irb julia guile npm pnpm yarn make timeout nohup time command exec watch nice stdbuf setsid doas '
-        + 'alacritty gdb lldb').split(' '),
+        + 'alacritty gdb lldb source . builtin chrt rlwrap winpty dbus-launch').split(' '),
 );
 const interpreterStem = /^(python|pythonw|node|nodejs|ruby|perl|php)[0-9.]*$/;
 /** The programs whose text is a shell's own: the shells, `eval`, and those that hand a text to one. */
@@ -742,7 +744,10 @@ function runsAnotherProgram(name: string): boolean {
  * or that climbs by a `..` segment, because a later word is covered unread: such a command is a card each time, and the
  * person sees its text. Two dots that are not a segment (`main..feature`, `./...`) are not a climb. Nothing either for a
  * command any of whose words is reply (`namesReply`): reply after a program the chat does not know as a runner is not
- * refused, so an "always" for `caffeinate reply` would cover every reply command after it.
+ * refused, so an "always" for `caffeinate reply` would cover every reply command after it. And nothing for a command
+ * the literal reading holds by what runs (`heldByWhatRuns`): a runner of its list (`ionice`, `ssh`, `eval`, `bunx` and
+ * the others), code given as text (`sed`'s `e`), an option that runs another program (`git config`, `docker run`) or a
+ * builtin that changes how later words are read, since what it runs is a file or a program the agent may write next.
  */
 export function commandPrefix(command: string): string | null {
     if (isCompound(command)) return null;
@@ -751,6 +756,7 @@ export function commandPrefix(command: string): string | null {
     if (words.some(namesReply)) return null;
     // A link a command makes leads where no later command's words say: each is a card of its own.
     if (linkOperands(words) !== null || followsLinksIn(words)) return null;
+    if (heldByWhatRuns([{ words, targets: [], input: 'none', cwd: null }]) !== null) return null;
     const [program, first] = words;
     if (program === undefined || first === undefined || first.startsWith('-')) return null;
     if (/[\\/:]/.test(program) || runsAnotherProgram(program.toLowerCase().replace(/\.(exe|cmd|bat|com|ps1)$/, ''))) return null;

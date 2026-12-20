@@ -20,6 +20,7 @@ import {
 import type { AgentFacts, AgentsFacts, Answer, CardName, Refusal, StartFacts, TodayFacts } from './answer';
 import { needsHead } from './needs-model';
 import { needsView } from './needs-view';
+import { pluginsView, pluginView } from './plugins-view';
 import { rowsView } from './rows-view';
 import {
     accountsView,
@@ -82,6 +83,8 @@ const heads: Readonly<Record<CardName, string>> = {
     needs: 'Waiting for your decision',
     start: 'Start',
     agents: 'Agents',
+    plugins: 'Plugins',
+    plugin: 'Plugin',
 };
 
 const sparkWidth = 64;
@@ -521,6 +524,8 @@ function body(answer: Answer, view: View): Html {
     if (answer.card === 'needs') return needsView(answer.needs, view);
     if (answer.card === 'agent') return agent(answer.agent, view);
     if (answer.card === 'agents') return agentsCard(answer.agents, view);
+    if (answer.card === 'plugins') return pluginsView(answer.plugins);
+    if (answer.card === 'plugin') return pluginView(answer.plugin, view.canSend);
     return start(answer.start, view);
 }
 
@@ -534,7 +539,9 @@ export function pageView(view: View): Html {
               ? needsHead(answer.needs)
               : answer.card === 'agent' && answer.error === null && answer.agent.campaign.name !== ''
                 ? agentTitle(answer.agent)
-                : heads[answer.card];
+                : answer.card === 'plugin' && answer.error === null && answer.plugin.plugin !== null
+                  ? answer.plugin.plugin.name
+                  : heads[answer.card];
     const at = answer?.asOf ? Date.parse(answer.asOf) : Number.NaN;
     // A report the list carried says that it is as of the list's read, on a line of its own under the title.
     const listRead = answer?.card === 'agent' && view.asOfList ? Date.parse(view.asOfList) : Number.NaN;
@@ -619,5 +626,11 @@ function refreshArgs(answer: Answer): [string] | [string, string] | null {
             return answer.start.campaign === null ? ['start'] : agentOf('start', answer.start.campaign.id);
         case 'agents':
             return ['agents'];
+        // The Plugins card by fixed words; the card of one entry has All plugins instead, since a sentence never carries
+        // a plugin's id, which is the catalog's text.
+        case 'plugins':
+            return ['plugins'];
+        case 'plugin':
+            return null;
     }
 }

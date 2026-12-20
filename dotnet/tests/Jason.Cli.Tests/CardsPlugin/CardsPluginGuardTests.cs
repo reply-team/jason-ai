@@ -102,9 +102,28 @@ public class CardsPluginGuardTests
     }
 
     /// <summary>
+    /// The plugin strip's one send, as the agents strip's: its sentence, naming the plugin by the id fixed at the strip's
+    /// call and held again to an id's shape, as the person's own words, backed by the words of the press. The kit never shows <c>consent</c>, so the call site is held here as written, and the consent
+    /// words by the kit's own test of <c>INSTALL_CONSENT</c>.
+    /// </summary>
+    [Fact]
+    public void The_plugin_strip_submits_its_sentence_as_the_persons_own_with_the_press_as_consent()
+    {
+        var strip = File.ReadAllText(Path.Combine(RepositoryRoot(), "embedded", "claude-code", "hooks", "plugin.tsx"));
+
+        Assert.Equal(1, Regex.Count(strip, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        var call = Assert.Single(Regex.Matches(strip, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Equal(
+            "{ text: sentence, asUser: true, consent: INSTALL_CONSENT }",
+            Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Contains("const sentence = held === null ? null : installSentenceOf(held.plugin)", strip, StringComparison.Ordinal);
+        Assert.Contains("if (held === null || sentence === null || last === null || last.seq !== held.seq) {", strip, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The composer bridge arms on the cards' tools by the full names Claude Code gives them: <c>mcp__plugin_</c>, the
     /// plugin's name, <c>_</c>, the server's key in the <c>.mcp.json</c> a deployment writes, <c>__</c>, the tool's name. The
-    /// plugin spells them in <c>bridge-core.ts</c>; this holds them to the registration and to the server's five tools.
+    /// plugin spells them in <c>bridge-core.ts</c>; this holds them to the registration and to the server's seven tools.
     /// </summary>
     [Fact]
     public void The_bridge_arms_on_the_cards_tools_by_the_names_the_registration_gives_them()
@@ -123,7 +142,7 @@ public class CardsPluginGuardTests
         Assert.True(listed.Success, "bridge-core.ts no longer lists CARD_TOOLS.");
         var names = Regex.Matches(listed.Groups["names"].Value, "'(?<name>[^']*)'", RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Groups["name"].Value);
         Assert.Equal(
-            new[] { Jason.Cli.Cards.CardTools.Today, Jason.Cli.Cards.CardTools.Agent, Jason.Cli.Cards.CardTools.Needs, Jason.Cli.Cards.CardTools.Start, Jason.Cli.Cards.CardTools.Agents }.Order(StringComparer.Ordinal),
+            new[] { Jason.Cli.Cards.CardTools.Today, Jason.Cli.Cards.CardTools.Agent, Jason.Cli.Cards.CardTools.Needs, Jason.Cli.Cards.CardTools.Start, Jason.Cli.Cards.CardTools.Agents, Jason.Cli.Cards.CardTools.Plugins, Jason.Cli.Cards.CardTools.Plugin }.Order(StringComparer.Ordinal),
             names.Order(StringComparer.Ordinal));
     }
 

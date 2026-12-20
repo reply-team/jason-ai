@@ -46,6 +46,9 @@ public sealed class LayoutGateTests : IDisposable
         "runtime start",
         "runtime restart",
         "plugin install reply",
+        "plugin update",
+        "plugin update reply",
+        "plugin remove reply",
         "plugin reload",
         "skills install",
         "skills update",
@@ -69,7 +72,8 @@ public sealed class LayoutGateTests : IDisposable
     {
         Assert.Equal(
             [
-                ("runtime start", null), ("runtime restart", null), ("plugin install", null), ("plugin reload", null),
+                ("runtime start", null), ("runtime restart", null), ("plugin install", null), ("plugin update", null),
+                ("plugin remove", null), ("plugin reload", null), ("plugin new", null),
                 ("skills install", null), ("skills update", null), ("ui install", null), ("update apply", null),
                 ("update rollback", null), ("export", null), ("import", null), ("uninstall", "--purge-data"), ("install", "--roles"),
                 ("session open", "--setup"),

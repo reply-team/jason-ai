@@ -106,7 +106,7 @@ public class VerbMapTests
     /// without one is the map drifting from the rule its own doc comment states.
     /// </summary>
     [Fact]
-    [Critical(Family.R2, "the thirteen declared exceptions")]
+    [Critical(Family.R2, "the nineteen declared exceptions")]
     public void Exactly_the_declared_names_have_no_api_operation_behind_them()
     {
         var operations = typeof(Contracts.Api.Operations)
@@ -122,7 +122,7 @@ public class VerbMapTests
 
         // And the verbs stand for none either. Each says it never will, and nothing held that: an
         // `uninstall.*`, `install.*`, `status.*`, `logs.*`, `doctor.*`, `export.*` or `import.*` operation arriving in the contracts would have kept
-        // this test green while the thirteen declared exceptions quietly became twelve.
+        // this test green while the nineteen declared exceptions quietly became eighteen.
         Assert.All(DeclaredExceptions, exception => Assert.DoesNotContain(exception, operations));
     }
 
@@ -235,12 +235,20 @@ public class VerbMapTests
     }
 
     /// <summary>
-    /// The <c>plugin</c> group is its four operations and one verb that is none: <c>install</c>, which places the package
+    /// The <c>plugin</c> group is its five operations and seven verbs that are none: <c>install</c>, which places the package
     /// the release names in the plugins directory, as <c>ui install</c> places the release's UI, and asks the runtime only
-    /// the reload <c>plugin reload</c> asks. The eighth exception, made here in the open.
+    /// the reload <c>plugin reload</c> asks, the eighth exception; <c>search</c> and <c>info</c>, which read the plugin
+    /// catalog from the address this CLI was built with and ask the runtime nothing but, for <c>info --human</c>,
+    /// <c>plugin.list</c>, which says what is placed here, the fourteenth and the fifteenth;
+    /// <c>new</c>, which writes a skeleton the executable carries as a new folder there and asks the runtime nothing, the
+    /// sixteenth; <c>submit</c>, which asks only what <c>validate</c> asks and then opens, or prints, a form the catalog
+    /// publishes, the seventeenth; and <c>update</c> and <c>remove</c>, which bring a placed package to the release's or
+    /// take one off and ask the runtime that same reload (<c>remove</c>, when it is refused, <c>plugin.list</c> too), the
+    /// eighteenth and the nineteenth. Each made here in the open. This test holds the group by its names, and <c>validate</c>
+    /// and <c>new</c> by what they send; what each other verb sends is held in its own test class.
     /// </summary>
     [Fact]
-    public void The_plugin_verb_group_is_its_four_operations_and_install()
+    public async Task The_plugin_verb_group_is_its_five_operations_install_search_info_new_submit_update_and_remove()
     {
         using var paths = new TempPaths();
         var group = Jason.Cli.Commands.PluginCommands.Build(new CliEnvironment(TextWriter.Null, TextWriter.Null, paths.Paths), new System.CommandLine.Option<string?>("--actor"));
@@ -252,9 +260,17 @@ public class VerbMapTests
             .Where(name => name.StartsWith("plugin.", StringComparison.Ordinal))
             .Select(name => name["plugin.".Length..]);
 
-        Assert.Equal(["grant", "install", "list", "reload", "revoke"], verbs);
-        Assert.Equal(["install"], verbs.Except(operations, StringComparer.Ordinal));
-        Assert.DoesNotContain("install", operations);
+        Assert.Equal(["grant", "info", "install", "list", "new", "reload", "remove", "revoke", "search", "submit", "update", "validate"], verbs);
+        Assert.Equal(["info", "install", "new", "remove", "search", "submit", "update"], verbs.Except(operations, StringComparer.Ordinal));
+        Assert.All(["install", "search", "info", "catalog", "new", "submit", "update", "remove"], verb => Assert.DoesNotContain(verb, operations));
+
+        var validated = await SentAsync("plugin", "validate", Path.GetTempPath());
+        var written = await SentAsync("plugin", "new", "acme-crm");
+        Assert.Equal([Contracts.Api.Operations.PluginValidate], validated);
+        Assert.Empty(written);
+
+        static async Task<string[]> SentAsync(params string[] args) =>
+            [.. (await DefaultActorTests.RunEachAsync(args)).Requests.Select(request => request.Operation)];
     }
 
     /// <summary>

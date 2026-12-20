@@ -24,7 +24,7 @@ import type { Press, View } from './sentences'
 export const CARDS_SERVER_PREFIX = 'mcp__plugin_jason_jason__'
 
 /** The cards' tools, each by its full name: a call of any of them arms the bridge. */
-export const CARD_TOOLS: readonly string[] = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start']
+export const CARD_TOOLS: readonly string[] = ['show_today', 'show_agent', 'show_agents', 'show_needs', 'show_start', 'show_plugins', 'show_plugin']
   .map(name => `${CARDS_SERVER_PREFIX}${name}`)
 
 /** The Start card's tool: the one card whose call allows a Go. */

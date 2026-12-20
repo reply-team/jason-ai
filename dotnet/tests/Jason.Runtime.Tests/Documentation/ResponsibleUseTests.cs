@@ -126,10 +126,13 @@ public sealed partial class ResponsibleUseTests
     /// Jason Runtime Licence and differ from them only in framing, so a change of one word in either is a change to text
     /// legal read. Have the new wording read again first, then put its digest here. The paragraph on the update of the
     /// Reply CLI that Jason Desktop makes at its start, the sentence on the identifier its updater sends and the words on
-    /// which downloads go to the address were added or changed since; their wording was read and cleared before its
-    /// digest was put here.
+    /// which downloads go to the address, and the paragraph on the plugin store's catalog, were added or changed since;
+    /// their wording was read and cleared before its digest was put here. The maintainer cleared one kind of change
+    /// to the paragraph on the plugin store's catalog in advance: a later command or card of Jason that reads the same
+    /// catalog file from the same site is added to its list of names, the rest of the paragraph untouched, without a
+    /// new read. Every other change to these sections is read again first.
     /// </summary>
-    private const string ReadSections = "bc65c7bdc1370126385938b0f693a020de815a56aff0af7db541656b60d549c3";
+    private const string ReadSections = "f095cdcb8136762dea4fe0cc64b27d2c51145ac7f0040e191c4e5bbbb4b7cc0e";
 
     /// <summary>The two sections that carry the earlier licence's words are held whole, not by the sentences quoted above.</summary>
     [Fact]

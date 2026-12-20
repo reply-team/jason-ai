@@ -133,6 +133,14 @@ public sealed record PluginListRequest();
 public sealed record PluginReloadRequest(ActorRef? Actor, string? Reason);
 
 /// <summary>
+/// A folder of this machine to hold to the checks a reload makes of one package, and to hash: an absolute path, named
+/// exactly as the plugin's id as a package in the plugins directory is. Nothing is loaded, placed or written, and no
+/// program is started; the answer is the plugin as a reload would load it (<see cref="PluginDto"/>), or the problems a
+/// reload would give the package and the validation's own refusals, which a reload does not make.
+/// </summary>
+public sealed record PluginValidateRequest(string? Path);
+
+/// <summary>
 /// The capabilities a person grants a plugin, each the list of that name under <c>Plugins:Grants:&lt;id&gt;</c> in the settings
 /// file: programs, hosts, environment variables by name, Runtime API families, directories to append lines in, and
 /// journal kinds.

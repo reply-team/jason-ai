@@ -17,7 +17,7 @@ internal sealed record CardAnswer(JsonObject? Card, string? Refusal)
 }
 
 /// <summary>
-/// The five tools <c>jason mcp-server</c> offers, every one a read: each answer is ONE object, <c>structuredContent</c>,
+/// The seven tools <c>jason mcp-server</c> offers, every one a read: each answer is ONE object, <c>structuredContent</c>,
 /// that the model and the page read alike — the card's name, a summary sentence for the model, the moment it was read
 /// and the card's facts — with the summary repeated as the text content for a host that reads only text. Each tool names
 /// the page that draws it, <see cref="CardsPage.Uri"/>. Whether the client draws pages changes one thing alone: the
@@ -44,7 +44,11 @@ internal sealed class CardTools(CliEnvironment env)
 
     public const string Agents = "show_agents";
 
-    private static readonly string[] Names = [Today, Agent, Needs, Start, Agents];
+    public const string Plugins = "show_plugins";
+
+    public const string Plugin = "show_plugin";
+
+    private static readonly string[] Names = [Today, Agent, Needs, Start, Agents, Plugins, Plugin];
 
     /// <summary>What a tool says with no runtime to read: what <c>jason status</c> says of a runtime that is not running, and its fix.</summary>
     public const string NotRunning =
@@ -124,6 +128,19 @@ internal sealed class CardTools(CliEnvironment env)
                         ["description"] = "Only the agents of this status as rows: draft, active or paused; every agent when absent.",
                     },
                 }),
+            Tool(
+                Plugins,
+                "Plugins",
+                "Show the Plugins card: every entry of the plugin store's catalog, with its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, and which plugins are placed here. Call it when the person asks what Jason connects to or which plugins there are. It reads the catalog from Jason's own address and asks the runtime which plugins it has loaded; nothing the person said is sent. Read-only: it installs nothing. After it, say one sentence; the card shows the rest.",
+                [],
+                openWorld: true),
+            Tool(
+                Plugin,
+                "Plugin",
+                "Show the card of one plugin of the plugin store's catalog: its name and description, its state (ready, or coming soon: planned, not installable yet), kind and tags, Official where it is Jason's own, whether it is placed here with the version placed, and for a ready plugin of Jason's own the one command that installs it where it is not placed here, or the one that updates it where the catalog lists a newer version. Call it when you offer the person a plugin, with the id `jason plugin search` gave. Read-only: it installs nothing. Right after it, where its summary says to, call mcp__jason__plugin so the person can install the plugin with one press under the card; the person's yes is asked in words, or is the sentence that press sends, as its summary says. After that, say one sentence; the card shows the rest.",
+                new JsonObject { ["plugin_id"] = Property("The plugin's id, as the catalog names it, such as reply.") },
+                openWorld: true,
+                "plugin_id"),
         ];
     }
 
@@ -139,6 +156,11 @@ internal sealed class CardTools(CliEnvironment env)
         if (checkedArguments.Refusal is { } wrong)
         {
             return Failure(wrong);
+        }
+
+        if (name is Plugins or Plugin)
+        {
+            return await PluginCardAsync(name, checkedArguments.Values, cancellationToken).ConfigureAwait(false);
         }
 
         CardReads? opened;
@@ -190,6 +212,50 @@ internal sealed class CardTools(CliEnvironment env)
             return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
         }
 
+        return Result(answer);
+    }
+
+    /// <summary>
+    /// The two cards of the catalog: the catalog is read whether a runtime runs or not, and the runtime, where there is one,
+    /// is asked only which plugins are placed here; without it that alone is unknown, and the card says so.
+    /// </summary>
+    private async Task<JsonObject> PluginCardAsync(string name, Dictionary<string, string?> given, CancellationToken cancellationToken)
+    {
+        CardReads? reads = null;
+        string? unread = null;
+        try
+        {
+            reads = CardReads.Open(env, out var denied);
+            if (reads is null)
+            {
+                unread = denied ? PluginsCard.PlacedDenied : PluginsCard.PlacedNotRunning;
+            }
+        }
+        catch (Exception unusable) when (unusable is ArgumentException or UriFormatException or InvalidOperationException)
+        {
+            unread = PluginsCard.PlacedNotRunning;
+        }
+
+        using var opened = reads;
+        var now = (env.Clock ?? TimeProvider.System).GetUtcNow();
+        CardAnswer answer;
+        try
+        {
+            answer = name == Plugins
+                ? await PluginsCard.ListAsync(env, reads, unread, now, cancellationToken).ConfigureAwait(false)
+                : await PluginsCard.OneAsync(env, reads, unread, given["plugin_id"]!, now, DrawsPage, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception unforeseen) when (unforeseen is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            await env.Error.WriteLineAsync($"mcp-server: {name} failed with {unforeseen.GetType().Name}.").ConfigureAwait(false);
+            return Failure("Jason's facts for this card could not be read. Asking again may work; `jason status` checks the installation.");
+        }
+
+        return Result(answer);
+    }
+
+    private static JsonObject Result(CardAnswer answer)
+    {
         if (answer.Refusal is { } refusal)
         {
             return Failure(refusal);
@@ -224,6 +290,7 @@ internal sealed class CardTools(CliEnvironment env)
         Needs => ["campaign_id", "item_id"],
         Start => ["campaign_id", "who", "offer", "written_as", "channels"],
         Agents => ["status"],
+        Plugin => ["plugin_id"],
         _ => [],
     };
 
@@ -251,6 +318,12 @@ internal sealed class CardTools(CliEnvironment env)
         if (name == Agent && values.GetValueOrDefault("campaign_id") is null)
         {
             return (values, "show_agent needs campaign_id, the agent's campaign id (cmp_...); `jason campaign list` lists them.");
+        }
+
+        // A plugin's id is held to the shape of one, so what the model gave is never repeated in the server's voice.
+        if (name == Plugin && !Jason.Contracts.Plugins.PluginIds.IsWellFormed(values.GetValueOrDefault("plugin_id")))
+        {
+            return (values, "show_plugin needs plugin_id, a plugin's id as the catalog names it: a lowercase letter, then lowercase letters, digits or dashes; `jason plugin search` lists them.");
         }
 
         // An id the model gives is held to the runtime's shape on arrival, and refused otherwise with a fixed sentence: what
@@ -288,7 +361,11 @@ internal sealed class CardTools(CliEnvironment env)
 
     private static JsonObject Property(string description) => new() { ["type"] = "string", ["description"] = description };
 
-    private static JsonObject Tool(string name, string title, string description, JsonObject properties, params string[] required)
+    private static JsonObject Tool(string name, string title, string description, JsonObject properties, params string[] required) =>
+        Tool(name, title, description, properties, openWorld: false, required);
+
+    /// <summary>A tool, with whether it reads beyond this machine: the catalog's two cards read the store's file on the web.</summary>
+    private static JsonObject Tool(string name, string title, string description, JsonObject properties, bool openWorld, params string[] required)
     {
         var schema = new JsonObject
         {
@@ -313,7 +390,7 @@ internal sealed class CardTools(CliEnvironment env)
                 ["readOnlyHint"] = true,
                 ["destructiveHint"] = false,
                 ["idempotentHint"] = true,
-                ["openWorldHint"] = false,
+                ["openWorldHint"] = openWorld,
             },
             ["_meta"] = new JsonObject
             {
