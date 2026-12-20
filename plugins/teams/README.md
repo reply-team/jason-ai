@@ -107,6 +107,8 @@ plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `
 the flow's URL in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
 plugin asks for and is not granted, and it never decides whether Jason is ready.
 
+A granted host that is not your flow's is not shown here either; compare the two by eye.
+
 What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
 that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
 check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that

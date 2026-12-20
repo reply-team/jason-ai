@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+Words only. In the `capability_not_granted` row, "which is how the package stands right after it is installed" now belongs to "no host is granted", not to the other host.
+
 ## 1.0.1
 
 Words only. The README no longer lists `http_host_not_allowed` among the outcomes: the manifest asks for one host, so a grant

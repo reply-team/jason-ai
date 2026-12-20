@@ -145,7 +145,7 @@ a rate limit's `retry_after` with them.
 | `failed` `notification_unreachable` (transient) | no answer, a 429 (a rate limit, whichever its scope), a 5xx, or a 200 whose body is not the message Discord documents. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401, 403 or 404 — a token that does not work, or a webhook that was deleted — or no id or no token at all, or a value where the id or the token belongs that is not one. Nothing is sent in the last two cases |
 | `failed` `notification_refused` (permanent) | any other answer, such as a 400, and a redirect |
-| `failed` `capability_not_granted` (permanent) | no host is granted to the package, or a host other than `discord.com` is granted, which is how it stands right after the install, until step 2 |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package, which is how it stands right after the install, until step 2, or a host other than `discord.com` is granted |
 | `not_attempted` `binding_invalid` | the binding has a `destination` that is not a name, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 

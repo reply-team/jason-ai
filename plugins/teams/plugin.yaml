@@ -1,6 +1,6 @@
 manifest_version: 1
 id: teams
-version: 1.0.1
+version: 1.0.2
 kind: notification
 name: Microsoft Teams
 description: Delivers Jason's notifications to a Microsoft Teams channel or chat through a Workflows webhook - the pointer the runtime composes, and nothing else.

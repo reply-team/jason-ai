@@ -133,7 +133,7 @@ made the contact meanwhile, the plugin reads the address again and uses the cont
 | `hubspot_answer_unreadable` | permanent, but transient at a note's creation | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them, or a success answer to a note's creation that is not a JSON object with an `id` (a proxy's page, an empty body). |
 | `hubspot_check_incomplete` | permanent | The contact has more than a thousand notes within a day of the fact's moment, more than the check reads, so nothing was written. |
 
-A transient failure is tried again three times, after 30, 60 and 120 seconds; then, like every other failure, the line's
+A transient failure is tried again three times, later, by the subscription's wait; then, like every other failure, the line's
 chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the status and the
 step only, never the token, an address or HubSpot's own words.
 
@@ -166,7 +166,7 @@ kinds, `message_sent_observed` and `provider_send_observed`, handled side by sid
 `Subscriptions:MaxParallel` says otherwise) before either note shows in search; a retry after a note's creation was
 answered with something that is not HubSpot's documented answer (a proxy's page, an empty body), when the note may have
 landed and does not yet show in search; and a retry, if
-`Subscriptions:RetryBackoffSeconds` is set below that lag. A retry waits at least 30 seconds unless set otherwise, and a
+`Subscriptions:RetryBackoffSeconds` is set below that lag. A retry waits by the subscription's wait, and a
 rewind is your later act. A note written twice says the same true thing twice, on a timeline only your team reads.
 
 ## Not yet proven against a real HubSpot account
@@ -193,7 +193,7 @@ Each of these is what HubSpot's pages do not state, and the one step on a real a
    `crm.objects.contacts.read` and `crm.objects.contacts.write`. Step: write a note with a token that has only those two.
 6. **The ten-second rate limit's answer.** The usage guidelines show the daily one's body, `DAILY`, and name the other
    `TEN_SECONDLY_ROLLING` in prose only; any 429 that is not `DAILY` is read as the ten-second window. They state no
-   `Retry-After`, and the plugin reads none: the runtime's own retries wait 30, 60 and 120 seconds. Step: none needed in
+   `Retry-After`, and the plugin reads none: the runtime's own retries wait as the subscription's wait says. Step: none needed in
    use; both are transient.
 7. **A service key's token, as a bearer token.** Service keys are a beta; HubSpot's blog shows the key sent as a bearer
    token. Step: write a note with a service key.
