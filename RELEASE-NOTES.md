@@ -40,16 +40,22 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
 - **What Jason did lands on the HubSpot contact.** A new plugin of Jason's own, `hubspot`, adds one note to the HubSpot
   contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as soon as
-  Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes nothing in
-  HubSpot, and it creates a contact only where you turn `create_contacts` on. The contact is found by the person's email
-  address, which travels only in the body of a request to HubSpot, the lookup's and, where creating is on, the create's,
-  never in a request's path or a log line. A fact handed to the plugin again, after a restart, a retry or a rewind, finds its note and writes no second, except within moments of
-  the first, before HubSpot's search shows it, or where one send's two kinds are handled side by side in those moments,
-  or where the moments of the two kinds are more than a day apart, as its README says. A token that stops working, or HubSpot's daily limit, leaves
-  the lines in between unwritten until you rewind them, and the README says how. The release publishes its package, and `jason plugin install hubspot` places
-  it; it takes one HubSpot token, given in the runtime's environment rather than in `settings.json`. The
-  plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
-  documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.
+  Jason writes the fact down. It writes facts and classification, never a reply's text. It changes no field a person set
+  and deletes nothing in HubSpot. With `create_contacts` on, it creates a contact only for a message Jason sent; a bounce,
+  a reply, a verdict or a send read from the account's events about an address HubSpot does not hold is skipped. In a
+  campaign whose messages a provider's own sequence sends, creating makes no contact, since those steps are read only as
+  events. The contact is found by the person's email address, which travels only in the body of HubSpot's requests, the
+  lookup and, where creating is on, the creation, never in a request's path or a log line. A fact handed to the plugin
+  again, after a restart, a retry or a rewind, finds its note and writes no second, except in the few cases its README
+  lists, such as within moments of the first, before HubSpot's search shows it. Notes are read 100 to a page, and the
+  package asks for 512 MiB of memory, so a contact with long notes is read and the note written. An installation that
+  lowered `Plugins:Limits:MaxMemoryMb` below 512 refuses the package until the ceiling is raised or the package removed,
+  as its README says. A read of the person whose answer was lost is tried again. A token that stops working, or
+  HubSpot's daily limit, leaves the lines in between unwritten until you rewind them, and the README says how. The
+  release publishes its package, and `jason plugin install hubspot` places it; it takes one HubSpot token, given in the
+  runtime's environment rather than in `settings.json`. The plugin is proven against HubSpot's published documentation
+  only, by tests against a stand-in that answers as that documentation says; it has not yet written to a real HubSpot
+  account, and its README lists what that leaves open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
 - **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
   Jason sends when something waits for you or went wrong to your Pushover account or a delivery group, as one ordinary message
@@ -81,20 +87,20 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [The Resend email plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/resend-email/README.md).
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
   Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
-  soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes
-  nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, and only where you turn
-  `create_persons` on. The person is found by an exact search for the email address, which Pipedrive's API takes in the
+  soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes no field a
+  person set, deletes nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, and
+  only where you turn `create_persons` on, so in a campaign whose messages a provider's own sequence sends, creating
+  makes no person, since those steps are read only as events. The person is found by an exact search for the email address, which Pipedrive's API takes in the
   search's query, so the address is sent to Pipedrive there; it is in no log line, failure or envelope of Jason's, and the
   token travels in a header, never in a URL. Where several persons hold the address, the note goes to the one with the
   lowest id, every time while the persons holding the address do not change. A fact handed to the plugin again, after a
-  restart, a retry or a rewind, finds its note on the person's list of notes and writes no second, except where two
-  attempts write the same fact at the same moment: one send's two kinds handled side by side, or a note that landed while
-  its answer was lost and the list did not yet show it, as its README says. With creating persons on, the plugin reads the
+  restart, a retry or a rewind, finds its note on the person's list of notes and writes no second, except in the few
+  cases its README lists, such as two attempts writing the same fact at the same moment. With creating persons on, the plugin reads the
   hundred newest persons from Pipedrive's list, which is not the search, before it makes one, so two sends to one new
   address, or a run tried again after it failed past the create, find the person already made; a second person can still
   follow where Pipedrive's list does not show a new person in time either, which its pages do not say, or where more than a
   hundred persons were added meanwhile. A create whose answer was lost is not tried again: it ends saying so, for you to
-  look in Pipedrive and rewind. A token that stops working, or the company's daily budget of requests, leaves the lines in between
+  look in Pipedrive and rewind. A read of the person whose answer was lost is tried again. A token that stops working, or the company's daily budget of requests, leaves the lines in between
   unwritten until you rewind them, and the README says how. The release publishes its package, and
   `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
   rather than in `settings.json`. The plugin is proven against Pipedrive's documentation only, by tests against a

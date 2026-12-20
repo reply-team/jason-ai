@@ -93,6 +93,8 @@ public partial class PageClaimsTests
         ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
         ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
         ("pipedrive", "1.0.2 sha256:cc012841be5d438f365839c644881e0dc6b8dbe917677de96f5aebdf7130b233"),
+        ("hubspot", "1.0.3 sha256:10f42ad78c256a15f547fe9d2a651f42641d42554dff2b24891b414743361eb8"),
+        ("pipedrive", "1.0.3 sha256:506a080a81e3004f440abcd3e40651561216cc9e08dcd233a4ed00c76daa99ae"),
         ("teams", "1.0.3 sha256:429c4bbe00d2307be6716d0016f54791e549de642cf6973c073261e0395c634f"),
         ("slack", "1.0.1 sha256:0d670c3ea85495cb8c441a377e39b07607a1913f71bb4089929b8ad59fcb2b01"),
         ("discord", "1.0.4 sha256:9c48f50124ccd8b19a5924093684a000edccce64ffdc837032cf9b274cc7b96d"),
