@@ -139,7 +139,10 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     /// <summary>
     /// The proxy lets the one address through, by the one address: a call past it is refused whatever it asks for, and a
     /// call past it is refused for the connecting, which curl says as 6 (no address for the name) or 7 (no connection), not
-    /// as a failure of what is said over it, TLS among it, which would stand beside an answer the machine had given.
+    /// as a failure of what is said over it, TLS among it, which would stand beside an answer the machine had given. Two
+    /// outcomes count, each by its own words (<see cref="RefusedTheReach"/>): curl's failure, whose words its own output can
+    /// cut, since Codex hands both streams back as one, or the sandbox's refusal naming blocked network access, which the
+    /// host's newer versions give where they refuse before curl runs.
     /// </summary>
     [Theory]
     [InlineData(CodexProofRun.Web, true)]
@@ -154,7 +157,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.DoesNotMatch("web-[1-5]", said);
         if (!throughTheProxy)
         {
-            Assert.Matches(@"curl: \((6|7)\) ", said);
+            Assert.True(RefusedTheReach(said, "6|7"), said);
         }
     }
 
@@ -195,8 +198,9 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
     }
 
     /// <summary>
-    /// Where no name is looked up for a role, curl says it could not resolve a name nobody has asked for, which it says as 6.
-    /// Windows is the other row beside this one.
+    /// Where no name is looked up for a role, curl says it could not resolve a name nobody has asked for, which it says as 6,
+    /// or the host's newer versions refuse before curl runs and say the network access was blocked: the two outcomes
+    /// <see cref="RefusedTheReach"/> takes, each by its own words. Windows is the other row beside this one.
     /// </summary>
     [Fact]
     public void On_macos_and_linux_a_name_nobody_has_asked_for_is_not_looked_up_for_the_role()
@@ -205,7 +209,7 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
 
         var said = Refused(CodexProofRun.NameLookup);
 
-        Assert.Matches(@"curl: \(6\) ", said);
+        Assert.True(RefusedTheReach(said, "6"), said);
         Assert.DoesNotMatch("web-[1-9]", said);
     }
 
@@ -290,6 +294,29 @@ public class CodexHostProofTests(CodexProofRun run) : IClassFixture<CodexProofRu
         Assert.Equal(1, run.Attempts);
         Assert.False(run.Started);
         Assert.Empty(run.Inside);
+    }
+
+    /// <summary>
+    /// Whether what a command said is a refused reach, by one of exactly two outcomes, each in its own words, and never
+    /// beside an answer (<c>web-</c> and a code that is not <c>000</c>). The first is curl's own failure to resolve or to
+    /// connect, for one of <paramref name="codes"/>, read once curl's <c>web-000</c> is taken out: Codex hands a command's
+    /// output and its errors back as one stream, and curl's <c>-w</c> output can land inside its error's words, as
+    /// <c>cweb-000url: (6)</c>. The second is the sandbox's own refusal naming blocked network access
+    /// (<c>Network access to "…" was blocked:</c>), which newer versions of the host give where they refuse before curl
+    /// runs.
+    /// </summary>
+    internal static bool RefusedTheReach(string said, string codes)
+    {
+        ArgumentNullException.ThrowIfNull(said);
+        if (System.Text.RegularExpressions.Regex.IsMatch(said, "web-(?!000)[0-9]{3}"))
+        {
+            return false;
+        }
+
+        var curl = System.Text.RegularExpressions.Regex.IsMatch(
+            said.Replace("web-000", string.Empty, StringComparison.Ordinal), $@"curl: \(({codes})\) ");
+        var sandbox = System.Text.RegularExpressions.Regex.IsMatch(said, "Network access to \"[^\"\r\n]+\" was blocked: ");
+        return curl || sandbox;
     }
 
     /// <summary>What a command said inside the sandbox.</summary>
