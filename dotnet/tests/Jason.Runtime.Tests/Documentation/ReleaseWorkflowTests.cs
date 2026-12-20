@@ -2037,6 +2037,8 @@ public partial class ReleaseWorkflowTests
                 (TelegramId, ReleaseAssets.TelegramPlugin),
                 (DiscordId, ReleaseAssets.DiscordPlugin),
                 (HubSpotId, ReleaseAssets.HubSpotPlugin),
+                (PushoverId, ReleaseAssets.PushoverPlugin),
+                (TeamsId, ReleaseAssets.TeamsPlugin),
                 (PipedriveId, ReleaseAssets.PipedrivePlugin),
             ],
             packages);
@@ -4446,6 +4448,8 @@ public partial class ReleaseWorkflowTests
     private const string DiscordId = "discord";
 
     private const string HubSpotId = "hubspot";
+    private const string PushoverId = "pushover";
+    private const string TeamsId = "teams";
 
     private const string PipedriveId = "pipedrive";
 

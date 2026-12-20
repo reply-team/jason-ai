@@ -104,6 +104,24 @@ Your agent can offer a plugin from the conversation when you ask for something J
   plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
+- **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
+  Jason sends when something waits for you or went wrong to your Pushover account or a delivery group, as one ordinary message
+  to every device on it. The release publishes its package, and `jason plugin install pushover` places it. The application's
+  token and your user key are both secrets: they are read only from `Plugins:Config:pushover` or variables you grant, and
+  travel in the body of the request, never in its address, so the plugin host masks them in every line it writes. The plugin
+  is proven against Pushover's published documentation only, by tests against a stand-in that answers as that documentation
+  says; it has not yet sent a message to Pushover itself.
+  [The Pushover plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pushover/README.md).
+- **Jason's notifications reach a Microsoft Teams channel or chat.** A new plugin of Jason's own, `teams`, posts the
+  pointer Jason sends when something waits for you or went wrong as an Adaptive Card, through a Workflows flow you make
+  in Teams with the trigger "When a Teams webhook request is received". The release publishes its package, and
+  `jason plugin install teams` places it. The flow's whole URL is its one secret: it is pasted as copied into
+  `Plugins:Config:teams:url` or a variable you grant, never into the binding, the plugin host masks it in every line it
+  writes, and the plugin repeats no part of it in a failure. A URL that is not https or carries no `sig` parameter is
+  refused before any request. Its host is your tenant's, so you grant it by name. A 202 from the flow means the flow
+  accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
+  only, by tests against a stand-in that answers as that documentation says; it has not yet posted to Teams itself.
+  [The Microsoft Teams plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/teams/README.md).
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
   Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
   soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes
@@ -123,6 +141,25 @@ Your agent can offer a plugin from the conversation when you ask for something J
   stand-in that answers as that documentation says; it has not yet written to a real Pipedrive account, and its README
   lists what that leaves open.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
+
+## Fixed since 0.52.3
+
+- **Telegram sends to a chat named by its id, and ntfy to a topic of digits only.** Since Jason 0.32.0, a Telegram chat
+  id written in `settings.json` never reached the chat. That is the form the Telegram plugin's README shows, and what
+  Jason Desktop's Telegram setup has written since 0.34.0 when you type an id, so a channel set up that way in the desktop
+  was silent too. The settings file is read through a store that turns a value of digits back into a number, quoted or
+  not, and the plugin took text only: every notification ended `not_attempted` `binding_invalid` with the detail
+  `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of the channel. A chat named by its
+  `@name` was sent. The ntfy plugin had the same fault for a topic of digits only. The Telegram plugin 1.0.1 and the ntfy
+  plugin 1.0.4 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
+  update item places them when the new version first starts, with nothing to type. In a terminal, `jason update apply`
+  replaces them and prints `plugins: telegram 1.0.0 -> 1.0.1`. After a package manager's upgrade (Homebrew, winget or apt),
+  which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update telegram` for this one alone. A
+  package that was never placed here is placed by `jason plugin install telegram`. After that, the same setting works, a
+  chat id set through Jason Desktop or written as a number in `settings.json` included: no setting is entered again, and
+  your settings stay as they are.
+  [The Telegram plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/telegram/README.md),
+  [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md).
 
 ## Upgrading from 0.52.3
 
@@ -155,3 +192,6 @@ Your agent can offer a plugin from the conversation when you ask for something J
   Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
   move, so the message and what it brings may be below the window until you scroll down.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
+- The Telegram plugin 1.0.1 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
+  integer or a string). It has been proven against a stand-in that answers as that documentation says, and has not yet
+  sent to a real chat.

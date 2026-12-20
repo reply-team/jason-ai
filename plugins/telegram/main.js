@@ -12,18 +12,6 @@ function describe(response) {
   }
 }
 
-// A chat that is digits only travels as the number Telegram documents, when a number can hold it exactly; an @name, and
-// a number no runtime could hold, travel as text.
-function chatId(chat) {
-  if (/^-?[0-9]+$/.test(chat)) {
-    const number = Number(chat);
-    if (Number.isSafeInteger(number) && String(number) === chat) {
-      return number;
-    }
-  }
-  return chat;
-}
-
 export function invoke(operation, input, context) {
   if (operation !== "notification.send") {
     throw host.fail({ class: "validation", code: "unknown_operation", message: "telegram delivers notification.send only" });
@@ -35,7 +23,7 @@ export function invoke(operation, input, context) {
   }
   const response = host.http({ method: "POST", url: BASE + "/bot" + token + "/sendMessage",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId(binding.chat), text: input.message }) });
+    body: JSON.stringify({ chat_id: String(binding.chat), text: input.message }) });
   if (response.status === 0) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "the server did not answer: " + response.error });
   }

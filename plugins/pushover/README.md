@@ -1,0 +1,129 @@
+# The Pushover plugin
+
+Jason's notifications, delivered to your devices by [Pushover](https://pushover.net): when something waits for you or went
+wrong — an approval, a question, a reply, work that failed, a block, an email that bounced, an account whose events were
+not read, an item held at a daily limit — a pointer arrives in the Pushover app on whatever devices your account has. The
+pointer says how many, and where to look; [the notifications page](../../docs/notifications.md) lists what it is sent for.
+
+**Proven against Pushover's documentation only, not yet against the real service.** Its tests run the package in Jason's
+plugin host against a stand-in that answers as Pushover's published reference says Pushover answers
+([pushover.net/api](https://pushover.net/api): pushing messages, the response format, the limits and being friendly to the
+API); no message has been sent to Pushover itself. The reference prints one error body, for a user key; the bodies the
+stand-in gives for a bad application token and a blank message follow the shape it describes, and are the part most worth
+confirming against the service.
+
+## What it does
+
+One thing: the delivery contract [`notification.send`](../../docs/contracts/notifications/notification.send.md). It sends
+the pointer the runtime composes —
+
+> 3 approvals and 1 question are waiting in Jason. Ask your agent what Jason is waiting for, or run jason approval
+> list and jason decision list.
+
+— as the text of one message, under the title `Jason`, with Pushover's messages API. **Nothing else about the work
+travels**: the runtime makes the pointer from counts and, when protective actions failed, at most three campaign ids, and
+the delivery contract says exactly what a pointer may carry. The counts the contract hands a plugin are not sent.
+
+What leaves the machine is one request to `api.pushover.net`: the pointer's title and text, with your application's token
+and your user key, in the body of the request. No priority, sound, link or device is sent, so a pointer is a normal
+message to every device on the account, and never the kind that repeats until you acknowledge it.
+
+## What you need
+
+- **A Pushover account, and the Pushover app on a device that follows it.** Pushover's own pages say what the app costs.
+- **An application of your own.** Register one on pushover.net, as the *Application Registration* part of
+  [the API reference](https://pushover.net/api) describes, and name it `Jason`: its icon is the one shown beside each
+  message. Pushover gives it a token of 30 letters and digits, which is the `token` below.
+- **Your user key**, 30 letters and digits, which Pushover gives every account, or the key of a delivery group you made,
+  which is the `user` below. A group's key reaches every active member, and a message to a group counts once for each of
+  them in the monthly quota. One key only: the API also takes a comma-separated list of keys, which this plugin does not.
+- **Jason 0.52.5 or newer**, which publishes this package for the install verb.
+
+**Both are secrets**: whoever has the token can send as your application, and whoever has the key can send to you, so keep
+them as you would a password. Jason keeps them out of the binding: they are read only from the settings' `Plugins:Config` or
+from variables you grant, which the plugin host masks wherever it writes. They travel in the request's body and never in
+its address, which the host writes in its line about the call.
+
+## Installing it
+
+**1. Install the package.** Every release of Jason from 0.52.5 on publishes it as `jason-plugin-pushover.zip`, listed in
+that release's `checksums.txt`, and the Jason you run installs the one its own release published:
+
+```sh
+jason plugin install pushover
+```
+
+**2. Name it, grant it and give it the two secrets**, in `~/.jason/config/settings.json`:
+
+```json
+{
+  "Notifications": {
+    "Plugins": {
+      "pushover": { "Enabled": true }
+    }
+  },
+  "Plugins": {
+    "Grants": {
+      "pushover": { "Http": ["api.pushover.net"] }
+    },
+    "Config": {
+      "pushover": { "token": "your-application-token", "user": "your-user-key" }
+    }
+  }
+}
+```
+
+Three entries do three things. `Notifications:Plugins:pushover` is what makes it a channel; a plugin not named there is
+never invoked, and it takes no binding, because Pushover's account is the two secrets. `Plugins:Grants:pushover` gives the
+package the one host its manifest asks for; declaring is not permission. `Plugins:Config:pushover` holds the token and the
+key, which the plugin reads with `host.config`.
+
+**Either can instead come from the environment.** Grant the variable as well —
+`"pushover": { "Http": ["api.pushover.net"], "Env": ["PUSHOVER_TOKEN", "PUSHOVER_USER"] }` — and put `PUSHOVER_TOKEN` and
+`PUSHOVER_USER` in the environment of the runtime, not of your shell. A runtime started at logon, by a logon task, a
+LaunchAgent or a `systemd --user` unit, has the account's logon environment, not your shell's profile, so set them as
+user environment variables there. Each is read on its own, and the setting wins over the variable.
+
+**3. Reload:**
+
+```sh
+jason plugin reload
+jason plugin list --human
+```
+
+`pushover` is listed `valid`, of kind `notification`. The next burst of waiting things is sent to your devices as well as
+shown as a toast; `jason runtime status --human` says what each channel did last.
+
+## What it reports
+
+Every outcome is a line in the journal (`jason journal list --kind notification_sent`). The HTTP status decides, and the
+words in Pushover's `errors` array are passed on in the failure's message, cut at two hundred characters.
+
+| Outcome | When |
+|---|---|
+| `delivered` | Pushover answered 200 with `status` 1, whose `request` token is the receipt |
+| `failed` `notification_unreachable` (transient) | no answer, a 5xx, or a 2xx whose body is not the JSON Pushover documents. The runtime tries once more, thirty seconds later |
+| `failed` `notification_unauthorized` (permanent) | 401 or 403, or an answer that names the `token` or the `user` invalid, or no token or key at all, or a value where one belongs that is not 30 letters and digits |
+| `failed` `notification_refused` (permanent) | any other answer, such as a 400 about the message, a 429 (the account's monthly limit, with the limit, what is left and when the count resets where Pushover's headers say), a `status` other than 1 under a 200, and a redirect |
+| `failed` `capability_not_granted` (permanent) | no host is granted at all, which is how the package stands right after it is installed: step 2 above grants it |
+| `failed` `http_host_not_allowed` (permanent) | a host is granted, but not `api.pushover.net` |
+| `not_attempted` `binding_invalid` | the notification entry has a binding with any field in it |
+| `not_attempted` `unavailable` | the package is not loaded |
+
+A 2xx with any other body, such as the page a proxy or a captive gateway answers in Pushover's place, is
+`notification_unreachable`: nothing may have been queued, and a pointer that did not arrive is better tried again than
+counted as delivered. The cost is the other way round, a pointer that arrived and was answered wrongly on the way back is
+sent twice.
+
+A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
+
+## What it cannot do
+
+- **It cannot tell whether you saw it.** `delivered` means Pushover queued the message for your devices.
+- **It sends the pointer and nothing else**: no priority, sound, link, device or attachment — the delivery contract allows
+  none. Every device on the account gets it.
+- **One account or group per installation.** A second would be a second package under another id.
+- **It is bound by Pushover's monthly limit**, 10,000 messages for an account, shared by every application of it, and a
+  message sent to a group counts once for each member. Past it Pushover answers 429 until the count resets, and says that
+  repeating a refused request "will not work, no matter how many times you retry it", so the plugin does not: the pointer
+  that failed is refused and not sent again later, and the next burst of waiting things sends a new one.

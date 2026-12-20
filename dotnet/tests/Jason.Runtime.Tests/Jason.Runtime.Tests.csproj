@@ -31,6 +31,10 @@
     <None Include="../../../plugins/discord/**" LinkBase="Fixtures/plugins/discord" CopyToOutputDirectory="PreserveNewest" />
     <!-- The HubSpot subscriber, linked the same way. -->
     <None Include="../../../plugins/hubspot/**" LinkBase="Fixtures/plugins/hubspot" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The pushover notification package, linked the same way. -->
+    <None Include="../../../plugins/pushover/**" LinkBase="Fixtures/plugins/pushover" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The teams notification package, linked the same way. -->
+    <None Include="../../../plugins/teams/**" LinkBase="Fixtures/plugins/teams" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Pipedrive subscriber, linked the same way. -->
     <None Include="../../../plugins/pipedrive/**" LinkBase="Fixtures/plugins/pipedrive" CopyToOutputDirectory="PreserveNewest" />
     <!-- The one table of LinkedIn profile links, which the migration that re-keys stored links is fed. -->
