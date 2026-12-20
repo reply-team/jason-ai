@@ -242,7 +242,10 @@ public sealed class SubscriptionRunner(
         {
             while (true)
             {
-                foreach (var flight in TakeStartable())
+                // One reading of the clock for both of the pass's decisions: a backoff that ends between two readings would
+                // be not yet due to the one and already due to the other, and the loop would sleep with no wake-up of its own.
+                var now = clock.GetUtcNow();
+                foreach (var flight in TakeStartable(now))
                 {
                     turns.Add(Task.Run(() => LoopTurnAsync(flight, stoppingToken), CancellationToken.None));
                 }
@@ -250,7 +253,7 @@ public sealed class SubscriptionRunner(
                 turns.RemoveAll(turn => turn.IsCompleted);
                 using var waiting = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 var woken = _wake.WaitAsync(waiting.Token);
-                if (NextDue() is { } due)
+                if (NextDue(now) is { } due)
                 {
                     var delay = due - clock.GetUtcNow();
                     await Task.WhenAny(woken, Task.Delay(delay > TimeSpan.Zero ? delay : TimeSpan.Zero, clock, waiting.Token)).ConfigureAwait(false);
@@ -300,7 +303,7 @@ public sealed class SubscriptionRunner(
         }
     }
 
-    private List<Flight> TakeStartable()
+    private List<Flight> TakeStartable(DateTimeOffset now)
     {
         lock (_gate)
         {
@@ -313,7 +316,7 @@ public sealed class SubscriptionRunner(
                     flight.State = FlightState.Running;
                     startable.Add(flight);
                 }
-                else if (flight.State == FlightState.Waiting && IsDue(flight) && _children < max)
+                else if (flight.State == FlightState.Waiting && IsDue(flight, now) && _children < max)
                 {
                     flight.State = FlightState.Running;
                     _children++;
@@ -325,12 +328,11 @@ public sealed class SubscriptionRunner(
         }
     }
 
-    /// <summary>When the earliest backoff not yet over ends: the one moment the loop wakes for without being told.</summary>
-    private DateTimeOffset? NextDue()
+    /// <summary>When the earliest backoff not yet over at <paramref name="now"/> ends: the one moment the loop wakes for without being told.</summary>
+    private DateTimeOffset? NextDue(DateTimeOffset now)
     {
         lock (_gate)
         {
-            var now = clock.GetUtcNow();
             return _flight
                 .Where(flight => flight.State == FlightState.Waiting && flight.Paused!.Due > now)
                 .Select(flight => (DateTimeOffset?)flight.Paused!.Due)
@@ -428,7 +430,9 @@ public sealed class SubscriptionRunner(
 
     private Flight? Find(string kind) => _flight.Find(flight => string.Equals(flight.Kind, kind, StringComparison.Ordinal));
 
-    private bool IsDue(Flight flight) => flight.Paused is { } paused && paused.Due <= clock.GetUtcNow();
+    private bool IsDue(Flight flight) => IsDue(flight, clock.GetUtcNow());
+
+    private static bool IsDue(Flight flight, DateTimeOffset now) => flight.Paused is { } paused && paused.Due <= now;
 
     private int DueWaiting() => _flight.Count(flight => flight.State == FlightState.Waiting && IsDue(flight));
 

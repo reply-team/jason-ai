@@ -179,6 +179,9 @@ Your agent can offer a plugin from the conversation when you ask for something J
 - **`jason runtime status --human` says when a notification channel cannot deliver:** a channel whose plugin is not loaded,
   or whose settings its plugin refuses, now reads `cannot deliver` with the reason, as `jason status` says, where it read
   `on, nothing sent yet`.
+- **A subscribing plugin that is tried again after a failure, the HubSpot, Pipedrive or journal-forwarder plugin say, now
+  runs again when its wait ends.** Before, it sometimes waited until a line of another subscribed kind was written, or,
+  with no such kind or with `Subscriptions:MaxParallel` at 1, until Jason started again.
 
 ## Upgrading from 0.52.3
 
