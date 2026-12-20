@@ -8,8 +8,8 @@ no installation. Nothing in the runtime exists for the desktop.
 
 Its screens are a UI the runtime serves ([ui.md](ui.md)), and it adds three things of its own: a chat that is a session
 with your own agent, started for you on this computer (Claude Code or Codex, each starting a new chat in Full access,
-where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your notification
-channels and your AI provider's key. The terminal stays open to you at any time:
+where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your Slack, Telegram and ntfy
+notification channels and your AI provider's key. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
 Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
@@ -897,7 +897,8 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   chat](#cards-in-the-chat)). The notification channels as the runtime reports them are in Settings, under
   Notifications; see [ui.md](ui.md#notifications-in-settings).
 - **Notification channels** (Slack, Telegram, ntfy, the journal forwarder). One act configures a plugin, and Disconnect, on the Slack, Telegram
-  and ntfy cards, removes what it wrote.
+  and ntfy cards, removes what it wrote. Discord, Pushover, Microsoft Teams and Resend email have no card here: each one's
+  README is its whole set-up, by the command line and the settings file.
 
 ## The chat
 

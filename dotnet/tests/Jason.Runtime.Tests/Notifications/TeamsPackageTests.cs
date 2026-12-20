@@ -281,6 +281,11 @@ public sealed class TeamsPackageTests
             (ChannelResult.Failed, "notification_unauthorized", (FailureClass?)FailureClass.Permanent) == (outcome.Result, outcome.Code, outcome.Class),
             $"{what}: {outcome}");
         Assert.Empty(flow.Requests);
+        Assert.DoesNotContain("holds holds", outcome.ToString(), StringComparison.Ordinal);
+        if (what is "a fragment" or "a space")
+        {
+            Assert.Contains("holds has a space or a #", outcome.ToString(), StringComparison.Ordinal);
+        }
         Assert.DoesNotContain(Sig, outcome.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(WorkflowPath, outcome.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(flow.HostKey, outcome.ToString(), StringComparison.Ordinal);
@@ -574,7 +579,7 @@ public sealed class TeamsPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.0", plugin.Manifest.Version);
+        Assert.Equal("1.0.1", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.True(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
         Assert.Equal(["prod-00.westus.logic.azure.com"], plugin.Manifest.Capabilities.Http.Hosts);

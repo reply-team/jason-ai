@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.5
+
+Words only. The README ends its set-up with a check: `jason status`, read under `notifications` and `plugin_grants`, with what it can and cannot see. It no longer sends the reader to `jason runtime status --human` for that.
+
 ## 1.0.4
 
 A topic of digits only, written in `settings.json`, is published to. That file is read through a string store that turns

@@ -102,7 +102,24 @@ jason plugin list --human
 ```
 
 `discord` is listed `valid`, of kind `notification`. The next burst of waiting things is posted to your channel as well
-as shown as a toast; `jason runtime status --human` says what each channel did last.
+as shown as a toast.
+
+**4. Check:**
+
+```sh
+jason status
+```
+
+It prints JSON; read two checks in it. Under `notifications`, `discord` must not be named as a channel that cannot deliver: a
+binding that fails the package's schema shows there as "discord is on but cannot deliver: binding_invalid" with the reason, and a
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `discord`. `Env` may be named when you keep
+the id and the token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
+plugin asks for and is not granted, and it never decides whether Jason is ready.
+
+What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
+that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
+check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
+sends a test one.
 
 ## A second channel
 
@@ -128,8 +145,7 @@ a rate limit's `retry_after` with them.
 | `failed` `notification_unreachable` (transient) | no answer, a 429 (a rate limit, whichever its scope), a 5xx, or a 200 whose body is not the message Discord documents. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401, 403 or 404 — a token that does not work, or a webhook that was deleted — or no id or no token at all, or a value where the id or the token belongs that is not one. Nothing is sent in the last two cases |
 | `failed` `notification_refused` (permanent) | any other answer, such as a 400, and a redirect |
-| `failed` `http_host_not_allowed` (permanent) | a host is granted to the package, but not `discord.com` |
-| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, which is how it stands right after the install, until step 2 |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package, or a host other than `discord.com` is granted, which is how it stands right after the install, until step 2 |
 | `not_attempted` `binding_invalid` | the binding has a `destination` that is not a name, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 

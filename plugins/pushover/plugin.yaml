@@ -1,6 +1,6 @@
 manifest_version: 1
 id: pushover
-version: 1.0.0
+version: 1.0.1
 kind: notification
 name: Pushover
 description: Delivers Jason's notifications to a Pushover account or group - the pointer the runtime composes, and nothing else.

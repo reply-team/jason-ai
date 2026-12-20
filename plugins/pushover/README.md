@@ -92,7 +92,24 @@ jason plugin list --human
 ```
 
 `pushover` is listed `valid`, of kind `notification`. The next burst of waiting things is sent to your devices as well as
-shown as a toast; `jason runtime status --human` says what each channel did last.
+shown as a toast.
+
+**4. Check:**
+
+```sh
+jason status
+```
+
+It prints JSON; read two checks in it. Under `notifications`, `pushover` must not be named as a channel that cannot deliver: a
+binding that fails the package's schema shows there as "pushover is on but cannot deliver: binding_invalid" with the reason, and a
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `pushover`. `Env` may be named when you keep
+the token and the user key in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
+plugin asks for and is not granted, and it never decides whether Jason is ready.
+
+What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
+that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
+check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
+sends a test one.
 
 ## What it reports
 
@@ -105,8 +122,7 @@ words in Pushover's `errors` array are passed on in the failure's message, cut a
 | `failed` `notification_unreachable` (transient) | no answer, a 5xx, or a 2xx whose body is not the JSON Pushover documents. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401 or 403, or an answer that names the `token` or the `user` invalid, or no token or key at all, or a value where one belongs that is not 30 letters and digits |
 | `failed` `notification_refused` (permanent) | any other answer, such as a 400 about the message, a 429 (the account's monthly limit, with the limit, what is left and when the count resets where Pushover's headers say), a `status` other than 1 under a 200, and a redirect |
-| `failed` `capability_not_granted` (permanent) | no host is granted at all, which is how the package stands right after it is installed: step 2 above grants it |
-| `failed` `http_host_not_allowed` (permanent) | a host is granted, but not `api.pushover.net` |
+| `failed` `capability_not_granted` (permanent) | no host is granted, or a host other than `api.pushover.net` is granted, which is how the package stands right after it is installed: step 2 above grants it |
 | `not_attempted` `binding_invalid` | the notification entry has a binding with any field in it |
 | `not_attempted` `unavailable` | the package is not loaded |
 

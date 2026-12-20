@@ -434,6 +434,19 @@ public sealed class TelegramPackageTests
         Assert.Empty(server.Requests);
     }
 
+    /// <summary>
+    /// The README says how a number is read, because the settings file's store reads other spellings of a whole number as
+    /// numbers and the plugin sends a number as JavaScript writes it: <c>1e5</c> reaches the chat <c>100000</c>.
+    /// </summary>
+    [Fact]
+    public void The_README_says_that_a_number_is_sent_as_JavaScript_writes_it()
+    {
+        var readme = File.ReadAllText(Path.Combine(RepositoryTree.Root(), "plugins", Id, "README.md")).ReplaceLineEndings(" ");
+
+        Assert.Contains("a number is sent as JavaScript writes it, so `1e5` reaches the chat `100000` and `-0` the chat `0`", readme, StringComparison.Ordinal);
+        Assert.Contains("a spelling that is not a whole number, such as `1e-5`, or is past the limit, such as `1e400`, is refused", readme, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_shipped_package_loads_as_a_notification_plugin_asking_for_the_one_host_and_the_one_variable()
     {
@@ -444,7 +457,7 @@ public sealed class TelegramPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.1", plugin.Manifest.Version);
+        Assert.Equal("1.0.2", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["api.telegram.org"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);

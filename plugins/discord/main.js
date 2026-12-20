@@ -14,7 +14,7 @@ const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
 // What Discord's reference asks every HTTP client to send: DiscordBot ($url, $versionNumber). The version is this package's,
 // the one plugin.yaml names; a bump of one is a bump of the other. Without it Discord's edge may answer a 403, which would
 // read as a token that does not work.
-const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.0.1)";
+const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.0.2)";
 
 // Discord's own words for a refusal, from the error body it documents (a message and a code), never more than a line;
 // a 429 adds the seconds its retry_after says to wait.

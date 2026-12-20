@@ -59,7 +59,8 @@ public partial class PageClaimsTests
     /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, Discord's 1.0.0 and its 1.0.1,
     /// HubSpot's 1.0.0 and its 1.0.1, Pushover's 1.0.0, Microsoft Teams' 1.0.0, the Resend email plugin's 1.0.0 and Pipedrive's 1.0.0, packages 0.48.7 never
     /// had, which the release after 0.52.4 first publishes, and ntfy's 1.0.4 and Telegram's 1.0.1, which the same release places for a
-    /// topic or a chat id written in the settings file. A package a later release placed is data in the data directory that no release
+    /// topic or a chat id written in the settings file, and a words-only version of Discord, Pushover, Microsoft Teams,
+    /// Telegram, Resend email and ntfy (Discord's 1.0.2, Pushover's 1.0.1, Teams' 1.0.1, Telegram's 1.0.2, Resend email's 1.0.1 and ntfy's 1.0.5). A package a later release placed is data in the data directory that no release
     /// after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later release,
     /// or that a later release first publishes, is appended here.
     /// </summary>
@@ -80,6 +81,12 @@ public partial class PageClaimsTests
         ("telegram", "1.0.1 sha256:b3c4973cdc5421be188bd11295190ee317fc5fd4e120c2e1f9d1a71d92616555"),
         ("resend-email", "1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17"),
         ("pipedrive", "1.0.0 sha256:25920dd00ff91050507c077678ec5d00ae00929acdd14b9ad1328402312bf8b4"),
+        ("discord", "1.0.2 sha256:7ec4b67d2750313ae7ffe7a278fbccb7eaf79f67755f92d32649f52c2c5012ce"),
+        ("pushover", "1.0.1 sha256:19c79943dccec8d9cead55ac7ccba254acb832cfaf28265498577c5cd312baad"),
+        ("teams", "1.0.1 sha256:24605e171a173599dd6304039eadbc7c3d28ec2a3e87eb68792311eb6ca9c6e9"),
+        ("telegram", "1.0.2 sha256:9d3e2df2beb98642542c0241e39ba6521eecf6e66714b8b5e17f6bf6b6ff371f"),
+        ("resend-email", "1.0.1 sha256:6a01a092d7cef950bbd0c3fa2a754174529dcb46e7f1e3decb9b13821481039e"),
+        ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
     ];
 
     /// <summary>
