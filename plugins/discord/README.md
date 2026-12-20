@@ -47,9 +47,8 @@ The id alone cannot post, but both are kept out of the binding: they are read on
 from variables you grant, and the plugin host masks both wherever it writes. The reason is the id's shape. A settings file
 is read as text, and a string of digits in it is read back as a number, so an id could never reach a binding as the string
 its schema asks for, and at seventeen to twenty digits it is too long for a number to hold exactly. The configuration hands
-text over as it was written.
-A whole URL in a setting would not be masked in the line the host
-writes about the call, so the plugin refuses one where the token belongs.
+text over as it was written. A whole URL in a setting would not be masked in the line the host writes about the call, so
+the plugin refuses one where the token belongs.
 
 ## Installing it
 
