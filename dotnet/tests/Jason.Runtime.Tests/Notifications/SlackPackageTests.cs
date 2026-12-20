@@ -344,14 +344,53 @@ public sealed class SlackPackageTests
     }
 
     /// <summary>
-    /// The binding as a person writes it in <c>settings.json</c>, read by the runtime through the file's string store: an
-    /// id, a name with its hash and one without are text there as here, ready, and sent as written.
+    /// A channel the binding holds as a number, which is what the settings file makes of a channel name of digits only,
+    /// is taken while a number holds it exactly and travels as its digits: <c>chat.postMessage</c> names <c>channel</c> a
+    /// string (https://api.slack.com/methods/chat.postMessage). Past the largest whole number every runtime holds
+    /// exactly, or not whole, it is refused before anything is sent, where the digits would otherwise reach another channel.
     /// </summary>
     [Theory]
-    [InlineData("C0123ABCDEF")]
-    [InlineData("#ops-alerts")]
-    [InlineData("jason")]
-    public async Task A_channel_written_in_the_settings_file_is_ready_and_reaches_that_channel(string channel)
+    [InlineData("2026", "2026")]
+    [InlineData("-42", "-42")]
+    [InlineData("9007199254740991", "9007199254740991")]
+    [InlineData("9007199254740992", null)]
+    [InlineData("1.5", null)]
+    public async Task A_channel_held_as_a_number_is_taken_while_it_is_exact_and_travels_as_its_digits(string number, string? sent)
+    {
+        using var slack = new LoopbackNtfy { Body = """{"ok":true,"ts":"1.2"}""" };
+
+        var outcome = await DeliverAsync(slack, binding: new JsonObject { ["channel"] = JsonNode.Parse(number) });
+
+        if (sent is null)
+        {
+            Assert.Equal((ChannelResult.NotAttempted, NotAttemptedReasons.BindingInvalid), (outcome.Result, outcome.Reason));
+            Assert.Empty(slack.Requests);
+            return;
+        }
+
+        Assert.Equal(ChannelResult.Delivered, outcome.Result);
+        Assert.Equal(sent, JsonNode.Parse(Assert.Single(slack.Requests).Body)!["channel"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The binding as a person writes it in <c>settings.json</c>, read by the runtime through the file's string store: an
+    /// id, a name with its hash and one without are text there as here, ready, and sent as written. A name of digits only
+    /// is a number there; before 1.0.1 it ended <c>binding_invalid</c> <c>/channel type</c> and nothing was sent, and now it
+    /// is sent as the whole number it spells, in the digits JavaScript writes it with. A Slack name may hold an <c>e</c> and a
+    /// <c>.</c>, so the limit the README names stays: <c>1e5</c> reaches the channel <c>100000</c>, <c>12e2</c> the channel
+    /// <c>1200</c>, <c>2.0</c> the channel <c>2</c> and <c>-0</c> the channel <c>0</c>, which is why the README says to
+    /// write such a channel by its id.
+    /// </summary>
+    [Theory]
+    [InlineData("C0123ABCDEF", "C0123ABCDEF")]
+    [InlineData("#ops-alerts", "#ops-alerts")]
+    [InlineData("jason", "jason")]
+    [InlineData("2026", "2026")]
+    [InlineData("1e5", "100000")]
+    [InlineData("12e2", "1200")]
+    [InlineData("2.0", "2")]
+    [InlineData("-0", "0")]
+    public async Task A_channel_written_in_the_settings_file_is_ready_and_reaches_that_channel(string channel, string sent)
     {
         using var slack = new LoopbackNtfy { Body = """{"ok":true,"ts":"1.2"}""" };
         await using var api = await PluginInvokerTests.StartAsync(paths =>
@@ -366,7 +405,31 @@ public sealed class SlackPackageTests
         var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
 
         Assert.Equal(ChannelResult.Delivered, outcome.Result);
-        Assert.Equal(channel, JsonNode.Parse(Assert.Single(slack.Requests).Body)!["channel"]!.GetValue<string>());
+        Assert.Equal(sent, JsonNode.Parse(Assert.Single(slack.Requests).Body)!["channel"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A name the settings file's store reads as a number that is not whole, or is past what a number holds exactly, is
+    /// refused before anything is sent, as the README says, where its digits would otherwise reach another channel.
+    /// </summary>
+    [Theory]
+    [InlineData("2.5")]
+    [InlineData("1e-5")]
+    [InlineData("1e400")]
+    [InlineData("9007199254740991.0")]
+    public async Task A_channel_the_settings_file_makes_a_number_that_is_not_exact_is_refused_and_nothing_is_sent(string channel)
+    {
+        using var slack = new LoopbackNtfy { Body = """{"ok":true,"ts":"1.2"}""" };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, slack.HostKey, ConfiguredToken);
+            SettingsBindings.Name(paths, Id, new JsonObject { ["channel"] = channel }.ToJsonString());
+        });
+
+        var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.NotAttempted, NotAttemptedReasons.BindingInvalid), (outcome.Result, outcome.Reason));
+        Assert.Empty(slack.Requests);
     }
 
     [Fact]
@@ -390,7 +453,7 @@ public sealed class SlackPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.0", plugin.Manifest.Version);
+        Assert.Equal("1.0.1", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["slack.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.Equal([TokenVariable], plugin.Manifest.Capabilities.Env!.Variables);

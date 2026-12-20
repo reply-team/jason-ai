@@ -2,6 +2,11 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.3
+
+Words only. The README says a chat id needs the package's 1.0.1 or later, where it named 1.0.1 alone as the version Jason
+0.52.5 publishes, and that an update to Jason 0.52.5 places 1.0.3.
+
 ## 1.0.2
 
 Words only. The README now says that a number is sent as JavaScript writes it, so `1e5` reaches the chat `100000`, where it

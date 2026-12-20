@@ -195,7 +195,7 @@ public sealed class DiscordPackageTests
             Assert.StartsWith("application/json", request.Headers["Content-Type"], StringComparison.Ordinal);
             Assert.False(request.Headers.ContainsKey("Authorization"));
             // "HTTP clients must provide a valid User Agent": DiscordBot ($url, $versionNumber) (docs.discord.com, "HTTP API").
-            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.0.3)", request.Headers["User-Agent"]);
+            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.0.4)", request.Headers["User-Agent"]);
             var body = JsonNode.Parse(request.Body)!.AsObject();
             Assert.Equal(["content", "allowed_mentions"], body.Select(pair => pair.Key));
             Assert.Equal(Message.Text, body["content"]!.GetValue<string>());
@@ -536,9 +536,12 @@ public sealed class DiscordPackageTests
     /// The one that was missing: the plugin is set up the way its README says, in a real <c>settings.json</c>, which the
     /// runtime reads through .NET configuration as it does for a person — a string store that hands a string of digits back
     /// as a number — and a notification then reaches the stand-in. The package tests above hand the binding over as an
-    /// object and so never saw an id turned into a number.
+    /// object and so never saw an id turned into a number. The README names the default destination with
+    /// <c>"Enabled": true</c>, as <c>docs/notifications.md</c> does for a plugin that needs no binding; an empty
+    /// <c>"Binding": {}</c>, which the README said before, is read as no binding and delivers the same.
     /// </summary>
     [Theory]
+    [InlineData("""{"Enabled":true}""", "webhook_id", "token")]
     [InlineData("""{"Binding":{}}""", "webhook_id", "token")]
     [InlineData("""{"Binding":{"destination":"sales"}}""", "sales_webhook_id", "sales_token")]
     public async Task A_plugin_set_up_in_a_settings_file_as_its_readme_says_delivers(string entry, string idKey, string tokenKey)
@@ -579,7 +582,7 @@ public sealed class DiscordPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.3", plugin.Manifest.Version);
+        Assert.Equal("1.0.4", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["discord.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);

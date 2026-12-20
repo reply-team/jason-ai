@@ -1,6 +1,6 @@
 manifest_version: 1
 id: telegram
-version: 1.0.2
+version: 1.0.3
 kind: notification
 name: Telegram
 description: Delivers Jason's notifications to a Telegram chat - the pointer the runtime composes, and nothing else.
