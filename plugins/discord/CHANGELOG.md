@@ -2,6 +2,13 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.4
+
+Words only, and the `User-Agent`'s version with them. The README names the channel with `"Enabled": true`, as the
+notifications page does for a plugin that needs no binding, where it wrote an empty `"Binding": {}`, which the settings
+file reads as no binding and which delivered the same. It says that a destination named `true` or `false` is not usable,
+and that an answer lost after Discord took the message is tried once more and may post the pointer twice.
+
 ## 1.0.3
 
 Words only. In the `capability_not_granted` row, "which is how it stands right after the install" now belongs to "no host is granted", not to the other host.

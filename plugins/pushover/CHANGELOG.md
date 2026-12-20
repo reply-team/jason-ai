@@ -2,6 +2,11 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.3
+
+Words only. The README says that an answer lost after Pushover queued the message is tried once more and may send the
+pointer twice.
+
 ## 1.0.2
 
 Words only. In the `capability_not_granted` row, "which is how the package stands right after it is installed" now belongs to "no host is granted", not to the other host.

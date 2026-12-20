@@ -67,7 +67,7 @@ jason plugin install resend-email
 {
   "Notifications": {
     "Plugins": {
-      "resend-email": { "Binding": {} }
+      "resend-email": { "Enabled": true }
     }
   },
   "Plugins": {
@@ -86,7 +86,7 @@ jason plugin install resend-email
 ```
 
 Three entries do three things. `Notifications:Plugins:resend-email` is what makes it a channel; a plugin not named there is
-never invoked, and the binding is empty because the addresses are named in the configuration. `Plugins:Grants:resend-email`
+never invoked, and it is named with `"Enabled": true` and no binding, because the addresses are named in the configuration. `Plugins:Grants:resend-email`
 gives the package the one host its manifest asks for; **declaring is not permission**, and until the grant is written the
 package is refused (see the table below). `Plugins:Config:resend-email` holds the key, the sender and the recipient, which the
 plugin reads with `host.config`. The sender is one address, or a name and an address written as `Name <address>`; the
@@ -159,9 +159,11 @@ own name for the error, from the table on its errors page, is passed on in the f
 A 200 with any other body, such as the page a proxy or a captive gateway answers in Resend's place, is
 `notification_unreachable`: nothing may have been sent, and a pointer that did not arrive is better tried again than counted as
 delivered. The `Idempotency-Key` is the package's id, the destination's name (`default` for the recipient `to`) and the
-notification's own id, joined by `/`, as in `resend-email/default/ntf_…`, so the one repeat the runtime makes carries the
-same key and cannot send the email twice: a key is kept for 24 hours, and Resend's reference gives it to prevent duplicated
-emails. The package and the destination are in the key because every channel is handed the same notification id for one
+notification's own id, joined by `/`, as in `resend-email/default/ntf_…`, so the one repeat the runtime makes of a
+notification carries the same key and cannot send the email twice: a key is kept for 24 hours, and Resend's reference gives
+it to prevent duplicated emails. That covers the runtime's own retry and nothing beyond it: a runtime that stops while it
+sends is followed by one that reads the same lines and sends the pointer again, as a new notification with an id, and so
+a key, of its own, so an email whose answer was lost in that stop can arrive twice. The package and the destination are in the key because every channel is handed the same notification id for one
 pointer: with the id alone, a second package or a second destination sending to the same Resend account would send its own
 recipient's email under a key Resend had already seen with another body, and Resend answers that with a 409 and sends
 nothing. The key holds no address and no secret. The request carries the `User-Agent` Resend's

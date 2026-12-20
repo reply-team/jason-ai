@@ -65,7 +65,7 @@ jason plugin install discord
 {
   "Notifications": {
     "Plugins": {
-      "discord": { "Binding": {} }
+      "discord": { "Enabled": true }
     }
   },
   "Plugins": {
@@ -83,7 +83,7 @@ jason plugin install discord
 ```
 
 Three entries do three things. `Notifications:Plugins:discord` is what makes it a channel; a plugin not named there is
-never invoked, and the binding is empty because the webhook is named in the configuration. `Plugins:Grants:discord` gives
+never invoked, and it is named with `"Enabled": true` and no binding, because the webhook is named in the configuration. `Plugins:Grants:discord` gives
 the package the one host its manifest asks for; declaring is not permission. `Plugins:Config:discord` holds the id and the
 token, which the plugin reads with `host.config`. An id that is not 17 to 20 digits, or a token that is not the last part
 of the URL alone, is refused before any request, and what was written is not repeated in the failure.
@@ -127,7 +127,8 @@ Make a second webhook, and put its id and token beside the first under a name of
 digits, `-` and `_`, starting with a letter, such as `sales` — as `<name>_webhook_id` and `<name>_token` under
 `Plugins:Config:discord` (`"sales_webhook_id": "…"`, `"sales_token": "…"`), and name it in the binding:
 `"Binding": { "destination": "sales" }`. The name must start with a letter because a settings file reads a string of
-digits back as a number, so a name of digits alone would never reach the plugin as the string it asks for; a name that is
+digits back as a number, so a name of digits alone would never reach the plugin as the string it asks for; for the same
+reason the two names `true` and `false` are not usable, since a settings file reads them back as booleans. A name that is
 not one is `binding_invalid`. The binding holds that name and nothing else. The installation still has one `discord`
 channel, which posts to the one destination its binding names: to post to two at once, a second package under another id
 is needed, as for any notification plugin. The variables stand in for the default destination only, the one a binding
@@ -153,7 +154,10 @@ The plugin asks Discord to confirm the message (`wait=true`), so a delivery is D
 and its id. A 200 with any other body, such as the page a proxy or a captive gateway answers in Discord's place, is
 `notification_unreachable`: nothing may have reached the channel, and a pointer that did not arrive is better tried
 again than counted as delivered. The cost is the other way round, a pointer that arrived and was answered wrongly on the
-way back is posted twice. The request carries the `User-Agent` Discord's reference asks of every client.
+way back is posted twice. So is one whose answer was lost: when Discord does not answer, or its answer does not come back
+in time, after it took the message, the runtime tries once more, as for every transient failure, and the pointer may be
+posted twice; a webhook takes no key that would let Discord see a repeat. The request carries the `User-Agent` Discord's
+reference asks of every client.
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
 

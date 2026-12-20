@@ -129,7 +129,9 @@ words in Pushover's `errors` array are passed on in the failure's message, cut a
 A 2xx with any other body, such as the page a proxy or a captive gateway answers in Pushover's place, is
 `notification_unreachable`: nothing may have been queued, and a pointer that did not arrive is better tried again than
 counted as delivered. The cost is the other way round, a pointer that arrived and was answered wrongly on the way back is
-sent twice.
+sent twice. So is one whose answer was lost: when Pushover does not answer, or its answer does not come back in time, after
+it queued the message, the runtime tries once more, as for every transient failure, and the pointer may be sent twice;
+Pushover's messages API takes no key that would let it see a repeat.
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
 
