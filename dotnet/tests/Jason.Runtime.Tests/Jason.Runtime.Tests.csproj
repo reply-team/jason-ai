@@ -29,6 +29,8 @@
     <None Include="../../../plugins/slack/**" LinkBase="Fixtures/plugins/slack" CopyToOutputDirectory="PreserveNewest" />
     <!-- The discord notification package, linked the same way. -->
     <None Include="../../../plugins/discord/**" LinkBase="Fixtures/plugins/discord" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The HubSpot subscriber, linked the same way. -->
+    <None Include="../../../plugins/hubspot/**" LinkBase="Fixtures/plugins/hubspot" CopyToOutputDirectory="PreserveNewest" />
     <!-- The one table of LinkedIn profile links, which the migration that re-keys stored links is fed. -->
     <Compile Include="../Jason.Contracts.Tests/Channels/LinkedInKeyVectors.cs" Link="LinkedInKeyVectors.cs" />
   </ItemGroup>
