@@ -191,9 +191,12 @@ counts as everything a run reads and parses. That figure is measured against the
 the host's cap on an answer allows, eight pages of a hundred notes of about 40,000 characters, about 4 MiB each, fits in
 384 MiB and not in 256; the host counts the pages read before a page with it. A page past that cap ends
 `pipedrive_answer_unreadable` (above), with nothing written. 512 MiB is also the most a default installation allows
-(`Plugins:Limits:MaxMemoryMb`): an installation that lowered that ceiling below 512 refuses this package's manifest
-(`field_invalid`), and a package problem rejects the whole reload, every other plugin's change with it, until the ceiling
-is raised to 512 or more or the package is removed.
+(`Plugins:Limits:MaxMemoryMb`). An installation that lowered that ceiling below 512 refuses this package's manifest
+(`field_invalid`), a package problem, which holds every plugin back. At a reload the whole reload is refused, every other
+plugin's change with it, and the plugins already running keep running. At a start no plugin is loaded at all. A package
+`jason plugin install` placed stays in the plugins folder when the runtime refuses its reload, so the next start comes up
+with no plugins. The way out, in this order: raise the ceiling to 512 or more, or remove the package's folder; then run
+`jason plugin reload`.
 
 A transient failure is tried again later, by the subscription's wait, by default three times
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's

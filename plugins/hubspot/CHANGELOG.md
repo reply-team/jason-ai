@@ -15,8 +15,8 @@ day of the fact's moment, not 1,000. The manifest asks the plugin host for 512 M
 1.0.2 had the host's default of 64 MiB, which ended the check on a first page of a hundred long notes (25,000 characters
 each) as `plugin_memory_exceeded`; measured against the test stand-in, the longest check the host's 4 MiB cap on an answer
 allows, five pages, fits in 320 MiB and not in 256. An installation that lowered `Plugins:Limits:MaxMemoryMb` below 512
-refuses the package's manifest, and the reload with it, until the ceiling is raised to 512 or more or the package is
-removed. A read of the person from Jason whose answer was lost or late (the plugin host's `runtime_answer_lost` or
+refuses the package's manifest: a reload is refused whole and the plugins running keep running, and a start loads no
+plugin, until the ceiling is raised to 512 or more or the package's folder is removed and the plugins are reloaded. A read of the person from Jason whose answer was lost or late (the plugin host's `runtime_answer_lost` or
 `runtime_timeout`, of the class ambiguous) is handed on as transient under the same code and tried again, since
 `contact.get` is a read, where 1.0.2 ended the line. The README says when two lines about one send make two notes, a note
 deleted while the check pages among them, that a step a provider's own sequence sends creates no contact, what the
