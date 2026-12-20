@@ -421,7 +421,7 @@ public class PluginCommandsTests
     [Theory]
     [InlineData("list", "ntfy.sh")]
     [InlineData("reload", "ntfy.sh")]
-    [InlineData("list", "prod-00.westus.logic.azure.com")]
+    [InlineData("list", "default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com")]
     [InlineData("reload", "localhost:8787")]
     public async Task Human_mode_asks_for_the_host_of_the_person_s_own_address_where_the_manifest_says_any_granted_host(string verb, string declared)
     {

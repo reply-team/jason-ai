@@ -24,7 +24,7 @@ replaces the title and the body together.
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
 what Jason did onto the contact or person it concerns. It also mends Telegram, whose chat id written in `settings.json`
-never reached the chat, and ntfy, which had the same fault for a topic of digits only; the command that places a plugin
+never reached the chat, and ntfy and Slack, which had the same fault for a topic or a channel of digits only; the command that places a plugin
 now names the right host to grant; the runtime's status says when a notification channel cannot deliver; and a
 subscribing plugin that is tried again runs when its wait ends. Each new plugin is placed by `jason plugin install <id>`.
 
@@ -65,8 +65,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `jason plugin install teams` places it. The flow's whole URL is its one secret: it is pasted as copied into
   `Plugins:Config:teams:url` or a variable you grant, never into the binding, the plugin host masks it in every line it
   writes, and the plugin repeats no part of it in a failure. A URL that is not https or carries no `sig` parameter is
-  refused before any request. Its host is your tenant's, so you grant it by name. A 202 from the flow means the flow
-  accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
+  refused before any request. Its host is your tenant's, an environment's host under `environment.api.powerplatform.com`
+  as a flow's URL gives it today, so you grant it by name. Any 2xx from the flow's host counts as delivered, and means the
+  flow accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
   only, by tests against a stand-in that answers as that documentation says; it has not yet posted to Teams itself.
   [The Microsoft Teams plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/teams/README.md).
 - **Jason's notifications reach an inbox, by email through Resend.** A new plugin of Jason's own, `resend-email`, sends the
@@ -103,24 +104,29 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 
 ## Fixed since 0.52.4
 
-- **Telegram sends to a chat named by its id, and ntfy to a topic of digits only.** Since Jason 0.32.0, a Telegram chat
-  id written in `settings.json` never reached the chat. That is the form the Telegram plugin's README shows, and what
-  Jason Desktop's Telegram setup has written since 0.34.0 when you type an id, so a channel set up that way in the desktop
-  was silent too. The settings file is read through a store that turns a value of digits back into a number, quoted or
-  not, and the plugin took text only: every notification ended `not_attempted` `binding_invalid` with the detail
-  `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of the channel. A chat named by its
-  `@name` was sent. The ntfy plugin had the same fault for a topic of digits only. The Telegram plugin 1.0.2 and the ntfy
-  plugin 1.0.5 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
-  update item places them when the new version first starts, with nothing to type. In a terminal, `jason update apply`
-  replaces them and prints `plugins: telegram 1.0.0 -> 1.0.2`. After a package manager's upgrade (Homebrew, winget or apt),
-  which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update telegram` or `jason plugin update
-  ntfy` for one of the two. A package edited on this machine is left as it is, and `jason plugin install <id> --replace`
-  brings this release's, dropping the edit. A package that was never placed here is placed by `jason plugin install
-  telegram` or `jason plugin install ntfy`. After that, the same setting works, a
-  chat id set through Jason Desktop or written as a number in `settings.json` included: no setting is entered again, and
-  your settings stay as they are.
+- **Telegram sends to a chat named by its id, ntfy to a topic of digits only, and Slack to a channel of digits only.**
+  Since Jason 0.32.0, a Telegram chat id written in `settings.json` never reached the chat. That is the form the Telegram
+  plugin's README shows, and what Jason Desktop's Telegram setup has written since 0.34.0 when you type an id, so a
+  channel set up that way in the desktop was silent too. The settings file is read through a store that turns a value of
+  digits back into a number, quoted or not, and the plugin took text only: every notification ended `not_attempted`
+  `binding_invalid` with the detail `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of
+  the channel. A chat named by its `@name` was sent. The ntfy plugin had the same fault for a topic of digits only, and
+  the Slack plugin for a channel name of digits only (`/channel type`), whether written by hand or by Jason Desktop's
+  Slack setup. The Telegram plugin 1.0.3, the ntfy plugin 1.0.6 and the Slack plugin 1.0.1 take the number and send it
+  as text. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
+  channel of that number's digits (`100000`, `2`); the Slack plugin's README says to write such a channel by its id.
+  What brings them depends on how you update Jason. Jason Desktop's update item places them when the new version first
+  starts, with nothing to type. In a terminal, `jason update apply` replaces them and prints lines such as
+  `plugins: telegram 1.0.0 -> 1.0.3`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
+  `jason update apply`, run `jason plugin update`, or `jason plugin update telegram`, `jason plugin update ntfy` or
+  `jason plugin update slack` for one of the three. A package edited on this machine is left as it is, and
+  `jason plugin install <id> --replace` brings this release's, dropping the edit. A package that was never placed here
+  is placed by `jason plugin install <id>`: `telegram`, `ntfy` or `slack`. After that, the same setting works, a chat id
+  set through Jason Desktop or written as a number in `settings.json` included: no setting is entered again, and your
+  settings stay as they are.
   [The Telegram plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/telegram/README.md),
-  [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md).
+  [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md),
+  [the Slack plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/slack/README.md).
 - **`jason plugin install` no longer offers a plugin's declared host as the one to grant:** for a plugin that may reach a
   host of your own, such as a Teams flow or your own ntfy server, the next step it prints (and `jason plugin list` and
   `jason plugin reload` print the same) asks you to grant the host of the address the plugin sends to, the one you set
@@ -138,11 +144,11 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **The plugins you placed are brought to this release's versions, except one you edited.** Jason Desktop's update item
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
   a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or
-  `jason plugin update telegram` or `jason plugin update ntfy` for one of the two whose fix this release brings. A package
-  edited on this machine, such as an ntfy package changed for your own server, is left as it is by every one of these,
-  and an edited Telegram or ntfy keeps the fault this release mends; `jason update apply` and `jason plugin update` say
-  so of it. `jason plugin install <id> --replace` puts this release's package in its place and drops your edit. No
-  setting is entered again, and your settings stay as they are.
+  `jason plugin update telegram`, `jason plugin update ntfy` or `jason plugin update slack` for one of the three whose fix
+  this release brings. A package edited on this machine, such as an ntfy package changed for your own server, is left as
+  it is by every one of these, and an edited Telegram, ntfy or Slack keeps the fault this release mends;
+  `jason update apply` and `jason plugin update` say so of it. `jason plugin install <id> --replace` puts this release's
+  package in its place and drops your edit. No setting is entered again, and your settings stay as they are.
 - **The six new plugins are not placed for you.** Place one with `jason plugin install <id>`: `discord`, `hubspot`,
   `pushover`, `teams`, `resend-email` or `pipedrive`.
 - **This version does not migrate the database.**
@@ -165,6 +171,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
   move, so the message and what it brings may be below the window until you scroll down.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
-- The Telegram plugin 1.0.2 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
-  integer or a string). It has been proven against a stand-in that answers as that documentation says, and has not yet
-  sent to a real chat.
+- The Telegram plugin 1.0.3 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
+  integer or a string), and the Slack plugin 1.0.1 a channel name of digits as text, which `chat.postMessage` documents
+  `channel` as taking (an id or a name). Both have been proven against a stand-in that answers as that documentation
+  says, and have not yet sent to a real chat or channel.

@@ -72,7 +72,9 @@ as text. A topic of digits past 9007199254740991, the largest whole number every
 rather than sent to other digits. The file's store reads other spellings as numbers too, and a number is sent as
 JavaScript writes it: `-0` reaches the topic `0`, `1.0` the topic `1`, `1e5` the topic `100000` and `12e2` the topic
 `1200`; a spelling that is not a whole number, such as `1e-5`, or is past the limit, such as `1e400`, is refused. A topic
-with any other letter in it stays text.
+with any other letter in it stays text, so a topic of digits and one `e` is better given a letter that is not `e`. For the
+same reason the two topics `true` and `false` are not usable, since the file's store reads them back as booleans, which
+the schema refuses as `binding_invalid`.
 
 **3. Reload:**
 

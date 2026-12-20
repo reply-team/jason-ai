@@ -432,7 +432,7 @@ for a runtime started at logon, is the account's logon environment rather than a
 The binding is read from the settings file as a route's is, through a string store, so a value spelled like a number
 reaches the plugin as the number, quoted or not ([routing.md](routing.md), "What a global binding cannot express"), and
 a notification binding has no other door. A plugin whose binding may name something by digits alone, as Telegram's chat
-id and an ntfy topic may, takes the number as well as the text and sends it as text.
+id, an ntfy topic and a Slack channel's name may, takes the number as well as the text and sends it as text.
 
 Three are published with every release from 0.32.0 on, each placed by `jason plugin install <id>`:
 [ntfy](../plugins/ntfy/README.md), the reference plugin, [Slack](../plugins/slack/README.md) and
