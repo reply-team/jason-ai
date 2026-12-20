@@ -97,7 +97,9 @@ Your agent can offer a plugin from the conversation when you ask for something J
   HubSpot, and it creates a contact only where you turn `create_contacts` on. The contact is found by the person's email
   address, which travels only in the body of HubSpot's lookup, never in a request's path or a log line. A fact handed to
   the plugin again, after a restart, a retry or a rewind, finds its note and writes no second, except within moments of
-  the first, before HubSpot's search shows it, as its README says. The release publishes its package, and `jason plugin install hubspot` places
+  the first, before HubSpot's search shows it, or where one send's two kinds are handled side by side in those moments,
+  or give it moments more than a day apart, as its README says. A token that stops working, or HubSpot's daily limit, leaves
+  the lines in between unwritten until you rewind them, and the README says how. The release publishes its package, and `jason plugin install hubspot` places
   it; it takes one HubSpot token, given in the runtime's environment rather than in `settings.json`. The
   plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.

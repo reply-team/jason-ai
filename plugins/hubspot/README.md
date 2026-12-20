@@ -22,7 +22,7 @@ it already wrote this fact on that contact, and if not adds one note:
 | `provider_send_observed` | A message went in the provider's campaign behind the Jason campaign, read from the account. |
 | `message_bounce_observed` | A message Jason sent bounced: hard or soft, with the provider's own word for it; where the bounce stops the address, that Jason stopped writing to it. |
 | `inbound_reply_observed` | The contact wrote back, on which channel, in which campaign; that the provider marks it as asking for a meeting, where it does. |
-| `reply_classified` | Jason's verdict on a reply: its category, what the reply is, how sure the verdict is, and what is to be done. A verdict recorded by Jason Desktop's chat says so. |
+| `reply_classified` | The verdict on a reply: its category, what the reply is, how sure the verdict is, and what is to be done. It is called a verdict recorded by a person where a person recorded it, and Jason's verdict otherwise; one recorded under Jason's chat marker is Jason's, and says it is not a person's own verdict. |
 | `suppression_added` | The address was put on Jason's do-not-contact list. |
 
 The note's moment on the timeline is the fact's own (when the message went, bounced or arrived), and its last line is a
@@ -103,13 +103,14 @@ set `create_contacts` to `true`:
 { "Plugins": { "Config": { "hubspot": { "create_contacts": "true" } } } }
 ```
 
-and run `jason plugin reload`. A contact is then created with the address and the first name, last name, company and title
+and run `jason plugin reload`. The boolean `true`, without quotes, works the same: a setting comes to a plugin as text,
+so it arrives as `True`, and the plugin reads the word without regard to case. Any other value leaves creating off. A contact is then created with the address and the first name, last name, company and title
 Jason holds, the ones that are set; it is never created for an opt-out. Where HubSpot refuses the creation because someone
 made the contact meanwhile, the plugin reads the address again and uses the contact it finds, unchanged.
 
 ## What becomes of each line
 
-`jason subscription runs <kind>` shows each line's run and the envelope the plugin answered, under the key `hubspot`:
+`jason subscription runs --kind <kind>` shows each line's run and the envelope the plugin answered, under the key `hubspot`:
 
 - `{"outcome": "written", "contact": "<id>", "note": "<id>"}`: the note was added.
 - `{"outcome": "already_written", "contact": "<id>"}`: the contact already has this fact's note; nothing was written.
@@ -133,9 +134,23 @@ made the contact meanwhile, the plugin reads the address again and uses the cont
 | `hubspot_check_incomplete` | permanent | The contact has more than a thousand notes within a day of the fact's moment, more than the check reads, so nothing was written. |
 
 A transient failure is tried again three times, after 30, 60 and 120 seconds; then, like every other failure, the line's
-chain ends with a `subscription_failed` line and the kind moves on to its next line. After a daily limit, rewind the kind
-to the first line that failed once the limit has reset. A message names the status and the step only, never the token, an
-address or HubSpot's own words.
+chain ends with a `subscription_failed` line and the kind moves on to its next line. A message names the status and the
+step only, never the token, an address or HubSpot's own words.
+
+**A token that stops working loses the lines until you mend it.** While the token is missing (`hubspot_token_missing`),
+refused (`hubspot_unauthorized`, after it expired or was rotated) or short of a scope (`hubspot_forbidden`), and while
+the account's daily limit lasts (`hubspot_daily_limit`, once the three retries are spent), every line of a granted kind
+ends that way and is not written. Nothing tells you so: none of Jason's notifications is about a failed subscription, so
+look for yourself, with `jason journal list --kind subscription_failed`, whose lines name the kind and the line, or
+`jason subscription runs --kind <kind>`. To bring those lines back, mend the cause first (a current token, the scopes,
+or the next day), then rewind each kind to the first line that failed:
+
+```sh
+jason subscription rewind --kind <kind> --line <jrn_id of the first failed line> --actor human:<Your name>
+```
+
+The kind hands every line from that one on again, and a line whose note was already written is found and not written
+twice.
 
 ## A line that comes again
 
@@ -145,18 +160,23 @@ every time, and writes nothing where one carries the fact's marker. A message Ja
 from the account's events share one marker, so they make one note.
 
 HubSpot says that "it may take a few moments for newly created or updated CRM objects to appear in search results". A
-second note is therefore possible only for a line handed again within moments of its first note: a restart that runs
-the chain again at once after the note landed and before its outcome was recorded. A retry waits at least 30 seconds and
-a rewind is your later act. A note written twice says the same true thing twice, on a timeline only your team reads.
+second note is therefore possible only where a note is looked for within moments of the one it would find being written:
+a restart that runs the chain again at once after the note landed and before its outcome was recorded; one send's two
+kinds, `message_sent_observed` and `provider_send_observed`, handled side by side (two handlers run at once unless
+`Subscriptions:MaxParallel` says otherwise) before either note shows in search; and a retry, if
+`Subscriptions:RetryBackoffSeconds` is set below that lag. A retry waits at least 30 seconds unless set otherwise, and a
+rewind is your later act. A note written twice says the same true thing twice, on a timeline only your team reads.
 
 ## Not yet proven against a real HubSpot account
 
 Each of these is what HubSpot's pages do not state, and the one step on a real account that settles it:
 
 1. **What a contact lookup answers for an address with no contact.** The batch read's reference documents a 200 and a
-   207 with an `errors` list, and neither for a missing input. The plugin reads "no contact" in exactly two shapes: a
-   200 with no result, or a 207 with no result whose `errors` name this address, by an entry's `id` or in its
-   `context.ids`. Any other answer ends `hubspot_answer_unreadable` and nothing is created. Step: with creating contacts
+   207 with an `errors` list, and neither for a missing input, nor which `category` such an error carries. The plugin
+   reads "no contact" in exactly two shapes: a 200 with no result, or a 207 with no result one of whose `errors` has the
+   category `OBJECT_NOT_FOUND` and names this address, by its `id` or in its `context.ids`. Any other answer, an error
+   that names the address with another category or none among them, ends `hubspot_answer_unreadable` and nothing is
+   created. Step: with creating contacts
    off, let a line about an address the account does not hold run, and see it skipped as `contact_not_in_hubspot`.
 2. **What creating a contact that already exists answers.** Not stated; HubSpot is commonly seen to answer 409. The plugin
    does not rely on the code: any refusal of the creation other than the token, the rate or HubSpot's own failure is
@@ -177,4 +197,7 @@ Each of these is what HubSpot's pages do not state, and the one step on a real a
    token. Step: write a note with a service key.
 8. **Accounts hosted in the EU.** HubSpot's pages name `api.hubapi.com` alone. Step: write a note from an EU-hosted account.
 9. **One note for one send seen twice.** Whether a provider's identifier for a message read from a send's status equals
-   the one its events give. Step: send one message through a provider whose events Jason reads, and count the notes.
+   the one its events give. The check also reads only notes within a day of the fact's own moment: where a send's status
+   gives no time, `message_sent_observed` takes the moment the status was read, and if that is more than a day from the
+   moment the events give, the two kinds make two notes, each true. Step: send one message through a provider whose
+   events Jason reads, and count the notes.
