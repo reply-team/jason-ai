@@ -880,6 +880,55 @@ public sealed class PipedrivePackageTests
     }
 
     /// <summary>
+    /// At the create, any 5xx but 503 may have been answered after Pipedrive made the person: 500 is its "Generic server
+    /// error" and the others are not documented for the endpoint at all. Such an answer is treated as a lost one,
+    /// <c>pipedrive_create_unconfirmed</c>, permanent and not retried, since a retry could make a second person. The status
+    /// codes page of Pipedrive's developer documentation lists the codes.
+    /// </summary>
+    [Theory]
+    [InlineData(500)]
+    [InlineData(502)]
+    [InlineData(504)]
+    [InlineData(599)]
+    public async Task A_5xx_other_than_503_at_the_create_is_unconfirmed_and_not_retried(int status)
+    {
+        using var pipedrive = new FakePipedrive
+        {
+            Override = request => Step(request) == Create ? FakePipedrive.Error(status, "pipedrive words that stay with pipedrive") : null,
+        };
+        await using var api = await StartAsync(pipedrive, createPersons: "true");
+
+        var failure = Failure(await HandAsync(api, Line("message_sent_observed", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Permanent, "pipedrive_create_unconfirmed"), (failure.Class, failure.Code));
+        Assert.Equal([Search, Search, Create], Steps(pipedrive));
+        Assert.Empty(pipedrive.Notes);
+        Assert.DoesNotContain("pipedrive words that stay with pipedrive", InvocationFiles(api) + failure.Message, StringComparison.Ordinal);
+        NoAddressIn(InvocationFiles(api) + failure.Message + failure.Details?.ToJsonString());
+    }
+
+    /// <summary>
+    /// A 503 at the create is Pipedrive's "Scheduled maintenance": it did not take the request up, so the create stays
+    /// transient and is tried again.
+    /// </summary>
+    [Fact]
+    public async Task A_503_at_the_create_stays_transient()
+    {
+        using var pipedrive = new FakePipedrive
+        {
+            Override = request => Step(request) == Create ? FakePipedrive.Error(503, "pipedrive words that stay with pipedrive") : null,
+        };
+        await using var api = await StartAsync(pipedrive, createPersons: "true");
+
+        var failure = Failure(await HandAsync(api, Line("message_sent_observed", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Transient, "pipedrive_unavailable"), (failure.Class, failure.Code));
+        Assert.Equal([Search, Search, Create], Steps(pipedrive));
+        Assert.Empty(pipedrive.Notes);
+        Assert.Empty(pipedrive.Persons);
+    }
+
+    /// <summary>
     /// A note whose answer never came back is transient, not ambiguous: the retry reads the person's notes first, finds the
     /// note that landed, and writes no second.
     /// </summary>
@@ -1162,7 +1211,8 @@ public sealed class PipedrivePackageTests
         Assert.DoesNotContain("never make two persons", flat, StringComparison.Ordinal);
         Assert.Contains("**How soon the search shows a person just made.**", readme, StringComparison.Ordinal);
         Assert.Contains("`capability_not_granted`", readme, StringComparison.Ordinal);
-        Assert.Contains("`http_host_not_allowed`", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("`http_host_not_allowed`", readme, StringComparison.Ordinal);
+        Assert.Contains("a host other than `api.pipedrive.com` was granted", flat, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(pipedrive_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         Assert.Equal(12, codes.Count);

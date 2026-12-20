@@ -262,9 +262,11 @@ function findPerson(token, email) {
 // A person made for the address, with the names Jason holds: the first and last name where both are set, else the one name
 // set, else the address, as Pipedrive asks a name unless both of the others are given. A refusal is Pipedrive's: nothing is
 // read again, since Pipedrive does not refuse a second person with the same address. A create whose answer was lost, or
-// came back as a 2xx that is not the documented answer, may have made the person; whether the search shows a person made a
-// moment ago is not documented, so a retry 30 seconds later could make a second. It ends permanent instead, and the
-// person's rewind of the kind to that line finds the person if it was made, or makes it.
+// came back as a 2xx that is not the documented answer, or as a 5xx other than 503, may have made the person (500 is
+// Pipedrive's "Generic server error", and the other 5xx are not documented for the endpoint); whether the search shows a
+// person made a moment ago is not documented, so a retry 30 seconds later could make a second. It ends permanent instead,
+// and the person's rewind of the kind to that line finds the person if it was made, or makes it. A 503 is Pipedrive's
+// "Scheduled maintenance": it did not take the request up, so it stays transient.
 function unconfirmed() {
   return host.fail({ class: "permanent", code: "pipedrive_create_unconfirmed", message: "Pipedrive may have made the person and did not confirm it (creating the person): look for the person in Pipedrive, then rewind the kind to this line" });
 }
@@ -282,7 +284,7 @@ function createPerson(token, email, held) {
   }
   body.emails = [{ value: email, primary: true, label: "work" }];
   const response = pipedrive(token, "POST", V2 + "/persons", body);
-  if (response.status === 0) {
+  if (response.status === 0 || (response.status >= 500 && response.status !== 503)) {
     throw unconfirmed();
   }
   if (!ok(response)) {

@@ -100,9 +100,9 @@ jason plugin grant pipedrive --subscription '*' --actor human:<Your name>
 
 `--subscription '*'` admits the six kinds; name one kind at a time instead to take fewer. Add
 `jason plugin grant pipedrive --env PIPEDRIVE_API_TOKEN --actor human:<Your name>` where the token is in
-`PIPEDRIVE_API_TOKEN`. A run that ends `capability_not_granted` was not granted the host at all (or the read family, for
-`contact.get`): run the grant above. One that ends `http_host_not_allowed` was granted a host that is not
-`api.pipedrive.com`: grant that one.
+`PIPEDRIVE_API_TOKEN`. A run that ends `capability_not_granted` was not granted the host at all, or a host other than
+`api.pipedrive.com` was granted (the plugin asks for that one host, so another is dropped when the plugin loads), or the
+read family was not granted, for `contact.get`: run the grant above.
 
 **4. From then on**, each new line of a granted kind becomes a note. A kind starts after the journal's last line, never at
 its beginning. Older facts come only when you ask for them, by `jason subscription rewind`, which is safe: a fact already
@@ -124,9 +124,9 @@ Only `message_sent_observed` creates. Its lines are handled one at a time, and b
 more and uses a person the search shows since the first search. A duplicate person can still follow two sends to one new
 address handled while Pipedrive's search has not yet indexed the person the first one made: two campaigns, or an email
 and a LinkedIn step, in one scan. Pipedrive's pages do not say how soon its search shows a new person
-([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A create whose answer was lost, or came
-back as an answer Pipedrive's reference does not describe, is not tried again, since the retry could make a second
-person: it ends `pipedrive_create_unconfirmed` ([below](#failures)). The person
+([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A create whose answer was lost, came
+back as an answer Pipedrive's reference does not describe, or was a 5xx other than 503, is not tried again, since the
+retry could make a second person: it ends `pipedrive_create_unconfirmed` ([below](#failures)). The person
 is created with the address as its primary email, and with the first and last name Jason holds where both are set, else
 the one name set, else the address as the name; with no organization, which in Pipedrive is a record of its own. Every
 other kind about a person Pipedrive does not hold is skipped (`person_not_in_pipedrive`), creating on or not. A send read
@@ -155,10 +155,10 @@ that comes before any message of Jason's made the person is: rewind its kind to 
 | `pipedrive_account_closed` | permanent | The company's account is not open (402): a trial that ended, payment details missing. |
 | `pipedrive_gone` | permanent | Pipedrive no longer serves the request (410): the plugin needs an update. |
 | `pipedrive_rate_limited` | transient | Pipedrive's limits (429), the burst one or the company's daily budget; or the HTML 403 Pipedrive's edge answers traffic that goes on after a 429. |
-| `pipedrive_unavailable` | transient | Pipedrive did not answer, timed out (408) or failed (5xx). |
+| `pipedrive_unavailable` | transient | Pipedrive did not answer, timed out (408) or failed (5xx; at the create, a 503 only). |
 | `pipedrive_refused` | permanent | Any other refusal of a request, a refused create among them. |
 | `pipedrive_answer_unreadable` | transient | An answer that worked by its status and is not the one Pipedrive's reference describes (`success` true and the data the step expects, an id where a note was written), at the search, the check or the note. Nothing is taken as found or written. It is tried again because every attempt searches and reads the notes before it writes. |
-| `pipedrive_create_unconfirmed` | permanent | A create whose answer was lost (no answer, a timeout) or was not the one Pipedrive's reference describes: the person may have been made, and nothing is tried again, since a retry could make a second person. Look in Pipedrive for the person, then rewind the kind to that line (below): the check then finds the person, or creates it. |
+| `pipedrive_create_unconfirmed` | permanent | A create whose answer was lost (no answer, a timeout), was not the one Pipedrive's reference describes, or was a 5xx other than 503 (500 and the codes its reference does not list for the endpoint; a 503 is its "Scheduled maintenance" and stays transient): the person may have been made, and nothing is tried again, since a retry could make a second person. Look in Pipedrive for the person, then rewind the kind to that line (below): the check then finds the person, or creates it. |
 | `pipedrive_search_incomplete` | permanent | The search says more persons hold the address than one answer gives, so the plugin cannot choose the lowest id, and nothing was written. |
 | `pipedrive_check_incomplete` | permanent | The person has more than 800 notes, more than the check reads (eight pages of 100), so nothing was written. |
 
