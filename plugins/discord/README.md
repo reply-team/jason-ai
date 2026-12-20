@@ -23,7 +23,7 @@ the pointer the runtime composes —
 makes the pointer from counts and, when protective actions failed, at most three campaign ids, and the delivery contract
 says exactly what a pointer may carry. The title and the counts the contract hands a plugin are not sent.
 
-What leaves the machine is one request to `discord.com`: the pointer's text and the webhook's id and token, in the path
+What leaves the machine is one request to `discord.com`: the pointer's text, and the webhook's id and token in the path
 of the request. The message is sent with no mention parsed from it (`allowed_mentions` empty), so nothing in a pointer
 can notify a member of the channel by name, by role or as `@everyone`. The webhook posts under the name and the avatar
 you gave it in Discord.
@@ -43,10 +43,12 @@ https://discord.com/api/webhooks/1301234567890123456/AbCdEf...the-rest-of-the-to
 ```
 
 **The token is the secret**: whoever has it can post in your channel as the webhook, so keep it as you would a password.
-The id alone cannot post. Jason keeps the two apart: the id names the webhook in the binding, and the token is read only
-from the settings' `Plugins:Config` or from a variable you grant, which the plugin host masks wherever it writes. A whole
-URL in a setting would not be masked in the line the host writes about the call, so the plugin refuses one where the
-token belongs.
+The id alone cannot post, but both are kept out of the binding: they are read only from the settings' `Plugins:Config` or
+from variables you grant, and the plugin host masks both wherever it writes. The reason is the id's shape. A settings file
+is read as text, and a string of digits in it is read back as a number, so an id could never reach a binding as the string
+its schema asks for, and at seventeen to twenty digits it is too long for a number to hold exactly. The configuration hands
+text over as it was written. A whole URL in a setting would not be masked in the line the host writes about the call, so
+the plugin refuses one where the token belongs.
 
 ## Installing it
 
@@ -57,13 +59,13 @@ that release's `checksums.txt`, and the Jason you run installs the one its own r
 jason plugin install discord
 ```
 
-**2. Name it, grant it and give it the token**, in `~/.jason/config/settings.json`:
+**2. Name it, grant it and give it the id and the token**, in `~/.jason/config/settings.json`:
 
 ```json
 {
   "Notifications": {
     "Plugins": {
-      "discord": { "Binding": { "webhook": "1301234567890123456" } }
+      "discord": { "Binding": {} }
     }
   },
   "Plugins": {
@@ -71,21 +73,26 @@ jason plugin install discord
       "discord": { "Http": ["discord.com"] }
     },
     "Config": {
-      "discord": { "token": "the-last-part-of-the-webhook-url" }
+      "discord": {
+        "webhook_id": "1301234567890123456",
+        "token": "the-last-part-of-the-webhook-url"
+      }
     }
   }
 }
 ```
 
 Three entries do three things. `Notifications:Plugins:discord` is what makes it a channel; a plugin not named there is
-never invoked. `Plugins:Grants:discord` gives the package the one host its manifest asks for; declaring is not
-permission. `Plugins:Config:discord` holds the token, which the plugin reads with `host.config`.
+never invoked, and the binding is empty because the webhook is named in the configuration. `Plugins:Grants:discord` gives
+the package the one host its manifest asks for; declaring is not permission. `Plugins:Config:discord` holds the id and the
+token, which the plugin reads with `host.config`. An id that is not 17 to 20 digits, or a token that is not the last part
+of the URL alone, is refused before any request, and what was written is not repeated in the failure.
 
-**The token can instead come from the environment.** Grant the variable as well —
-`"discord": { "Http": ["discord.com"], "Env": ["DISCORD_WEBHOOK_TOKEN"] }` — and put `DISCORD_WEBHOOK_TOKEN` in the
+**The id and the token can instead come from the environment.** Grant the variables as well —
+`"discord": { "Http": ["discord.com"], "Env": ["DISCORD_WEBHOOK_ID", "DISCORD_WEBHOOK_TOKEN"] }` — and put both in the
 environment of the runtime, not of your shell. A runtime started at logon, by a logon task, a LaunchAgent or a
-`systemd --user` unit, has the account's logon environment, not your shell's profile, so set it as a user environment
-variable there. When both are present the setting wins.
+`systemd --user` unit, has the account's logon environment, not your shell's profile, so set them as user environment
+variables there. Each is read from the settings first and from its variable where the settings say nothing.
 
 **3. Reload:**
 
@@ -97,6 +104,18 @@ jason plugin list --human
 `discord` is listed `valid`, of kind `notification`. The next burst of waiting things is posted to your channel as well
 as shown as a toast; `jason runtime status --human` says what each channel did last.
 
+## A second channel
+
+Make a second webhook, and put its id and token beside the first under a name of your choosing — lower-case letters,
+digits, `-` and `_`, starting with a letter, such as `sales` — as `<name>_webhook_id` and `<name>_token` under
+`Plugins:Config:discord` (`"sales_webhook_id": "…"`, `"sales_token": "…"`), and name it in the binding:
+`"Binding": { "destination": "sales" }`. The name must start with a letter because a settings file reads a string of
+digits back as a number, so a name of digits alone would never reach the plugin as the string it asks for; a name that is
+not one is `binding_invalid`. The binding holds that name and nothing else. The installation still has one `discord`
+channel, which posts to the one destination its binding names: to post to two at once, a second package under another id
+is needed, as for any notification plugin. The variables stand in for the default destination only, the one a binding
+without a `destination` reads, and a named destination never falls back to the default's id or token.
+
 ## What it reports
 
 Every outcome is a line in the journal (`jason journal list --kind notification_sent`). The HTTP status decides; the
@@ -107,10 +126,11 @@ a rate limit's `retry_after` with them.
 |---|---|
 | `delivered` | Discord answered 200 with the message it created, whose id is the receipt, or 204 |
 | `failed` `notification_unreachable` (transient) | no answer, a 429 (a rate limit, whichever its scope), a 5xx, or a 200 whose body is not the message Discord documents. The runtime tries once more, thirty seconds later |
-| `failed` `notification_unauthorized` (permanent) | 401, 403 or 404 — a token that does not work, or a webhook that was deleted — or no token at all, or a value where the token belongs that is not one |
+| `failed` `notification_unauthorized` (permanent) | 401, 403 or 404 — a token that does not work, or a webhook that was deleted — or no id or no token at all, or a value where the id or the token belongs that is not one. Nothing is sent in the last two cases |
 | `failed` `notification_refused` (permanent) | any other answer, such as a 400, and a redirect |
-| `failed` `http_host_not_allowed` (permanent) | the grant does not name `discord.com` |
-| `not_attempted` `binding_invalid` | the binding has no `webhook`, a `webhook` that is not 17 to 20 digits, or another field |
+| `failed` `http_host_not_allowed` (permanent) | a host is granted to the package, but not `discord.com` |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, which is how it stands right after the install, until step 2 |
+| `not_attempted` `binding_invalid` | the binding has a `destination` that is not a name, or another field |
 | `not_attempted` `unavailable` | the package is not loaded |
 
 The plugin asks Discord to confirm the message (`wait=true`), so a delivery is Discord's answer with the message it created
@@ -126,6 +146,6 @@ A failure never fails the approval or the question the pointer was about: nothin
 - **It cannot tell whether you saw it.** `delivered` means Discord accepted the message.
 - **It sends the pointer and nothing else**: no embed, no mention, no file, no name of its own — the delivery contract
   allows none.
-- **One channel per installation, and not a forum.** The binding names one webhook, which posts to the one channel it was
-  made in; a second channel would be a second package under another id. A forum or media channel takes a message only in
+- **One channel per installation, and not a forum.** A binding names one destination, whose webhook posts to the one
+  channel it was made in; a second channel at once would be a second package under another id. A forum or media channel takes a message only in
   a thread, which the binding cannot name, so Discord refuses it there.

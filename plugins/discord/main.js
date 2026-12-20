@@ -3,6 +3,10 @@
 // design; the plugin host masks it in every line it writes.
 const BASE = "https://discord.com/api/v10/webhooks/";
 
+// A webhook's id, a snowflake: digits alone, seventeen to twenty of them. Too long for a JavaScript number to hold exactly,
+// so it is only ever text.
+const ID = /^[0-9]{17,20}$/;
+
 // A webhook token as Discord makes it: letters, digits, '-' and '_'. At least eight, since the host masks no shorter value,
 // so a token in the path is never written as it is. A whole URL pasted where the token belongs is refused here.
 const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
@@ -10,7 +14,7 @@ const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
 // What Discord's reference asks every HTTP client to send: DiscordBot ($url, $versionNumber). The version is this package's,
 // the one plugin.yaml names; a bump of one is a bump of the other. Without it Discord's edge may answer a 403, which would
 // read as a token that does not work.
-const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.0.0)";
+const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.0.1)";
 
 // Discord's own words for a refusal, from the error body it documents (a message and a code), never more than a line;
 // a 429 adds the seconds its retry_after says to wait.
@@ -35,16 +39,31 @@ export function invoke(operation, input, context) {
     throw host.fail({ class: "validation", code: "unknown_operation", message: "discord delivers notification.send only" });
   }
   const binding = context.binding || {};
-  const token = host.config("token") || host.env("DISCORD_WEBHOOK_TOKEN");
+  // The webhook's id and token are two values of Plugins:Config:discord, never of the binding: a settings file is read as
+  // text and a number-shaped string of it is read back as a number, which an id, digits alone, always is. The binding may
+  // name a destination, and the destination's own pair is read under its name: <name>_webhook_id and <name>_token. With no
+  // name the pair is webhook_id and token, and where those say nothing, the granted variables.
+  const named = typeof binding.destination === "string";
+  const prefix = named ? binding.destination + "_" : "";
+  const idKey = prefix + "webhook_id";
+  const tokenKey = prefix + "token";
+  const webhookId = host.config(idKey) || (named ? null : host.env("DISCORD_WEBHOOK_ID"));
+  const token = host.config(tokenKey) || (named ? null : host.env("DISCORD_WEBHOOK_TOKEN"));
+  if (!webhookId) {
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook id: set it under Plugins:Config:discord:" + idKey + (named ? "" : " or in DISCORD_WEBHOOK_ID") });
+  }
+  if (!ID.test(webhookId)) {
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "the webhook id is not one: it is the digits between /webhooks/ and the token in the webhook's URL, 17 to 20 of them" });
+  }
   if (!token) {
-    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook token: set it under Plugins:Config:discord:token or in DISCORD_WEBHOOK_TOKEN" });
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook token: set it under Plugins:Config:discord:" + tokenKey + (named ? "" : " or in DISCORD_WEBHOOK_TOKEN") });
   }
   if (!TOKEN.test(token)) {
     throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "the webhook token is not one: it is the last part of the webhook's URL alone, after the id and its slash, of letters, digits, - and _" });
   }
   // wait=true asks Discord to confirm the message and return it, so the receipt is its id. No mention is parsed from the
   // text, so nothing in a pointer can ever notify a member of the channel by name or role.
-  const response = host.http({ method: "POST", url: BASE + binding.webhook + "/" + token + "?wait=true",
+  const response = host.http({ method: "POST", url: BASE + webhookId + "/" + token + "?wait=true",
     headers: { "Content-Type": "application/json", "User-Agent": USER_AGENT },
     body: JSON.stringify({ content: input.message, allowed_mentions: { parse: [] } }) });
   if (response.status === 0) {
