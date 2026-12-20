@@ -29,3 +29,8 @@ subscriptions:
   - suppression_added
 limits:
   timeout_ms: 120000
+  # The host counts what a run allocates, every answer read and parsed among it, not what it holds. A contact's notes can
+  # be long pasted threads, read 100 at a page and five pages at most. Measured against the test stand-in: 64 MiB, the
+  # default, ends the check on a first page of a hundred notes of 25,000 characters, and five pages near the host's 4 MiB
+  # cap on an answer need 320 MiB. 512 is the most a default installation allows (Plugins:Limits:MaxMemoryMb).
+  memory_mb: 512

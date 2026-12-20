@@ -148,11 +148,14 @@ written.
 | `hubspot_check_incomplete` | permanent | The contact has more than five hundred notes within a day of the fact's moment, more than the check reads (five pages of 100), so nothing was written. |
 | `runtime_answer_lost`, `runtime_timeout` | transient | The plugin host's codes: Jason's answer to the read of the person (`contact.get`) was lost or late. The host calls that ambiguous, since a call may have acted; a read changes nothing, so the plugin hands it on as transient and the line is tried again. |
 
-**Long notes.** The check reads a contact's notes 100 at a time, and the plugin host counts everything a run reads and
-parses against the package's memory, 64 MiB by default, which this package does not raise. A contact whose notes within a
-day of the fact are long, pasted threads, around a megabyte of text in a page of a hundred (measured against the test
-stand-in: notes of 8,000 characters are read whole, of 10,000 the check ends), ends `plugin_memory_exceeded`, the host's
-code, permanent, with nothing written.
+**Memory.** The check reads a contact's notes 100 at a time, and the plugin asks the plugin host for 512 MiB, which the
+host counts as everything a run reads and parses. That figure is measured against the test stand-in: at the host's
+default of 64 MiB the check ends on a first page of a hundred notes of 25,000 characters, and the longest check the host's
+cap on an answer allows, five pages of about 4 MiB, needs 320 MiB; 256 is not enough. A page of long notes past that cap
+ends `hubspot_answer_unreadable` (above), with nothing written. 512 MiB is also the most a default installation allows
+(`Plugins:Limits:MaxMemoryMb`): an installation that lowered that ceiling below 512 refuses this package's manifest
+(`field_invalid`), and a package problem rejects the whole reload, every other plugin's change with it, until the ceiling
+is 512 again or the package is removed.
 
 A transient failure is tried again later, by the subscription's wait, by default three times
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's

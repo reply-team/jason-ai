@@ -11,11 +11,16 @@ bounce's undeliverable address among them. Creating on later brings earlier send
 `message_sent_observed`.
 
 The check reads a contact's notes 100 to a page, where 1.0.2 read 200; five pages, so a check now covers 500 notes within a
-day of the fact's moment, not 1,000. A read of the person from Jason whose answer was lost or late (the plugin host's
-`runtime_answer_lost` or `runtime_timeout`, of the class ambiguous) is handed on as transient under the same code and tried
-again, since `contact.get` is a read, where 1.0.2 ended the line. The README says when two lines about one send make two
-notes, what a check of long notes ends with, that the contact's own computed activity fields move with any note, and that
-the notes search path is not yet proven against a real account.
+day of the fact's moment, not 1,000. The manifest asks the plugin host for 512 MiB of memory (`memory_mb: 512`), where
+1.0.2 had the host's default of 64 MiB, which ended the check on a first page of a hundred long notes (25,000 characters
+each) as `plugin_memory_exceeded`; measured against the test stand-in, the longest check the host's 4 MiB cap on an answer
+allows, five pages, needs 320 MiB. An installation that lowered `Plugins:Limits:MaxMemoryMb` below 512 refuses the
+package's manifest, and the reload with it, until the ceiling is 512 again or the package is removed. A read of the person
+from Jason whose answer was lost or late (the plugin host's `runtime_answer_lost` or `runtime_timeout`, of the class
+ambiguous) is handed on as transient under the same code and tried again, since `contact.get` is a read, where 1.0.2
+ended the line. The README says when two lines about one send make two notes, what the package's memory is and what a
+lowered ceiling does to it, that the contact's own computed activity fields move with any note, and that the notes search
+path is not yet proven against a real account.
 
 ## 1.0.2
 

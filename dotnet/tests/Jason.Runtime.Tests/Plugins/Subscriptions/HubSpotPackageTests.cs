@@ -452,15 +452,13 @@ public sealed class HubSpotPackageTests
     }
 
     /// <summary>
-    /// Long notes are read 100 to a page, and a check that reads more than the plugin host's memory allows writes nothing.
-    /// HubSpot takes a note's body of up to 65,536 characters (notes guide), and the host counts every answer a run reads and
-    /// parses against the package's memory, 64 MiB by default, which this package does not raise: a contact whose notes near
-    /// the fact are pasted threads of 25,000 characters each, two and a half megabytes a page, ends the check on its first
-    /// page as <c>plugin_memory_exceeded</c>, the host's code, and no note is written. (Measured on this stand-in: pages of 100
-    /// notes of 8,000 characters are read whole; of 10,000, the check ends.)
+    /// Long notes are read: a contact whose notes near the fact are pasted threads of 25,000 characters each, two and a half
+    /// megabytes a page of 100, is read page by page and the fact's note is written. The plugin host counts every answer a run
+    /// reads and parses against the package's memory, and at its default of 64 MiB this check ended on its first page
+    /// (<c>plugin_memory_exceeded</c>); the package asks for 512 MiB.
     /// </summary>
     [Fact]
-    public async Task A_check_of_long_notes_beyond_the_hosts_memory_writes_nothing()
+    public async Task A_contact_with_long_notes_is_read_and_the_note_is_written()
     {
         using var hubspot = new FakeHubSpot();
         var contactId = hubspot.AddContact(Email);
@@ -472,13 +470,41 @@ public sealed class HubSpotPackageTests
 
         await using var api = await StartAsync(hubspot);
 
+        var envelope = Envelope(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+
+        Assert.Equal("written", envelope["hubspot"]!["outcome"]!.GetValue<string>());
+        var searches = hubspot.Requests.Where(request => request.Path == "/crm/v3/objects/notes/search").ToList();
+        Assert.Equal(3, searches.Count);
+        Assert.All(searches, search => Assert.Equal(100, search.Json["limit"]!.GetValue<int>()));
+        Assert.Single(hubspot.Requests, request => request.Path == "/crm/v3/objects/notes");
+        Assert.Equal(231, hubspot.Notes.Count);
+    }
+
+    /// <summary>
+    /// A page of notes past the plugin host's cap on an answer (4 MiB by default) is cut short, so the check cannot read it:
+    /// HubSpot takes a note's body of up to 65,536 characters (notes guide), and a page of a hundred notes of 60,000 is over
+    /// the cap. The check ends <c>hubspot_answer_unreadable</c>, permanent, on its first page, and nothing is written.
+    /// </summary>
+    [Fact]
+    public async Task A_page_of_notes_past_the_answer_cap_is_unreadable_and_writes_nothing()
+    {
+        using var hubspot = new FakeHubSpot();
+        var contactId = hubspot.AddContact(Email);
+        var thread = new string('x', 60_000);
+        for (var i = 0; i < 130; i++)
+        {
+            hubspot.AddNote(contactId, Moment, $"<p>Thread {i}: {thread}</p>");
+        }
+
+        await using var api = await StartAsync(hubspot);
+
         var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
 
-        Assert.Equal((FailureClass.Permanent, "plugin_memory_exceeded"), (failure.Class, failure.Code));
+        Assert.Equal((FailureClass.Permanent, "hubspot_answer_unreadable"), (failure.Class, failure.Code));
         var search = Assert.Single(hubspot.Requests, request => request.Path == "/crm/v3/objects/notes/search");
         Assert.Equal(100, search.Json["limit"]!.GetValue<int>());
         Assert.DoesNotContain(hubspot.Requests, request => request.Path == "/crm/v3/objects/notes");
-        Assert.Equal(230, hubspot.Notes.Count);
+        Assert.Equal(130, hubspot.Notes.Count);
     }
 
     /// <summary>A send Jason made and the same send read from the account's events are one note: one key for both kinds.</summary>
@@ -978,7 +1004,8 @@ public sealed class HubSpotPackageTests
 
     /// <summary>
     /// The shipped package loads as a subscriber of the six kinds that asks for HubSpot's one host, its token's variable and
-    /// the read family, and nothing else: no other host, no host a person may add, no program, no file.
+    /// the read family, and nothing else: no other host, no host a person may add, no program, no file; with two minutes a run
+    /// and 512 MiB of memory, for the long notes a check may read.
     /// </summary>
     [Fact]
     public async Task The_shipped_package_loads_as_a_subscriber_of_six_kinds_with_one_host_one_variable_and_the_read_family()
@@ -998,6 +1025,7 @@ public sealed class HubSpotPackageTests
         Assert.Null(plugin.Manifest.Capabilities.Exec);
         Assert.Null(plugin.Manifest.Capabilities.Files);
         Assert.Equal(Kinds, plugin.Manifest.Subscriptions);
+        Assert.Equal((120000, 512), (plugin.Manifest.Limits.TimeoutMs, plugin.Manifest.Limits.MemoryMb));
     }
 
     /// <summary>The package's code calls HubSpot by POST alone and Jason by contact.get alone.</summary>
