@@ -195,8 +195,8 @@ function ok(response) {
   return response.status >= 200 && response.status < 300;
 }
 
-function unreadable(step) {
-  return host.fail({ class: "permanent", code: "hubspot_answer_unreadable", message: "HubSpot's answer was not what its reference describes (" + step + ")" });
+function unreadable(step, retryable) {
+  return host.fail({ class: retryable ? "transient" : "permanent", code: "hubspot_answer_unreadable", message: "HubSpot's answer was not what its reference describes (" + step + ")" });
 }
 
 // The contact's id, or null where HubSpot holds none for the address. The address is the batch read's one input, in the
@@ -331,11 +331,11 @@ function writeNote(token, contactId, fact, marker) {
     throw refusal(response, "writing the note");
   }
   // Only HubSpot's documented create answer, a JSON object with an id, says a note was written: any other 2xx (a proxy's page,
-  // an empty body, an object with no id) may mean none exists, so it ends unreadable, and a retry reads
-  // the notes first and writes a note only where none landed.
+  // an empty body, an object with no id) may mean none exists, so it ends unreadable, and transient because
+  // the retry reads the notes first and writes a note only where none landed.
   const answer = parsed(response);
   if (!answer || typeof answer !== "object" || Array.isArray(answer) || answer.id === undefined || answer.id === null || String(answer.id).length === 0) {
-    throw unreadable("writing the note");
+    throw unreadable("writing the note", true);
   }
   return String(answer.id);
 }

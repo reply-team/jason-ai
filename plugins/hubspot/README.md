@@ -130,7 +130,7 @@ made the contact meanwhile, the plugin reads the address again and uses the cont
 | `hubspot_daily_limit` | transient | The account's daily limit of requests is reached (429, policy `DAILY`); it resets at midnight in the account's time zone. |
 | `hubspot_unavailable` | transient | HubSpot did not answer, timed out (408) or failed (5xx). |
 | `hubspot_refused` | permanent | Any other refusal of a request. |
-| `hubspot_answer_unreadable` | permanent | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them, or a success answer to a note's creation that is not a JSON object with an `id` (a proxy's page, an empty body). |
+| `hubspot_answer_unreadable` | permanent, but transient at a note's creation | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them, or a success answer to a note's creation that is not a JSON object with an `id` (a proxy's page, an empty body). |
 | `hubspot_check_incomplete` | permanent | The contact has more than a thousand notes within a day of the fact's moment, more than the check reads, so nothing was written. |
 
 A transient failure is tried again three times, after 30, 60 and 120 seconds; then, like every other failure, the line's
@@ -163,7 +163,9 @@ HubSpot says that "it may take a few moments for newly created or updated CRM ob
 second note is therefore possible only where a note is looked for within moments of the one it would find being written:
 a restart that runs the chain again at once after the note landed and before its outcome was recorded; one send's two
 kinds, `message_sent_observed` and `provider_send_observed`, handled side by side (two handlers run at once unless
-`Subscriptions:MaxParallel` says otherwise) before either note shows in search; and a retry, if
+`Subscriptions:MaxParallel` says otherwise) before either note shows in search; a retry after a note's creation was
+answered with something that is not HubSpot's documented answer (a proxy's page, an empty body), when the note may have
+landed and does not yet show in search; and a retry, if
 `Subscriptions:RetryBackoffSeconds` is set below that lag. A retry waits at least 30 seconds unless set otherwise, and a
 rewind is your later act. A note written twice says the same true thing twice, on a timeline only your team reads.
 
