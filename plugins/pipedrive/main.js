@@ -14,10 +14,12 @@ const HOST = "https://api.pipedrive.com";
 const V1 = HOST + "/api/v1";
 const V2 = HOST + "/api/v2";
 
-// The search returns at most 100 persons at a time; the replay check reads 500 notes at a page, two pages at most.
+// The search returns at most 100 persons at a time; the replay check reads 100 notes at a page, eight pages at most. A page
+// of 100 stays far under the plugin host's cap on an answer (4 MiB by default) even where the notes are long, pasted email
+// threads; Pipedrive takes a note of up to about 100,000 characters.
 const SEARCH_LIMIT = 100;
-const PAGE = 500;
-const PAGES = 2;
+const PAGE = 100;
+const PAGES = 8;
 
 const REACTIONS = { act: "act on it", draft: "a draft to review", escalate: "a person to look", none: "nothing" };
 const NATURES = { person: "a person's answer", automatic: "an automatic reply", bounce: "a failed delivery", opt_out: "asks not to be written to" };
@@ -67,9 +69,10 @@ function sendKey(plugin, message, line) {
 }
 
 // Each kind's fact: who it is about, the note's paragraphs (every inserted value escaped), its key and its moment, and
-// whether a person missing in Pipedrive may be created for it. Only a message Jason sent may create one: its chain runs one
-// line at a time, so two of its lines never make two persons side by side, and every other kind about the same person
-// finds the person that message made, or is skipped.
+// whether a person missing in Pipedrive may be created for it. Only a message Jason sent may create one, and every other
+// kind about the same person finds the person that message made, or is skipped. Its chain runs one line at a time, and each
+// line searches before it creates; that keeps two sends to one new address from making two persons only while Pipedrive's
+// search already shows the person the first one made, which its pages do not say.
 const KINDS = {
   message_sent_observed(line, n) {
     return {
@@ -147,7 +150,8 @@ const KINDS = {
 
 // One request to Pipedrive: a GET, or a POST with a JSON body. The token goes in the x-api-token header, as Pipedrive's
 // reference asks for every request, and never in a URL. Ten seconds a call, so the most calls one line takes (the search,
-// the search again, the create, two pages of the check and the note: six) fit within the invocation's two minutes.
+// the search again, which may find a person made meanwhile with notes of its own, eight pages of the check and the note:
+// eleven) fit within the invocation's two minutes. A line that creates takes five: a person just made has no note yet.
 function pipedrive(token, method, url, body) {
   const request = { method, url, headers: { "x-api-token": token }, timeout_ms: 10000 };
   if (body !== undefined) {
@@ -215,14 +219,16 @@ function refusal(response, step) {
 }
 
 // An answer that worked by its status and is not the one Pipedrive documents: nothing is taken as found or written. It is
-// transient because every attempt searches and reads the notes before it writes, so the retry writes the note at most once.
+// transient because every attempt searches and reads the notes before it writes, so the retry finds a note that landed
+// and writes no second. A create is the one step this does not cover (createPerson).
 function unreadable(step) {
   return host.fail({ class: "transient", code: "pipedrive_answer_unreadable", message: "Pipedrive's answer was not what its reference describes (" + step + ")" });
 }
 
 // The person's id, or null where Pipedrive holds no person for the address. The address is the search's term, exact and on
 // the email field. A person counts as found only where one of its emails is the address, compared without regard to case;
-// where several are, the one with the lowest id, every time, so a line handed again finds its note on the same person.
+// where several are, the one with the lowest id, every time while the persons holding the address do not change, so a line
+// handed again finds its note on the same person.
 // "None" is read exactly: a documented answer whose items are empty or hold no person with the address. Any other answer is
 // unreadable, and where the search says more persons follow than it gave, the plugin does not choose.
 function findPerson(token, email) {
@@ -255,7 +261,14 @@ function findPerson(token, email) {
 
 // A person made for the address, with the names Jason holds: the first and last name where both are set, else the one name
 // set, else the address, as Pipedrive asks a name unless both of the others are given. A refusal is Pipedrive's: nothing is
-// read again, since Pipedrive does not refuse a second person with the same address.
+// read again, since Pipedrive does not refuse a second person with the same address. A create whose answer was lost, or
+// came back as a 2xx that is not the documented answer, may have made the person; whether the search shows a person made a
+// moment ago is not documented, so a retry 30 seconds later could make a second. It ends permanent instead, and the
+// person's rewind of the kind to that line finds the person if it was made, or makes it.
+function unconfirmed() {
+  return host.fail({ class: "permanent", code: "pipedrive_create_unconfirmed", message: "Pipedrive may have made the person and did not confirm it (creating the person): look for the person in Pipedrive, then rewind the kind to this line" });
+}
+
 function createPerson(token, email, held) {
   const step = "creating the person";
   const body = {};
@@ -269,18 +282,21 @@ function createPerson(token, email, held) {
   }
   body.emails = [{ value: email, primary: true, label: "work" }];
   const response = pipedrive(token, "POST", V2 + "/persons", body);
+  if (response.status === 0) {
+    throw unconfirmed();
+  }
   if (!ok(response)) {
     throw refusal(response, step);
   }
   const answer = documented(response, (data) => object(data) && id(data.id));
   if (!answer) {
-    throw unreadable(step);
+    throw unconfirmed();
   }
   return answer.data.id;
 }
 
-// Whether a note of the person already carries the marker: every note of the person, two pages of 500 at most. A check that
-// cannot read every note writes nothing.
+// Whether a note of the person already carries the marker: every note of the person, eight pages of 100 at most. A check
+// that cannot read every note writes nothing.
 function alreadyWritten(token, personId, marker) {
   const step = "reading the person's notes";
   let start = 0;
@@ -432,7 +448,8 @@ export function invoke(operation, input) {
     if (!fact.creates || !creating()) {
       return skipped(input, "person_not_in_pipedrive");
     }
-    // Searched again at once before the create, so a person made since the first search is used rather than doubled.
+    // Searched again at once before the create, so a person the search shows since the first search is used rather than
+    // doubled.
     personId = findPerson(token, email);
     if (personId === null) {
       personId = createPerson(token, email, held);

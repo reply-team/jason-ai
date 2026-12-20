@@ -114,7 +114,9 @@ internal sealed class FakePipedrive : IDisposable
 
     /// <summary>
     /// The answer for a request the row wants answered otherwise, or null for the stand-in's own. It is asked before the
-    /// stand-in acts, except that a <see cref="Reply.Lost"/> for a note is cut only after the note was kept.
+    /// stand-in acts. Where it is a 2xx or <see cref="Reply.Lost"/>, the stand-in acts first, as Pipedrive would have, and
+    /// only then answers the row's body or cuts the connection: a 2xx means Pipedrive did what it was asked and only its
+    /// answer is not the documented one. Any other status is answered without acting.
     /// </summary>
     public Func<Received, Reply?>? Override { get; set; }
 
@@ -194,7 +196,7 @@ internal sealed class FakePipedrive : IDisposable
                 _requests.Enqueue(received);
 
                 var reply = Override?.Invoke(received);
-                if (reply is not null && reply != Reply.Lost)
+                if (reply is not null && reply != Reply.Lost && reply.Status is < 200 or >= 300)
                 {
                     await WriteAsync(context, reply).ConfigureAwait(false);
                     continue;
@@ -207,7 +209,7 @@ internal sealed class FakePipedrive : IDisposable
                     continue;
                 }
 
-                await WriteAsync(context, own).ConfigureAwait(false);
+                await WriteAsync(context, reply ?? own).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is HttpListenerException or IOException or OperationCanceledException)
             {
@@ -266,7 +268,8 @@ internal sealed class FakePipedrive : IDisposable
     /// <summary>
     /// GET /api/v2/persons/search: <c>term</c> ("Minimum 2 characters (or 1 if using exact_match) and maximum 100
     /// characters"), <c>fields</c> among custom_fields, email, notes, phone and name, <c>exact_match</c> ("only full exact
-    /// matches against the given term are returned"), <c>limit</c> at most 100. The answer is <c>data.items[]</c> of
+    /// matches against the given term are returned. It is **not** case sensitive.", developers.pipedrive.com/docs/api/v1/Persons,
+    /// Search persons; so an address is matched here without regard to case), <c>limit</c> at most 100. The answer is <c>data.items[]</c> of
     /// <c>result_score</c> and <c>item</c> (id, type, name, phones, emails as strings, visible_to, owner, organization,
     /// custom_fields, notes), with <c>additional_data.next_cursor</c> null at the end (persons reference). An empty result's
     /// shape is not shown (unconfirmed): an empty <c>items</c> here.

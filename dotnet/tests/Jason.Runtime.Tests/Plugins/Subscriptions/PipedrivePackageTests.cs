@@ -290,7 +290,7 @@ public sealed class PipedrivePackageTests
         var search = pipedrive.Requests[0].Parameters;
         Assert.Equal((Email, "email", "true", "100"), (search["term"], search["fields"], search["exact_match"], search["limit"]));
         var notes = pipedrive.Requests[1].Parameters;
-        Assert.Equal((personId.ToString(System.Globalization.CultureInfo.InvariantCulture), "0", "500", "add_time DESC"), (notes["person_id"], notes["start"], notes["limit"], notes["sort"]));
+        Assert.Equal((personId.ToString(System.Globalization.CultureInfo.InvariantCulture), "0", "100", "add_time DESC"), (notes["person_id"], notes["start"], notes["limit"], notes["sort"]));
         var written = pipedrive.Requests[2].Json;
         Assert.Equal(personId, written["person_id"]!.GetValue<int>());
         Assert.DoesNotContain(Email, written.ToJsonString(), StringComparison.Ordinal);
@@ -438,7 +438,7 @@ public sealed class PipedrivePackageTests
     {
         using var pipedrive = new FakePipedrive { NoNotesAsNull = noNotesAsNull };
         var personId = pipedrive.AddPerson(Email);
-        for (var i = 0; i < 500; i++)
+        for (var i = 0; i < 100; i++)
         {
             pipedrive.AddNote(personId, "2026-12-19 08:00:00", $"<p>Note {i}.</p>");
         }
@@ -454,19 +454,19 @@ public sealed class PipedrivePackageTests
         Assert.Equal("already_written", envelope["pipedrive"]!["outcome"]!.GetValue<string>());
         var lists = pipedrive.Requests.Where(request => Step(request) == List).ToList();
         Assert.Equal(3, lists.Count);
-        Assert.Equal("500", lists[1].Parameters["start"]);
+        Assert.Equal("100", lists[1].Parameters["start"]);
         Assert.Equal("written", empty["pipedrive"]!["outcome"]!.GetValue<string>());
         Assert.Equal(other, pipedrive.Notes[^1].PersonId);
-        Assert.Equal(502, pipedrive.Notes.Count);
+        Assert.Equal(102, pipedrive.Notes.Count);
     }
 
-    /// <summary>A person with more notes than two pages hold is not checked whole, so nothing is written, and that is permanent.</summary>
+    /// <summary>A person with more notes than eight pages of 100 hold is not checked whole, so nothing is written, and that is permanent.</summary>
     [Fact]
     public async Task A_person_with_more_notes_than_the_check_reads_has_nothing_written()
     {
         using var pipedrive = new FakePipedrive();
         var personId = pipedrive.AddPerson(Email);
-        for (var i = 0; i < 1001; i++)
+        for (var i = 0; i < 801; i++)
         {
             pipedrive.AddNote(personId, AddTime, $"<p>Note {i}.</p>");
         }
@@ -476,8 +476,37 @@ public sealed class PipedrivePackageTests
         var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
 
         Assert.Equal((FailureClass.Permanent, "pipedrive_check_incomplete"), (failure.Class, failure.Code));
-        Assert.Equal([Search, List, List], Steps(pipedrive));
-        Assert.Equal(1001, pipedrive.Notes.Count);
+        Assert.Equal([Search, .. Enumerable.Repeat(List, 8)], Steps(pipedrive));
+        Assert.Equal(801, pipedrive.Notes.Count);
+    }
+
+    /// <summary>
+    /// Long notes stay readable: a page is 100 notes, so a person whose notes are long, pasted email threads of 15,000
+    /// characters each, is read in pages far under the host's 4 MiB cap on an answer, where one page of 500 such notes would
+    /// come back cut short and unreadable; and the package asks for 512 MiB, since the host counts every answer a run reads
+    /// against its memory, and the default 64 MiB ends this check on its first page. The fact's own note, the oldest, is
+    /// found on the third page.
+    /// </summary>
+    [Fact]
+    public async Task A_person_with_long_notes_is_read_in_pages_under_the_hosts_cap_on_an_answer()
+    {
+        using var pipedrive = new FakePipedrive();
+        var personId = pipedrive.AddPerson(Email);
+        var thread = new string('x', 15_000);
+        for (var i = 0; i < 299; i++)
+        {
+            pipedrive.AddNote(personId, "2026-12-19 08:00:00", $"<p>Thread {i}: {thread}</p>");
+        }
+
+        await using var api = await StartAsync(pipedrive);
+        var line = Line("reply_classified", await PersonAsync(api));
+        pipedrive.AddNote(personId, "2025-01-01 00:00:00", $"<p>Written before.</p><p>jason:line:{line["id"]}</p>");
+
+        var envelope = Envelope(await HandAsync(api, line));
+
+        Assert.Equal("already_written", envelope["pipedrive"]!["outcome"]!.GetValue<string>());
+        Assert.Equal(["0", "100", "200"], pipedrive.Requests.Where(request => Step(request) == List).Select(request => request.Parameters["start"]));
+        Assert.Equal(300, pipedrive.Notes.Count);
     }
 
     /// <summary>
@@ -768,9 +797,6 @@ public sealed class PipedrivePackageTests
         { Search, 200, """{"success":true,"data":null}""" },
         { Search, 200, """{"success":true,"data":{"items":[{"result_score":1,"item":{"type":"person","emails":["ada.okafor@kavali.example"]}}]}}""" },
         { Search, 200, """{"success":true,"data":{"items":[{"result_score":1,"item":{"id":812,"emails":[{"value":"ada.okafor@kavali.example"}]}}]}}""" },
-        { Create, 201, "" },
-        { Create, 200, """{"success":true,"data":{"name":"Ada Okafor"}}""" },
-        { Create, 200, """{"success":false,"data":{"id":901}}""" },
         { List, 200, "<html><body>Sign in to continue</body></html>" },
         { List, 200, """{"success":true,"data":[]}""" },
         { List, 200, """{"success":true,"data":{"id":1},"additional_data":{"pagination":{"start":0,"limit":500,"more_items_in_collection":false}}}""" },
@@ -783,20 +809,17 @@ public sealed class PipedrivePackageTests
     };
 
     /// <summary>
-    /// At every step, a 2xx that is not Pipedrive's documented answer - an HTML page, an empty body, <c>success</c> not true,
-    /// a missing or unreadable id, data of another shape - is taken as nothing found and nothing written. It is transient
-    /// only because the retry searches and reads the notes before it writes: the retry writes the note once, on one person.
+    /// At the search, the check and the note, a 2xx that is not Pipedrive's documented answer - an HTML page, an empty body,
+    /// <c>success</c> not true, a missing or unreadable id, data of another shape - is taken as nothing found and nothing
+    /// written, while Pipedrive did what it was asked: the stand-in acts before it answers. It is transient only because the
+    /// retry searches and reads the notes before it writes: a note that landed is found, and the retry writes no second.
     /// </summary>
     [Theory]
     [MemberData(nameof(UndocumentedAnswers))]
     public async Task An_undocumented_2xx_is_unreadable_and_transient_because_the_retry_searches_before_it_writes(string step, int status, string body)
     {
         using var pipedrive = new FakePipedrive();
-        if (step != Create)
-        {
-            pipedrive.AddPerson(Email);
-        }
-
+        pipedrive.AddPerson(Email);
         pipedrive.Override = request => Step(request) == step ? new FakePipedrive.Reply(status, body) : null;
         await using var api = await StartAsync(pipedrive, createPersons: "true");
         var line = Line("message_sent_observed", await PersonAsync(api));
@@ -807,9 +830,52 @@ public sealed class PipedrivePackageTests
         var retried = Envelope(await HandAsync(api, line, attempt: 2));
 
         Assert.Equal((FailureClass.Transient, "pipedrive_answer_unreadable"), (failure.Class, failure.Code));
-        Assert.Equal(0, notesBefore);
-        Assert.Equal("written", retried["pipedrive"]!["outcome"]!.GetValue<string>());
+        Assert.Equal(step == Write ? 1 : 0, notesBefore);
+        Assert.Equal(step == Write ? "already_written" : "written", retried["pipedrive"]!["outcome"]!.GetValue<string>());
         Assert.Single(pipedrive.Notes);
+        Assert.Single(pipedrive.Persons);
+    }
+
+    public static TheoryData<string, int, string> UnconfirmedCreates() => new()
+    {
+        { "lost", 0, "" },
+        { "undocumented", 201, "" },
+        { "undocumented", 200, "<html><body>Sign in to continue</body></html>" },
+        { "undocumented", 200, """{"success":true,"data":{"name":"Ada Okafor"}}""" },
+        { "undocumented", 200, """{"success":false,"data":{"id":901}}""" },
+    };
+
+    /// <summary>
+    /// A create whose answer was lost, or came back a 2xx that is not the documented one, may have made the person: the
+    /// stand-in made it before it answered. Whether Pipedrive's search shows a person made a moment ago is not documented,
+    /// so nothing is retried, which could make a second person 30 seconds later: it ends permanent,
+    /// <c>pipedrive_create_unconfirmed</c>, with no note written. A rewind to the line then finds the person and writes the
+    /// note on it, and still one person holds the address.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(UnconfirmedCreates))]
+    public async Task A_create_whose_answer_was_lost_or_unreadable_is_unconfirmed_and_not_retried(string shape, int status, string body)
+    {
+        using var pipedrive = new FakePipedrive
+        {
+            Override = request => Step(request) != Create ? null : shape == "lost" ? FakePipedrive.Reply.Lost : new FakePipedrive.Reply(status, body),
+        };
+        await using var api = await StartAsync(pipedrive, createPersons: "true");
+        var line = Line("message_sent_observed", await PersonAsync(api));
+
+        var failure = Failure(await HandAsync(api, line));
+
+        Assert.Equal((FailureClass.Permanent, "pipedrive_create_unconfirmed"), (failure.Class, failure.Code));
+        Assert.Equal([Search, Search, Create], Steps(pipedrive));
+        var made = Assert.Single(pipedrive.Persons);
+        Assert.Empty(pipedrive.Notes);
+        NoAddressIn(InvocationFiles(api) + failure.Message + failure.Details?.ToJsonString());
+
+        pipedrive.Override = null;
+        var rewound = Envelope(await HandAsync(api, line));
+
+        Assert.Equal("written", rewound["pipedrive"]!["outcome"]!.GetValue<string>());
+        Assert.Equal(made.Id, Assert.Single(pipedrive.Notes).PersonId);
         Assert.Single(pipedrive.Persons);
     }
 
@@ -1008,7 +1074,8 @@ public sealed class PipedrivePackageTests
 
     /// <summary>
     /// The shipped package loads as a subscriber of the six kinds that asks for Pipedrive's one host, its token's variable
-    /// and the read family, and nothing else: no other host, no host a person may add, no program, no file.
+    /// and the read family, and nothing else: no other host, no host a person may add, no program, no file; with two minutes
+    /// a run and 512 MiB of memory, for the long notes a check may read.
     /// </summary>
     [Fact]
     public async Task The_shipped_package_loads_as_a_subscriber_of_six_kinds_with_one_host_one_variable_and_the_read_family()
@@ -1028,6 +1095,7 @@ public sealed class PipedrivePackageTests
         Assert.Null(plugin.Manifest.Capabilities.Exec);
         Assert.Null(plugin.Manifest.Capabilities.Files);
         Assert.Equal(Kinds, plugin.Manifest.Subscriptions);
+        Assert.Equal((120000, 512), (plugin.Manifest.Limits.TimeoutMs, plugin.Manifest.Limits.MemoryMb));
     }
 
     /// <summary>
@@ -1049,9 +1117,10 @@ public sealed class PipedrivePackageTests
     }
 
     /// <summary>
-    /// The most calls one line can take - the search, the search again, the create, every page of the check and the note -
-    /// each at its own timeout fit within the invocation's limit, so the plugin's own failure, not the runtime's kill, ends a
-    /// line Pipedrive is slow on.
+    /// The most calls one line can take - the search, the search again, which may find a person someone made meanwhile with
+    /// notes of its own, every page of the check and the note - each at its own timeout fit within the invocation's limit,
+    /// so the plugin's own failure, not the runtime's kill, ends a line Pipedrive is slow on. A person the plugin creates has
+    /// no note yet, so a line that creates takes five calls: the two searches, the create, one page and the note.
     /// </summary>
     [Fact]
     public void The_most_calls_one_line_takes_fit_within_the_invocations_limit()
@@ -1063,14 +1132,16 @@ public sealed class PipedrivePackageTests
         var pages = int.Parse(Regex.Match(code, "const PAGES = ([0-9]+);").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
         var limit = int.Parse(Regex.Match(manifest, "\n  timeout_ms: ([0-9]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
 
-        Assert.Equal(2, pages);
-        Assert.True((3 + pages + 1) * perCall <= limit, $"{3 + pages + 1} calls of {perCall} ms exceed the limit of {limit} ms");
+        Assert.Equal(8, pages);
+        var most = Math.Max(2 + pages + 1, 2 + 1 + 1 + 1);
+        Assert.True(most * perCall <= limit, $"{most} calls of {perCall} ms exceed the limit of {limit} ms");
     }
 
     /// <summary>
     /// The package's README says first that it is proven against Pipedrive's documentation only, installs it from the
     /// release by <c>jason plugin install pipedrive</c>, says that the address is sent to Pipedrive in the search, which
-    /// person a note goes to where several hold the address, and both refusals of a grant; names every failure code and
+    /// person a note goes to where several hold the address and while that holds, that two sends to one new address can make
+    /// two persons while the search lags, and both refusals of a grant; names every failure code and
     /// every skip reason <c>main.js</c> can give; and keeps the list of what is not yet proven against a real account, each
     /// item with its step.
     /// </summary>
@@ -1086,11 +1157,15 @@ public sealed class PipedrivePackageTests
         Assert.Contains("jason plugin install pipedrive", readme, StringComparison.Ordinal);
         Assert.Contains("The person's email address is sent to Pipedrive in the query of the search request, as Pipedrive's own API asks", flat, StringComparison.Ordinal);
         Assert.Contains("the note goes to the one with the lowest id, every time", flat, StringComparison.Ordinal);
+        Assert.Contains("this holds while the persons holding the address do not change", flat, StringComparison.Ordinal);
+        Assert.Contains("A duplicate person can still follow two sends to one new address handled while Pipedrive's search has not yet indexed the person the first one made", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("never make two persons", flat, StringComparison.Ordinal);
+        Assert.Contains("**How soon the search shows a person just made.**", readme, StringComparison.Ordinal);
         Assert.Contains("`capability_not_granted`", readme, StringComparison.Ordinal);
         Assert.Contains("`http_host_not_allowed`", readme, StringComparison.Ordinal);
         var codes = Regex.Matches(code, "code: \"(pipedrive_[a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
         var reasons = Regex.Matches(code, "skip(?:ped\\(input, |: )\"([a-z_]+)\"").Select(match => match.Groups[1].Value).Distinct().ToList();
-        Assert.Equal(11, codes.Count);
+        Assert.Equal(12, codes.Count);
         Assert.Equal(5, reasons.Count);
         Assert.All(codes.Concat(reasons), word => Assert.Contains($"`{word}`", readme, StringComparison.Ordinal));
         var unproven = readme[readme.IndexOf("\n## Not yet proven against a real Pipedrive account\n", StringComparison.Ordinal)..];
