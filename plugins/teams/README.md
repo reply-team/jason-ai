@@ -41,8 +41,9 @@ their URLs do not work here.
 ## Installing it
 
 **1. Make the flow and copy its URL.** In Teams, open **Workflows**, create a flow from the template that posts to a
-channel (or a chat) when a webhook request is received, choose the team and channel, and finish. The last step shows
-the flow's URL: copy it whole. Do not cut it anywhere.
+channel (or a chat) when a webhook request is received, choose the team and channel, and finish. Leave **Who can trigger
+the flow** at **Anyone**: the `sig` in the URL is the credential, and with any other choice the flow will most likely
+refuse the post, probably with a 401 (Microsoft does not document what that setting answers). The last step shows the flow's URL: copy it whole. Do not cut it anywhere.
 
 **2. Place the package:**
 
@@ -61,10 +62,10 @@ jason plugin install teams
   },
   "Plugins": {
     "Grants": {
-      "teams": { "Http": ["prod-12.northeurope.logic.azure.com"] }
+      "teams": { "Http": ["default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com"] }
     },
     "Config": {
-      "teams": { "url": "https://prod-12.northeurope.logic.azure.com:443/workflows/…/triggers/manual/paths/invoke?api-version=…&sp=…&sv=1.0&sig=…" }
+      "teams": { "url": "https://default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/…/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=…" }
     }
   }
 }
@@ -77,12 +78,14 @@ the environment variable `TEAMS_WEBHOOK_URL`: to keep it out of the settings fil
 `"teams": { "Http": ["…"], "Env": ["TEAMS_WEBHOOK_URL"] }` — and put it in the environment of the runtime, not of your
 shell. A runtime started at logon has the account's logon environment, so set it as a user environment variable there.
 
-**The grant names your flow's host**: the part of the URL between `https://` and the next `/` or `:`. It is your
-tenant's, so the manifest says `any_granted_host` and names only the example host Microsoft's documentation gives; the
-star in a grant means that example alone, so your host is named. From the command line:
+**The grant names your flow's host**: the part of the URL between `https://` and the next `/` or `:`, an environment's
+host under `environment.api.powerplatform.com`, without the `:443` the URL writes after it. The host above is a made-up
+example of that shape; yours is in the URL you copied. It is your tenant's, so the manifest says `any_granted_host` and
+names only that made-up example; the star in a grant means that example alone, so your host is named. From the command
+line:
 
 ```sh
-jason plugin grant teams --http prod-12.northeurope.logic.azure.com --actor human:you@example.com
+jason plugin grant teams --http default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com --actor human:you@example.com
 ```
 
 **4. Reload:**
@@ -120,7 +123,8 @@ Make a second flow, and put its URL beside the first under a name of your choosi
 letters, digits, `-` and `_`, such as `"sales": "https://…"` under `Plugins:Config:teams` — and name it in the binding:
 `"Binding": { "destination": "sales" }`. The name begins with a letter because a value of digits alone in
 `settings.json` is read back as a number, not as text
-([routing.md](../../docs/routing.md), "What a global binding cannot express"), and the binding takes text. The binding holds that name and nothing else; a binding that holds a URL, or any
+([routing.md](../../docs/routing.md), "What a global binding cannot express"), and the binding takes text; for the same
+reason the two names `true` and `false` are not usable, since a settings file reads them back as booleans. The binding holds that name and nothing else; a binding that holds a URL, or any
 field but `destination`, is refused. The installation still has one `teams` channel: to post to two at once, a second
 package under another id is needed, as for any notification plugin. `TEAMS_WEBHOOK_URL` stands in for the default
 destination only, the one a binding without a `destination` reads.
@@ -133,19 +137,22 @@ text or the host's.
 
 | Outcome | When |
 |---|---|
-| `delivered` | the flow answered 202 Accepted, the one answer Microsoft documents for a flow without a Response action. It means the flow accepted the request, not that Teams showed the card; there is no receipt |
-| `failed` `notification_unreachable` (transient) | the flow's host did not answer, or answered 408, 429 or 5xx, or a 2xx that is not 202; a 429's `Retry-After` is said in the detail. The runtime tries once more, thirty seconds later |
-| `failed` `notification_unauthorized` (permanent) | no URL was found; the value is not an `https` URL with a host, a path and a `sig` parameter, or holds a space or a `#`; or the flow answered 401, 403 or 404 (a wrong URL, a flow turned off or deleted) |
+| `delivered` | the flow answered a 2xx: 202 Accepted is what the template's flow answers, the one answer Microsoft documents for a flow without a Response action, and another 2xx from the flow's host is taken as accepted too. It means the flow accepted the request, not that Teams showed the card; there is no receipt |
+| `failed` `notification_unreachable` (transient) | the flow's host did not answer, or answered 408, 429 or 5xx; a 429's `Retry-After` is said in the detail. The runtime tries once more, thirty seconds later |
+| `failed` `notification_unauthorized` (permanent) | no URL was found; the value is not an `https` URL with a host, a path and a `sig` parameter, or holds a space or a `#`; or the flow answered 401, 403 or 404 (a wrong URL, a flow turned off or deleted, or, most likely, **Who can trigger the flow** set to anything but **Anyone**) |
 | `failed` `notification_refused` (permanent) | any other answer, such as 400 for a body the flow does not read |
 | `failed` `http_host_not_allowed` (permanent) | a host is granted, but not the URL's: grant the host the URL names. The refusal names the host, never the path or the query |
 | `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after `jason plugin install teams`: grant your flow's host (step 3) |
 | `not_attempted` `binding_invalid` | the binding fails the package's schema: a `destination` that is not a name beginning with a letter, or any other field |
 | `not_attempted` `unavailable` | the package is not loaded |
 
-A 2xx other than 202, such as the page a proxy or a gateway answers in the flow's place, is `notification_unreachable`:
-nothing may have reached Teams, and a pointer that did not arrive is better tried again than counted as delivered. The
-cost is the other way round, a flow that took the request and was answered wrongly on the way back posts the card twice.
-Keep the template's trigger and no Response action, so that the flow answers 202.
+Any 2xx is delivered, not only the 202 the template's flow answers: no Microsoft page gives the status of the Teams
+trigger itself, the answer comes from the host the URL names, and a 2xx tried again would post a card the flow may
+already have taken a second time. A lost answer is the other way round: when the flow's host does not answer, or the
+answer does not come back in time, after the flow took the request, the runtime tries once more, as for every transient
+failure, and the card may be posted twice. A 408 or a 5xx is tried again the same way and can post it twice as well: a
+flow can post the card and then answer one of them, by a Response action that times out or a gateway that fails after it
+took the request. A Workflows webhook takes no key that would let the flow see a repeat.
 
 Every refusal the plugin makes of the URL is made before any request. A failure never fails the approval or the question
 the pointer was about: nothing waits on a notification.
@@ -159,10 +166,11 @@ the pointer was about: nothing waits on a notification.
 - **It sends the pointer and nothing else**: no title, no buttons, no mention of its own making — the delivery contract
   allows none.
 - **A flow edited to another trigger, or to an action that does not post the card, is not read** the same way; keep the
-  template's trigger. A flow given a Response action answers what that action says, which is not 202 unless it says so,
-  and is not counted as delivered.
+  template's trigger. A flow given a Response action answers what that action says: a 2xx is counted as delivered whether
+  or not the card was posted, and anything else is a failure.
 - **It is not yet proven against a real tenant.** The answers it maps — the 401, 403 and 404 a wrong or deleted flow
   gets, a 429's `Retry-After`, whether a body other than a card is shown — are Microsoft's to confirm, and so is the status
   a real flow answers on success: 202 is documented only for the Logic Apps Request trigger, and the Teams pages give no
-  status at all, so a flow that answers another 2xx is reported as `notification_unreachable`. The first real post is the
+  status at all, so any 2xx is taken as delivered. No Microsoft page says what **Who can trigger the flow** set to
+  anything but **Anyone** answers either: a 401 is the likely answer, not a documented one. The first real post is the
   check.

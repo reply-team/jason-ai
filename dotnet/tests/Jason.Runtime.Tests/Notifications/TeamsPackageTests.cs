@@ -180,6 +180,40 @@ public sealed class TeamsPackageTests
         Assert.Equal(card.ToJsonString(), JsonNode.Parse(request.Body)!.ToJsonString());
     }
 
+    /// <summary>
+    /// The shape of the URL a Workflows flow gives today, since Microsoft moved these triggers from <c>logic.azure.com</c>
+    /// to <c>environment.api.powerplatform.com</c> (Power Platform message center MC1168342, the old endpoints ending on
+    /// 2025-11-30): a long environment host with the default port written out, a path under
+    /// <c>/powerautomate/automations/direct/workflows/</c>, and an <c>sp</c> parameter whose slashes are escaped. The
+    /// environment id, the workflow id and the signature are made up. The shipped package, its scheme line as published,
+    /// takes that URL as the whole URL a flow gives: it goes on to the plugin host, which refuses it only for its host,
+    /// named without the <c>:443</c>, the way the README tells a person to grant it. The same path and query sent to the
+    /// stand-in arrive as they were copied, the escaped slashes included, and the flow's 202 is delivered.
+    /// </summary>
+    [Fact]
+    public async Task The_url_a_flow_gives_today_is_taken_whole_and_its_host_is_granted_without_the_port()
+    {
+        const string environment = "default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com";
+        const string path = "/powerautomate/automations/direct/workflows/9f8e7d6c5b4a39281706f5e4d3c2b1a0/triggers/manual/paths/invoke";
+        var query = $"api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig={Sig}";
+        using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
+
+        var shipped = await DeliverAsync(flow, Url($"https://{environment}:443{path}?{query}"), shipped: true);
+
+        Assert.Equal((ChannelResult.Failed, "http_host_not_allowed", (FailureClass?)FailureClass.Permanent), (shipped.Result, shipped.Code, shipped.Class));
+        Assert.Contains($"'{environment}'", shipped.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(":443", shipped.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Sig, shipped.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(path, shipped.ToString(), StringComparison.Ordinal);
+        Assert.Empty(flow.Requests);
+
+        var outcome = await DeliverAsync(flow, Url($"http://{flow.HostKey}{path}?{query}"));
+
+        Assert.Equal(ChannelResult.Delivered, outcome.Result);
+        var request = Assert.Single(flow.Requests);
+        Assert.Equal(("POST", $"{path}?{query}"), (request.Method, request.Target));
+    }
+
     /// <summary>The parameters are not the plugin's to order: a URL with sig first is sent as it was given.</summary>
     [Fact]
     public async Task A_url_with_its_parameters_in_another_order_is_sent_as_given()
@@ -348,13 +382,13 @@ public sealed class TeamsPackageTests
 
     /// <summary>The binding names a destination and holds no part of a URL: a URL, a sig or a second field there is refused.</summary>
     [Theory]
-    [InlineData("destination", "https://prod-00.westus.logic.azure.com:443" + WorkflowPath + "?sig=" + Sig)]
+    [InlineData("destination", "https://default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com:443" + WorkflowPath + "?sig=" + Sig)]
     [InlineData("destination", "sig=" + Sig)]
     [InlineData("destination", "Sales")]
     [InlineData("destination", "")]
     [InlineData("destination", "4q")]
     [InlineData("destination", "-ops")]
-    [InlineData("url", "https://prod-00.westus.logic.azure.com:443" + WorkflowPath + "?sig=" + Sig)]
+    [InlineData("url", "https://default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com:443" + WorkflowPath + "?sig=" + Sig)]
     [InlineData("webhook", WorkflowPath)]
     public async Task A_binding_that_holds_anything_but_a_destination_s_name_is_refused_unrepeated(string field, string value)
     {
@@ -467,8 +501,10 @@ public sealed class TeamsPackageTests
     /// "If your workflow doesn't include a Response action, the endpoint responds immediately with the 202 Accepted status",
     /// which is the template the README tells a person to keep (<see cref="RequestTrigger"/>, the Logic Apps Request trigger
     /// page, the only page that gives a status for it: the Teams and Power Automate pages for "When a Teams webhook request is
-    /// received" give none, so that a real flow's success status is unconfirmed). Any other 2xx is not that answer, such as the page a proxy or a gateway answers in the flow's place, so nothing may have reached Teams and it is
-    /// tried once more, as Slack's and Telegram's are; a flow that is
+    /// received" give none, so that a real flow's success status is unconfirmed). Any other 2xx from the flow's host is taken
+    /// as accepted too: it is the host the URL names and nothing else answers for it, and a flow that took the pointer is not
+    /// asked to post it a second time, which retrying a 2xx would do (<c>notification.send.md</c>, "a pointer that may have
+    /// arrived is not sent twice"); a flow that is
     /// throttled answers 429 and Microsoft advises retrying with backoff (<see cref="ConnectorsUsing"/>, "Rate limiting for
     /// connectors"); a Response action's timeout is 408, and an endpoint answers 5xx when it cannot run the flow
     /// (<see cref="RequestTrigger"/>). Which status a wrong or regenerated signature or a deleted flow gets is not published,
@@ -476,9 +512,9 @@ public sealed class TeamsPackageTests
     /// </summary>
     [Theory]
     [InlineData(202, ChannelResult.Delivered, null, null)]
-    [InlineData(200, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
-    [InlineData(201, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
-    [InlineData(204, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
+    [InlineData(200, ChannelResult.Delivered, null, null)]
+    [InlineData(201, ChannelResult.Delivered, null, null)]
+    [InlineData(204, ChannelResult.Delivered, null, null)]
     [InlineData(408, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
     [InlineData(429, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
     [InlineData(500, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
@@ -579,10 +615,10 @@ public sealed class TeamsPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.2", plugin.Manifest.Version);
+        Assert.Equal("1.0.3", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.True(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
-        Assert.Equal(["prod-00.westus.logic.azure.com"], plugin.Manifest.Capabilities.Http.Hosts);
+        Assert.Equal(["default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com"], plugin.Manifest.Capabilities.Http.Hosts);
         Assert.Equal([UrlVariable], plugin.Manifest.Capabilities.Env!.Variables);
     }
 

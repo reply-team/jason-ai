@@ -2,6 +2,11 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.6
+
+Words only. The README says that a topic of digits and one `e` is better given a letter that is not `e`, and that the
+topics `true` and `false` are not usable, since the settings file reads them back as booleans.
+
 ## 1.0.5
 
 Words only. The README ends its set-up with a check: `jason status`, read under `notifications` and `plugin_grants`, with what it can and cannot see. It no longer sends the reader to `jason runtime status --human` for that.

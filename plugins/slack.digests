@@ -7,3 +7,4 @@
 # package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
 # in a diff is refused in review.
 1.0.0 sha256:cba4bc14aa70fd27feceb24ebdb608149fe4648ff35fde4940927c2133e448c9
+1.0.1 sha256:0d670c3ea85495cb8c441a377e39b07607a1913f71bb4089929b8ad59fcb2b01

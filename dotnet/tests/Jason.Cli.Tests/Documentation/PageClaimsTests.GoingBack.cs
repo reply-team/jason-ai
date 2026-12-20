@@ -60,7 +60,10 @@ public partial class PageClaimsTests
     /// HubSpot's 1.0.0 and its 1.0.1, Pushover's 1.0.0, Microsoft Teams' 1.0.0, the Resend email plugin's 1.0.0 and Pipedrive's 1.0.0, packages 0.48.7 never
     /// had, which the release after 0.52.4 first publishes, and ntfy's 1.0.4 and Telegram's 1.0.1, which the same release places for a
     /// topic or a chat id written in the settings file, and a words-only version of Discord, Pushover, Microsoft Teams,
-    /// Telegram, Resend email and ntfy (Discord's 1.0.2, Pushover's 1.0.1, Teams' 1.0.1, Telegram's 1.0.2, Resend email's 1.0.1 and ntfy's 1.0.5). A package a later release placed is data in the data directory that no release
+    /// Telegram, Resend email and ntfy (Discord's 1.0.2, Pushover's 1.0.1, Teams' 1.0.1, Telegram's 1.0.2, Resend email's 1.0.1 and ntfy's 1.0.5),
+    /// Microsoft Teams' 1.0.3, which the same release places for a flow's answer of any 2xx, Slack's 1.0.1, which it places for
+    /// a channel name of digits written in the settings file, and a words-only version of Discord, Pushover, Telegram, ntfy and
+    /// Resend email (Discord's 1.0.4, Pushover's 1.0.3, Telegram's 1.0.3, ntfy's 1.0.6 and Resend email's 1.0.2). A package a later release placed is data in the data directory that no release
     /// after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later release,
     /// or that a later release first publishes, is appended here.
     /// </summary>
@@ -93,6 +96,13 @@ public partial class PageClaimsTests
         ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
         ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
         ("pipedrive", "1.0.2 sha256:cc012841be5d438f365839c644881e0dc6b8dbe917677de96f5aebdf7130b233"),
+        ("teams", "1.0.3 sha256:429c4bbe00d2307be6716d0016f54791e549de642cf6973c073261e0395c634f"),
+        ("slack", "1.0.1 sha256:0d670c3ea85495cb8c441a377e39b07607a1913f71bb4089929b8ad59fcb2b01"),
+        ("discord", "1.0.4 sha256:9c48f50124ccd8b19a5924093684a000edccce64ffdc837032cf9b274cc7b96d"),
+        ("pushover", "1.0.3 sha256:6d4f9806a2197d6f28ecf45216e25a799b8f93ad17ef504c99b9c1710c8c4c9f"),
+        ("telegram", "1.0.3 sha256:e9146d9361583ffb2af30a6c7c5f4a10bdecfa76c0c45299faed929421ac793a"),
+        ("ntfy", "1.0.6 sha256:95948f60aa683503c0eeab9e22efd86929aa96ff9c1dd98769a94d5db7e1cc84"),
+        ("resend-email", "1.0.2 sha256:6f2bfedc7e065aaf89e43e11808043b42f52c825b533b22ed80823f75696aa5c"),
     ];
 
     /// <summary>

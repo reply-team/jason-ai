@@ -1,6 +1,6 @@
 manifest_version: 1
 id: ntfy
-version: 1.0.5
+version: 1.0.6
 kind: notification
 name: ntfy
 description: Delivers Jason's notifications to an ntfy topic - the pointer the runtime composes, and nothing else.
