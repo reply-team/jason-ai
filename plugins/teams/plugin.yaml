@@ -25,8 +25,9 @@ binding:
   type: object
   properties:
     # The name of the destination, a key of Plugins:Config:teams holding that destination's whole URL; without it, url.
-    # A name, never a part of a URL: the URL is the credential.
+    # A name, never a part of a URL: the URL is the credential. It begins with a letter, since the settings file reads a
+    # value of digits alone back as a number, which this schema of text refuses.
     destination:
       type: string
-      pattern: "^[a-z0-9][a-z0-9_-]{0,39}$"
+      pattern: "^[a-z][a-z0-9_-]{0,39}$"
   additionalProperties: false

@@ -95,9 +95,11 @@ shown as a toast; `jason runtime status --human` says what each channel did last
 
 ## A second Teams channel
 
-Make a second flow, and put its URL beside the first under a name of your choosing — lower-case letters, digits, `-` and
-`_`, such as `"sales": "https://…"` under `Plugins:Config:teams` — and name it in the binding:
-`"Binding": { "destination": "sales" }`. The binding holds that name and nothing else; a binding that holds a URL, or any
+Make a second flow, and put its URL beside the first under a name of your choosing — a lower-case letter, then lower-case
+letters, digits, `-` and `_`, such as `"sales": "https://…"` under `Plugins:Config:teams` — and name it in the binding:
+`"Binding": { "destination": "sales" }`. The name begins with a letter because a value of digits alone in
+`settings.json` is read back as a number, not as text
+([routing.md](../../docs/routing.md), "What a global binding cannot express"), and the binding takes text. The binding holds that name and nothing else; a binding that holds a URL, or any
 field but `destination`, is refused. The installation still has one `teams` channel: to post to two at once, a second
 package under another id is needed, as for any notification plugin. `TEAMS_WEBHOOK_URL` stands in for the default
 destination only, the one a binding without a `destination` reads.
@@ -116,7 +118,7 @@ text or the host's.
 | `failed` `notification_refused` (permanent) | any other answer, such as 400 for a body the flow does not read |
 | `failed` `http_host_not_allowed` (permanent) | the grant does not name the URL's host. The refusal names the host, never the path or the query |
 | `failed` `capability_not_granted` (permanent) | no host is granted to the package at all |
-| `not_attempted` `binding_invalid` | the binding fails the package's schema: a `destination` that is not a name, or any other field |
+| `not_attempted` `binding_invalid` | the binding fails the package's schema: a `destination` that is not a name beginning with a letter, or any other field |
 | `not_attempted` `unavailable` | the package is not loaded |
 
 Every refusal the plugin makes of the URL is made before any request. A failure never fails the approval or the question

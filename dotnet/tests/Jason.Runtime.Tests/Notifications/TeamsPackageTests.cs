@@ -13,6 +13,7 @@ using Jason.Runtime.Tests.Documentation;
 using Jason.Runtime.Tests.Plugins;
 using Jason.Runtime.Tests.Plugins.Invocation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Jason.Runtime.Tests.Notifications;
 
@@ -328,6 +329,8 @@ public sealed class TeamsPackageTests
     [InlineData("destination", "sig=" + Sig)]
     [InlineData("destination", "Sales")]
     [InlineData("destination", "")]
+    [InlineData("destination", "4q")]
+    [InlineData("destination", "-ops")]
     [InlineData("url", "https://prod-00.westus.logic.azure.com:443" + WorkflowPath + "?sig=" + Sig)]
     [InlineData("webhook", WorkflowPath)]
     public async Task A_binding_that_holds_anything_but_a_destination_s_name_is_refused_unrepeated(string field, string value)
@@ -350,11 +353,54 @@ public sealed class TeamsPackageTests
         }
     }
 
+    /// <summary>
+    /// The binding and the URL as a person writes them, in the settings file, read by the runtime's own binder and handed
+    /// to the channel the settings name, rather than an object a test makes. A settings value of digits alone is read back
+    /// as a number, so a name that is digits alone could never pass a schema of text: a destination begins with a letter.
+    /// (Nor could such a name be a key of <c>Plugins:Config:teams</c>: the settings read a key of digits as a list's index,
+    /// and the runtime does not start, so the digits' URL here stands under <c>url</c>.)
+    /// </summary>
+    [Theory]
+    [InlineData("sales", "sales", true)]
+    [InlineData("2026", "url", false)]
+    public async Task The_binding_and_the_url_are_read_from_the_settings_file_as_a_person_writes_them(string destination, string key, bool delivered)
+    {
+        using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
+        var config = new Dictionary<string, string> { [key] = UrlOf(flow) };
+
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, flow.HostKey, config, shipped: false);
+            var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
+            settings["Notifications"] = new JsonObject
+            {
+                ["Plugins"] = new JsonObject { [Id] = new JsonObject { ["Binding"] = new JsonObject { ["destination"] = destination } } },
+            };
+            File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+        });
+        var options = api.Resolve<IOptionsMonitor<NotificationsOptions>>().CurrentValue;
+        var channel = Assert.Single(api.Resolve<INotificationChannels>().Resolve(options), candidate => candidate.Name == Id);
+
+        var outcome = await channel.DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        if (delivered)
+        {
+            Assert.Equal(ChannelResult.Delivered, outcome.Result);
+            Assert.EndsWith($"sig={Sig}", Assert.Single(flow.Requests).Target, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Equal((ChannelResult.NotAttempted, NotAttemptedReasons.BindingInvalid), (outcome.Result, outcome.Reason));
+            Assert.Empty(flow.Requests);
+        }
+    }
+
     [Theory]
     [InlineData("ops")]
     [InlineData("sales-emea")]
     [InlineData("team_2")]
-    public async Task A_destination_s_name_is_lower_case_letters_digits_dashes_and_underscores(string name)
+    [InlineData("q4")]
+    public async Task A_destination_s_name_is_a_lower_case_letter_then_letters_digits_dashes_and_underscores(string name)
     {
         using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
 
