@@ -1,0 +1,32 @@
+manifest_version: 1
+id: resend-email
+version: 1.0.0
+kind: notification
+name: Resend email
+description: Delivers Jason's notifications as an email sent through Resend - the pointer the runtime composes, and nothing else.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/resend-email
+contracts:
+  protocol: [1]
+  # The delivery contract this package performs, notification.send version 1. A notification plugin implements no
+  # canonical operation: the `operations` list names versions of the delivery contract.
+  operations: [1]
+capabilities:
+  http:
+    # Resend's API, one host for every account.
+    hosts: [api.resend.com]
+  env:
+    # The API key, the sender and the recipient, each read with host.env where Plugins:Config:resend-email says nothing and
+    # the binding names no destination. The key is sent as a bearer header and is never part of the binding; the two
+    # addresses are not secrets but are a person's own, and are kept out of the binding with it.
+    variables: [RESEND_API_KEY, RESEND_FROM, RESEND_TO]
+binding:
+  type: object
+  properties:
+    # The name of a second recipient, whose address is the key <name>_to of Plugins:Config:resend-email; without it, to.
+    # A name, never an address: it starts with a letter because a settings file reads a string of digits back as a number,
+    # which the binding's schema would then refuse. The two names true and false are read back as booleans in the same way
+    # and are refused likewise; the pattern's dialect has no look-ahead to leave them out, so the README names them.
+    destination:
+      type: string
+      pattern: "^[a-z][a-z0-9_-]{0,39}$"
+  additionalProperties: false

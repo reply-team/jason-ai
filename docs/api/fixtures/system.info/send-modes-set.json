@@ -230,7 +230,7 @@
         "installed": null
       },
       {
-        "id": "slack",
+        "id": "resend-email",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
@@ -239,7 +239,7 @@
         "installed": null
       },
       {
-        "id": "teams",
+        "id": "slack",
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
@@ -248,11 +248,20 @@
         "installed": null
       },
       {
+        "id": "teams",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-9"
+        },
+        "installed": null
+      },
+      {
         "id": "telegram",
         "state": "not_installed",
         "released": {
           "version": "1.0.1",
-          "digest": "sha256:recorded-9"
+          "digest": "sha256:recorded-10"
         },
         "installed": null
       }
