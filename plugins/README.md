@@ -33,10 +33,11 @@ The index so far:
 | [`slack/`](slack/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Slack channel. Its README says how it is installed from the release, how to make the bot, the settings that name the channel, the token, and every outcome it reports. |
 | [`telegram/`](telegram/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — sent to a Telegram chat by a bot you make. Its README says how it is installed from the release, how to make the bot, the settings that name the chat, the token, and every outcome it reports. |
 | [`discord/`](discord/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Discord channel by a webhook you make. Its README says how it is installed from the release, how to make the webhook, the settings that hold its id and token, every outcome it reports, and that it is proven against Discord's documentation only. |
+| [`hubspot/`](hubspot/README.md) | the subscription contract `subscription.handle`: one note on the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, never a reply's text; it changes and deletes nothing, and creates a contact only where you turn that on. Its README says how it is installed from the release, the token, the grants, what becomes of each line, every failure it reports, and what is proven against HubSpot's documentation only. |
 
 Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's,
-Slack's and Telegram's from 0.32.0, and Discord's from 0.52.5, as `jason-plugin-<id>.zip`, and `jason plugin install <id>`
-places it.
+Slack's and Telegram's from 0.32.0, and Discord's and HubSpot's from 0.52.5, as `jason-plugin-<id>.zip`, and
+`jason plugin install <id>` places it.
 
 [`reply.digests`](reply.digests) lists the digest of each version the Reply package has had from 0.9.0 on, and of the
 earlier versions a release published — the digest `jason plugin list` reports for an installed copy, whole in its JSON
@@ -44,8 +45,8 @@ answer; `--human` shows the first twelve hexadecimal characters after `sha256:` 
 package against its version's line, and a copy whose digest is not its version's line is not that version.
 [`journal-forwarder.digests`](journal-forwarder.digests) does the same for the journal forwarder's package, from 1.0.0,
 the package 0.29.0 shipped in its tree; [`ntfy.digests`](ntfy.digests) for ntfy's, from the 1.0.0 that 0.2.0 shipped in
-its tree; and [`slack.digests`](slack.digests), [`telegram.digests`](telegram.digests) and [`discord.digests`](discord.digests) for
-Slack's, Telegram's and Discord's.
+its tree; and [`slack.digests`](slack.digests), [`telegram.digests`](telegram.digests), [`discord.digests`](discord.digests) and
+[`hubspot.digests`](hubspot.digests) for Slack's, Telegram's, Discord's and HubSpot's.
 
 **Writing one?** [docs/plugins.md](../docs/plugins.md) is the author's guide — package layout, every
 manifest rule and its problem code, the Host SDK with every limit, capabilities and grants, the
