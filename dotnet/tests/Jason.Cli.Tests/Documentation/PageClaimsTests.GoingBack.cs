@@ -56,13 +56,13 @@ public partial class PageClaimsTests
     /// 1.9.0, which the release after 0.50 places for a send that did not go, and Reply's 0.19.1, which 0.50 places for a
     /// reply's text written as the person it reaches reads it, and its 0.20.0, which the release after 0.50 places for a
     /// message sent into the thread of the email it follows, and its 0.20.1, which the release after 0.51.1 places for the
-    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, Discord's 1.0.0 and its 1.0.1,
-    /// HubSpot's 1.0.0 and its 1.0.1, Pushover's 1.0.0, Microsoft Teams' 1.0.0, the Resend email plugin's 1.0.0 and Pipedrive's 1.0.0, packages 0.48.7 never
-    /// had, which the release after 0.52.4 first publishes, and ntfy's 1.0.4 and Telegram's 1.0.1, which the same release places for a
-    /// topic or a chat id written in the settings file, and a words-only version of Discord, Pushover, Microsoft Teams,
-    /// Telegram, Resend email and ntfy (Discord's 1.0.2, Pushover's 1.0.1, Teams' 1.0.1, Telegram's 1.0.2, Resend email's 1.0.1 and ntfy's 1.0.5). A package a later release placed is data in the data directory that no release
-    /// after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later release,
-    /// or that a later release first publishes, is appended here.
+    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs; and then, in the order the lines were
+    /// appended, every version the release after 0.52.4 records: each version of the six plugins it first publishes,
+    /// packages 0.48.7 never had (Discord, HubSpot, Pushover, Microsoft Teams, the Resend email plugin and Pipedrive), and
+    /// each later version of a package an earlier release published (ntfy's 1.0.4 and Telegram's 1.0.1 first, for a topic
+    /// or a chat id written in the settings file). A package a later release placed is data in the data directory that no
+    /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
+    /// release, or that a later release first publishes, is appended here.
     /// </summary>
     private static readonly (string Plugin, string Line)[] PackagesAfter049 =
     [

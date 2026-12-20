@@ -96,6 +96,7 @@ public static class ReleaseAssets
     /// </summary>
     public const string TeamsPlugin = "jason-plugin-teams.zip";
 
+    /// <summary>
     /// The Resend email plugin's package: the files of <c>plugins/resend-email</c> at the release's tag, at the archive's
     /// root, published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install resend-email</c>.
     /// </summary>
