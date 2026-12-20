@@ -143,5 +143,7 @@ the pointer was about: nothing waits on a notification.
   template's trigger. A flow given a Response action answers what that action says, which is not 202 unless it says so,
   and is not counted as delivered.
 - **It is not yet proven against a real tenant.** The answers it maps — the 401, 403 and 404 a wrong or deleted flow
-  gets, a 429's `Retry-After`, whether a body other than a card is shown — are Microsoft's to confirm; the first real post
-  is the check.
+  gets, a 429's `Retry-After`, whether a body other than a card is shown — are Microsoft's to confirm, and so is the status
+  a real flow answers on success: 202 is documented only for the Logic Apps Request trigger, and the Teams pages give no
+  status at all, so a flow that answers another 2xx is reported as `notification_unreachable`. The first real post is the
+  check.

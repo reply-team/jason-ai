@@ -460,8 +460,9 @@ public sealed class TeamsPackageTests
     /// <summary>
     /// The HTTP status decides; no page documents a body the plugin could read. A 202 is the one answer Microsoft documents:
     /// "If your workflow doesn't include a Response action, the endpoint responds immediately with the 202 Accepted status",
-    /// which is the template the README tells a person to keep (<see cref="RequestTrigger"/>). Any other 2xx is not that
-    /// answer, such as the page a proxy or a gateway answers in the flow's place, so nothing may have reached Teams and it is
+    /// which is the template the README tells a person to keep (<see cref="RequestTrigger"/>, the Logic Apps Request trigger
+    /// page, the only page that gives a status for it: the Teams and Power Automate pages for "When a Teams webhook request is
+    /// received" give none, so that a real flow's success status is unconfirmed). Any other 2xx is not that answer, such as the page a proxy or a gateway answers in the flow's place, so nothing may have reached Teams and it is
     /// tried once more, as Slack's and Telegram's are; a flow that is
     /// throttled answers 429 and Microsoft advises retrying with backoff (<see cref="ConnectorsUsing"/>, "Rate limiting for
     /// connectors"); a Response action's timeout is 408, and an endpoint answers 5xx when it cannot run the flow
