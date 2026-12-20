@@ -2,6 +2,12 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.1
+
+Words only. The README no longer lists `http_host_not_allowed` among the outcomes: the manifest asks for one host, so a grant
+of any other host is dropped when the package is loaded and the package stands with no host, which is
+`capability_not_granted`, and that row now says so.
+
 ## 1.0.0
 
 First release. Performs the delivery contract `notification.send` version 1: Jason's pointer, sent as the title and text of

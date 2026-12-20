@@ -179,7 +179,7 @@
         "id": "discord",
         "state": "not_installed",
         "released": {
-          "version": "1.0.1",
+          "version": "1.0.2",
           "digest": "sha256:recorded-1"
         },
         "installed": null
@@ -215,7 +215,7 @@
         "id": "pushover",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.1",
           "digest": "sha256:recorded-5"
         },
         "installed": null
@@ -251,7 +251,7 @@
         "id": "teams",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.1",
           "digest": "sha256:recorded-9"
         },
         "installed": null
@@ -260,7 +260,7 @@
         "id": "telegram",
         "state": "not_installed",
         "released": {
-          "version": "1.0.1",
+          "version": "1.0.2",
           "digest": "sha256:recorded-10"
         },
         "installed": null

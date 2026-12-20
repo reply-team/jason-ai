@@ -59,7 +59,8 @@ public partial class PageClaimsTests
     /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, Discord's 1.0.0 and its 1.0.1,
     /// HubSpot's 1.0.0 and its 1.0.1, Pushover's 1.0.0, Microsoft Teams' 1.0.0 and the Resend email plugin's 1.0.0, packages 0.48.7 never
     /// had, which the release after 0.52.4 first publishes, and ntfy's 1.0.4 and Telegram's 1.0.1, which the same release places for a
-    /// topic or a chat id written in the settings file. A package a later release placed is data in the data directory that no release
+    /// topic or a chat id written in the settings file, and a words-only version of Discord, Pushover, Microsoft Teams and
+    /// Telegram (Discord's 1.0.2, Pushover's 1.0.1, Teams' 1.0.1 and Telegram's 1.0.2). A package a later release placed is data in the data directory that no release
     /// after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later release,
     /// or that a later release first publishes, is appended here.
     /// </summary>
@@ -79,6 +80,10 @@ public partial class PageClaimsTests
         ("ntfy", "1.0.4 sha256:14e8ba97b88ebe1dcc478fcc3f8589ec63ca0ac73736cd7c41990b73b9f0c3b9"),
         ("telegram", "1.0.1 sha256:b3c4973cdc5421be188bd11295190ee317fc5fd4e120c2e1f9d1a71d92616555"),
         ("resend-email", "1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17"),
+        ("discord", "1.0.2 sha256:4026192ce49c6d487bf6e47843d43cac5d22d58bd5a0129770680a1dfb1eb823"),
+        ("pushover", "1.0.1 sha256:3460be86a1350e82a810785ded69f0f66a50f8c5e17491030bedaaf40b14fae3"),
+        ("teams", "1.0.1 sha256:bb03e824d6f2e2bd0530c57bcdb3b290adec79b6572660c1882fa695802620b5"),
+        ("telegram", "1.0.2 sha256:1c8462a14855897b6ec3832d24a6313687338407a0e9f316f7c4c2dc561235ee"),
     ];
 
     /// <summary>

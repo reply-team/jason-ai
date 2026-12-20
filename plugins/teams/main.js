@@ -16,7 +16,7 @@ function problem(url) {
     return "is not an " + SCHEME.slice(0, -3) + " URL";
   }
   if (/[\s#]/.test(url)) {
-    return "holds a space or a #";
+    return "has a space or a #";
   }
   const rest = url.slice(SCHEME.length);
   const slash = rest.indexOf("/");

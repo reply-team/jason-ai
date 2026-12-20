@@ -10,3 +10,4 @@
 # package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
 # in a diff is refused in review.
 1.0.0 sha256:b17111b556c88edc9905912bc5b2b71d4590bc97d0cdc0ca2851051d156b8aae
+1.0.1 sha256:3460be86a1350e82a810785ded69f0f66a50f8c5e17491030bedaaf40b14fae3

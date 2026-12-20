@@ -2,6 +2,11 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+Words only. The README now says that a number is sent as JavaScript writes it, so `1e5` reaches the chat `100000`, where it
+said that anything but an id or an `@name` is refused.
+
 ## 1.0.1
 
 A chat id written in `settings.json` is sent. That file is read through a string store that turns an id back into a
