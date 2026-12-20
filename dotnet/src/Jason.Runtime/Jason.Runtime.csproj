@@ -37,6 +37,7 @@
     <EmbeddedResource Include="../../../plugins/hubspot/**/*" Exclude="../../../plugins/hubspot/**/.*;../../../plugins/hubspot/**/.*/**" LogicalName="ReleasedPlugins/hubspot/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/pushover/**/*" Exclude="../../../plugins/pushover/**/.*;../../../plugins/pushover/**/.*/**" LogicalName="ReleasedPlugins/pushover/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/teams/**/*" Exclude="../../../plugins/teams/**/.*;../../../plugins/teams/**/.*/**" LogicalName="ReleasedPlugins/teams/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/resend-email/**/*" Exclude="../../../plugins/resend-email/**/.*;../../../plugins/resend-email/**/.*/**" LogicalName="ReleasedPlugins/resend-email/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/pipedrive/**/*" Exclude="../../../plugins/pipedrive/**/.*;../../../plugins/pipedrive/**/.*/**" LogicalName="ReleasedPlugins/pipedrive/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 

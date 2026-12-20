@@ -68,11 +68,12 @@ package look like one edited here, so `jason status` would not say it was left b
 of each version the Reply package has had from 0.9.0 on, and of the earlier versions a release published, in
 [`plugins/reply.digests`](../plugins/reply.digests), and of each version the journal forwarder's has had, from the 1.0.0
 that 0.29.0 shipped in its tree, in [`plugins/journal-forwarder.digests`](../plugins/journal-forwarder.digests); ntfy's,
-Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams' and Pipedrive's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
+Slack's, Telegram's, Discord's, HubSpot's, Pushover's, Microsoft Teams', Resend email's and Pipedrive's have lists of their own beside it, [`plugins/ntfy.digests`](../plugins/ntfy.digests), from
 the 1.0.0 that 0.2.0 shipped in its tree, [`plugins/slack.digests`](../plugins/slack.digests),
 [`plugins/telegram.digests`](../plugins/telegram.digests), [`plugins/discord.digests`](../plugins/discord.digests),
 [`plugins/hubspot.digests`](../plugins/hubspot.digests), [`plugins/pushover.digests`](../plugins/pushover.digests),
-[`plugins/teams.digests`](../plugins/teams.digests) and [`plugins/pipedrive.digests`](../plugins/pipedrive.digests).
+[`plugins/teams.digests`](../plugins/teams.digests), [`plugins/resend-email.digests`](../plugins/resend-email.digests) and
+[`plugins/pipedrive.digests`](../plugins/pipedrive.digests).
 
 ## 3. The manifest
 
@@ -368,11 +369,11 @@ address alone; neither installs anything, and Install, a button right under the 
 sentence of fixed words as the person's own message ([docs/cards.md](cards.md)).
 
 Installing a plugin is placing its directory in `~/.jason/plugins/` (override the data directory
-with `JASON_DATA_DIR`). Eight packages of this repository are also published with every release: the Reply
+with `JASON_DATA_DIR`). Eleven packages of this repository are also published with every release: the Reply
 plugin from 0.11.0 on as `jason-plugin-reply.zip`, the journal forwarder from 0.30.0 on as
 `jason-plugin-journal-forwarder.zip`, and ntfy, Slack and Telegram from 0.32.0 on as `jason-plugin-ntfy.zip`,
-`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams and Pipedrive
-from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip` and `jason-plugin-pipedrive.zip`, laid out the same way, and the release's
+`jason-plugin-slack.zip` and `jason-plugin-telegram.zip`, each with its files at the archive's root, and Discord, HubSpot, Pushover, Microsoft Teams, Resend email and Pipedrive
+from 0.52.5 on as `jason-plugin-discord.zip`, `jason-plugin-hubspot.zip`, `jason-plugin-pushover.zip`, `jason-plugin-teams.zip`, `jason-plugin-resend-email.zip` and `jason-plugin-pipedrive.zip`, laid out the same way, and the release's
 `manifest.json`
 names each with the content digest of the tree it unpacks to. `jason plugin install <id>`
 installs a package the release you run publishes: it downloads the file the manifest names, from that

@@ -35,6 +35,7 @@ at this version and released only after its tests passed.
 | `jason-plugin-hubspot.zip` | the HubSpot plugin's package: the files of `plugins/hubspot` at `v{{version}}`, which `jason plugin install hubspot` places in `~/.jason/plugins/hubspot` |
 | `jason-plugin-pushover.zip` | the Pushover plugin's package: the files of `plugins/pushover` at `v{{version}}`, which `jason plugin install pushover` places in `~/.jason/plugins/pushover` |
 | `jason-plugin-teams.zip` | the Microsoft Teams plugin's package: the files of `plugins/teams` at `v{{version}}`, which `jason plugin install teams` places in `~/.jason/plugins/teams` |
+| `jason-plugin-resend-email.zip` | the Resend email plugin's package: the files of `plugins/resend-email` at `v{{version}}`, which `jason plugin install resend-email` places in `~/.jason/plugins/resend-email` |
 | `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at `v{{version}}`, which `jason plugin install pipedrive` places in `~/.jason/plugins/pipedrive` |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |
 | `jason-skills.zip` | the skills' package: `skills/` at `v{{version}}` and a `source.json` naming the tag and its commit, which `jason skills install` deploys when it is given no `--source` |
@@ -62,7 +63,7 @@ included) and `THIRD-PARTY-NOTICES`, nothing else. The Reply plugin's package is
 `checksums.txt` and the manifest's content digest; step 3 of `docs/golden-path.md` runs it. The journal forwarder's
 package is installed the same way, by `jason plugin install journal-forwarder`, into
 `~/.jason/plugins/journal-forwarder`; its README says how a receiver on another host takes a grant and a configuration
-and no edit of the package. The packages of ntfy, Slack, Telegram, Discord, Pushover and Microsoft Teams are installed the same way, each by
+and no edit of the package. The packages of ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams and Resend email are installed the same way, each by
 `jason plugin install <id>`, into `~/.jason/plugins/<id>`; each one's README says what it takes to name it as a
 notification channel. The HubSpot plugin's package is installed the same way, by `jason plugin install hubspot`, into
 `~/.jason/plugins/hubspot`; its README says how its token, grants and subscriptions are given. The Pipedrive plugin's package is installed the same

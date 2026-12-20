@@ -122,6 +122,15 @@ Your agent can offer a plugin from the conversation when you ask for something J
   accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
   only, by tests against a stand-in that answers as that documentation says; it has not yet posted to Teams itself.
   [The Microsoft Teams plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/teams/README.md).
+- **Jason's notifications reach an inbox, by email through Resend.** A new plugin of Jason's own, `resend-email`, sends the
+  pointer Jason sends when something waits for you or went wrong as one plain-text email, through your Resend account. The
+  release publishes its package, and `jason plugin install resend-email` places it. The API key, the sender and the
+  recipient are read only from `Plugins:Config:resend-email` or from variables you grant, never from the binding, and none
+  of the three is written to a log line or repeated in a failure. Resend's test sender writes only to your own account's
+  address; any other recipient needs a sender on a domain you have verified in Resend. The plugin is proven against Resend's
+  published documentation only, by tests against a stand-in that answers as that documentation says; it has not yet sent an
+  email through Resend itself.
+  [The Resend email plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/resend-email/README.md).
 - **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
   Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
   soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes

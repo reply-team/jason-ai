@@ -57,8 +57,8 @@ public partial class PageClaimsTests
     /// reply's text written as the person it reaches reads it, and its 0.20.0, which the release after 0.50 places for a
     /// message sent into the thread of the email it follows, and its 0.20.1, which the release after 0.51.1 places for the
     /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, Discord's 1.0.0 and its 1.0.1,
-    /// HubSpot's 1.0.0 and its 1.0.1, Pushover's 1.0.0, Microsoft Teams' 1.0.0 and Pipedrive's 1.0.0, packages 0.48.7 never had, which the
-    /// release after 0.52.4 first publishes, and ntfy's 1.0.4 and Telegram's 1.0.1, which the same release places for a
+    /// HubSpot's 1.0.0 and its 1.0.1, Pushover's 1.0.0, Microsoft Teams' 1.0.0, the Resend email plugin's 1.0.0 and Pipedrive's 1.0.0, packages 0.48.7 never
+    /// had, which the release after 0.52.4 first publishes, and ntfy's 1.0.4 and Telegram's 1.0.1, which the same release places for a
     /// topic or a chat id written in the settings file. A package a later release placed is data in the data directory that no release
     /// after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later release,
     /// or that a later release first publishes, is appended here.
@@ -78,6 +78,7 @@ public partial class PageClaimsTests
         ("teams", "1.0.0 sha256:786609800a162930b94d4ab943e238a0e48f6973c1255872463457283d4899a9"),
         ("ntfy", "1.0.4 sha256:14e8ba97b88ebe1dcc478fcc3f8589ec63ca0ac73736cd7c41990b73b9f0c3b9"),
         ("telegram", "1.0.1 sha256:b3c4973cdc5421be188bd11295190ee317fc5fd4e120c2e1f9d1a71d92616555"),
+        ("resend-email", "1.0.0 sha256:68f8e695b5482205d98022b279233d6672c9b43e91487cc803af064e752dcf17"),
         ("pipedrive", "1.0.0 sha256:25920dd00ff91050507c077678ec5d00ae00929acdd14b9ad1328402312bf8b4"),
     ];
 
