@@ -33,6 +33,7 @@ at this version and released only after its tests passed.
 | `jason-plugin-telegram.zip` | the Telegram plugin's package: the files of `plugins/telegram` at `v{{version}}`, which `jason plugin install telegram` places in `~/.jason/plugins/telegram` |
 | `jason-plugin-discord.zip` | the Discord plugin's package: the files of `plugins/discord` at `v{{version}}`, which `jason plugin install discord` places in `~/.jason/plugins/discord` |
 | `jason-plugin-hubspot.zip` | the HubSpot plugin's package: the files of `plugins/hubspot` at `v{{version}}`, which `jason plugin install hubspot` places in `~/.jason/plugins/hubspot` |
+| `jason-plugin-pipedrive.zip` | the Pipedrive plugin's package: the files of `plugins/pipedrive` at `v{{version}}`, which `jason plugin install pipedrive` places in `~/.jason/plugins/pipedrive` |
 | `jason-ui.zip` | the UI's package, the build Jason Desktop draws: `ui/` built at `v{{version}}`, which `jason ui install` places as the default UI |
 | `jason-skills.zip` | the skills' package: `skills/` at `v{{version}}` and a `source.json` naming the tag and its commit, which `jason skills install` deploys when it is given no `--source` |
 | `jason-desktop-windows-x64-setup.exe` | Jason Desktop for Windows on x64: the installer, signed |
@@ -62,7 +63,8 @@ package is installed the same way, by `jason plugin install journal-forwarder`, 
 and no edit of the package. The packages of ntfy, Slack, Telegram and Discord are installed the same way, each by
 `jason plugin install <id>`, into `~/.jason/plugins/<id>`; each one's README says what it takes to name it as a
 notification channel. The HubSpot plugin's package is installed the same way, by `jason plugin install hubspot`, into
-`~/.jason/plugins/hubspot`; its README says how its token, grants and subscriptions are given. The UI's package is placed by `jason ui install`, which the install guide runs and
+`~/.jason/plugins/hubspot`; its README says how its token, grants and subscriptions are given. The Pipedrive plugin's package is installed the same
+way, by `jason plugin install pipedrive`, into `~/.jason/plugins/pipedrive`; its README says the same of its own. The UI's package is placed by `jason ui install`, which the install guide runs and
 `jason update apply` runs at its end.
 On Linux the executable needs the ICU library (`libicu`), which desktop distributions carry and minimal
 images may not, and which the deb recommends.

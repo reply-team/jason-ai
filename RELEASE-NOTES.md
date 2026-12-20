@@ -104,6 +104,22 @@ Your agent can offer a plugin from the conversation when you ask for something J
   plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
+- **What Jason did lands on the Pipedrive person.** A new plugin of Jason's own, `pipedrive`, adds one note to the
+  Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as
+  soon as Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes
+  nothing in Pipedrive and creates no deal; it creates a person only for a message Jason sent, and only where you turn
+  `create_persons` on. The person is found by an exact search for the email address, which Pipedrive's API takes in the
+  search's query, so the address is sent to Pipedrive there; it is in no log line, failure or envelope of Jason's, and the
+  token travels in a header, never in a URL. Where several persons hold the address, the note goes to the one with the
+  lowest id, every time. A fact handed to the plugin again, after a restart, a retry or a rewind, finds its note on the
+  person's list of notes and writes no second, except where one send's two kinds are written in the same second, as its
+  README says. A token that stops working, or the company's daily budget of requests, leaves the lines in between
+  unwritten until you rewind them, and the README says how. The release publishes its package, and
+  `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
+  rather than in `settings.json`. The plugin is proven against Pipedrive's documentation only, by tests against a
+  stand-in that answers as that documentation says; it has not yet written to a real Pipedrive account, and its README
+  lists what that leaves open.
+  [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
 
 ## Upgrading from 0.52.3
 

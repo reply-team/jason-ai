@@ -35,6 +35,7 @@
     <EmbeddedResource Include="../../../plugins/telegram/**/*" Exclude="../../../plugins/telegram/**/.*;../../../plugins/telegram/**/.*/**" LogicalName="ReleasedPlugins/telegram/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/discord/**/*" Exclude="../../../plugins/discord/**/.*;../../../plugins/discord/**/.*/**" LogicalName="ReleasedPlugins/discord/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../plugins/hubspot/**/*" Exclude="../../../plugins/hubspot/**/.*;../../../plugins/hubspot/**/.*/**" LogicalName="ReleasedPlugins/hubspot/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../plugins/pipedrive/**/*" Exclude="../../../plugins/pipedrive/**/.*;../../../plugins/pipedrive/**/.*/**" LogicalName="ReleasedPlugins/pipedrive/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
   <!-- A friend assembly, for the numbers its tests read from the code rather than copy, and for two internal test
