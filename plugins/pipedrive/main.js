@@ -6,7 +6,8 @@
 //
 // Pipedrive finds a person by address only through its search, a GET whose query carries the address, as Pipedrive's API
 // asks. The plugin host logs a request's path, never its query, and no log line, failure or envelope of this plugin carries
-// an address either. The token travels in the x-api-token header alone, never in a URL.
+// an address either. The one read that finds a person otherwise, the list of the newest persons before a create, has no
+// address in its URL at all. The token travels in the x-api-token header alone, never in a URL.
 
 // Pipedrive's API, on the one host its reference names for every company: persons on version 2, notes on version 1, where
 // Pipedrive keeps them. One constant for each generation, so a later version is a one-line change.
@@ -16,8 +17,12 @@ const V2 = HOST + "/api/v2";
 
 // The search returns at most 100 persons at a time; the replay check reads 100 notes at a page, eight pages at most. A page
 // of 100 stays far under the plugin host's cap on an answer (4 MiB by default) even where the notes are long, pasted email
-// threads; Pipedrive takes a note of up to about 100,000 characters.
+// threads; Pipedrive takes a note of up to about 100,000 characters. The guard before a create reads the newest 100 persons
+// of the company in one page: every person's answer carries all its custom fields (the list's `custom_fields` parameter
+// narrows them to at most 15 named keys, and leaving it out returns all of them), so the page stays at Pipedrive's default
+// of 100 and does not go to its maximum of 500.
 const SEARCH_LIMIT = 100;
+const NEWEST = 100;
 const PAGE = 100;
 const PAGES = 8;
 
@@ -71,8 +76,9 @@ function sendKey(plugin, message, line) {
 // Each kind's fact: who it is about, the note's paragraphs (every inserted value escaped), its key and its moment, and
 // whether a person missing in Pipedrive may be created for it. Only a message Jason sent may create one, and every other
 // kind about the same person finds the person that message made, or is skipped. Its chain runs one line at a time, and each
-// line searches before it creates; that keeps two sends to one new address from making two persons only while Pipedrive's
-// search already shows the person the first one made, which its pages do not say.
+// line searches twice and then reads the newest persons of the company before it creates; that keeps two sends to one new
+// address from making two persons only while the search or the list shows the person the first one made, which Pipedrive's
+// pages do not say of either.
 const KINDS = {
   message_sent_observed(line, n) {
     return {
@@ -149,11 +155,13 @@ const KINDS = {
 };
 
 // One request to Pipedrive: a GET, or a POST with a JSON body. The token goes in the x-api-token header, as Pipedrive's
-// reference asks for every request, and never in a URL. Ten seconds a call, so the most calls one line takes (the search,
-// the search again, which may find a person made meanwhile with notes of its own, eight pages of the check and the note:
-// eleven) fit within the invocation's two minutes. A line that creates takes five: a person just made has no note yet.
+// reference asks for every request, and never in a URL. Nine seconds a call, so the most calls one line takes (the search,
+// the search again, the list of the newest persons, which may find a person made meanwhile with notes of its own, eight pages
+// of the check and the note: twelve, 108 seconds) end within the invocation's two minutes with time to spare for the child's
+// start and the parsing, and no path ends at the host's timeout. A line that creates takes six: a person just made has no
+// note yet.
 function pipedrive(token, method, url, body) {
-  const request = { method, url, headers: { "x-api-token": token }, timeout_ms: 10000 };
+  const request = { method, url, headers: { "x-api-token": token }, timeout_ms: 9000 };
   if (body !== undefined) {
     request.headers["Content-Type"] = "application/json";
     request.body = JSON.stringify(body);
@@ -259,12 +267,47 @@ function findPerson(token, email) {
   return lowest;
 }
 
+// The person's id among the newest persons of the company, or null where none of them holds the address. It is read only
+// where the search found nobody twice and a person is about to be made, because Pipedrive's search may not show a person made
+// a moment ago, which its pages do not say, and a person made by an earlier run of this very line, or by the send before it,
+// would be made again. The list is a path of its own, not the search ("Get all persons", version 2): the newest first by
+// add time, one page of NEWEST, in the answer each person's `emails` as objects of value, primary and label. Whether the list
+// shows a person made a moment ago is not documented either, and nothing carried between runs makes it certain, so a second
+// person remains possible where it does not, or where more persons than the page holds were added since.
+// The list has no parameter for an address, so this read has none in its URL. Its answer is read as strictly as the search's,
+// but for the empty company: `data` null is nobody, as an empty array is, for Pipedrive does not show what it answers a
+// company with no persons. Any other shape, a malformed person among them, is unreadable and nothing is created. A person
+// the list marks deleted is not used; a person with no address, an empty `emails`, holds none. Where several persons hold the
+// address, the lowest id, as the search does.
+function findNewest(token, email) {
+  const step = "reading the newest persons";
+  const response = pipedrive(token, "GET", V2 + "/persons?sort_by=add_time&sort_direction=desc&limit=" + NEWEST);
+  if (!ok(response)) {
+    throw refusal(response, step);
+  }
+  const answer = documented(response, (data) => data === null || Array.isArray(data));
+  if (!answer) {
+    throw unreadable(step);
+  }
+  const wanted = email.toLowerCase();
+  let lowest = null;
+  for (const person of answer.data || []) {
+    if (!object(person) || !id(person.id) || !Array.isArray(person.emails) || !person.emails.every((entry) => object(entry) && typeof entry.value === "string")) {
+      throw unreadable(step);
+    }
+    if (person.is_deleted !== true && person.emails.some((entry) => entry.value.toLowerCase() === wanted) && (lowest === null || person.id < lowest)) {
+      lowest = person.id;
+    }
+  }
+  return lowest;
+}
+
 // A person made for the address, with the names Jason holds: the first and last name where both are set, else the one name
 // set, else the address, as Pipedrive asks a name unless both of the others are given. A refusal is Pipedrive's: nothing is
 // read again, since Pipedrive does not refuse a second person with the same address. A create whose answer was lost, or
 // came back as a 2xx that is not the documented answer, or as a 5xx other than 503, may have made the person (500 is
-// Pipedrive's "Generic server error", and the other 5xx are not documented for the endpoint); whether the search shows a
-// person made a moment ago is not documented, so a retry 30 seconds later could make a second. It ends permanent instead,
+// Pipedrive's "Generic server error", and the other 5xx are not documented for the endpoint); whether the search or the
+// list shows a person made a moment ago is not documented, so a retry later could make a second. It ends permanent instead,
 // and the person's rewind of the kind to that line finds the person if it was made, or makes it. A 503 is Pipedrive's
 // "Scheduled maintenance": it did not take the request up, so it stays transient.
 function unconfirmed() {
@@ -451,10 +494,16 @@ export function invoke(operation, input) {
       return skipped(input, "person_not_in_pipedrive");
     }
     // Searched again at once before the create, so a person the search shows since the first search is used rather than
-    // doubled.
+    // doubled; and then the newest persons are read, the last read before the create, so a person made by an earlier run of
+    // this line or by the send before it, which the search does not show yet, is used rather than doubled.
     personId = findPerson(token, email);
     if (personId === null) {
-      personId = createPerson(token, email, held);
+      personId = findNewest(token, email);
+      if (personId !== null) {
+        host.log("info", "found the person among the newest persons", { line: line.id });
+      } else {
+        personId = createPerson(token, email, held);
+      }
     }
   }
 

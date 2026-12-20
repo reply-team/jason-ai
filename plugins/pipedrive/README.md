@@ -47,7 +47,8 @@ writes nothing into Jason. It creates a person only where you turn that on, and 
 **What leaves the machine** is requests to `api.pipedrive.com`. The person's email address is sent to Pipedrive in the
 query of the search request, as Pipedrive's own API asks: Pipedrive finds a person by address only through a search
 whose term is in the URL. The plugin host logs a request's path and never its query, so the address is in no log line,
-failure or envelope of Jason's; Pipedrive's own records of the requests it served may keep it. Besides the address go the
+failure or envelope of Jason's; Pipedrive's own records of the requests it served may keep it. The list of the newest
+persons, which a create is guarded by ([below](#creating-persons)), has no parameter for an address and carries none. Besides the address go the
 Pipedrive ids of the person and its notes, and the note itself, which carries the campaign's name and, for a reply, the
 person's name as Jason holds it. With creating persons on, the address and the person's first and last name go in the body of the request
 that creates the person, too.
@@ -122,14 +123,20 @@ and run `jason plugin reload`. The boolean `true`, without quotes, works the sam
 so it arrives as `True`, and the plugin reads the word without regard to case. Any other value leaves creating off.
 
 Only `message_sent_observed` creates. Its lines are handled one at a time, and before it creates, the plugin searches once
-more and uses a person the search shows since the first search. A duplicate person can still follow two sends to one new
-address handled while Pipedrive's search has not yet indexed the person the first one made: two campaigns, or an email
-and a LinkedIn step, in one scan. It can follow a second way, with one send: creating is on, the person is created and
-confirmed, and a later step of the same run fails (the check of the notes after a 429, or the note itself after a 500 or
-an unreadable answer); the run is tried again from the start, and if Pipedrive's search does not yet show the person just
-made, a second one is created. The plugin deletes and merges nothing: you merge the two in Pipedrive. No number of
-seconds is promised as safe, because how soon the search shows a new person is Pipedrive's, and its pages do not say
-([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A create whose answer was lost, came
+more and then also reads the hundred newest persons of the company from Pipedrive's list of persons, newest first by add
+time, which is not the search, and uses a person that holds the address in either. That read is the last before the create;
+its URL carries no address, it costs 10 of the company's daily request tokens, and it is made only where a person is about to
+be created. If Pipedrive's list shows a person just made, it closes the two ways a duplicate could follow while the search
+does not: two sends to one new address handled one after the other (two campaigns, or an email and a LinkedIn step, in one
+scan), and one send whose run fails after the person was created, and is tried again (the check of the notes after a 429,
+or the note itself after a 500 or an unreadable answer). A duplicate person can still follow where Pipedrive's list does not
+show the person just made either, or where more than a hundred persons were added to the company between the first creation
+and the retry, a bulk import say; or where a person holding the address has an add time that another client set in the
+past, since the list is newest first by add time and such a person may not be among the newest hundred (a person this plugin
+makes is stamped by Pipedrive at that moment). Pipedrive's pages say neither that its list shows a new person at once nor that it lags
+([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A person the token's user cannot see is found
+by neither read. The plugin deletes and merges nothing: you merge two persons in Pipedrive. No number of seconds is promised
+as safe, because how soon Pipedrive shows a new person is Pipedrive's, and its pages do not say. A create whose answer was lost, came
 back as an answer Pipedrive's reference does not describe, or was a 5xx other than 503, is not tried again, since the
 retry could make a second person: it ends `pipedrive_create_unconfirmed` ([below](#failures)). The person
 is created with the address as its primary email, and with the first and last name Jason holds where both are set, else
@@ -162,7 +169,7 @@ that comes before any message of Jason's made the person is: rewind its kind to 
 | `pipedrive_rate_limited` | transient | Pipedrive's limits (429), the burst one or the company's daily budget; or the HTML 403 Pipedrive's edge answers traffic that goes on after a 429. |
 | `pipedrive_unavailable` | transient | Pipedrive did not answer, timed out (408) or failed (5xx; at the create, a 503 only). |
 | `pipedrive_refused` | permanent | Any other refusal of a request, a refused create among them. |
-| `pipedrive_answer_unreadable` | transient | An answer that worked by its status and is not the one Pipedrive's reference describes (`success` true and the data the step expects, an id where a note was written), at the search, the check or the note. Nothing is taken as found or written. It is tried again because every attempt searches and reads the notes before it writes. |
+| `pipedrive_answer_unreadable` | transient | An answer that worked by its status and is not the one Pipedrive's reference describes (`success` true and the data the step expects, an id where a note was written), at the search, the list of the newest persons, the check or the note. Nothing is taken as found or written. It is tried again because every attempt searches and reads the notes before it writes. |
 | `pipedrive_create_unconfirmed` | permanent | A create whose answer was lost (no answer, a timeout), was not the one Pipedrive's reference describes, or was a 5xx other than 503 (500 and the codes its reference does not list for the endpoint; a 503 is its "Scheduled maintenance" and stays transient): the person may have been made, and nothing is tried again, since a retry could make a second person. Look in Pipedrive for the person, then rewind the kind to that line (below): the check then finds the person, or creates it. |
 | `pipedrive_search_incomplete` | permanent | The search says more persons hold the address than one answer gives, so the plugin cannot choose the lowest id, and nothing was written. |
 | `pipedrive_check_incomplete` | permanent | The person has more than 800 notes, more than the check reads (eight pages of 100), so nothing was written. |
@@ -179,7 +186,8 @@ status only, never the token, an address or Pipedrive's own words.
 **The daily budget is the company's.** Pipedrive gives each company a daily budget of request tokens, "30,000 base tokens
 × subscription plan multiplier × number of seats", shared by every user and every integration of the company and reset
 at midnight server time ([Pipedrive's page](https://pipedrive.readme.io/docs/core-api-concepts-rate-limiting)). A line
-costs about 50 of them: 20 for the search, 20 for each page of 100 notes, 10 for the note, and 5 more for a person created.
+costs about 50 of them: 20 for the search, 20 for each page of 100 notes and 10 for the note. A line that creates a person
+costs about 85: the search twice, 10 for the list of the newest persons, 5 for the person, one page of notes and the note.
 A one-seat company on the lowest plan has room for about 600 lines a day if nothing else uses the budget.
 
 **A token that stops working loses the lines until you mend it.** While the token is missing (`pipedrive_token_missing`),
@@ -246,11 +254,26 @@ Each of these is what Pipedrive's pages do not state, and the one step on a real
    the first fact about a person with no note, and see it `written`.
 10. **One note for one send seen twice.** Whether a provider's identifier for a message read from a send's status equals
     the one its events give. Step: send one message through a provider whose events Jason reads, and count the notes.
-11. **How soon the search shows a person just made.** Pipedrive's persons search is "a wrapper of /v1/itemSearch", its
-    search index, and its pages say nothing of how far that lags behind a person just created. Until it is known, two
-    sends to one new address handled close together, or one send whose run fails after the create and is tried again, with creating persons on, can make two persons. Step: create a
-    person by hand, search for its address at once, and see whether the search finds it.
+11. **How soon the search and the list show a person just made.** Pipedrive's persons search is "a wrapper of
+    /v1/itemSearch", its search index, and its pages say nothing of how far that lags behind a person just created. They say
+    nothing of the list of persons either. The plugin reads the list because it is another path than the search, and takes
+    it to show a new person sooner; that is an assumption, not something a page says. Until it is known, with creating
+    persons on, a second person can follow where neither shows the first in time: two sends to one new address handled close
+    together, or one send whose run fails after the create and is tried again. Step: create a person by hand, then at once
+    search for its address and read the newest persons, and see whether each finds it.
 12. **A note deleted while the check reads.** The check reads the person's notes by offset, 100 at a time. A note deleted
     between two pages moves every later note up by one, so the one at the boundary is not read, and where that one was
     the fact's own note, a second is written. It matters only for a person with more than 100 notes. Step: none needed in
     use; a second note says the same true thing twice.
+13. **A company with no persons.** What Pipedrive's list answers for a company with no persons is not documented; the plugin
+    takes null and an empty array as nobody, and reads any other answer that is not the documented one as unreadable
+    (`pipedrive_answer_unreadable`, nothing created). Step: in a company that holds no person, with creating persons on, let
+    a message Jason sent run, and see the person created.
+14. **What the list shows of a person with no address and of a deleted person.** The reference gives each person's `emails`
+    as an array of objects of `value`, `primary` and `label`, and an `is_deleted` mark, and says nothing of a person with no
+    address or of whether deleted persons are listed. The plugin reads an empty array as no address, passes over a person
+    marked deleted, and reads a person with no `emails` array as an answer that is not the documented one, which makes the
+    whole list unreadable: while such a person is among the newest hundred of the company, every line that would create a
+    person ends `pipedrive_answer_unreadable`, is tried again as a transient failure, and then fails; nobody is created for
+    any address until that person is no longer among the newest hundred. Step: in a company that holds a person with a phone
+    only among its newest persons, with creating persons on, let a message Jason sent run, and see the person created.

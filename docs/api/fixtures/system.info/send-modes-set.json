@@ -215,7 +215,7 @@
         "id": "pipedrive",
         "state": "not_installed",
         "released": {
-          "version": "1.0.1",
+          "version": "1.0.2",
           "digest": "sha256:recorded-5"
         },
         "installed": null

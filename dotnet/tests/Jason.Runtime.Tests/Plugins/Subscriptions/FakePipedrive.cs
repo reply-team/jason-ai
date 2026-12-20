@@ -11,7 +11,7 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 
 /// <summary>
 /// A stand-in for the part of Pipedrive's API that the Pipedrive plugin calls, on the loopback interface: it holds persons
-/// and notes, and answers the four exchanges in the shapes Pipedrive's published reference gives them. Each answer names its
+/// and notes, and answers the five exchanges in the shapes Pipedrive's published reference gives them. Each answer names its
 /// source. Where the reference says nothing, the shape is marked as unconfirmed here, and the plugin is written to read only
 /// what the reference does say.
 /// </summary>
@@ -22,7 +22,9 @@ namespace Jason.Runtime.Tests.Plugins.Subscriptions;
 /// rate limits https://pipedrive.readme.io/docs/core-api-concepts-rate-limiting;
 /// status codes https://pipedrive.readme.io/docs/core-api-concepts-http-status-codes;
 /// pagination https://pipedrive.readme.io/docs/core-api-concepts-pagination;
-/// persons (search and add, version 2) https://developers.pipedrive.com/docs/api/v1/Persons;
+/// persons (search, list and add, version 2) https://developers.pipedrive.com/docs/api/v1/Persons and its OpenAPI file
+/// https://developers.pipedrive.com/docs/api/v1/openapi-v2.yaml (path /persons, GET: <c>sort_by</c>, <c>sort_direction</c>,
+/// <c>limit</c>, and the answer's <c>data[].emails</c> as objects of value, primary and label);
 /// notes (list and add, version 1) https://developers.pipedrive.com/docs/api/v1/Notes.
 /// </remarks>
 internal sealed class FakePipedrive : IDisposable
@@ -70,8 +72,12 @@ internal sealed class FakePipedrive : IDisposable
         public NameValueCollection Parameters => HttpUtility.ParseQueryString(Query);
     }
 
-    /// <summary>A person as Pipedrive holds it: its id, its name and its email addresses.</summary>
-    public sealed record Person(int Id, string Name, IReadOnlyList<string> Emails, JsonObject Created);
+    /// <summary>
+    /// A person as Pipedrive holds it: its id, its name and its email addresses, whether the search does not show it yet
+    /// (<paramref name="SearchLags"/>), whether the list does not show it yet (<paramref name="ListLags"/>), and whether it
+    /// is deleted.
+    /// </summary>
+    public sealed record Person(int Id, string Name, IReadOnlyList<string> Emails, JsonObject Created, bool SearchLags = false, bool ListLags = false, bool Deleted = false);
 
     /// <summary>A note as Pipedrive holds it: its id, the person it is on, its add_time and its HTML content.</summary>
     public sealed record Note(int Id, int PersonId, string AddTime, string Content);
@@ -139,6 +145,37 @@ internal sealed class FakePipedrive : IDisposable
             return made;
         }
     }
+
+    /// <summary>A person with no addresses, as an import of phone numbers makes one; its id.</summary>
+    public int AddPersonWithNoAddress()
+    {
+        lock (_gate)
+        {
+            var made = ++_next;
+            _persons.Add(new Person(made, "Grace Phone", [], new JsonObject()));
+            return made;
+        }
+    }
+
+    /// <summary>A person the list holds as deleted, with the address given; its id.</summary>
+    public int AddDeletedPerson(string email)
+    {
+        lock (_gate)
+        {
+            var made = ++_next;
+            _persons.Add(new Person(made, "Ada Okafor", [email], new JsonObject(), Deleted: true));
+            return made;
+        }
+    }
+
+    /// <summary>
+    /// Whether the search does not show a person made by a POST of the plugin yet. Pipedrive does not say how soon its search
+    /// shows a new person (unconfirmed), so the rows that need the lag set it.
+    /// </summary>
+    public bool SearchLagsBehindCreates { get; set; }
+
+    /// <summary>Whether the list does not show a person made by a POST of the plugin yet (unconfirmed either way).</summary>
+    public bool ListLagsBehindCreates { get; set; }
 
     /// <summary>A note the row puts on a person, as a seller or another app might have.</summary>
     public void AddNote(int personId, string addTime, string content)
@@ -258,6 +295,7 @@ internal sealed class FakePipedrive : IDisposable
         return (request.Method, request.Path) switch
         {
             ("GET", "/api/v2/persons/search") => SearchPersons(request.Parameters),
+            ("GET", "/api/v2/persons") => ListPersons(request.Parameters),
             ("POST", "/api/v2/persons") => AddPersonAnswer(request.Json),
             ("GET", "/api/v1/notes") => ListNotes(request.Parameters),
             ("POST", "/api/v1/notes") => AddNoteAnswer(request.Json),
@@ -286,7 +324,7 @@ internal sealed class FakePipedrive : IDisposable
         List<Person> found;
         lock (_gate)
         {
-            found = [.. _persons.Where(person => person.Emails.Contains(term, StringComparer.OrdinalIgnoreCase))];
+            found = [.. _persons.Where(person => !person.SearchLags && !person.Deleted && person.Emails.Contains(term, StringComparer.OrdinalIgnoreCase))];
         }
 
         var items = new JsonArray([.. found.Take(limit).Select(person => (JsonNode)new JsonObject
@@ -310,6 +348,58 @@ internal sealed class FakePipedrive : IDisposable
     }
 
     /// <summary>
+    /// GET /api/v2/persons, "Get all persons" (OpenAPI version 2, path /persons): <c>sort_by</c> among id, update_time and
+    /// add_time (default id), <c>sort_direction</c> asc or desc (default asc), <c>limit</c> ("If not provided, 100 items will
+    /// be returned. Please note that a maximum value of 500 is allowed"). The answer is <c>success</c> and <c>data[]</c> of
+    /// persons (id, name, add_time, update_time, <c>emails</c> as objects of value, primary and label, phones, is_deleted,
+    /// visible_to, owner_id, custom_fields), with <c>additional_data.next_cursor</c> null at the end ("The value of the
+    /// next_cursor field will be null if you have reached the end of the dataset"). Added order stands for add_time here. An
+    /// empty list's shape is not shown (unconfirmed): an empty array here. Whether a person made a moment ago is in the list is
+    /// not stated (unconfirmed): see <see cref="ListLagsBehindCreates"/>; whether deleted persons are returned is not stated
+    /// either: this one returns them, marked, so that the plugin's reading of the mark is tried.
+    /// </summary>
+    private Reply ListPersons(NameValueCollection query)
+    {
+        var sortBy = query["sort_by"] ?? "id";
+        var direction = query["sort_direction"] ?? "asc";
+        var limit = 100;
+        if (sortBy is not ("id" or "update_time" or "add_time") || direction is not ("asc" or "desc")
+            || (query["limit"] is { } given && (!int.TryParse(given, CultureInfo.InvariantCulture, out limit) || limit is < 1 or > 500))
+            || query["term"] is not null || query["email"] is not null)
+        {
+            return Error(400, "Request not understood");
+        }
+
+        List<Person> shown;
+        lock (_gate)
+        {
+            shown = [.. _persons.Where(person => !person.ListLags)];
+        }
+
+        if (direction == "desc")
+        {
+            shown.Reverse();
+        }
+
+        var page = shown.Take(limit).ToList();
+        var data = new JsonArray([.. page.Select(person => (JsonNode)new JsonObject
+        {
+            ["id"] = person.Id,
+            ["name"] = person.Name,
+            ["add_time"] = Stamp,
+            ["update_time"] = Stamp,
+            ["emails"] = new JsonArray([.. person.Emails.Select((email, index) => (JsonNode)new JsonObject { ["value"] = email, ["primary"] = index == 0, ["label"] = "work" })]),
+            ["phones"] = new JsonArray(),
+            ["is_deleted"] = person.Deleted,
+            ["visible_to"] = 3,
+            ["owner_id"] = 1,
+            ["custom_fields"] = new JsonObject(),
+        })]);
+        var more = shown.Count > page.Count;
+        return Ok(data, new JsonObject { ["next_cursor"] = more ? "eyJmaWVsZCI6ImFkZF90aW1lIiwiZmllbGRWYWx1ZSI6IjIwMjYtMTItMjAifQ" : null });
+    }
+
+    /// <summary>
     /// POST /api/v2/persons: <c>name</c> "Required unless both first_name and last_name are given; do not combine it with
     /// them", <c>emails</c> an array of value, primary and label; the answer <c>"success": true</c> and <c>data</c>, the
     /// person (persons reference; the field schema of the answer is not shown, unconfirmed beyond its id). Pipedrive keeps
@@ -329,7 +419,7 @@ internal sealed class FakePipedrive : IDisposable
         Person made;
         lock (_gate)
         {
-            made = new Person(++_next, name ?? $"{first} {last}", [.. emails.Select(email => email!["value"]!.GetValue<string>())], body.DeepClone().AsObject());
+            made = new Person(++_next, name ?? $"{first} {last}", [.. emails.Select(email => email!["value"]!.GetValue<string>())], body.DeepClone().AsObject(), SearchLagsBehindCreates, ListLagsBehindCreates);
             _persons.Add(made);
         }
 

@@ -141,9 +141,12 @@ Your agent can offer a plugin from the conversation when you ask for something J
   lowest id, every time while the persons holding the address do not change. A fact handed to the plugin again, after a
   restart, a retry or a rewind, finds its note on the person's list of notes and writes no second, except where two
   attempts write the same fact at the same moment: one send's two kinds handled side by side, or a note that landed while
-  its answer was lost and the list did not yet show it, as its README says. With creating persons on, two sends to one new
-  address handled close together can make two persons while Pipedrive's search does not yet show the first, and a create
-  whose answer was lost is not tried again: it ends saying so, for you to look in Pipedrive and rewind. A token that stops working, or the company's daily budget of requests, leaves the lines in between
+  its answer was lost and the list did not yet show it, as its README says. With creating persons on, the plugin reads the
+  hundred newest persons from Pipedrive's list, which is not the search, before it makes one, so two sends to one new
+  address, or a run tried again after it failed past the create, find the person already made; a second person can still
+  follow where Pipedrive's list does not show a new person in time either, which its pages do not say, or where more than a
+  hundred persons were added meanwhile. A create whose answer was lost is not tried again: it ends saying so, for you to
+  look in Pipedrive and rewind. A token that stops working, or the company's daily budget of requests, leaves the lines in between
   unwritten until you rewind them, and the README says how. The release publishes its package, and
   `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
   rather than in `settings.json`. The plugin is proven against Pipedrive's documentation only, by tests against a
