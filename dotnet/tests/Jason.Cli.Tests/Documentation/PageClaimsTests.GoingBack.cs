@@ -92,6 +92,7 @@ public partial class PageClaimsTests
         ("resend-email", "1.0.1 sha256:6a01a092d7cef950bbd0c3fa2a754174529dcb46e7f1e3decb9b13821481039e"),
         ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
         ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
+        ("pipedrive", "1.0.2 sha256:fe79150df0ff35ca5057ebe3125ecced7ef2b937074f24cd26b18c2b8581a3b4"),
     ];
 
     /// <summary>

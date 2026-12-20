@@ -2,6 +2,19 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.2
+
+With creating persons on, a person is no longer made before the plugin has also read the hundred newest persons of the
+company from Pipedrive's list of persons (`GET /api/v2/persons`, newest first by add time), which is not the search, and
+used a person holding the address there. The read comes after the two searches and is the last before the create; it
+carries no address in its URL and costs 10 of the company's daily request tokens, only where a person is about to be made.
+It closes two ways a second person could follow while the search did not yet show the first, if the list does: a run that
+failed after a confirmed create and was tried again, and two sends to one new address handled one after the other. A second
+person remains possible where the list does not show the new person either, which Pipedrive's pages do not say, or where
+more than a hundred persons were added between the first creation and the retry. What the list answers for a company with
+no persons is not documented: `data` null and an empty array are both read as nobody. Any other answer, or a malformed
+person in it, ends `pipedrive_answer_unreadable` and nothing is created. No new failure code.
+
 ## 1.0.1
 
 Words only; no change to the code. The README names the second way a duplicate person can follow: one send, a run that

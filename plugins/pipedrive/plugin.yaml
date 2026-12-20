@@ -1,6 +1,6 @@
 manifest_version: 1
 id: pipedrive
-version: 1.0.1
+version: 1.0.2
 kind: subscriber
 name: Pipedrive
 description: Adds a note to the Pipedrive person for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes and deletes nothing, and creates a person only where you turn that on.
