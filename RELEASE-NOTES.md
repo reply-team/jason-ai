@@ -169,6 +169,8 @@ Your agent can offer a plugin from the conversation when you ask for something J
   your settings stay as they are.
   [The Telegram plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/telegram/README.md),
   [the ntfy plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/ntfy/README.md).
+- **A subscribing plugin that is tried again after a failure, the HubSpot, Pipedrive or journal-forwarder plugin say, now
+  runs again when its wait ends, where before it sometimes waited until the journal's next line.**
 
 ## Upgrading from 0.52.3
 
