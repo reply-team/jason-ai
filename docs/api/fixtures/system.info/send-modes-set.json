@@ -179,7 +179,7 @@
         "id": "discord",
         "state": "not_installed",
         "released": {
-          "version": "1.0.0",
+          "version": "1.0.1",
           "digest": "sha256:recorded-1"
         },
         "installed": null
@@ -212,11 +212,20 @@
         "installed": null
       },
       {
+        "id": "pushover",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-5"
+        },
+        "installed": null
+      },
+      {
         "id": "reply",
         "state": "not_installed",
         "released": {
           "version": "0.20.1",
-          "digest": "sha256:recorded-5"
+          "digest": "sha256:recorded-6"
         },
         "installed": null
       },
@@ -225,7 +234,16 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-6"
+          "digest": "sha256:recorded-7"
+        },
+        "installed": null
+      },
+      {
+        "id": "teams",
+        "state": "not_installed",
+        "released": {
+          "version": "1.0.0",
+          "digest": "sha256:recorded-8"
         },
         "installed": null
       },
@@ -234,7 +252,7 @@
         "state": "not_installed",
         "released": {
           "version": "1.0.0",
-          "digest": "sha256:recorded-7"
+          "digest": "sha256:recorded-9"
         },
         "installed": null
       },

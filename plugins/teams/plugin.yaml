@@ -1,0 +1,33 @@
+manifest_version: 1
+id: teams
+version: 1.0.0
+kind: notification
+name: Microsoft Teams
+description: Delivers Jason's notifications to a Microsoft Teams channel or chat through a Workflows webhook - the pointer the runtime composes, and nothing else.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/teams
+contracts:
+  protocol: [1]
+  # The delivery contract this package performs, notification.send version 1. A notification plugin implements no
+  # canonical operation: the `operations` list names versions of the delivery contract.
+  operations: [1]
+capabilities:
+  http:
+    # A flow's URL is on a host of your tenant's, so the host is yours to grant, which is why the manifest says
+    # any_granted_host: no edit of this file is needed (see README.md). The host named here is the example Microsoft's
+    # documentation gives, and the star in a grant means it alone, so your own host is granted by name.
+    any_granted_host: true
+    hosts: [prod-00.westus.logic.azure.com]
+  env:
+    # The whole webhook URL, read with host.env where Plugins:Config:teams:url says nothing and the binding names no
+    # destination. It is never part of the binding.
+    variables: [TEAMS_WEBHOOK_URL]
+binding:
+  type: object
+  properties:
+    # The name of the destination, a key of Plugins:Config:teams holding that destination's whole URL; without it, url.
+    # A name, never a part of a URL: the URL is the credential. It begins with a letter, since the settings file reads a
+    # value of digits alone back as a number, which this schema of text refuses.
+    destination:
+      type: string
+      pattern: "^[a-z][a-z0-9_-]{0,39}$"
+  additionalProperties: false

@@ -85,6 +85,17 @@ public static class ReleaseAssets
     public const string HubSpotPlugin = "jason-plugin-hubspot.zip";
 
     /// <summary>
+    /// The Pushover plugin's package: the files of <c>plugins/pushover</c> at the release's tag, at the archive's root,
+    /// published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install pushover</c>.
+    /// </summary>
+    public const string PushoverPlugin = "jason-plugin-pushover.zip";
+
+    /// <summary>
+    /// The Microsoft Teams plugin's package: the files of <c>plugins/teams</c> at the release's tag, at the archive's root,
+    /// published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install teams</c>.
+    /// </summary>
+    public const string TeamsPlugin = "jason-plugin-teams.zip";
+
     /// The Resend email plugin's package: the files of <c>plugins/resend-email</c> at the release's tag, at the archive's
     /// root, published and listed as <see cref="ReplyPlugin"/> is, and placed by <c>jason plugin install resend-email</c>.
     /// </summary>
@@ -148,7 +159,7 @@ public static class ReleaseAssets
 
     /// <summary>Every file a release carries, in the order the release workflow attaches them.</summary>
     public static IReadOnlyList<string> Published { get; } =
-        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, ResendEmailPlugin, Ui, Skills, .. Desktop, .. AptIndex];
+        [.. Rids.Select(For), Manifest, Checksums, .. InstallScripts, ReplyPlugin, JournalForwarderPlugin, NtfyPlugin, SlackPlugin, TelegramPlugin, DiscordPlugin, HubSpotPlugin, PushoverPlugin, TeamsPlugin, ResendEmailPlugin, Ui, Skills, .. Desktop, .. AptIndex];
 
     /// <summary>The archive a platform's release is published as.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The platform is not one this build publishes for.</exception>

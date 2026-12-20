@@ -85,9 +85,9 @@ Your agent can offer a plugin from the conversation when you ask for something J
   [Responsible use](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/responsible-use.md).
 - **Jason's notifications reach a Discord channel.** A new plugin of Jason's own, `discord`, posts the pointer Jason
   sends when something waits for you or went wrong to one channel, through an incoming webhook you make in Discord. The release
-  publishes its package, and `jason plugin install discord` places it. The webhook's id names it in the settings, and its
-  token, the part of the webhook's URL that can post, is read only from `Plugins:Config:discord:token` or a variable you
-  grant, so the plugin host masks it in every line it writes. The message is sent with no mention parsed from it. The
+  publishes its package, and `jason plugin install discord` places it. The webhook's id and its
+  token, the part of the webhook's URL that can post, are read only from `Plugins:Config:discord` or variables you
+  grant, so the plugin host masks both in every line it writes. The message is sent with no mention parsed from it. The
   plugin is proven against Discord's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet sent a message to Discord itself.
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
@@ -104,6 +104,24 @@ Your agent can offer a plugin from the conversation when you ask for something J
   plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.
   [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
+- **Jason's notifications reach your phone through Pushover.** A new plugin of Jason's own, `pushover`, sends the pointer
+  Jason sends when something waits for you or went wrong to your Pushover account or a delivery group, as one ordinary message
+  to every device on it. The release publishes its package, and `jason plugin install pushover` places it. The application's
+  token and your user key are both secrets: they are read only from `Plugins:Config:pushover` or variables you grant, and
+  travel in the body of the request, never in its address, so the plugin host masks them in every line it writes. The plugin
+  is proven against Pushover's published documentation only, by tests against a stand-in that answers as that documentation
+  says; it has not yet sent a message to Pushover itself.
+  [The Pushover plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pushover/README.md).
+- **Jason's notifications reach a Microsoft Teams channel or chat.** A new plugin of Jason's own, `teams`, posts the
+  pointer Jason sends when something waits for you or went wrong as an Adaptive Card, through a Workflows flow you make
+  in Teams with the trigger "When a Teams webhook request is received". The release publishes its package, and
+  `jason plugin install teams` places it. The flow's whole URL is its one secret: it is pasted as copied into
+  `Plugins:Config:teams:url` or a variable you grant, never into the binding, the plugin host masks it in every line it
+  writes, and the plugin repeats no part of it in a failure. A URL that is not https or carries no `sig` parameter is
+  refused before any request. Its host is your tenant's, so you grant it by name. A 202 from the flow means the flow
+  accepted the request, not that Teams showed the card. The plugin is proven against Microsoft's published documentation
+  only, by tests against a stand-in that answers as that documentation says; it has not yet posted to Teams itself.
+  [The Microsoft Teams plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/teams/README.md).
 - **Jason's notifications reach an inbox, by email through Resend.** A new plugin of Jason's own, `resend-email`, sends the
   pointer Jason sends when something waits for you or went wrong as one plain-text email, through your Resend account. The
   release publishes its package, and `jason plugin install resend-email` places it. The API key, the sender and the

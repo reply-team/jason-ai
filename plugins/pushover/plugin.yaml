@@ -1,0 +1,26 @@
+manifest_version: 1
+id: pushover
+version: 1.0.0
+kind: notification
+name: Pushover
+description: Delivers Jason's notifications to a Pushover account or group - the pointer the runtime composes, and nothing else.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/pushover
+contracts:
+  protocol: [1]
+  # The delivery contract this package performs, notification.send version 1. A notification plugin implements no
+  # canonical operation: the `operations` list names versions of the delivery contract.
+  operations: [1]
+capabilities:
+  http:
+    # Pushover's API, one host for every account.
+    hosts: [api.pushover.net]
+  env:
+    # The application's API token and the user or group key it sends to, each read with host.env where Plugins:Config:pushover
+    # says nothing for its key (token, user). Both are secrets and neither is ever part of the binding.
+    variables: [PUSHOVER_TOKEN, PUSHOVER_USER]
+binding:
+  # Nothing: the account is the two secrets above, which a binding may never hold. An empty schema that takes no field also
+  # refuses a secret written into the binding by mistake, before anything is sent.
+  type: object
+  properties: {}
+  additionalProperties: false
