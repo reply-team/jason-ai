@@ -2,6 +2,14 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.1
+
+A chat id written in `settings.json` is sent. That file is read through a string store that turns an id back into a
+number, quoted or not, and 1.0.0's binding schema took text only, so every notification to a chat named by its id ended
+`not_attempted` `binding_invalid` (`/chat type`) and nothing was sent; an `@name` was. The schema now takes the id as a
+number too, within the range Telegram documents for a chat id (at most 52 significant bits), and the plugin sends the
+chat as text, which the Bot API's `chat_id` takes as well as an integer.
+
 ## 1.0.0
 
 First release. Performs the delivery contract `notification.send` version 1: Jason's pointer, sent as plain text to one

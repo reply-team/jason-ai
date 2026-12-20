@@ -891,26 +891,15 @@ public sealed class ResendEmailPackageTests
     public async Task A_destination_named_true_or_false_is_read_back_from_a_settings_file_as_a_boolean_and_refused(string name)
     {
         using var server = new LoopbackNtfy { Body = Answered };
+        var config = Config();
+        config[name + "_to"] = SalesTo;
         await using var api = await PluginInvokerTests.StartAsync(paths =>
         {
-            Install(paths, server.HostKey);
-            File.WriteAllText(
-                paths.UserSettingsFile,
-                $$"""
-                {
-                  "Dispatcher": { "Enabled": false },
-                  "Notifications": { "Plugins": { "resend-email": { "Binding": { "destination": "{{name}}" } } } },
-                  "Plugins": {
-                    "Grants": { "resend-email": { "Http": [ "{{server.HostKey}}" ] } },
-                    "Config": { "resend-email": { "api_key": "{{ConfigKey}}", "from": "{{From}}", "{{name}}_to": "{{SalesTo}}" } }
-                  }
-                }
-                """);
+            Install(paths, server.HostKey, config);
+            SettingsBindings.Name(paths, Id, $$"""{"destination":"{{name}}"}""");
         });
 
-        var options = api.Resolve<IOptionsMonitor<NotificationsOptions>>().CurrentValue;
-        var channel = Assert.Single(api.Resolve<INotificationChannels>().Resolve(options), candidate => candidate.Name == Id);
-        var outcome = await channel.DeliverAsync(Message, "ntf_01K0test", Ct);
+        var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
 
         Assert.Equal((ChannelResult.NotAttempted, "binding_invalid"), (outcome.Result, outcome.Reason));
         Assert.Empty(server.Requests);

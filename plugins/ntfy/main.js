@@ -13,7 +13,7 @@ export function invoke(operation, input, context) {
     headers.Authorization = "Bearer " + token;
   }
   const response = host.http({ method: "POST", url: server + "/", headers,
-    body: JSON.stringify({ topic: binding.topic, title: input.title, message: input.message }) });
+    body: JSON.stringify({ topic: String(binding.topic), title: input.title, message: input.message }) });
   if (response.status === 0) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "the server did not answer: " + response.error });
   }

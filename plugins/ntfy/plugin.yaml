@@ -1,6 +1,6 @@
 manifest_version: 1
 id: ntfy
-version: 1.0.3
+version: 1.0.4
 kind: notification
 name: ntfy
 description: Delivers Jason's notifications to an ntfy topic - the pointer the runtime composes, and nothing else.
@@ -27,10 +27,15 @@ binding:
     server:
       type: string
       pattern: "^https?://[^/?#]+$"
+    # The settings file is read through a string store that turns a topic of digits only back into a number, quoted or
+    # not, so such a topic arrives as a number: the schema takes one while a number holds it exactly, and the plugin
+    # sends the topic as text, which is what ntfy's JSON publishing takes.
     topic:
-      type: string
+      type: [integer, string]
       minLength: 1
       maxLength: 64
       pattern: "^[A-Za-z0-9_-]+$"
+      minimum: -9007199254740991
+      maximum: 9007199254740991
   required: [topic]
   additionalProperties: false
