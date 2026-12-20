@@ -131,7 +131,9 @@ does not: two sends to one new address handled one after the other (two campaign
 scan), and one send whose run fails after the person was created, and is tried again (the check of the notes after a 429,
 or the note itself after a 500 or an unreadable answer). A duplicate person can still follow where Pipedrive's list does not
 show the person just made either, or where more than a hundred persons were added to the company between the first creation
-and the retry, a bulk import say; Pipedrive's pages say neither that its list shows a new person at once nor that it lags
+and the retry, a bulk import say; or where a person holding the address has an add time that another client set in the
+past, since the list is newest first by add time and such a person may not be among the newest hundred (a person this plugin
+makes is stamped by Pipedrive at that moment). Pipedrive's pages say neither that its list shows a new person at once nor that it lags
 ([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 11). A person the token's user cannot see is found
 by neither read. The plugin deletes and merges nothing: you merge two persons in Pipedrive. No number of seconds is promised
 as safe, because how soon Pipedrive shows a new person is Pipedrive's, and its pages do not say. A create whose answer was lost, came
@@ -270,6 +272,8 @@ Each of these is what Pipedrive's pages do not state, and the one step on a real
 14. **What the list shows of a person with no address and of a deleted person.** The reference gives each person's `emails`
     as an array of objects of `value`, `primary` and `label`, and an `is_deleted` mark, and says nothing of a person with no
     address or of whether deleted persons are listed. The plugin reads an empty array as no address, passes over a person
-    marked deleted, and reads a person with no `emails` array as an answer that is not the documented one. Step: in a company
-    that holds a person with a phone only among its newest persons, with creating persons on, let a message Jason sent run,
-    and see the person created.
+    marked deleted, and reads a person with no `emails` array as an answer that is not the documented one, which makes the
+    whole list unreadable: while such a person is among the newest hundred of the company, every line that would create a
+    person ends `pipedrive_answer_unreadable`, is tried again as a transient failure, and then fails; nobody is created for
+    any address until that person is no longer among the newest hundred. Step: in a company that holds a person with a phone
+    only among its newest persons, with creating persons on, let a message Jason sent run, and see the person created.

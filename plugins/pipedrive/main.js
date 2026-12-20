@@ -18,8 +18,9 @@ const V2 = HOST + "/api/v2";
 // The search returns at most 100 persons at a time; the replay check reads 100 notes at a page, eight pages at most. A page
 // of 100 stays far under the plugin host's cap on an answer (4 MiB by default) even where the notes are long, pasted email
 // threads; Pipedrive takes a note of up to about 100,000 characters. The guard before a create reads the newest 100 persons
-// of the company in one page: every person's answer carries all its custom fields, which cannot be left out, so the page
-// stays at Pipedrive's default of 100 and does not go to its maximum of 500.
+// of the company in one page: every person's answer carries all its custom fields (the list's `custom_fields` parameter
+// narrows them to at most 15 named keys, and leaving it out returns all of them), so the page stays at Pipedrive's default
+// of 100 and does not go to its maximum of 500.
 const SEARCH_LIMIT = 100;
 const NEWEST = 100;
 const PAGE = 100;
@@ -154,12 +155,13 @@ const KINDS = {
 };
 
 // One request to Pipedrive: a GET, or a POST with a JSON body. The token goes in the x-api-token header, as Pipedrive's
-// reference asks for every request, and never in a URL. Ten seconds a call, so the most calls one line takes (the search,
+// reference asks for every request, and never in a URL. Nine seconds a call, so the most calls one line takes (the search,
 // the search again, the list of the newest persons, which may find a person made meanwhile with notes of its own, eight pages
-// of the check and the note: twelve) fit within the invocation's two minutes. A line that creates takes six: a person just
-// made has no note yet.
+// of the check and the note: twelve, 108 seconds) end within the invocation's two minutes with time to spare for the child's
+// start and the parsing, and no path ends at the host's timeout. A line that creates takes six: a person just made has no
+// note yet.
 function pipedrive(token, method, url, body) {
-  const request = { method, url, headers: { "x-api-token": token }, timeout_ms: 10000 };
+  const request = { method, url, headers: { "x-api-token": token }, timeout_ms: 9000 };
   if (body !== undefined) {
     request.headers["Content-Type"] = "application/json";
     request.body = JSON.stringify(body);
