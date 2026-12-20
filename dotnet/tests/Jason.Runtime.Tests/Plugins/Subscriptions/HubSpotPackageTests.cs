@@ -280,18 +280,109 @@ public sealed class HubSpotPackageTests
             envelope.ToJsonString());
     }
 
-    /// <summary>A verdict the desktop's chat recorded is written, and says where it came from.</summary>
-    [Fact]
-    public async Task A_verdict_the_desktops_chat_recorded_is_written_with_the_sentence_that_says_so()
+    /// <summary>
+    /// A verdict says whose it is in the contract's own terms: a person's where the line's actor is a person, Jason's
+    /// otherwise; and one recorded under the chat marker is Jason's whoever the actor is, with the sentence that says it
+    /// was recorded under that marker and is not a person's own verdict.
+    /// </summary>
+    [Theory]
+    [InlineData("system", false, "Jason's verdict on a reply in Spring outreach: ", null)]
+    [InlineData("role", false, "Jason's verdict on a reply in Spring outreach: ", null)]
+    [InlineData("human", false, "A verdict recorded by a person on a reply in Spring outreach: ", null)]
+    [InlineData("human", true, "Jason's verdict on a reply in Spring outreach: ", "Recorded under Jason's chat marker, not as a person's own verdict.")]
+    [InlineData("system", true, "Jason's verdict on a reply in Spring outreach: ", "Recorded under Jason's chat marker, not as a person's own verdict.")]
+    public async Task A_verdict_says_whose_it_is_and_one_under_the_chat_marker_says_so(string actor, bool confined, string opening, string? marked)
     {
         using var hubspot = new FakeHubSpot();
         hubspot.AddContact(Email);
         await using var api = await StartAsync(hubspot);
-        var line = Line("reply_classified", await PersonAsync(api), edit: line => line["new"]!["confined"] = true);
+        var line = Line("reply_classified", await PersonAsync(api), edit: line =>
+        {
+            line["actor"] = new JsonObject { ["type"] = actor, ["id"] = actor == "human" ? "ada" : "runtime" };
+            if (confined)
+            {
+                line["new"]!["confined"] = true;
+            }
+        });
 
         Envelope(await HandAsync(api, line));
 
-        Assert.Contains("Recorded by Jason Desktop's chat, not by a person.", Paragraphs(Assert.Single(hubspot.Notes).Body));
+        var paragraphs = Paragraphs(Assert.Single(hubspot.Notes).Body);
+        Assert.StartsWith(opening, paragraphs[0], StringComparison.Ordinal);
+        Assert.Equal(marked is null ? 2 : 3, paragraphs.Length);
+        if (marked is not null)
+        {
+            Assert.Equal(marked, paragraphs[1]);
+        }
+
+        Assert.DoesNotContain(paragraphs, paragraph => paragraph.Contains("Desktop", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A marker is matched whole, never as the beginning of another: a message whose identifier is the start of an earlier
+    /// one's (123 after 12345), and a soft bounce handled after the note of the bounce that stopped the address
+    /// (<c>wi_…</c> after <c>wi_…/stop</c>), each write their own note.
+    /// </summary>
+    [Theory]
+    [InlineData("a message id that begins an earlier one")]
+    [InlineData("a soft bounce after the stopping bounce's note")]
+    public async Task A_marker_that_begins_another_notes_marker_is_not_taken_for_it(string shape)
+    {
+        using var hubspot = new FakeHubSpot();
+        hubspot.AddContact(Email);
+        await using var api = await StartAsync(hubspot);
+        var contact = await PersonAsync(api);
+        var (first, second) = shape == "a message id that begins an earlier one"
+            ? (Line("message_sent_observed", contact, edit: line => line["new"]!["message_id"] = "12345"),
+               Line("message_sent_observed", contact, edit: line => line["new"]!["message_id"] = "123"))
+            : (Line("message_bounce_observed", contact, edit: line => line["key"] = "wi_01K0SEND000000000000000001/stop"),
+               Line("message_bounce_observed", contact, edit: line => line["new"]!["bounce"] = "soft"));
+
+        Envelope(await HandAsync(api, first));
+        var envelope = Envelope(await HandAsync(api, second));
+
+        Assert.Equal("written", envelope["hubspot"]!["outcome"]!.GetValue<string>());
+        Assert.Equal(2, hubspot.Notes.Count);
+        Assert.Equal(
+            shape == "a message id that begins an earlier one"
+                ? ["jason:msg:reply:12345", "jason:msg:reply:123"]
+                : ["jason:bounce:wi_01K0SEND000000000000000001/stop", "jason:bounce:wi_01K0SEND000000000000000001"],
+            hubspot.Notes.Select(note => Paragraphs(note.Body)[^1]));
+        var again = Envelope(await HandAsync(api, second, attempt: 2));
+        Assert.Equal("already_written", again["hubspot"]!["outcome"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The plugin's configuration as a person writes it in <c>settings.json</c> and the runtime reads it at its start: the
+    /// token, and <c>create_contacts</c> as the JSON boolean <c>true</c> or the text <c>"true"</c>, both of which create a
+    /// missing contact; the boolean comes back from the settings as the text <c>True</c>. <c>false</c> in either form
+    /// creates nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("true", "True", true)]
+    [InlineData("\"true\"", "true", true)]
+    [InlineData("false", "False", false)]
+    [InlineData("\"false\"", "false", false)]
+    public async Task The_settings_file_gives_the_token_and_create_contacts_as_a_boolean_or_as_text(string written, string read, bool creates)
+    {
+        using var hubspot = new FakeHubSpot();
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, hubspot.HostKey, token: null);
+            var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
+            settings["Plugins"]!["Config"] = JsonNode.Parse($$"""{ "hubspot": { "token": "{{Token}}", "create_contacts": {{written}} } }""");
+            File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+            Assert.Contains($"\"create_contacts\":{written}", File.ReadAllText(paths.UserSettingsFile).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        });
+
+        var loaded = api.Resolve<PluginRegistry>().Snapshot.Find(Id);
+        var envelope = Envelope(await HandAsync(api, Line("message_sent_observed", await PersonAsync(api))));
+
+        Assert.NotNull(loaded);
+        Assert.Equal(read, loaded.Config["create_contacts"]);
+        Assert.Equal(creates ? "written" : "skipped", envelope["hubspot"]!["outcome"]!.GetValue<string>());
+        Assert.Equal(creates ? 1 : 0, hubspot.Contacts.Count);
+        Assert.All(hubspot.Requests, request => Assert.Equal($"Bearer {Token}", request.Headers["Authorization"]));
     }
 
     /// <summary>
@@ -387,19 +478,27 @@ public sealed class HubSpotPackageTests
     }
 
     /// <summary>
-    /// "None" is read exactly: a 207 with no result whose errors do not name this input, or name none, is not an answer that
-    /// the contact is missing, so nothing is created, even with creation on, and nothing is written.
+    /// "None" is read exactly: a 207 with no result is an answer that the contact is missing only where one of its errors
+    /// names this input with the category <c>OBJECT_NOT_FOUND</c>. One whose errors name another input, or none, or name
+    /// this one for another reason (an address refused as invalid, a permission), is not, so nothing is created, even with
+    /// creation on, and nothing is written.
     /// </summary>
     [Theory]
     [InlineData("an error naming another input")]
     [InlineData("an error naming no input")]
     [InlineData("no error at all")]
-    public async Task A_207_that_does_not_name_the_input_is_unreadable_and_creates_nothing(string shape)
+    [InlineData("an error naming the input in its context for another reason")]
+    [InlineData("an error naming the input by its id for another reason")]
+    [InlineData("an error naming the input with no category")]
+    public async Task A_207_that_does_not_say_the_input_was_not_found_is_unreadable_and_creates_nothing(string shape)
     {
         var error = shape switch
         {
             "an error naming another input" => new JsonObject { ["status"] = "error", ["category"] = "OBJECT_NOT_FOUND", ["context"] = new JsonObject { ["ids"] = new JsonArray("someone.else@kavali.example") } },
             "an error naming no input" => new JsonObject { ["status"] = "error", ["category"] = "VALIDATION_ERROR", ["message"] = "Property values were not valid" },
+            "an error naming the input in its context for another reason" => new JsonObject { ["status"] = "error", ["category"] = "VALIDATION_ERROR", ["message"] = "Property values were not valid", ["context"] = new JsonObject { ["ids"] = new JsonArray(Email) } },
+            "an error naming the input by its id for another reason" => new JsonObject { ["status"] = "error", ["category"] = "MISSING_SCOPES", ["id"] = Email },
+            "an error naming the input with no category" => new JsonObject { ["status"] = "error", ["context"] = new JsonObject { ["ids"] = new JsonArray(Email) } },
             _ => null,
         };
         using var hubspot = new FakeHubSpot();
@@ -729,6 +828,7 @@ public sealed class HubSpotPackageTests
         Assert.Equal("already_written", second.Envelope!["hubspot"]!["outcome"]!.GetValue<string>());
         var note = Assert.Single(hubspot.Notes);
         Assert.Contains($"jason:line:{verdict.Id}", note.Body, StringComparison.Ordinal);
+        Assert.Contains("A verdict recorded by a person on a reply in Spring outreach: interested", note.Body, StringComparison.Ordinal);
         Assert.Contains("confidence 90%, to do: act on it.", note.Body, StringComparison.Ordinal);
 
         Assert.All(hubspot.Requests, request => Assert.DoesNotContain("@", request.Path + request.Query, StringComparison.Ordinal));
@@ -783,6 +883,25 @@ public sealed class HubSpotPackageTests
         Assert.Equal(["contact.get"], Regex.Matches(code, "host\\.call\\(\"([a-z_.]+)\"").Select(match => match.Groups[1].Value).Distinct());
         Assert.Single(Regex.Matches(code, "host\\.http\\("));
         Assert.Contains("const API = \"https://api.hubapi.com/crm/v3\";", code, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The most calls one line can take - the lookup, the create, the lookup again, every page of the check and the note -
+    /// each at its own timeout fit within the invocation's limit, so the plugin's own failure, not the runtime's kill, ends a
+    /// line HubSpot is slow on.
+    /// </summary>
+    [Fact]
+    public void The_most_calls_one_line_takes_fit_within_the_invocations_limit()
+    {
+        var code = File.ReadAllText(Path.Combine(Shipped, "main.js"));
+        var manifest = File.ReadAllText(Path.Combine(Shipped, "plugin.yaml"));
+
+        var perCall = int.Parse(Assert.Single(Regex.Matches(code, "timeout_ms: ([0-9]+)")).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var pages = int.Parse(Regex.Match(code, "const PAGES = ([0-9]+);").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var limit = int.Parse(Regex.Match(manifest, "\n  timeout_ms: ([0-9]+)").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(5, pages);
+        Assert.True((3 + pages + 1) * perCall <= limit, $"{3 + pages + 1} calls of {perCall} ms exceed the limit of {limit} ms");
     }
 
 

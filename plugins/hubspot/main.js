@@ -115,12 +115,16 @@ const KINDS = {
   reply_classified(line, n) {
     const nature = n.nature === null || n.nature === undefined ? "" : ", " + word(NATURES, n.nature);
     const reaction = word(REACTIONS, n.reaction);
+    // Whose verdict it is, in the contract's terms: one recorded under the chat marker is never a person's own word,
+    // whoever the line's actor is; otherwise a person's where the actor is one, and Jason's where it is not.
+    const confined = n.confined === true;
+    const byPerson = !confined && line.actor && line.actor.type === "human";
     const paragraphs = [
-      "Jason's verdict on a reply in " + escape(campaign(line)) + ": " + escape(n.category) + nature
-        + ", confidence " + Math.round(Number(n.confidence) * 100) + "%, to do: " + reaction + ".",
+      (byPerson ? "A verdict recorded by a person on a reply in " : "Jason's verdict on a reply in ") + escape(campaign(line)) + ": "
+        + escape(n.category) + nature + ", confidence " + Math.round(Number(n.confidence) * 100) + "%, to do: " + reaction + ".",
     ];
-    if (n.confined === true) {
-      paragraphs.push("Recorded by Jason Desktop's chat, not by a person.");
+    if (confined) {
+      paragraphs.push("Recorded under Jason's chat marker, not as a person's own verdict.");
     }
     return { contact: line.contact_id || n.contact_id, key: "line:" + part(line.id), moment: n.message_at || line.ts, creates: true, paragraphs };
   },
@@ -138,14 +142,16 @@ const KINDS = {
   },
 };
 
-// One request to HubSpot. Every call is a POST with a JSON body; the token goes as a bearer header and nowhere else.
+// One request to HubSpot. Every call is a POST with a JSON body; the token goes as a bearer header and nowhere else. Ten
+// seconds a call, so the most calls one line takes (the lookup, the create, the lookup again, five pages of the check and
+// the note: nine) fit within the invocation's two minutes.
 function hubspot(token, path, body) {
   return host.http({
     method: "POST",
     url: API + path,
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    timeout_ms: 20000,
+    timeout_ms: 10000,
   });
 }
 
@@ -196,8 +202,9 @@ function unreadable(step) {
 // The contact's id, or null where HubSpot holds none for the address. The address is the batch read's one input, in the
 // body, so no path carries it. A contact is found where `results` holds one. HubSpot's reference does not say how a
 // missing input is answered, so "none" is read exactly, in either of the two answers it documents: a 200 whose `results`
-// is empty, or a 207 whose `results` is empty and one of whose `errors` names this input, by its `id` or among its
-// `context.ids`. Any other answer is not read as "none".
+// is empty, or a 207 whose `results` is empty and one of whose `errors` has the category OBJECT_NOT_FOUND and names this
+// input, by its `id` or among its `context.ids`. Any other answer is not read as "none": an error that names the input
+// for another reason (an address refused as invalid, a permission) is not HubSpot saying it holds no contact.
 function findContact(token, email) {
   const response = hubspot(token, "/objects/contacts/batch/read", {
     idProperty: "email",
@@ -216,17 +223,18 @@ function findContact(token, email) {
   if (found) {
     return String(found.id);
   }
-  if (answer.results.length === 0 && (response.status === 200 || namesInput(answer.errors, email))) {
+  if (answer.results.length === 0 && (response.status === 200 || notFound(answer.errors, email))) {
     return null;
   }
   throw unreadable("finding the contact");
 }
 
-// Whether an entry of a 207's `errors` names the one input, compared without regard to case as HubSpot compares addresses.
-function namesInput(errors, email) {
+// Whether an entry of a 207's `errors` says the one input was not found: its category OBJECT_NOT_FOUND, and the input named
+// by its `id` or in its `context.ids`, compared without regard to case as HubSpot compares addresses.
+function notFound(errors, email) {
   const wanted = email.toLowerCase();
   const same = (value) => typeof value === "string" && value.toLowerCase() === wanted;
-  return Array.isArray(errors) && errors.some((error) => error && (same(error.id)
+  return Array.isArray(errors) && errors.some((error) => error && error.category === "OBJECT_NOT_FOUND" && (same(error.id)
     || (error.context && Array.isArray(error.context.ids) && error.context.ids.some(same))));
 }
 
@@ -284,7 +292,7 @@ function alreadyWritten(token, contactId, moment, marker) {
     }
     for (const note of answer.results) {
       const text = note && note.properties && note.properties.hs_note_body;
-      if (typeof text === "string" && text.indexOf(marker) >= 0) {
+      if (typeof text === "string" && carries(text, marker)) {
         return true;
       }
     }
@@ -295,6 +303,21 @@ function alreadyWritten(token, contactId, moment, marker) {
     after = String(next);
   }
   throw host.fail({ class: "permanent", code: "hubspot_check_incomplete", message: "the contact has more notes near the fact's moment than the check reads, so nothing was written" });
+}
+
+// Whether a note's text carries the marker as a whole token: an occurrence counts only where neither the character before
+// it nor the one after it could be part of a marker, so jason:msg:reply:123 is not found inside jason:msg:reply:12345, nor
+// jason:bounce:wi_X inside jason:bounce:wi_X/stop, whatever HubSpot does with the markup around it.
+const MARKER_CHARACTER = /[A-Za-z0-9._:\/%-]/;
+function carries(text, marker) {
+  for (let at = text.indexOf(marker); at >= 0; at = text.indexOf(marker, at + 1)) {
+    const before = at === 0 ? "" : text.charAt(at - 1);
+    const after = text.charAt(at + marker.length);
+    if (!MARKER_CHARACTER.test(before) && !MARKER_CHARACTER.test(after)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function writeNote(token, contactId, fact, marker) {
