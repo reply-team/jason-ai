@@ -516,6 +516,32 @@ public sealed class PipedrivePackageTests
     }
 
     /// <summary>
+    /// A page of notes past the plugin host's cap on an answer (4 MiB by default) is cut short, so the check cannot read it:
+    /// Pipedrive takes a note of up to about 100,000 characters, and a page of a hundred notes of 60,000 is over the cap. The
+    /// check ends <c>pipedrive_answer_unreadable</c>, transient, on its first page, and nothing is written.
+    /// </summary>
+    [Fact]
+    public async Task A_page_of_notes_past_the_answer_cap_is_unreadable_and_writes_nothing()
+    {
+        using var pipedrive = new FakePipedrive();
+        var personId = pipedrive.AddPerson(Email);
+        var thread = new string('x', 60_000);
+        for (var i = 0; i < 130; i++)
+        {
+            pipedrive.AddNote(personId, "2026-12-19 08:00:00", $"<p>Thread {i}: {thread}</p>");
+        }
+
+        await using var api = await StartAsync(pipedrive);
+
+        var failure = Failure(await HandAsync(api, Line("reply_classified", await PersonAsync(api))));
+
+        Assert.Equal((FailureClass.Transient, "pipedrive_answer_unreadable"), (failure.Class, failure.Code));
+        Assert.Equal(["0"], pipedrive.Requests.Where(request => Step(request) == List).Select(request => request.Parameters["start"]));
+        Assert.DoesNotContain(pipedrive.Requests, request => Step(request) == Write);
+        Assert.Equal(130, pipedrive.Notes.Count);
+    }
+
+    /// <summary>
     /// A send Jason made and the same send read from the account's events are one note: one key for both kinds, and no date
     /// window, so one note however far apart the two moments are.
     /// </summary>

@@ -16,8 +16,9 @@ const V1 = HOST + "/api/v1";
 const V2 = HOST + "/api/v2";
 
 // The search returns at most 100 persons at a time; the replay check reads 100 notes at a page, eight pages at most. A page
-// of 100 stays far under the plugin host's cap on an answer (4 MiB by default) even where the notes are long, pasted email
-// threads; Pipedrive takes a note of up to about 100,000 characters. The guard before a create reads the newest 100 persons
+// of 100 notes of up to about 40,000 characters stays under the plugin host's cap on an answer (4 MiB by default); Pipedrive
+// takes a note of up to about 100,000 characters, and a page of longer notes is cut short and ends
+// pipedrive_answer_unreadable, with nothing written. The guard before a create reads the newest 100 persons
 // of the company in one page: every person's answer carries all its custom fields (the list's `custom_fields` parameter
 // narrows them to at most 15 named keys, and leaving it out returns all of them), so the page stays at Pipedrive's default
 // of 100 and does not go to its maximum of 500.

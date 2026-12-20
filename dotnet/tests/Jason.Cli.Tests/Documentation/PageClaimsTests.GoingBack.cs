@@ -93,8 +93,8 @@ public partial class PageClaimsTests
         ("ntfy", "1.0.5 sha256:6264726d1f024b6cdc05418c6627a69e735b3f2018f1e42054bc9840df86a51d"),
         ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
         ("pipedrive", "1.0.2 sha256:cc012841be5d438f365839c644881e0dc6b8dbe917677de96f5aebdf7130b233"),
-        ("hubspot", "1.0.3 sha256:9055dd9aba3a37bdbc7e4e4e64c4050b1cbc5ded59e2c2c1afa0de7f3fa44896"),
-        ("pipedrive", "1.0.3 sha256:657a1b5c51cfcf05a7b155cb08b6648bcfde8eb346028b214f9be2c2260e09bb"),
+        ("hubspot", "1.0.3 sha256:bcd99aff36c88f7f7985be958eccd8296eed8843c9b2c85074c8a43f0bd62973"),
+        ("pipedrive", "1.0.3 sha256:16002c1a46b0d9cdd74e82c6c70e30f231725b5f74da5f7f84c2bd42682b3599"),
     ];
 
     /// <summary>

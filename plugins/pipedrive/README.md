@@ -146,7 +146,9 @@ the one name set, else the address as the name; with no organization, which in P
 other kind about a person Pipedrive does not hold is skipped (`person_not_in_pipedrive`), creating on or not, the same rule
 as the HubSpot plugin's. That rule has a price: a fact about a person Pipedrive does not hold is skipped, not kept for later.
 A send read from the account's events shares its note with the message Jason sent where both lines carry the provider's
-message id ([below](#a-line-that-comes-again)), so it is not lost. A reply, a verdict or a bounce that comes before any
+message id ([below](#a-line-that-comes-again)). A step the provider's own sequence sends, which Jason reads only as an
+event, writes no `message_sent_observed`, so it creates no person: in a campaign whose messages a provider's sequence
+sends, creating makes nothing, and a person gets notes only once they exist in Pipedrive. A reply, a verdict or a bounce that comes before any
 message of Jason's made the person is skipped; so is one that runs while Pipedrive's search does not yet show a person a
 message of Jason's has just made, since these kinds look only through the search
 ([not yet proven](#not-yet-proven-against-a-real-pipedrive-account), item 10). A skip is no failure and is not tried
@@ -177,7 +179,7 @@ to bring them in, rewind `message_sent_observed` to the first send you want writ
 | `pipedrive_rate_limited` | transient | Pipedrive's limits (429), the burst one or the company's daily budget; or the HTML 403 Pipedrive's edge answers traffic that goes on after a 429. |
 | `pipedrive_unavailable` | transient | Pipedrive did not answer, timed out (408) or failed (5xx; at the create, a 503 only). |
 | `pipedrive_refused` | permanent | Any other refusal of a request, a refused create among them. Pipedrive's search takes a term of at most 100 characters, so every line about a person whose address is longer ends this way; a permanent failure ends that line only. |
-| `pipedrive_answer_unreadable` | transient | An answer that worked by its status and is not the one Pipedrive's reference describes (`success` true and the data the step expects, an id where a note was written), at the search, the list of the newest persons, the check or the note. Nothing is taken as found or written. It is tried again because every attempt searches and reads the notes before it writes. |
+| `pipedrive_answer_unreadable` | transient | An answer that worked by its status and is not the one Pipedrive's reference describes (`success` true and the data the step expects, an id where a note was written), at the search, the list of the newest persons, the check or the note; a page of notes over the plugin host's cap on an answer (4 MiB by default) is cut short and ends this way too, since Pipedrive takes a note of up to about 100,000 characters and a page of a hundred notes longer than about 40,000 is over the cap. Nothing is taken as found or written. It is tried again because every attempt searches and reads the notes before it writes; a page over the cap ends the same way each time. |
 | `pipedrive_create_unconfirmed` | permanent | A create whose answer was lost (no answer, a timeout), was not the one Pipedrive's reference describes, or was a 5xx other than 503 (500 and the codes its reference does not list for the endpoint; a 503 is its "Scheduled maintenance" and stays transient): the person may have been made, and nothing is tried again, since a retry could make a second person. Look in Pipedrive for the person, then rewind the kind to that line (below): the check then finds the person, or creates it. |
 | `pipedrive_search_incomplete` | permanent | The search says more persons hold the address than one answer gives, so the plugin cannot choose the lowest id, and nothing was written. |
 | `pipedrive_check_incomplete` | permanent | The person has more than 800 notes, more than the check reads (eight pages of 100), so nothing was written. |
@@ -185,12 +187,13 @@ to bring them in, rewind `message_sent_observed` to the first send you want writ
 
 **Memory.** The check reads a person's notes 100 at a time, and the plugin asks the plugin host for 512 MiB, which the host
 counts as everything a run reads and parses. That figure is measured against the test stand-in: at the host's default of
-64 MiB the check ends on a first page of a hundred notes of 15,000 characters, and the longest check the host's cap on an
-answer allows, eight pages of about 4 MiB, needs 384 MiB; 256 is not enough. A person whose notes run longer still can end
-`plugin_memory_exceeded`, the host's code, with nothing written. 512 MiB is also the most a default installation allows
+64 MiB the check ends on its first page where that page holds a hundred notes of 15,000 characters, and the longest check
+the host's cap on an answer allows, eight pages of a hundred notes of about 40,000 characters, about 4 MiB each, fits in
+384 MiB and not in 256; the host counts the pages read before a page with it. A page past that cap ends
+`pipedrive_answer_unreadable` (above), with nothing written. 512 MiB is also the most a default installation allows
 (`Plugins:Limits:MaxMemoryMb`): an installation that lowered that ceiling below 512 refuses this package's manifest
 (`field_invalid`), and a package problem rejects the whole reload, every other plugin's change with it, until the ceiling
-is 512 again or the package is removed.
+is raised to 512 or more or the package is removed.
 
 A transient failure is tried again later, by the subscription's wait, by default three times
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's

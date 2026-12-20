@@ -32,5 +32,5 @@ limits:
   # The host counts what a run allocates, every answer read and parsed among it, not what it holds. A person's notes can
   # be long pasted threads, read 100 at a page and eight pages at most. Measured against the test stand-in: 64 MiB, the
   # default, ends the check on a first page of a hundred notes of 15,000 characters, and eight pages near the host's 4 MiB
-  # cap on an answer need 384 MiB. 512 is the most a default installation allows (Plugins:Limits:MaxMemoryMb).
+  # cap on an answer fit in 384 MiB, not in 256. 512 is the most a default installation allows (Plugins:Limits:MaxMemoryMb).
   memory_mb: 512

@@ -118,9 +118,11 @@ makes one for an address it has just shown cannot be delivered to.
 That rule has a price. A fact about a person HubSpot does not hold is skipped, not kept for later: a reply, a verdict or a
 bounce that comes before any message of Jason's made the contact is not written; rewind its kind to that line once the
 contact exists. A send read from the account's events and skipped so shares its note with the message Jason sent where
-both lines carry the provider's message id ([below](#a-line-that-comes-again)), so it is not lost. And sends from before
-you turned creating on made no contact: to bring them in, rewind `message_sent_observed` to the first send you want
-written.
+both lines carry the provider's message id ([below](#a-line-that-comes-again)). A step the provider's own sequence sends,
+which Jason reads only as an event, writes no `message_sent_observed`, so it creates no contact: in a campaign whose
+messages a provider's sequence sends, creating makes nothing, and a person gets notes only once their contact exists in
+HubSpot. And sends from before you turned creating on made no contact: to bring them in, rewind `message_sent_observed`
+to the first send you want written.
 
 ## What becomes of each line
 
@@ -144,18 +146,19 @@ written.
 | `hubspot_daily_limit` | transient | The account's daily limit of requests is reached (429, policy `DAILY`); it resets at midnight in the account's time zone. |
 | `hubspot_unavailable` | transient | HubSpot did not answer, timed out (408) or failed (5xx). |
 | `hubspot_refused` | permanent | Any other refusal of a request. |
-| `hubspot_answer_unreadable` | permanent, but transient at a note's creation | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them, or a success answer to a note's creation that is not a JSON object with an `id` (a proxy's page, an empty body). A page of notes over the plugin host's cap on an answer (4 MiB by default) is cut short and ends this way too: HubSpot takes a note of up to 65,536 characters, so a page of a hundred of the longest is over it. |
+| `hubspot_answer_unreadable` | permanent, but transient at a note's creation | An answer that is not what HubSpot's reference describes, a lookup that neither finds the contact nor says, in the two shapes read as "none", that it holds none among them, or a success answer to a note's creation that is not a JSON object with an `id` (a proxy's page, an empty body). A page of notes over the plugin host's cap on an answer (4 MiB by default) is cut short and ends this way too, permanent, with nothing written: HubSpot takes a note of up to 65,536 characters, so a page of a hundred notes longer than about 41,000 characters is over it, while the package's memory is enough for every page under it (Memory, below). |
 | `hubspot_check_incomplete` | permanent | The contact has more than five hundred notes within a day of the fact's moment, more than the check reads (five pages of 100), so nothing was written. |
 | `runtime_answer_lost`, `runtime_timeout` | transient | The plugin host's codes: Jason's answer to the read of the person (`contact.get`) was lost or late. The host calls that ambiguous, since a call may have acted; a read changes nothing, so the plugin hands it on as transient and the line is tried again. |
 
 **Memory.** The check reads a contact's notes 100 at a time, and the plugin asks the plugin host for 512 MiB, which the
 host counts as everything a run reads and parses. That figure is measured against the test stand-in: at the host's
-default of 64 MiB the check ends on a first page of a hundred notes of 25,000 characters, and the longest check the host's
-cap on an answer allows, five pages of about 4 MiB, needs 320 MiB; 256 is not enough. A page of long notes past that cap
-ends `hubspot_answer_unreadable` (above), with nothing written. 512 MiB is also the most a default installation allows
+default of 64 MiB the check ends on its first page where that page holds a hundred notes of 25,000 characters, and the
+longest check the host's cap on an answer allows, five pages of a hundred notes of about 41,000 characters, about 4 MiB
+each, fits in 320 MiB and not in 256; the host counts the pages read before a page with it. A page past that cap ends
+`hubspot_answer_unreadable` (above), with nothing written. 512 MiB is also the most a default installation allows
 (`Plugins:Limits:MaxMemoryMb`): an installation that lowered that ceiling below 512 refuses this package's manifest
 (`field_invalid`), and a package problem rejects the whole reload, every other plugin's change with it, until the ceiling
-is 512 again or the package is removed.
+is raised to 512 or more or the package is removed.
 
 A transient failure is tried again later, by the subscription's wait, by default three times
 (`Subscriptions:TransientRetries` and `Subscriptions:RetryBackoffSeconds`); then, like every other failure, the line's
@@ -184,7 +187,7 @@ and after a rewind. The plugin therefore reads the contact's notes within a day 
 every time, and writes nothing where one carries the fact's marker. A message Jason sent and the same message read
 from the account's events share one marker where both lines carry the provider's message id, so they make one note.
 
-A second note is possible only in these cases. Two come from the marker and the window:
+A second note is possible only in these cases. Three come from the marker, the window and the paging:
 
 - **A send whose status read gave no message id.** `message_sent_observed` carries the provider's message id where the
   status read gave one, and null where it gave none; then its marker is the line's own, and the same send read from the
@@ -192,6 +195,9 @@ A second note is possible only in these cases. Two come from the marker and the 
 - **Two moments more than a day apart.** The check reads only notes within a day of the fact's moment, so where a send's
   two kinds give moments more than a day apart, each writes its note
   ([not yet proven](#not-yet-proven-against-a-real-hubspot-account), item 9).
+- **A note deleted while the check reads.** The check pages by HubSpot's `after`, 100 notes at a time; where that value is
+  an offset, which HubSpot's pages do not state, a note deleted between two pages hides the one at the boundary, and where
+  that one was the fact's own note, a second is written, for a contact with more than 100 notes within a day of the fact.
 
 The others come from search. HubSpot says that "it may take a few moments for newly created or updated CRM objects to
 appear in search results", so a note looked for within moments of the one it would find being written may not be found:

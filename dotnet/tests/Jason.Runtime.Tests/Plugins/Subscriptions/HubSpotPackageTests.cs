@@ -538,7 +538,7 @@ public sealed class HubSpotPackageTests
     {
         using var hubspot = new FakeHubSpot { Missing = Enum.Parse<FakeHubSpot.MissingAnswer>(missing) };
         await using var api = await StartAsync(hubspot, createContacts: setting);
-        var line = Line("reply_classified", await PersonAsync(api));
+        var line = Line("message_sent_observed", await PersonAsync(api));
 
         var result = await HandAsync(api, line);
 

@@ -7,11 +7,13 @@ This package versions independently of the Jason runtime, under SemVer.
 A read of the person from Jason whose answer was lost or late (the plugin host's `runtime_answer_lost` or `runtime_timeout`,
 of the class ambiguous) is handed on as transient under the same code and tried again, since `contact.get` is a read, where
 1.0.2 ended the line. `memory_mb: 512` stays, measured: at the host's default of 64 MiB the check ends on a first page of a
-hundred notes of 15,000 characters, and eight pages near the host's 4 MiB cap on an answer need 384 MiB. The README says
-when two lines about one send make two notes, that the offset paging of the check is one of those cases, that a fact can be
-skipped while the search does not yet show a person just made, that an address over 100 characters is refused by the search,
-what an installation that lowered `Plugins:Limits:MaxMemoryMb` gets, that the person's own computed fields move with any
-note, and it moves the format of a note's `add_time` from the unproven list to what Pipedrive's reference states.
+hundred notes of 15,000 characters, and eight pages near the host's 4 MiB cap on an answer fit in 384 MiB and not in 256.
+The README says when two lines about one send make two notes, that the offset paging of the check is one of those cases,
+that a step a provider's own sequence sends creates no person, that a fact can be skipped while the search does not yet
+show a person just made, that an address over 100 characters is refused by the search, that a page of notes past the
+answer cap ends `pipedrive_answer_unreadable`, what an installation that lowered `Plugins:Limits:MaxMemoryMb` gets, that
+the person's own computed fields move with any note, and it moves the format of a note's `add_time` from the unproven list
+to what Pipedrive's reference states.
 
 ## 1.0.2
 
