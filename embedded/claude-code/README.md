@@ -260,8 +260,8 @@ start and held to an id's shape; never by a search in the text, so a summary cut
 it offers none. That id is the only place the id a press sends comes from: facts, a result handed whole or anything
 else name no plugin, so a strip in the desktop app draws no Install for them. In a host that draws no page the record is the card's facts as JSON text, read by their fields by that
 rule itself (held equal to `offersInstall` in `ui/src/cards/plugins-view.ts` by a test of the UI): a ready plugin of
-Jason's own, with its install line, known not to be placed here. There the strip's answer to the model names what the last card offered,
-though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
+Jason's own, with its install line, known not to be placed here. Outside the desktop app the strip's answer to the model names what the last card offered, and where the strip holds
+the plugin's id the sentence a press would send there, though no button is drawn. It also keeps a count that every such call raises, answered or not: a call that ended
 in an error or a refusal drew no card, so it offers no Install, and a strip called after it draws none. The strip's call
 fixes what the last Plugin card offered, its plugin's id and its count, and answers the model one sentence saying where the button is, or
 why none is drawn.

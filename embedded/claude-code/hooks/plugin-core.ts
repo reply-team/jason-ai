@@ -124,12 +124,14 @@ export function installIdOf(record: unknown): string | null {
 
 /** What the model is told at its call: where Install stands, or why none is drawn. */
 export function answerSentence(desktop: boolean, install: boolean, plugin: string | null = null): string {
+  const sentence = installSentenceOf(plugin)
   if (!desktop) {
-    // What the last card offered is said here too, so what the strip recorded of it can be read outside the desktop app.
-    const offered = install ? 'the last Plugin card drawn offers Install' : 'the last Plugin card drawn offers no Install'
+    // What the last card offered is said here too, and the sentence a press would send where the strip holds its plugin's
+    // id, so what the strip recorded of it can be read outside the desktop app.
+    const would = sentence === null ? '' : ` (in the desktop app its press would send "${sentence}")`
+    const offered = install ? `the last Plugin card drawn offers Install${would}` : 'the last Plugin card drawn offers no Install'
     return `This session is not open in Claude Code's desktop app, so no button is drawn under this call, and ${offered}: the person says in words whether to install. Say one sentence; the card shows the rest.`
   }
-  const sentence = installSentenceOf(plugin)
   return sentence !== null
     ? `Install is under this call in Claude Code's desktop app: a press sends the person's own message "${sentence}", which you answer as the card's summary says. Say one sentence; the card shows the rest.`
     : 'The last Plugin card drawn offers no Install, so no button is drawn under this call: the person says in words what they want. Say one sentence; the card shows the rest.'

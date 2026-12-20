@@ -423,7 +423,7 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   test(`on ${surface} one line says to say it in words, and no button is drawn`, async ($, on) => {
     setUp($, on, { surfaces: [surface] })
     await pluginCard($)
-    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install: the person says in words whether to install. Say one sentence; the card shows the rest.')
+    expect(await said($)).toBe('This session is not open in Claude Code\'s desktop app, so no button is drawn under this call, and the last Plugin card drawn offers Install (in the desktop app its press would send "Install the plugin telegram."): the person says in words whether to install. Say one sentence; the card shows the rest.')
     const ui = await $.ui.mount(row(surface))
     expect(await texts(ui)).toEqual([NO_BUTTONS])
     expect(await ui.findAll({ type: 'Button' })).toEqual([])
@@ -618,7 +618,10 @@ test('in a host that draws no page, the strip\'s answer names what the last Plug
   const { setting } = setUp($, on, { surfaces: ['terminal'] })
   setting.card = { result: pagelessRecord() }
   await pluginCard($, 'toolu_card_1')
-  expect(await said($, 'toolu_1')).toContain('and the last Plugin card drawn offers Install:')
+  // The facts name no plugin a press may send: the answer says what the card offers, and no sentence.
+  const offered = await said($, 'toolu_1')
+  expect(offered).toContain('and the last Plugin card drawn offers Install:')
+  expect(offered).not.toContain('Install the plugin')
   setting.card = { result: pagelessRecord(facts({ placed: true })) }
   await pluginCard($, 'toolu_card_2')
   expect(await said($, 'toolu_2')).toContain('and the last Plugin card drawn offers no Install:')
