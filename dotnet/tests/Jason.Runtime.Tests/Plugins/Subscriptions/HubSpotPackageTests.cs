@@ -693,7 +693,8 @@ public sealed class HubSpotPackageTests
     /// <summary>
     /// A note is written only when the answer is HubSpot's documented create answer, a JSON object with an id
     /// (https://developers.hubspot.com/docs/api/crm/notes, "Create a note", 201). Any other 2xx - a proxy's page, an empty
-    /// body, an object with no id - ends unreadable, and the retry, which reads the notes first, writes the note.
+    /// body, an object with no id - ends unreadable, and transient only because the retry reads the contact's notes first: it finds the note if one landed
+    /// and writes it if none did, so it never writes a second.
     /// </summary>
     [Theory]
     [InlineData(200, "<html><body>Sign in to continue</body></html>")]
@@ -701,7 +702,7 @@ public sealed class HubSpotPackageTests
     [InlineData(200, """{"properties":{"hs_note_body":"<p>x</p>"}}""")]
     [InlineData(201, """{"id":null}""")]
     [InlineData(201, """["12345"]""")]
-    public async Task A_2xx_answer_to_the_note_that_is_not_a_created_note_is_unreadable_and_the_retry_writes_it(int status, string body)
+    public async Task A_2xx_answer_to_the_note_that_is_not_a_created_note_is_unreadable_and_retried_because_the_retry_reads_the_notes_first(int status, string body)
     {
         using var hubspot = new FakeHubSpot();
         hubspot.AddContact(Email);
@@ -713,7 +714,7 @@ public sealed class HubSpotPackageTests
         hubspot.Override = null;
         var retried = Envelope(await HandAsync(api, line, attempt: 2));
 
-        Assert.Equal((FailureClass.Permanent, "hubspot_answer_unreadable"), (failure.Class, failure.Code));
+        Assert.Equal((FailureClass.Transient, "hubspot_answer_unreadable"), (failure.Class, failure.Code));
         Assert.Equal("written", retried["hubspot"]!["outcome"]!.GetValue<string>());
         Assert.Single(hubspot.Notes);
     }

@@ -5,8 +5,8 @@ This package versions independently of the Jason runtime, under SemVer.
 ## 1.0.1
 
 A note is counted as written only when HubSpot answers its creation with a JSON object that has an `id`. Any other success
-answer (a proxy's page, an empty body, an object with no `id`) ends `hubspot_answer_unreadable`, where 1.0.0 recorded the
-line as written with no note; the retry reads the contact's notes first, so it writes the note once.
+answer (a proxy's page, an empty body, an object with no `id`) ends `hubspot_answer_unreadable`, transient, where 1.0.0
+recorded the line as written with no note; the retry reads the contact's notes first, so it writes the note once.
 
 ## 1.0.0
 
