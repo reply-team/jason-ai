@@ -1,0 +1,62 @@
+// The Discord plugin: Jason's pointer - the counts the runtime composes, and where to look - posted to one channel by an
+// incoming webhook, with Execute Webhook. The webhook's token travels in the path of the request, which is Discord's
+// design; the plugin host masks it in every line it writes.
+const BASE = "https://discord.com/api/v10/webhooks/";
+
+// A webhook token as Discord makes it: letters, digits, '-' and '_'. At least eight, since the host masks no shorter value,
+// so a token in the path is never written as it is. A whole URL pasted where the token belongs is refused here.
+const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
+
+// Discord's own words for a refusal, from the error body it documents (a message and a code), never more than a line;
+// a 429 adds the seconds its retry_after says to wait.
+function describe(response) {
+  let answer;
+  try { answer = JSON.parse(response.body); } catch (e) { return ""; }
+  if (answer === null || typeof answer !== "object") {
+    return "";
+  }
+  let said = typeof answer.message === "string" && answer.message.length > 0 ? ": " + answer.message.slice(0, 200) : "";
+  if (said && Number.isInteger(answer.code) && answer.code > 0) {
+    said += " (" + answer.code + ")";
+  }
+  if (said && typeof answer.retry_after === "number" && isFinite(answer.retry_after) && answer.retry_after >= 0) {
+    said += ", retry after " + answer.retry_after + " s";
+  }
+  return said;
+}
+
+export function invoke(operation, input, context) {
+  if (operation !== "notification.send") {
+    throw host.fail({ class: "validation", code: "unknown_operation", message: "discord delivers notification.send only" });
+  }
+  const binding = context.binding || {};
+  const token = host.config("token") || host.env("DISCORD_WEBHOOK_TOKEN");
+  if (!token) {
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook token: set it under Plugins:Config:discord:token or in DISCORD_WEBHOOK_TOKEN" });
+  }
+  if (!TOKEN.test(token)) {
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "the webhook token is not one: it is the last part of the webhook's URL alone, after the id and its slash, of letters, digits, - and _" });
+  }
+  // wait=true asks Discord to confirm the message and return it, so the receipt is its id. No mention is parsed from the
+  // text, so nothing in a pointer can ever notify a member of the channel by name or role.
+  const response = host.http({ method: "POST", url: BASE + binding.webhook + "/" + token + "?wait=true",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: input.message, allowed_mentions: { parse: [] } }) });
+  if (response.status === 0) {
+    throw host.fail({ class: "transient", code: "notification_unreachable", message: "Discord did not answer: " + response.error });
+  }
+  if (response.status === 401 || response.status === 403 || response.status === 404) {
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "Discord did not accept the webhook (" + response.status + ")" + describe(response) });
+  }
+  if (response.status === 429 || response.status >= 500) {
+    throw host.fail({ class: "transient", code: "notification_unreachable", message: "Discord cannot take messages for now (" + response.status + ")" + describe(response) });
+  }
+  if (response.status < 200 || response.status >= 300) {
+    throw host.fail({ class: "permanent", code: "notification_refused", message: "Discord refused the message (" + response.status + ")" + describe(response) });
+  }
+  // A 2xx is Discord having taken the message. Its id is the receipt where the body is the message it documents; any other
+  // body is still a delivery, since a pointer that may have arrived is never sent twice.
+  let id;
+  try { id = JSON.parse(response.body).id; } catch (e) { id = undefined; }
+  return { result: typeof id === "string" && id.length > 0 ? { receipt: id.slice(0, 256) } : {} };
+}
