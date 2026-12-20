@@ -11,6 +11,7 @@ using Jason.Runtime.Tests.Documentation;
 using Jason.Runtime.Tests.Plugins;
 using Jason.Runtime.Tests.Plugins.Invocation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Jason.Runtime.Tests.Notifications;
 
@@ -199,7 +200,7 @@ public sealed class PushoverPackageTests
 
     /// <summary>
     /// Each answer as the page documents it: a 200 with a status of 1 is queued; a 4xx, or a status other than 1, "your input
-    /// was invalid" and "repeating your same request will not work"; a 429 is the monthly limit; "a 500 or any other HTTP
+    /// was invalid" and "repeating your same request will not work"; a 429 is the monthly limit, which "repeating your same request will not work" past; "a 500 or any other HTTP
     /// response ... means we are having temporary problems" (<see cref="Api"/>, "Response Format", "Limitations", "Being
     /// Friendly to our API"). A parameter the errors name invalid as its token or its user key is unauthorized; any other
     /// refusal is a refusal.
@@ -219,8 +220,9 @@ public sealed class PushoverPackageTests
         // The statuses that mean a credential, with or without a body.
         { 401, "", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
         { 403, "", ChannelResult.Failed, "notification_unauthorized", FailureClass.Permanent },
-        // 429: "further message creation requests ... will be rejected with a 429".
-        { 429, """{"errors":["monthly message limit reached"],"status":0,"request":"5042853c-402d-4a18-abcb-168734a801de"}""", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
+        // 429: "further message creation requests ... will be rejected with a 429", and "repeating your same request will not
+        // work, no matter how many times you retry it", so it is refused, never tried again.
+        { 429, """{"errors":["monthly message limit reached"],"status":0,"request":"5042853c-402d-4a18-abcb-168734a801de"}""", ChannelResult.Failed, "notification_refused", FailureClass.Permanent },
         // "If we issue a 500 or any other HTTP response ... temporary problems".
         { 500, "", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
         { 502, "<html>bad gateway</html>", ChannelResult.Failed, "notification_unreachable", FailureClass.Transient },
@@ -307,9 +309,9 @@ public sealed class PushoverPackageTests
         using (server)
         await using (api)
         {
-            Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
+            Assert.Equal((ChannelResult.Failed, "notification_refused", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
             Assert.Equal(
-                "Pushover cannot take messages for now (429): monthly message limit reached; 0 of 10000 messages left, the count resets at 2014-03-01T06:00:00Z",
+                "Pushover refused the message (429): monthly message limit reached; 0 of 10000 messages left, the count resets at 2014-03-01T06:00:00Z",
                 outcome.Detail);
         }
     }
@@ -329,7 +331,7 @@ public sealed class PushoverPackageTests
         using (server)
         await using (api)
         {
-            Assert.Equal("Pushover cannot take messages for now (429): monthly message limit reached; 0 of 10000 messages left", outcome.Detail);
+            Assert.Equal("Pushover refused the message (429): monthly message limit reached; 0 of 10000 messages left", outcome.Detail);
         }
     }
 
@@ -355,7 +357,7 @@ public sealed class PushoverPackageTests
         using (server)
         await using (api)
         {
-            Assert.Equal("Pushover cannot take messages for now (429): monthly message limit reached", outcome.Detail);
+            Assert.Equal("Pushover refused the message (429): monthly message limit reached", outcome.Detail);
         }
     }
 
@@ -536,6 +538,44 @@ public sealed class PushoverPackageTests
             var body = JsonNode.Parse(Assert.Single(server.Requests).Body)!.AsObject();
             Assert.Equal((Digits, MoreDigits), (body["token"]!.GetValue<string>(), body["user"]!.GetValue<string>()));
         }
+    }
+
+    /// <summary>
+    /// The README's own entry, written to a real settings file and read back as the runtime reads one: <c>{ "Enabled": true }</c>,
+    /// the binding-less form <c>docs/notifications.md</c> names because the settings file drops an empty object, and
+    /// <c>{ "Binding": {} }</c>. The channel is resolved from the options the runtime binds, and a notification then reaches
+    /// the stand-in. The package tests above build the entry by hand and so never saw an entry as a person writes it.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "Enabled": true }""")]
+    [InlineData("""{ "Binding": {} }""")]
+    public async Task A_plugin_set_up_in_a_settings_file_as_its_readme_says_delivers(string entry)
+    {
+        using var server = new LoopbackNtfy { Body = Answered };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, server.HostKey);
+            File.WriteAllText(
+                paths.UserSettingsFile,
+                $$"""
+                {
+                  "Dispatcher": { "Enabled": false },
+                  "Notifications": { "Plugins": { "pushover": {{entry}} } },
+                  "Plugins": {
+                    "Grants": { "pushover": { "Http": [ "{{server.HostKey}}" ] } },
+                    "Config": { "pushover": { "token": "{{ConfigToken}}", "user": "{{ConfigUser}}" } }
+                  }
+                }
+                """);
+        });
+
+        var options = api.Resolve<IOptionsMonitor<NotificationsOptions>>().CurrentValue;
+        var channel = Assert.Single(api.Resolve<INotificationChannels>().Resolve(options), candidate => candidate.Name == Id);
+        var outcome = await channel.DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.Delivered, "647d2300-702c-4b38-8b2f-d56326ae460b"), (outcome.Result, outcome.Receipt));
+        var body = JsonNode.Parse(Assert.Single(server.Requests).Body)!.AsObject();
+        Assert.Equal((ConfigToken, ConfigUser), (body["token"]!.GetValue<string>(), body["user"]!.GetValue<string>()));
     }
 
     /// <summary>The binding names an account and never a credential, and Pushover's account is the two secrets: the binding takes no field at all, so a secret put in it is refused and never sent.</summary>

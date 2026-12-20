@@ -102,10 +102,10 @@ words in Pushover's `errors` array are passed on in the failure's message, cut a
 | Outcome | When |
 |---|---|
 | `delivered` | Pushover answered 200 with `status` 1, whose `request` token is the receipt |
-| `failed` `notification_unreachable` (transient) | no answer, a 429 (the account's monthly limit, with the limit, what is left and when the count resets where Pushover's headers say), a 5xx, or a 2xx whose body is not the JSON Pushover documents. The runtime tries once more, thirty seconds later |
+| `failed` `notification_unreachable` (transient) | no answer, a 5xx, or a 2xx whose body is not the JSON Pushover documents. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401 or 403, or an answer that names the `token` or the `user` invalid, or no token or key at all, or a value where one belongs that is not 30 letters and digits |
-| `failed` `notification_refused` (permanent) | any other answer, such as a 400 about the message, a `status` other than 1 under a 200, and a redirect |
-| `failed` `capability_not_granted` (permanent) | no host is granted at all, which is how the package stands right after it is installed: step 2 below grants it |
+| `failed` `notification_refused` (permanent) | any other answer, such as a 400 about the message, a 429 (the account's monthly limit, with the limit, what is left and when the count resets where Pushover's headers say), a `status` other than 1 under a 200, and a redirect |
+| `failed` `capability_not_granted` (permanent) | no host is granted at all, which is how the package stands right after it is installed: step 2 above grants it |
 | `failed` `http_host_not_allowed` (permanent) | a host is granted, but not `api.pushover.net` |
 | `not_attempted` `binding_invalid` | the notification entry has a binding with any field in it |
 | `not_attempted` `unavailable` | the package is not loaded |
@@ -124,5 +124,6 @@ A failure never fails the approval or the question the pointer was about: nothin
   none. Every device on the account gets it.
 - **One account or group per installation.** A second would be a second package under another id.
 - **It is bound by Pushover's monthly limit**, 10,000 messages for an account, shared by every application of it, and a
-  message sent to a group counts once for each member. Past it Pushover answers 429 until the count resets, and the pointer
-  that failed is not sent again later: the next burst of waiting things sends a new one.
+  message sent to a group counts once for each member. Past it Pushover answers 429 until the count resets, and says that
+  repeating a refused request "will not work, no matter how many times you retry it", so the plugin does not: the pointer
+  that failed is refused and not sent again later, and the next burst of waiting things sends a new one.

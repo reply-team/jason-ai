@@ -71,13 +71,15 @@ function more(answer, response, withLimits) {
 }
 
 // A refusal of the request as Pushover words it: the parameter it names invalid as the token or the user key is a credential
-// that does not work, anything else is an input it did not accept.
+// that does not work, anything else is an input it did not accept, and so is a 429, the account's monthly limit: Pushover
+// says that repeating a request it answered with a 4xx "will not work, no matter how many times you retry it", so it is
+// never tried again, and its limit headers say how much and until when.
 function refusal(response, answer) {
   const status = response.status;
   if (status === 401 || status === 403 || (answer && (answer.token === "invalid" || answer.user === "invalid"))) {
     return host.fail({ class: "permanent", code: "notification_unauthorized", message: "Pushover did not accept the credential (" + status + ")" + more(answer, response, false) });
   }
-  return host.fail({ class: "permanent", code: "notification_refused", message: "Pushover refused the message (" + status + ")" + more(answer, response, false) });
+  return host.fail({ class: "permanent", code: "notification_refused", message: "Pushover refused the message (" + status + ")" + more(answer, response, status === 429) });
 }
 
 export function invoke(operation, input, context) {
@@ -93,8 +95,8 @@ export function invoke(operation, input, context) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "Pushover did not answer: " + response.error });
   }
   const answer = parse(response);
-  // A 429 is the account's monthly limit; 5xx, and a gateway's page, are "temporary problems" in Pushover's words.
-  if (response.status === 429 || response.status >= 500) {
+  // 5xx, and a gateway's page, are "temporary problems" in Pushover's words; a 429 is a 4xx and falls to the refusal below.
+  if (response.status >= 500) {
     throw host.fail({ class: "transient", code: "notification_unreachable", message: "Pushover cannot take messages for now (" + response.status + ")" + more(answer, response, true) });
   }
   if (response.status < 200 || response.status >= 300) {
