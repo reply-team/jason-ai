@@ -323,6 +323,24 @@ public sealed class TeamsPackageTests
         Assert.DoesNotContain(WorkflowPath, outcome.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Right after the install no host is granted at all, and the plugin host refuses the call before any request, under a
+    /// code of its own beside <c>http_host_not_allowed</c>.
+    /// </summary>
+    [Fact]
+    public async Task With_no_host_granted_the_call_is_refused_as_not_granted_before_any_request()
+    {
+        using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, host: null, Url(UrlOf(flow)), shipped: false));
+
+        var outcome = await Channel(api, binding: null).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.Failed, "capability_not_granted", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
+        Assert.Empty(flow.Requests);
+        Assert.DoesNotContain(Sig, outcome.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(WorkflowPath, outcome.ToString(), StringComparison.Ordinal);
+    }
+
     /// <summary>The binding names a destination and holds no part of a URL: a URL, a sig or a second field there is refused.</summary>
     [Theory]
     [InlineData("destination", "https://prod-00.westus.logic.azure.com:443" + WorkflowPath + "?sig=" + Sig)]

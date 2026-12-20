@@ -116,8 +116,8 @@ text or the host's.
 | `failed` `notification_unreachable` (transient) | the flow's host did not answer, or answered 408, 429 or 5xx; a 429's `Retry-After` is said in the detail. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | no URL was found; the value is not an `https` URL with a host, a path and a `sig` parameter, or holds a space or a `#`; or the flow answered 401, 403 or 404 (a wrong URL, a flow turned off or deleted) |
 | `failed` `notification_refused` (permanent) | any other answer, such as 400 for a body the flow does not read |
-| `failed` `http_host_not_allowed` (permanent) | the grant does not name the URL's host. The refusal names the host, never the path or the query |
-| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all |
+| `failed` `http_host_not_allowed` (permanent) | a host is granted, but not the URL's: grant the host the URL names. The refusal names the host, never the path or the query |
+| `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after `jason plugin install teams`: grant your flow's host (step 3) |
 | `not_attempted` `binding_invalid` | the binding fails the package's schema: a `destination` that is not a name beginning with a letter, or any other field |
 | `not_attempted` `unavailable` | the package is not loaded |
 

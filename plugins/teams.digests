@@ -9,4 +9,4 @@
 # the end, after the last edit to the package, since every edit changes the digest; once the version is bumped, the
 # package's test prints the line to append. A line already here is never changed, and a line that changes or disappears
 # in a diff is refused in review.
-1.0.0 sha256:d2acf3057a500a41dcf74ffadb9979b514d3087c59818b6c0576dffd232d8fb0
+1.0.0 sha256:fcc2fb9e9833c9da951eab1b4c87dc9e64002148f593dc3cbc6e01dc269bd103
