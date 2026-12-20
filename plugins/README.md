@@ -32,11 +32,13 @@ The index so far:
 | [`journal-forwarder/`](journal-forwarder/README.md) | the subscription contract `subscription.handle`: each journal line of a kind you grant it, POSTed as JSON to one URL you name, added to a file in a directory you grant, or both, with the envelope answered unchanged. Its README says how it is installed from the release, the settings that grant it, what the receiver gets and that delivery is at least once, a receiver on another host, and every outcome it reports. |
 | [`slack/`](slack/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Slack channel. Its README says how it is installed from the release, how to make the bot, the settings that name the channel, the token, and every outcome it reports. |
 | [`telegram/`](telegram/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — sent to a Telegram chat by a bot you make. Its README says how it is installed from the release, how to make the bot, the settings that name the chat, the token, and every outcome it reports. |
-| [`discord/`](discord/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Discord channel by a webhook you make. Its README says how it is installed from the release, how to make the webhook, the settings that name it, the token, every outcome it reports, and that it is proven against Discord's documentation only. |
+| [`discord/`](discord/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Discord channel by a webhook you make. Its README says how it is installed from the release, how to make the webhook, the settings that hold its id and token, every outcome it reports, and that it is proven against Discord's documentation only. |
+| [`hubspot/`](hubspot/README.md) | the subscription contract `subscription.handle`: one note on the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, never a reply's text; it changes and deletes nothing, and creates a contact only where you turn that on. Its README says how it is installed from the release, the token, the grants, what becomes of each line, every failure it reports, and what is proven against HubSpot's documentation only. |
+| [`pushover/`](pushover/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — sent to a Pushover user or group by an application you register. Its README says how it is installed from the release, how to register the application, the settings that name it, the token and the user key, every outcome it reports, and that it is proven against Pushover's documentation only. |
 | [`teams/`](teams/README.md) | the delivery contract `notification.send`: Jason's pointer — the counts the runtime composes, and where to look — posted to a Microsoft Teams channel or chat by a Workflows flow you make. Its README says how it is installed from the release, how to make the flow, the settings that name it, the URL that is its one secret, every outcome it reports, and that it is proven against Microsoft's documentation only. |
 
 Each is published with every release, Reply's from 0.11.0, the journal forwarder's from 0.30.0, and ntfy's,
-Slack's and Telegram's from 0.32.0, and Discord's and Microsoft Teams' from 0.52.5, as `jason-plugin-<id>.zip`, and
+Slack's and Telegram's from 0.32.0, and Discord's, HubSpot's, Pushover's and Microsoft Teams' from 0.52.5, as `jason-plugin-<id>.zip`, and
 `jason plugin install <id>` places it.
 
 [`reply.digests`](reply.digests) lists the digest of each version the Reply package has had from 0.9.0 on, and of the
@@ -45,8 +47,8 @@ answer; `--human` shows the first twelve hexadecimal characters after `sha256:` 
 package against its version's line, and a copy whose digest is not its version's line is not that version.
 [`journal-forwarder.digests`](journal-forwarder.digests) does the same for the journal forwarder's package, from 1.0.0,
 the package 0.29.0 shipped in its tree; [`ntfy.digests`](ntfy.digests) for ntfy's, from the 1.0.0 that 0.2.0 shipped in
-its tree; and [`slack.digests`](slack.digests), [`telegram.digests`](telegram.digests), [`discord.digests`](discord.digests) and
-[`teams.digests`](teams.digests) for Slack's, Telegram's, Discord's and Microsoft Teams'.
+its tree; and [`slack.digests`](slack.digests), [`telegram.digests`](telegram.digests), [`discord.digests`](discord.digests),
+[`hubspot.digests`](hubspot.digests) and [`pushover.digests`](pushover.digests) and [`teams.digests`](teams.digests) for Slack's, Telegram's, Discord's, HubSpot's, Pushover's and Microsoft Teams'.
 
 **Writing one?** [docs/plugins.md](../docs/plugins.md) is the author's guide — package layout, every
 manifest rule and its problem code, the Host SDK with every limit, capabilities and grants, the

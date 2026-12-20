@@ -2036,6 +2036,8 @@ public partial class ReleaseWorkflowTests
                 (SlackId, ReleaseAssets.SlackPlugin),
                 (TelegramId, ReleaseAssets.TelegramPlugin),
                 (DiscordId, ReleaseAssets.DiscordPlugin),
+                (HubSpotId, ReleaseAssets.HubSpotPlugin),
+                (PushoverId, ReleaseAssets.PushoverPlugin),
                 (TeamsId, ReleaseAssets.TeamsPlugin),
             ],
             packages);
@@ -4444,6 +4446,8 @@ public partial class ReleaseWorkflowTests
 
     private const string DiscordId = "discord";
 
+    private const string HubSpotId = "hubspot";
+    private const string PushoverId = "pushover";
     private const string TeamsId = "teams";
 
     /// <summary>A package's digest list, beside the package and outside it.</summary>
