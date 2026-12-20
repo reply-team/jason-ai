@@ -387,7 +387,9 @@ body and the runtime's refusal under `error`. After a reload that answered, the 
 its `problems` with the runtime's messages, its `capabilities` as the reload answered them — requested and granted, per
 capability — and `settings_file`, the settings file this CLI uses; with `--human` the verb prints each problem's code
 with its message and, for each capability the plugin asks for and is granted nothing of, one sentence naming what it
-asks for and the `jason plugin grant` command that grants it, in force at once. A
+asks for and the `jason plugin grant` command that grants it, in force at once; where the manifest says
+`any_granted_host`, the sentence asks for the host of the person's own address and names no host the manifest declares,
+which is there as an example or a default. A
 `.staging-<id>-…` or `.old-<id>-…` directory beside the
 packages is what an interrupted install, update or remove left: the runtime never reads it, and an `.old-` one holds
 the package an install or an update replaced, or the one a remove was taking off. Every other package is installed by

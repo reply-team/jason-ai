@@ -411,6 +411,37 @@ public sealed class PluginInstallCommandTests : IDisposable
     }
 
     /// <summary>
+    /// A plugin whose manifest says <c>any_granted_host</c> reaches the host of the person's own address — a Teams flow's, a
+    /// server of their own — so the next step says to grant that host, and never offers the host the manifest names, which
+    /// for teams is the example Microsoft's documentation gives: granted, it is refused at the first send. The shape is
+    /// teams' own manifest as the runtime answers it: one declared host, any_granted_host, one variable, nothing granted.
+    /// </summary>
+    [Fact]
+    public async Task Install_of_a_plugin_that_may_reach_any_granted_host_says_to_grant_the_host_of_the_person_s_own_address()
+    {
+        var (release, _) = Release(id: "teams");
+        _paths.WriteDescriptor(Live);
+        var teams = new PluginCapabilitiesDto(null, new ListCapabilityDto(["prod-00.westus.logic.azure.com"], []), new ListCapabilityDto(["TEAMS_WEBHOOK_URL"], []))
+        {
+            AnyGrantedHost = true,
+        };
+        _reload = () => Answered(PluginStatus.Valid, [], "teams", teams);
+
+        var exit = await RunAsync(release, "plugin", "install", "teams", "--human");
+
+        Assert.True(exit == ExitCodes.Success, _out.ToString() + _error.ToString());
+        var lines = _out.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(
+            "teams is loaded and granted nothing."
+            + " It asks to reach the host of your own address, whichever host that is."
+            + " Grant it with `jason plugin grant teams --http <the host of your address> --actor human:<Name>`, in force at once."
+            + " It asks to read: TEAMS_WEBHOOK_URL. Grant it with `jason plugin grant teams --env <name> --actor human:<Name>`, in force at once.",
+            lines[1]);
+        Assert.DoesNotContain("prod-00.westus.logic.azure.com", lines[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A reload that answers the plugin <c>unavailable</c> is said with each problem's code and the runtime's message, and
     /// what it is granted nothing of is said too: both are what the person does next, and neither waits for the other.
     /// </summary>
@@ -467,26 +498,29 @@ public sealed class PluginInstallCommandTests : IDisposable
             StringComparison.Ordinal);
     }
 
-    /// <summary>The registry an activated reload answers with the placed package <c>example</c> in it, asking to run <c>vendor</c>.</summary>
-    private static HttpResponseMessage Answered(PluginStatus status, IReadOnlyList<PluginProblemDto> problems)
+    /// <summary>
+    /// The registry an activated reload answers with the placed package in it, <c>example</c> asking to run <c>vendor</c>
+    /// unless the test names another id and other capabilities.
+    /// </summary>
+    private static HttpResponseMessage Answered(PluginStatus status, IReadOnlyList<PluginProblemDto> problems, string id = "example", PluginCapabilitiesDto? capabilities = null)
     {
         var registry = new PluginRegistryDto(
             new SnapshotDto("snp_A", DateTimeOffset.UnixEpoch, SnapshotSource.Reload, 1),
             "rsn_A",
             [
                 new PluginDto(
-                    "example",
+                    id,
                     "1.2.0",
                     PluginKind.Provider,
                     null,
                     null,
                     null,
-                    "/home/u/.jason/plugins/example",
+                    $"/home/u/.jason/plugins/{id}",
                     "sha256:3f2a9c1b4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8",
                     new PluginContractsDto([1], [1], []),
                     ["contact.get"],
                     new PluginEntry("main.js", "invoke"),
-                    new PluginCapabilitiesDto(new ExecCapabilityDto([new ExecutableDto("vendor", null, null, null)], []), null, null),
+                    capabilities ?? new PluginCapabilitiesDto(new ExecCapabilityDto([new ExecutableDto("vendor", null, null, null)], []), null, null),
                     new PluginLimitsDto(60000, 64),
                     null,
                     status,
@@ -880,9 +914,9 @@ public sealed class PluginInstallCommandTests : IDisposable
     /// A release of <see cref="Version"/> publishing the package <c>example</c> 1.2.0, with what <paramref name="checksums"/>
     /// says of it, and the content digest the manifest gives when <paramref name="contentDigest"/> names one.
     /// </summary>
-    private static (FakeRelease Release, Package Package) Release(string checksums = "its own", string? contentDigest = null)
+    private static (FakeRelease Release, Package Package) Release(string checksums = "its own", string? contentDigest = null, string id = "example")
     {
-        (string Name, string Text)[] files = [("plugin.yaml", "id: example\nversion: 1.2.0\n"), ("main.js", "export default {};\n"), ("modules/send.js", "// send\n")];
+        (string Name, string Text)[] files = [("plugin.yaml", $"id: {id}\nversion: 1.2.0\n"), ("main.js", "export default {};\n"), ("modules/send.js", "// send\n")];
         var digest = PackageDigest.Compute(files.Select(file => new PackageFile(file.Name, Encoding.UTF8.GetByteCount(file.Text), () => new MemoryStream(Encoding.UTF8.GetBytes(file.Text))))).Digest;
 
         using var memory = new MemoryStream();
@@ -898,7 +932,7 @@ public sealed class PluginInstallCommandTests : IDisposable
         var bytes = memory.ToArray();
         var release = new FakeRelease(SemanticVersion.Parse(Version));
         var checksum = checksums == "another digest" ? Convert.ToHexStringLower(SHA256.HashData("another package"u8)) : null;
-        release.WithPlugin("example", SemanticVersion.Parse("1.2.0"), bytes, contentDigest ?? digest, checksum);
+        release.WithPlugin(id, SemanticVersion.Parse("1.2.0"), bytes, contentDigest ?? digest, checksum);
         if (checksums == "no line")
         {
             release.ChecksumsSay($"{release.Digest}  {release.Asset}\n");
