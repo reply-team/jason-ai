@@ -56,9 +56,10 @@ public partial class PageClaimsTests
     /// 1.9.0, which the release after 0.50 places for a send that did not go, and Reply's 0.19.1, which 0.50 places for a
     /// reply's text written as the person it reaches reads it, and its 0.20.0, which the release after 0.50 places for a
     /// message sent into the thread of the email it follows, and its 0.20.1, which the release after 0.51.1 places for the
-    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs. A package a later release placed is data
-    /// in the data directory that no release after 0.49 has opened, as the section's steps say of every such data, and a
-    /// package that moves in a later release is appended here.
+    /// CLI's own sentence in a refusal's trace and the reply-cli 0.25.0 it needs, and Discord's 1.0.0, a package 0.48.7
+    /// never had, which the release after 0.52.4 first publishes. A package a later release placed is data in the data
+    /// directory that no release after 0.49 has opened, as the section's steps say of every such data, and a package that
+    /// moves in a later release, or that a later release first publishes, is appended here.
     /// </summary>
     private static readonly (string Plugin, string Line)[] PackagesAfter049 =
     [
@@ -67,6 +68,7 @@ public partial class PageClaimsTests
         ("reply", "0.19.1 sha256:3d462c58f6826657cfa331c2522d40c29c5ef3dfa8e1ca81acbd12820fc11491"),
         ("reply", "0.20.0 sha256:89579c646fef5f4f9b18818347fc3a9625337beae89c1a35cd8600dbaf2c926c"),
         ("reply", "0.20.1 sha256:60de4aba54afdbab2d7f6d20228d7964b6c5216e74141a6afbfc9816ff569630"),
+        ("discord", "1.0.0 sha256:d2f244002c831e8f92b03cbdb50fd36351670e080fb34b9e126ea72ba766f343"),
     ];
 
     /// <summary>
@@ -182,8 +184,8 @@ public partial class PageClaimsTests
     /// <summary>
     /// "plugins and their grants are data 0.48.7 reads as it is": each package's newest version and digest is the one
     /// v0.48.7 published, Reply's aside, which the section names as the newer one 0.49.2 placed and 0.48.7 still reads as
-    /// it is, and there is no
-    /// package 0.48.7 did not have. Any other package that moves in 0.49 turns this red, and so does a Reply package that
+    /// it is, and a package 0.48.7 did not have is one a later release first publishes, every line of its list among
+    /// <see cref="PackagesAfter049"/>. Any other package that moves in 0.49 turns this red, and so does a Reply package that
     /// moves without this list and the section.
     /// </summary>
     [Fact]
@@ -199,13 +201,13 @@ public partial class PageClaimsTests
             .ToArray();
 
         // A line a release after 0.49 appended stands at the end of its list, in the order declared, and the newest line
-        // before them is the one 0.48.7 shipped.
+        // before them is the one 0.48.7 shipped; a list that holds only such lines is a package 0.48.7 never had.
         var newest = lists.Select(list =>
         {
             var later = PackagesAfter049.Where(package => package.Plugin == list.Plugin).Select(package => package.Line).ToList();
             Assert.Equal(later, list.Lines.TakeLast(later.Count));
-            return (list.Plugin, Line: list.Lines[^(later.Count + 1)]);
-        }).ToArray();
+            return (list.Plugin, Line: later.Count == list.Lines.Count ? null : list.Lines[^(later.Count + 1)]);
+        }).Where(package => package.Line is not null).Select(package => (package.Plugin, Line: package.Line!)).ToArray();
         Assert.Equal(GoingBackToPackages, newest);
         if (PackagesAfter049.Length > 0)
         {

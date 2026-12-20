@@ -83,6 +83,14 @@ Your agent can offer a plugin from the conversation when you ask for something J
   never sent. `jason plugin update` reads the release feed, as `jason plugin install` does, and `jason plugin remove`
   reads nothing on the web.
   [Responsible use](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/responsible-use.md).
+- **Jason's notifications reach a Discord channel.** A new plugin of Jason's own, `discord`, posts the pointer Jason
+  sends when something waits for you or went wrong to one channel, through an incoming webhook you make in Discord. The release
+  publishes its package, and `jason plugin install discord` places it. The webhook's id names it in the settings, and its
+  token, the part of the webhook's URL that can post, is read only from `Plugins:Config:discord:token` or a variable you
+  grant, so the plugin host masks it in every line it writes. The message is sent with no mention parsed from it. The
+  plugin is proven against Discord's published documentation only, by tests against a stand-in that answers as that
+  documentation says; it has not yet sent a message to Discord itself.
+  [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
 
 ## Upgrading from 0.52.3
 

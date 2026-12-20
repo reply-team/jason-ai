@@ -1,0 +1,30 @@
+manifest_version: 1
+id: discord
+version: 1.0.0
+kind: notification
+name: Discord
+description: Delivers Jason's notifications to a Discord channel through a webhook - the pointer the runtime composes, and nothing else.
+homepage: https://github.com/reply-team/jason-ai/tree/main/plugins/discord
+contracts:
+  protocol: [1]
+  # The delivery contract this package performs, notification.send version 1. A notification plugin implements no
+  # canonical operation: the `operations` list names versions of the delivery contract.
+  operations: [1]
+capabilities:
+  http:
+    # Discord's API, one host for every server and channel.
+    hosts: [discord.com]
+  env:
+    # The webhook's token, read with host.env where Plugins:Config:discord:token says nothing. It is never part of the
+    # binding. Discord takes it in the path of the request; the plugin host masks it wherever it would write it.
+    variables: [DISCORD_WEBHOOK_TOKEN]
+binding:
+  type: object
+  properties:
+    # The webhook's id, the digits between /webhooks/ and the token in the URL Discord copies. The id alone cannot post;
+    # the token can, which is why it is kept out of the binding.
+    webhook:
+      type: string
+      pattern: "^[0-9]{17,20}$"
+  required: [webhook]
+  additionalProperties: false
