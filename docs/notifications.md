@@ -358,7 +358,9 @@ jason journal list --kind notification_sent
 ## 6. Where you see it
 
 - `jason runtime status --human` says what each channel did last, on its `Notify:` line — including, before anything
-  has been sent, a toast with no desktop.
+  has been sent, a toast with no desktop, and a plugin channel that cannot deliver now (its `readiness` is not `ready`),
+  which it says first, with the reason and what is missing, and what that channel did before only after it, unless that
+  was a refusal for the very reason and with the very thing missing it now gives, which it does not say twice.
 - `jason status` has an optional `notifications` check: off is `absent`; a channel that failed, a named plugin that was
   not attempted, a channel that is on and cannot deliver (its `readiness` is not `ready`), and a runtime in session 0
   are `failed`, each saying why; a person's own setting — notifications
