@@ -243,13 +243,17 @@ public sealed class NtfyPackageTests
     /// <summary>
     /// The binding as a person writes it in <c>settings.json</c>, read by the runtime: a topic of words, and a topic of
     /// digits only, which the file's string store turns into a number. Before 1.0.4 the second ended <c>binding_invalid</c>
-    /// <c>/topic type</c> and nothing was sent. The limit the README names stays: digits with one <c>e</c> among them read
-    /// as a number with an exponent, and the number they spell is what is sent.
+    /// <c>/topic type</c> and nothing was sent. The limit the README names stays: a spelling the store reads as a number is
+    /// sent as the whole number it spells, in the digits JavaScript writes it with, so <c>-0</c> reaches the topic
+    /// <c>0</c>, <c>1.0</c> the topic <c>1</c> and <c>12e2</c> the topic <c>1200</c>.
     /// </summary>
     [Theory]
     [InlineData("jason-alerts", "jason-alerts")]
     [InlineData("1234567890", "1234567890")]
     [InlineData("1e5", "100000")]
+    [InlineData("12e2", "1200")]
+    [InlineData("1.0", "1")]
+    [InlineData("-0", "0")]
     public async Task A_topic_written_in_the_settings_file_is_ready_and_reaches_that_topic(string topic, string sent)
     {
         using var ntfy = new LoopbackNtfy();
@@ -266,6 +270,29 @@ public sealed class NtfyPackageTests
 
         Assert.Equal(ChannelResult.Delivered, outcome.Result);
         Assert.Equal(sent, JsonNode.Parse(Assert.Single(ntfy.Requests).Body)!["topic"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A spelling the settings file's store reads as a number that is not whole, or is past what a number holds exactly, is
+    /// refused before anything is sent, as the README says, where its digits would otherwise reach another topic.
+    /// </summary>
+    [Theory]
+    [InlineData("1e-5")]
+    [InlineData("1e400")]
+    [InlineData("9007199254740991.0")]
+    public async Task A_topic_the_settings_file_makes_a_number_that_is_not_exact_is_refused_and_nothing_is_sent(string topic)
+    {
+        using var ntfy = new LoopbackNtfy();
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, ntfy.HostKey);
+            SettingsBindings.Name(paths, Id, new JsonObject { ["server"] = ntfy.Server, ["topic"] = topic }.ToJsonString());
+        });
+
+        var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.NotAttempted, "binding_invalid"), (outcome.Result, outcome.Reason));
+        Assert.Empty(ntfy.Requests);
     }
 
     [Fact]

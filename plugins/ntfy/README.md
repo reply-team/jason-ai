@@ -69,8 +69,10 @@ its manifest asks for; declaring is not permission.
 back into the number `1234567890`, and the schema of every earlier version took text only, so every notification to
 such a topic ended `not_attempted` `binding_invalid` with the detail `/topic type`. 1.0.4 takes the number and sends it
 as text. A topic of digits past 9007199254740991, the largest whole number every runtime holds exactly, is refused
-rather than sent to other digits. A topic of digits with one `e` among them, such as `1e5`, reads as a number with an
-exponent, and is sent as the number it spells, `100000`: give such a topic another letter.
+rather than sent to other digits. The file's store reads other spellings as numbers too, and a number is sent as
+JavaScript writes it: `-0` reaches the topic `0`, `1.0` the topic `1`, `1e5` the topic `100000` and `12e2` the topic
+`1200`; a spelling that is not a whole number, such as `1e-5`, or is past the limit, such as `1e400`, is refused. A topic
+with any other letter in it stays text.
 
 **3. Reload:**
 
