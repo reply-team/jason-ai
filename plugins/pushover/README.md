@@ -122,7 +122,7 @@ words in Pushover's `errors` array are passed on in the failure's message, cut a
 | `failed` `notification_unreachable` (transient) | no answer, a 5xx, or a 2xx whose body is not the JSON Pushover documents. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | 401 or 403, or an answer that names the `token` or the `user` invalid, or no token or key at all, or a value where one belongs that is not 30 letters and digits |
 | `failed` `notification_refused` (permanent) | any other answer, such as a 400 about the message, a 429 (the account's monthly limit, with the limit, what is left and when the count resets where Pushover's headers say), a `status` other than 1 under a 200, and a redirect |
-| `failed` `capability_not_granted` (permanent) | no host is granted, or a host other than `api.pushover.net` is granted, which is how the package stands right after it is installed: step 2 above grants it |
+| `failed` `capability_not_granted` (permanent) | no host is granted, which is how the package stands right after it is installed (step 2 above grants it), or a host other than `api.pushover.net` is granted |
 | `not_attempted` `binding_invalid` | the notification entry has a binding with any field in it |
 | `not_attempted` `unavailable` | the package is not loaded |
 
