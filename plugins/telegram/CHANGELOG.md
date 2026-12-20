@@ -7,6 +7,8 @@ This package versions independently of the Jason runtime, under SemVer.
 Words only. The README now says that a number is sent as JavaScript writes it, so `1e5` reaches the chat `100000`, where it
 said that anything but an id or an `@name` is refused.
 
+Words only. The README ends its set-up with a check: `jason status`, read under `notifications` and `plugin_grants`, with what it can and cannot see. It no longer sends the reader to `jason runtime status --human` for that.
+
 ## 1.0.1
 
 A chat id written in `settings.json` is sent. That file is read through a string store that turns an id back into a

@@ -141,7 +141,7 @@ Your agent can offer a plugin from the conversation when you ask for something J
   not, and the plugin took text only: every notification ended `not_attempted` `binding_invalid` with the detail
   `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of the channel. A chat named by its
   `@name` was sent. The ntfy plugin had the same fault for a topic of digits only. The Telegram plugin 1.0.2 and the ntfy
-  plugin 1.0.4 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
+  plugin 1.0.5 take the number and send it as text. What brings them depends on how you update Jason. Jason Desktop's
   update item places them when the new version first starts, with nothing to type. In a terminal, `jason update apply`
   replaces them and prints `plugins: telegram 1.0.0 -> 1.0.2`. After a package manager's upgrade (Homebrew, winget or apt),
   which runs no `jason update apply`, run `jason plugin update`, or `jason plugin update telegram` for this one alone. A

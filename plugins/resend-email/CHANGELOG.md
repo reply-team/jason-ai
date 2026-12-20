@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.0.1
+
+Words only. The README ends its set-up with a check: `jason status`, read under `notifications` and `plugin_grants`, with what it can and cannot see. It no longer sends the reader to `jason runtime status --human` for that.
+
 ## 1.0.0
 
 First release. Performs the delivery contract `notification.send` version 1: Jason's pointer, sent as a plain-text email

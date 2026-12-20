@@ -107,7 +107,24 @@ jason plugin list --human
 ```
 
 `resend-email` is listed `valid`, of kind `notification`. The next burst of waiting things is sent to your inbox as well
-as shown as a toast; `jason runtime status --human` says what each channel did last.
+as shown as a toast.
+
+**4. Check:**
+
+```sh
+jason status
+```
+
+It prints JSON; read two checks in it. Under `notifications`, `resend-email` must not be named as a channel that cannot deliver: a
+binding that fails the package's schema shows there as "resend-email is on but cannot deliver: binding_invalid" with the reason, and a
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `resend-email`. `Env` may be named when you keep
+the key and the addresses in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
+plugin asks for and is not granted, and it never decides whether Jason is ready.
+
+What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
+that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
+check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
+sends a test one.
 
 ## A second recipient
 

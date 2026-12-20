@@ -8,6 +8,8 @@ Words only. The README no longer lists `http_host_not_allowed` among the outcome
 of any other host is dropped when the package is loaded and the package stands with no host, which is
 `capability_not_granted`, and that row now says so.
 
+Words only. The README ends its set-up with a check: `jason status`, read under `notifications` and `plugin_grants`, with what it can and cannot see. It no longer sends the reader to `jason runtime status --human` for that.
+
 ## 1.0.0
 
 First release. Performs the delivery contract `notification.send` version 1: Jason's pointer, sent as the title and text of
