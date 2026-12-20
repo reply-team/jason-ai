@@ -286,7 +286,7 @@ public sealed class TelegramPackageTests
 
     /// <summary>
     /// The largest id Telegram gives. Its page says of <c>Chat.id</c> that it "has at most 52 significant bits, so a signed
-    /// 64-bit integer or double-precision float type are safe for storing this identifier"
+    /// 64-bit integer or double-precision float type is safe for storing this identifier"
     /// (https://core.telegram.org/bots/api#chat): an id is at most 2^52 - 1 either way of zero, which every runtime holds
     /// exactly as a number.
     /// </summary>
