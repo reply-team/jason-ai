@@ -343,6 +343,32 @@ public sealed class SlackPackageTests
         }
     }
 
+    /// <summary>
+    /// The binding as a person writes it in <c>settings.json</c>, read by the runtime through the file's string store: an
+    /// id, a name with its hash and one without are text there as here, ready, and sent as written.
+    /// </summary>
+    [Theory]
+    [InlineData("C0123ABCDEF")]
+    [InlineData("#ops-alerts")]
+    [InlineData("jason")]
+    public async Task A_channel_written_in_the_settings_file_is_ready_and_reaches_that_channel(string channel)
+    {
+        using var slack = new LoopbackNtfy { Body = """{"ok":true,"ts":"1.2"}""" };
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, slack.HostKey, ConfiguredToken);
+            SettingsBindings.Name(paths, Id, new JsonObject { ["channel"] = channel }.ToJsonString());
+        });
+
+        var reported = await SettingsBindings.ReportedAsync(api, Id, Ct);
+        Assert.Equal((ChannelReadiness.Ready, (string?)null), (reported.Readiness, reported.ReadinessDetail));
+
+        var outcome = await SettingsBindings.Channel(api, Id).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal(ChannelResult.Delivered, outcome.Result);
+        Assert.Equal(channel, JsonNode.Parse(Assert.Single(slack.Requests).Body)!["channel"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task A_binding_with_a_second_field_is_refused()
     {
