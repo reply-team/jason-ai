@@ -97,7 +97,7 @@ public partial class PageClaimsTests
         ("pipedrive", "1.0.1 sha256:236b86b39b04b375e0e2360dbf3b25061ffbac2dcc0624d8d118f94c78a39055"),
         ("pipedrive", "1.0.2 sha256:cc012841be5d438f365839c644881e0dc6b8dbe917677de96f5aebdf7130b233"),
         ("teams", "1.0.3 sha256:bde26ad84910d385027203933ecaefb1b44f4bc84da4d6fadae6c4b5861451f0"),
-        ("slack", "1.0.1 sha256:7ee3bc3a40a0a0b007cc6638519035e1ba29c33783036470fc70c17aeb9be1e0"),
+        ("slack", "1.0.1 sha256:0d670c3ea85495cb8c441a377e39b07607a1913f71bb4089929b8ad59fcb2b01"),
         ("discord", "1.0.4 sha256:9c48f50124ccd8b19a5924093684a000edccce64ffdc837032cf9b274cc7b96d"),
         ("pushover", "1.0.3 sha256:6d4f9806a2197d6f28ecf45216e25a799b8f93ad17ef504c99b9c1710c8c4c9f"),
         ("telegram", "1.0.3 sha256:e9146d9361583ffb2af30a6c7c5f4a10bdecfa76c0c45299faed929421ac793a"),
