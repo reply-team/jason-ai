@@ -123,10 +123,10 @@ describe("the cards' closed sentences, one table", () => {
     it("makes no strip's sentence: Install is the plugin strip's under the card, never a press of the card's page", () => {
         const strip = sentenceTable.filter((line) => line.kind === 'strip');
         expect(strip.map((line) => line.name)).toEqual(['install-plugin']);
-        expect(made).not.toContain('Install the plugin this card shows.');
+        expect(made).not.toContain('Install the plugin telegram.');
         for (const line of strip)
             for (const sentence of made) expect(line.pattern.test(sentence), sentence).toBe(false);
-        expect(isCardSentence('Install the plugin this card shows.')).toBe(false);
+        expect(isCardSentence('Install the plugin telegram.')).toBe(false);
     });
 
     it('matches no sentence with anything before or after it', () => {

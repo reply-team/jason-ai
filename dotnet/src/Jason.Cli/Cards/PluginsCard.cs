@@ -59,11 +59,12 @@ internal static class PluginsCard
         "Which plugins are placed here could not be read; `jason plugin list` says it.";
 
     /// <summary>
-    /// The sentence the Install button of the plugin strip under the card of one entry sends as the person's message: fixed
-    /// words, no id and no word of the catalog. The card itself draws no Install: a press inside a card reaches Claude Code's
-    /// desktop app as an app's message, a strip's press as the person's own.
+    /// The sentence the Install button of the plugin strip under the card of one entry sends as the person's message, with
+    /// <c>{id}</c> where the entry's id stands: the one word of the catalog it carries, which the strip reads from this
+    /// card's summary alone. The card itself draws no Install: a press inside a card reaches Claude Code's desktop app as an
+    /// app's message, a strip's press as the person's own.
     /// </summary>
-    public const string InstallSentence = "Install the plugin this card shows.";
+    public const string InstallSentence = "Install the plugin {id}.";
 
     /// <summary>The plugin strip's tool, as the model sees the one Claude Code's plugin registers.</summary>
     public const string StripTool = "mcp__jason__plugin";
@@ -218,14 +219,14 @@ internal static class PluginsCard
         var here = placed.ById is null ? PlacedSaid(placed) : where is not null ? "It is placed here." : "It is not placed here.";
 
         // Install, on a ready plugin of Jason's own known not to be placed here, is the plugin strip's, drawn under the card in a
-        // host that draws its page, so the agent is told here to call it. The sentence names no plugin, and the strip sends it
-        // only from under the last Plugin card drawn, so the agent is told when it is the yes to this one, and to ask where it
-        // is not.
+        // host that draws its page, so the agent is told here to call it. The sentence names this plugin, so it is the yes to
+        // this one whatever other cards showed; the agent asks which only where the person's own words name none.
         var button = drawsPage && install is not null && official && placed.ById is not null && where is null
             ? $" Right after this card, call {StripTool} so the person can install it with one press under the card. "
-                + $"That press sends the sentence \"{InstallSentence}\" as the person's message: that sentence names no plugin, and is the person's yes to installing {entry.Id} "
-                + "only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
-                + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer."
+                + $"That press sends the sentence \"{InstallSentence.Replace("{id}", entry.Id, StringComparison.Ordinal)}\" as the person's message: "
+                + $"that sentence names {entry.Id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. "
+                + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
+                + "ask which plugin, naming those the cards showed, and install nothing before the answer."
             : string.Empty;
         card["summary"] = $"{state} {here}{button} {NoAct}";
         return CardAnswer.Of(card);

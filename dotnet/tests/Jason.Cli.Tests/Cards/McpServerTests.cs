@@ -1507,9 +1507,10 @@ public sealed class PluginsCardTests
         Assert.Equal(
             "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. "
             + "Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. "
-            + "That press sends the sentence \"Install the plugin this card shows.\" as the person's message: that sentence names no plugin, and is the person's yes "
-            + "to installing reply only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; "
-            + "otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.",
+            + "That press sends the sentence \"Install the plugin reply.\" as the person's message: that sentence names reply and is the person's yes "
+            + "to installing it, whatever other Plugin cards showed, so install it with no question. "
+            + "Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, "
+            + "ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.",
             card["summary"]!.GetValue<string>());
     }
 
@@ -1529,7 +1530,7 @@ public sealed class PluginsCardTests
         Assert.Equal(
             "reply is ready and one of Jason's own: `jason plugin install reply` places it where this release publishes it. It is not placed here. The card installs nothing.",
             summary);
-        Assert.DoesNotContain("Install the plugin this card shows.", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("Install the plugin", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("mcp__jason__plugin", summary, StringComparison.Ordinal);
     }
 
@@ -1602,11 +1603,38 @@ public sealed class PluginsCardTests
 
         Assert.NotNull(root);
         var table = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "sentences.ts"));
-        Assert.Contains($"['install-plugin', words('{PluginsCard.InstallSentence}')]", table, StringComparison.Ordinal);
+        Assert.Equal("Install the plugin {id}.", PluginsCard.InstallSentence);
+        Assert.Contains(@"['install-plugin', 'Install the plugin [a-z][a-z0-9-]{1,63}\\.']", table, StringComparison.Ordinal);
         var strip = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "plugin-core.ts"));
         Assert.Contains($"export const INSTALL_SENTENCE = '{PluginsCard.InstallSentence}'", strip, StringComparison.Ordinal);
         var forms = table[..table.IndexOf("const stripForms", StringComparison.Ordinal)];
-        Assert.DoesNotContain(PluginsCard.InstallSentence, forms, StringComparison.Ordinal);
+        Assert.DoesNotContain("Install the plugin", forms, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The plugin strip reads Install from the summary in Claude Code's desktop app, the one fact of the card a hook is given
+    /// there, and only where the summary is, whole, the one written where the card offers Install: the summary the server
+    /// writes, with the id put back as <c>{id}</c>, is the strip's template to the character.
+    /// </summary>
+    [Fact]
+    public async Task The_summary_of_a_card_that_offers_install_is_the_one_the_plugin_strip_reads()
+    {
+        using var runtime = Holding();
+        runtime.Answer("plugin.list", """{"plugins":[]}""");
+        var summary = (await CardAsync(runtime, One("reply")))["summary"]!.GetValue<string>();
+        var template = summary.Replace("reply", "{id}", StringComparison.Ordinal);
+        Assert.Equal(4, template.Split("{id}").Length - 1);
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var strip = File.ReadAllText(Path.Combine(root.FullName, "embedded", "claude-code", "hooks", "plugin-core.ts"));
+        var quoted = template.Replace("'", "\\'", StringComparison.Ordinal);
+        Assert.Contains($"export const OFFERED_SUMMARY =\n  '{quoted}'\n", strip, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -103,32 +103,32 @@ public partial class InteractiveSkillTests
 
     /// <summary>
     /// Install is the plugin strip's, under the card: the skill has the agent call the strip right after a card that shows a
-    /// ready plugin of Jason's own not placed here, and a press sends fixed words as the person's message, naming no plugin,
-    /// and only from under the last Plugin card drawn: the skill teaches that they are the person's yes only
-    /// where the last Plugin card drawn showed Install and no other showed it for another plugin, and that otherwise, the
-    /// last card without Install, two cards with it, or no card, the agent asks which plugin and installs nothing before
-    /// the answer.
+    /// ready plugin of Jason's own not placed here, and a press sends a sentence naming that plugin by its id as the person's
+    /// message, only from under the last Plugin card drawn: the skill teaches that it is that plugin's install with no
+    /// question, whatever other cards showed, and that the agent asks which plugin only where the person's own words name
+    /// none while the cards showed Install for more than one.
     /// </summary>
     [Fact]
     [Critical(Family.D4, "a skill a person's session reads teaches what was not decided")]
-    public void Offering_a_plugin_reads_the_install_button_s_sentence_as_a_yes_to_the_card_drawn_last()
+    public void Offering_a_plugin_reads_the_install_button_s_sentence_as_a_yes_to_the_plugin_it_names()
     {
         var skill = Flattened(OfferingAPlugin);
-        Assert.Contains("\"Install the plugin this card shows.\"", skill, StringComparison.Ordinal);
+        Assert.Contains("\"Install the plugin <id>.\" as the person's own message, with the id of that card's plugin", skill, StringComparison.Ordinal);
         Assert.Contains(
             "right after the card, call the plugin strip, `mcp__jason__plugin`, which draws the person's own Install button under the card",
             skill,
             StringComparison.Ordinal);
         Assert.DoesNotContain("into the message box", skill, StringComparison.Ordinal);
         Assert.Contains(
-            "It is the person's yes only where the last Plugin card drawn in this conversation showed Install, and no other Plugin card drawn in it showed Install for another plugin: it is then the yes to that card's plugin",
+            "A message that names its plugin is that plugin's install, with no question, whatever other Plugin cards showed: run its `install_command` as above.",
             skill,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Where the last Plugin card drawn showed no Install (placed here, Coming soon, an outside author's, or drawn while what is placed was not read), where the Plugin cards drawn in it showed Install for more than one plugin, or where no Plugin card was drawn in this conversation, it names no plugin: ask which one, naming the plugins the cards showed, and install nothing before the answer.",
+            "Ask which one only where the person's own words name no plugin while the Plugin cards drawn in this conversation showed Install for more than one plugin",
             skill,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("is the person's yes to the plugin of the last Plugin card drawn in this conversation", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("Install the plugin this card shows.", skill, StringComparison.Ordinal);
+        Assert.DoesNotContain("names no plugin: ask which one", skill, StringComparison.Ordinal);
     }
 
     /// <summary>
