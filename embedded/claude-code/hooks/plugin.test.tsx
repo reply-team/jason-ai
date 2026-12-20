@@ -3,11 +3,11 @@ import type { On } from 'claude-code'
 
 import { agentsWaitMs } from './agents-core'
 import { pluginTool } from './plugin'
-import { INSTALL_CONSENT, INSTALL_SENTENCE, installOf, OFFERED_SUMMARY, PLUGIN_CARD_TOOL } from './plugin-core'
+import { INSTALL_CONSENT, INSTALL_SENTENCE, installIdOf, installOf, installSentenceOf, OFFERED_SUMMARY, PLUGIN_CARD_TOOL } from './plugin-core'
 import { CARD_TOOLS } from './bridge-core'
 
-// The plugin strip, under the card of one plugin. A press sends one fixed sentence as the person's own message and does
-// nothing else: no program is started and no file is read or written by it, so every test also holds that nothing ran.
+// The plugin strip, under the card of one plugin. A press sends one sentence naming that card's plugin by its id as the
+// person's own message and does nothing else: no program is started and no file is read or written by it, so every test also holds that nothing ran.
 // It draws Install only where the last Plugin card drawn offers it: a ready plugin of Jason's own known not to be placed
 // here, the rule the card's page read before Install left the card.
 
@@ -52,7 +52,7 @@ const plugin = (change: Record<string, unknown> = {}, entry: Record<string, unkn
 
 /** The summary the card's server wrote in the desktop app for a ready plugin of Jason's own not placed here, verbatim but the id. */
 const offeredSummary = (id = 'telegram'): string =>
-  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin this card shows." as the person's message: that sentence names no plugin, and is the person's yes to installing ${id} only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.`
+  `${id} is ready and one of Jason's own: \`jason plugin install ${id}\` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin ${id}." as the person's message: that sentence names ${id} and is the person's yes to installing it, whatever other Plugin cards showed, so install it with no question. Where the person's own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.`
 
 /** The summaries the card's server writes, in a host that draws its page, where the card offers no Install. */
 const PLACED_SUMMARY = 'telegram is ready and one of Jason\'s own, and it is placed here: 1.0.0, the version the catalog lists. The card installs nothing.'
@@ -145,9 +145,9 @@ test('the tool is registered at the session start, not deferred, and its descrip
   expect(pluginTool.description).toBe([
     'Call this right after show_plugin drew the card of one plugin, where that card\'s summary says to. It takes nothing',
     'and reads nothing. In Claude Code\'s desktop app the person\'s own Install button then stands right under the card,',
-    'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one fixed sentence as',
-    'the person\'s own message, "Install the plugin this card shows.", which you answer as the card\'s summary says. The',
-    'strip installs, changes and runs nothing itself.',
+    'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one sentence as the',
+    'person\'s own message, "Install the plugin <id>." with the id of the plugin that card shows, which you answer as the',
+    'card\'s summary says. The strip installs, changes and runs nothing itself.',
   ].join(' '))
 })
 
@@ -223,7 +223,8 @@ test('a summary the engine cut short, reordered or gave in more than one block o
     ` ${offered}`,
     `${offered}\n`,
     [sentences[1], sentences[0], ...sentences.slice(2)].join('. '),
-    offered.replace('installing telegram', 'installing slack'),
+    offered.replace('names telegram', 'names slack'),
+    offered.replace('Install the plugin telegram.', 'Install the plugin slack.'),
     offered.split('telegram').join('Telegram'),
     offered.split('telegram').join('t'),
     offered.split('telegram').join('telegram plugin'),
@@ -235,6 +236,75 @@ test('a summary the engine cut short, reordered or gave in more than one block o
   expect(installOf([{ type: 'resource_link', uri: 'ui://jason/cards' }, { type: 'text', text: offered }])).toBe(false)
   expect(installOf([{ type: 'image', data: offered }])).toBe(false)
   expect(installOf([])).toBe(false)
+})
+
+/** Ids no catalog entry may have, put where the summary's id stands: each draws no Install and sends nothing. */
+const CRAFTED_IDS: readonly unknown[] = [
+  'Telegram', 'TELEGRAM', 't', '7up', '-telegram', 'tele_gram', 'tele.gram', 'tele/gram', '../telegram', 'tele"gram',
+  "tele'gram", 'tele`gram', 'telegram\n', 't\u0435legram', `a${'b'.repeat(64)}`, '', null, undefined, 7, {}, ['telegram'],
+]
+
+test('the id Install names is read only from the whole offered summary, held to an id\'s shape: anything else names none', () => {
+  expect(installIdOf(desktopRecord())).toBe('telegram')
+  expect(installIdOf(desktopRecord(offeredSummary('ntfy')))).toBe('ntfy')
+  expect(installIdOf(textOf(desktopRecord()))).toBe('telegram')
+  // A crafted id in a summary otherwise the server's own: no id, so no Install.
+  for (const crafted of CRAFTED_IDS.filter((each): each is string => typeof each === 'string' && each !== '')) {
+    expect(installIdOf(desktopRecord(offeredSummary(crafted))), crafted).toBeNull()
+  }
+  // The card's facts, a result handed whole, or a summary that offers none: whatever they offer, they name no plugin.
+  expect(installIdOf(pagelessRecord())).toBeNull()
+  expect(installIdOf([{ type: 'text', text: pagelessRecord() as string }])).toBeNull()
+  expect(installIdOf(plugin())).toBeNull()
+  expect(installIdOf({ structuredContent: facts(), content: desktopRecord() })).toBeNull()
+  for (const summary of [PLACED_SUMMARY, UNREAD_SUMMARY, COMING_SOON_SUMMARY, OUTSIDE_SUMMARY, UNLISTED_SUMMARY]) {
+    expect(installIdOf(desktopRecord(summary)), summary).toBeNull()
+  }
+  for (const none of [undefined, null, {}, [], 7]) expect(installIdOf(none)).toBeNull()
+})
+
+for (const crafted of ['Telegram', 'tele"gram', `a${'b'.repeat(64)}`, 'tele.gram'] as const) {
+  test(`a summary whose id is not of an id's shape (${crafted.slice(0, 12)}) draws no Install in the desktop app and sends nothing`, async ($, on) => {
+    const { setting, submitted } = setUp($, on)
+    setting.card = { result: desktopRecord(offeredSummary(crafted)) }
+    await pluginCard($)
+    expect(await said($)).toContain('offers no Install')
+    const ui = await $.ui.mount(row('desktop'))
+    expect(await ui.findAll({ type: 'Button' })).toEqual([])
+    expect(await texts(ui)).toEqual([NO_INSTALL])
+    expect(submitted).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('in the desktop app, a result handed whole that offers Install names no plugin, so no Install is drawn (fail closed)', async ($, on) => {
+  const { setting, submitted } = setUp($, on)
+  setting.card = { result: plugin() }
+  await pluginCard($)
+  expect(await said($)).toContain('offers no Install')
+  const ui = await $.ui.mount(row('desktop'))
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
+  expect(submitted).toEqual([])
+  await ui.unmount()
+})
+
+test('two Plugin cards that both offer Install: the last strip sends the sentence naming its own plugin, the older sends nothing', async ($, on) => {
+  const { setting, submitted, clock } = setUp($, on)
+  setting.card = { result: desktopRecord(offeredSummary('telegram')) }
+  await pluginCard($, 'toolu_card_1')
+  expect(await said($, 'toolu_1')).toContain('"Install the plugin telegram."')
+  setting.card = { result: desktopRecord(offeredSummary('ntfy')) }
+  await pluginCard($, 'toolu_card_2')
+  expect(await said($, 'toolu_2')).toContain('"Install the plugin ntfy."')
+  const older = await $.ui.mount(row('desktop', 'toolu_1'))
+  await older.press({ key: INSTALL })
+  expect(submitted).toEqual([])
+  await clock.advance(agentsWaitMs)
+  const last = await $.ui.mount(row('desktop', 'toolu_2'))
+  await last.press({ key: INSTALL })
+  expect(submitted).toEqual([{ text: 'Install the plugin ntfy.', asUser: true }])
+  await older.unmount()
+  await last.unmount()
 })
 
 test('the record a host that draws no page hands a hook, the card\'s facts as JSON text, is read by the card\'s own rule', () => {
@@ -267,7 +337,7 @@ test('on the desktop app, after a Plugin card that offers Install: one line and 
   const { ran } = setUp($, on)
   await pluginCard($)
   const answer = await said($)
-  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin this card shows.", which you answer as the card\'s summary says. Say one sentence; the card shows the rest.')
+  expect(answer).toBe('Install is under this call in Claude Code\'s desktop app: a press sends the person\'s own message "Install the plugin telegram.", which you answer as the card\'s summary says. Say one sentence; the card shows the rest.')
   const ui = await $.ui.mount(row('desktop'))
   expect(await texts(ui)).toEqual([LINE])
   expect(await keys(ui)).toEqual([INSTALL])
@@ -361,21 +431,24 @@ for (const surface of ['terminal', 'vscode', 'mobile'] as const) {
   })
 }
 
-test('Install sends its one fixed sentence as the person\'s own words, a press of theirs, and runs nothing', async ($, on) => {
+test('Install sends its one sentence, naming the card\'s plugin, as the person\'s own words, a press of theirs, and runs nothing', async ($, on) => {
   const { submitted, ran } = setUp($, on)
   await pluginCard($)
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: INSTALL })
-  expect(submitted).toEqual([{ text: 'Install the plugin this card shows.', asUser: true }])
+  expect(submitted).toEqual([{ text: 'Install the plugin telegram.', asUser: true }])
   expect(ran).toEqual([])
   expect(await keys(ui)).toEqual([INSTALL])
   await ui.unmount()
 })
 
-test('the sentence and the press\'s own words are fixed: no id, no name, nothing the model or the card passed', () => {
-  expect(INSTALL_SENTENCE).toBe('Install the plugin this card shows.')
-  expect(INSTALL_SENTENCE).toMatch(/^[A-Za-z .]+$/)
+test('the sentence names the plugin by an id of an id\'s shape and nothing else; the press\'s own words are fixed', () => {
+  expect(INSTALL_SENTENCE).toBe('Install the plugin {id}.')
+  expect(installSentenceOf('telegram')).toBe('Install the plugin telegram.')
+  expect(installSentenceOf('google-sheets')).toBe('Install the plugin google-sheets.')
+  expect(installSentenceOf(`a${'b'.repeat(63)}`)).toBe(`Install the plugin a${'b'.repeat(63)}.`)
+  for (const crafted of CRAFTED_IDS) expect(installSentenceOf(crafted), String(crafted)).toBeNull()
   expect(INSTALL_CONSENT).toBe('The person pressed the "Install" button on Jason’s plugin strip.')
 })
 
@@ -395,7 +468,7 @@ test('a press on an earlier strip after a later Plugin card sends nothing and sa
   await clock.advance(agentsWaitMs)
   const later = await $.ui.mount(row('desktop', 'toolu_2'))
   await later.press({ key: INSTALL })
-  expect(submitted).toEqual([{ text: INSTALL_SENTENCE, asUser: true }])
+  expect(submitted).toEqual([{ text: 'Install the plugin slack.', asUser: true }])
   expect(await texts(later)).toEqual([LINE])
   await earlier.unmount()
   await later.unmount()
@@ -482,7 +555,7 @@ for (const status of ['busy', 'waiting'] as const) {
     state.status = 'idle'
     await clock.advance(agentsWaitMs)
     await ui.press({ key: INSTALL })
-    expect(submitted.map(each => each.text)).toEqual([INSTALL_SENTENCE])
+    expect(submitted.map(each => each.text)).toEqual(['Install the plugin telegram.'])
     expect(await texts(ui)).toEqual([LINE])
     await ui.unmount()
   })
@@ -506,7 +579,7 @@ test('after a press whose sentence entered, the view follows the row of the mess
   await call($)
   const ui = await $.ui.mount(row('desktop'))
   await ui.press({ key: INSTALL })
-  expect(submitted).toEqual([{ text: INSTALL_SENTENCE, asUser: true }])
+  expect(submitted).toEqual([{ text: 'Install the plugin telegram.', asUser: true }])
   // The test kit answers no move of a transcript row: the line says a move was asked, so the row was found.
   expect(logged).toEqual([ASKED])
   await ui.unmount()

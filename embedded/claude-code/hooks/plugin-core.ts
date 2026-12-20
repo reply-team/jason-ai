@@ -6,18 +6,19 @@
 export const PLUGIN_CARD_TOOL = 'mcp__plugin_jason_jason__show_plugin'
 
 /**
- * The sentence Install sends: the person's yes to the plugin the last Plugin card drawn shows. Fixed words only, no id and
- * no word of the catalog; the card's summary and the skill tell the agent when it is that yes, and to ask which plugin
- * where it is not.
+ * The sentence Install sends, with `{id}` where the plugin's id stands: the person's yes to installing the plugin the card
+ * above the strip shows, named by its id. The id is the one word of the card it carries, read only from the summary the
+ * server writes where the card offers Install and held to an id's shape (`installIdOf`); no other word of the catalog, its
+ * name, description or publisher, ever enters it.
  */
-export const INSTALL_SENTENCE = 'Install the plugin this card shows.'
+export const INSTALL_SENTENCE = 'Install the plugin {id}.'
 
 /** The button's words. */
 export const INSTALL_WORDS = 'Install'
 
 /**
- * The words of the press itself, which make the turn it starts the person's (the engine's `consent`). They say only what
- * the strip knows: that its own button was pressed, never which plugin.
+ * The words of the press itself, which make the turn it starts the person's (the engine's `consent`). They say only that
+ * the strip's own button was pressed; which plugin, the sentence says.
  */
 export const INSTALL_CONSENT = 'The person pressed the "Install" button on Jason’s plugin strip.'
 
@@ -42,10 +43,15 @@ const objectOf = (value: unknown): Readonly<Record<string, unknown>> | null =>
  * summary the server writes.
  */
 export const OFFERED_SUMMARY =
-  '{id} is ready and one of Jason\'s own: `jason plugin install {id}` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin this card shows." as the person\'s message: that sentence names no plugin, and is the person\'s yes to installing {id} only while this is the last Plugin card drawn in the conversation and no other Plugin card drawn in it showed Install for another plugin; otherwise ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.'
+  '{id} is ready and one of Jason\'s own: `jason plugin install {id}` places it where this release publishes it. It is not placed here. Right after this card, call mcp__jason__plugin so the person can install it with one press under the card. That press sends the sentence "Install the plugin {id}." as the person\'s message: that sentence names {id} and is the person\'s yes to installing it, whatever other Plugin cards showed, so install it with no question. Where the person\'s own words name no plugin while Plugin cards drawn in the conversation showed Install for more than one plugin, ask which plugin, naming those the cards showed, and install nothing before the answer. The card installs nothing.'
 
 /** What a plugin's id is, as the catalog holds every entry to (`PluginIds` of the runtime): no space, no word of prose. */
 const PLUGIN_ID = /^[a-z][a-z0-9-]{1,63}$/
+
+/** The sentence Install sends for the plugin `id`, or null where `id` is not of an id's shape: then nothing is sent. */
+export function installSentenceOf(id: unknown): string | null {
+  return typeof id === 'string' && PLUGIN_ID.test(id) ? INSTALL_SENTENCE.split('{id}').join(id) : null
+}
 
 /** Whether a Plugin card's facts offer Install, by the rule the card's page reads them by: its fields, never its words. */
 function factsOffer(card: Readonly<Record<string, unknown>>): boolean {
@@ -72,9 +78,9 @@ function factsIn(text: string): Readonly<Record<string, unknown>> | null {
  * held to an id's shape, and the text equal to `OFFERED_SUMMARY` for that id, to the character. Never a search in the text:
  * a summary cut short, reordered or with anything beside it offers none.
  */
-function summaryOffers(text: string): boolean {
+function summaryOffers(text: string): string | null {
   const id = text.slice(0, Math.max(text.indexOf(' '), 0))
-  return PLUGIN_ID.test(id) && text === OFFERED_SUMMARY.split('{id}').join(id)
+  return PLUGIN_ID.test(id) && text === OFFERED_SUMMARY.split('{id}').join(id) ? id : null
 }
 
 /** The one text of a record: itself where it is text, or its one block where it is a list of exactly one text block. */
@@ -102,17 +108,29 @@ export function installOf(record: unknown): boolean {
   const text = soleText(record)
   if (text === null) return false
   const facts = factsIn(text)
-  return facts !== null ? factsOffer(facts) : summaryOffers(text)
+  return facts !== null ? factsOffer(facts) : summaryOffers(text) !== null
+}
+
+/**
+ * The id of the plugin whose Install a strip may draw and send, read from the same record: only where it is the desktop
+ * app's, one text block that is, whole, the summary the server writes where the card offers Install, and only the id read
+ * at its start and held to an id's shape. Facts, a result handed whole, or anything else give none, whatever they offer:
+ * the id that goes into the person's message comes from that one exact match or from nowhere, so no Install is drawn.
+ */
+export function installIdOf(record: unknown): string | null {
+  const text = typeof record === 'object' && record !== null && !Array.isArray(record) ? null : soleText(record)
+  return text === null ? null : summaryOffers(text)
 }
 
 /** What the model is told at its call: where Install stands, or why none is drawn. */
-export function answerSentence(desktop: boolean, install: boolean): string {
+export function answerSentence(desktop: boolean, install: boolean, plugin: string | null = null): string {
   if (!desktop) {
     // What the last card offered is said here too, so what the strip recorded of it can be read outside the desktop app.
     const offered = install ? 'the last Plugin card drawn offers Install' : 'the last Plugin card drawn offers no Install'
     return `This session is not open in Claude Code's desktop app, so no button is drawn under this call, and ${offered}: the person says in words whether to install. Say one sentence; the card shows the rest.`
   }
-  return install
-    ? `Install is under this call in Claude Code's desktop app: a press sends the person's own message "${INSTALL_SENTENCE}", which you answer as the card's summary says. Say one sentence; the card shows the rest.`
+  const sentence = installSentenceOf(plugin)
+  return sentence !== null
+    ? `Install is under this call in Claude Code's desktop app: a press sends the person's own message "${sentence}", which you answer as the card's summary says. Say one sentence; the card shows the rest.`
     : 'The last Plugin card drawn offers no Install, so no button is drawn under this call: the person says in words what they want. Say one sentence; the card shows the rest.'
 }

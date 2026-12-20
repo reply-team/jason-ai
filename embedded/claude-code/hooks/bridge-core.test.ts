@@ -255,10 +255,14 @@ test('the Go a Start card\'s call allows: create where it named no agent, else t
 })
 
 test('Install is the plugin strip\'s alone: the bridge never sends it from the box, stamped or bare, after any card', () => {
-  const INSTALL = 'Install the plugin this card shows.'
+  const INSTALL = 'Install the plugin telegram.'
   // No card's page puts it into the box: it is in the table as a strip's sentence, never as one the bridge sends.
   expect(formOf(INSTALL)).toEqual({ name: 'install-plugin', id: null })
   expect(isCardSentence(INSTALL)).toBe(false)
+  // It names its plugin by an id of an id's shape and by nothing else.
+  for (const other of ['Install the plugin Telegram.', 'Install the plugin tele gram.', 'Install the plugin this card shows.', `Install the plugin a${'b'.repeat(64)}.`]) {
+    expect(formOf(other), other).toBeNull()
+  }
   for (const box of [pressed(INSTALL), INSTALL]) {
     for (const bridge of [fresh(), armed(disarmed, T0, '', 'toolu_1', CREATE)]) expect(twice(bridge, T0 + 300, box).act, box).toBe('none')
   }

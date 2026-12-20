@@ -9,13 +9,13 @@ import { answered } from './bridge-core'
 import { inert } from './connect'
 import { isDecidingSurface } from './decide-core'
 import {
-  answerSentence, INSTALL_CONSENT, INSTALL_SENTENCE, INSTALL_WORDS, installOf, LATER_CARD, LINE, NO_BUTTONS_HERE, NO_CALL, NO_INSTALL,
-  PLUGIN_CARD_TOOL,
+  answerSentence, INSTALL_CONSENT, INSTALL_WORDS, installIdOf, installOf, installSentenceOf, LATER_CARD, LINE, NO_BUTTONS_HERE, NO_CALL,
+  NO_INSTALL, PLUGIN_CARD_TOOL,
 } from './plugin-core'
 
 // The plugin strip: a tool the model calls right after the card of one plugin, and under its row one line and the
-// person's own Install button, drawn only where that card offers Install. A press sends one fixed sentence as the person's
-// own message, a turn of the agent as if they had typed it, and does nothing else: no program is started, no file is read
+// person's own Install button, drawn only where that card offers Install. A press sends one sentence naming that card's
+// plugin by its id as the person's own message, a turn of the agent as if they had typed it, and does nothing else: no program is started, no file is read
 // or written, nothing is written in Jason. It installs nothing; the agent does, on that turn, under the skills' rules.
 // When a press may send is the agents strip's rule, and the view follows the message it sent as after the agents strip's.
 
@@ -23,20 +23,21 @@ import {
 export const PLUGIN = 'plugin'
 export const PLUGIN_TOOL = 'mcp__jason__plugin'
 
-const calls = atom({ plugin: 'jason', key: 'pluginCalls' } as const, null, { shape: 'plugin-call-1' })
+const calls = atom({ plugin: 'jason', key: 'pluginCalls' } as const, null, { shape: 'plugin-call-2' })
 const presses = atom({ plugin: 'jason', key: 'pluginPresses' } as const, noPresses, { shape: 'plugin-presses-1' })
 /**
- * What the last Plugin card call of the session left: whether its answer offers Install, and a count every call of the card's
- * tool raises, answered or not, which a strip keeps from its own call to tell a later card from its own. Null before any call.
+ * What the last Plugin card call of the session left: whether its answer offers Install, the id of the plugin whose Install
+ * a strip may draw and send, and a count every call of the card's tool raises, answered or not, which a strip keeps from its
+ * own call to tell a later card from its own. Null before any call.
  */
-const lastCard = atom({ plugin: 'jason', key: 'pluginCard' } as const, null, { shape: 'plugin-card-1' })
+const lastCard = atom({ plugin: 'jason', key: 'pluginCard' } as const, null, { shape: 'plugin-card-2' })
 
 const DESCRIPTION = [
   'Call this right after show_plugin drew the card of one plugin, where that card\'s summary says to. It takes nothing',
   'and reads nothing. In Claude Code\'s desktop app the person\'s own Install button then stands right under the card,',
-  'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one fixed sentence as',
-  `the person's own message, "${INSTALL_SENTENCE}", which you answer as the card's summary says. The`,
-  'strip installs, changes and runs nothing itself.',
+  'only where the card shows a ready plugin of Jason\'s own that is not placed here. A press sends one sentence as the',
+  'person\'s own message, "Install the plugin <id>." with the id of the plugin that card shows, which you answer as the',
+  'card\'s summary says. The strip installs, changes and runs nothing itself.',
 ].join(' ')
 
 const INPUT_SCHEMA = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -55,25 +56,27 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
   on('tool.judge', { tool: PLUGIN_TOOL }, async ($, e, next) =>
     e.ceiling !== undefined || e.isCeilingUnread === true || (await inert($)) ? next(e) : { decision: 'allow', reason: PLUGIN_JUDGED })
 
-  // The Plugin card's call, passed through untouched: whether its answer offers Install is kept as the last Plugin card's,
-  // with the count raised. A call that ended in an error or a refusal offers none, so a strip after it draws no Install, and
+  // The Plugin card's call, passed through untouched: whether its answer offers Install, and the id of the plugin whose
+  // Install a strip may send, are kept as the last Plugin card's, with the count raised. A call that ended in an error or a refusal offers none, so a strip after it draws no Install, and
   // it raises the count too: a strip drawn before it no longer stands under the last card.
   on('tool.call', { tool: PLUGIN_CARD_TOOL as `mcp__${string}__${string}` }, async ($, e, next) => {
     const result = await next(e)
     const install = answered(result) && installOf(result.result)
-    await update($, lastCard, held => ({ install, seq: (held?.seq ?? 0) + 1 }) satisfies JasonPluginCard).catch(() => undefined)
+    const plugin = install ? installIdOf(result.result) : null
+    await update($, lastCard, held => ({ install, plugin, seq: (held?.seq ?? 0) + 1 }) satisfies JasonPluginCard).catch(() => undefined)
     return result
   })
 
-  // The model's call: nothing is read but what the last Plugin card offered and its count, which are fixed with the call, so
-  // its row draws Install only where that card offered it, and a press knows which card it stands under.
+  // The model's call: nothing is read but what the last Plugin card offered, its plugin's id and its count, which are fixed
+  // with the call, so its row draws Install only where that card offered it and named its plugin, and a press knows which
+  // card it stands under and which plugin it names.
   on('tool.run', { tool: PLUGIN_TOOL }, async ($, e) => {
     if (await inert($)) return { deny: 'The plugin strip is not available in this session.' }
     const surfaces = await $.session.surfaces()
     const card = await read($, lastCard)
-    const call: JasonPluginCall = { install: card?.install === true, seq: card?.seq ?? 0, line: null }
+    const call: JasonPluginCall = { install: card?.install === true, plugin: card?.plugin ?? null, seq: card?.seq ?? 0, line: null }
     await update($, memberOf(calls, { requestId: e.tool_use_id }), () => call)
-    return { result: answerSentence(surfaces.some(isDecidingSurface), call.install) }
+    return { result: answerSentence(surfaces.some(isDecidingSurface), call.install, call.plugin) }
   }).catch(() => ({ deny: 'The plugin strip could not be drawn. The person says in words whether to install the plugin.' }))
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
@@ -84,7 +87,8 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
     const member = memberOf(calls, e)
     const call = await read($, member)
     const desktop = isDecidingSurface(e.surface)
-    if (call === null || !desktop || !call.install) {
+    const drawn = call === null ? null : installSentenceOf(call.plugin)
+    if (call === null || !desktop || !call.install || drawn === null) {
       const said = call === null ? NO_CALL : !desktop ? NO_BUTTONS_HERE : NO_INSTALL
       return (
         <Box flexDirection="column">
@@ -112,11 +116,12 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
       if (!acts) return
       let sentRow: Expected | null = null
       try {
-        // The sentence carries no identity of the plugin it is about, so it goes only from the strip under the last Plugin
-        // card; one under an older card sends nothing, whatever the agent still remembers of the cards.
+        // The sentence names the plugin of the card the strip was called under, read again from the call as it was fixed,
+        // and it goes only from the strip under the last Plugin card; one under an older card sends nothing.
         const held = await read($, member)
         const last = await read($, lastCard)
-        if (held === null || last === null || last.seq !== held.seq) {
+        const sentence = held === null ? null : installSentenceOf(held.plugin)
+        if (held === null || sentence === null || last === null || last.seq !== held.seq) {
           await update($, member, kept => (kept === null ? kept : { ...kept, line: LATER_CARD }))
           return
         }
@@ -126,8 +131,8 @@ export const registerPlugin = (on: On, rows: RowWatch): void => {
           return
         }
         await update($, member, held => (held === null ? held : { ...held, line: null }))
-        const expected = REVEAL_SENT ? rows.expect(INSTALL_SENTENCE) : null
-        const sent = await $.prompt.submit({ text: INSTALL_SENTENCE, asUser: true, consent: INSTALL_CONSENT }).catch(() => null)
+        const expected = REVEAL_SENT ? rows.expect(sentence) : null
+        const sent = await $.prompt.submit({ text: sentence, asUser: true, consent: INSTALL_CONSENT }).catch(() => null)
         if (sent === null || sent.drop !== undefined) {
           expected?.done()
           await update($, member, held => (held === null ? held : { ...held, line: NOT_SENT }))

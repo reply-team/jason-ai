@@ -359,7 +359,7 @@ test('a Go is sent only after a Start card: the start of the agent its call name
 })
 
 test('Install is never sent from the box, after a Plugin card that offers it as after any card: the plugin strip sends it', async ($, on) => {
-  const INSTALL = 'Install the plugin this card shows.'
+  const INSTALL = 'Install the plugin telegram.'
   const setting: { cardResult?: unknown } = {}
   const { clock, box, submitted, press } = setUp(on, setting)
   await card($)

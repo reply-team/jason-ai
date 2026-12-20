@@ -102,8 +102,8 @@ public class CardsPluginGuardTests
     }
 
     /// <summary>
-    /// The plugin strip's one send, as the agents strip's: its fixed sentence, as the person's own words, backed by the
-    /// words of the press. The kit never shows <c>consent</c>, so the call site is held here as written, and the consent
+    /// The plugin strip's one send, as the agents strip's: its sentence, naming the plugin by the id fixed at the strip's
+    /// call and held again to an id's shape, as the person's own words, backed by the words of the press. The kit never shows <c>consent</c>, so the call site is held here as written, and the consent
     /// words by the kit's own test of <c>INSTALL_CONSENT</c>.
     /// </summary>
     [Fact]
@@ -114,8 +114,10 @@ public class CardsPluginGuardTests
         Assert.Equal(1, Regex.Count(strip, @"prompt\.submit", RegexOptions.None, TimeSpan.FromSeconds(1)));
         var call = Assert.Single(Regex.Matches(strip, @"\$\.prompt\.submit\(\s*(?<args>\{[^{}]*\})\s*\)", RegexOptions.None, TimeSpan.FromSeconds(1)));
         Assert.Equal(
-            "{ text: INSTALL_SENTENCE, asUser: true, consent: INSTALL_CONSENT }",
+            "{ text: sentence, asUser: true, consent: INSTALL_CONSENT }",
             Regex.Replace(call.Groups["args"].Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Contains("const sentence = held === null ? null : installSentenceOf(held.plugin)", strip, StringComparison.Ordinal);
+        Assert.Contains("if (held === null || sentence === null || last === null || last.seq !== held.seq) {", strip, StringComparison.Ordinal);
     }
 
     /// <summary>

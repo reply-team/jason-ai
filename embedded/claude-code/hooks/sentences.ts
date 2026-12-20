@@ -56,12 +56,11 @@ const forms: readonly (readonly [string, string])[] = [
 
 /**
  * The sentences a strip alone sends, from its button's own handler, which no card's page puts into the box: the bridge
- * never sends one. Install, under the card of one entry (the plugin strip): the person's yes to the plugin the last
- * Plugin card drawn shows. No id, and no word of the catalog: the agent knows which plugin by the card it drew, and asks
- * where it drew none or where another showed Install too.
+ * never sends one. Install, under the card of one entry (the plugin strip): the person's yes to the plugin that card
+ * shows, named by its id, of the shape the catalog holds every id to, and no other word of the catalog.
  */
 const stripForms: readonly (readonly [string, string])[] = [
-  ['install-plugin', words('Install the plugin this card shows.')],
+  ['install-plugin', 'Install the plugin [a-z][a-z0-9-]{1,63}\\.'],
 ]
 
 /** The whispers, by their form: the Agents card shows one agent's report, its id captured, or the list. */
