@@ -1,8 +1,10 @@
 # The Microsoft Teams plugin
 
 Jason's notifications, delivered to a [Microsoft Teams](https://www.microsoft.com/microsoft-teams) channel or chat: when
-Jason starts waiting for you — an approval parked at a claim, or a question a role raised — a pointer is posted there by
-a Workflows flow.
+something waits for you or went wrong — an approval, a question, a reply, work that failed, a block, an email that
+bounced, an account whose events were not read, an item held at a daily limit — a pointer is posted there by a Workflows
+flow. The pointer says how many, and where to look; [the notifications page](../../docs/notifications.md) lists what it
+is sent for.
 
 **Proven against Microsoft's documentation only, not yet against the real service.** Its tests run against a stand-in
 that answers the way Microsoft's published pages say a flow's webhook answers; no post has been made to a real Teams
@@ -54,7 +56,7 @@ jason plugin install teams
 {
   "Notifications": {
     "Plugins": {
-      "teams": { "Binding": {} }
+      "teams": { "Enabled": true }
     }
   },
   "Plugins": {
@@ -112,14 +114,19 @@ text or the host's.
 
 | Outcome | When |
 |---|---|
-| `delivered` | the flow answered 2xx. A 202 means the flow accepted the request, not that Teams showed the card; there is no receipt |
-| `failed` `notification_unreachable` (transient) | the flow's host did not answer, or answered 408, 429 or 5xx; a 429's `Retry-After` is said in the detail. The runtime tries once more, thirty seconds later |
+| `delivered` | the flow answered 202 Accepted, the one answer Microsoft documents for a flow without a Response action. It means the flow accepted the request, not that Teams showed the card; there is no receipt |
+| `failed` `notification_unreachable` (transient) | the flow's host did not answer, or answered 408, 429 or 5xx, or a 2xx that is not 202; a 429's `Retry-After` is said in the detail. The runtime tries once more, thirty seconds later |
 | `failed` `notification_unauthorized` (permanent) | no URL was found; the value is not an `https` URL with a host, a path and a `sig` parameter, or holds a space or a `#`; or the flow answered 401, 403 or 404 (a wrong URL, a flow turned off or deleted) |
 | `failed` `notification_refused` (permanent) | any other answer, such as 400 for a body the flow does not read |
 | `failed` `http_host_not_allowed` (permanent) | a host is granted, but not the URL's: grant the host the URL names. The refusal names the host, never the path or the query |
 | `failed` `capability_not_granted` (permanent) | no host is granted to the package at all, as right after `jason plugin install teams`: grant your flow's host (step 3) |
 | `not_attempted` `binding_invalid` | the binding fails the package's schema: a `destination` that is not a name beginning with a letter, or any other field |
 | `not_attempted` `unavailable` | the package is not loaded |
+
+A 2xx other than 202, such as the page a proxy or a gateway answers in the flow's place, is `notification_unreachable`:
+nothing may have reached Teams, and a pointer that did not arrive is better tried again than counted as delivered. The
+cost is the other way round, a flow that took the request and was answered wrongly on the way back posts the card twice.
+Keep the template's trigger and no Response action, so that the flow answers 202.
 
 Every refusal the plugin makes of the URL is made before any request. A failure never fails the approval or the question
 the pointer was about: nothing waits on a notification.
@@ -133,7 +140,8 @@ the pointer was about: nothing waits on a notification.
 - **It sends the pointer and nothing else**: no title, no buttons, no mention of its own making — the delivery contract
   allows none.
 - **A flow edited to another trigger, or to an action that does not post the card, is not read** the same way; keep the
-  template's trigger.
+  template's trigger. A flow given a Response action answers what that action says, which is not 202 unless it says so,
+  and is not counted as delivered.
 - **It is not yet proven against a real tenant.** The answers it maps — the 401, 403 and 404 a wrong or deleted flow
   gets, a 429's `Retry-After`, whether a body other than a card is shown — are Microsoft's to confirm; the first real post
   is the check.

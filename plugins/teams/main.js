@@ -78,6 +78,12 @@ export function invoke(operation, input, context) {
   if (response.status < 200 || response.status >= 300) {
     throw host.fail({ class: "permanent", code: "notification_refused", message: "the flow refused the request (" + response.status + ")" });
   }
-  // A 2xx is the flow having taken the request; a 202 says no more than that, and names no message, so there is no receipt.
+  // A 202 is the one answer Microsoft documents: a flow without a Response action "responds immediately with the 202
+  // Accepted status", which is the template the README says to keep. It says only that the flow took the request and
+  // names no message, so there is no receipt. Any other 2xx is not that answer (a proxy's or a gateway's page, say), nothing
+  // may have reached Teams, and it is unreachable and tried once more, as Slack's and Telegram's are.
+  if (response.status !== 202) {
+    throw host.fail({ class: "transient", code: "notification_unreachable", message: "the answer was not the flow's 202 Accepted (" + response.status + ")" });
+  }
   return { result: {} };
 }

@@ -413,6 +413,36 @@ public sealed class TeamsPackageTests
         }
     }
 
+    /// <summary>
+    /// The README's binding-less entry, <c>{ "Enabled": true }</c>, which <c>docs/notifications.md</c> names as the way
+    /// because the settings file drops an empty object, written to a real settings file and read by the runtime's own binder:
+    /// the channel it names delivers to the stand-in, under the one <c>url</c>.
+    /// </summary>
+    [Fact]
+    public async Task A_plugin_enabled_alone_in_a_settings_file_as_its_readme_says_delivers()
+    {
+        using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
+        var config = new Dictionary<string, string> { ["url"] = UrlOf(flow) };
+
+        await using var api = await PluginInvokerTests.StartAsync(paths =>
+        {
+            Install(paths, flow.HostKey, config, shipped: false);
+            var settings = JsonNode.Parse(File.ReadAllText(paths.UserSettingsFile))!.AsObject();
+            settings["Notifications"] = new JsonObject
+            {
+                ["Plugins"] = new JsonObject { [Id] = new JsonObject { ["Enabled"] = true } },
+            };
+            File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+        });
+        var options = api.Resolve<IOptionsMonitor<NotificationsOptions>>().CurrentValue;
+        var channel = Assert.Single(api.Resolve<INotificationChannels>().Resolve(options), candidate => candidate.Name == Id);
+
+        var outcome = await channel.DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal(ChannelResult.Delivered, outcome.Result);
+        Assert.EndsWith($"sig={Sig}", Assert.Single(flow.Requests).Target, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("ops")]
     [InlineData("sales-emea")]
@@ -428,8 +458,11 @@ public sealed class TeamsPackageTests
     }
 
     /// <summary>
-    /// The HTTP status decides; no page documents a body the plugin could read. A 202 is the Request trigger's answer when
-    /// the flow has no Response action and a 200 its answer with one (<see cref="RequestTrigger"/>); a flow that is
+    /// The HTTP status decides; no page documents a body the plugin could read. A 202 is the one answer Microsoft documents:
+    /// "If your workflow doesn't include a Response action, the endpoint responds immediately with the 202 Accepted status",
+    /// which is the template the README tells a person to keep (<see cref="RequestTrigger"/>). Any other 2xx is not that
+    /// answer, such as the page a proxy or a gateway answers in the flow's place, so nothing may have reached Teams and it is
+    /// tried once more, as Slack's and Telegram's are; a flow that is
     /// throttled answers 429 and Microsoft advises retrying with backoff (<see cref="ConnectorsUsing"/>, "Rate limiting for
     /// connectors"); a Response action's timeout is 408, and an endpoint answers 5xx when it cannot run the flow
     /// (<see cref="RequestTrigger"/>). Which status a wrong or regenerated signature or a deleted flow gets is not published,
@@ -437,8 +470,9 @@ public sealed class TeamsPackageTests
     /// </summary>
     [Theory]
     [InlineData(202, ChannelResult.Delivered, null, null)]
-    [InlineData(200, ChannelResult.Delivered, null, null)]
-    [InlineData(204, ChannelResult.Delivered, null, null)]
+    [InlineData(200, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
+    [InlineData(201, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
+    [InlineData(204, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
     [InlineData(408, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
     [InlineData(429, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
     [InlineData(500, ChannelResult.Failed, "notification_unreachable", FailureClass.Transient)]
