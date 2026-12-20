@@ -91,6 +91,19 @@ Your agent can offer a plugin from the conversation when you ask for something J
   plugin is proven against Discord's published documentation only, by tests against a stand-in that answers as that
   documentation says; it has not yet sent a message to Discord itself.
   [The Discord plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/discord/README.md).
+- **What Jason did lands on the HubSpot contact.** A new plugin of Jason's own, `hubspot`, adds one note to the HubSpot
+  contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out, as soon as
+  Jason writes the fact down. It writes facts and classification, never a reply's text. It changes and deletes nothing in
+  HubSpot, and it creates a contact only where you turn `create_contacts` on. The contact is found by the person's email
+  address, which travels only in the body of HubSpot's lookup, never in a request's path or a log line. A fact handed to
+  the plugin again, after a restart, a retry or a rewind, finds its note and writes no second, except within moments of
+  the first, before HubSpot's search shows it, or where one send's two kinds are handled side by side in those moments,
+  or give it moments more than a day apart, as its README says. A token that stops working, or HubSpot's daily limit, leaves
+  the lines in between unwritten until you rewind them, and the README says how. The release publishes its package, and `jason plugin install hubspot` places
+  it; it takes one HubSpot token, given in the runtime's environment rather than in `settings.json`. The
+  plugin is proven against HubSpot's published documentation only, by tests against a stand-in that answers as that
+  documentation says; it has not yet written to a real HubSpot account, and its README lists what that leaves open.
+  [The HubSpot plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/hubspot/README.md).
 - **Jason's notifications reach an inbox, by email through Resend.** A new plugin of Jason's own, `resend-email`, sends the
   pointer Jason sends when something waits for you or went wrong as one plain-text email, through your Resend account. The
   release publishes its package, and `jason plugin install resend-email` places it. The API key, the sender and the

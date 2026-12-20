@@ -1,0 +1,13 @@
+# Changelog
+
+This package versions independently of the Jason runtime, under SemVer.
+
+## 1.0.0
+
+First release. A subscriber of six journal kinds - `message_sent_observed`, `provider_send_observed`,
+`message_bounce_observed`, `inbound_reply_observed`, `reply_classified` and `suppression_added` - that adds one note per
+fact to the HubSpot contact it concerns, found by the person's email address in a batch read's body, after looking for
+the fact's marker on the contact's notes, so a line handed again writes nothing. It reads Jason by `contact.get` alone,
+never a reply's text, never changes or deletes a HubSpot record, and creates a contact only where `create_contacts` is
+`true`. The token comes from `Plugins:Config:hubspot:token` or `HUBSPOT_TOKEN`. Proven against HubSpot's published
+documentation only; what that leaves open is in [README.md](README.md).
