@@ -69,8 +69,11 @@ internal sealed class LoopbackNtfy : IDisposable
         return listener;
     }
 
-    /// <summary>One request as the server saw it: the method, the path, every header, the body and the query string, with its <c>?</c>, or empty.</summary>
-    public sealed record Received(string Method, string Path, IReadOnlyDictionary<string, string> Headers, string Body, string Query = "");
+    /// <summary>
+    /// One request as the server saw it: the method, the path, every header, the body, the query string, with its <c>?</c>,
+    /// or empty, and the request target as it came on the wire, path and query unparsed.
+    /// </summary>
+    public sealed record Received(string Method, string Path, IReadOnlyDictionary<string, string> Headers, string Body, string Query = "", string Target = "");
 
     public int Port { get; }
 
@@ -90,6 +93,9 @@ internal sealed class LoopbackNtfy : IDisposable
     public int Status { get; set; } = 200;
 
     public string Body { get; set; } = """{"id":"abc","event":"message","topic":"jason-test"}""";
+
+    /// <summary>Headers the server adds to every answer, such as a rate limit's; none unless a test sets them.</summary>
+    public Dictionary<string, string> ResponseHeaders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public void Dispose()
     {
@@ -144,12 +150,17 @@ internal sealed class LoopbackNtfy : IDisposable
 
                 using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
                 var body = await reader.ReadToEndAsync(_stopping.Token).ConfigureAwait(false);
-                _requests.Enqueue(new Received(context.Request.HttpMethod, context.Request.Url?.AbsolutePath ?? "/", headers, body, context.Request.Url?.Query ?? string.Empty));
+                _requests.Enqueue(new Received(context.Request.HttpMethod, context.Request.Url?.AbsolutePath ?? "/", headers, body, context.Request.Url?.Query ?? string.Empty, context.Request.RawUrl ?? string.Empty));
 
                 var bytes = Encoding.UTF8.GetBytes(Body);
                 context.Response.StatusCode = Status;
                 context.Response.ContentType = "application/json";
                 context.Response.ContentLength64 = bytes.Length;
+                foreach (var (name, value) in ResponseHeaders)
+                {
+                    context.Response.AddHeader(name, value);
+                }
+
                 await context.Response.OutputStream.WriteAsync(bytes, _stopping.Token).ConfigureAwait(false);
                 context.Response.Close();
             }

@@ -1,0 +1,10 @@
+# Changelog
+
+This package versions independently of the Jason runtime, under SemVer.
+
+## 1.0.0
+
+First release. Performs the delivery contract `notification.send` version 1: Jason's pointer, sent as the title and text of
+one message to a Pushover user or group, with the application's token and the user's key from `Plugins:Config:pushover`
+(`token`, `user`) or `PUSHOVER_TOKEN` and `PUSHOVER_USER`, in the body of the request. What it does not do, and why, is in
+[README.md](README.md).
