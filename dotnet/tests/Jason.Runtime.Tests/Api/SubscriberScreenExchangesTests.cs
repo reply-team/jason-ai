@@ -33,7 +33,7 @@ namespace Jason.Runtime.Tests.Api;
 /// runtime's dispatcher is off, so a chain runs only when the test hands the kind its next line.
 /// </summary>
 [Collection(ProcessEnvironmentCollection.Name)]
-public sealed class SubscriberPageExchangesTests
+public sealed class SubscriberScreenExchangesTests
 {
     private const string Id = "hubspot";
 

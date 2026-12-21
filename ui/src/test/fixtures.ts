@@ -684,7 +684,7 @@ import pluginListDesktopCards from '../../../docs/api/fixtures/plugin.list/deskt
 import systemInfoDesktopCards from '../../../docs/api/fixtures/system.info/desktop-cards.json';
 import subscriptionListDesktopCards from '../../../docs/api/fixtures/subscription.list/desktop-cards.json';
 import journalListDesktopCardsTested from '../../../docs/api/fixtures/journal.list/desktop-cards-tested.json';
-// The Plugins page while a person sets up two shipped plugins (SubscriberPageExchangesTests): HubSpot, its token given
+// The Plugins page while a person sets up two shipped plugins (SubscriberScreenExchangesTests): HubSpot, its token given
 // and nothing granted, pointed at a stand-in on the loopback; its host, the read family and every kind allowed, the kinds
 // read after each, a note written for a person put on the do-not-contact list, a phone number skipped, and the next run
 // failed on the token. Beside it Microsoft Teams, named as a channel: its URL saved, a whole URL refused where a host

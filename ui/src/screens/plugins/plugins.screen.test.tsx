@@ -602,7 +602,7 @@ describe('a plugin that writes facts', () => {
 });
 
 describe('a shipped subscriber set up from its own page', () => {
-    // A third story (SubscriberPageExchangesTests): HubSpot, its token given and nothing granted, pointed at a stand-in on
+    // A third story (SubscriberScreenExchangesTests): HubSpot, its token given and nothing granted, pointed at a stand-in on
     // the loopback, beside Microsoft Teams, named as a channel with nothing set or granted, whose stand-in flow refuses
     // every post. The fake answers the kinds and their runs as the runtime stood after the acts it was sent: before the
     // grants, after each of the three, and, once the test says so, after the run that wrote a note, the one that skipped a

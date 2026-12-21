@@ -108,7 +108,7 @@ public static class ApiFixtures
     // the plugins read again, with the last reload's reasons).
     //
     // The "subscriber-" files are the Plugins page while a person sets up two shipped plugins from it, recorded as one story
-    // (SubscriberPageExchangesTests): the HubSpot package, its token given and nothing granted, pointed at a stand-in of
+    // (SubscriberScreenExchangesTests): the HubSpot package, its token given and nothing granted, pointed at a stand-in of
     // HubSpot on the loopback interface (its port written as 61001), beside the Microsoft Teams package, named as a channel
     // with nothing set or granted, pointed at a stand-in flow that refuses every post (its port written as 61002), with a
     // release that publishes no package. plugin.list subscriber-before, system.info subscriber, journal.list
