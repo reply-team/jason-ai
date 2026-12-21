@@ -199,3 +199,19 @@ export const notInstalled = (released: readonly ReleasedPlugin[] | null): Releas
 /** How many installed plugins wait on the person, as the sidebar says it. */
 export const waitingOnPerson = (all: readonly PluginFacts[]): number =>
     all.filter((facts) => needsPerson(standingOf(facts).state)).length;
+
+/** One thing of the list's line, where a plugin waits on the person. */
+export type LeftToDo = Missing | { what: 'kinds'; count: number } | { what: 'more'; count: number };
+
+/**
+ * What the list's one line says is left to do: the facts a plugin is not yet told as one count where there are more than
+ * one (a subscriber may ask for every kind of the journal), and at most three things, with the count of the rest.
+ */
+export function leftToDo(missing: readonly Missing[]): LeftToDo[] {
+    const told = missing.filter((each) => each.what === 'grant' && each.asked.capability === 'subscriptions');
+    const things: LeftToDo[] =
+        told.length > 1
+            ? [...missing.filter((each) => !told.includes(each)), { what: 'kinds', count: told.length }]
+            : [...missing];
+    return things.length > 3 ? [...things.slice(0, 3), { what: 'more', count: things.length - 3 }] : things;
+}

@@ -18,12 +18,13 @@ import { html, type Html } from './html';
 import { contract } from './plugins-contract';
 import {
     askedOf,
+    leftToDo,
     nameOf,
     notInstalled,
     ordered,
     standingOf,
     type Asked,
-    type Missing,
+    type LeftToDo,
     type PluginFacts,
     type PluginState,
     type Standing,
@@ -331,7 +332,9 @@ function askedWords(asked: Asked): { title: string; hint: string | null } {
     }
 }
 
-function missingWords(missing: Missing): string {
+function missingWords(missing: LeftToDo): string {
+    if (missing.what === 'kinds') return t('plugins.missing.kinds', { n: String(missing.count) });
+    if (missing.what === 'more') return t('plugins.missing.more', { n: String(missing.count) });
     if (missing.what === 'setting') return t('plugins.missing.setting', { label: missing.label });
     if (missing.what === 'channel') return t('plugins.missing.channel');
     const asked = missing.asked;
@@ -353,7 +356,7 @@ function missingWords(missing: Missing): string {
 function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
     switch (standing.state) {
         case 'needs_setup':
-            return t('plugins.line.needsSetup', { what: list(standing.missing.map(missingWords)) });
+            return t('plugins.line.needsSetup', { what: list(leftToDo(standing.missing).map(missingWords)) });
         case 'cannot_deliver': {
             const why = standing.undelivered;
             if (why?.what === 'binding')

@@ -639,6 +639,8 @@ export const en = {
     'plugins.missing.subscription': 'allow it to be told “{fact}”',
     'plugins.missing.files': 'choose a folder it may write in',
     'plugins.missing.api': 'allow it to use Jason’s API ({family})',
+    'plugins.missing.kinds': 'allow it to be told the {n} kinds of facts it asks for',
+    'plugins.missing.more': '{n} more',
     'plugins.catalog': 'From the catalog',
     'plugins.catalog.hint': 'Ready to install in this version of Jason',
     'plugins.catalog.command': 'From a terminal:',

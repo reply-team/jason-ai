@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedPlugin, NotificationChannel, ReleasedPlugin, SubscriptionKind } from '../api/types';
-import { askedOf, factsOf, ordered, standingOf, waitingOnPerson, type PluginFacts } from './plugins-model';
+import {
+    askedOf,
+    factsOf,
+    leftToDo,
+    ordered,
+    standingOf,
+    waitingOnPerson,
+    type Asked,
+    type Missing,
+    type PluginFacts,
+} from './plugins-model';
 
 const plugin = (over: Partial<ListedPlugin> & Pick<ListedPlugin, 'id' | 'kind'>): ListedPlugin => ({
     version: '1.0.0',
@@ -161,5 +171,29 @@ describe('the list and the count', () => {
         expect(ordered(all).map((each) => each.standing.state)).toEqual(['needs_setup', 'working']);
         expect(waitingOnPerson(all)).toBe(1);
         expect(factsOf(null, null, null, [])).toEqual([]);
+    });
+});
+
+describe('what is left to do, said in one line', () => {
+    const grant = (capability: Asked['capability'], entry: string): Missing => ({
+        what: 'grant',
+        asked: { capability, entry, granted: false, grantedBy: null, optional: false, grantable: true },
+    });
+
+    it('says the facts a plugin is not yet told as one count where it asks for more than one', () => {
+        const kinds = ['message_sent_observed', 'inbound_reply_observed', 'suppression_added'];
+        expect(
+            leftToDo([grant('http', 'api.example.org'), ...kinds.map((kind) => grant('subscriptions', kind))]),
+        ).toEqual([grant('http', 'api.example.org'), { what: 'kinds', count: 3 }]);
+    });
+
+    it('keeps one fact by its name, and says at most three things with the count of the rest', () => {
+        expect(leftToDo([grant('subscriptions', 'suppression_added')])).toEqual([
+            grant('subscriptions', 'suppression_added'),
+        ]);
+        const many = ['a.example', 'b.example', 'c.example', 'd.example', 'e.example'].map((host) =>
+            grant('http', host),
+        );
+        expect(leftToDo(many)).toEqual([...many.slice(0, 3), { what: 'more', count: 2 }]);
     });
 });
