@@ -2,7 +2,8 @@
   "operation": "subscription.runs",
   "case": "plugins-page-suppression",
   "request": {
-    "kind": "suppression_added"
+    "kind": "suppression_added",
+    "limit": 1
   },
   "status": 200,
   "response": {

@@ -1,0 +1,39 @@
+{
+  "operation": "subscription.runs",
+  "case": "subscriber-skipped-earlier",
+  "request": {
+    "kind": "suppression_added",
+    "limit": 1,
+    "cursor": "Mg"
+  },
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "id": "sbr_1",
+        "kind": "suppression_added",
+        "line": "jrn_2",
+        "status": "succeeded",
+        "started_at": "2026-10-16T09:00:00.000Z",
+        "ended_at": "2026-10-16T09:00:00.000Z",
+        "handlers": [
+          {
+            "plugin_id": "hubspot",
+            "started_at": "2026-10-16T09:00:00.000Z",
+            "outcome": "succeeded",
+            "duration_ms": 250
+          }
+        ],
+        "failure": null,
+        "envelope": {
+          "hubspot": {
+            "outcome": "written",
+            "contact": "501",
+            "note": "503"
+          }
+        }
+      }
+    ],
+    "next_cursor": null
+  }
+}

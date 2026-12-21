@@ -162,11 +162,13 @@ public class PluginsScreenExchangesTests
             Operations.JournalList, "plugins-page-tested", new { kind = "notification_tested", limit = 50 }, Ct);
         Assert.Empty(tested.Items);
 
+        // The page and the list read the newest run of each kind, for the last run of each and whether it failed.
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-sent-latest", new { kind = "message_sent_observed", limit = 1 }, Ct)).Items);
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-reply", new { kind = "inbound_reply_observed", limit = 1 }, Ct)).Items);
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-suppression", new { kind = "suppression_added", limit = 1 }, Ct)).Items);
+        // A kind's History reads its runs whole.
         var runs = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-sent", new { kind = "message_sent_observed" }, Ct);
         Assert.Empty(runs.Items);
-        // A subscriber's own page reads each kind's runs as it is drawn, for the last run of each.
-        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-reply", new { kind = "inbound_reply_observed" }, Ct)).Items);
-        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-suppression", new { kind = "suppression_added" }, Ct)).Items);
 
         var rewound = await api.RecordAsync<SubscriptionKindDto>(
             Operations.SubscriptionRewind,

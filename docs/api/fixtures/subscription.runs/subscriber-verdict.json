@@ -2,7 +2,8 @@
   "operation": "subscription.runs",
   "case": "subscriber-verdict",
   "request": {
-    "kind": "reply_classified"
+    "kind": "reply_classified",
+    "limit": 1
   },
   "status": 200,
   "response": {

@@ -1,0 +1,1031 @@
+{
+  "operation": "subscription.list",
+  "case": "subscriber-every-kind",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [
+      {
+        "kind": "approval_approved",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "approval_cancelled",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "approval_rejected",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "approval_requested",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "approval_standing_applied",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "approval_superseded",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "audience_people_landed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "audience_reserve_low",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "audience_reserve_recovered",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "audience_search_ended",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "audience_search_held",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "campaign_archived",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "campaign_created",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "campaign_paused",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "campaign_started",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "campaign_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contact_archived",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contact_created",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contact_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contacts_added",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contacts_continued",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contacts_finished",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contacts_paused",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contacts_removed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "contacts_reopened",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "context_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "decision_answered",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "decision_cancelled",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "decision_raised",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "default_profile_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "events_backfill_requested",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "events_gap_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "events_read",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "external_effect_reported",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "external_id_diverged",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "external_id_origin",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "external_id_pinned",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "global_routes_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "inbound_reply_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "message_bounce_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "message_sent_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "message_unsent_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "notification_channel_named",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "notification_channel_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "notification_sent",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "notification_tested",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "plugin_config_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "plugin_grants_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "plugins_reloaded",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": "jrn_1",
+        "lag": 1,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "preference_set",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "preference_unset",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "profile_created",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "profile_disabled",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "profile_enabled",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "profile_revised",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "project_created",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "project_linked",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "project_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "provider_block_cleared",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "provider_blocked",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "provider_event_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "provider_send_observed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "reply_classified",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "role_added",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "role_note_set",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "role_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "routes_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "standing_approval_set",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "standing_approval_unset",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "suppression_added",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "suppression_removed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_awaiting_approval",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_cancelled",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_context_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_created",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_expired",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_failed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_processing",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_released",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_reopened",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_resumed",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_scheduled",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_succeeded",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_updated",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      },
+      {
+        "kind": "workitem_waiting",
+        "chain": [
+          "journal-forwarder"
+        ],
+        "cursor": null,
+        "head": null,
+        "lag": 0,
+        "waiting_on": [],
+        "in_flight": null,
+        "rest_until": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

@@ -718,6 +718,16 @@ import pluginSetConfigSubscriberTeamsUrl from '../../../docs/api/fixtures/plugin
 import pluginGrantSubscriberTeamsBadHost from '../../../docs/api/fixtures/plugin.grant/subscriber-teams-bad-host.json';
 import pluginGrantSubscriberTeamsHost from '../../../docs/api/fixtures/plugin.grant/subscriber-teams-host.json';
 import notificationTestSubscriberTeams from '../../../docs/api/fixtures/notification.test/subscriber-teams.json';
+import subscriptionRunsPluginsPageSentLatest from '../../../docs/api/fixtures/subscription.runs/plugins-page-sent-latest.json';
+import subscriptionRunsSubscriberWrittenLatest from '../../../docs/api/fixtures/subscription.runs/subscriber-written-latest.json';
+import subscriptionRunsSubscriberSkippedLatest from '../../../docs/api/fixtures/subscription.runs/subscriber-skipped-latest.json';
+import subscriptionRunsSubscriberSkippedEarlier from '../../../docs/api/fixtures/subscription.runs/subscriber-skipped-earlier.json';
+import subscriptionRunsSubscriberFailedLatest from '../../../docs/api/fixtures/subscription.runs/subscriber-failed-latest.json';
+import pluginListSubscriberEveryKind from '../../../docs/api/fixtures/plugin.list/subscriber-every-kind.json';
+import systemInfoSubscriberEveryKind from '../../../docs/api/fixtures/system.info/subscriber-every-kind.json';
+import subscriptionListSubscriberEveryKind from '../../../docs/api/fixtures/subscription.list/subscriber-every-kind.json';
+import subscriptionRunsSubscriberEveryKind from '../../../docs/api/fixtures/subscription.runs/subscriber-every-kind.json';
+import pluginReloadSubscriberEveryKind from '../../../docs/api/fixtures/plugin.reload/subscriber-every-kind.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -2413,6 +2423,40 @@ export const fixtures = {
     >,
     'subscription.runs/subscriber-failed': subscriptionRunsSubscriberFailed satisfies Exchange<
         { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/plugins-page-sent-latest': subscriptionRunsPluginsPageSentLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-written-latest': subscriptionRunsSubscriberWrittenLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-skipped-latest': subscriptionRunsSubscriberSkippedLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-skipped-earlier': subscriptionRunsSubscriberSkippedEarlier satisfies Exchange<
+        { kind: string; limit: number; cursor: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-failed-latest': subscriptionRunsSubscriberFailedLatest satisfies Exchange<
+        { kind: string; limit: number },
+        Page<SubscriptionRun>
+    >,
+    'plugin.list/subscriber-every-kind': pluginListSubscriberEveryKind satisfies Exchange<object, PluginRegistry>,
+    'plugin.reload/subscriber-every-kind': pluginReloadSubscriberEveryKind satisfies Exchange<
+        { actor: ActorRef },
+        PluginRegistry
+    >,
+    'system.info/subscriber-every-kind': systemInfoSubscriberEveryKind satisfies Exchange<object, SystemInfo>,
+    'subscription.list/subscriber-every-kind': subscriptionListSubscriberEveryKind satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.runs/subscriber-every-kind': subscriptionRunsSubscriberEveryKind satisfies Exchange<
+        { kind: string; limit: number },
         Page<SubscriptionRun>
     >,
     'plugin.list/subscriber-granted': pluginListSubscriberGranted satisfies Exchange<object, PluginRegistry>,

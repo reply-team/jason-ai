@@ -2,7 +2,8 @@
   "operation": "subscription.runs",
   "case": "subscriber-sent",
   "request": {
-    "kind": "message_sent_observed"
+    "kind": "message_sent_observed",
+    "limit": 1
   },
   "status": 200,
   "response": {

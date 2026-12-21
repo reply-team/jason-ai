@@ -127,9 +127,10 @@ public sealed class SubscriberScreenExchangesTests
         var admitted = await api.PostOkAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, new { }, Ct);
         Assert.Equal(Kinds.Select(each => each.Kind).Order(StringComparer.Ordinal), admitted.Items.Select(each => each.Kind));
         Assert.All(admitted.Items, each => Assert.Equal([Id], each.Chain));
+        // The page and the list read only the newest run of each kind, and an earlier one only where it does not decide.
         foreach (var (kind, @case) in Kinds)
         {
-            Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, @case, new { kind }, Ct)).Items);
+            Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, @case, new { kind, limit = 1 }, Ct)).Items);
         }
 
         // A person put on the do-not-contact list: the chain writes a note on the contact HubSpot holds for the address.
@@ -138,6 +139,7 @@ public sealed class SubscriberScreenExchangesTests
         Assert.Single(hubspot.Notes);
         var written = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "subscriber-written", new { }, Ct);
         Assert.All(written.Items, each => Assert.Equal(0, each.Lag));
+        Assert.Null((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-written-latest", new { kind = Suppression, limit = 1 }, Ct)).NextCursor);
         var run = Assert.Single((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-written", new { kind = Suppression }, Ct)).Items);
         Assert.Equal(SubscriptionRunStatus.Succeeded, run.Status);
         Assert.Equal("written", run.Envelope!["hubspot"]!["outcome"]!.GetValue<string>());
@@ -147,6 +149,11 @@ public sealed class SubscriberScreenExchangesTests
         await api.Resolve<SubscriptionRunner>().RunNextAsync(Suppression, Ct);
         Assert.Single(hubspot.Notes);
         await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "subscriber-skipped", new { }, Ct);
+        // The newest run skipped the number, which decides nothing, so the page reads the one before it too.
+        var newest = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-skipped-latest", new { kind = Suppression, limit = 1 }, Ct);
+        Assert.NotNull(newest.NextCursor);
+        var earlier = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-skipped-earlier", new { kind = Suppression, limit = 1, cursor = newest.NextCursor }, Ct);
+        Assert.Equal(run.Id, Assert.Single(earlier.Items).Id);
         var skipped = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-skipped", new { kind = Suppression }, Ct);
         Assert.Equal([SubscriptionRunStatus.Succeeded, SubscriptionRunStatus.Succeeded], skipped.Items.Select(each => each.Status));
         Assert.Equal("skipped", skipped.Items[0].Envelope!["hubspot"]!["outcome"]!.GetValue<string>());
@@ -158,6 +165,7 @@ public sealed class SubscriberScreenExchangesTests
         Assert.Single(hubspot.Notes);
         var failed = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "subscriber-failed", new { }, Ct);
         Assert.All(failed.Items, each => Assert.Equal(0, each.Lag));
+        Assert.Equal(SubscriptionRunStatus.Failed, Assert.Single((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-failed-latest", new { kind = Suppression, limit = 1 }, Ct)).Items).Status);
         var runs = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-failed", new { kind = Suppression }, Ct);
         Assert.Equal([SubscriptionRunStatus.Failed, SubscriptionRunStatus.Succeeded, SubscriptionRunStatus.Succeeded], runs.Items.Select(each => each.Status));
         Assert.Equal(new SubscriptionFailureDto(Id, "permanent", "hubspot_unauthorized"), runs.Items[0].Failure);
@@ -178,6 +186,63 @@ public sealed class SubscriberScreenExchangesTests
         var after = await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "subscriber-granted", new { }, Ct);
         Assert.Equal([host], after.Plugins.Single(each => each.Id == Id).Capabilities.Http!.Granted);
         await api.RecordAsync<SystemInfoResponse>(Operations.SystemInfo, "subscriber-granted", new { }, Ct);
+    }
+
+    /// <summary>
+    /// The page of a subscriber told about every kind, recorded beside the first story (the "subscriber-every-kind"
+    /// exchanges): the shipped journal forwarder granted every kind by the star and no host, beside the shipped ntfy,
+    /// granted nothing. The page reads the plugins, the report, the channels' tests (none), the kinds, every one the
+    /// forwarder's manifest declares, and the newest run of one of them (none), which stands for each; then the person
+    /// reloads the plugins.
+    /// </summary>
+    [Fact]
+    public async Task The_page_of_a_subscriber_told_about_every_kind_reads_the_kinds_and_the_newest_run_of_each()
+    {
+        await using var api = await RuntimeApiFixture.StartAsync(
+            Ct,
+            clock: new FixedClock(Nine),
+            prepare: paths =>
+            {
+                var settings = new JsonObject
+                {
+                    ["Dispatcher"] = new JsonObject { ["Enabled"] = false },
+                    ["Plugins"] = new JsonObject { ["Grants"] = new JsonObject { [Forwarder] = new JsonObject { ["Subscriptions"] = new JsonArray("*") } } },
+                };
+                File.WriteAllText(paths.UserSettingsFile, settings.ToJsonString(JasonJson.Options), new UTF8Encoding(false));
+                PlaceShipped(paths, Forwarder);
+                PlaceShipped(paths, "ntfy");
+            },
+            configureServices: services =>
+            {
+                services.AddSingleton<IPluginHostLocator>(new JasonDllLocator());
+                services.AddSingleton(TestPlugins.SearchPath);
+                services.AddSingleton(_ => ReleasedPlugins.Of());
+            });
+
+        var listed = await api.RecordAsync<PluginRegistryDto>(Operations.PluginList, "subscriber-every-kind", new { }, Ct);
+        Assert.Equal([Forwarder, "ntfy"], listed.Plugins.Select(each => each.Id));
+        Assert.All(listed.Plugins, each => Assert.Empty(each.Capabilities.Http!.Granted));
+        await api.RecordAsync<SystemInfoResponse>(Operations.SystemInfo, "subscriber-every-kind", new { }, Ct);
+        var kinds = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "subscriber-every-kind", new { }, Ct);
+        var declared = listed.Plugins[0].Capabilities.Subscriptions!.Requested;
+        Assert.True(declared.Count > 80, $"The forwarder declares {declared.Count} kinds.");
+        Assert.Equal(declared.Order(StringComparer.Ordinal), kinds.Items.Select(each => each.Kind));
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "subscriber-every-kind", new { kind = kinds.Items[0].Kind, limit = 1 }, Ct)).Items);
+        // The page's Reload, which answers the plugins as they stand: nothing moved.
+        Assert.True((await api.RecordAsync<PluginRegistryDto>(Operations.PluginReload, "subscriber-every-kind", new { actor = Ada }, Ct)).LastReload!.Activated);
+    }
+
+    private const string Forwarder = "journal-forwarder";
+
+    /// <summary>A package the release ships, as it ships.</summary>
+    private static void PlaceShipped(JasonPaths paths, string id)
+    {
+        var root = paths.PluginPackageDirectory(id);
+        Directory.CreateDirectory(root);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "plugins", id)))
+        {
+            File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
+        }
     }
 
     /// <summary>The shipped Teams package, its one scheme line rewritten to the stand-in flow's <c>http://</c>.</summary>

@@ -100,9 +100,9 @@ public static class ApiFixtures
     // stand-in packages, team-chat (a notification plugin named as a channel and granted nothing) and crm-notes (a
     // subscriber granted what it asks for), beside a release that publishes crm-notes newer and pager-push, not installed.
     // plugin.list|system.info|subscription.list plugins-page, journal.list plugins-page-tested (the channels' tests, none
-    // yet), subscription.runs|rewind plugins-page-sent (one kind's runs,
-    // then its lines since a day sent again), subscription.runs plugins-page-reply|-suppression (the other two kinds' runs,
-    // which the subscriber's own page reads beside the first), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
+    // yet), subscription.runs plugins-page-sent-latest|-reply|-suppression (the newest run of each kind, none, which the
+    // list and the subscriber's own page read), subscription.runs|rewind plugins-page-sent (one kind's runs whole, for its
+    // History, then its lines since a day sent again), plugin.grant|revoke plugins-page-chat-host (its host allowed, then taken
     // back), plugin.reload plugins-page, notification.disable|enable plugins-page-chat (its channel off, then on), and
     // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
     // the plugins read again, with the last reload's reasons).
@@ -114,14 +114,21 @@ public static class ApiFixtures
     // release that publishes no package. plugin.list subscriber-before, system.info subscriber, journal.list
     // subscriber-untested (no test) and subscription.list subscriber-before (no kind), then plugin.grant and
     // subscription.list subscriber-host|-read|-kinds (the stand-in's host, the read family and every kind, the kinds read
-    // after each), subscription.runs subscriber-sent|-provider-sent|-bounce|-reply|-verdict|-suppression (each kind's runs,
-    // none), subscription.list|runs subscriber-written (a person put on the do-not-contact list, a note written for it),
-    // subscription.list|runs subscriber-skipped (a phone number put on the list, skipped), subscription.list|runs
-    // subscriber-failed (the stand-in refusing the token, the next address's run failed), plugin.set_config
+    // after each), subscription.runs subscriber-sent|-provider-sent|-bounce|-reply|-verdict|-suppression (each kind's
+    // newest run, none), subscription.list|runs subscriber-written (a person put on the do-not-contact list, a note written
+    // for it: the kind's runs whole, and subscriber-written-latest its newest), subscription.list|runs subscriber-skipped (a
+    // phone number put on the list, skipped: the runs whole, subscriber-skipped-latest the newest, and
+    // subscriber-skipped-earlier the one before it, which a skipped run sends the page on to), subscription.list|runs
+    // subscriber-failed (the stand-in refusing the token, the next address's run failed: the runs whole, and
+    // subscriber-failed-latest the newest), plugin.set_config
     // subscriber-teams-url (the flow's URL saved), plugin.grant subscriber-teams-bad-host (a whole URL refused where a host
     // goes) and subscriber-teams-host (the URL's host allowed), notification.test subscriber-teams (the flow refusing the
     // test), journal.list subscriber-tested (that test), and plugin.list and system.info subscriber-granted (the plugins
-    // and the report as they stand then).
+    // and the report as they stand then). Beside it, the "subscriber-every-kind" files: the shipped journal forwarder told
+    // about every kind by the star and granted no host, beside the shipped ntfy, granted nothing; plugin.list, system.info
+    // and subscription.list subscriber-every-kind (every kind the forwarder declares), subscription.runs
+    // subscriber-every-kind (the newest run of one of them, none), and plugin.reload subscriber-every-kind (the page's
+    // Reload, nothing moved).
     //
     // The "desktop-cards" files are what the Plugins page reads of an installation Jason Desktop's old setup cards set up
     // (DesktopCardSettingsTests): the settings file those cards wrote for Slack, Telegram, ntfy and the journal forwarder,
@@ -624,9 +631,11 @@ public static class ApiFixtures
         "plugin.list/reply-unavailable",
         "plugin.list/settings",
         "plugin.list/subscriber-before",
+        "plugin.list/subscriber-every-kind",
         "plugin.list/subscriber-granted",
         "plugin.reload/plugins-page",
         "plugin.reload/plugins-page-refused",
+        "plugin.reload/subscriber-every-kind",
         "plugin.revoke/plugins-page-chat-host",
         "plugin.set_config/settings-destination",
         "plugin.set_config/settings-not-allowed",
@@ -731,6 +740,7 @@ public static class ApiFixtures
         "subscription.list/one-kind",
         "subscription.list/plugins-page",
         "subscription.list/subscriber-before",
+        "subscription.list/subscriber-every-kind",
         "subscription.list/subscriber-failed",
         "subscription.list/subscriber-host",
         "subscription.list/subscriber-kinds",
@@ -743,16 +753,22 @@ public static class ApiFixtures
         "subscription.rewind/to-a-line",
         "subscription.runs/plugins-page-reply",
         "subscription.runs/plugins-page-sent",
+        "subscription.runs/plugins-page-sent-latest",
         "subscription.runs/plugins-page-suppression",
         "subscription.runs/subscriber-bounce",
+        "subscription.runs/subscriber-every-kind",
         "subscription.runs/subscriber-failed",
+        "subscription.runs/subscriber-failed-latest",
         "subscription.runs/subscriber-provider-sent",
         "subscription.runs/subscriber-reply",
         "subscription.runs/subscriber-sent",
         "subscription.runs/subscriber-skipped",
+        "subscription.runs/subscriber-skipped-earlier",
+        "subscription.runs/subscriber-skipped-latest",
         "subscription.runs/subscriber-suppression",
         "subscription.runs/subscriber-verdict",
         "subscription.runs/subscriber-written",
+        "subscription.runs/subscriber-written-latest",
         "subscription.runs/succeeded",
         "suppression.add/person-email",
         "suppression.add/person-linkedin",
@@ -777,6 +793,7 @@ public static class ApiFixtures
         "system.info/released-plugin-not-installed",
         "system.info/send-modes-set",
         "system.info/subscriber",
+        "system.info/subscriber-every-kind",
         "system.info/subscriber-granted",
         "system.info/with-ui",
         "system.info/without-ui",

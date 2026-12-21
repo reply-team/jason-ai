@@ -2,7 +2,8 @@
   "operation": "subscription.runs",
   "case": "plugins-page-reply",
   "request": {
-    "kind": "inbound_reply_observed"
+    "kind": "inbound_reply_observed",
+    "limit": 1
   },
   "status": 200,
   "response": {
