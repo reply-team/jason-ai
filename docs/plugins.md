@@ -444,6 +444,15 @@ packages is what an interrupted install, update or remove left: the runtime neve
 the package an install or an update replaced, or the one a remove was taking off. Every other package is installed by
 copying its directory in.
 
+**From nothing to a working plugin.** A person installs it (`jason plugin install <id>`), gives it the settings its
+manifest declares (`jason plugin set-config`, below), allows it what it asks for (`jason plugin grant`), and, for a
+notification plugin, names it as a channel and checks it with a test ([notifications.md](notifications.md) §8 walks the
+five steps); `jason plugin list --human` says what is still missing of the settings and the grants, and a channel that
+names the plugin, or a test of it, is said by the plugin's page and by `jason notification test <id>`, which refuses a
+channel it cannot try and says what is missing. In Jason Desktop the plugin's page under
+Plugins does the same, step by step, with the same commands underneath ([ui.md](ui.md#plugins),
+[desktop.md](desktop.md#plugins)), and the settings file stays a way to every one of them.
+
 **Keeping one current, taking one off.** `jason plugin update [<id>]` brings the packages placed here that the release
 you run publishes to the version it publishes, from the release `plugin install` reads and through the same two
 checks. A package at an earlier version the release's record holds is replaced whole; one already at the published
@@ -2138,7 +2147,8 @@ A notification plugin carries Jason's pointer — how many approvals and questio
 whether protective actions failed, accounts have events Jason did not read, provider blocks are open, items wait on a
 daily limit of launches or emails bounced, and where to look — to a service a person reads. It is invoked for one thing, the delivery contract
 [`notification.send`](contracts/notifications/notification.send.md), by the runtime's own notifier, and only when an
-operator has named it under `Notifications:Plugins:<id>`. No work item names it and no route reaches it.
+operator has named it under `Notifications:Plugins:<id>`, which `jason notification name` writes and `jason notification
+test` checks ([notifications.md](notifications.md) §9). No work item names it and no route reaches it.
 [`plugins/ntfy`](../plugins/ntfy/README.md) is the reference.
 
 **The manifest.** `kind: notification`; `contracts.operations` lists the versions of the delivery contract it speaks,
@@ -2182,6 +2192,8 @@ read with `host.env` from a variable the manifest declares under `capabilities.e
 `host.config` from what the operator wrote under `Plugins:Config:<id>`; it is sent
 in a header, and never logged or returned. A channel that delivers to more than one place names the place in its
 binding's `destination` and reads a key of its own for each, which its manifest declares with `destination_key` (§3).
+Declare every key you read under `config` (§3): that is what lets a person's Plugins page draw a field for it, mark a
+secret, and say it is missing before the first notification fails.
 
 **A self-hosted service.** `capabilities.http.hosts` names the hosts the package may reach, and a grant can only
 narrow it unless the manifest says `any_granted_host` (§9). A plugin for a service people also run themselves names the

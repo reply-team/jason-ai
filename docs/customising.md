@@ -34,6 +34,7 @@ plugins, its custom UI and its settings file, and says whether the settings file
 | A plugin to be allowed something | `jason plugin grant` | at once |
 | An operation sent to another plugin | `jason route set --global` | at once |
 | A setting of a plugin's | `jason plugin set-config` | at once |
+| A notification plugin as a channel | `jason notification name`, then `jason notification test` | at once |
 | A secret for a plugin | you type it yourself, with `jason plugin set-config` | at once with the command; at the next reload if written in the settings file by hand; after a runtime restart if set as an environment variable |
 
 ### A role's instruction
