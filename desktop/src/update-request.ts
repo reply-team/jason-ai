@@ -359,7 +359,7 @@ export function requestSupport(packaged: boolean, platform: NodeJS.Platform, for
 /** What the person at the terminal is told of a refusal. */
 export function refusalMessage(
     reason: RequestRefusal,
-    at: { to: string | null; from: string; offered: string | null; runtimeStopped: boolean; kept: string | null; menu: boolean; why?: string; runtime?: StoppedShort; limitMs?: number },
+    at: { to: string | null; from: string; offered: string | null; runtimeStopped: boolean; kept: string | null; menu: boolean; why?: string; runtime?: StoppedShort; limitMs?: number; feed?: string | null },
 ): string {
     const to = at.to ?? 'the version asked for';
     const stopped = at.runtimeStopped ? ' The runtime this application carries was stopped for the update: jason runtime start starts it again.' : '';
@@ -389,10 +389,18 @@ export function refusalMessage(
             return `Jason ${to} failed its first start on this machine before, so Jason Desktop does not install it again. Nothing was changed.`;
         case 'check_failed':
             return 'Jason Desktop could not read its update feed, so nothing was changed.';
-        case 'version_mismatch':
-            return at.offered === null || at.offered === at.from
-                ? `The update feed offers no Jason newer than ${at.from}, while Jason ${to} was asked for, so nothing was changed.`
-                : `The update feed offers Jason ${at.offered}, not the Jason ${to} that was asked for, so nothing was changed. Run jason update apply again to plan from what the feeds say now.`;
+        case 'version_mismatch': {
+            // A pre-release is never in what the releases offer (`allowPrerelease` is off), so running the verb again plans
+            // from the stable release, not from the candidate: only a feed the request named could offer it.
+            const candidate =
+                at.to !== null && at.to.includes('-') && (at.feed ?? null) === null
+                    ? ` Jason Desktop’s updater takes stable releases only, so a candidate is installed by its own installer: quit Jason Desktop and run the candidate's jason-desktop-windows-x64-setup.exe on Windows, or on macOS by replacing Jason.app with the one on its disk image.`
+                    : null;
+            if (at.offered === null || at.offered === at.from) {
+                return `The update feed offers no Jason newer than ${at.from}, while Jason ${to} was asked for, so nothing was changed.${candidate ?? ''}`;
+            }
+            return `The update feed offers Jason ${at.offered}, not the Jason ${to} that was asked for, so nothing was changed.${candidate ?? ' Run jason update apply again to plan from what the feeds say now.'}`;
+        }
         case 'download_failed':
             return `Jason ${to} could not be downloaded, so nothing was changed.`;
         case 'window_open':
@@ -618,6 +626,7 @@ export async function takeRequest(request: UpdateRequest, deps: TakeDeps): Promi
             runtimeStopped: merged.runtime_stopped,
             kept: merged.kept,
             menu,
+            feed: request.feed,
             ...(runtime === undefined ? {} : { runtime }),
             ...(deps.limit === undefined ? {} : { limitMs: deps.limit.ms }),
         });
