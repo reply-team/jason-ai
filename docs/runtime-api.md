@@ -103,9 +103,9 @@ Jason-Attempt: att_...
 The header says where a request comes from; it is not a credential, it opens nothing, and it fences nothing: an
 operation an executor fences keeps its `attempt_id` in the body. Every operation reads past it but the ones that are a
 person's own word ([below](#what-a-program-can-write-so-its-result-comes-back-as-a-fact)) and the ones that change
-Jason itself: the three that change what a plugin may use and which plugins are in force, `plugin.grant`,
-`plugin.revoke` and `plugin.reload`; the four that make, change, take out of service or put back an execution profile,
-which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
+Jason itself: the five that change what a plugin may use, what it is configured with and which plugins are in force,
+`plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config` and `plugin.reload`; the four that make,
+change, take out of service or put back an execution profile, which says what program agent work is started with, `profile.create`, `profile.update`, `profile.disable` and
 `profile.enable`; the two that name the profile agent work runs on by default, `profile.set_default` and
 `profile.unset_default`; the two that add a role or point one at a profile, `role.add` and `role.set_profile`; the three
 that stop the runtime, or stop and start again its claiming of work, `system.shutdown`, `system.drain` and
@@ -173,8 +173,9 @@ so in one line on stderr, naming the variable and never its value.
   no name, absent as before. The operations above that need a person, `workitem.resume`, `workitem.review` and
   `report.submit` take no such default: given no actor, the CLI refuses all thirteen itself, and `subscription.rewind` the same way, before any request, in one sentence that names the
   form — `--actor human:<Name>`, whoever ends the wait for a resume, and a person or a role for a report. Nor do
-  `suppression.remove`, `route.set`, `route.unset` and `role.set_profile`: the runtime takes them from any caller, but
-  the CLI will not put this account's name on them by itself and refuses them the same way, naming who does it.
+  `suppression.remove`, `route.set`, `route.unset`, `role.set_profile`, `plugin.set_config` and `plugin.unset_config`:
+  the runtime takes them from any caller, but the CLI will not put this account's name on them by itself and refuses
+  them the same way, naming who does it.
   `campaign.review` needs an actor of type `human` that names the person too, and there the CLI's default is one:
   `jason campaign review` with no `--actor` names this account's person, as a start does.
   `reason` is free text recorded beside the change, at most 2000 characters; `contact.create`, `contact.update`,
@@ -717,6 +718,27 @@ Beside them, and no operation, the journal's stream, `GET /v1/journal.stream`: t
   entry a `*` in the same list grants: the star is never rewritten into the names it stands for. Nothing is written,
   and the answer is `409`, for the settings file's own refusals, as for `route.set` with scope `global`. Each line that
   changed what a plugin may use is journaled as `plugin_grants_updated` ([docs/plugins.md](plugins.md), §9).
+- `plugin.set_config`: gives one setting a plugin's manifest declares its value, written to `settings.json` and in force
+  at once.
+- `plugin.unset_config`: takes one setting out, the same way, with the sections it leaves empty.
+
+  Either takes `plugin_id` and `key`, and `plugin.set_config` takes `value` too: text of 1 to 4000 characters, with no
+  control character, no half of a surrogate pair and no white space at either end, and, where the setting lists
+  `values`, one of them exactly. The key is the setting's own, matched without regard to case, or the key the setting's
+  `destination_key` template makes for a destination the plugin's binding admits; the file keeps the spelling it already
+  holds. The runtime writes the one key under `Plugins:Config:<id>` into `settings.json`, keeping every byte of the file
+  it does not own, and runs the plugin reload in the same act, so the answer is what `plugin.reload` answers, and a reload
+  that refuses is answered as for `plugin.grant`, with the file put back. A value the settings already hold, and an unset
+  of a key that holds none, write nothing and answer success with `activated` false; one written by hand and not yet
+  loaded is put in force. A key the manifest does not declare is refused `409` `config_key_undeclared`, naming the keys it
+  declares, a plugin the active snapshot does not hold `404` `plugin_not_found`, a value that breaks a rule
+  `validation_failed` on `value` with the rule's own code (`not_allowed` for a text the setting does not list), never the
+  text, and a destination whose check against the binding's pattern did not finish in time `503` `validation_timed_out`,
+  which may be sent again. A key a `JASON_` variable sets is refused `409` `setting_shadowed`, and the settings file's other
+  refusals are answered as for `plugin.grant`. Nothing answers or records the value: the answer names the keys that hold
+  one, and each change of what the plugin reads is journaled as `plugin_config_updated`, which names the setting the
+  manifest declares, whether a destination shaped the key written and whether a value was held before and after, never
+  the value, its size or its hash, and never the key a destination shaped ([docs/plugins.md](plugins.md), §4).
 - `plugin.validate`: holds one package, in a folder of this machine, to the checks a reload makes, and hashes it, for an
   author before the package is placed or submitted. It loads nothing: the snapshot, the last reload's report and the
   journal stay as they were, nothing is written and no program is started — the version command a reload runs for a
