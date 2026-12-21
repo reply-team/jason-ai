@@ -265,42 +265,20 @@ carries it, and nothing of the CLI's own words is shown or logged.
 - `<data>/logs/desktop-YYYYMMDD[_NNN].jsonl`: its log, in the runtime log's shape and under the same limits
   (`Logging:RetainedFileCountLimit`, `Logging:FileSizeLimitBytes`). `jason logs --source desktop` reads it.
 
-A Connect card also writes, into `<data>/config/settings.json`, the keys of the plugin it configures and no other:
-`Plugins:Config:<id>`, `Plugins:Grants:<id>:Http` and `Notifications:Plugins:<id>:Binding`, each section made only when
-a value is written into it. The `Http` grant is written only where there is none, or where the server or receiver it
-derives from changed, so a grant you wrote yourself (a server of your own for ntfy, say) outlives a new token or topic.
-A Reply account's card writes one key, `Plugins:Grants:reply:Exec` (`["reply"]`, only where the grant `jason plugin
-list` answers does not already hold `reply`, so one you widened is kept), as the golden path writes it by hand. The
-global default, `Routes:Default`, it has the runtime write, through the runtime's one writer of this file (`jason route
-set --global`, which checks the route first, puts the file back on a refusal and journals the person who made it): at
-the first sign-in that finds no global default at all, naming the account signed in, and at Make default, only while
-no global default is set. The desktop never replaces a default. No other `Routes` key is ever written: every other route
-is `jason route set`'s. Every other key is kept as it was. `Roles:DefaultExecutionProfile` is not the
-desktop's to write: it asks the runtime to name the default with `jason profile set-default`, which the runtime writes
-into this file itself, only where the runtime answers no default in force and only after the profile it names was made
-(see the table above). Disconnect, on the `slack`, `telegram` and `ntfy` cards once configured, removes `Plugins:Config:<id>` and the plugin's entry under `Notifications:Plugins:<id>` whole, so
-the plugin is no longer a channel that is on; an entry whose `Enabled` is `false` keeps it and loses only its `Binding`.
-The plugin's grant under `Plugins:Grants:<id>` stays, except the Http grant derived from a server of the plugin's own,
-which goes with the server: an `Http` that is exactly the one host Configure derived from it, so a later Configure
-derives it again; any other, one you widened included, stays. A section the removal leaves empty is dropped; one empty
-before is kept. The package stays; `jason plugin reload` runs after, and `jason plugin list` only after a reload that
-exits 0.
+Of `<data>/config/settings.json`, a Reply account's card writes one key, `Plugins:Grants:reply:Exec` (`["reply"]`, only
+where the grant `jason plugin list` answers does not already hold `reply`, so one you widened is kept), as the golden
+path writes it by hand. The global default, `Routes:Default`, it has the runtime write, through the runtime's one writer
+of this file (`jason route set --global`, which checks the route first, puts the file back on a refusal and journals the
+person who made it): at the first sign-in that finds no global default at all, naming the account signed in, and at
+Make default, only while no global default is set. The desktop never replaces a default. No other `Routes` key is ever
+written: every other route is `jason route set`'s. Every other key is kept as it was. `Roles:DefaultExecutionProfile` is
+not the desktop's to write: it asks the runtime to name the default with `jason profile set-default`, which the runtime
+writes into this file itself, only where the runtime answers no default in force and only after the profile it names was
+made (see the table above). No plugin's settings are the desktop's to write: Connect's Plugins card points to the
+Plugins page, which sets them up through the runtime.
 
 A file the desktop cannot parse is refused and left as it is: the runtime reads comments and trailing commas, and the
-desktop, which writes plain JSON, will not rewrite them away. A target is checked against the pattern the plugin's
-binding declares before anything is written, and an empty one is refused. A card with no values runs only
-`jason plugin reload` and `jason plugin list`, and a reload that cannot read the settings file is what
-`setup.status().settingsRefused` says.
-
-| Plugin | Token | Target | Grant |
-| --- | --- | --- | --- |
-| `slack` | `Plugins:Config:slack:token` | `Notifications:Plugins:slack:Binding:channel` | `slack.com` |
-| `telegram` | `Plugins:Config:telegram:token` | `Notifications:Plugins:telegram:Binding:chat` | `api.telegram.org` |
-| `ntfy` | none: `NTFY_TOKEN` is read from the runtime's environment only | `Notifications:Plugins:ntfy:Binding:topic`, and `server` beside it for a server of your own | `ntfy.sh`, or that server's host |
-| `journal-forwarder` | `Plugins:Config:journal-forwarder:token` | `Plugins:Config:journal-forwarder:url` | the receiver's host |
-
-The desktop never writes an `Env` grant (ntfy's `NTFY_TOKEN`) or a `Subscriptions` grant (the journal kinds the
-forwarder is admitted to); each card's note says where those are set.
+desktop, which writes plain JSON, will not rewrite them away.
 
 ## The chat's conversations
 

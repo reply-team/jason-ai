@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
+import { en } from '../locale/en';
 import type {
     DesktopReplySender,
     DesktopReplyChannel,
@@ -71,7 +72,7 @@ async function openConnect(): Promise<HTMLElement> {
     bringForward('Connect');
     return waitFor(() => {
         const panel = screen.getByRole('heading', { name: 'Connect', level: 1 }).closest<HTMLElement>('.painted')!;
-        expect(panel.querySelector('.plugin')).not.toBeNull();
+        expect(panel.querySelector('.plugins-pointer')).not.toBeNull();
         return panel;
     });
 }
@@ -1414,105 +1415,34 @@ describe('the Reply card, its acts', () => {
     });
 });
 
-describe('Disconnect', () => {
-    const allConfigured: DesktopSetup = {
-        ...setupFound,
-        plugins: [
-            { ...setupFound.plugins[0]!, id: 'slack', label: 'Slack', configured: true, binding: true },
-            { ...setupFound.plugins[0]!, configured: true, binding: true },
-            ...setupFound.plugins.slice(1),
-        ],
-    };
-    const card = (connect: HTMLElement, id: string) => connect.querySelector<HTMLElement>(`.plugin[data-id="${id}"]`)!;
+describe('The Plugins card', () => {
+    const pointer = (connect: HTMLElement) => connect.querySelector<HTMLElement>('.plugins-pointer')!;
 
-    it('is offered on a configured slack, telegram and ntfy, and never on the journal forwarder', async () => {
-        renderConnect(allConfigured);
-        const connect = await openConnect();
-        for (const id of ['slack', 'telegram', 'ntfy'])
-            expect(within(card(connect, id)).getAllByRole('button', { name: 'Disconnect' })).toHaveLength(1);
-        expect(allConfigured.plugins.find((each) => each.id === 'journal-forwarder')!.configured).toBe(true);
-        expect(within(card(connect, 'journal-forwarder')).queryByRole('button', { name: 'Disconnect' })).toBeNull();
-    });
-
-    it('is not offered on a plugin that is not configured', async () => {
+    it('points to the Plugins page in its own words, with no field, no Configure and no Disconnect', async () => {
         renderConnect(setupFound);
         const connect = await openConnect();
-        expect(within(card(connect, 'telegram')).queryByRole('button', { name: 'Disconnect' })).toBeNull();
+        const card = pointer(connect);
+        expect(within(card).getByText(en['connect.plugins.title'], { selector: 'b' })).toBeTruthy();
+        expect(words(card)).toContain(en['connect.plugins.lede']);
+        expect(words(card)).toContain(en['connect.plugins.where']);
+        expect(
+            within(card)
+                .getAllByRole('button')
+                .map((each) => words(each)),
+        ).toEqual([en['connect.plugins.open']]);
+        expect(card.querySelector('input')).toBeNull();
+        for (const name of ['Configure', 'Disconnect', 'Reload', 'Use the public server'])
+            expect(within(connect).queryByRole('button', { name })).toBeNull();
     });
 
-    it('asks once, saying what goes and what stays, and a cancel changes nothing', async () => {
-        const desktop = renderConnect(allConfigured);
+    it('opens the Plugins page and asks the desktop for nothing but what that page reads', async () => {
+        const desktop = renderConnect(setupFound);
         const connect = await openConnect();
-        fireEvent.click(within(card(connect, 'ntfy')).getByRole('button', { name: 'Disconnect' }));
-        const asking = await waitFor(() => within(card(connect, 'ntfy')).getByRole('alertdialog'));
-        expect(words(asking)).toContain(
-            'Every value under its configuration in the settings file and its notification target are removed. Jason stops sending notifications there. The plugin stays installed.',
-        );
-        expect(words(asking)).not.toContain('granted');
-        expect(desktop.calls.some((each) => each.name === 'setup.disconnectPlugin')).toBe(false);
-        fireEvent.click(within(asking).getByRole('button', { name: 'Cancel' }));
-        await waitFor(() => expect(within(card(connect, 'ntfy')).queryByRole('alertdialog')).toBeNull());
-        expect(desktop.calls.some((each) => each.name === 'setup.disconnectPlugin')).toBe(false);
-    });
-
-    it('disconnects through the desktop on the confirmation, then reads the cards again', async () => {
-        const desktop = renderConnect(allConfigured);
-        const connect = await openConnect();
-        const read = desktop.calls.filter((each) => each.name === 'setup.status').length;
-        fireEvent.click(within(card(connect, 'slack')).getByRole('button', { name: 'Disconnect' }));
-        const asking = await waitFor(() => within(card(connect, 'slack')).getByRole('alertdialog'));
-        fireEvent.click(within(asking).getByRole('button', { name: 'Disconnect Slack' }));
-        await waitFor(() => expect(desktop.calls.some((each) => each.name === 'setup.disconnectPlugin')).toBe(true));
-        expect(desktop.calls.filter((each) => each.name === 'setup.disconnectPlugin').map((each) => each.args)).toEqual(
-            [['slack']],
-        );
-        await waitFor(() => expect(desktop.calls.filter((each) => each.name === 'setup.status').length).toBe(read + 1));
-        expect(within(card(connect, 'slack')).queryByRole('alertdialog')).toBeNull();
-    });
-
-    it('forgets a confirmation left open once its plugin is no longer configured, so configuring it again asks afresh', async () => {
-        const desktop = renderConnect(allConfigured);
-        const connect = await openConnect();
-        fireEvent.click(within(card(connect, 'telegram')).getByRole('button', { name: 'Disconnect' }));
-        await waitFor(() => within(card(connect, 'telegram')).getByRole('alertdialog'));
-        const unconfigured = (configured: boolean): DesktopSetup => ({
-            ...allConfigured,
-            plugins: allConfigured.plugins.map((each) => (each.id === 'telegram' ? { ...each, configured } : each)),
-        });
-        desktop.status = unconfigured(false);
-        desktop.changed();
-        await waitFor(() => expect(within(card(connect, 'telegram')).getByText('Not configured')).toBeTruthy());
-        desktop.status = unconfigured(true);
-        desktop.changed();
-        await waitFor(() => expect(within(card(connect, 'telegram')).getByText('Configured')).toBeTruthy());
-        expect(within(card(connect, 'telegram')).queryByRole('alertdialog')).toBeNull();
-        expect(within(card(connect, 'telegram')).getAllByRole('button', { name: 'Disconnect' })).toHaveLength(1);
-    });
-
-    it('says a Disconnect the desktop refuses as its words, inert, and leaves the card as it stood', async () => {
-        const desktop = renderConnect(allConfigured);
-        const reason = `The settings file has Notifications:Plugins:slack as something other than an object, so it was left as it is. Edit it by hand, then press Reload. ${hostile}`;
-        desktop.refuse.set('setup.disconnectPlugin', reason);
-        const connect = await openConnect();
-        const read = desktop.calls.filter((each) => each.name === 'setup.status').length;
-        fireEvent.click(within(card(connect, 'slack')).getByRole('button', { name: 'Disconnect' }));
-        const asking = await waitFor(() => within(card(connect, 'slack')).getByRole('alertdialog'));
-        fireEvent.click(within(asking).getByRole('button', { name: 'Disconnect Slack' }));
-        const alert = await waitFor(() => within(connect).getByRole('alert'));
-        expect(words(alert)).toBe(reason);
-        expect(connect.querySelector('img')).toBeNull();
-        expect((window as { hit?: number }).hit).toBeUndefined();
-        await waitFor(() => expect(desktop.calls.filter((each) => each.name === 'setup.status').length).toBe(read + 1));
-        const slack = card(connect, 'slack');
-        expect(within(slack).getByText('Configured')).toBeTruthy();
-        expect(within(slack).queryByRole('alertdialog')).toBeNull();
-        expect(within(slack).getAllByRole('button', { name: 'Disconnect' })).toHaveLength(1);
-    });
-
-    it('is not offered while the settings file cannot be kept, as Configure is not', async () => {
-        renderConnect({ ...allConfigured, settingsRefused: 'The settings file is not plain JSON.' });
-        const connect = await openConnect();
-        expect(within(connect).queryByRole('button', { name: 'Disconnect' })).toBeNull();
-        expect(within(connect).queryByRole('button', { name: 'Configure' })).toBeNull();
+        const asked = desktop.calls.length;
+        fireEvent.click(within(pointer(connect)).getByRole('button', { name: en['connect.plugins.open'] }));
+        await waitFor(() => expect(route.value).toEqual({ screen: 'plugins' }));
+        // The page reads the plugin store's catalog through the desktop; the card itself asks for nothing.
+        const reads = ['setup.status', 'setup.pluginCatalog'];
+        expect(desktop.calls.slice(asked).filter((each) => !reads.includes(each.name))).toEqual([]);
     });
 });

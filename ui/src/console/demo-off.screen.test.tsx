@@ -38,7 +38,6 @@ async function renderAt(
     const desktop = chatDesktop({
         ...status,
         reply: { ...status.reply, ...reply },
-        plugins: status.plugins.map((each) => (each.id === 'ntfy' ? { ...each, binding: true } : each)),
     });
     desktop.modeKept = kept;
     await loadMode(desktop);
@@ -73,7 +72,7 @@ async function renderAt(
         flush(() => here().dock.page(parseRoute(address)));
     }
     await waitFor(() => {
-        if (panel === 'Connect') expect(document.querySelector('.plugin')).not.toBeNull();
+        if (panel === 'Connect') expect(document.querySelector('.plugins-pointer')).not.toBeNull();
         else expect(document.querySelector('.acct')).not.toBeNull();
     });
     return desktop;
@@ -109,10 +108,10 @@ afterEach(() => {
 });
 
 describe('The Connect panel in the demo', () => {
-    it('keeps the bar on it, and says once on each of the Reply and Plugins cards that accounts are not connected here', async () => {
+    it('keeps the bar on it, and says once on the Reply card that accounts are not connected here', async () => {
         await renderAt('demo', 'Connect');
         expect(screen.getAllByRole('region', { name: 'Mode bar' })).toHaveLength(1);
-        expect(notes()).toHaveLength(2);
+        expect(notes()).toHaveLength(1);
         expect(within(replyCard()).getAllByRole('note').map(words)).toContain(sentence);
     });
 
@@ -187,15 +186,11 @@ describe('The Connect panel in the demo', () => {
         expect(desktop.calls.some((each) => each.name === 'setup.replyDelete')).toBe(false);
     });
 
-    it('turns off configuring and disconnecting a notification plugin', async () => {
-        const desktop = await renderAt('demo', 'Connect');
-        const plugin = document.querySelector<HTMLElement>('.plugin[data-id="ntfy"]')!;
-        for (const name of ['Configure', 'Disconnect', 'Use the public server']) {
-            const each = button(plugin, name);
-            expect(each.disabled).toBe(true);
-            fireEvent.click(each);
-        }
-        expect(desktop.calls.some((each) => each.name === 'setup.configurePlugin')).toBe(false);
+    it('leaves the Plugins card on, since it only opens the Plugins page and changes nothing', async () => {
+        await renderAt('demo', 'Connect');
+        const plugins = document.querySelector<HTMLElement>('.plugins-pointer')!;
+        expect(button(plugins, 'Open Plugins').disabled).toBe(false);
+        expect(words(plugins)).not.toContain(sentence);
     });
 
     it('leaves connecting an AI alone: a program Install and a model key Save key stay on', async () => {
@@ -264,8 +259,7 @@ describe('The same screens in Live', () => {
         expect(notes()).toHaveLength(0);
         const card = replyCard();
         expect(button(card, 'Connect a mailbox or LinkedIn').disabled).toBe(false);
-        const plugin = document.querySelector<HTMLElement>('.plugin[data-id="ntfy"]')!;
-        for (const name of ['Configure', 'Disconnect']) expect(button(plugin, name).disabled).toBe(false);
+        expect(button(document.querySelector<HTMLElement>('.plugins-pointer')!, 'Open Plugins').disabled).toBe(false);
         fireEvent.click(button(card, 'Connect a mailbox or LinkedIn'));
         await waitFor(() => expect(replyCard().querySelector('.connect-sender')).not.toBeNull());
     });

@@ -20,7 +20,6 @@ import type { Programs, RunResult } from '../src/programs.ts';
 import type { Cli } from '../src/cli.ts';
 import { installLimit, Setup, writeAtomically, type AccountState, type SetupDeps, type SetupState } from '../src/setup.ts';
 import {
-    bundledPlugin,
     parseInstallationSettings,
     parseReplySenders,
     parseReplyAuth,
@@ -29,8 +28,6 @@ import {
     Refused,
     replyMinimumVersion,
     replyPlacement,
-    serverPattern,
-    withPluginConfigured,
     withReplyGranted,
 } from '../src/setup-model.ts';
 import { claudeCodeModels } from '../src/chat-models.ts';
@@ -111,147 +108,6 @@ const campaignRoute = (id: string, binding: Record<string, unknown> | null) => (
 const replyRuns = (b: Bench) => b.record().filter((entry) => entry.name === 'reply').map((entry) => entry.args.join(' '));
 
 // ---- The settings edit, pure ---------------------------------------------------------------------------------------
-
-test('configuring a plugin writes its token, its binding and its grant, and keeps every other key as it was', () => {
-    const slack = bundledPlugin('slack');
-    assert.ok(slack);
-    const before = {
-        Routes: { Default: { Plugin: 'reply' } },
-        plugins: { Grants: { reply: { Exec: ['reply'] } }, Config: { slack: { other: 'kept' } } },
-        Dispatcher: { MaxParallel: 2 },
-    };
-    const after = withPluginConfigured(before, slack, { token: ' xoxb-1 ', target: 'C0123ABCD' });
-    assert.deepEqual(after, {
-        Routes: { Default: { Plugin: 'reply' } },
-        plugins: { Grants: { reply: { Exec: ['reply'] }, slack: { Http: ['slack.com'] } }, Config: { slack: { other: 'kept', token: 'xoxb-1' } } },
-        Dispatcher: { MaxParallel: 2 },
-        Notifications: { Plugins: { slack: { Binding: { channel: 'C0123ABCD' } } } },
-    });
-    assert.deepEqual(before.plugins.Config.slack, { other: 'kept' }, 'the input is not changed');
-});
-
-test('each of the four plugins writes its own closed set of keys', () => {
-    const configure = (id: string, values: { token?: string; target?: string }) => withPluginConfigured({}, bundledPlugin(id)!, values);
-    assert.deepEqual(configure('telegram', { token: 't', target: '@team_room' }), {
-        Plugins: { Config: { telegram: { token: 't' } }, Grants: { telegram: { Http: ['api.telegram.org'] } } },
-        Notifications: { Plugins: { telegram: { Binding: { chat: '@team_room' } } } },
-    });
-    assert.deepEqual(configure('ntfy', { target: 'my-topic' }), {
-        Plugins: { Grants: { ntfy: { Http: ['ntfy.sh'] } } },
-        Notifications: { Plugins: { ntfy: { Binding: { topic: 'my-topic' } } } },
-    });
-    assert.deepEqual(configure('journal-forwarder', { token: 'b', target: 'https://hooks.example.com:8443/in' }), {
-        Plugins: { Config: { 'journal-forwarder': { token: 'b', url: 'https://hooks.example.com:8443/in' } }, Grants: { 'journal-forwarder': { Http: ['hooks.example.com:8443'] } } },
-    });
-    assert.throws(() => configure('ntfy', { token: 'x' }), Refused);
-    assert.throws(() => configure('slack', { token: 't', target: '' }), Refused, 'every binding requires its target');
-    assert.throws(() => configure('journal-forwarder', { target: '' }), Refused);
-    assert.throws(() => configure('journal-forwarder', { target: 'http://example.com/in' }), Refused);
-    assert.throws(() => configure('slack', { target: 'two words' }), Refused);
-    assert.throws(() => withPluginConfigured({ Plugins: { Config: 'not an object' } }, bundledPlugin('slack')!, { token: 't' }), Refused);
-});
-
-test('an empty value removes what the card wrote, and an absent one leaves it', () => {
-    const slack = bundledPlugin('slack')!;
-    const configured = withPluginConfigured({}, slack, { token: 't', target: 'C1234ABCD' });
-    const cleared = withPluginConfigured(configured, slack, { token: '' });
-    assert.deepEqual((cleared as { Plugins: { Config: { slack: unknown } } }).Plugins.Config.slack, {});
-    assert.deepEqual((cleared as { Notifications: unknown }).Notifications, { Plugins: { slack: { Binding: { channel: 'C1234ABCD' } } } });
-});
-
-test('ntfy alone takes a server, checked before anything is written, and its grant follows the server', () => {
-    const ntfy = bundledPlugin('ntfy')!;
-    const own = withPluginConfigured({}, ntfy, { target: 'alerts', server: 'https://ntfy.example.com:8443' });
-    assert.deepEqual(own, {
-        Plugins: { Grants: { ntfy: { Http: ['ntfy.example.com:8443'] } } },
-        Notifications: { Plugins: { ntfy: { Binding: { topic: 'alerts', server: 'https://ntfy.example.com:8443' } } } },
-    });
-    // Absent keeps the server and so its grant; empty removes it and puts the grant back to the public server.
-    assert.deepEqual((withPluginConfigured(own, ntfy, { target: 'other' }) as { Plugins: unknown }).Plugins, own.Plugins);
-    assert.deepEqual(withPluginConfigured(own, ntfy, { server: '' }), {
-        Plugins: { Grants: { ntfy: { Http: ['ntfy.sh'] } } },
-        Notifications: { Plugins: { ntfy: { Binding: { topic: 'alerts' } } } },
-    });
-    assert.deepEqual((withPluginConfigured({}, ntfy, { target: 't', server: 'https://ntfy.example.com:443' }) as { Plugins: unknown }).Plugins, {
-        Grants: { ntfy: { Http: ['ntfy.example.com'] } },
-    });
-    for (const here of ['http://localhost:2586', 'http://127.0.0.1', 'http://[::1]:8080']) {
-        assert.doesNotThrow(() => withPluginConfigured({}, ntfy, { target: 't', server: here }), here);
-    }
-    for (const refused of ['http://ntfy.example.com', 'ftp://ntfy.example.com', 'https://ntfy.example.com/path', 'https://ntfy.example.com?x=1', 'ntfy.example.com', 'https://a b']) {
-        assert.throws(() => withPluginConfigured({}, ntfy, { target: 't', server: refused }), Refused, refused);
-    }
-    assert.throws(() => withPluginConfigured({}, bundledPlugin('slack')!, { target: 'C0123ABCD', server: 'https://ntfy.example.com' }), Refused, 'a server is ntfy’s alone');
-});
-
-test('a target is checked against the pattern of the plugin’s own binding, as its manifest declares it', () => {
-    const configure = (id: string, target: string) => () => withPluginConfigured({}, bundledPlugin(id)!, { target });
-    for (const good of ['C0123ABCD', '#sales', 'general']) assert.doesNotThrow(configure('slack', good), good);
-    for (const bad of ['#UPPER', 'c0123abcd!', 'C01']) assert.throws(configure('slack', bad), Refused, bad);
-    for (const good of ['-1001234567890', '@team_room']) assert.doesNotThrow(configure('telegram', good), good);
-    for (const bad of ['@ab', 'team', '12a']) assert.throws(configure('telegram', bad), Refused, bad);
-    assert.doesNotThrow(configure('ntfy', 'jason_alerts-1'));
-    for (const bad of ['dots.are.not', 'x'.repeat(65)]) assert.throws(configure('ntfy', bad), Refused, bad);
-
-    // The table's patterns are the manifests' own, so a manifest that changes its binding cannot leave the card behind.
-    const declared = (id: string, key: string) => {
-        const manifest = readFileSync(join(import.meta.dirname, '..', '..', 'plugins', id, 'plugin.yaml'), 'utf8').replace(/\r\n/g, '\n');
-        const binding = manifest.slice(manifest.indexOf('\nbinding:'));
-        return new RegExp(`\\n {4}${key}:\\n(?: {6}.*\\n)*? {6}pattern: "([^"]+)"`).exec(binding)?.[1];
-    };
-    for (const id of ['slack', 'telegram', 'ntfy']) {
-        const plugin = bundledPlugin(id)!;
-        assert.ok(plugin.target.pattern, id);
-        assert.equal(plugin.target.pattern, declared(id, plugin.target.key), `${id}'s ${plugin.target.key}`);
-    }
-    assert.equal(serverPattern, declared('ntfy', 'server'), 'the server pattern is the ntfy binding’s own');
-
-    // A default grant is the host the manifest declares, never a star.
-    for (const id of ['slack', 'telegram', 'ntfy']) {
-        const manifest = readFileSync(join(import.meta.dirname, '..', '..', 'plugins', id, 'plugin.yaml'), 'utf8').replace(/\r\n/g, '\n');
-        const hosts = /\n {2}http:\n(?: {4}#.*\n| {4}any_granted_host:.*\n)* {4}hosts: \[([^\]]*)\]/.exec(manifest)?.[1]?.split(',').map((host) => host.trim());
-        assert.deepEqual(bundledPlugin(id)!.http, hosts, id);
-    }
-});
-
-test('a grant is written when there is none, or when what it derives from changes; a person’s own grant is kept', () => {
-    const slack = bundledPlugin('slack')!;
-    const theirs = { Plugins: { Grants: { slack: { Http: ['slack.com', 'files.slack.com'] } } } };
-    const kept = withPluginConfigured(theirs, slack, { token: 't2', target: 'C0123ABCD' }) as typeof theirs;
-    assert.deepEqual(kept.Plugins.Grants.slack.Http, ['slack.com', 'files.slack.com'], 'a token or a channel change keeps it');
-
-    const ntfy = bundledPlugin('ntfy')!;
-    // A self-hosted server set by hand, with its grant: configuring the topic keeps both.
-    const selfHosted = {
-        Plugins: { Grants: { ntfy: { Http: ['ntfy.mine.example'], Env: ['NTFY_TOKEN'] } } },
-        Notifications: { Plugins: { ntfy: { Binding: { topic: 'old', server: 'https://ntfy.mine.example' } } } },
-    };
-    const topic = withPluginConfigured(selfHosted, ntfy, { target: 'new-topic' }) as typeof selfHosted;
-    assert.deepEqual(topic.Plugins.Grants.ntfy, { Http: ['ntfy.mine.example'], Env: ['NTFY_TOKEN'] });
-    assert.equal(topic.Notifications.Plugins.ntfy.Binding.topic, 'new-topic');
-    // A grant written by hand for the public server stays as it is when only the topic changes.
-    const star = withPluginConfigured({ Plugins: { Grants: { ntfy: { Http: ['*'] } } } }, ntfy, { target: 'a' }) as typeof selfHosted;
-    assert.deepEqual(star.Plugins.Grants.ntfy.Http, ['*']);
-    // The server it derives from changes: the grant follows it, and the Env grant beside it is kept.
-    const moved = withPluginConfigured(selfHosted, ntfy, { server: 'https://other.example:8443' }) as typeof selfHosted;
-    assert.deepEqual(moved.Plugins.Grants.ntfy, { Http: ['other.example:8443'], Env: ['NTFY_TOKEN'] });
-    assert.deepEqual((withPluginConfigured(selfHosted, ntfy, { server: 'https://ntfy.mine.example' }) as typeof selfHosted).Plugins.Grants.ntfy.Http, ['ntfy.mine.example']);
-
-    const forwarder = bundledPlugin('journal-forwarder')!;
-    const receiving = { Plugins: { Config: { 'journal-forwarder': { url: 'https://hooks.example.com/in' } }, Grants: { 'journal-forwarder': { Http: ['hooks.example.com', 'backup.example.com'] } } } };
-    const token = withPluginConfigured(receiving, forwarder, { token: 'b' }) as typeof receiving;
-    assert.deepEqual(token.Plugins.Grants['journal-forwarder'].Http, ['hooks.example.com', 'backup.example.com']);
-    const url = withPluginConfigured(receiving, forwarder, { target: 'https://elsewhere.example.com/in' }) as typeof receiving;
-    assert.deepEqual(url.Plugins.Grants['journal-forwarder'].Http, ['elsewhere.example.com']);
-    assert.throws(() => withPluginConfigured(receiving, forwarder, { target: '' }), Refused, 'an empty target is refused, not removed');
-});
-
-test('a section is made only when a value is written into it', () => {
-    assert.deepEqual(withPluginConfigured({}, bundledPlugin('slack')!, { token: '' }), {}, 'removing what is not there writes nothing');
-    assert.deepEqual(withPluginConfigured({ Harness: { Root: 'r' } }, bundledPlugin('ntfy')!, { server: '' }), { Harness: { Root: 'r' } });
-    const ntfy = withPluginConfigured({}, bundledPlugin('ntfy')!, { target: 'a' }) as { Plugins: Record<string, unknown> };
-    assert.deepEqual(Object.keys(ntfy.Plugins), ['Grants'], 'ntfy takes nothing under Plugins:Config');
-});
 
 test('the parse refusal says comments and trailing commas are among what the desktop cannot keep', () => {
     for (const text of ['{ // a note\n "Dispatcher": {} }', '{ "Dispatcher": {}, }', '{ "Plugins": ']) {
@@ -543,7 +399,6 @@ test('each act of the Connect cards and a chat turn writes under <data> what it 
     const setup = new Setup({ ...setupDeps(b, log, desktopSettings), confirm: () => Promise.resolve(true) });
     const replySkills = /^desktop\/(?:chat\/\.(?:claude|agents)\/skills\/reply-[a-z-]+\/SKILL\.md|skills-records\/reply\.json)$/;
     const replyKeys = ['Plugins:Grants:reply:Exec', 'Routes:Default'];
-    const pluginKeys = (id: string) => [`Plugins:Config:${id}`, `Plugins:Grants:${id}:Http`, `Notifications:Plugins:${id}:Binding`];
     await act('status', () => setup.status(), [], []);
     // Make default, while no default is set: the grant where it is missing, and the default the runtime writes, through its
     // one writer of the file. The sign-ins after it find the default set.
@@ -556,11 +411,6 @@ test('each act of the Connect cards and a chat turn writes under <data> what it 
     await act('removeAccount', () => setup.removeAccount({ type: 'reply', name: 'outbound' }), [], []);
     await act('setProviderKey', () => setup.setProviderKey('deepseek', 'sk-planted-provider'), ['desktop/provider-keys'], []);
     await act('installProgram', () => setup.installProgram('codex'), [], []);
-    await act('configurePlugin slack', () => setup.configurePlugin('slack', { token: 'xoxb-planted', target: 'C0123ABCD' }), ['config/settings.json'], pluginKeys('slack'));
-    await act('configurePlugin telegram', () => setup.configurePlugin('telegram', { token: 'planted-bot', target: '@team_room' }), ['config/settings.json'], pluginKeys('telegram'));
-    await act('configurePlugin ntfy', () => setup.configurePlugin('ntfy', { target: 'jason-topic', server: 'https://ntfy.example.com' }), ['config/settings.json'], pluginKeys('ntfy'));
-    await act('configurePlugin journal-forwarder', () => setup.configurePlugin('journal-forwarder', { token: 'b', target: 'https://hooks.example.com/in' }), ['config/settings.json'], pluginKeys('journal-forwarder'));
-    await act('Reload', () => setup.configurePlugin('slack', {}), [], []);
     // The Plugins page's acts and reads are the CLI's to write, in the plugins directory: the desktop writes nothing itself.
     await act('installPlugin', () => setup.installPlugin('hubspot'), [], []);
     await act('updatePlugins', () => setup.updatePlugins(), [], []);
@@ -635,30 +485,11 @@ test('each act of the Connect cards and a chat turn writes under <data> what it 
         assert.deepEqual(readdirSync(join(own, host, 'skills')).sort(), readdirSync(join(b.paths.chat, host, 'skills')).sort(), host);
     }
 
+    // The Reply card's grant and the default the runtime wrote are the only keys the acts left; no plugin's is the desktop's.
     assert.deepEqual(readInstallationSettings(b), {
-        Plugins: {
-            Grants: {
-                reply: { Exec: ['reply'] },
-                slack: { Http: ['slack.com'] },
-                telegram: { Http: ['api.telegram.org'] },
-                ntfy: { Http: ['ntfy.example.com'] },
-                'journal-forwarder': { Http: ['hooks.example.com'] },
-            },
-            Config: {
-                slack: { token: 'xoxb-planted' },
-                telegram: { token: 'planted-bot' },
-                'journal-forwarder': { token: 'b', url: 'https://hooks.example.com/in' },
-            },
-        },
+        Plugins: { Grants: { reply: { Exec: ['reply'] } } },
         Harness: { Root: 'kept' },
         Routes: { Default: { Plugin: 'reply', Binding: { profile: 'outbound' } } },
-        Notifications: {
-            Plugins: {
-                slack: { Binding: { channel: 'C0123ABCD' } },
-                telegram: { Binding: { chat: '@team_room' } },
-                ntfy: { Binding: { topic: 'jason-topic', server: 'https://ntfy.example.com' } },
-            },
-        },
     });
     assert.equal(readFileSync(dataLayout(b.paths.data).userSettingsFile, 'utf8').includes('planted-reply-key'), false, 'the Reply key is the Reply CLI’s alone');
     assert.equal(readFileSync(b.paths.providerKeys, 'utf8').includes('sk-planted-provider'), false, 'the key is kept encrypted');
@@ -741,101 +572,6 @@ test('the settings file is written whole or not at all, and a write that cannot 
 
 // ---- The cards' actions against stubs on the PATH ------------------------------------------------------------------
 
-test('a plugin is placed with jason plugin install, its settings written, then jason plugin reload; its token on no command line and in no environment', async (t) => {
-    const b = bench(t);
-    const settings: DesktopSettings = { feed: 'http://127.0.0.1:9/manifest.json', skillsDeployedFor: null, theme: null };
-    const log = memoryLog();
-    await setupOn(b, log, settings).configurePlugin('telegram', { token: 'planted-bot-token', target: '@team_room' });
-    const runs = b.record().filter((entry) => entry.name === 'jason');
-    assert.deepEqual(runs.map((entry) => entry.args), [['plugin', 'install', 'telegram', '--feed', 'http://127.0.0.1:9/manifest.json'], ['plugin', 'reload'], ['plugin', 'list']]);
-    for (const entry of b.record()) {
-        assert.equal(JSON.stringify(entry.args).includes('planted-bot-token'), false);
-        assert.equal(JSON.stringify(entry.env).includes('planted-bot-token'), false);
-        assert.equal(entry.stdin.includes('planted-bot-token'), false);
-    }
-    assert.equal(JSON.stringify(log.lines).includes('planted-bot-token'), false);
-    const status = await setupOn(b).status();
-    assert.equal(status.plugins.find((plugin) => plugin.id === 'telegram')?.configured, true);
-    assert.equal(status.plugins.find((plugin) => plugin.id === 'slack')?.configured, false);
-    assert.equal(status.plugins.find((plugin) => plugin.id === 'ntfy')?.tokenLabel, null);
-});
-
-test('each card says what the settings file holds and what the runtime answered, in the shape the page declares', async (t) => {
-    const b = bench(t);
-    writeInstallationSettings(b, { Notifications: { Plugins: { slack: { Binding: { channel: 'C0123ABCD' } } } }, Plugins: { Config: { slack: { token: 't' } } } });
-    const status = await setupOn(b).status();
-    assert.equal(status.settingsRefused, null);
-    assert.deepEqual(status.plugins.map((plugin) => plugin.id), ['slack', 'telegram', 'ntfy', 'journal-forwarder']);
-    for (const plugin of status.plugins) {
-        assert.deepEqual(Object.keys(plugin).sort(), ['binding', 'configured', 'description', 'id', 'label', 'note', 'runtime', 'serverLabel', 'target', 'tokenLabel']);
-        assert.deepEqual(Object.keys(plugin.target).sort(), ['key', 'label']);
-    }
-    const [slack, telegram, ntfy, forwarder] = status.plugins;
-    assert.deepEqual(status.plugins.map((plugin) => plugin.target.key), ['channel', 'chat', 'topic', 'url']);
-    assert.deepEqual(status.plugins.map((plugin) => plugin.serverLabel !== null), [false, false, true, false]);
-    assert.deepEqual(status.plugins.map((plugin) => plugin.binding), [true, false, false, null]);
-    assert.deepEqual(status.plugins.map((plugin) => plugin.configured), [true, false, false, false]);
-    assert.match(ntfy!.note ?? '', /NTFY_TOKEN/);
-    assert.match(forwarder!.note ?? '', /Subscriptions/);
-    assert.equal(slack!.note, null);
-    // The stub's runtime lists slack valid with one Http and one Env grant, ntfy invalid with none, and no other.
-    assert.deepEqual(slack!.runtime, { valid: true, grants: 2 });
-    assert.deepEqual(ntfy!.runtime, { valid: false, grants: 0 });
-    assert.equal(telegram!.runtime, null);
-    assert.equal(b.record().filter((entry) => entry.name === 'jason' && entry.args[0] === 'plugin').length, 1, 'the runtime is asked once');
-
-    const down = bench(t, { env: { STUB_PLUGIN_LIST_FAILS: 'yes' } });
-    assert.deepEqual((await setupOn(down).status()).plugins.map((plugin) => plugin.runtime), [null, null, null, null]);
-});
-
-test('Reload is the call with no values: it writes nothing, and a refusal the reload answers is what the cards then say', async (t) => {
-    const b = bench(t, { env: { STUB_RELOAD_REFUSED: 'yes' } });
-    writeInstallationSettings(b, '{"kept": true}');
-    const setup = setupOn(b);
-    await assert.rejects(setup.configurePlugin('slack', {}), Refused);
-    assert.deepEqual(b.record().filter((entry) => entry.name === 'jason').map((entry) => entry.args), [['plugin', 'reload']]);
-    assert.equal(readFileSync(dataLayout(b.paths.data).userSettingsFile, 'utf8'), '{"kept": true}');
-    assert.match((await setup.status()).settingsRefused ?? '', /^the settings file could not be read \(not valid JSON at line 1, byte 2\)/);
-
-    const fine = bench(t);
-    const ok = setupOn(fine);
-    await ok.configurePlugin('ntfy', {});
-    assert.deepEqual(fine.record().filter((entry) => entry.name === 'jason').map((entry) => entry.args), [['plugin', 'reload'], ['plugin', 'list']]);
-    assert.equal(existsSync(dataLayout(fine.paths.data).userSettingsFile), false);
-    assert.equal((await ok.status()).settingsRefused, null);
-
-    // A file there is left byte for byte, its time included, and nothing but the reload and its read-back is run.
-    const kept = bench(t);
-    writeInstallationSettings(kept, '{ "Dispatcher": { "MaxParallel": 2 } }');
-    const mtime = statSync(dataLayout(kept.paths.data).userSettingsFile).mtimeMs;
-    await setupOn(kept).configurePlugin('journal-forwarder', {});
-    assert.equal(readFileSync(dataLayout(kept.paths.data).userSettingsFile, 'utf8'), '{ "Dispatcher": { "MaxParallel": 2 } }');
-    assert.equal(statSync(dataLayout(kept.paths.data).userSettingsFile).mtimeMs, mtime);
-    assert.deepEqual(kept.record().map((entry) => [entry.name, ...entry.args]), [['jason', 'plugin', 'reload'], ['jason', 'plugin', 'list']]);
-
-    const unknown = bench(t);
-    await assert.rejects(setupOn(unknown).configurePlugin('reply', {}), Refused, 'the Reload of a plugin outside the four is refused');
-    await assert.rejects(setupOn(unknown).configurePlugin('../x', {}), Refused);
-    assert.deepEqual(unknown.record(), []);
-});
-
-test('a settings file the desktop cannot parse is refused, said so once, and left as it was', async (t) => {
-    const b = bench(t);
-    writeInstallationSettings(b, '{ "Plugins": {}, }');
-    const log = memoryLog();
-    await assert.rejects(
-        setupOn(b, log).configurePlugin('slack', { token: 't', target: 'C1234ABCD' }),
-        (error: unknown) => error instanceof Refused && /comments and trailing commas/.test(error.message) && error.message.endsWith('Edit it by hand, then press Reload.'),
-    );
-    assert.equal(readFileSync(dataLayout(b.paths.data).userSettingsFile, 'utf8'), '{ "Plugins": {}, }');
-    assert.deepEqual(b.record(), [], 'nothing is installed or reloaded');
-    assert.deepEqual(log.lines.map((line) => line.name), ['settings_refused']);
-    // The page adds the sentence that says what to do to what this says, so it is not said here as well.
-    const refused = (await setupOn(b).status()).settingsRefused ?? '';
-    assert.match(refused, /comments and trailing commas/);
-    assert.equal(refused.includes('press Reload'), false);
-});
-
 /** A Setup that has read the accounts, as a click on a card always follows a read. */
 async function readSetup(b: Bench, log: Logger = memoryLog(), settings?: DesktopSettings): Promise<Setup> {
     const setup = setupOn(b, log, settings);
@@ -845,6 +581,22 @@ async function readSetup(b: Bench, log: Logger = memoryLog(), settings?: Desktop
 
 /** The runs of one program after the first `from` the record held. */
 const runsAfter = (b: Bench, from: number, name: 'reply' | 'jason') => b.record().slice(from).filter((entry) => entry.name === name).map((entry) => entry.args.join(' '));
+
+test('a settings file the desktop cannot parse is refused, said so once, and left as it was', async (t) => {
+    const b = replyBench(t, twoSignIns);
+    writeInstallationSettings(b, '{ "Plugins": {}, }');
+    const log = memoryLog();
+    const setup = new Setup({ ...setupDeps(b, log), confirm: () => Promise.resolve(true) });
+    await setup.status();
+    const from = b.record().length;
+    const answer = await setup.makeDefault({ type: 'reply', name: 'outbound' });
+    const refused = 'refused' in answer ? answer.refused : '';
+    assert.match(refused, /comments and trailing commas/);
+    assert.ok(refused.endsWith('Edit it by hand, then press Reload on the Plugins page.'), refused);
+    assert.equal(readFileSync(dataLayout(b.paths.data).userSettingsFile, 'utf8'), '{ "Plugins": {}, }');
+    assert.deepEqual(runsAfter(b, from, 'jason'), ['route list', 'plugin list'], 'nothing is installed or reloaded');
+    assert.deepEqual(log.lines.filter((line) => line.name === 'settings_refused').map((line) => line.fields), [{ Path: dataLayout(b.paths.data).userSettingsFile }]);
+});
 
 test('a sign-in signs in the account its card names: its key on standard input, kept by the Reply CLI alone, or the browser’s, as that profile; a profile only a route names is made in the Reply CLI first and one it holds never is, and a name the last read did not list signs nobody in', async (t) => {
     // A key, on standard input and in no argument, kept under that account's profile and no other.
@@ -2568,7 +2320,7 @@ test('Make default, only while Jason has no global default, places what is missi
     // A grant to write in a file the desktop cannot parse: the same sentence, then the desktop's reason for that file, and
     // nothing is placed or written.
     const unparsed = await make({}, '{\n  // mine\n  "Harness": { "Root": "kept" }\n}\n');
-    assert.match(unparsed.answer, /^Jason’s Reply plugin could not be placed or loaded, so nothing was changed\. The settings file is not plain JSON, so the desktop left it as it is: .* Edit it by hand, then press Reload\.$/);
+    assert.match(unparsed.answer, /^Jason’s Reply plugin could not be placed or loaded, so nothing was changed\. The settings file is not plain JSON, so the desktop left it as it is: .* Edit it by hand, then press Reload on the Plugins page\.$/);
     assert.deepEqual(unparsed.runs, ['route list', 'plugin list']);
     // Nobody can be named as having made the change, or the routes could not be read: nothing runs, or nothing past them.
     assert.deepEqual(await make({}, granted, { person: null }), { answer: 'Jason Desktop could not read the name you are signed in to this computer as, which a change of the default is recorded under, so nothing was changed.', routes: undefined, runs: [] });

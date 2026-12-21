@@ -80,8 +80,6 @@ const setup = {
     setProviderKey: true,
     installProgram: true,
     useProgram: true,
-    configurePlugin: true,
-    disconnectPlugin: true,
     // The Plugins page's acts on packages: one id the release publishes placed, every one or one brought to the release's
     // version, or one taken off, each by the jason the desktop carries and answered with what it printed.
     installPlugin: true,
@@ -122,8 +120,6 @@ const status = {
     runtimeVersion: true,
     bundleVersion: true,
     versionsDiffer: true,
-    plugins: true,
-    settingsRefused: true,
 } as const satisfies Record<keyof DesktopSetup, true>;
 // And what it says of the Reply connection, the optional line about the update at the start among it.
 const reply = {
@@ -297,8 +293,6 @@ describe('the desktop seam', () => {
             'setup.setProviderKey',
             'setup.installProgram',
             'setup.useProgram',
-            'setup.configurePlugin',
-            'setup.disconnectPlugin',
             'setup.installPlugin',
             'setup.updatePlugins',
             'setup.removePlugin',
@@ -328,8 +322,6 @@ describe('the desktop seam', () => {
             'runtimeVersion',
             'bundleVersion',
             'versionsDiffer',
-            'plugins',
-            'settingsRefused',
         ]);
         expect(Object.keys(reply)).toEqual([
             'cli',

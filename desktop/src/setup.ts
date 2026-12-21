@@ -128,10 +128,6 @@ import {
 } from './reply-cli-account.ts';
 import type { DesktopSettings, RolesMark } from './settings.ts';
 import {
-    bundledPlugin,
-    bundledPlugins,
-    hasBinding,
-    isConfigured,
     parseInstallationSettings,
     parseReplySenders,
     pluginIdOf,
@@ -140,18 +136,13 @@ import {
     type ReplyAuth,
     replyChannels,
     type ReplyChannel,
-    pluginRuntimes,
     programInstalls,
     replyMinimumVersion,
     replyPlacement,
     Refused,
     versionAtLeast,
     versionIn,
-    withPluginConfigured,
-    withPluginDisconnected,
     withReplyGranted,
-    type PluginRuntime,
-    type PluginValues,
     type ReplySender,
 } from './setup-model.ts';
 import { npmLine, readUpdateSwitch, replyAtWork, runtimeReplyVersion, startUpdateSentences, versionUnsaid } from './reply-update.ts';
@@ -443,19 +434,6 @@ export interface ReplyDone {
 
 export type { ReplyRefusal } from './reply-senders.ts';
 
-export interface PluginState {
-    id: string;
-    label: string;
-    description: string;
-    target: { key: 'channel' | 'chat' | 'topic' | 'url'; label: string };
-    tokenLabel: string | null;
-    serverLabel: string | null;
-    note: string | null;
-    configured: boolean;
-    runtime: PluginRuntime | null;
-    binding: boolean | null;
-}
-
 export interface SetupState {
     hosts: HostState[];
     reply: ReplyState;
@@ -471,12 +449,6 @@ export interface SetupState {
      * answers.
      */
     versionsDiffer: string | null;
-    plugins: PluginState[];
-    /**
-     * Why the settings file could not be read, in the words of the desktop's parse or of the runtime's last reload
-     * (`settings_file_unreadable`); null when it could.
-     */
-    settingsRefused: string | null;
 }
 
 export interface SetupDeps {
@@ -604,8 +576,8 @@ export function writeAtomically(file: string, text: string): void {
     }
 }
 
-/** What the page adds to `settingsRefused`, and what a refusal thrown for the same file ends with. */
-const editByHand = 'Edit it by hand, then press Reload.';
+/** What a refusal thrown for a settings file the desktop cannot keep ends with. */
+const editByHand = 'Edit it by hand, then press Reload on the Plugins page.';
 
 function words(result: RunResult, otherwise: string): string {
     return (result.stderr.trim() || result.stdout.trim() || otherwise).slice(-1000);
@@ -996,14 +968,6 @@ export class Setup {
             return { window: steps(false), tab: steps(true) };
         };
 
-        let settings: unknown = {};
-        let settingsRefused = this.#reloadRefusal;
-        try {
-            settings = parseInstallationSettings(readText(dataLayout(this.#deps.paths.data).userSettingsFile));
-        } catch (error) {
-            settings = {};
-            settingsRefused = (error as Error).message;
-        }
         const roles = await this.#rolesDefault();
 
         const programHosts: HostState[] = [];
@@ -1050,9 +1014,8 @@ export class Setup {
             ...(stored.has('codex-api-key') ? ['codex-api-key'] : []),
         ]);
 
-        // One question to the runtime answers both the Reply card and the plugins' cards.
+        // One question to the runtime answers the Reply card: whether its plugin is valid, and the Reply CLI it found.
         const listed = await this.#deps.cli.run(['plugin', 'list']);
-        const answered = listed.exit === 0 ? pluginRuntimes(listed.stdout) : new Map<string, PluginRuntime>();
 
         const runtimeVersion = this.#deps.runtimeVersion();
         const { reply, accounts } = await this.#reply(begun, replyPlacement(listed)?.valid ?? null, listed.exit === 0 ? runtimeReplyVersion(listed.stdout) : null);
@@ -1063,19 +1026,6 @@ export class Setup {
             runtimeVersion,
             bundleVersion: this.#deps.bundleVersion,
             versionsDiffer: versionsDifferSentence(runtimeVersion, this.#deps.bundleVersion, this.#deps.runtimeIsOurs?.() ?? false, this.#deps.updateKey?.() ?? null, this.#deps.deb ?? false),
-            plugins: bundledPlugins.map((plugin) => ({
-                id: plugin.id,
-                label: plugin.label,
-                description: plugin.description,
-                target: { key: plugin.target.key, label: plugin.target.label },
-                tokenLabel: plugin.tokenLabel,
-                serverLabel: plugin.serverLabel,
-                note: plugin.note,
-                configured: isConfigured(settings, plugin),
-                runtime: answered.get(plugin.id) ?? null,
-                binding: hasBinding(settings, plugin),
-            })),
-            settingsRefused,
         };
     }
 
@@ -2197,19 +2147,6 @@ export class Setup {
     }
 
     /**
-     * One plugin placed with `jason plugin install` and one edit of the settings file: the edit is tried before the
-     * install, so a file or a value it refuses is refused before anything is fetched, and made again on the file as it
-     * is just before the write, so an edit made while the package was fetched is not lost.
-     */
-    async #placeAndEdit(pluginId: string, edit: (settings: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
-        edit(this.#readForEdit().settings);
-        const placed = await this.#deps.cli.run(['plugin', 'install', pluginId, ...feedArguments(this.#deps.settings())], { timeoutMs: installLimit });
-        if (placed.exit !== 0) throw new Refused(words(placed, `jason plugin install ${pluginId} did not place the plugin.`));
-        const { file, settings } = this.#readForEdit();
-        writeAtomically(file, `${JSON.stringify(edit(settings), null, 2)}\n`);
-    }
-
-    /**
      * The Reply skills beside Jason's, in the chat folder's two skills folders, Claude Code's and Codex's. The Reply CLI
      * writes them as plain folders only for hosts other than Claude Code, so they are written to a folder of ours for one
      * of those and the Reply ones copied across; the sales skills it adds with them are an older copy of Jason's own and
@@ -2582,64 +2519,6 @@ export class Setup {
     }
 
     /**
-     * Places one of the four bundled plugins with the CLI, writes its token, its target, ntfy's server and its grant into
-     * the installation's settings as a person would, asks the runtime to load its plugins again and reads them back. With
-     * no values it only asks for the reload and the read-back, which is what Reload is. A settings file the desktop
-     * cannot read is refused and left as it is. The token travels in that file only: never in an argument, an
-     * environment or a log.
-     */
-    configurePlugin(pluginId: unknown, values: unknown): Promise<void> {
-        return this.#serial(async () => {
-            const plugin = bundledPlugin(pluginId);
-            if (plugin === undefined) throw new Refused('That is not a plugin the desktop configures.');
-            const asked = (typeof values === 'object' && values !== null ? values : {}) as Record<string, unknown>;
-            const wanted: PluginValues = {
-                token: typeof asked.token === 'string' ? asked.token : undefined,
-                target: typeof asked.target === 'string' ? asked.target : undefined,
-                server: typeof asked.server === 'string' ? asked.server : undefined,
-            };
-            if (wanted.token !== undefined || wanted.target !== undefined || wanted.server !== undefined) {
-                await this.#placeAndEdit(plugin.id, (settings) => withPluginConfigured(settings, plugin, wanted));
-            }
-            await this.#reload(plugin.id, wanted);
-        });
-    }
-
-    /**
-     * Disconnects one of the three notification plugins: its configuration and its notification binding are taken out
-     * of the installation's settings, with the Http grant derived from a server of its own; the rest of its grant and
-     * its package stay, and the runtime is asked to load its plugins again and, when that reload exits 0, the plugins
-     * are read back. The id is checked against the desktop's own table before the settings file is read, and the
-     * journal forwarder is refused there too. A settings file the desktop cannot read or keep is refused and left as it
-     * is; one the edit would not change is not written.
-     */
-    disconnectPlugin(pluginId: unknown): Promise<void> {
-        return this.#serial(async () => {
-            const plugin = bundledPlugin(pluginId);
-            if (plugin === undefined || plugin.target.where !== 'binding') throw new Refused('That is not a plugin the desktop disconnects.');
-            const { file, settings } = this.#readForEdit();
-            let next: Record<string, unknown>;
-            try {
-                next = withPluginDisconnected(settings, plugin);
-            } catch (error) {
-                throw error instanceof Refused ? new Refused(`${error.message} ${editByHand}`) : error;
-            }
-            const written = JSON.stringify(next) !== JSON.stringify(settings);
-            if (written) writeAtomically(file, `${JSON.stringify(next, null, 2)}\n`);
-            const reload = await this.#reloadPlugins();
-            const listed = reload.exit === 0 ? await this.#deps.cli.run(['plugin', 'list']) : null;
-            this.#deps.log.info('plugin_disconnected', {
-                PluginId: plugin.id,
-                Written: written,
-                Exit: reload.exit,
-                Valid: listed !== null && listed.exit === 0 && (pluginRuntimes(listed.stdout).get(plugin.id)?.valid ?? false),
-            });
-            this.#changed();
-            if (reload.exit !== 0) throw this.#reloadRefused(reload);
-        });
-    }
-
-    /**
      * Places one plugin package the release publishes with `jason plugin install <id>`, from the feed the desktop's
      * settings name, as Connect's install does; the CLI refuses an id the release does not publish. Answers what the CLI
      * printed. Like every act on packages it waits for any other change of the setup, and tells the page a change after.
@@ -2689,7 +2568,7 @@ export class Setup {
         });
     }
 
-    /** Asks the runtime to read its plugins again, and keeps what it said about the settings file for `status()`. */
+    /** Asks the runtime to read its plugins again, and keeps what it said about the settings file for the refusal that follows. */
     async #reloadPlugins(): Promise<CliResult> {
         const reload = await this.#deps.cli.run(['plugin', 'reload']);
         this.#reloadRefusal = reload.exit === 0 ? null : settingsUnreadable(reload.stdout);
@@ -2698,21 +2577,5 @@ export class Setup {
 
     #reloadRefused(reload: CliResult): Refused {
         return new Refused(this.#reloadRefusal ?? words(reload, 'The runtime did not load the plugins again.'));
-    }
-
-    /** The reload, then the plugin list read back, so what is logged says whether the plugin is now valid. */
-    async #reload(pluginId: string, wanted: PluginValues): Promise<void> {
-        const reload = await this.#reloadPlugins();
-        const listed = reload.exit === 0 ? await this.#deps.cli.run(['plugin', 'list']) : null;
-        this.#deps.log.info('plugin_configured', {
-            PluginId: pluginId,
-            TokenChanged: wanted.token !== undefined,
-            TargetChanged: wanted.target !== undefined,
-            ServerChanged: wanted.server !== undefined,
-            Exit: reload.exit,
-            Valid: listed !== null && listed.exit === 0 && (pluginRuntimes(listed.stdout).get(pluginId)?.valid ?? false),
-        });
-        this.#changed();
-        if (reload.exit !== 0) throw this.#reloadRefused(reload);
     }
 }

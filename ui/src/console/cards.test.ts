@@ -652,7 +652,7 @@ describe('a choice’s members', () => {
                 'Plan only',
                 'Default effort',
                 'Send',
-                'Disconnect',
+                'Open Plugins',
                 'Edit message',
                 'Start',
             ]),
