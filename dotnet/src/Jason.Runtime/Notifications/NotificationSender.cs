@@ -426,8 +426,11 @@ public sealed class NotificationSender(
         return (await AttemptAsync(channel, message, notificationId, ct).ConfigureAwait(false)) with { Attempts = 2 };
     }
 
-    /// <summary>One try. A channel that throws is a defect in that channel, and cannot take the others' outcomes down.</summary>
-    private static async Task<ChannelOutcome> AttemptAsync(INotificationChannel channel, NotificationMessage message, string notificationId, CancellationToken ct)
+    /// <summary>
+    /// One try. A channel that throws is a defect in that channel, and cannot take the others' outcomes down. A person's test
+    /// of one channel is this one try and no other (<see cref="NotificationTester"/>).
+    /// </summary>
+    internal static async Task<ChannelOutcome> AttemptAsync(INotificationChannel channel, NotificationMessage message, string notificationId, CancellationToken ct)
     {
         try
         {

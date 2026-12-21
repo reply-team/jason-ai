@@ -21,4 +21,10 @@ public interface INotificationChannel
 public interface INotificationChannels
 {
     IReadOnlyList<INotificationChannel> Resolve(NotificationsOptions options);
+
+    /// <summary>
+    /// One channel alone, for a person's test of it: the toast, or a plugin the settings name, whatever its switch says, since
+    /// a person checks a channel before turning it on. The caller has checked that the settings name it.
+    /// </summary>
+    INotificationChannel Alone(NotificationsOptions options, string channel);
 }

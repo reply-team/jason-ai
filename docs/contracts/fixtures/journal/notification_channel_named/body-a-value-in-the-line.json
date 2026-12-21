@@ -1,0 +1,7 @@
+{
+  "kind": "notification_channel_named",
+  "version": 1,
+  "case": "a binding's values never travel in the line, only the names of its properties",
+  "body": { "key": "Notifications:Plugins:ntfy:Binding", "old": null, "new": { "properties": ["topic"], "topic": "jason-alerts" } },
+  "expect": { "invalid": [{ "pointer": "/new/topic", "reason": "additional_properties" }] }
+}

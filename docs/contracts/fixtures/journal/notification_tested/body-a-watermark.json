@@ -1,0 +1,15 @@
+{
+  "kind": "notification_tested",
+  "version": 1,
+  "case": "a test carries no watermark, so no reader of notification_sent can be moved by it",
+  "body": {
+    "key": "toast",
+    "old": null,
+    "new": {
+      "notification_id": "ntf_01JC000000000000000000000W",
+      "channel": { "channel": "toast", "kind": "toast", "outcome": "delivered", "attempts": 1 },
+      "covered_through": "jrn_01JC000000000000000000000B"
+    }
+  },
+  "expect": { "invalid": [{ "pointer": "/new/covered_through", "reason": "additional_properties" }] }
+}

@@ -63,6 +63,9 @@ internal sealed class FakeChannel(string name, string kind, params ChannelOutcom
 internal sealed class FakeChannels(params INotificationChannel[] channels) : INotificationChannels
 {
     public IReadOnlyList<INotificationChannel> Resolve(NotificationsOptions options) => channels;
+
+    /// <summary>The channel of that name the test handed over: a test asked for one it did not hand over has a defect.</summary>
+    public INotificationChannel Alone(NotificationsOptions options, string channel) => channels.Single(candidate => candidate.Name == channel);
 }
 
 /// <summary>Things that wait for a person, written the way the runtime writes them, with the lines that say so.</summary>

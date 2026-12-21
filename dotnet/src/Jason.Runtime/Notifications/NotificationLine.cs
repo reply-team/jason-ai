@@ -50,24 +50,7 @@ public sealed record NotificationLine(
         var channels = new JsonArray();
         foreach (var outcome in Channels)
         {
-            var entry = new JsonObject
-            {
-                ["channel"] = outcome.Channel,
-                ["kind"] = outcome.Kind,
-                ["outcome"] = ChannelOutcome.Word(outcome.Result),
-            };
-
-            Put(entry, "code", outcome.Code);
-            Put(entry, "class", outcome.Class is { } failure ? Class(failure) : null);
-            Put(entry, "reason", outcome.Reason);
-            Put(entry, "detail", Cut(outcome.Detail, MaxDetail));
-            Put(entry, "receipt", Cut(outcome.Receipt, MaxReceipt));
-            if (outcome.Result != ChannelResult.NotAttempted)
-            {
-                entry["attempts"] = outcome.Attempts;
-            }
-
-            channels.Add(entry);
+            channels.Add(Entry(outcome));
         }
 
         return new JsonObject
@@ -79,6 +62,34 @@ public sealed record NotificationLine(
             [LastDeliveredAtKey] = LastDeliveredAt is { } at ? Format(at) : null,
             [DeliveredThroughKey] = DeliveredThrough,
         };
+    }
+
+    /// <summary>
+    /// One channel's outcome as a line records it: its name, kind and outcome word, the members that outcome carries, the
+    /// diagnostic and the receipt cut to their bounds, and how many times it was tried unless it was not. A test's line
+    /// records its one channel by the same entry.
+    /// </summary>
+    public static JsonObject Entry(ChannelOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        var entry = new JsonObject
+        {
+            ["channel"] = outcome.Channel,
+            ["kind"] = outcome.Kind,
+            ["outcome"] = ChannelOutcome.Word(outcome.Result),
+        };
+
+        Put(entry, "code", outcome.Code);
+        Put(entry, "class", outcome.Class is { } failure ? Class(failure) : null);
+        Put(entry, "reason", outcome.Reason);
+        Put(entry, "detail", Cut(outcome.Detail, MaxDetail));
+        Put(entry, "receipt", Cut(outcome.Receipt, MaxReceipt));
+        if (outcome.Result != ChannelResult.NotAttempted)
+        {
+            entry["attempts"] = outcome.Attempts;
+        }
+
+        return entry;
     }
 
     /// <summary>A line as it was written, or null when what is there is not one this build wrote.</summary>
