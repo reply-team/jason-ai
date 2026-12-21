@@ -236,6 +236,15 @@ to `false` in the same file turns replies alone off, with no verb, and leaves ev
 Naming a notification plugin in `settings.json` sends a pointer to a third party's server. Do it only when the person
 asks, with the topic they choose. On the public ntfy server a topic is readable by anyone who knows its name, so tell
 them that before they pick one; the plugin's own README is the procedure.
+`jason notification name <id> --binding '<json>' --actor human:<Name>` names it, with the binding the README gives and
+nothing else of the file touched: it checks the binding first as a notification would and refuses one that would not
+be tried, saying what is wrong, so say that refusal as Jason says it. A binding never holds a credential.
+
+`jason notification test <channel> --actor human:<Name>` sends one channel, `toast` or a named plugin, a test now and
+says what it did. It exits 0 whatever happened, so read `channel.outcome`: `delivered`, or `failed` with the code and
+the detail, which is the thing to mend; `on` says whether the channel is turned on, and one that is off is tried all the
+same. It counts toward nothing, and it is the person's own check: run it when they ask whether a channel reaches them,
+never on your own, and never from inside a run, where it is refused.
 
 When someone says nothing ever tells them anything, read `jason status`'s `notifications` check and say what it found
 rather than guessing. What a channel did last, which the `Notify:` line says, is history where it is older than the

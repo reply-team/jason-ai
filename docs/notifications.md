@@ -355,6 +355,17 @@ accounts not read, provider blocks, bounces and replies, whose window moves only
 jason journal list --kind notification_sent
 ```
 
+A test of one channel (§9) is no notification and writes no `notification_sent` line. It is one `notification_tested`
+line of its own ([the kind's document](contracts/journal/notification_tested.json)): the test's `ntf_` id, who asked
+for it, and what that one channel did with it, recorded as a `notification_sent` line records a channel, tried once;
+no counts, no position in the journal and no moment anybody was reached. No reader of `notification_sent` sees it, so
+a test moves no watermark, counts toward no floor between notifications and changes nothing `jason runtime status`
+says of a channel's last notification.
+
+```sh
+jason journal list --kind notification_tested
+```
+
 ## 6. Where you see it
 
 - `jason runtime status --human` says what each channel did last, on its `Notify:` line — including, before anything
@@ -423,8 +434,9 @@ jason journal list --kind notification_sent
 
 ## 8. ntfy, Slack, Telegram, Discord, Pushover, Microsoft Teams, Resend email and other plugins
 
-A notification plugin is a channel only when it is named, under `Notifications:Plugins:<id>`, with its `Binding` — or
-with `"Enabled": true` for a plugin that needs none, because the settings file drops an empty object. It is granted
+A notification plugin is a channel only when it is named, under `Notifications:Plugins:<id>`, with its `Binding`, which
+`jason notification name <id> --binding <json>` writes (§9); a plugin that needs none is named with none, the verb
+writing an empty binding, and an entry of `"Enabled": true` alone names it as well. It is granted
 like any plugin, under `Plugins:Grants:<id>`, and a credential it needs is read from the runtime's environment — which,
 for a runtime started at logon, is the account's logon environment rather than a shell's
 ([release-and-update.md](release-and-update.md) §8).
@@ -457,7 +469,7 @@ the setting's path and expected type for a mistyped one.
 | `Notifications:QuietSeconds` | `60` | how long the newest line of a burst must be quiet, 1 to 3600 |
 | `Notifications:MaxWaitSeconds` | `600` | how long the oldest line of a burst that never settles may wait, from `QuietSeconds` to 86400 |
 | `Notifications:MinIntervalMinutes` | `30` | the least time between two notifications that reached anybody, 0 to 1440; 0 is no floor |
-| `Notifications:Plugins:<id>` | none | a notification plugin named as a channel: `Enabled` (`true` unless written `false`, which `jason notification enable` or `disable` `<id>` writes) and its `Binding` |
+| `Notifications:Plugins:<id>` | none | a notification plugin named as a channel: `Enabled` (`true` unless written `false`, which `jason notification enable` or `disable` `<id>` writes) and its `Binding`, which `jason notification name <id>` writes |
 
 **One channel on or off.** `jason notification disable <channel>` turns one channel off and `jason notification enable
 <channel>` turns it on again, the channel being `toast` or a notification plugin's id; Settings → Notifications has a
@@ -470,11 +482,42 @@ takes the CLI's default actor: whoever switches a channel is named, `--actor hum
 switches in the paired person's name. Taken by a role from inside a run, either is refused (`decided_inside_a_run`), and
 the desktop's chat never runs them.
 
+**Naming a plugin.** `jason notification name <id> --binding <json>` names an installed notification plugin as a channel,
+with the binding that says where it delivers; `--binding-file <path>`, or `-` for standard input, reads the binding from
+a file, and a plugin that needs none is named with neither. It is the operation `notification.name`: it writes
+`Notifications:Plugins:<id>:Binding` whole through the same one writer, leaves the channel's `Enabled` as it stands, so
+a plugin named for the first time is on, and is in force when it answers, with no reload, answering the `notifications`
+section as a switch does. The binding is checked first as a notification checks it, as the settings file will hand it
+to the plugin (§8): a property named like a credential, a binding larger than a notification takes, or one the plugin's
+own schema refuses is `notification_channel_not_configured` with `binding_invalid`, giving the place and the reason, and
+nothing is written. A plugin that is not loaded, or does not declare the delivery contract, is refused the same way, as
+`unavailable` or `not_declared`, and the toast, which takes no binding, is a validation error. Naming is written while
+`Notifications:Enabled` is `false`, since it changes where and not whether. A change of the binding in force is
+journaled as `notification_channel_named`, with the setting's path and the names of the binding's properties before and
+after, never their values: an ntfy topic on a public server is as good as a password, and the runtime's report never
+carries a binding either. No verb takes a name away; that is an edit of the settings file. Whoever names a channel is
+named, as for a switch, and from inside a run naming is refused as a switch is.
+
+**A test.** `jason notification test <channel>` sends one channel, the toast or a named plugin, a test now, and answers
+what it did: `channel.outcome` is `delivered`, with the plugin's receipt where it gave one, `failed`, with the code, the
+class and the detail, `silenced`, or `not_attempted`, with the reason; `on` says whether the channel is turned on, and
+one turned off is tried all the same, since a person checks a channel before turning it on. It is the operation
+`notification.test`, delivered inside the request and off the scan, and tried once: a transient failure, which a
+notification tries once more, is the answer here, and there is no quiet time, no `MinIntervalMinutes` and no queue. The message is
+fixed, "A test notification from Jason: this channel works. Nothing is waiting for you.", with every count 0. Whatever
+the channel did is the answer, so the command exits 0 and an agent reads `channel.outcome`. A test reaches nobody's
+count: it is journaled as `notification_tested` (§5), never as a notification. While `Notifications:Enabled` is `false`
+it is refused as `notifications_off`, since off means nothing is sent; a plugin nothing names, or one a notification
+would not be tried on, is refused as `notification_channel_not_configured`, saying what is missing, as turning it on is.
+A test is the person's own check of a channel: it takes no default actor, and from inside a run it is refused, since a
+run that sent one would page the person.
+
 - There is no verb for every notification at once: `Notifications:Enabled` is a line of the settings file. While it is
   `false`, turning a channel on is refused as `notifications_off`, which names that line; turning one off is still
   written. Nor is there one for replies alone: `Notifications:Replies` is a line of the file too, and it changes what
   is said, never a channel.
-- A plugin is a channel only where §8 names it, with its binding, which a switch cannot write: an installed plugin
+- A plugin is a channel only where §8 names it, with its binding, which `jason notification name` writes and a switch
+  never does: an installed plugin
   nothing names is refused as `notification_channel_not_configured`, and so is turning on a named one a notification
   would not be tried on — the plugin not loaded, not declaring the delivery contract, or its binding refused by its own
   schema — saying what is missing. The runtime's report says the same of each plugin channel before anybody asks, as

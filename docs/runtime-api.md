@@ -109,8 +109,8 @@ which says what program agent work is started with, `profile.create`, `profile.u
 `profile.enable`; the two that name the profile agent work runs on by default, `profile.set_default` and
 `profile.unset_default`; the two that add a role or point one at a profile, `role.add` and `role.set_profile`; the three
 that stop the runtime, or stop and start again its claiming of work, `system.shutdown`, `system.drain` and
-`system.resume`; and the two that switch one notification channel, `notification.enable` and `notification.disable`;
-which answer it `403` with the code `decided_inside_a_run` before the body is read, and record nothing; each says, in a
+`system.resume`; and the three that switch one notification channel or name one, `notification.enable`,
+`notification.disable` and `notification.name`; which answer it `403` with the code `decided_inside_a_run` before the body is read, and record nothing; each says, in a
 sentence of its own or the one the plugins share, that nothing inside a run changes Jason itself. `jason` refuses more
 there by itself, before any request, as a higher bar of the same kind: the verbs that write this installation or move
 it, and a file read into a request from under the data directory's own entries but the attempt's own work directory,
@@ -637,6 +637,8 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
 
 - `notification.enable`: turns one notification channel on.
 - `notification.disable`: turns one notification channel off.
+- `notification.name`: names one notification plugin as a channel, with the binding that says where it delivers.
+- `notification.test`: sends one notification channel a test now, and answers what it did.
 
   Each takes the `channel`, `toast` or a notification plugin's id (`validation_failed` on `channel` where it is missing
   or neither), and writes that channel's one setting into `settings.json` — `Notifications:Toast`, or
@@ -654,6 +656,35 @@ question, and for one whose `inbound_reply` anybody but the runtime changed befo
   refusals and `setting_not_in_force` are answered as for `profile.set_default`. Each change of the channel in force is
   journaled as `notification_channel_updated`, and from inside a run either is `403` `decided_inside_a_run`
   ([docs/notifications.md](notifications.md), §9).
+
+  `notification.name` takes the `channel`, a notification plugin's id (`validation_failed` on `channel` where it is
+  missing, is not a plugin's id, or is `toast`, which takes no binding), and an optional `binding`, a JSON object: absent
+  is the empty binding of a plugin that needs none, and anything but an object is `400` `invalid_request`. The binding is
+  checked as the settings file will hand it to the plugin, a value spelled like a number becoming the number, and keys
+  that differ only in case, which the file would read as one key written twice, are `validation_failed` on `binding`
+  (`not_representable`). Before anything is written it is checked as a notification checks it: a property named like a
+  credential, a binding larger than a notification takes, or one the plugin's own schema refuses is `409`
+  `notification_channel_not_configured` with `binding_invalid` under the field `channel`, the place and the reason in
+  the message; `404` `notification_channel_not_found`, and `409` `notification_channel_not_configured` with
+  `unavailable` or `not_declared`, are answered as for an enable. It then writes `Notifications:Plugins:<id>:Binding`
+  whole into `settings.json`, keeping every byte it does not own and leaving the channel's `Enabled` as it stands, and
+  answers the `notifications` section of `system.info` once the binding is in force; the settings file's own refusals
+  and `setting_not_in_force` are answered as for `profile.set_default`. It is written while `Notifications:Enabled` is
+  `false`. Each change of the binding in force is journaled as `notification_channel_named`, by the names of the
+  binding's properties and never their values, and `system.info` never carries a binding. From inside a run it is
+  `403` `decided_inside_a_run`.
+
+  `notification.test` takes the `channel`, `toast` or a named plugin's id, and answers `200` whatever the channel did:
+  `notification_id`, `on`, whether the channel is turned on, and `channel`, its outcome as a `notification_sent` line
+  records a channel, `outcome` being `delivered`, `silenced`, `failed` or `not_attempted`, with `code`, `class`,
+  `reason`, `detail`, `receipt` and `attempts` as that outcome carries them. A channel turned off is tried all the same.
+  It is tried once, inside the request, with a fixed message whose counts are all 0, with no quiet time, no floor and no
+  second try, and journaled as `notification_tested`, never as `notification_sent`, so it moves nothing the notifier
+  keeps and nothing `system.info` says. It is `409` `notifications_off` while `Notifications:Enabled` is `false`;
+  `404` `notification_channel_not_found`, and `409` `notification_channel_not_configured` with `not_named`,
+  `unavailable`, `not_declared` or `binding_invalid`, as for an enable, the message saying the channel cannot be tested;
+  and from inside a run `403` `decided_inside_a_run`. `jason notification test` waits the delivery contract's
+  `timeout_ms` and a margin for the answer.
 
 ### `journal`
 
@@ -898,7 +929,9 @@ interrupted.
   too: a run that asked a campaign's manager for a review would launch a check-in on no person's word, and a check-in
   that asked for its own successor would review for ever. So are `block.clear` and `subscription.rewind`, which need a
   person by name as well: a clear is the person's word that a provider's block's cause is gone, after which the work it
-  held runs again, and a rewind hands a plugin again what it was already handed.
+  held runs again, and a rewind hands a plugin again what it was already handed. So is `notification.test`, though it
+  takes any actor outside a run, as `campaign.start` does: a test is the person's own check of a channel, and a run
+  that sent one would page the person.
 - **Work**: `workitem.create`, with `kind` `ai_role` for a role's work or `provider_op` for an operation a plugin
   performs, its arguments in the context's `input` and checked against the operation's contract
   ([docs/contracts/](contracts/README.md)). Work that reaches a real person waits for a person's approval, however it
