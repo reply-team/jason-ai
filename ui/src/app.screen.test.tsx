@@ -21,6 +21,7 @@ describe('the shell', () => {
             'People',
             'System',
             'Accounts',
+            'Plugins',
             'Settings',
         ]);
         await waitFor(() => expect(screen.getByText(/ada · Jason/)).toBeTruthy());

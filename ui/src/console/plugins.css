@@ -1,0 +1,317 @@
+/* The Plugins page and a plugin's own page (`plugins-page.ts`), drawn inside the area's screen frame: every rule is under
+   `.plugins-page`, and the buttons are given the console's own look again there, since the browser shell's sheet, which
+   the frame carries, has a button of its own. Light and dark come from the console's tokens alone. */
+
+/* The sidebar's number of plugins that wait on the person: amber, where Needs you's number is red. */
+.jc-console .item .count.am {
+    background: var(--amber-2);
+    color: var(--note-am-ink);
+    border: 1px solid var(--note-am-line);
+    line-height: 15px;
+}
+
+.jc-console .harness .plugins-page .pl-page {
+    max-width: 980px;
+    padding: 28px 32px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+}
+.jc-console .harness .plugins-page h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+}
+.jc-console .harness .plugins-page h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page p {
+    margin: 0;
+}
+.jc-console .harness .plugins-page .pl-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+.jc-console .harness .plugins-page .pl-head > div:first-child {
+    min-width: 260px;
+    flex: 1 1 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.jc-console .harness .plugins-page .pl-head > div:first-child > p {
+    color: var(--mute);
+}
+.jc-console .harness .plugins-page .pl-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.jc-console .harness .plugins-page .pl-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.jc-console .harness .plugins-page .pl-meta,
+.jc-console .harness .plugins-page .pl-reload,
+.jc-console .harness .plugins-page .pl-hint,
+.jc-console .harness .plugins-page .pl-soon {
+    color: var(--mute);
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-foot {
+    color: var(--faint);
+    font-size: 12.5px;
+}
+.jc-console .harness .plugins-page a {
+    color: var(--teal);
+}
+.jc-console .harness .plugins-page code {
+    font-family: var(--m);
+    font-size: 12.5px;
+}
+.jc-console .harness .plugins-page .pl-crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--mute);
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-link {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--teal);
+    font: inherit;
+    cursor: pointer;
+}
+.jc-console .harness .plugins-page .pl-link:hover {
+    text-decoration: underline;
+}
+
+/* A section: a framed card, its heading on the quiet ground, numbered where the page is a list of steps. */
+.jc-console .harness .plugins-page .pl-card {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--panel);
+}
+.jc-console .harness .plugins-page .pl-hd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    background: var(--panel-2);
+}
+.jc-console .harness .plugins-page .pl-hd > span:not(.pl-num) {
+    color: var(--mute);
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex: none;
+    background: var(--teal-2);
+    color: var(--teal);
+}
+.jc-console .harness .plugins-page .pl-body {
+    padding: 12px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid var(--line2);
+}
+.jc-console .harness .plugins-page [data-placeholder] {
+    color: var(--mute);
+}
+
+/* The list: one row per plugin, its name, its state word and one line, and its one act. */
+.jc-console .harness .plugins-page .pl-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.jc-console .harness .plugins-page .pl-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    padding: 14px 16px;
+    border-top: 1px solid var(--line);
+}
+.jc-console .harness .plugins-page .pl-row[data-state='needs_setup'] {
+    background: color-mix(in srgb, var(--amber-2) 55%, var(--panel));
+}
+.jc-console .harness .plugins-page .pl-row[data-state='cannot_deliver'],
+.jc-console .harness .plugins-page .pl-row[data-state='unavailable'] {
+    background: color-mix(in srgb, var(--red-2) 55%, var(--panel));
+}
+.jc-console .harness .plugins-page .pl-who {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-name {
+    font-weight: 600;
+}
+.jc-console .harness .plugins-page .pl-what {
+    flex: 2 1 280px;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-what .pillc + .pillc {
+    margin-left: 6px;
+}
+.jc-console .harness .plugins-page .pl-line {
+    font-size: 13px;
+    margin-top: 4px;
+    color: var(--mute);
+}
+.jc-console .harness .plugins-page .pl-row[data-state='needs_setup'] .pl-line,
+.jc-console .harness .plugins-page .pl-row[data-state='cannot_deliver'] .pl-line,
+.jc-console .harness .plugins-page .pl-row[data-state='unavailable'] .pl-line {
+    color: var(--ink);
+}
+.jc-console .harness .plugins-page .pillc.amber {
+    border-color: var(--note-am-line);
+}
+
+/* The catalog: a tile per package the release publishes and this installation has not installed. */
+.jc-console .harness .plugins-page .pl-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--line);
+}
+.jc-console .harness .plugins-page .pl-tile {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.jc-console .harness .plugins-page .pl-soon {
+    padding: 0 16px 14px;
+}
+
+/* A line of a section: what it is on the left, its state and its act on the right. */
+.jc-console .harness .plugins-page .pl-line-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line2);
+}
+.jc-console .harness .plugins-page .pl-line-row > :first-child {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-table {
+    border-top: 1px solid var(--line2);
+    overflow-x: auto;
+}
+.jc-console .harness .plugins-page .pl-table table {
+    margin: 0;
+}
+.jc-console .harness .plugins-page .pl-runs td {
+    background: var(--panel-2);
+}
+.jc-console .harness .plugins-page .pl-runlist {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-reasons {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+.jc-console .harness .plugins-page .pl-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A question asked before an act that cannot be taken back with one press: sending facts again, removing a package. */
+.jc-console .harness .plugins-page .pl-confirm {
+    margin: 0 16px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--accent-line);
+    border-radius: 8px;
+    background: var(--teal-2);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.jc-console .harness .plugins-page .pl-page > .pl-confirm {
+    margin: 0;
+}
+.jc-console .harness .plugins-page .pl-fields {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 260px);
+    gap: 8px 12px;
+    align-items: center;
+    font-size: 13px;
+}
+.jc-console .harness .plugins-page .pl-fields select,
+.jc-console .harness .plugins-page .pl-fields input {
+    min-height: 32px;
+    border: 1px solid var(--field-line);
+    border-radius: 7px;
+    background: var(--field-bg);
+    color: var(--ink);
+    padding: 4px 8px;
+    font: inherit;
+}
+
+/* The console's buttons, as the console draws them everywhere else. */
+.jc-console .harness .plugins-page .btn {
+    height: auto;
+    min-height: 32px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.jc-console .harness .plugins-page .btn.sm {
+    min-height: 0;
+    padding: 4px 9px;
+    font-size: 12.5px;
+}
+.jc-console .harness .plugins-page .btn.p {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: var(--on-teal);
+}
+.jc-console .harness .plugins-page .btn[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
+.jc-console .harness .plugins-page .btn[role='switch'][aria-checked='true'] {
+    border-color: var(--accent-line);
+    background: var(--teal-2);
+    color: var(--teal);
+}

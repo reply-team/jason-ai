@@ -18,13 +18,15 @@ import { closeFilterMenu, closeRowMenu, drawnRow, recentView, rowElement, rowMen
 import { activePanel, currentChat, feedId, feedUnseen, here, type PanelName } from './state';
 import { updateMark } from '../screens/settings/update-state';
 import { pressCard, putAway, updateCard } from './update-card-state';
+import { pluginsWaiting } from './plugins-state';
 import type { Card } from './update-card';
 
 // The console's sidebar, top to bottom: the brand (Jason's mark and wordmark, one button that shows Start), Search,
-// Dashboard, Needs you with the number of what waits, the Feed, People, Agents, Accounts, More (the screens with no row
+// Dashboard, Needs you with the number of what waits, the Feed, People, Agents, Accounts, Plugins with the number of plugins
+// that wait on the person, More (the screens with no row
 // of their own), the two sections AGENTS and CHATS, each with a plus that makes one (`recent.ts`), and Settings in the
 // foot. The menu and the sections scroll between the brand and the foot, so Settings stays at the foot of the window.
-// Live draws the essentials alone, in the same order: the brand, Search, Needs you, the Feed, Accounts, AGENTS, CHATS
+// Live draws the essentials alone, in the same order: the brand, Search, Needs you, the Feed, Accounts, Plugins, AGENTS, CHATS
 // and Settings. The rows left out are only not drawn: each page keeps its route and its code, and Search finds every
 // page in both modes. Demo draws the whole list.
 
@@ -58,7 +60,7 @@ const more: readonly { label: string; hint: string; icon: IconName; panel?: Pane
 ];
 
 /** The rows of the sidebar that mark what the area shows; a chat is marked in the sections, or on the Feed's row. */
-type Row = 'start' | 'dashboard' | 'needs' | 'people' | 'campaigns' | 'accounts' | 'more' | 'settings';
+type Row = 'start' | 'dashboard' | 'needs' | 'people' | 'campaigns' | 'accounts' | 'plugins' | 'more' | 'settings';
 
 /** The screens of the browser shell each row stands for; a screen of none of them marks no row. */
 const screenRows: Readonly<Record<string, Row>> = {
@@ -66,6 +68,7 @@ const screenRows: Readonly<Record<string, Row>> = {
     people: 'people',
     campaigns: 'campaigns',
     accounts: 'accounts',
+    plugins: 'plugins',
     performance: 'more',
     workitems: 'more',
     system: 'more',
@@ -234,12 +237,13 @@ export function sideView(): Html {
     const count = waitingCount();
     const feed = feedId.value;
     const menu = open.value;
-    const pageRow = (id: Row, label: string, icon: IconName): Html | null => {
+    const pageRow = (id: Row, label: string, icon: IconName, waiting = 0): Html | null => {
         const href = pageOf(id);
         return href === null
             ? null
             : html`<button class="item" type="button" ${marked(id)} ${act('side.page', href)}>
                   ${svg(icon, 15)}<span>${label}</span>
+                  ${waiting > 0 ? html`<span class="count am" aria-label="${t('plugins.count', { n: String(waiting) })}">${waiting}</span>` : null}
               </button>`;
     };
     const full = mode.value === 'demo';
@@ -314,6 +318,7 @@ export function sideView(): Html {
                         : null
                 }
                 ${pageRow('accounts', 'Accounts', 'plug')}
+                ${pageRow('plugins', t('nav.plugins'), 'piece', pluginsWaiting.value)}
                 ${
                     full
                         ? html`<div class="menuwrap">

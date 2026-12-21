@@ -610,6 +610,39 @@ account and no other act is being asked. Add Reply account's refusal, an empty n
 field, every other act's on its card. The page writes no setting and adds no provider. The notification channels are not
 here: they are the **Notifications** section of Settings.
 
+## Plugins
+
+**Plugins** is a place of its own in the console's sidebar, after Accounts, with the number of installed plugins that
+wait on you. Its list shows every installed plugin by its manifest's name, its kind in a person's words (**Outreach** for
+a provider, **Notifications**, **CRM and data** for a subscriber) and its version, with one state word, the first that
+applies: **Needs setup** (it asks for something not allowed yet, other than an environment variable, which is only
+another place for a value; or it is a notification plugin no channel names), **Cannot deliver** (its channel's last
+notification failed, its channel's binding is refused, or a run of a kind it is told about is tried again),
+**Unavailable** (the runtime's own word, with its repair), **Off** (its channel is switched off) and **Working**. Those
+that wait on you come first. A line under the word says what is left to do or what happened last, and a mark says
+**Update x.y.z** where the running release publishes a newer package. Each row has one act: **Set up**, **Fix** or
+**Open** opens the plugin's own page, **Turn on** switches its channel on. The head carries **Reload**, which asks
+`plugin.reload` as `jason plugin reload` does, and a line saying how many plugins are loaded since when and whether the
+last reload was accepted; a refused one is an alert with each reason the runtime gave. Below the list, **From the
+catalog** shows the packages the release publishes and this installation has not installed, from `system.info`.
+
+A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide, then its sections,
+numbered as steps while it needs setup. **Access** is everything its manifest asks for, one sentence an entry, Allowed or
+Not allowed, with **Allow** and **Take back**, which ask `plugin.grant` and `plugin.revoke` as `jason plugin grant` and
+`revoke` do, in the paired person's name. A notification plugin has **Notifications to** its name, the channel's switch
+(`notification.enable` and `disable`), and **Check**, what its last notification did. A subscriber has **What it
+writes**: each journal kind it is told about, in a person's words, with its state (up to date, how many lines wait, held
+back, tried again) and **History**, its runs (`subscription.runs`); **Send earlier facts…** asks which kind, or every kind,
+and since which day, and only then sends those lines again (`subscription.rewind`, as `jason subscription rewind
+--since` does), saying which other plugins told the same kinds get them too. The page ends with the package's digest
+and how it stands against the release.
+
+Three things the page cannot do in this version, and says so where they would stand: list the settings a plugin takes
+and which are set, or set one (its guide says which keys to write in the settings file); name a plugin as a notification
+channel (the settings file does); and send a test message. Installing, updating and removing a package, and the
+catalog's names, descriptions and what is coming soon, are offered where the desktop carries those acts; where it does
+not, each package the release publishes is shown with the command that installs it, `jason plugin install <id>`.
+
 ## Notifications in Settings
 
 **Notifications** is a section of Settings, listed after Your name and tone and How messages go. It shows what
@@ -640,7 +673,7 @@ puts on the page, `window.jasonDesktop`. In it a sidebar chooses what one area b
 a chat, **Needs you** (this page's Attention), **Agents** and **Activity**, which follow the journal as it is written, and
 **Connect**, where the agent hosts found on the machine, the model keys, the Reply connection and the notification
 channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
-screens, People, Performance, Work items, System, Accounts and Settings, open in the same area, and every
+screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area, and every
 screen's facts are the Runtime API's, so anything the console shows is a verb you could type. The console reaches the
 desktop only through the object the desktop puts on the page and the runtime only through the API and the journal stream
 (`jason journal watch` is the same stream); what the desktop does besides, its chat, its tray, its update, is on
