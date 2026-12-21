@@ -149,7 +149,7 @@ namespace Jason.Cli;
 /// </para>
 /// <para>
 /// Guards hold the list to these: the verb-map tests to the seven verbs, the three nouns, the <c>ui</c> group's three
-/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's five operations,
+/// operations, <c>install</c> and <c>open</c>, held by what each verb sends, the <c>plugin</c> group's seven operations,
 /// <c>install</c>, <c>search</c>, <c>info</c>, <c>new</c>, <c>submit</c>, <c>update</c> and <c>remove</c>, held by name and,
 /// for <c>validate</c> and <c>new</c>, by what they send, and the
 /// <c>session</c> noun's one verb,

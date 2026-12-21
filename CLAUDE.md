@@ -226,7 +226,7 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   files, placing the release's UI as the default build, placing a plugin package the release publishes — rather than ask the runtime anything (`ui install`
   and `plugin install` are verbs under nouns whose other verbs are operations, `plugin install` asks only the reload
   `plugin reload` asks and never starts a runtime, and the verb-map tests hold the `ui` group to its three
-  operations, `install` and `open`, by what each verb sends, and the `plugin` group to its five operations, `install`,
+  operations, `install` and `open`, by what each verb sends, and the `plugin` group to its seven operations, `install`,
   `search`, `info`, `new`, `submit`, `update` and `remove` by name, and `validate` and `new` by what they send); `jason plugin search` and `jason plugin info` read the plugin
   store's catalog, one file on the web, from the address the CLI was built with unless `--catalog` names another
   (refused in a chat of Jason Desktop and inside a run), as `plugin install` reads the release feed — they read no settings,
