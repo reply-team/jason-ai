@@ -26,7 +26,8 @@ namespace Jason.Runtime.Notifications;
 /// fault, ambiguous, and a transient failure is never tried again, so the answer comes back within the delivery's own
 /// budget. Nothing of the notifier's governs it — no quiet time, no wait for a burst, no floor between two notifications, no
 /// queue — and nothing of the notifier's is moved by it: its state, its watermark and the report's last outcomes are the
-/// last real notification's.
+/// last real notification's. Once the channel is handed the test, the request's end no longer stops it: the try runs to its
+/// end within the channel's own time limit and its line is written, since the test may already have reached the person.
 /// </para>
 /// <para>
 /// <b>Refused where a notification would not be tried.</b> A name that is no channel, a plugin nothing names, a named
@@ -50,14 +51,18 @@ public sealed class NotificationTester(
 {
     /// <summary>
     /// What a test says, in the shape of every pointer — a title, a summary and where to look — with nothing counted: it is
-    /// within the delivery contract's bounds, and says it waits for nothing so that nobody looks for what is not there.
+    /// within the delivery contract's bounds, and says it waits for nothing so that nobody looks for what is not there. It
+    /// has nothing to open, so a toast that waits for its click is not held for it.
     /// </summary>
     public static NotificationMessage Message { get; } = new(
         "Jason",
         "A test notification from Jason: this channel works.",
         "Nothing is waiting for you.",
         Approvals: 0,
-        Decisions: 0);
+        Decisions: 0)
+    {
+        Opens = false,
+    };
 
     public async Task<NotificationTestResponse> TestAsync(NotificationTestRequest request, CancellationToken cancellationToken)
     {
@@ -88,8 +93,12 @@ public sealed class NotificationTester(
         NotificationSwitch.Check(channel!, NotificationAct.Test, options, registry.Snapshot, paths);
         var on = channel == NotificationSwitch.Toast ? options.Toast : options.Plugins[channel!].Enabled;
 
+        // Up to here a request that ended has sent nothing. From here the channel holds the test, and may already have shown
+        // it, so the request's end no longer stops it: the channel's own time limit bounds the try, and the line that says
+        // what it did is written whatever became of the request.
+        cancellationToken.ThrowIfCancellationRequested();
         var notificationId = PublicId.New("ntf");
-        var outcome = await NotificationSender.AttemptAsync(channels.Alone(options, channel!), Message, notificationId, cancellationToken).ConfigureAwait(false);
+        var outcome = await NotificationSender.AttemptAsync(channels.Alone(options, channel!), Message, notificationId, CancellationToken.None).ConfigureAwait(false);
         var entry = NotificationLine.Entry(outcome);
 
         journal.Append(
@@ -100,7 +109,7 @@ public sealed class NotificationTester(
             key: channel,
             updated: new JsonObject { ["notification_id"] = notificationId, ["channel"] = entry.DeepClone() },
             reason: reason);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await db.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
 
         return new NotificationTestResponse(notificationId, on, entry.Deserialize<ChannelOutcomeDto>(JasonJson.Options)!);
     }

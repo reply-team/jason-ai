@@ -109,14 +109,19 @@ public class NotificationTestTests
         Assert.Null(message.Item);
     }
 
-    /// <summary>A failure is the answer a test asks for: it is said, never tried again, however transient it is.</summary>
+    /// <summary>
+    /// A failure is the answer a test asks for: it is said, never tried again, however transient it is — not before the
+    /// answer, and not once the runtime's clock has passed the wait after which a notification is tried once more.
+    /// </summary>
     [Fact]
     public async Task A_failure_is_answered_after_one_try_and_never_tried_again()
     {
+        var clock = new FixedClock(Start);
         var pager = FakeChannel.Failing("notification_unreachable", FailureClass.Transient, name: Ready, detail: "no route to the server");
-        await using var api = await StartAsync(WithPlugins, pager);
+        await using var api = await StartAsync(WithPlugins, pager, clock: clock);
 
         var answer = await api.PostOkAsync<NotificationTestResponse>(Operations.NotificationTest, new { channel = Ready, actor = Ada }, Ct);
+        clock.Advance(NotificationSender.RetryDelay + TimeSpan.FromSeconds(1));
 
         Assert.Equal(1, pager.Calls);
         Assert.Equal(new ChannelOutcomeDto(Ready, ChannelKinds.Plugin, ChannelResults.Failed, "notification_unreachable", "transient", Detail: "no route to the server", Attempts: 1), answer.Channel);
@@ -134,6 +139,34 @@ public class NotificationTestTests
         var answer = await api.PostOkAsync<NotificationTestResponse>(Operations.NotificationTest, new { channel = Ready, actor = Ada }, Ct);
 
         Assert.Equal(new ChannelOutcomeDto(Ready, ChannelKinds.Plugin, ChannelResults.Failed, "notification_channel_fault", "ambiguous", Detail: "InvalidOperationException", Attempts: 1), answer.Channel);
+    }
+
+    /// <summary>
+    /// A person who gives up on a slow test cannot take back what the channel may already have shown: once the channel is
+    /// handed the test, it is tried to its end within its own time limit, whatever becomes of the request, and the line says
+    /// what it did. Breaks if a test that may have reached the person leaves no line.
+    /// </summary>
+    [Fact]
+    public async Task A_test_whose_request_ends_during_the_delivery_is_tried_to_its_end_and_its_line_is_written()
+    {
+        using var harness = new DispatchHarness(Start);
+        harness.NotificationsOn();
+        var toast = new FakeChannel("toast", ChannelKinds.Toast, ChannelOutcome.Delivered("toast", ChannelKinds.Toast))
+        {
+            Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        var test = TestAsync(harness, toast, request.Token);
+        await toast.Entered.WaitAsync(Ct);
+        await request.CancelAsync();
+        toast.Gate.SetResult();
+        var answer = await test;
+
+        Assert.Equal(ChannelResults.Delivered, answer.Channel.Outcome);
+        await using var db = harness.Open();
+        var line = Assert.Single(db.Journal.Where(entry => entry.Kind == JournalKinds.NotificationTested).ToList());
+        Assert.Equal(answer.NotificationId, line.New!["notification_id"]!.GetValue<string>());
     }
 
     /// <summary>
@@ -225,9 +258,9 @@ public class NotificationTestTests
 
     /// <summary>A named channel a notification would not be tried on cannot be tested either, and says what is missing, as the switch does.</summary>
     [Theory]
-    [InlineData(Chat, NotAttemptedReasons.BindingInvalid, "The notification channel chat-room cannot be tested: its binding does not satisfy the plugin's own schema (")]
-    [InlineData("gone", NotAttemptedReasons.Unavailable, "The notification channel gone cannot be tested: its plugin is not loaded, or cannot run on this machine (not loaded). No setting of the channel changes that:")]
-    public async Task A_named_channel_that_could_not_deliver_cannot_be_tested(string channel, string reason, string message)
+    [InlineData(Chat, NotAttemptedReasons.BindingInvalid, "The notification channel chat-room cannot be tested: its binding does not satisfy the plugin's own schema (", "). Name it again with jason notification name chat-room --binding <json>, then try again.")]
+    [InlineData("gone", NotAttemptedReasons.Unavailable, "The notification channel gone cannot be tested: its plugin is not loaded, or cannot run on this machine (not loaded). No setting of the channel changes that:", "once it is, try again.")]
+    public async Task A_named_channel_that_could_not_deliver_cannot_be_tested(string channel, string reason, string message, string end)
     {
         await using var api = await StartAsync(WithPlugins);
 
@@ -235,6 +268,7 @@ public class NotificationTestTests
 
         Assert.Equal("notification_channel_not_configured", error.Code);
         Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
+        Assert.EndsWith(end, error.Message, StringComparison.Ordinal);
         Assert.Equal(("channel", reason), (error.Details![0].Field, error.Details[0].Code));
         Assert.Empty((await LinesAsync(api, JournalKinds.NotificationTested)).Items);
     }
@@ -315,7 +349,7 @@ public class NotificationTestTests
     }
 
     /// <summary>The runtime's own tester run once in the harness, on the toast, with the channel the test hands it.</summary>
-    private static async Task<NotificationTestResponse> TestAsync(DispatchHarness harness, INotificationChannel toast)
+    private static async Task<NotificationTestResponse> TestAsync(DispatchHarness harness, INotificationChannel toast, CancellationToken? request = null)
     {
         await using var scope = harness.Scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -326,7 +360,7 @@ public class NotificationTestTests
             services.GetRequiredService<PluginRegistry>(),
             services.GetRequiredService<JasonPaths>(),
             new FakeChannels(toast));
-        return await tester.TestAsync(new NotificationTestRequest("toast", new ActorRef(ActorType.Human, "ada"), null), Ct);
+        return await tester.TestAsync(new NotificationTestRequest("toast", new ActorRef(ActorType.Human, "ada"), null), request ?? Ct);
     }
 
     private static Task<Page<JournalEntryDto>> LinesAsync(RuntimeApiFixture api, string kind) =>
@@ -338,9 +372,10 @@ public class NotificationTestTests
     /// ones its settings name, so no test reaches a real toast; given none, a named plugin is the real one, run in the
     /// plugin host. Nothing else is sent: the dispatcher is off, so no scan runs.
     /// </summary>
-    private static Task<RuntimeApiFixture> StartAsync(string settings, INotificationChannel? channel = null, bool allOn = true) =>
+    private static Task<RuntimeApiFixture> StartAsync(string settings, INotificationChannel? channel = null, bool allOn = true, TimeProvider? clock = null) =>
         RuntimeApiFixture.StartAsync(
             Ct,
+            clock: clock,
             prepare: paths =>
             {
                 File.WriteAllText(paths.UserSettingsFile, settings, new UTF8Encoding(false));

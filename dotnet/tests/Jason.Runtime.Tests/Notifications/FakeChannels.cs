@@ -13,11 +13,14 @@ namespace Jason.Runtime.Tests.Notifications;
 
 /// <summary>
 /// A channel whose answers the test writes, one per attempt, and which remembers every message it was given. It
-/// can be told to wait until it is cancelled, which is what a channel looks like to a runtime that is stopping.
+/// can be told to wait until it is cancelled, which is what a channel looks like to a runtime that is stopping, or to hold
+/// each delivery at a gate the test opens, giving up only if its token is cancelled first, as a plugin's child is killed.
 /// </summary>
 internal sealed class FakeChannel(string name, string kind, params ChannelOutcome[] answers) : INotificationChannel
 {
     private readonly ConcurrentQueue<NotificationMessage> _messages = new();
+    private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private int _calls;
 
     public string Name => name;
@@ -31,6 +34,12 @@ internal sealed class FakeChannel(string name, string kind, params ChannelOutcom
     public bool WaitUntilCancelled { get; init; }
 
     public bool Throws { get; init; }
+
+    /// <summary>Where given, each delivery waits for it to complete, and ends as cancelled where its token is cancelled first.</summary>
+    public TaskCompletionSource? Gate { get; init; }
+
+    /// <summary>Completes once a delivery has begun, so a test knows the channel holds the message.</summary>
+    public Task Entered => _entered.Task;
 
     public static FakeChannel Delivering(string name = "toast", string kind = ChannelKinds.Toast) =>
         new(name, kind, ChannelOutcome.Delivered(name, kind));
@@ -48,6 +57,12 @@ internal sealed class FakeChannel(string name, string kind, params ChannelOutcom
         if (Throws)
         {
             throw new InvalidOperationException("A channel that throws is a defect in that channel.");
+        }
+
+        _entered.TrySetResult();
+        if (Gate is not null)
+        {
+            await Gate.Task.WaitAsync(cancellationToken);
         }
 
         if (WaitUntilCancelled)

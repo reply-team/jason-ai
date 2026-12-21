@@ -493,8 +493,9 @@ own schema refuses is `notification_channel_not_configured` with `binding_invali
 nothing is written. A plugin that is not loaded, or does not declare the delivery contract, is refused the same way, as
 `unavailable` or `not_declared`, and the toast, which takes no binding, is a validation error. Naming is written while
 `Notifications:Enabled` is `false`, since it changes where and not whether. A change of the binding in force is
-journaled as `notification_channel_named`, with the setting's path and the names of the binding's properties before and
-after, never their values: an ntfy topic on a public server is as good as a password, and the runtime's report never
+journaled as `notification_channel_named`, with the setting's path and, before and after, the names of the binding's
+properties that the plugin's schema declares and a count of the others, never their values: an ntfy topic on a public
+server is as good as a password, a name a schema leaves open can be a person's own text, and the runtime's report never
 carries a binding either. No verb takes a name away; that is an edit of the settings file. Whoever names a channel is
 named, as for a switch, and from inside a run naming is refused as a switch is.
 
@@ -506,7 +507,11 @@ one turned off is tried all the same, since a person checks a channel before tur
 notification tries once more, is the answer here, and there is no quiet time, no `MinIntervalMinutes` and no queue. The message is
 fixed, "A test notification from Jason: this channel works. Nothing is waiting for you.", with every count 0. Whatever
 the channel did is the answer, so the command exits 0 and an agent reads `channel.outcome`. A test reaches nobody's
-count: it is journaled as `notification_tested` (§5), never as a notification. While `Notifications:Enabled` is `false`
+count: it is journaled as `notification_tested` (§5), never as a notification. Once the channel is handed the test, a
+request that ends, Ctrl+C say, no longer stops it: the try runs to its end within the channel's own time limit and the
+line is written, since the test may already have reached the person. On Linux a test toast has nothing to open, so it
+is shown as the toast no click reaches and is never held among the ten that wait for their click (§4): a test never
+ends the click-through of a real notification. While `Notifications:Enabled` is `false`
 it is refused as `notifications_off`, since off means nothing is sent; a plugin nothing names, or one a notification
 would not be tried on, is refused as `notification_channel_not_configured`, saying what is missing, as turning it on is.
 A test is the person's own check of a channel: it takes no default actor, and from inside a run it is refused, since a

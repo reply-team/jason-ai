@@ -232,7 +232,7 @@ public class NotificationSwitchTests
         Assert.Equal("notification_channel_not_configured", error.Code);
         Assert.StartsWith($"The notification channel {Chat} cannot be turned on: its binding does not satisfy the plugin's own schema (", error.Message, StringComparison.Ordinal);
         Assert.Contains("/chat", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith($"Mend Notifications:Plugins:{Chat}:Binding in the settings file, then try again.", error.Message, StringComparison.Ordinal);
+        Assert.EndsWith($"Name it again with jason notification name {Chat} --binding <json>, then try again.", error.Message, StringComparison.Ordinal);
         var detail = Assert.Single(error.Details!);
         Assert.Equal(("channel", NotAttemptedReasons.BindingInvalid), (detail.Field, detail.Code));
         Assert.Equal(bytes, File.ReadAllBytes(api.Paths.UserSettingsFile));

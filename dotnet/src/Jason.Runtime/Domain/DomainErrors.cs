@@ -646,7 +646,7 @@ public static class DomainErrors
                 $"No setting of the channel changes that: Notifications:Plugins:{channel} in the settings file names a plugin that cannot deliver a notification."),
             _ => (
                 "its binding does not satisfy the plugin's own schema",
-                $"Mend Notifications:Plugins:{channel}:Binding in the settings file, then try again."),
+                $"Name it again with jason notification name {channel} --binding <json>, then try again."),
         };
         var said = detail is null ? why : $"{why} ({detail})";
         return new DomainException(
