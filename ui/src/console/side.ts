@@ -261,8 +261,8 @@ export function sideView(): Html {
         <div class="brand">
             <button class="home" type="button" aria-label="${t('start.title')}" ${act('side.show', 'start')}>
                 <img class="mark" src="${assets}favicon.svg" alt="" />
-                <img class="wordmark light" src="${assets}brand-wordmark.svg" alt="Jason AI, GTM Harness" />
-                <img class="wordmark dark" src="${assets}brand-wordmark-dark.svg" alt="Jason AI, GTM Harness" />
+                <img class="wordmark light" src="${assets}brand-wordmark.svg" alt="Jason Harness" />
+                <img class="wordmark dark" src="${assets}brand-wordmark-dark.svg" alt="Jason Harness" />
             </button>
             <span class="alpha">Alpha</span>
         </div>

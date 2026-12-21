@@ -2132,9 +2132,9 @@ describe('the console', () => {
         expect(mark!.getAttribute('src')).toMatch(/favicon[.]svg$/);
         expect(mark!.getAttribute('alt')).toBe('');
         expect(light!.getAttribute('src')).toMatch(/brand-wordmark[.]svg$/);
-        expect(light!.getAttribute('alt')).toBe('Jason AI, GTM Harness');
+        expect(light!.getAttribute('alt')).toBe('Jason Harness');
         expect(dark!.getAttribute('src')).toMatch(/brand-wordmark-dark[.]svg$/);
-        expect(dark!.getAttribute('alt')).toBe('Jason AI, GTM Harness');
+        expect(dark!.getAttribute('alt')).toBe('Jason Harness');
         expect(brand.querySelector('.glyph')).toBeNull();
         expect(brand.querySelector('.alpha')?.textContent).toBe('Alpha');
         const shown = (selector: string) =>
