@@ -195,8 +195,8 @@ public class DefaultActorTests
         Assert.DoesNotContain("browser", description, StringComparison.Ordinal);
         Assert.Contains("where that name cannot be read, as a person who gave no name", description, StringComparison.Ordinal);
         Assert.Contains("rewinding a subscription", description, StringComparison.Ordinal);
-        Assert.Contains("lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, and setting a role's execution profile take no default.", description, StringComparison.Ordinal);
-        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign, asking its manager for a review, clearing a block and rewinding a subscription are refused there, and so are granting or taking back a plugin's grant, reloading the plugins, making, changing, disabling or enabling an execution profile, adding a role or setting its execution profile, stopping, draining or resuming the runtime, and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
+        Assert.Contains("lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, setting a role's execution profile, turning a notification channel on or off, naming one and sending one a test take no default.", description, StringComparison.Ordinal);
+        Assert.Contains("and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, setting a campaign's send mode, starting a campaign, asking its manager for a review, clearing a block, rewinding a subscription and sending a test notification are refused there, and so are granting or taking back a plugin's grant, reloading the plugins, making, changing, disabling or enabling an execution profile, adding a role or setting its execution profile, stopping, draining or resuming the runtime, turning a notification channel on or off or naming one, and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself.", description, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -324,15 +324,17 @@ public class DefaultActorTests
         ["plugin", "revoke", "fake-provider", "--env", "FAKE_TOKEN"],
         ["notification", "enable", "toast"],
         ["notification", "disable", "toast"],
+        ["notification", "name", "ntfy", "--binding", "{\"topic\":\"jason\"}"],
+        ["notification", "test", "toast"],
     ];
 
     /// <summary>
     /// Of those, the acts the runtime takes from any caller: lifting someone's opt-out, moving which account acts for a
     /// campaign, changing which agent host runs a role, granting a plugin something, and turning a notification channel on or
-    /// off. The CLI alone asks who does them.
+    /// off or naming one. The CLI alone asks who does them.
     /// </summary>
     internal static readonly string[] RuntimeTakesFromAnyone =
-        ["suppression remove", "route set", "route unset", "role set-profile", "plugin grant", "plugin revoke", "notification enable", "notification disable"];
+        ["suppression remove", "route set", "route unset", "role set-profile", "plugin grant", "plugin revoke", "notification enable", "notification disable", "notification name"];
 
     /// <summary>One invocation of every other verb that reaches the runtime.</summary>
     internal static readonly string[][] Runs =
@@ -557,7 +559,7 @@ public class DefaultActorTests
     private static (string Help, string Form) Expected(string[] verb) => VerbOf(verb) switch
     {
         "workitem resume" => (ActorOption.NoDefaultForResume, "name who ends it, e.g. --actor human:<Name>"),
-        "suppression remove" or "route set" or "route unset" or "role set-profile" or "plugin grant" or "plugin revoke" or "notification enable" or "notification disable" => (ActorOption.NoDefaultForAnAct, "name who does it, e.g. --actor human:<Name>"),
+        "suppression remove" or "route set" or "route unset" or "role set-profile" or "plugin grant" or "plugin revoke" or "notification enable" or "notification disable" or "notification name" => (ActorOption.NoDefaultForAnAct, "name who does it, e.g. --actor human:<Name>"),
         "report submit" => (ActorOption.NoDefaultForReport, "write --actor human:<Name> or --actor role:<id>"),
         _ => (ActorOption.NoDefault, "write --actor human:<Name>"),
     };

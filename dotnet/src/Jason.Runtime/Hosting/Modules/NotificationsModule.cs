@@ -10,8 +10,9 @@ namespace Jason.Runtime.Hosting.Modules;
 
 /// <summary>
 /// Telling a person that work is waiting for them. What it did is a journal line and a section of <c>system.info</c>, and
-/// what governs it is the <c>Notifications</c> section of the settings; its two operations turn one channel of that section
-/// on or off through the runtime's one writer of the settings file.
+/// what governs it is the <c>Notifications</c> section of the settings; three of its operations turn one channel of that
+/// section on or off, or name a notification plugin as one with its binding, through the runtime's one writer of the
+/// settings file, and the fourth sends one channel a person's test.
 /// </summary>
 public static class NotificationsModule
 {
@@ -40,6 +41,8 @@ public static class NotificationsModule
         services.AddSingleton<NotificationSender>();
         services.AddSingleton<INotificationQueue>(provider => provider.GetRequiredService<NotificationSender>());
         services.AddScoped<NotificationSwitch>();
+        services.AddScoped<NotificationNaming>();
+        services.AddScoped<NotificationTester>();
         return services.AddHostedService(provider => provider.GetRequiredService<NotificationSender>());
     }
 
@@ -51,5 +54,9 @@ public static class NotificationsModule
             Operations.NotificationEnable, (service, request, cancellationToken) => service.EnableAsync(request, cancellationToken));
         app.MapOperation<NotificationSwitch, NotificationSwitchRequest, NotificationsInfo>(
             Operations.NotificationDisable, (service, request, cancellationToken) => service.DisableAsync(request, cancellationToken));
+        app.MapOperation<NotificationNaming, NotificationNameRequest, NotificationsInfo>(
+            Operations.NotificationName, (service, request, cancellationToken) => service.NameAsync(request, cancellationToken));
+        app.MapOperation<NotificationTester, NotificationTestRequest, NotificationTestResponse>(
+            Operations.NotificationTest, (service, request, cancellationToken) => service.TestAsync(request, cancellationToken));
     }
 }

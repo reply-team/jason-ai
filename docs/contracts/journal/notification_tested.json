@@ -1,0 +1,47 @@
+{
+  "kind": "notification_tested",
+  "version": 1,
+  "since": "0.52.5",
+  "summary": "A person sent one test notification on one channel by notification.test, and the line says what the channel did with it; a test is never a notification that reached anybody.",
+  "subscribable": true,
+  "entities": {},
+  "field_since": {},
+  "body": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "old", "new"],
+    "properties": {
+      "key": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The channel tested: `toast`, or a notification plugin's id."
+      },
+      "old": { "type": "null" },
+      "new": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["notification_id", "channel"],
+        "properties": {
+          "notification_id": { "type": "string", "pattern": "^ntf_", "description": "The test's own id, which a plugin's invocation carried as its correlation id." },
+          "channel": {
+            "type": "object",
+            "description": "What the channel did with the test, recorded as a notification_sent line records a channel. It was tried once, with no second try.",
+            "additionalProperties": false,
+            "required": ["channel", "kind", "outcome"],
+            "properties": {
+              "channel": { "type": "string", "minLength": 1, "description": "The channel's name, as the notification settings give it." },
+              "kind": { "type": "string", "enum": ["toast", "plugin"], "description": "A desktop toast, or a plugin's delivery." },
+              "outcome": { "type": "string", "enum": ["delivered", "silenced", "failed", "not_attempted"] },
+              "code": { "type": "string", "minLength": 1, "description": "Why a failed delivery failed, as the channel reported it." },
+              "class": { "type": "string", "enum": ["transient", "permanent", "validation", "ambiguous"], "description": "The class of a failed delivery's failure." },
+              "reason": { "type": "string", "minLength": 1, "description": "Why a channel was silenced or not tried, such as no_desktop, not_declared, unavailable, binding_invalid or one of the operating system's disabled_ words." },
+              "detail": { "type": "string", "maxLength": 500, "description": "A diagnostic about the delivery, never what the notification said." },
+              "receipt": { "type": "string", "maxLength": 256, "description": "The plugin's own identifier for the message it sent." },
+              "attempts": { "const": 1, "description": "How many times the channel was tried: once, for a test is never tried again; absent where it was not tried." }
+            }
+          }
+        }
+      }
+    }
+  }
+}

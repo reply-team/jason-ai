@@ -8,7 +8,7 @@
   "response": {
     "error": {
       "code": "notification_channel_not_configured",
-      "message": "The notification channel chat-room cannot be turned on: its binding does not satisfy the plugin's own schema (/chat required). Mend Notifications:Plugins:chat-room:Binding in the settings file, then try again.",
+      "message": "The notification channel chat-room cannot be turned on: its binding does not satisfy the plugin's own schema (/chat required). Name it again with jason notification name chat-room --binding <json>, then try again.",
       "retryable": false,
       "details": [
         {

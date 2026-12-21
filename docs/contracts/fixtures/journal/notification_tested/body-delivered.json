@@ -1,0 +1,14 @@
+{
+  "kind": "notification_tested",
+  "version": 1,
+  "case": "a test reached the person through a plugin, tried once",
+  "body": {
+    "key": "ntfy",
+    "old": null,
+    "new": {
+      "notification_id": "ntf_01JC000000000000000000000T",
+      "channel": { "channel": "ntfy", "kind": "plugin", "outcome": "delivered", "receipt": "msg-4821", "attempts": 1 }
+    }
+  },
+  "expect": "valid"
+}

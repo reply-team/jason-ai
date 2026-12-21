@@ -121,6 +121,8 @@ public static class Operations
 
     public const string NotificationEnable = "notification.enable";
     public const string NotificationDisable = "notification.disable";
+    public const string NotificationName = "notification.name";
+    public const string NotificationTest = "notification.test";
 
     public const string JournalAppend = "journal.append";
     public const string JournalList = "journal.list";

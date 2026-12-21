@@ -1,0 +1,21 @@
+{
+  "operation": "notification.test",
+  "case": "failed",
+  "request": {
+    "channel": "pager"
+  },
+  "status": 200,
+  "response": {
+    "notification_id": "ntf_1",
+    "on": true,
+    "channel": {
+      "channel": "pager",
+      "kind": "plugin",
+      "outcome": "failed",
+      "code": "notification_unauthorized",
+      "class": "permanent",
+      "detail": "the token was refused",
+      "attempts": 1
+    }
+  }
+}

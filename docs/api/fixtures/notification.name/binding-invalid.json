@@ -1,0 +1,25 @@
+{
+  "operation": "notification.name",
+  "case": "binding-invalid",
+  "request": {
+    "channel": "chat-room",
+    "binding": {
+      "room": "team"
+    }
+  },
+  "status": 409,
+  "response": {
+    "error": {
+      "code": "notification_channel_not_configured",
+      "message": "chat-room is not named with this binding: a notification would not be tried with it, as the settings file would hand it to the plugin (/chat required; /room additional_properties). Nothing is written; give a binding the plugin takes, then try again.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "channel",
+          "code": "binding_invalid",
+          "message": "/chat required; /room additional_properties"
+        }
+      ]
+    }
+  }
+}

@@ -98,7 +98,7 @@ internal static partial class CriticalTier
         [Family.N3] =  [  0,   0,   0,   0,  81],
         [Family.D1] =  [ 12,  13,   0,   0,   2],
         [Family.D2] =  [  4,   0,   0,   0,   0],
-        [Family.D3] =  [  2, 315,   0,   0, 384],
+        [Family.D3] =  [  2, 315,   0,   0, 387],
         [Family.D4] =  [409, 123,   0,   0,   5],
         [Family.X1] =  [  0,  10,   3,   1,  14],
         [Family.X2] =  [  0,  20,   4,   3,  24],
