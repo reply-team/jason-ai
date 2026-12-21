@@ -141,7 +141,7 @@ export const en = {
     'connect.plugins.title': 'Plugins',
     'connect.plugins.lede': 'Where Jason tells you something waits, and the services it works through.',
     'connect.plugins.where':
-        "Each plugin's settings, its access and its notification channel are set on the Plugins page. A plugin you set up here before reads as set up there.",
+        "Each plugin's settings, its access and its notification channel are set on the Plugins page. The settings and the access you gave a plugin here before carry over; the journal forwarder's kinds of facts, which were never given here, are allowed on its page.",
     'connect.plugins.open': 'Open Plugins',
     'mode.unopened': 'Demo not opened',
     'mode.unopened.close': 'Close',

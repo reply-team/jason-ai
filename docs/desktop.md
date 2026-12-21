@@ -896,9 +896,10 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   chat](#cards-in-the-chat)). The notification channels as the runtime reports them are in Settings, under
   Notifications; see [ui.md](ui.md#notifications-in-settings).
 - **Plugins.** The card points to the Plugins page, where every plugin is set up, the notification channels among them;
-  Connect writes no plugin's settings. An installation the cards of Jason Desktop 0.52 and earlier set up for Slack,
-  Telegram, ntfy or the journal forwarder reads as set up there: the keys they wrote are the ones those plugins'
-  manifests declare.
+  Connect writes no plugin's settings. The settings and grants the cards of Jason Desktop 0.52 and earlier wrote for
+  Slack, Telegram, ntfy and the journal forwarder carry over, since the keys they wrote are the ones those plugins'
+  manifests declare: Slack, Telegram and ntfy read as set up there. The journal forwarder's journal kinds, which no card
+  granted, are granted on its page; until then it reads as needing them.
 
 ## The chat
 
