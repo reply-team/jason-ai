@@ -142,6 +142,94 @@ export type SystemInfo = {
     notifications?: NotificationsInfo | null;
     /** The installation's send mode for a cold and for a warm contact; absent from a runtime older than the send modes. */
     send_modes?: { cold: ModeInForce; warm: ModeInForce };
+    /** How each package the running release publishes stands against what is installed; absent from an older runtime. */
+    released_plugins?: ReleasedPlugin[] | null;
+};
+
+/** One package the running release publishes, against the one installed under its id. */
+export type ReleasedPlugin = {
+    id: string;
+    /** `current`, `behind`, `differs` or `not_installed`. */
+    state: string;
+    released: { version: string; digest: string };
+    installed: { version: string; digest: string } | null;
+};
+
+/** One capability as `plugin.list` says it: what the manifest asks for, and what the person granted. */
+export type CapabilityGrant = { requested: string[]; granted: string[] };
+
+/** A plugin as `plugin.list` lists it: its manifest's facts, what it asks for and is granted, and its state. */
+export type ListedPlugin = {
+    id: string;
+    version: string;
+    /** `provider`, `notification` or `subscriber`. */
+    kind: string;
+    name: string | null;
+    description: string | null;
+    homepage: string | null;
+    digest: string;
+    operations: string[];
+    capabilities: {
+        exec: { requested: { name: string }[]; granted: string[] } | null;
+        http: CapabilityGrant | null;
+        env: CapabilityGrant | null;
+        api: CapabilityGrant | null;
+        subscriptions: CapabilityGrant | null;
+        any_granted_host?: boolean;
+        files?: { append: boolean; granted: string[] } | null;
+    };
+    /** `valid` or `unavailable`. */
+    status: string;
+    problems: PluginProblem[];
+};
+
+/** One problem a manifest or a load has, with the runtime's words. */
+export type PluginProblem = { code: string; path: string | null; message: string };
+
+/** What the last reload of the plugins did: whether it was activated, and what it refused. */
+export type ReloadReport = {
+    at: string;
+    source: string;
+    activated: boolean;
+    candidates: { directory: string; id: string | null; status: string; problems: PluginProblem[] }[];
+    routes: { route: string; code: string; message: string }[];
+    subscriptions: { setting: string; code: string; message: string }[];
+};
+
+/** `plugin.list`, and the answer of `plugin.grant`, `plugin.revoke` and `plugin.reload`. */
+export type PluginRegistry = {
+    snapshot: { id: string; loaded_at: string; source: string; plugin_count: number };
+    plugins: ListedPlugin[];
+    last_reload: ReloadReport | null;
+    activated: boolean;
+};
+
+/** `plugin.grant` and `plugin.revoke`: one entry of one capability of one plugin. */
+export type PluginGrantRequest = { plugin_id: string; capability: string; entry: string };
+
+/** Where one subscribed journal kind stands, as `subscription.list` and `subscription.rewind` answer it. */
+export type SubscriptionKind = {
+    kind: string;
+    chain: string[];
+    cursor: string | null;
+    head: string | null;
+    lag: number;
+    waiting_on: string[];
+    in_flight: { run: string; line: string; started_at: string; retry_at: string | null } | null;
+    rest_until: string | null;
+};
+
+/** One run of a kind's chain, as `subscription.runs` answers it. */
+export type SubscriptionRun = {
+    id: string;
+    kind: string;
+    line: string;
+    /** `running`, `succeeded`, `failed` or `superseded`. */
+    status: string;
+    started_at: string;
+    ended_at: string | null;
+    handlers: { plugin_id: string; started_at: string; outcome: string; code?: string | null; duration_ms: number }[];
+    failure: { plugin_id: string; class: string; code: string } | null;
 };
 
 /** What `system.info` says of the notification channels: whether they are on, and what each did with the last one. */

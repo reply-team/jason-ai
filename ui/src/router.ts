@@ -66,6 +66,8 @@ export type Route =
     | { screen: 'attention'; kind?: 'approvals' | 'questions'; id?: string; decided?: true }
     | { screen: 'system' }
     | { screen: 'accounts' }
+    /** The Plugins page, or one plugin's own page by its id. */
+    | { screen: 'plugins'; id?: string }
     | { screen: 'settings' }
     | { screen: 'chat' }
     | { screen: 'workitems'; tab: Tab; id?: string; filters: WorkItemFilters }
@@ -104,6 +106,10 @@ export function parseRoute(hash: string): Route {
     const segments = path.split('/').filter((s) => s.length > 0);
     if (segments[0] === 'system') return { screen: 'system' };
     if (segments[0] === 'accounts') return { screen: 'accounts' };
+    if (segments[0] === 'plugins') {
+        const id = segments[1] ? decode(segments[1]) : null;
+        return id !== null ? { screen: 'plugins', id } : { screen: 'plugins' };
+    }
     if (segments[0] === 'settings') return { screen: 'settings' };
     if (segments[0] === 'chat') return { screen: 'chat' };
     if (segments[0] === 'workitems') return workItems(segments.slice(1), query);
@@ -274,6 +280,7 @@ function decode(segment: string): string | null {
 export function href(route: Route): string {
     if (route.screen === 'system') return '#/system';
     if (route.screen === 'accounts') return '#/accounts';
+    if (route.screen === 'plugins') return route.id ? `#/plugins/${encodeURIComponent(route.id)}` : '#/plugins';
     if (route.screen === 'settings') return '#/settings';
     if (route.screen === 'chat') return '#/chat';
     if (route.screen === 'workitems') {
