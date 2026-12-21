@@ -60,7 +60,8 @@ public partial class PageClaimsTests
     /// appended, every version the release after 0.52.4 records: each version of the six plugins it first publishes,
     /// packages 0.48.7 never had (Discord, HubSpot, Pushover, Microsoft Teams, the Resend email plugin and Pipedrive), and
     /// each later version of a package an earlier release published (ntfy's 1.0.4 and Telegram's 1.0.1 first, for a topic
-    /// or a chat id written in the settings file). A package a later release placed is data in the data directory that no
+    /// or a chat id written in the settings file), then a version of every one of the eleven, for the settings each
+    /// manifest declares under <c>config</c>, and last the forwarder's 1.12.0, for <c>plugin_config_updated</c>. A package a later release placed is data in the data directory that no
     /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
     /// release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -103,7 +104,18 @@ public partial class PageClaimsTests
         ("ntfy", "1.0.6 sha256:95948f60aa683503c0eeab9e22efd86929aa96ff9c1dd98769a94d5db7e1cc84"),
         ("resend-email", "1.0.2 sha256:6f2bfedc7e065aaf89e43e11808043b42f52c825b533b22ed80823f75696aa5c"),
         ("journal-forwarder", "1.10.0 sha256:5d31056df65b03bd0c08e5c1b458117302485891761135c35611e40e67db9dc4"),
-        ("journal-forwarder", "1.11.0 sha256:db5c7c33b585aaee8221b1eaa6daac94a609b840c8637b903f5f9706d62a1132"),
+        ("slack", "1.1.0 sha256:d8dd0933158badefc5fbfbdc036dc7425d18ff3de5538fa98bcf7e1bc5027bd8"),
+        ("telegram", "1.1.0 sha256:8c75a4ab9da970584e957f5d5d78eafdf9870120d4e4dd39f017f9eaeec5c950"),
+        ("ntfy", "1.1.0 sha256:16dc99d1512b96c442869dce32a05bc7888459b116b58d25a8090b32507115ef"),
+        ("pushover", "1.1.0 sha256:6ca72643a1f9cf68026bc4264d36f6ea5a79e5d565852689753699d886ca2ac9"),
+        ("discord", "1.1.0 sha256:7ef1f4b0e78b868eb7dd60beb26edc6c8a8f7310f4b82c66c4eb8dba3523c9f6"),
+        ("teams", "1.1.0 sha256:f8068226b5576e83db7d65cd99964b606acb6e386f32b8763b7997bde72369f7"),
+        ("resend-email", "1.1.0 sha256:de20a82ba4bc08bd06a8424b38c999739c3c6a1ca734aa95e4613d9de6d2f837"),
+        ("journal-forwarder", "1.11.0 sha256:dbfc9a4e5f3685746491acbe253ddfc5cf027b81d777030b6d20169bb5cc3b4c"),
+        ("hubspot", "1.1.0 sha256:d1713c767ddf7c947caf1eb245431b373d265da9a219f0e6592ac0c2b2610a5c"),
+        ("pipedrive", "1.1.0 sha256:7023b7aa0a2818346cb2755b6d1e7ff68da5bfaedd7beb8c0fe5f47e797b185e"),
+        ("reply", "0.21.0 sha256:727a5ae2f01ac4b339cc104c8f118ab639805f6694eb7fac4a1a67799c7172ca"),
+        ("journal-forwarder", "1.12.0 sha256:0d48362b9d05d59310f4e406802ad01fd87256b778c0a7ddbfaa0c922de7ef08"),
     ];
 
     /// <summary>

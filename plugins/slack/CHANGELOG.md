@@ -2,6 +2,16 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the setting the plugin reads, under `config`: `token`, the bot token, a secret it cannot send
+without, for which `SLACK_BOT_TOKEN` stands in. `jason plugin list` says whether it is set, and `jason plugin set-config
+slack token` writes it. The README names that verb beside the settings file, `jason notification name` for the channel,
+and `jason notification test`. Nothing the plugin does changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.1
 
 A channel name of digits only, written in `settings.json`, is posted to. That file is read through a string store that

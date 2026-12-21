@@ -25,7 +25,9 @@ stays an underscore. The token is never part of the binding, and the plugin neve
   `chat:write` scope, install it to your workspace and copy the *Bot User OAuth Token* (it starts with `xoxb-`).
 - **The bot in the channel.** Invite it from the channel itself (`/invite @your-bot`); a bot that is not a member cannot
   post to a channel, except a public one when the bot has `chat:write.public`.
-- **Jason 0.32.0 or newer**, which installs the package with `jason plugin install slack`.
+- **Jason 0.32.0 or newer**, which installs the package with `jason plugin install slack`. This version, 1.1.0, declares
+  its setting in its manifest (`config`), which a runtime older than 0.52.5 refuses; every release installs the version
+  its own runtime reads.
 
 ## Installing it
 
@@ -78,6 +80,18 @@ with any other letter in it stays text; `true` and `false` are read back as bool
 runtime, not of your shell. A runtime started at logon — by a logon task, a LaunchAgent or a `systemd --user` unit — has
 the account's logon environment, not your shell's profile, so set it as a user environment variable there.
 
+**The token can be set from the command line instead**, which writes the same key and reloads the plugins in the same
+act; it asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so
+the token stays out of your shell's history:
+
+```sh
+jason plugin set-config slack token --actor human:<Your name>
+jason notification name slack --binding '{"channel":"C0123ABCDEF"}' --actor human:<Your name>
+```
+
+The second line names the channel with its binding, as the `Notifications` entry does, after checking the binding as a
+notification would. `jason plugin list --human` says whether the token is set.
+
 **3. Reload:**
 
 ```sh
@@ -86,7 +100,12 @@ jason plugin list --human
 ```
 
 `slack` is listed `valid`, of kind `notification`. The next burst of waiting things is posted to your channel as well as
-shown as a toast; `jason runtime status --human` says what each channel did last.
+shown as a toast; `jason runtime status --human` says what each channel did last. To try the channel now, send it a test,
+which says what it did, delivered, or failed with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test slack --actor human:<Your name>
+```
 
 ## What it reports
 

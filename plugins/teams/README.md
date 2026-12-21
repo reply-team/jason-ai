@@ -78,6 +78,17 @@ the environment variable `TEAMS_WEBHOOK_URL`: to keep it out of the settings fil
 `"teams": { "Http": ["…"], "Env": ["TEAMS_WEBHOOK_URL"] }` — and put it in the environment of the runtime, not of your
 shell. A runtime started at logon has the account's logon environment, so set it as a user environment variable there.
 
+**The URL can be set from the command line instead**, which writes the same key and reloads the plugins in the same
+act; it asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so
+the URL stays out of your shell's history:
+
+```sh
+jason plugin set-config teams url --actor human:you@example.com
+```
+
+`jason notification name teams --actor human:you@example.com` names the channel as the `Notifications` entry does, with
+no binding, and `jason plugin list --human` says whether the URL is set.
+
 **The grant names your flow's host**: the part of the URL between `https://` and the next `/` or `:`, an environment's
 host under `environment.api.powerplatform.com`, without the `:443` the URL writes after it. The host above is a made-up
 example of that shape; yours is in the URL you copied. It is your tenant's, so the manifest says `any_granted_host` and
@@ -112,10 +123,14 @@ plugin asks for and is not granted, and it never decides whether Jason is ready.
 
 A granted host that is not your flow's is not shown here either; compare the two by eye.
 
-What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
-that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
+shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is
+missing is named by `jason plugin list --human`. A clean check does not prove a delivery. To try one now, send the
+channel a test, which says what it did, delivered, or failed with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test teams --actor human:you@example.com
+```
 
 ## A second Teams channel
 
@@ -127,7 +142,10 @@ letters, digits, `-` and `_`, such as `"sales": "https://…"` under `Plugins:Co
 reason the two names `true` and `false` are not usable, since a settings file reads them back as booleans. The binding holds that name and nothing else; a binding that holds a URL, or any
 field but `destination`, is refused. The installation still has one `teams` channel: to post to two at once, a second
 package under another id is needed, as for any notification plugin. `TEAMS_WEBHOOK_URL` stands in for the default
-destination only, the one a binding without a `destination` reads.
+destination only, the one a binding without a `destination` reads. `jason plugin set-config teams sales` sets the
+second URL as the first. Where a named destination's URL is not set, the failure names the setting, `url`, as the
+destination's, never the name itself, since the failure's line reaches every subscriber of its kind; `jason plugin list`
+names the key that is missing.
 
 ## What it reports
 

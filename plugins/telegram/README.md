@@ -28,7 +28,9 @@ What leaves the machine is that text, the chat it goes to and the bot's token, t
   the bot and press Start; in a group or channel, add the bot, and make it an administrator of a channel).
 - **The chat's id** (below).
 - **Jason 0.32.0 or newer**, which publishes this package for the install verb. A chat id, the number below, needs the
-  package's 1.0.1 or later, which Jason 0.52.5 and later publish; an `@name` works with every version.
+  package's 1.0.1 or later, which Jason 0.52.5 and later publish; an `@name` works with every version. This version,
+  1.1.0, declares its setting in its manifest (`config`), which a runtime older than 0.52.5 refuses; every release
+  installs the version its own runtime reads.
 
 ## Finding the chat id
 
@@ -59,8 +61,8 @@ chat `100000` and `-0` the chat `0`; a spelling that is not a whole number, such
 **Before the package's 1.0.1, a number did not work in `settings.json`.** That file is read through a string store that
 turns `"-1001234567890"` back into the number `-1001234567890`, and the schema of 1.0.0 took text only, so every
 notification ended `not_attempted` `binding_invalid` with the detail `/chat type`, and `jason runtime status` said
-`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.0.3
-(`jason update apply` says `plugins: telegram 1.0.0 -> 1.0.3`), and so does `jason plugin update telegram` from such a
+`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.1.0
+(`jason update apply` says `plugins: telegram 1.0.0 -> 1.1.0`), and so does `jason plugin update telegram` from such a
 Jason; the binding stays as you wrote it.
 
 ## Installing it
@@ -101,6 +103,18 @@ never invoked. `Plugins:Grants:telegram` gives the package the one host its mani
 LaunchAgent or a `systemd --user` unit, has the account's logon environment, not your shell's profile, so set it as a user
 environment variable there. When both are present the setting wins.
 
+**The token can be set from the command line instead**, which writes the same key and reloads the plugins in the same
+act; it asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so
+the token stays out of your shell's history:
+
+```sh
+jason plugin set-config telegram token --actor human:<Your name>
+jason notification name telegram --binding '{"chat":"-1001234567890"}' --actor human:<Your name>
+```
+
+The second line names the channel with its binding, as the `Notifications` entry does, after checking the binding as a
+notification would. `jason plugin list --human` says whether the token is set.
+
 **3. Reload:**
 
 ```sh
@@ -123,10 +137,14 @@ plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `
 the token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
 plugin asks for and is not granted, and it never decides whether Jason is ready.
 
-What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
-that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
+shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is
+missing is named by `jason plugin list --human`. A clean check does not prove a delivery. To try one now, send the
+channel a test, which says what it did, delivered, or failed with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test telegram --actor human:<Your name>
+```
 
 ## The token travels in the path
 

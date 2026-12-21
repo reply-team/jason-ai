@@ -3,13 +3,23 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
-## 1.11.0
+## 1.12.0
 
 The manifest declares `plugin_config_updated`, which Jason 0.52.5 writes when `jason plugin set-config` gives a setting a
 plugin's manifest declares a value or `jason plugin unset-config` takes it out, so a person can grant it. Nothing else
 changes.
 
 Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over a kind it does not write.
+
+## 1.11.0
+
+The manifest declares the settings the plugin reads, under `config`: `url`, `token`, a secret, and `file`, for which
+`JOURNAL_FORWARDER_URL`, `JOURNAL_FORWARDER_TOKEN` and `JOURNAL_FORWARDER_FILE` stand in. None is required alone, since a
+receiver or a file will do. `jason plugin list` says which are set, and `jason plugin set-config journal-forwarder <key>`
+writes one; the README names that verb beside the settings file. Nothing the plugin does changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
 
 ## 1.10.0
 

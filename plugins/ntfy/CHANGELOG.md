@@ -2,6 +2,19 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest says the plugin reads no setting, `config: []`: the topic and the server are the binding's, and a server's
+token is the granted variable `NTFY_TOKEN` alone, so `jason plugin list` names none as missing.
+
+A server that did not answer is said as such, with the operating system's reason and without the address it names, the
+binding's `server`: a failure's message names no value of the binding, since its line reaches every subscriber of its
+kind. 1.0.6 passed the address on. The README says so, and names `jason notification test` where it said that no verb
+sends a test.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.6
 
 Words only. The README says that a topic of digits and one `e` is better given a letter that is not `e`, and that the

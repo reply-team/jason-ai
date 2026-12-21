@@ -136,9 +136,49 @@ public sealed class NtfyPackageTests
 
         Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
 
-        // What the README says of it: the failure's message is the operating system's wording, and that names the binding's
-        // server by its address, on a line every subscriber of the kind reads.
-        Assert.Contains(host, outcome.Detail, StringComparison.Ordinal);
+        // What the README says of it: the failure's message is the operating system's wording without the address it names,
+        // the binding's server, since a failure's message names no value of the binding and the line reaches every subscriber
+        // of the kind.
+        Assert.StartsWith("the server did not answer: ", outcome.Detail, StringComparison.Ordinal);
+        Assert.True(outcome.Detail!.Length > "the server did not answer: ".Length, outcome.Detail);
+        Assert.DoesNotContain(host, outcome.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(":" + host.Split(':')[1], outcome.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("127.0.0.1", outcome.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The operating system names the host it could not reach by its own spelling, which is not always the binding's: a
+    /// number written as one decimal (<c>2130706433</c>) is named as the address it is, and an internationalised name as its
+    /// punycode. And a host of one letter would turn every such letter of the system's words into "the server". Whatever the
+    /// trailing parenthetical holds, it is dropped, and the rest of the wording stays as the system gave it. (A name of
+    /// non-ASCII letters is not granted, so the host refuses it before any request; its punycode, named as such, and a
+    /// letter name are the cases a request can reach.)
+    /// </summary>
+    [Theory]
+    [InlineData("2130706433", true, new[] { "127.0.0.1", ":{port}" })]
+    [InlineData("xn--bcher-jason-probe-22b.invalid", false, new[] { "xn--", "jason-probe", ":443" })]
+    [InlineData("a", false, new[] { ":443" })]
+    public async Task A_server_the_system_spells_otherwise_is_not_in_the_failure(string name, bool numbered, string[] absent)
+    {
+        var port = LoopbackNtfy.FreePort();
+        var grant = numbered ? $"127.0.0.1:{port}" : name;
+        var server = numbered ? $"https://{name}:{port}" : "https://" + name;
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, grant));
+
+        var outcome = await Channel(api, server).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
+        const string Prefix = "the server did not answer: ";
+        Assert.StartsWith(Prefix, outcome.Detail, StringComparison.Ordinal);
+        var rest = outcome.Detail![Prefix.Length..];
+        Assert.True(rest.Length > 0, outcome.Detail);
+        foreach (var fragment in absent)
+        {
+            Assert.DoesNotContain(fragment.Replace("{port}", port.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), outcome.ToString(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The words the system gave stay as they came: a one-letter host is not a pattern to replace through them.
+        Assert.DoesNotContain("the server", rest, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -314,7 +354,7 @@ public sealed class NtfyPackageTests
     }
 
     /// <summary>The version of the package as this tree holds it.</summary>
-    private const string PackageVersion = "1.0.6";
+    private const string PackageVersion = "1.1.0";
 
     /// <summary>The list beside the package that records the digest of each of its versions, as Reply's list does for Reply's.</summary>
     private const string DigestList = "plugins/ntfy.digests";

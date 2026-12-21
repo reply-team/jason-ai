@@ -48,11 +48,15 @@ export function invoke(operation, input, context) {
   // nothing, the granted variable. The binding's schema holds it to a name, so it holds no part of a URL.
   const named = typeof binding.destination === "string";
   const key = named ? binding.destination : "url";
-  const where = "Plugins:Config:teams:" + key + (named ? "" : " or " + VARIABLE);
+  // The place a failure's message names. The line that records the failure reaches every subscriber of its kind, so it
+  // names no value of the binding and no key built from one, and a named destination's key is its name: for one, the
+  // message names the setting the manifest declares, and jason plugin list names the key.
+  const where = named ? "the url setting of the destination this channel is named with" : "Plugins:Config:teams:url or " + VARIABLE;
   const configured = host.config(key);
   const url = typeof configured === "string" && configured.length > 0 ? configured : (named ? null : host.env(VARIABLE));
   if (typeof url !== "string" || url.length === 0) {
-    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook URL: " + where + " holds none" });
+    throw host.fail({ class: "permanent", code: "notification_unauthorized",
+      message: "no webhook URL: " + where + (named ? " is missing, and jason plugin list names it" : " holds none") });
   }
   const wrong = problem(url);
   if (wrong !== null) {

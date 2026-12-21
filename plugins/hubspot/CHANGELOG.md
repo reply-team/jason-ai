@@ -2,6 +2,17 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the settings the plugin reads, under `config`: `token`, a secret it cannot work without, for which
+`HUBSPOT_TOKEN` stands in, and `create_contacts`, which takes `true` or `false`. `jason plugin list` says which are set
+and which are missing, and which of the two texts `create_contacts` holds, and `jason plugin set-config hubspot <key>`
+writes one; the README names that verb for `create_contacts`. Nothing the plugin does changes: it still reads `True`, in
+any case, as on.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.3
 
 With `create_contacts` on, a contact is created only for a message Jason sent (`message_sent_observed`), the rule the

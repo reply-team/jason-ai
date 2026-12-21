@@ -45,7 +45,8 @@ plugin may subscribe to.
 - **A place for the lines**: a receiver, which is anything that takes a `POST` of JSON at a URL, a file in a directory you
   grant ([below](#a-file-instead-of-a-receiver-or-beside-one)), or both.
 - **Jason 0.52.5 or newer** for this version of the package, whose manifest declares kinds an earlier runtime does not
-  write and refuses. A release publishes the package its own runtime reads; 0.52.5 publishes 1.11.0, 0.51.0 to 0.52.4
+  write, and its settings (`config`), both of which an earlier runtime refuses. A release publishes the package its own
+  runtime reads; 0.52.5 publishes 1.12.0, 0.51.0 to 0.52.4
   published 1.9.0, 0.50.0 published 1.8.0, 0.48.5 and the 0.49 releases published 1.7.0, 0.47.0 to 0.48.4 published 1.6.0, 0.46.0 published 1.5.0, 0.43.0
   to 0.45.0 published 1.4.0, 0.36.0 to 0.42.0 published 1.3.0, 0.32.0 to 0.35.0 published 1.2.0, 0.31.0 published 1.1.0
   and 0.30.0 published 1.0.1. Subscriptions arrived in 0.29.0, which published none.
@@ -161,6 +162,17 @@ bundle. A receiver other than on the loopback interface is reached over `https`;
 `http_scheme_not_allowed`.
 
 Run `jason plugin reload` after changing either entry: a load freezes both, as it freezes every grant.
+
+The two keys, and `file` ([below](#a-file-instead-of-a-receiver-or-beside-one)), can be set from the command line
+instead, which writes the same key and reloads the plugins in the same act; it asks for the value without showing it,
+or reads it from standard input, and never takes it as an argument, so a token stays out of your shell's history:
+
+```sh
+jason plugin set-config journal-forwarder url --actor human:<Your name>
+jason plugin set-config journal-forwarder token --actor human:<Your name>
+```
+
+`jason plugin list --human` names the keys that are set; none is required alone, since a receiver or a file will do.
 
 The package stays the one the release published, with the digest `jason plugin list` shows, so `jason update` moves it to
 the next version and both entries stand, since neither is in the package.
