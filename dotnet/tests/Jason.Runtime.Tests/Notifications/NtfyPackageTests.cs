@@ -354,7 +354,7 @@ public sealed class NtfyPackageTests
     }
 
     /// <summary>The version of the package as this tree holds it.</summary>
-    private const string PackageVersion = "1.1.0";
+    private const string PackageVersion = "1.1.1";
 
     /// <summary>The list beside the package that records the digest of each of its versions, as Reply's list does for Reply's.</summary>
     private const string DigestList = "plugins/ntfy.digests";

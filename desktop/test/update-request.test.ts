@@ -187,6 +187,28 @@ test('a request whose file cannot be made is refused as failed: nothing is taken
     ]);
 });
 
+test('a refused pre-release says that the updater takes stable releases only, and how a candidate is installed', () => {
+    const asked = { to: '0.52.5-rc.3', from: '0.52.3', runtimeStopped: false, kept: null, menu: false };
+    for (const offered of ['0.52.4', null]) {
+        const message = refusalMessage('version_mismatch', { ...asked, offered, feed: null });
+        assert.match(message, /updater takes stable releases only/, String(offered));
+        assert.match(message, /jason-desktop-windows-x64-setup\.exe/, String(offered));
+        assert.match(message, /replacing Jason\.app with the one on its disk image/, String(offered));
+        assert.doesNotMatch(message, /Run jason update apply again/, 'that run plans from the stable release');
+    }
+    assert.match(refusalMessage('version_mismatch', { ...asked, offered: '0.52.4', feed: null }), /offers Jason 0\.52\.4, not the Jason 0\.52\.5-rc\.3/);
+    const named = refusalMessage('version_mismatch', { ...asked, offered: '0.52.4', feed: 'http://127.0.0.1:8080/' });
+    assert.doesNotMatch(named, /stable releases only/, 'a feed the request named is read, not the releases');
+});
+
+test('a refused stable version keeps its advice to run the verb again', () => {
+    const asked = { to: '0.52.5', from: '0.52.3', runtimeStopped: false, kept: null, menu: false, feed: null };
+    const message = refusalMessage('version_mismatch', { ...asked, offered: '0.52.4' });
+    assert.match(message, /Run jason update apply again to plan from what the feeds say now\./);
+    assert.doesNotMatch(message, /stable releases only/);
+    assert.doesNotMatch(refusalMessage('version_mismatch', { ...asked, offered: null }), /stable releases only/);
+});
+
 test('every refusal has a sentence for the person, naming the versions where it knows them', () => {
     for (const reason of requestRefusals) {
         const message = refusalMessage(reason, { to: '0.49.1', from: '0.49.0', offered: '0.49.2', runtimeStopped: true, kept: '/data/desktop/rollback/0.49.0/Jason.app', menu: true });

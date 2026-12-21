@@ -3,6 +3,10 @@
 This package versions independently of the Jason runtime, under SemVer. A change at Reply's end is
 absorbed by a release of this package alone.
 
+## 0.21.1
+
+- Words only. The README gives the commands first for the program's grant and the global route (`jason plugin grant reply --exec reply` and `jason route set --global`), as the way that changes only its own entry of the settings file, and says that the blocks it shows hold keys to add inside the file's one `Plugins` and `Routes` entries, never pasted in place of the file nor as a second `Plugins` key. Nothing the package does changes.
+
 ## 0.21.0
 
 - The manifest says the package reads no setting, `config: []`: the account is a reply-cli profile's own sign-in, which
