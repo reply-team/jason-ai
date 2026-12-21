@@ -213,8 +213,9 @@ step only, never the token, an address or HubSpot's own words.
 journal: each line goes to the plugins one after another, in plugin-id order (of Jason's own, `hubspot`, then
 `journal-forwarder`, then `pipedrive`) unless `Subscriptions:Order:<kind>` says otherwise
 ([docs/plugins.md](../../docs/plugins.md), section 16). A failure ends the chain for that line at the plugin that
-failed: a line the Pipedrive plugin failed is withheld from this one, and one this plugin failed from every plugin after
-it, until the kind is rewound to that line, which hands it to the whole chain again from the first plugin.
+failed: a line this plugin failed is withheld from every plugin after it, the Pipedrive plugin among them, and a line a
+plugin before it failed, under an order that puts one first, is withheld from this one, until the kind is rewound to
+that line, which hands it to the whole chain again from the first plugin.
 `jason subscription runs --kind <kind>` shows only the plugins that ran, so a line withheld from this plugin shows no `hubspot`
 envelope; a line whose note was already written is found and not written twice.
 

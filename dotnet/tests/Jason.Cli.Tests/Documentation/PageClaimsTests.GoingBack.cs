@@ -63,8 +63,8 @@ public partial class PageClaimsTests
     /// or a chat id written in the settings file), then a version of every one of the eleven, for the settings each
     /// manifest declares under <c>config</c>, then a words-only version of seven of them (Telegram, Pushover, Discord,
     /// Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive), for what is asked of a variable that stands in for
-    /// a setting, and for the two CRM plugins the read family and the chain they share, and last the forwarder's 1.12.0, for
-    /// <c>plugin_config_updated</c>. A package a later release placed is data in the data directory that no
+    /// a setting, and for the two CRM plugins the read family and the chain they share, then the forwarder's 1.12.0, for
+    /// <c>plugin_config_updated</c>, and last its 1.12.1, for the chain it shares with the CRM plugins. A package a later release placed is data in the data directory that no
     /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
     /// release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -120,12 +120,13 @@ public partial class PageClaimsTests
         ("reply", "0.21.0 sha256:727a5ae2f01ac4b339cc104c8f118ab639805f6694eb7fac4a1a67799c7172ca"),
         ("telegram", "1.1.1 sha256:3e969c7b2b75cdca91da1c9852d9a7fbc99a7a4785f83a2c964bd4eab07d5ee1"),
         ("pushover", "1.1.1 sha256:2015313ce8d09c0d473d49e3b9053f83972abca454876fa511a7a7f3110849e7"),
-        ("discord", "1.1.1 sha256:4627221493e22045c70b9fddc11a47322c184be6d75ac0cc58fa129a7c417d28"),
-        ("teams", "1.1.1 sha256:4cc9976ad6e4c4f1c098d56eb05749de873b9499a1a197bec9ac2d05f2bccf72"),
-        ("resend-email", "1.1.1 sha256:caab7d12d947bae57a34c09d4be6b813827660beba531bb71a6ff085aebe04d8"),
-        ("hubspot", "1.1.1 sha256:0d7000ad9be905c068afa075dcc02d92ad58078e1f75bb5c6fa9728003cca1f1"),
+        ("discord", "1.1.1 sha256:d972b671881fd6fda5ac69231231ef0a154e0ec172ef99f303d5be355e3ee381"),
+        ("teams", "1.1.1 sha256:6af7de27e3fd628ad2ced1eb229be9f337ad537790bb5fa707cfcb77eaa715ad"),
+        ("resend-email", "1.1.1 sha256:14fcc502207a84a0e670a87f3981ae5f0f0bd0e56b85d3b1a0117832f897a6d9"),
+        ("hubspot", "1.1.1 sha256:829d238960cb79cfc83ce780b015b6dba694948580fc5804f3a385d3839e4679"),
         ("pipedrive", "1.1.1 sha256:9573635df7393d576f338298979d70be15ed091e91515ce2b6601bbb5c28c504"),
         ("journal-forwarder", "1.12.0 sha256:0d48362b9d05d59310f4e406802ad01fd87256b778c0a7ddbfaa0c922de7ef08"),
+        ("journal-forwarder", "1.12.1 sha256:54d005ecb026ef7195867046f11785e728d64140c162546cddc07b33f9c11b43"),
     ];
 
     /// <summary>

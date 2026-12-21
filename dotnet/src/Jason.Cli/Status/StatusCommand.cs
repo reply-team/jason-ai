@@ -147,11 +147,11 @@ public static class StatusCommand
         declares and which it is granted.
 
         The grants check names each plugin that asks for a capability and is granted nothing of it, by
-        its id and the capability's key under Plugins:Grants, and never what the manifest asks for. A
-        variable the manifest declares as the stand-in of a setting that holds a value is not asked for: the
-        plugin reads the setting first. Such a plugin runs without what it is not granted, and nothing else
-        stops, so the check never decides readiness. 'jason plugin list --human' says what each asks for and the 'jason plugin grant' command
-        that grants it, in force at once.
+        its id and the capability's key under Plugins:Grants, and never what the manifest asks for. Such a
+        plugin runs without what it is not granted, and nothing else stops, so the check never decides
+        readiness. A variable the manifest declares as the stand-in of a setting that holds a value is not
+        asked for: the plugin reads the setting first. 'jason plugin list --human' says what each asks for
+        and the 'jason plugin grant' command that grants it, in force at once.
 
         The provider CLI is only checked when you name it: --provider-cli <program> runs '<program> --version'
         with a ten-second bound and reports whether it answered. The name is found the way Jason finds every

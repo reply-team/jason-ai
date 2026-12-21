@@ -296,8 +296,8 @@ terminal can be unavailable to a runtime that started at logon. `jason status` n
 with its problem codes in its optional `plugin_availability` check, which never makes the installation not
 ready: work routed to such a plugin fails at the claim, and a notification plugin delivers nothing; nothing
 else stops. Beside it, the optional `plugin_grants` check names each plugin, an unavailable one included, that asks
-for a capability and is granted nothing of it, by its id and the capability's key under `Plugins:Grants:<id>`; it
-never decides `ready` either, and `jason plugin list --human` says what the plugin asks for, the key and the
+for a capability and is granted nothing of it, by its id and the capability's key under `Plugins:Grants:<id>`, and
+not for a variable that stands in for a setting holding a value; it never decides `ready` either, and `jason plugin list --human` says what the plugin asks for, the key and the
 settings file.
 
 On macOS a runtime started at logon is a LaunchAgent, and launchd's default search path is
@@ -324,7 +324,8 @@ A provider on a fresh installation is connected by four acts, in this order, and
 4. Reload: `jason plugin reload`, which reads the grant and the route together.
 
 `jason plugin install --human` and `jason plugin list --human` name each capability a plugin asks for and is granted
-nothing of, with the `jason plugin grant` command that grants it: that sentence is what to ask the person to allow.
+nothing of, with the `jason plugin grant` command that grants it: that sentence is what to ask the person to allow. A
+variable that stands in for a setting holding a value is not asked for, since the plugin reads the setting first.
 `jason plugin list --human` also says which of a plugin's settings are set and which are missing, never a value:
 `jason plugin set-config <id> <key> --actor human:<Name>` gives one its value, read from standard input and in force at
 once, and a secret is the person's to type, in a terminal of their own, where the verb asks for it without showing it

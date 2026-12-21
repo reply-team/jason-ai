@@ -9,8 +9,9 @@ the read family a line of those five ends `plugin_exception`, while a `suppressi
 is written without it. It says that `--env HUBSPOT_TOKEN` is needed only where the token is in that variable, and that
 from Jason 0.52.5 neither `jason plugin list --human` nor `jason status` asks for it while the key `token` holds the
 token. A new paragraph, "Beside another subscriber", says that every plugin granted a kind shares one chain and one
-position, in plugin-id order unless `Subscriptions:Order:<kind>` says otherwise, and that a failure of an earlier plugin
-withholds that line from the later ones until the kind is rewound.
+position, in plugin-id order unless `Subscriptions:Order:<kind>` says otherwise, and that a failure withholds that line
+from every plugin after the one that failed until the kind is rewound: in the default order a line this plugin failed is
+withheld from the Pipedrive plugin, and not the other way round.
 
 ## 1.1.0
 

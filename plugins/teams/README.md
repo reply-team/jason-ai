@@ -120,7 +120,7 @@ binding that fails the package's schema shows there as "teams is on but cannot d
 plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `teams`: the grant is the host of your flow's URL, written in step 3. `Env` is not named for `teams`
 while the key `url` holds the flow's URL, in the settings file or a `JASON_` variable: the plugin reads the key first, so
 `TEAMS_WEBHOOK_URL` needs no grant then. It is named while the key holds nothing and the variable is not granted, and
-the check never decides whether Jason is ready.
+the check never decides whether Jason is ready. For a channel named with a destination, `jason plugin list` and `jason status` still name the stand-in variable; it is expected, and granting it is needed only where the token is kept in the variable.
 
 A granted host that is not your flow's is not shown here either; compare the two by eye.
 

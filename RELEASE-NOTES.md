@@ -121,7 +121,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
   missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.0,
   Telegram, Pushover, Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.1, the journal
-  forwarder to 1.12.0 and Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
+  forwarder to 1.12.1 and Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
   runtime older than 0.52.5 refuses a manifest with that section, so a package of this release does not go back with an
@@ -142,7 +142,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   manifest does not declare is refused with nothing written, and so are a value with a line break or white space at an
   end, a text a switch does not list and a setting a `JASON_` variable gives. `jason plugin list` says which settings are
   set and which are missing, never a value. The journal records each change as `plugin_config_updated`, by the setting
-  the manifest declares and never its value, and the journal forwarder 1.12.0 declares it, so a person can grant it.
+  the manifest declares and never its value, and the journal forwarder 1.12.1 declares it, so a person can grant it.
   [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md#4-installing-reloading-and-listing).
 
 ## Fixed since 0.52.4

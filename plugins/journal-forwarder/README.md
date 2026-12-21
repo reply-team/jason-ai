@@ -46,7 +46,7 @@ plugin may subscribe to.
   grant ([below](#a-file-instead-of-a-receiver-or-beside-one)), or both.
 - **Jason 0.52.5 or newer** for this version of the package, whose manifest declares kinds an earlier runtime does not
   write, and its settings (`config`), both of which an earlier runtime refuses. A release publishes the package its own
-  runtime reads; 0.52.5 publishes 1.12.0, 0.51.0 to 0.52.4
+  runtime reads; 0.52.5 publishes 1.12.1, 0.51.0 to 0.52.4
   published 1.9.0, 0.50.0 published 1.8.0, 0.48.5 and the 0.49 releases published 1.7.0, 0.47.0 to 0.48.4 published 1.6.0, 0.46.0 published 1.5.0, 0.43.0
   to 0.45.0 published 1.4.0, 0.36.0 to 0.42.0 published 1.3.0, 0.32.0 to 0.35.0 published 1.2.0, 0.31.0 published 1.1.0
   and 0.30.0 published 1.0.1. Subscriptions arrived in 0.29.0, which published none.
@@ -258,6 +258,16 @@ moves on to its next line; a transient one is tried again after a wait that doub
 
 A timeout is reported as `forwarder_unreachable`, not as an ambiguous failure: delivery is at least once already, so a
 repeat is expected and the receiver drops it.
+
+**Beside another subscriber.** Every plugin granted a kind shares that kind's one chain and its one position in the
+journal: each line goes to the plugins one after another, in plugin-id order (of Jason's own, `hubspot`, then
+`journal-forwarder`, then `pipedrive`) unless `Subscriptions:Order:<kind>` says otherwise
+([docs/plugins.md](../../docs/plugins.md), section 16). So where this plugin and a CRM plugin are granted the same kind,
+a failure ends the chain for that line at the plugin that failed: a line the HubSpot plugin failed is withheld from this
+one, and one this plugin failed, a receiver that is down or a file that is full once its retries are spent, is withheld
+from every plugin after it, the Pipedrive plugin among them, until the kind is rewound to that line, which hands it to
+the whole chain again from the first plugin. `jason subscription runs --kind <kind>` shows only the plugins that ran, so
+a line withheld from this plugin shows no `journal-forwarder` envelope.
 
 ## What it cannot do
 
