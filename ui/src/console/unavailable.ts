@@ -1,5 +1,7 @@
 import { signal } from '@preact/signals-react';
 import type { Api } from '../api/client';
+import type { PluginRegistry } from '../api/types';
+import { pluginRegistry } from './plugins-state';
 import { routedPlugins, unavailableRouted, type ListedPlugin, type UnavailablePlugin } from './unavailable-model';
 
 // The plugins a route names that the runtime holds back, for the mode strip: read when the console starts, again on
@@ -30,6 +32,8 @@ export async function readUnavailable(api: Api): Promise<void> {
         if (mine !== asked) return;
         answered = true;
         const list = (plugins as { plugins?: unknown }).plugins;
+        // The whole answer is kept for the Plugins page and the sidebar's count of it.
+        if (Array.isArray(list)) pluginRegistry.value = plugins as PluginRegistry;
         unavailablePlugins.value = unavailableRouted(
             Array.isArray(list) ? (list as ListedPlugin[]) : [],
             routedPlugins(routes),
@@ -46,4 +50,5 @@ export function resetUnavailable(): void {
     asked++;
     answered = false;
     unavailablePlugins.value = [];
+    pluginRegistry.value = null;
 }
