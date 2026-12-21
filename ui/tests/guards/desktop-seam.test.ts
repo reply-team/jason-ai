@@ -82,6 +82,14 @@ const setup = {
     useProgram: true,
     configurePlugin: true,
     disconnectPlugin: true,
+    // The Plugins page's acts on packages: one id the release publishes placed, every one or one brought to the release's
+    // version, or one taken off, each by the jason the desktop carries and answered with what it printed.
+    installPlugin: true,
+    updatePlugins: true,
+    removePlugin: true,
+    // And its reads of the plugin store's catalog: the whole of it, and one entry.
+    pluginCatalog: true,
+    pluginInfo: true,
     replyConnect: true,
     replyReconnect: true,
     replyLimits: true,
@@ -291,6 +299,11 @@ describe('the desktop seam', () => {
             'setup.useProgram',
             'setup.configurePlugin',
             'setup.disconnectPlugin',
+            'setup.installPlugin',
+            'setup.updatePlugins',
+            'setup.removePlugin',
+            'setup.pluginCatalog',
+            'setup.pluginInfo',
             'setup.replyConnect',
             'setup.replyReconnect',
             'setup.replyLimits',
