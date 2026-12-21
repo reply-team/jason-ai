@@ -14,7 +14,8 @@ namespace Jason.Runtime.Tests.Api;
 /// What the console's Plugins page reads and does, recorded as one story: an installation with a notification plugin
 /// that is named as a channel and granted nothing yet, and a subscriber granted what it asks for, beside a release that
 /// publishes one of them newer and a third it has not installed. The page reads the plugins, the runtime's report and
-/// the subscribed kinds, a kind's runs, and sends a kind's earlier lines again; then a person allows the notification
+/// the subscribed kinds and the channels' tests (none yet), a kind's runs, and sends a kind's earlier lines again; then a
+/// person allows the notification
 /// plugin its host and takes it back, reloads, and switches its channel off and on; last, a package whose manifest the
 /// runtime refuses is placed beside them, a reload is refused, and the plugins are read again. Both packages are stand-ins whose
 /// manifests take the shape of the shipped channel and CRM packages, so the files never move with those packages.
@@ -155,6 +156,11 @@ public class PluginsScreenExchangesTests
         var kinds = await api.RecordAsync<Page<SubscriptionKindDto>>(Operations.SubscriptionList, "plugins-page", new { }, Ct);
         Assert.Equal(["inbound_reply_observed", "message_sent_observed", "suppression_added"], kinds.Items.Select(each => each.Kind));
         Assert.All(kinds.Items, each => Assert.Equal([Crm], each.Chain));
+
+        // A runtime that says a plugin's settings sends a channel's test too, so the page reads the tests beside the plugins.
+        var tested = await api.RecordAsync<Page<JsonObject>>(
+            Operations.JournalList, "plugins-page-tested", new { kind = "notification_tested", limit = 50 }, Ct);
+        Assert.Empty(tested.Items);
 
         var runs = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-sent", new { kind = "message_sent_observed" }, Ct);
         Assert.Empty(runs.Items);

@@ -61,6 +61,7 @@ export class FakeApi implements Api {
     private readonly gone = new Map<string, (body: object) => boolean>();
     private readonly recorded = new Map<string, FixtureName | ((body: object) => FixtureName | undefined)>();
     private readonly fallbacks = new Map<string, (body: object) => FixtureName | undefined>();
+    private readonly withheld = new Map<string, string>();
 
     /**
      * The paired person the client puts on every write, as the recordings were made with. The console reads the routes
@@ -92,6 +93,17 @@ export class FakeApi implements Api {
      */
     answerAnyRequest(operation: string, name: FixtureName | ((body: object) => FixtureName | undefined)): this {
         this.recorded.set(operation, name);
+        return this;
+    }
+
+    /**
+     * Answers every request to an operation with one recorded exchange's response less one member, wherever it stands in
+     * it: the answer of a runtime from before that member, which a stranger's installation may still run. A member is
+     * only ever taken away, so the answer stays one the runtime gave, as an older one gave it.
+     */
+    answerWithout(operation: string, name: FixtureName, member: string): this {
+        this.recorded.set(operation, name);
+        this.withheld.set(operation, member);
         return this;
     }
 
@@ -157,7 +169,8 @@ export class FakeApi implements Api {
             const { error } = exchange.response as ErrorEnvelope;
             throw new ApiError(error.code, error.message, error.retryable, exchange.status, error.details);
         }
-        return exchange.response as T;
+        const member = this.withheld.get(operation);
+        return (member === undefined ? exchange.response : without(structuredClone(exchange.response), member)) as T;
     }
 
     /** The request a screen sent to an operation, as the screen gave it: without the actor the client adds. */
@@ -172,4 +185,15 @@ export class FakeApi implements Api {
         if (name && fitting.length > 1) queue.splice(queue.indexOf(name), 1);
         return name;
     }
+}
+
+/** A copy's every object, at any depth, without `member`. */
+function without(value: unknown, member: string): unknown {
+    if (Array.isArray(value)) return value.map((each) => without(each, member));
+    if (value === null || typeof value !== 'object') return value;
+    return Object.fromEntries(
+        Object.entries(value)
+            .filter(([key]) => key !== member)
+            .map(([key, each]) => [key, without(each, member)]),
+    );
 }

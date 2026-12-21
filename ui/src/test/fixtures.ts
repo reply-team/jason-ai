@@ -356,6 +356,7 @@ import journalListByFailedItem from '../../../docs/api/fixtures/journal.list/by-
 import journalListBySucceededItem from '../../../docs/api/fixtures/journal.list/by-succeeded-item.json';
 import journalListByWorkItem from '../../../docs/api/fixtures/journal.list/by-work-item.json';
 import journalListOli from '../../../docs/api/fixtures/journal.list/oli.json';
+import journalListPluginsPageTested from '../../../docs/api/fixtures/journal.list/plugins-page-tested.json';
 import journalListSummer from '../../../docs/api/fixtures/journal.list/summer.json';
 // A person's acts on campaign A since the moment a choice was asked in its chat: a pause, and none.
 import journalListCardChoiceActs from '../../../docs/api/fixtures/journal.list/card-choice-acts.json';
@@ -2250,6 +2251,10 @@ export const fixtures = {
     'plugin.list/plugins-page': pluginListPluginsPage satisfies Exchange<object, PluginRegistry>,
     'system.info/plugins-page': systemInfoPluginsPage satisfies Exchange<object, SystemInfo>,
     'subscription.list/plugins-page': subscriptionListPluginsPage satisfies Exchange<object, Page<SubscriptionKind>>,
+    'journal.list/plugins-page-tested': journalListPluginsPageTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
+    >,
     'subscription.runs/plugins-page-sent': subscriptionRunsPluginsPageSent satisfies Exchange<
         { kind: string },
         Page<SubscriptionRun>
