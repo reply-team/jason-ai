@@ -35,7 +35,7 @@ import {
     type PluginState,
     type Standing,
 } from './plugins-model';
-import { packageActs, type Catalog, type PackageOutcome, type PackageRefusal } from './plugins-seam';
+import { packageActs, type Catalog, type PackageOutcome } from './plugins-seam';
 import { pluginFacts, pluginRegistry, subscribedKinds, testedChannels } from './plugins-state';
 import { here, messageOf } from './state';
 import { readUnavailable } from './unavailable';
@@ -140,7 +140,7 @@ async function run(key: string, work: () => Promise<string | null>): Promise<voi
 }
 
 /** What a package act printed, said as the page says it: a refusal is thrown, so it is said as one. */
-function settled(outcome: PackageOutcome | PackageRefusal, done: string): string {
+function settled(outcome: PackageOutcome, done: string): string {
     if (outcome.error) throw new Error(outcome.error.message || outcome.error.code || t('plugins.act.refused'));
     const failed = ('plugins' in outcome ? (outcome.plugins ?? []) : []).filter((each) => each.state === 'failed');
     if (failed.length > 0)
@@ -617,7 +617,15 @@ export function pluginsView(): Html {
                                         ({ facts, standing }) =>
                                             html`<li class="pl-row" data-state="${standing.state}">
                                                 <div class="pl-who">
-                                                    <div class="pl-name">${nameOf(facts.plugin)}</div>
+                                                    <div class="pl-name">
+                                                        <button
+                                                            class="pl-link"
+                                                            type="button"
+                                                            ${act('plugins.open', facts.plugin.id)}
+                                                        >
+                                                            ${nameOf(facts.plugin)}
+                                                        </button>
+                                                    </div>
                                                     <div class="pl-meta">
                                                         ${t(kindKey(facts.plugin.kind))} · ${facts.plugin.version}
                                                     </div>

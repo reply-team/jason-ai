@@ -621,7 +621,8 @@ notification failed, its channel's binding is refused, or a run of a kind it is 
 **Unavailable** (the runtime's own word, with its repair), **Off** (its channel is switched off) and **Working**. Those
 that wait on you come first. A line under the word says what is left to do or what happened last, and a mark says
 **Update x.y.z** where the running release publishes a newer package. Each row has one act: **Set up**, **Fix** or
-**Open** opens the plugin's own page, **Turn on** switches its channel on. The head carries **Reload**, which asks
+**Open** opens the plugin's own page, **Update** places the newer package where the desktop can, **Turn on** switches
+its channel on; the plugin's name opens its page too. The head carries **Reload**, which asks
 `plugin.reload` as `jason plugin reload` does, and a line saying how many plugins are loaded since when and whether the
 last reload was accepted; a refused one is an alert with each reason the runtime gave. Below the list, **From the
 catalog** shows the packages the release publishes and this installation has not installed, from `system.info`.

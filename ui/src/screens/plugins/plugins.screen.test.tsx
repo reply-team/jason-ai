@@ -38,6 +38,15 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
+/** A desktop from before the package members: it carries none of them, so the page offers the command instead. */
+function olderDesktop(): StubDesktop {
+    const desktop = chatDesktop();
+    const setup = desktop.setup as unknown as Record<string, unknown>;
+    for (const member of ['installPlugin', 'updatePlugins', 'removePlugin', 'pluginCatalog', 'pluginInfo'])
+        delete setup[member];
+    return desktop;
+}
+
 function inDesktop(desktop: StubDesktop = chatDesktop()): { fake: FakeApi; desktop: StubDesktop } {
     mode.value = 'live';
     const fake = new FakeApi()
@@ -70,7 +79,7 @@ const page = () => document.querySelector<HTMLElement>('.plugins-page')!;
 const row = (name: string) =>
     within(page())
         .getAllByRole('listitem')
-        .find((each) => each.querySelector('.pl-name')?.textContent === name)!;
+        .find((each) => each.querySelector('.pl-name')?.textContent?.trim() === name)!;
 const section = (name: string) => within(page()).getByRole('region', { name });
 
 /** The Plugins row, once the console has read the plugins and drawn its number: the row is drawn again when it comes. */
@@ -86,7 +95,8 @@ async function openPlugins(): Promise<HTMLElement> {
 
 async function openPlugin(name: string): Promise<HTMLElement> {
     await openPlugins();
-    fireEvent.click(within(row(name)).getByRole('button'));
+    // The name opens the plugin's own page, whatever the row's one act is.
+    fireEvent.click(within(row(name)).getByRole('button', { name }));
     await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
     return page();
 }
@@ -114,7 +124,7 @@ describe('the list', () => {
         await openPlugins();
         const items = within(page())
             .getAllByRole('listitem')
-            .map((each) => each.querySelector('.pl-name')?.textContent);
+            .map((each) => each.querySelector('.pl-name')?.textContent?.trim());
         expect(items).toEqual(['Team chat', 'CRM notes']);
         const chat = row('Team chat');
         expect(within(chat).getByText('Needs setup')).toBeTruthy();
@@ -140,7 +150,7 @@ describe('the list', () => {
     });
 
     it('offers what the release publishes and is not installed, with the command where this desktop cannot install', async () => {
-        inDesktop();
+        inDesktop(olderDesktop());
         await openPlugins();
         const catalog = section('From the catalog');
         expect(words(catalog)).toContain('pager-push');
@@ -252,35 +262,21 @@ describe('a plugin that writes facts', () => {
 });
 
 describe('the package acts, where the desktop carries them', () => {
-    /** The desktop's package members, as `setup` carries them, each answering what the command printed. */
-    function carrying(install: (id: string) => Promise<object>) {
-        const desktop = chatDesktop();
-        Object.assign(desktop.setup, {
-            installPlugin: install,
-            updatePlugins: async () => ({ release: '0.0.0', plugins: [], load: 'activated' }),
-            removePlugin: async (id: string) => ({ id, directory: 'x', removed: true, load: 'activated' }),
-            pluginCatalog: async () => ({
-                catalog: 'store',
-                generated_at: null,
-                skipped: 0,
-                plugins: [
-                    { id: 'pager-push', name: 'Pager push', state: 'ready', kind: 'notification', tags: [] },
-                    { id: 'crm-notes', name: 'CRM notes', state: 'ready', kind: 'subscriber', tags: [] },
-                    { id: 'later-one', name: 'Later one', state: 'coming_soon', kind: 'provider', tags: [] },
-                ],
-            }),
-        });
-        return desktop;
-    }
+    const catalogOf = {
+        catalog: 'store',
+        generated_at: null,
+        skipped: 0,
+        plugins: [
+            { id: 'pager-push', name: 'Pager push', state: 'ready' as const, kind: 'notification', tags: [] },
+            { id: 'crm-notes', name: 'CRM notes', state: 'ready' as const, kind: 'subscriber', tags: [] },
+            { id: 'later-one', name: 'Later one', state: 'coming_soon' as const, kind: 'provider', tags: [] },
+        ],
+    };
 
     it('installs from the catalog by the desktop and reads the plugins again', async () => {
-        const installed: string[] = [];
-        const { fake } = inDesktop(
-            carrying(async (id) => {
-                installed.push(id);
-                return { id, version: '1.0.0', placed: 'new', load: 'activated' };
-            }),
-        );
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        const { fake } = inDesktop(desktop);
         await openPlugins();
         const catalog = section('From the catalog');
         await waitFor(() => expect(words(catalog)).toContain('Pager push'));
@@ -288,25 +284,42 @@ describe('the package acts, where the desktop carries them', () => {
         expect(words(catalog)).toContain('Coming soon: Later one.');
         const lists = callsBeyondStart(fake, 'plugin.list').length;
         fireEvent.click(within(catalog).getByRole('button', { name: 'Install' }));
-        await waitFor(() => expect(installed).toEqual(['pager-push']));
+        await waitFor(() =>
+            expect(
+                desktop.calls.filter((call) => call.name === 'setup.installPlugin').map((call) => call.args),
+            ).toEqual([['pager-push']]),
+        );
         await waitFor(() => expect(callsBeyondStart(fake, 'plugin.list').length).toBeGreaterThan(lists));
         expect(within(page()).getByRole('button', { name: 'Update all (1)' })).toBeTruthy();
     });
 
     it('says a refusal the command printed in its own words', async () => {
-        inDesktop(
-            carrying(async () => ({
-                error: {
-                    code: 'plugin_not_published',
-                    message: 'This release does not publish pager-push.',
-                    retryable: false,
-                },
-            })),
-        );
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.installPlugin', {
+            error: {
+                code: 'plugin_not_published',
+                message: 'This release does not publish pager-push.',
+                retryable: false,
+            },
+        });
+        inDesktop(desktop);
         await openPlugins();
         const catalog = section('From the catalog');
         await waitFor(() => expect(words(catalog)).toContain('Pager push'));
         fireEvent.click(within(catalog).getByRole('button', { name: 'Install' }));
         await waitFor(() => expect(words(page())).toContain('This release does not publish pager-push.'));
+    });
+
+    it('stands the release’s own list in for a catalog that cannot be read', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            error: { code: 'plugin_catalog_unreachable', message: 'The catalog could not be read.', retryable: true },
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        const catalog = section('From the catalog');
+        await waitFor(() => expect(words(catalog)).toContain('pager-push'));
+        expect(within(catalog).getByRole('button', { name: 'Install' })).toBeTruthy();
     });
 });

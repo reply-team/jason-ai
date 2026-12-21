@@ -169,6 +169,11 @@
 .jc-console .harness .plugins-page .pl-name {
     font-weight: 600;
 }
+.jc-console .harness .plugins-page .pl-name .pl-link {
+    color: var(--ink);
+    font-weight: 600;
+    text-align: left;
+}
 .jc-console .harness .plugins-page .pl-what {
     flex: 2 1 280px;
     min-width: 0;
