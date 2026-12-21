@@ -14,7 +14,7 @@
     "plugins": [
       {
         "id": "journal-forwarder",
-        "version": "1.12.1",
+        "version": "1.12.2",
         "kind": "subscriber",
         "name": "Journal forwarder",
         "description": "Pushes each journal line of a kind it was granted, as JSON, to one URL the person names, a file in a directory they grant, or both - the smallest complete subscriber.",
@@ -202,7 +202,7 @@
       },
       {
         "id": "ntfy",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "kind": "notification",
         "name": "ntfy",
         "description": "Delivers Jason's notifications to an ntfy topic - the pointer the runtime composes, and nothing else.",
@@ -283,7 +283,7 @@
       },
       {
         "id": "slack",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "kind": "notification",
         "name": "Slack",
         "description": "Delivers Jason's notifications to a Slack channel - the pointer the runtime composes, and nothing else.",
@@ -371,7 +371,7 @@
       },
       {
         "id": "telegram",
-        "version": "1.1.1",
+        "version": "1.1.2",
         "kind": "notification",
         "name": "Telegram",
         "description": "Delivers Jason's notifications to a Telegram chat - the pointer the runtime composes, and nothing else.",

@@ -39,7 +39,7 @@ public class ReplyPackageTests
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Empty(plugin.Problems);
         Assert.Equal(PluginKind.Provider, plugin.Kind);
-        Assert.Equal("0.21.0", plugin.Version);
+        Assert.Equal("0.21.1", plugin.Version);
         Assert.StartsWith("sha256:", plugin.Digest, StringComparison.Ordinal);
         Assert.Equal(
             ["audience.availability", "audience.filter_values", "audience.preview", "audience.search", "audience.search_cancel", "audience.search_status", "campaign.activate", "campaign.create", "campaign.enroll", "campaign.get", "campaign.pause", "contact.delete", "contact.update", "conversation.classify", "conversation.close", "conversation.get", "conversation.list", "conversation.reopen", "conversation.reply", "engagement.summarize", "enrollment.list", "enrollment.stop", "list_membership.add", "message.cancel", "message.send", "message.status", "optout.record", "schedule.list", "sender.list", "social_invitation.send"],
@@ -343,7 +343,7 @@ public class ReplyPackageTests
         Assert.Equal(FailureClass.Permanent, failed.Error.Class);
         Assert.Equal("campaign_not_found", failed.Error.Code);
         Assert.Equal(ReplyPlugins.PluginId, result.Provenance.PluginId);
-        Assert.Equal("0.21.0", result.Provenance.Version);
+        Assert.Equal("0.21.1", result.Provenance.Version);
     }
 
     /// <summary>
@@ -354,7 +354,7 @@ public class ReplyPackageTests
     public void The_sign_in_step_says_what_windows_powershell_takes()
     {
         var readme = File.ReadAllText(Path.Combine(ReplyPlugins.PackageSource, "README.md")).ReplaceLineEndings("\n");
-        var step = readme[readme.IndexOf("**2. Sign in**", StringComparison.Ordinal)..readme.IndexOf("**3. Grant the program**", StringComparison.Ordinal)];
+        var step = readme[readme.IndexOf("**2. Sign in**", StringComparison.Ordinal)..readme.IndexOf("**3. Grant the program.**", StringComparison.Ordinal)];
 
         Assert.Contains("In Windows PowerShell, type `reply.cmd auth login`", step, StringComparison.Ordinal);
         Assert.Contains("PowerShell 7 and Command Prompt take `reply auth login` as written", step, StringComparison.Ordinal);
@@ -1714,11 +1714,27 @@ public class ReplyPackageTests
     }
 
     /// <summary>
-    /// The changelog opens with 0.21.0: the manifest says the package reads no setting, <c>config: []</c>, which a runtime
+    /// The changelog opens with 0.21.1, a version of words only: the README gives the commands for the grant and the global
+    /// route first, and says that its blocks hold keys to add to the settings file and are never pasted in place of it.
+    /// </summary>
+    [Fact]
+    public void The_changelog_opens_with_0_21_1_the_words_only_version()
+    {
+        var section = Flat(ChangelogSectionFromTop(0));
+
+        Assert.StartsWith(" ## 0.21.1 ", section, StringComparison.Ordinal);
+        Assert.All(
+            new[] { "Words only", "`jason plugin grant reply --exec reply`", "`jason route set --global`", "never pasted in place of the file", "Nothing the package does changes" },
+            word => Assert.Contains(word, section, StringComparison.Ordinal));
+        Assert.StartsWith(" ## 0.21.0 ", Flat(ChangelogSectionFromTop(1)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The changelog has 0.21.0: the manifest says the package reads no setting, <c>config: []</c>, which a runtime
     /// before 0.52.5 refuses, and the reply-cli it needs is unchanged.
     /// </summary>
     [Fact]
-    public void The_changelog_opens_with_0_21_0_the_settings_it_declares()
+    public void The_changelog_keeps_0_21_0_the_settings_it_declares()
     {
         var section = Flat(ChangelogSection(0));
 
@@ -1840,8 +1856,17 @@ public class ReplyPackageTests
         Assert.StartsWith(" ## 0.17.0 ", Flat(ChangelogSection(6)), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The sections newer than 0.21.0, the one the positions of <see cref="ChangelogSection"/> count from: the changelog's
+    /// older sections are held by their place after it, and a version that only words changed is held by name where it is.
+    /// </summary>
+    private const int SectionsNewerThan0210 = 1;
+
+    /// <summary>The changelog's section at this position, counted from 0.21.0 and going back, from its heading up to the next one.</summary>
+    private static string ChangelogSection(int position) => ChangelogSectionFromTop(position + SectionsNewerThan0210);
+
     /// <summary>The changelog's section at this position, newest first, from its heading up to the next one.</summary>
-    private static string ChangelogSection(int position)
+    private static string ChangelogSectionFromTop(int position)
     {
         var changelog = File.ReadAllText(Path.Combine(ReplyPlugins.PackageSource, "CHANGELOG.md")).ReplaceLineEndings("\n");
         var start = changelog.IndexOf("\n## ", StringComparison.Ordinal);

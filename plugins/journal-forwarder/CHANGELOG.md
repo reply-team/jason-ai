@@ -3,6 +3,10 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
+## 1.12.2
+
+Words only. The README gives the commands first for the grants and the settings (`jason plugin grant` and `jason plugin set-config`), as the way that changes only its own entry of the settings file, and says that every block it shows holds keys to add inside the file's one `Plugins` object, never pasted in place of the file nor as a second `Plugins` key.
+
 ## 1.12.1
 
 Words only. A new paragraph of the README, "Beside another subscriber", says that every plugin granted a kind shares that

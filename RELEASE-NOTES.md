@@ -119,9 +119,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder declares both, so a person can grant them.
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
-  missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.0,
-  Telegram, Pushover, Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.1, the journal
-  forwarder to 1.12.1 and Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
+  missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.1,
+  Telegram, Pushover, Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.2, the journal
+  forwarder to 1.12.2 and Reply to 0.21.1. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
   runtime older than 0.52.5 refuses a manifest with that section, so a package of this release does not go back with an
@@ -133,7 +133,14 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   is entered again. `jason plugin list --human` and the `plugin_grants` check of `jason status` no longer ask you to
   grant a variable that stands in for a setting holding a value, such as a token kept in the settings file or in a
   `JASON_` variable: the plugin reads the setting first, so the grant would add nothing. The Plugins page never counted
-  such a variable as setup left to do.
+  such a variable as setup left to do. The READMEs of these plugins also say how to set one up without damaging the file
+  you already have: where they show a block of `settings.json`, the commands (`jason plugin grant`, `jason plugin
+  set-config`, `jason notification name`, `jason route set`) come first, and the block is said to hold keys to add to
+  the file's one `Plugins` and `Notifications` objects, never to paste in place of it. Each notification plugin's README
+  says when the first notification comes: nothing in the first minute after the runtime starts, a burst only after about
+  60 quiet seconds, and after one that reached anybody the next waits `Notifications:MinIntervalMinutes`, 30 by default,
+  while `jason notification test` does not wait. The Pushover README says that an account with no active device is
+  still accepted by Pushover, so Jason records `delivered` and nothing reaches a phone.
 - **A plugin's settings are given from the command line.** `jason plugin set-config <id> <key> --actor human:<Name>`
   gives one setting the plugin's manifest declares its value, and `jason plugin unset-config` takes it out, in force at
   once with no reload to run. The value is read from standard input and never from the command line, and at a terminal
@@ -142,7 +149,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   manifest does not declare is refused with nothing written, and so are a value with a line break or white space at an
   end, a text a switch does not list and a setting a `JASON_` variable gives. `jason plugin list` says which settings are
   set and which are missing, never a value. The journal records each change as `plugin_config_updated`, by the setting
-  the manifest declares and never its value, and the journal forwarder 1.12.1 declares it, so a person can grant it.
+  the manifest declares and never its value, and the journal forwarder 1.12.2 declares it, so a person can grant it.
   [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md#4-installing-reloading-and-listing).
 
 ## Fixed since 0.52.4
@@ -156,11 +163,11 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   the channel. A chat named by its `@name` was sent. The ntfy plugin had the same fault for a topic of digits only, and
   the Slack plugin for a channel name of digits only (`/channel type`), whether written by hand or by Jason Desktop's
   Slack setup. The Telegram plugin from 1.0.3, the ntfy plugin from 1.0.6 and the Slack plugin from 1.0.1 take the
-  number and send it as text, and this release publishes 1.1.1 of the Telegram plugin and 1.1.0 of the other two. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
+  number and send it as text, and this release publishes 1.1.2 of the Telegram plugin and 1.1.1 of the other two. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
   channel of that number's digits (`100000`, `2`); the Slack plugin's README says to write such a channel by its id.
   What brings them depends on how you update Jason. Jason Desktop's update item places them when the new version first
   starts, with nothing to type. In a terminal, `jason update apply` replaces them and prints lines such as
-  `plugins: telegram 1.0.0 -> 1.1.1`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
+  `plugins: telegram 1.0.0 -> 1.1.2`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
   `jason update apply`, run `jason plugin update`, or `jason plugin update telegram`, `jason plugin update ntfy` or
   `jason plugin update slack` for one of the three. A package edited on this machine is left as it is, and
   `jason plugin install <id> --replace` brings this release's, dropping the edit. A package that was never placed here

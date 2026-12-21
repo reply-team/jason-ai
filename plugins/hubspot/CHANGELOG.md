@@ -2,6 +2,10 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.2
+
+Words only. The README's section on creating contacts gives the command first, as the way that changes only its own entry of the settings file, and says that the line it shows is a key to add inside the file's one `Plugins` object, never pasted in place of the file nor as a second `Plugins` key.
+
 ## 1.1.1
 
 Words only. The README says that five of the six kinds read the person's address with `contact.get`, and that without

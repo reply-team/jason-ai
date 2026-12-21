@@ -61,7 +61,26 @@ listed in that release's `checksums.txt`, and the Jason you run installs the one
 jason plugin install resend-email
 ```
 
-**2. Name it, grant it and give it the key and the addresses**, in `~/.jason/config/settings.json`:
+**2. Name it, grant it and give it the key and the addresses.** The commands come first, because each changes only its
+own entry of the settings file and so cannot damage the rest of it, and each reloads the plugins in the same act:
+
+```sh
+jason plugin grant resend-email --http api.resend.com --actor human:<Your name>
+jason plugin set-config resend-email api_key --actor human:<Your name>
+jason plugin set-config resend-email from --actor human:<Your name>
+jason plugin set-config resend-email to --actor human:<Your name>
+jason notification name resend-email --actor human:<Your name>
+```
+
+Each `set-config` asks for the value without showing it, or reads it from standard input, and never takes it as an
+argument, so the key stays out of your shell's history. `jason notification name resend-email` names the channel as the
+`Notifications` entry does, with no binding. `jason plugin list --human` says which of the three are set and which are
+missing.
+
+**Or write the same entries by hand**, in `~/.jason/config/settings.json`. The block below shows only the keys to
+**add**: put them inside the `Notifications` and `Plugins` objects the file already has, beside what is there, and make
+either object only where the file has none. Never paste the block in place of the file, which may hold `Routes`, `Roles`
+and grants for other plugins, and never as a second `Plugins` key beside the first.
 
 ```json
 {
@@ -99,20 +118,6 @@ environment of the runtime, not of your shell. A runtime started at logon, by a 
 `systemd --user` unit, has the account's logon environment, not your shell's profile, so set them as user environment
 variables there. Each is read from the settings first and from its variable where the settings say nothing.
 
-**The three can be set from the command line instead**, which writes the same keys under `Plugins:Config:resend-email`
-and reloads the plugins in the same act:
-
-```sh
-jason plugin set-config resend-email api_key --actor human:<Your name>
-jason plugin set-config resend-email from --actor human:<Your name>
-jason plugin set-config resend-email to --actor human:<Your name>
-```
-
-Each asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so the
-key stays out of your shell's history. `jason notification name resend-email --actor human:<Your name>` names the channel
-as the `Notifications` entry does, with no binding. `jason plugin list --human` says which of the three are set and which
-are missing.
-
 **3. Reload:**
 
 ```sh
@@ -122,6 +127,12 @@ jason plugin list --human
 
 `resend-email` is listed `valid`, of kind `notification`. The next burst of waiting things is sent to your inbox as well
 as shown as a toast.
+
+**When the first one comes.** Not at once: nothing is sent in the first minute after the runtime starts, and a burst of
+waiting things is sent only after about 60 quiet seconds (`Notifications:QuietSeconds`). After a notification that
+reached anybody, the toast included, the next waits `Notifications:MinIntervalMinutes`, 30 by default.
+`jason notification test resend-email` checks the channel at once, without waiting. [The notifications
+page](../../docs/notifications.md#2-when) has the rule.
 
 **4. Check:**
 

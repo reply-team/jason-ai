@@ -110,23 +110,28 @@ written is found and not written again.
 ## Creating contacts
 
 By default a fact about a person HubSpot holds no contact for is skipped. To have the plugin create the contact for a
-message Jason sent, set `create_contacts` to `true`:
-
-```json
-{ "Plugins": { "Config": { "hubspot": { "create_contacts": "true" } } } }
-```
-
-and run `jason plugin reload`. Write it as the quoted text `"true"`, as above, or with the command below. The boolean `true`
-without quotes also turns creating on, since a setting comes to a plugin as text and arrives as `True`, which the plugin
-reads without regard to case; but it is not one of the two texts the manifest lists, so `jason plugin list` and the
-Plugins page say the key is set without saying which. Any other value leaves creating off.
-The command line writes the same key and reloads the plugins in the same act:
+message Jason sent, set `create_contacts` to `true`. The command comes first, because it changes only its own entry of the
+settings file and so cannot damage the rest of it, and it reloads the plugins in the same act:
 
 ```sh
 echo true | jason plugin set-config hubspot create_contacts --actor human:<Your name>
 ```
 
-It takes the two texts the manifest lists for the setting, `true` and `false`, and no other, and `jason plugin list`
+Or write the key by hand, in `~/.jason/config/settings.json`, and run `jason plugin reload`. The line below shows only the
+key to **add**: put it inside the `Plugins` object the file already has, and inside its `Config` object where it has one,
+beside what is there. Never paste it in place of the file, which may hold `Routes`, `Roles` and grants for other plugins,
+and never as a second `Plugins` key beside the first.
+
+```json
+{ "Plugins": { "Config": { "hubspot": { "create_contacts": "true" } } } }
+```
+
+Write it as the quoted text `"true"`, as above, or with the command. The boolean `true`
+without quotes also turns creating on, since a setting comes to a plugin as text and arrives as `True`, which the plugin
+reads without regard to case; but it is not one of the two texts the manifest lists, so `jason plugin list` and the
+Plugins page say the key is set without saying which. Any other value leaves creating off.
+
+The command takes the two texts the manifest lists for the setting, `true` and `false`, and no other, and `jason plugin list`
 says which of the two the key holds; a value written by hand that is neither is listed as set without saying which,
 though the plugin reads `True` as on.
 
