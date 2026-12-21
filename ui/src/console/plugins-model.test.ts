@@ -12,6 +12,7 @@ import {
     factsOf,
     failerOf,
     guideOf,
+    knownEnough,
     leftToDo,
     ordered,
     rowActOf,
@@ -450,6 +451,40 @@ describe('a subscriber whose last run of a kind failed', () => {
         ]);
     });
 
+    it('stays undelivered after a later run it skipped, and works again once a later one wrote or had already written', () => {
+        const said = (id: string, outcome: string) =>
+            run({ id, status: 'succeeded', envelope: { hubspot: { outcome, reason: 'channel_not_email' } } });
+        expect(of([said('sbr_3', 'skipped'), refused]).state).toBe('cannot_deliver');
+        expect(of([said('sbr_4', 'skipped'), said('sbr_3', 'skipped'), refused]).undelivered).toEqual({
+            what: 'run_failed',
+            kind: 'suppression_added',
+            reason: 'hubspot_unauthorized',
+            at: '2026-10-16T09:00:02.000Z',
+        });
+        expect(of([said('sbr_3', 'written'), refused]).state).toBe('working');
+        expect(of([said('sbr_3', 'already_written'), refused]).state).toBe('working');
+        expect(of([said('sbr_4', 'skipped'), said('sbr_3', 'written'), refused]).state).toBe('working');
+    });
+
+    it('knows enough of a kind once each plugin of its chain has a run that decides its state', () => {
+        const skipped = run({ id: 'sbr_3', status: 'succeeded', envelope: { hubspot: { outcome: 'skipped' } } });
+        const running = run({ id: 'sbr_4', status: 'running', ended_at: null });
+        expect(knownEnough([], ['hubspot'])).toBe(true);
+        expect(knownEnough([written], ['hubspot'])).toBe(true);
+        expect(knownEnough([refused], ['hubspot'])).toBe(true);
+        expect(knownEnough([skipped], ['hubspot'])).toBe(false);
+        expect(knownEnough([running], ['hubspot'])).toBe(false);
+        expect(knownEnough([running, skipped, refused], ['hubspot'])).toBe(true);
+        // A run another plugin skipped decides nothing for it, and one this plugin wrote decides it alone.
+        const mixed = run({
+            id: 'sbr_5',
+            status: 'succeeded',
+            envelope: { hubspot: { outcome: 'written' }, pipedrive: { outcome: 'skipped' } },
+        });
+        expect(knownEnough([mixed], ['hubspot', 'pipedrive'])).toBe(false);
+        expect(knownEnough([mixed, written], ['hubspot', 'pipedrive'])).toBe(true);
+    });
+
     it('is not blamed for a run another plugin of the chain failed', () => {
         const other = run({
             id: 'sbr_1',
@@ -542,6 +577,27 @@ describe('the guide a plugin’s page links to', () => {
             guide: `${folder}ntfy`,
             site: null,
         });
+    });
+
+    it('links a published release’s own tag, and main only from a build that is no release', () => {
+        const tag = (version: string) => `https://github.com/reply-team/jason-ai/tree/v${version}/plugins/`;
+        const ntfy = plugin({ id: 'ntfy', kind: 'notification', homepage: `${folder}ntfy` });
+        const reply = plugin({ id: 'reply', kind: 'provider', homepage: 'https://reply.io' });
+        for (const version of ['0.52.5', '0.53.0-rc.1']) {
+            expect(guideOf(facts({ plugin: ntfy, released: released('ntfy') }), version), version).toEqual({
+                guide: `${tag(version)}ntfy`,
+                site: null,
+            });
+            expect(guideOf(facts({ plugin: reply, released: released('reply') }), version), version).toEqual({
+                guide: `${tag(version)}reply`,
+                site: 'https://reply.io',
+            });
+        }
+        for (const version of ['0.52.5-dev', '0.0.0-recorded', '0.52.5+abc', null])
+            expect(guideOf(facts({ plugin: ntfy, released: released('ntfy') }), version), String(version)).toEqual({
+                guide: `${folder}ntfy`,
+                site: null,
+            });
     });
 
     it('is the homepage of a package the release does not publish, and nothing where it names none', () => {

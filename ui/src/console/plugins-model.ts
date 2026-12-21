@@ -275,17 +275,36 @@ export function standingOf(facts: PluginFacts): Standing {
 }
 
 /**
- * The first kind it is told about whose last run that ended, ended failed at this plugin's handler: a run still running
- * leaves it so, and only a later run that succeeded ends it.
+ * The first kind it is told about whose last run that decides it, failed at this plugin's handler: a run still running, or
+ * one this plugin skipped, leaves it so, and only a later run it wrote, or had already written, ends it.
  */
 function runFailedOf(facts: PluginFacts): Undelivered | null {
     for (const kind of facts.kinds) {
-        const ended = facts.runs?.[kind.kind]?.find((each) => each.status === 'succeeded' || each.status === 'failed');
-        if (ended?.status === 'failed' && ended.failure?.plugin_id === facts.plugin.id)
-            return { what: 'run_failed', kind: kind.kind, reason: ended.failure.code, at: ended.ended_at };
+        const decided = facts.runs?.[kind.kind]?.find((each) => decides(each, facts.plugin.id));
+        if (decided?.status === 'failed' && decided.failure?.plugin_id === facts.plugin.id)
+            return { what: 'run_failed', kind: kind.kind, reason: decided.failure.code, at: decided.ended_at };
     }
     return null;
 }
+
+/**
+ * Whether a run decides a plugin's state: one that failed, or one that succeeded where the plugin's own part of the
+ * envelope says it wrote, or had already written; a part that says no word is read as written, as the page reads it.
+ */
+function decides(run: SubscriptionRun, id: string): boolean {
+    if (run.status === 'failed') return true;
+    if (run.status !== 'succeeded') return false;
+    const own = run.envelope?.[id];
+    const outcome = typeof own === 'object' && own !== null ? (own as { outcome?: unknown }).outcome : undefined;
+    return typeof outcome !== 'string' || outcome === 'written' || outcome === 'already_written';
+}
+
+/**
+ * Whether a kind's runs, newest first, as far as they were read, hold for each plugin of its chain a run that decides its
+ * state: until they do, an earlier run is read too. No run at all is enough.
+ */
+export const knownEnough = (runs: readonly SubscriptionRun[], chain: readonly string[]): boolean =>
+    runs.length === 0 || chain.every((id) => runs.some((each) => decides(each, id)));
 
 /** Whether a state is one that waits on the person: the sidebar counts these. */
 export const needsPerson = (state: PluginState): boolean =>
@@ -314,21 +333,30 @@ export function factsOf(
     }));
 }
 
-/** Where the guides of the packages the release publishes stand: each package's README, in its own folder. */
-export const releasedGuides = 'https://github.com/reply-team/jason-ai/tree/main/plugins/';
+/** Where the guides of the packages a build carries stand: each package's README, in its folder at `ref`. */
+const guidesAt = (ref: string): string => `https://github.com/reply-team/jason-ai/tree/${ref}/plugins/`;
+
+/** A version a release is published under, as its tag names it: a final one or a candidate. */
+const releaseVersion = /^\d+\.\d+\.\d+(-rc\.\d+)?$/;
 
 /**
- * The guide a plugin's page links to, and its homepage where that is a different place: for a package the release
- * publishes, the README it carries in the release's plugins folder; for any other, its manifest's homepage.
+ * The guide a plugin's page links to, and its homepage where that is a different place. For a package the release
+ * publishes, it is the README the package carries, in the tree of the release the runtime is (`v<version>`, its tag),
+ * and in main only for a build that is no release: one from a checkout, say, whose version is `-dev`. For any other
+ * package, it is its manifest's homepage.
  */
-export function guideOf(facts: Pick<PluginFacts, 'plugin' | 'released'>): {
-    guide: string | null;
-    site: string | null;
-} {
+export function guideOf(
+    facts: Pick<PluginFacts, 'plugin' | 'released'>,
+    version: string | null = null,
+): { guide: string | null; site: string | null } {
     const { homepage, id } = facts.plugin;
     if (facts.released === null) return { guide: homepage, site: null };
-    const guide = releasedGuides + id;
-    return { guide, site: homepage === null || homepage === guide ? null : homepage };
+    const guide = guidesAt(version !== null && releaseVersion.test(version) ? `v${version}` : 'main') + id;
+    // A homepage that is the same README in main is no other place.
+    return {
+        guide,
+        site: homepage === null || homepage === guide || homepage === guidesAt('main') + id ? null : homepage,
+    };
 }
 
 /**
