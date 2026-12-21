@@ -108,6 +108,7 @@ function pages(): Built {
         here().dock.show('campaigns'),
     );
     screen('accounts', 'page', t('nav.accounts'), '');
+    screen('plugins', 'page', t('nav.plugins'), t('palette.words.plugins'));
     screen('performance', 'page', t('nav.performance'), '');
     add('page:activity', 'page', t('palette.page.activity'), t('palette.words.activity'), () =>
         here().dock.show('activity'),
