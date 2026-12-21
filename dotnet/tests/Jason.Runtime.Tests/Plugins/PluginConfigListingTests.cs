@@ -149,6 +149,10 @@ public sealed class PluginConfigListingTests
         Assert.Null(plugin.Config.Missing);
     }
 
+    /// <summary>
+    /// A granted variable that holds text stands in for its setting, one taken back does not, and the verbs that change a
+    /// grant answer the settings as the load they ran left them.
+    /// </summary>
     [Fact]
     public async Task A_granted_variable_that_holds_text_stands_in_for_its_setting_and_an_ungranted_one_does_not()
     {
@@ -164,11 +168,16 @@ public sealed class PluginConfigListingTests
         Assert.Equal([TokenVariable], granted.Config.Variables);
         Assert.Empty(granted.Config.Missing!);
 
-        TestPlugins.Grant(api.Paths, Id, env: []);
-        var reloaded = Assert.Single((await api.PostOkAsync<PluginRegistryDto>(Operations.PluginReload, new { Reason = "the grant was taken back" }, Ct)).Plugins);
-        Assert.Empty(reloaded.Config.Variables);
-        Assert.Equal(["token"], reloaded.Config.Missing);
+        var revoked = Assert.Single((await api.PostOkAsync<PluginRegistryDto>(Operations.PluginRevoke, Grant(TokenVariable), Ct)).Plugins);
+        Assert.Empty(revoked.Config.Variables);
+        Assert.Equal(["token"], revoked.Config.Missing);
+
+        var regranted = Assert.Single((await api.PostOkAsync<PluginRegistryDto>(Operations.PluginGrant, Grant(TokenVariable), Ct)).Plugins);
+        Assert.Equal([TokenVariable], regranted.Config.Variables);
+        Assert.Empty(regranted.Config.Missing!);
     }
+
+    private static object Grant(string variable) => new { plugin_id = Id, capability = "env", entry = variable, reason = "a stand-in for the test" };
 
     /// <summary>
     /// A channel named with a destination reads that destination's keys, as its code does, and nothing stands in for them:
