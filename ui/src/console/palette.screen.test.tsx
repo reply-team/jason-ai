@@ -112,7 +112,7 @@ describe('the Search row', () => {
             within(menu())
                 .getAllByRole('button')
                 .map((each) => each.textContent?.replace(/\s+/g, ' ').trim().replace(/ \d+$/, '')),
-        ).toEqual(['SearchCtrl K', 'Needs you', 'Feed', 'Accounts']);
+        ).toEqual(['SearchCtrl K', 'Needs you', 'Feed', 'Accounts', 'Plugins']);
         cleanup();
         mode.value = 'demo';
         renderConsole();

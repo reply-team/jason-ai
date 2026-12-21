@@ -1,0 +1,494 @@
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { session } from '../../api/session';
+import { Console } from '../../console/console';
+import { attention } from '../../console/needs';
+import * as consoleCampaigns from '../../console/campaigns';
+import { resetPluginsPage } from '../../console/plugins-page';
+import { chats, lines, setup, setupError } from '../../console/state';
+import { activatePlugins } from '../../platform/plugin';
+import { mode } from '../../platform/mode';
+import { browserPlugins } from '../../plugins';
+import { route } from '../../router';
+import * as classicCampaigns from '../campaigns/store';
+import { chatDesktop, stubCatalog, stubStream, type StubDesktop } from '../../test/desktop';
+import type { DesktopPluginCatalog } from '../../platform/desktop';
+import { callsBeyondStart, FakeApi, watch } from '../../test/fake-api';
+import { agentHeads } from '../../test/agent-head';
+
+// The Plugins page against one recorded story (PluginsPageExchangesTests): team-chat, a notification plugin named as a
+// channel and granted nothing yet, beside crm-notes, a subscriber granted what it asks for, which the release publishes
+// newer, and pager-push, which the release publishes and this installation has not installed. The desktop's package acts
+// and catalog reads are the stand-in's members of its seam (`setup.installPlugin` and the rest), answered as a test names
+// in `pluginAnswers`, else as the CLI would.
+
+const words = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+beforeEach(() => {
+    setup.value = null;
+    setupError.value = null;
+    chats.value = {};
+    lines.value = [];
+    attention.loaded.value = false;
+    attention.detail.value = null;
+    attention.approvals.value = [];
+    attention.questions.value = [];
+    consoleCampaigns.campaigns.value = [];
+    consoleCampaigns.read.value = false;
+    classicCampaigns.shown.value = null;
+    resetPluginsPage();
+});
+
+afterEach(() => cleanup());
+
+function inDesktop(desktop: StubDesktop = chatDesktop()): { fake: FakeApi; desktop: StubDesktop } {
+    mode.value = 'live';
+    const fake = new FakeApi()
+        .answer('system.info', 'system.info/plugins-page')
+        .answer('approval.list', 'approval.list/empty')
+        .answer('decision.list', 'decision.list/empty')
+        .answer('campaign.list', 'campaign.list/screen')
+        .answer('campaign.summary', 'campaign.summary/all')
+        .answer('plugin.list', 'plugin.list/plugins-page')
+        .answer('route.list', 'route.list/empty')
+        .answer('subscription.list', 'subscription.list/plugins-page')
+        .answer('ui.tokens', 'ui.tokens/two');
+    watch(agentHeads(fake));
+    activatePlugins(browserPlugins);
+    localStorage.clear();
+    location.hash = '';
+    route.value = { screen: 'attention' };
+    session.clear();
+    localStorage.setItem(
+        'jason.ui.session',
+        JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
+    );
+    render(<Console api={fake} desktop={desktop} stream={stubStream().stream} />);
+    return { fake, desktop };
+}
+
+const side = () => within(document.querySelector<HTMLElement>('.side')!);
+const menu = () => side().getByRole('navigation', { name: 'Menu' });
+const page = () => document.querySelector<HTMLElement>('.plugins-page')!;
+const row = (name: string) =>
+    within(page())
+        .getAllByRole('listitem')
+        .find((each) => each.querySelector('.pl-name')?.textContent === name)!;
+const section = (name: string) => within(page()).getByRole('region', { name });
+
+/** The Plugins row, once the console has read the plugins and drawn its number: the row is drawn again when it comes. */
+const pluginsRow = () => within(menu()).getByRole('button', { name: /^Plugins/ });
+
+async function openPlugins(): Promise<HTMLElement> {
+    await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
+    fireEvent.click(pluginsRow());
+    await waitFor(() => expect(within(page()).getByRole('heading', { name: 'Plugins', level: 1 })).toBeTruthy());
+    await waitFor(() => expect(row('Team chat')).toBeTruthy());
+    return page();
+}
+
+/**
+ * Opens a plugin's own page from its row; a row whose one act is Update (a working plugin the release publishes newer)
+ * opens nothing, so its page is reached by its address, as Search and a link reach it.
+ */
+async function openPlugin(name: string, id?: string): Promise<HTMLElement> {
+    await openPlugins();
+    const opens = within(row(name)).queryByRole('button', { name: /^(Open|Set up|Fix)$/ });
+    if (opens !== null) fireEvent.click(opens);
+    else route.value = { screen: 'plugins', id: id! };
+    await waitFor(() => expect(within(page()).getByRole('heading', { name, level: 1 })).toBeTruthy());
+    return page();
+}
+
+describe('the sidebar', () => {
+    it('has Plugins after Accounts, with the number of plugins that wait on the person', async () => {
+        inDesktop();
+        await waitFor(() =>
+            expect(
+                within(menu())
+                    .getByRole('button', { name: /^Plugins/ })
+                    .querySelector('.count')?.textContent,
+            ).toBe('1'),
+        );
+        const names = within(menu())
+            .getAllByRole('button')
+            .map((each) => words(each).replace(/ \d+$/, ''));
+        expect(names.slice(names.indexOf('Accounts'))).toEqual(['Accounts', 'Plugins']);
+    });
+});
+
+describe('the list', () => {
+    it('puts the plugin that needs setup first, says what it waits on, and marks a newer version', async () => {
+        inDesktop();
+        await openPlugins();
+        const items = within(page())
+            .getAllByRole('listitem')
+            .map((each) => each.querySelector('.pl-name')?.textContent);
+        expect(items).toEqual(['Team chat', 'CRM notes']);
+        const chat = row('Team chat');
+        expect(within(chat).getByText('Needs setup')).toBeTruthy();
+        expect(words(chat)).toContain('Notifications · 1.0.1');
+        expect(words(chat)).toContain('Left to do: allow it to reach chat.example.org.');
+        expect(within(chat).getByRole('button', { name: 'Set up' })).toBeTruthy();
+        const crm = row('CRM notes');
+        expect(within(crm).getByText('Working')).toBeTruthy();
+        expect(within(crm).getByText('Update 1.0.3')).toBeTruthy();
+        expect(words(crm)).toContain('CRM and data · 1.0.2');
+        expect(words(crm)).toContain('Writes 3 kinds of facts. Nothing is waiting.');
+        expect(words(page())).toContain('1 needs you');
+    });
+
+    it('says when the plugins were loaded and that the last reload was accepted, and reloads them', async () => {
+        const { fake } = inDesktop();
+        fake.answer('plugin.reload', 'plugin.reload/plugins-page');
+        await openPlugins();
+        expect(words(page())).toContain('2 plugins loaded');
+        expect(words(page())).toContain('The last reload was accepted.');
+        fireEvent.click(within(page()).getByRole('button', { name: 'Reload' }));
+        await waitFor(() => expect(fake.sent('plugin.reload')).toEqual({}));
+        await waitFor(() => expect(words(page())).toContain('Reloaded.'));
+    });
+
+    it('reads the plugins again after a refused reload, and says each reason in the header', async () => {
+        const { fake } = inDesktop();
+        fake.answer('plugin.reload', 'plugin.reload/plugins-page-refused').answerAnyRequest('plugin.list', () =>
+            fake.sent('plugin.reload') === undefined ? 'plugin.list/plugins-page' : 'plugin.list/plugins-page-refused',
+        );
+        await openPlugins();
+        const lists = callsBeyondStart(fake, 'plugin.list').length;
+        fireEvent.click(within(page()).getByRole('button', { name: 'Reload' }));
+        await waitFor(() => expect(callsBeyondStart(fake, 'plugin.list').length).toBeGreaterThan(lists));
+        await waitFor(() => expect(words(page())).toContain('The last reload was refused'));
+        expect(words(page())).not.toContain('The last reload was accepted.');
+        const alerts = within(page())
+            .getAllByRole('alert')
+            .map((each) => words(each));
+        expect(alerts.some((each) => each.includes("half-written: 'colour' is not a field"))).toBe(true);
+        expect(alerts.some((each) => each.startsWith('The plugin reload was rejected'))).toBe(true);
+    });
+
+    it('offers what the release publishes with the command, where an earlier desktop carries no package acts', async () => {
+        const desktop = chatDesktop();
+        for (const name of ['installPlugin', 'updatePlugins', 'removePlugin', 'pluginCatalog', 'pluginInfo'])
+            Reflect.deleteProperty(desktop.setup, name);
+        inDesktop(desktop);
+        await openPlugins();
+        const catalog = section('From the catalog');
+        expect(words(catalog)).toContain('pager-push');
+        expect(words(catalog)).toContain('jason plugin install pager-push');
+        expect(within(catalog).queryByRole('button', { name: 'Install' })).toBeNull();
+        expect(within(page()).queryByRole('button', { name: /Update all/ })).toBeNull();
+    });
+});
+
+/** A catalog with the release's package, an installed one, one of another source, and seven coming soon. */
+const catalogOf: DesktopPluginCatalog = {
+    ...stubCatalog,
+    plugins: [
+        { id: 'pager-push', name: 'Pager push', state: 'ready', kind: 'notification', tags: [] },
+        { id: 'crm-notes', name: 'CRM notes', state: 'ready', kind: 'crm', tags: [] },
+        { id: 'outside-one', name: 'Outside one', state: 'ready', kind: 'crm', tags: [] },
+        ...['Salesforce', 'Gmail', 'Outlook', 'Apollo', 'Google Sheets', 'Zendesk', 'Intercom'].map((name) => ({
+            id: name.toLowerCase().replace(' ', '-'),
+            name,
+            state: 'coming_soon' as const,
+            kind: 'crm',
+            tags: [],
+        })),
+    ],
+};
+
+describe('the package acts and the catalog, by the desktop', () => {
+    it('offers Install only for what the release publishes, with the catalog’s description, and ends with what is coming', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.pluginInfo', {
+            catalog: catalogOf.catalog,
+            id: 'pager-push',
+            name: 'Pager push',
+            description: 'Jason’s notifications as a push to your phone.',
+            state: 'ready',
+            kind: 'notification',
+            author: null,
+            source_type: null,
+            category: null,
+            tags: [],
+            version: '1.0.0',
+            digest: 'sha256:0000',
+            license: 'MIT',
+            stars: null,
+            repo: null,
+            path: null,
+            url: null,
+            operations: [],
+            capabilities: null,
+            install_command: 'jason plugin install pager-push',
+        });
+        const { fake } = inDesktop(desktop);
+        await openPlugins();
+        const catalog = () => section('From the catalog');
+        await waitFor(() => expect(words(catalog())).toContain('Jason’s notifications as a push to your phone.'));
+        expect(within(catalog()).getAllByRole('button', { name: 'Install' })).toHaveLength(1);
+        expect(words(catalog())).toContain('Pager push');
+        expect(words(catalog())).not.toContain('CRM notes');
+        expect(words(catalog())).not.toContain('Outside one');
+        expect(words(catalog())).toContain(
+            'Coming soon: Salesforce, Gmail, Outlook, Apollo, Google Sheets, and 2 more.',
+        );
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginInfo').map((each) => each.args)).toEqual([
+            ['pager-push'],
+        ]);
+
+        fireEvent.click(within(catalog()).getByRole('button', { name: 'See the whole catalog' }));
+        await waitFor(() => expect(words(catalog())).toContain('Zendesk, and Intercom.'));
+        expect(words(catalog())).toContain(
+            'Also in the catalog, not published with this version of Jason: Outside one.',
+        );
+
+        const lists = callsBeyondStart(fake, 'plugin.list').length;
+        fireEvent.click(within(catalog()).getByRole('button', { name: 'Install' }));
+        await waitFor(() =>
+            expect(
+                desktop.calls.filter((each) => each.name === 'setup.installPlugin').map((each) => each.args),
+            ).toEqual([['pager-push']]),
+        );
+        await waitFor(() => expect(callsBeyondStart(fake, 'plugin.list').length).toBeGreaterThan(lists));
+        await waitFor(() => expect(words(page())).toContain('Installed.'));
+        await waitFor(() =>
+            expect(desktop.calls.filter((each) => each.name === 'setup.pluginCatalog')).toHaveLength(2),
+        );
+        expect(within(page()).getByRole('button', { name: 'Update all (1)' })).toBeTruthy();
+    });
+
+    it('draws the list with a quiet line where the catalog cannot be read', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', {
+            error: {
+                code: 'plugin_catalog_unreachable',
+                message: 'The plugin catalog could not be reached.',
+                retryable: true,
+            },
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() =>
+            expect(words(page())).toContain(
+                'The plugin catalog could not be read just now: The plugin catalog could not be reached.',
+            ),
+        );
+        expect(within(page()).queryByRole('region', { name: 'From the catalog' })).toBeNull();
+        expect(words(row('CRM notes'))).toContain('Working');
+    });
+
+    it('says a refusal the command printed in its own words', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.installPlugin', {
+            error: {
+                code: 'plugin_not_published',
+                message: 'This release does not publish pager-push.',
+                retryable: false,
+            },
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() => expect(words(section('From the catalog'))).toContain('Pager push'));
+        fireEvent.click(within(section('From the catalog')).getByRole('button', { name: 'Install' }));
+        await waitFor(() => expect(words(page())).toContain('This release does not publish pager-push.'));
+        expect(words(page())).not.toContain('Installed.');
+    });
+
+    it('says a package placed while Jason was not running is loaded at its next start', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.pluginCatalog', catalogOf);
+        desktop.pluginAnswers.set('setup.installPlugin', {
+            id: 'pager-push',
+            version: '1.0.0',
+            directory: '~/.jason/plugins/pager-push',
+            digest: 'sha256:0000',
+            files: 2,
+            placed: 'new',
+            load: 'at_next_start',
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        await waitFor(() => expect(words(section('From the catalog'))).toContain('Pager push'));
+        fireEvent.click(within(section('From the catalog')).getByRole('button', { name: 'Install' }));
+        await waitFor(() =>
+            expect(words(page())).toContain(
+                'Installed. Jason was not running: it loads the plugins when it next starts.',
+            ),
+        );
+    });
+
+    it('says a package the update could not bring as a failure, never as updated', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.updatePlugins', {
+            release: '0.52.5',
+            plugins: [
+                {
+                    id: 'crm-notes',
+                    installed: '1.0.2',
+                    published: '1.0.3',
+                    state: 'failed',
+                    reason: 'the download failed',
+                },
+            ],
+        });
+        inDesktop(desktop);
+        await openPlugins();
+        fireEvent.click(within(page()).getByRole('button', { name: 'Update all (1)' }));
+        await waitFor(() => expect(words(page())).toContain('Not updated: crm-notes (the download failed).'));
+        expect(words(page())).not.toContain('Updated.');
+        expect(desktop.calls.filter((each) => each.name === 'setup.updatePlugins').map((each) => each.args)).toEqual([
+            [],
+        ]);
+    });
+
+    it('says a removal that took the package off as removed, with the runtime’s refusal of the reload beside it', async () => {
+        const desktop = chatDesktop();
+        desktop.pluginAnswers.set('setup.removePlugin', {
+            id: 'crm-notes',
+            directory: '~/.jason/plugins/crm-notes',
+            removed: true,
+            load: 'rejected',
+            error: { code: 'plugin_reload_rejected', message: 'A route names crm-notes.', retryable: false },
+        });
+        inDesktop(desktop);
+        await openPlugin('CRM notes', 'crm-notes');
+        fireEvent.click(within(page()).getByRole('button', { name: 'Remove' }));
+        const ask = within(page()).getByRole('group', { name: 'Remove CRM notes' });
+        fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
+        await waitFor(() => expect(words(page())).toContain('Removed. Its settings'));
+        expect(words(page())).toContain(
+            'The runtime did not take the change, so it keeps the plugins it had: A route names crm-notes.',
+        );
+        expect(route.value).toEqual({ screen: 'plugins' });
+    });
+});
+
+describe('a plugin that needs setup', () => {
+    it('lists what it asks for as sentences, and allows a host and takes it back', async () => {
+        const { fake, desktop } = inDesktop();
+        fake.answer('plugin.grant', 'plugin.grant/plugins-page-chat-host').answer(
+            'plugin.revoke',
+            'plugin.revoke/plugins-page-chat-host',
+        );
+        await openPlugin('Team chat');
+        expect(route.value).toEqual({ screen: 'plugins', id: 'team-chat' });
+        const access = section('Access');
+        const host = within(access)
+            .getAllByRole('group')
+            .find((each) => words(each).includes('Reach the site chat.example.org'))!;
+        expect(within(host).getByText('Not allowed')).toBeTruthy();
+        const variable = within(access)
+            .getAllByRole('group')
+            .find((each) => words(each).includes('TEAM_CHAT_WEBHOOK_ID'))!;
+        expect(words(variable)).toContain('Optional');
+        fireEvent.click(within(host).getByRole('button', { name: 'Allow' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.grant')).toEqual({
+                plugin_id: 'team-chat',
+                capability: 'http',
+                entry: 'chat.example.org',
+            }),
+        );
+        await waitFor(() => expect(within(section('Access')).getAllByText('Allowed').length).toBe(1));
+        const allowed = within(section('Access'))
+            .getAllByRole('group')
+            .find((each) => words(each).includes('Reach the site chat.example.org'))!;
+        fireEvent.click(within(allowed).getByRole('button', { name: 'Take back' }));
+        await waitFor(() => expect(fake.sent('plugin.revoke')).toEqual(fake.sent('plugin.grant')));
+        await waitFor(() => expect(within(section('Access')).queryAllByText('Allowed')).toEqual([]));
+        // A grant reads neither the plugins again, since its answer is the registry, nor the catalog.
+        expect(desktop.calls.filter((each) => each.name === 'setup.pluginCatalog')).toHaveLength(1);
+    });
+
+    it('switches its notifications off and on, and says what its settings, options and check wait for', async () => {
+        const { fake } = inDesktop();
+        fake.answer('notification.disable', 'notification.disable/plugins-page-chat').answer(
+            'notification.enable',
+            'notification.enable/plugins-page-chat',
+        );
+        await openPlugin('Team chat');
+        const notifications = () => section('Notifications to Team chat');
+        const flip = () => within(notifications()).getByRole('switch');
+        expect(flip().getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(flip());
+        await waitFor(() => expect(fake.sent('notification.disable')).toEqual({ channel: 'team-chat' }));
+        await waitFor(() => expect(flip().getAttribute('aria-checked')).toBe('false'));
+        fireEvent.click(flip());
+        await waitFor(() => expect(fake.sent('notification.enable')).toEqual({ channel: 'team-chat' }));
+        await waitFor(() => expect(flip().getAttribute('aria-checked')).toBe('true'));
+        expect(words(section('Check'))).toContain('Nothing sent yet.');
+        expect(page().querySelector('[data-placeholder="test-message"]')).not.toBeNull();
+        expect(page().querySelector('[data-placeholder="settings"]')).not.toBeNull();
+        expect(within(section('Options')).getByText(/does not yet list the options Team chat offers/)).toBeTruthy();
+    });
+});
+
+describe('a plugin that writes facts', () => {
+    it('says the kinds it is told about as one row of Access, with Take back all', async () => {
+        inDesktop();
+        await openPlugin('CRM notes', 'crm-notes');
+        const access = section('Access');
+        const told = within(access)
+            .getAllByRole('group')
+            .find((each) => words(each).startsWith('Be told about 3 kinds of facts'))!;
+        expect(within(told).getByText('Allowed')).toBeTruthy();
+        expect(within(told).getByRole('button', { name: 'Take back all' })).toBeTruthy();
+        expect(within(told).queryByRole('button', { name: 'Allow all' })).toBeNull();
+        expect(words(access)).not.toContain('Be told: A message was sent');
+    });
+
+    it('lists each kind it is told about, reads a kind’s runs, and sends one chosen kind’s earlier facts again', async () => {
+        const { fake } = inDesktop();
+        fake.answer('subscription.runs', 'subscription.runs/plugins-page-sent').answer(
+            'subscription.rewind',
+            'subscription.rewind/plugins-page-sent',
+        );
+        await openPlugin('CRM notes', 'crm-notes');
+        const writes = section('What it writes');
+        const kinds = within(writes)
+            .getAllByRole('row')
+            .slice(1)
+            .map((each) => each.querySelector('td')?.textContent);
+        expect(kinds).toEqual(['A reply arrived', 'A message was sent', 'Someone was put on do-not-contact']);
+        expect(within(writes).queryByRole('button', { name: /See all/ })).toBeNull();
+        const sent = within(writes)
+            .getAllByRole('row')
+            .find((each) => words(each).startsWith('A message was sent'))!;
+        expect(within(sent).getByText('Up to date')).toBeTruthy();
+        fireEvent.click(within(sent).getByRole('button', { name: 'History' }));
+        await waitFor(() => expect(fake.sent('subscription.runs')).toEqual({ kind: 'message_sent_observed' }));
+        await waitFor(() => expect(words(section('What it writes'))).toContain('No runs yet.'));
+
+        fireEvent.click(within(section('What it writes')).getByRole('button', { name: 'Send earlier facts…' }));
+        // The question is drawn again at each choice, so each control is found afresh.
+        const ask = () => within(page()).getByRole('group', { name: 'Send earlier facts again' });
+        await waitFor(() => ask());
+        const which = () => within(ask()).getByLabelText<HTMLSelectElement>('Which facts');
+        expect(which().value).toBe('');
+        expect(within(which()).queryByRole('option', { name: /Every kind/ })).toBeNull();
+        fireEvent.input(within(ask()).getByLabelText('Recorded since'), { target: { value: '2026-10-01' } });
+        await waitFor(() =>
+            expect((within(ask()).getByLabelText('Recorded since') as HTMLInputElement).value).toBe('2026-10-01'),
+        );
+        // A day alone sends nothing: the person chooses the kind.
+        expect(within(ask()).getByRole('button', { name: 'Send again' }).hasAttribute('disabled')).toBe(true);
+        expect(callsBeyondStart(fake, 'subscription.rewind')).toEqual([]);
+        fireEvent.change(which(), { target: { value: 'message_sent_observed' } });
+        await waitFor(() =>
+            expect(within(ask()).getByRole('button', { name: 'Send again' }).hasAttribute('disabled')).toBe(false),
+        );
+        fireEvent.click(within(ask()).getByRole('button', { name: 'Send again' }));
+        await waitFor(() =>
+            expect(fake.sent('subscription.rewind')).toEqual({
+                kind: 'message_sent_observed',
+                since: '2026-10-01T00:00:00Z',
+            }),
+        );
+        expect(callsBeyondStart(fake, 'subscription.rewind')).toHaveLength(1);
+        await waitFor(() => expect(words(page())).toContain('Sent again: A message was sent.'));
+    });
+});

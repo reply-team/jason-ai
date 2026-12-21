@@ -119,7 +119,7 @@ shows before anything is typed and what you send waits, while the window is open
 Jason's mark at the top of the sidebar opens it again, with the words you typed there and did not send; it closes
 nothing, and in the Demo it opens the Demo's Start. Its box then has the caret, as a chat you open does.
 
-Under Search, Needs you, the Feed and Accounts the sidebar holds two sections, **Agents** above **Chats**, each a
+Under Search, Needs you, the Feed, Accounts and Plugins the sidebar holds two sections, **Agents** above **Chats**, each a
 header with a small plus at its right. **Agents** lists the agents that are not archived, each by the agent's name,
 with a dot for its state or amber while something waits on you, the number waiting and its age, the one active most
 recently first: by the later of its conversation's last turn and the agent's own last change, so an agent made anywhere,
@@ -201,7 +201,8 @@ agent's header instead, and the Feed by its own.
 - In the console's Live the sidebar draws the essentials:
   **Search**, whose box also opens with Ctrl K (⌘K on macOS) and finds every page, agent, chat and
   person; **Needs you**, with the number of approvals and questions waiting; the **Feed** under it; **Accounts**, where
-  an account is connected; the two sections **Agents** and **Chats**, as the Demo draws them; and **Settings** alone at the foot. The pages it
+  an account is connected; **Plugins**, with the number of installed plugins that wait on you
+  ([ui.md](ui.md#plugins)); the two sections **Agents** and **Chats**, as the Demo draws them; and **Settings** alone at the foot. The pages it
   does not draw keep their addresses and are found by **Search**; an agent opens on its **Chat** (in the desktop), **People**, **Inbox** and
   **Settings**, and **Settings** also holds **Models**, what Connect holds for the AI and its keys, and **Runtime**, what
   System holds. **Back**, at the left of Settings' head, and the Escape key, where no field, menu or dialog is using
@@ -209,7 +210,7 @@ agent's header instead, and the Feed by its own.
   say); this is kept by the page alone.
 - **Connect** shows the agent hosts found on the machine, the model keys, the Reply connection and the notification
   channels (below).
-- The other screens, People, Performance, Work items, System, Accounts and Settings, open in the same area.
+- The other screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area.
   [ui.md](ui.md) describes each.
 
 **Appearance** (Settings) offers Light, Dark and the system's, in that order. A new installation meets Light when you first choose Live (the demo's page is
