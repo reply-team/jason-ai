@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Jason.Contracts.Api;
@@ -14,7 +15,8 @@ namespace Jason.Runtime.Tests.Api;
 /// that is named as a channel and granted nothing yet, and a subscriber granted what it asks for, beside a release that
 /// publishes one of them newer and a third it has not installed. The page reads the plugins, the runtime's report and
 /// the subscribed kinds, a kind's runs, and sends a kind's earlier lines again; then a person allows the notification
-/// plugin its host and takes it back, reloads, and switches its channel off and on. Both packages are stand-ins whose
+/// plugin its host and takes it back, reloads, and switches its channel off and on; last, a package whose manifest the
+/// runtime refuses is placed beside them, a reload is refused, and the plugins are read again. Both packages are stand-ins whose
 /// manifests take the shape of the shipped channel and CRM packages, so the files never move with those packages.
 /// </summary>
 public class PluginsScreenExchangesTests
@@ -22,6 +24,21 @@ public class PluginsScreenExchangesTests
     private const string Chat = "team-chat";
     private const string Crm = "crm-notes";
     private const string Pager = "pager-push";
+    private const string Broken = "half-written";
+
+    /// <summary>A manifest with a field no manifest has, which the runtime refuses as a package problem.</summary>
+    private const string BrokenManifest =
+        """
+        manifest_version: 1
+        id: half-written
+        version: 0.1.0
+        kind: notification
+        contracts:
+          protocol: [1]
+          operations: [1]
+        colour: blue
+
+        """;
 
     /// <summary>The paired person the console puts on every write, as the UI's fake client does.</summary>
     private static readonly object Ada = new { type = "human", id = "ada" };
@@ -164,5 +181,16 @@ public class PluginsScreenExchangesTests
         Assert.False(off.Channels.Single(each => each.Channel == Chat).On);
         var on = await api.RecordAsync<NotificationsInfo>(Operations.NotificationEnable, "plugins-page-chat", new { channel = Chat, actor = Ada }, Ct);
         Assert.True(on.Channels.Single(each => each.Channel == Chat).On);
+
+        // A package with a field no manifest has: the reload is refused, and the two plugins loaded before it stay.
+        TestPlugins.Write(api.Paths, Broken, BrokenManifest, "export function invoke() { return { result: {} }; }");
+        var refused = await api.RecordErrorAsync(Operations.PluginReload, "plugins-page-refused", new { actor = Ada }, HttpStatusCode.Conflict, Ct);
+        Assert.Equal("plugin_reload_rejected", refused.Code);
+        var after = await api.RecordAsync<JsonObject>(Operations.PluginList, "plugins-page-refused", new { }, Ct);
+        Assert.Equal([Crm, Chat], after["plugins"]!.AsArray().Select(each => (string?)each!["id"]));
+        Assert.False((bool)after["last_reload"]!["activated"]!);
+        Assert.Contains(
+            after["last_reload"]!["candidates"]!.AsArray(),
+            each => (string?)each!["directory"] == Broken && each!["problems"]!.AsArray().Count > 0);
     }
 }

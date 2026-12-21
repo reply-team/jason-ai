@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { ListedPlugin, NotificationChannel, ReleasedPlugin, SubscriptionKind } from '../api/types';
+import type {
+    ListedPlugin,
+    NotificationChannel,
+    ReleasedPlugin,
+    SubscriptionKind,
+    SubscriptionRun,
+} from '../api/types';
 import {
     askedOf,
     factsOf,
+    failerOf,
     leftToDo,
     ordered,
+    rowActOf,
     standingOf,
     waitingOnPerson,
     type Asked,
@@ -41,9 +49,21 @@ const channel = (over: Partial<NotificationChannel> = {}): NotificationChannel =
 
 const facts = (over: Partial<PluginFacts> & Pick<PluginFacts, 'plugin'>): PluginFacts => ({
     channel: null,
+    notificationsOn: true,
     released: null,
     kinds: [],
+    failers: {},
     settingsMissing: [],
+    ...over,
+});
+
+const kind = (over: Partial<SubscriptionKind> & Pick<SubscriptionKind, 'kind' | 'chain'>): SubscriptionKind => ({
+    cursor: null,
+    head: null,
+    lag: 0,
+    waiting_on: [],
+    in_flight: null,
+    rest_until: null,
     ...over,
 });
 
@@ -61,6 +81,41 @@ const chat = plugin({
 const allowed = plugin({
     ...chat,
     capabilities: { ...chat.capabilities, http: { requested: ['chat.example.org'], granted: ['Chat.Example.org'] } },
+});
+
+/** ntfy as the desktop's old card set it up for a server of the person's own: that host granted, ntfy.sh not. */
+const ntfyOwnServer = plugin({
+    id: 'ntfy',
+    kind: 'notification',
+    capabilities: {
+        exec: null,
+        http: { requested: ['ntfy.sh'], granted: ['ntfy.example.com'] },
+        any_granted_host: true,
+        env: { requested: ['NTFY_TOKEN'], granted: [] },
+        api: null,
+        subscriptions: null,
+    },
+});
+
+/** Every kind journal-forwarder's manifest declares stands for many; a handful is enough to hold the rule. */
+const forwardedKinds = ['approval_superseded', 'campaign_created', 'message_sent_observed', 'reply_classified'];
+
+/** journal-forwarder forwarding by URL alone, to a receiver of the person's own, told every kind by a star. */
+const forwarderByUrl = plugin({
+    id: 'journal-forwarder',
+    kind: 'subscriber',
+    capabilities: {
+        exec: null,
+        http: { requested: ['localhost:8787'], granted: ['hooks.example.com'] },
+        any_granted_host: true,
+        env: {
+            requested: ['JOURNAL_FORWARDER_URL', 'JOURNAL_FORWARDER_TOKEN', 'JOURNAL_FORWARDER_FILE'],
+            granted: [],
+        },
+        api: null,
+        subscriptions: { requested: forwardedKinds, granted: ['*'] },
+        files: { append: true, granted: [] },
+    },
 });
 
 describe('the state word', () => {
@@ -111,23 +166,11 @@ describe('the state word', () => {
         expect(standingOf(facts({ plugin: allowed, channel: later, tested: test })).state).toBe('working');
     });
 
-    it('is Cannot deliver for a subscriber whose run is tried again', () => {
-        const crm = plugin({ id: 'crm', kind: 'subscriber' });
-        const kind: SubscriptionKind = {
-            kind: 'message_sent_observed',
-            chain: ['crm'],
-            cursor: null,
-            head: 'jrn_2',
-            lag: 1,
-            waiting_on: [],
-            in_flight: { run: 'sbr_1', line: 'jrn_2', started_at: 'a', retry_at: 'b' },
-            rest_until: null,
-        };
-        expect(standingOf(facts({ plugin: crm, kinds: [kind] })).undelivered).toEqual({
-            what: 'retrying',
-            kind: 'message_sent_observed',
-            at: 'b',
-        });
+    it('is Off for a notification plugin while Jason’s notifications are turned off, whatever its own switch says', () => {
+        const standing = standingOf(facts({ plugin: allowed, channel: channel(), notificationsOn: false }));
+        expect(standing.state).toBe('off');
+        expect(standing.notificationsOff).toBe(true);
+        expect(standingOf(facts({ plugin: allowed, channel: channel() })).notificationsOff).toBe(false);
     });
 
     it('says a newer version only where the release publishes one', () => {
@@ -142,26 +185,161 @@ describe('the state word', () => {
     });
 });
 
+describe('a host of the person’s own, where the manifest says any_granted_host', () => {
+    it('reads ntfy pointed at its own server as set up, and lists that host as allowed', () => {
+        const standing = standingOf(facts({ plugin: ntfyOwnServer, channel: channel({ channel: 'ntfy' }) }));
+        expect(standing.state).toBe('working');
+        expect(standing.missing).toEqual([]);
+        const http = askedOf(ntfyOwnServer).filter((each) => each.capability === 'http');
+        expect(
+            http.map((each) => [each.entry, each.granted, each.optional, each.grantedBy, each.beyond ?? false]),
+        ).toEqual([
+            ['ntfy.sh', false, true, null, false],
+            ['ntfy.example.com', true, true, 'ntfy.example.com', true],
+        ]);
+        expect(http[0]!.instead).toEqual(['ntfy.example.com']);
+        expect(rowActOf(http[1]!)).toBe('take_back');
+    });
+
+    it('reads journal-forwarder forwarding by URL alone as set up: no folder and no variable is a need', () => {
+        const standing = standingOf(
+            facts({
+                plugin: forwarderByUrl,
+                kinds: [kind({ kind: 'campaign_created', chain: ['journal-forwarder'] })],
+            }),
+        );
+        expect(standing.state).toBe('working');
+        expect(standing.missing).toEqual([]);
+        const files = askedOf(forwarderByUrl).find((each) => each.capability === 'files')!;
+        expect([files.granted, files.optional, rowActOf(files)]).toEqual([false, true, 'in_settings']);
+    });
+
+    it('holds a host beyond the manifest to nothing where the manifest does not say the word', () => {
+        const strict = plugin({
+            ...ntfyOwnServer,
+            capabilities: { ...ntfyOwnServer.capabilities, any_granted_host: false },
+        });
+        expect(standingOf(facts({ plugin: strict, channel: channel({ channel: 'ntfy' }) })).state).toBe('needs_setup');
+        expect(askedOf(strict).filter((each) => each.capability === 'http')).toHaveLength(1);
+    });
+});
+
 describe('what a plugin asks for', () => {
-    it('lists each entry with what grants it: itself, or a star', () => {
+    it('says the kinds it is told about as one row, granted by a star, and the star is what Take back all takes', () => {
+        const told = askedOf(forwarderByUrl).filter((each) => each.capability === 'subscriptions');
+        expect(told).toHaveLength(1);
+        expect(told[0]).toMatchObject({
+            entry: '*',
+            granted: true,
+            grantedBy: '*',
+            kinds: { requested: forwardedKinds, granted: forwardedKinds, star: true, own: [] },
+        });
+        expect(rowActOf(told[0]!)).toBe('take_back');
+    });
+
+    it('needs the kinds only while none is allowed: a person who narrowed them has set it up', () => {
+        const crm = (granted: string[]) =>
+            plugin({
+                id: 'crm',
+                kind: 'subscriber',
+                capabilities: {
+                    exec: null,
+                    http: null,
+                    env: null,
+                    api: null,
+                    subscriptions: { requested: ['a', 'b', 'c'], granted },
+                },
+            });
+        expect(standingOf(facts({ plugin: crm([]) })).missing).toEqual([
+            { what: 'grant', asked: expect.objectContaining({ capability: 'subscriptions', entry: '*' }) },
+        ]);
+        const some = askedOf(crm(['b']))[0]!;
+        expect([some.granted, some.optional, some.kinds?.own]).toEqual([false, true, ['b']]);
+        expect(standingOf(facts({ plugin: crm(['b']) })).state).toBe('working');
+    });
+
+    it('lists a star of another capability as a row of its own; a row it covers is allowed by it and has no Take back', () => {
         const starred = plugin({
             id: 'crm',
-            kind: 'subscriber',
+            kind: 'provider',
             capabilities: {
                 exec: null,
-                http: null,
+                http: { requested: ['a.example', 'b.example'], granted: ['*'] },
                 env: null,
                 api: { requested: ['read'], granted: [] },
-                subscriptions: { requested: ['a', 'b'], granted: ['*'] },
-                files: { append: true, granted: [] },
+                subscriptions: null,
             },
         });
-        expect(askedOf(starred).map((each) => [each.capability, each.entry, each.grantedBy, each.grantable])).toEqual([
-            ['api', 'read', null, true],
-            ['subscriptions', 'a', '*', true],
-            ['subscriptions', 'b', '*', true],
-            ['files', '', null, false],
+        const rows = askedOf(starred);
+        expect(rows.map((each) => [each.capability, each.entry, each.grantedBy, rowActOf(each)])).toEqual([
+            ['http', 'a.example', '*', 'by_all'],
+            ['http', 'b.example', '*', 'by_all'],
+            ['http', '*', '*', 'take_back'],
+            ['api', 'read', null, 'allow'],
         ]);
+    });
+});
+
+describe('a run tried again', () => {
+    const shared = (failers: Record<string, string> = {}) => {
+        const crm = plugin({ id: 'crm', kind: 'subscriber' });
+        const sent = kind({
+            kind: 'message_sent_observed',
+            chain: ['crm', 'journal-forwarder'],
+            lag: 1,
+            in_flight: { run: 'sbr_1', line: 'jrn_2', started_at: 'a', retry_at: 'b' },
+        });
+        return (id: string) =>
+            standingOf(facts({ plugin: id === 'crm' ? crm : forwarderByUrl, kinds: [sent], failers }));
+    };
+
+    it('is Cannot deliver for the plugin whose handler failed, and only for it', () => {
+        const of = shared({ message_sent_observed: 'journal-forwarder' });
+        expect(of('journal-forwarder').undelivered).toEqual({
+            what: 'retrying',
+            kind: 'message_sent_observed',
+            at: 'b',
+        });
+        expect(of('journal-forwarder').state).toBe('cannot_deliver');
+        expect(of('crm').state).toBe('working');
+        expect(of('crm').shared).toEqual({ kind: 'message_sent_observed', at: 'b', by: 'journal-forwarder' });
+    });
+
+    it('blames nobody while it is not known which failed, and says a plugin told the same facts did', () => {
+        const of = shared();
+        expect(of('crm').state).toBe('working');
+        expect(of('journal-forwarder').state).toBe('working');
+        expect(of('crm').shared).toEqual({ kind: 'message_sent_observed', at: 'b', by: null });
+    });
+
+    it('blames the one plugin a chain holds without asking', () => {
+        const alone = kind({
+            kind: 'message_sent_observed',
+            chain: ['crm'],
+            in_flight: { run: 'sbr_1', line: 'jrn_2', started_at: 'a', retry_at: 'b' },
+        });
+        const crm = plugin({ id: 'crm', kind: 'subscriber' });
+        expect(standingOf(facts({ plugin: crm, kinds: [alone] })).state).toBe('cannot_deliver');
+    });
+
+    it('finds the failing plugin in the run’s handlers', () => {
+        const run = (over: Partial<SubscriptionRun>): SubscriptionRun => ({
+            id: 'sbr_1',
+            kind: 'message_sent_observed',
+            line: 'jrn_2',
+            status: 'running',
+            started_at: 'a',
+            ended_at: null,
+            handlers: [
+                { plugin_id: 'crm', started_at: 'a', outcome: 'succeeded', duration_ms: 3 },
+                { plugin_id: 'journal-forwarder', started_at: 'a', outcome: 'transient', code: 'x', duration_ms: 3 },
+            ],
+            failure: null,
+            ...over,
+        });
+        expect(failerOf([run({ id: 'sbr_0' }), run({})], 'sbr_1')).toBe('journal-forwarder');
+        expect(failerOf([run({ handlers: [] })], 'sbr_1')).toBeNull();
+        expect(failerOf([], 'sbr_1')).toBeNull();
     });
 });
 
@@ -174,13 +352,14 @@ describe('the list and the count', () => {
                 last_reload: null,
                 activated: true,
             },
-            [channel()],
+            { enabled: true, channels: [channel()] },
             null,
             [],
+            {},
         );
         expect(ordered(all).map((each) => each.standing.state)).toEqual(['needs_setup', 'working']);
         expect(waitingOnPerson(all)).toBe(1);
-        expect(factsOf(null, null, null, [])).toEqual([]);
+        expect(factsOf(null, null, null, [], {})).toEqual([]);
     });
 });
 
@@ -190,17 +369,8 @@ describe('what is left to do, said in one line', () => {
         asked: { capability, entry, granted: false, grantedBy: null, optional: false, grantable: true },
     });
 
-    it('says the facts a plugin is not yet told as one count where it asks for more than one', () => {
-        const kinds = ['message_sent_observed', 'inbound_reply_observed', 'suppression_added'];
-        expect(
-            leftToDo([grant('http', 'api.example.org'), ...kinds.map((kind) => grant('subscriptions', kind))]),
-        ).toEqual([grant('http', 'api.example.org'), { what: 'kinds', count: 3 }]);
-    });
-
-    it('keeps one fact by its name, and says at most three things with the count of the rest', () => {
-        expect(leftToDo([grant('subscriptions', 'suppression_added')])).toEqual([
-            grant('subscriptions', 'suppression_added'),
-        ]);
+    it('says at most three things with the count of the rest', () => {
+        expect(leftToDo([grant('subscriptions', '*')])).toEqual([grant('subscriptions', '*')]);
         const many = ['a.example', 'b.example', 'c.example', 'd.example', 'e.example'].map((host) =>
             grant('http', host),
         );

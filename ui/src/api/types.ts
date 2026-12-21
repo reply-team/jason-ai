@@ -211,6 +211,11 @@ export type PluginConfigEntry = {
     destination_key: string | null;
     /** The only texts it takes, 2 to 16; `["true","false"]` exactly is a switch. */
     values?: string[] | null;
+    /**
+     * For an entry with `values`, the one of them the value in force equals; absent where none is set, or where the value
+     * in force is none of them ("set to something else": the key is in `set`).
+     */
+    value?: string | null;
 };
 
 /** `plugin.set_config`: one setting's value, which travels in this body and nowhere else. */
@@ -286,7 +291,8 @@ export type SubscriptionRun = {
     status: string;
     started_at: string;
     ended_at: string | null;
-    handlers: { plugin_id: string; started_at: string; outcome: string; code?: string | null; duration_ms: number }[];
+    /** Each invocation of a handler; `outcome`, `code` and `duration_ms` once it ended. */
+    handlers: { plugin_id: string; started_at: string; outcome?: string; code?: string | null; duration_ms?: number }[];
     failure: { plugin_id: string; class: string; code: string } | null;
 };
 

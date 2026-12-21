@@ -5,38 +5,51 @@ import type {
     NotificationTestRequest,
     NotificationTestResponse,
     NotificationsInfo,
+    PluginGrantRequest,
     PluginSetConfigRequest,
     PluginUnsetConfigRequest,
-    PluginGrantRequest,
     PluginRegistry,
     ReloadReport,
     SubscriptionKind,
     SubscriptionRun,
     Page,
 } from '../api/types';
-import { t } from '../platform/i18n';
+import type { DesktopPluginCatalog } from '../platform/desktop';
+import { joined, t } from '../platform/i18n';
 import type { MessageKey } from '../locale/en';
 import { route } from '../router';
 import * as shell from '../shell/shell';
 import { relative, when } from '../time/format';
 import { act, define } from './actions';
 import { html, type Html } from './html';
-import { bindingFields, declaredOf, deliveryOf, fieldOf, testedOf, type DeclaredSetting } from './plugins-contract';
+import {
+    bindingFields,
+    declaredOf,
+    deliveryOf,
+    fieldOf,
+    isOption,
+    optionValueOf,
+    testedOf,
+    type DeclaredSetting,
+} from './plugins-contract';
 import {
     askedOf,
+    failerOf,
     leftToDo,
     nameOf,
     notInstalled,
     ordered,
+    rowActOf,
     standingOf,
     type Asked,
+    type Capability,
     type LeftToDo,
     type PluginFacts,
     type PluginState,
     type Standing,
 } from './plugins-model';
-import { packageActs, type Catalog, type PackageOutcome } from './plugins-seam';
-import { pluginFacts, pluginRegistry, subscribedKinds, testedChannels } from './plugins-state';
+import { packageActs, refused } from './plugins-seam';
+import { pluginFacts, pluginRegistry, retryFailers, subscribedKinds, testedChannels } from './plugins-state';
 import { here, messageOf } from './state';
 import { readUnavailable } from './unavailable';
 
@@ -46,10 +59,16 @@ import { readUnavailable } from './unavailable';
 // desktop's; an act is one operation (`plugin.grant`, `plugin.revoke`, `plugin.reload`, `notification.enable` and
 // `disable`, `subscription.runs` and `rewind`, `plugin.set_config` and `unset_config`, `notification.name` and `test`) or
 // one member of the desktop's seam (`plugins-seam.ts`). A runtime that does not yet say a plugin's settings gets a named
-// placeholder where the settings, the naming of a channel and the test stand (`plugins-contract.ts`).
+// placeholder where the settings, the options, the naming of a channel and the test stand (`plugins-contract.ts`).
 
-/** The catalog as the desktop read it; null where it carries no catalog or has not answered. */
-const catalog = signal<Catalog | null>(null);
+/** The catalog as the desktop read it, or why it could not be read; null where it carries none or has not answered. */
+const catalog = signal<{ read: DesktopPluginCatalog } | { refused: string } | null>(null);
+/** The catalog's description of each package it offers, by id, as the desktop's `pluginInfo` answered it. */
+const descriptions = signal<Readonly<Record<string, string>>>({});
+/** Whether the whole catalog is shown, past the few names of what is coming soon. */
+const wholeCatalog = signal(false);
+/** Whether every kind a subscriber is told about is shown under What it writes, past the first few. */
+const allKinds = signal(false);
 /** What the page is doing, by the act's key; null while nothing. */
 const busy = signal<string | null>(null);
 /** What the last act refused, in the runtime's or the desktop's words; null when nothing was refused. */
@@ -64,11 +83,22 @@ const rewind = signal<{ kind: string; since: string } | null>(null);
 const removing = signal<string | null>(null);
 /** The page's reads in order: an answer to an earlier read never overwrites a later one's. */
 let reads = 0;
+/** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
+let catalogReads = 0;
+
+/** How many kinds What it writes shows before See all. */
+const fewKinds = 6;
+/** How many names of what is coming soon the catalog says before "and N more". */
+const fewSoon = 5;
 
 /** Forgets what the page held, for a console mounted afresh. */
 export function resetPluginsPage(): void {
     reads++;
+    catalogReads++;
     catalog.value = null;
+    descriptions.value = {};
+    wholeCatalog.value = false;
+    allKinds.value = false;
     busy.value = null;
     failure.value = null;
     said.value = null;
@@ -76,6 +106,7 @@ export function resetPluginsPage(): void {
     rewind.value = null;
     removing.value = null;
     subscribedKinds.value = [];
+    retryFailers.value = {};
     testedChannels.value = new Map();
 }
 
@@ -83,45 +114,71 @@ const acts = () => packageActs(here().desktop);
 
 /**
  * Reads what the page draws: the plugins (with the routes the mode strip reads beside them), the runtime's report, the
- * subscribed kinds where a subscriber is installed, and the desktop's catalog where it carries one.
+ * subscribed kinds where a subscriber is installed, and, for a kind whose run is tried again by a chain of more than one
+ * plugin, that kind's runs, to know which plugin failed. The desktop's catalog is read beside them, never awaited: once a
+ * visit, and again after an install or an update, never after every act.
  */
-export async function readPlugins(): Promise<void> {
+export async function readPlugins(options: { catalog: boolean } = { catalog: true }): Promise<void> {
     const mine = ++reads;
     const api = here().api;
     await Promise.all([readUnavailable(api), shell.load(api)]);
     if (mine !== reads) return;
-    const subscriber = pluginRegistry.value?.plugins.some((each) => each.kind === 'subscriber') ?? false;
+    if (options.catalog) void readCatalog();
     // A channel's tests are read only from a runtime that says a plugin's settings, which is the one that sends them.
     const testable =
         pluginRegistry.value?.plugins.some((each) => each.kind === 'notification' && each.config !== undefined) ??
         false;
-    const list = acts().catalog;
-    await Promise.all([
-        subscriber
-            ? api
-                  .call<Page<SubscriptionKind>>('subscription.list')
-                  .then((page) => {
-                      if (mine === reads) subscribedKinds.value = page.items;
-                  })
-                  .catch(() => undefined)
-            : Promise.resolve(),
-        testable
-            ? api
-                  .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
-                  .then((page) => {
-                      if (mine === reads) testedChannels.value = testedOf(page.items);
-                  })
-                  .catch(() => undefined)
-            : Promise.resolve(),
-        list === null
-            ? Promise.resolve()
-            : list()
-                  .then((answer) => {
-                      // A catalog that cannot be read (offline, say) is no catalog: the release's own list stands in.
-                      if (mine === reads) catalog.value = 'error' in answer ? null : answer;
-                  })
-                  .catch(() => undefined),
-    ]);
+    if (testable)
+        void api
+            .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
+            .then((lines) => {
+                if (mine === reads) testedChannels.value = testedOf(lines.items);
+            })
+            .catch(() => undefined);
+    const subscriber = pluginRegistry.value?.plugins.some((each) => each.kind === 'subscriber') ?? false;
+    if (!subscriber) return;
+    const page = await api.call<Page<SubscriptionKind>>('subscription.list').catch(() => null);
+    if (page === null || mine !== reads) return;
+    subscribedKinds.value = page.items;
+    const retried = page.items.filter((each) => each.in_flight?.retry_at != null && each.chain.length > 1);
+    const failers: Record<string, string> = {};
+    for (const kind of retried) {
+        const runs = await api.call<Page<SubscriptionRun>>('subscription.runs', { kind: kind.kind }).catch(() => null);
+        const failer = runs === null || kind.in_flight === null ? null : failerOf(runs.items, kind.in_flight.run);
+        if (failer !== null) failers[kind.kind] = failer;
+    }
+    if (mine === reads) retryFailers.value = failers;
+}
+
+/**
+ * Reads the desktop's catalog, then, one at a time, the description of each package it offers to install. A refusal (the
+ * catalog cannot be reached, say) is kept in its place, and the list is drawn as it is.
+ */
+async function readCatalog(): Promise<void> {
+    const mine = ++catalogReads;
+    const { catalog: read, info } = acts();
+    if (read === null) return;
+    let answer: Awaited<ReturnType<typeof read>>;
+    try {
+        answer = await read();
+    } catch (error) {
+        if (mine === catalogReads) catalog.value = { refused: messageOf(error) };
+        return;
+    }
+    if (mine !== catalogReads) return;
+    if (refused(answer)) {
+        catalog.value = { refused: answer.error.message };
+        return;
+    }
+    catalog.value = { read: answer };
+    if (info === null) return;
+    for (const id of offered().map((each) => each.id)) {
+        if (descriptions.value[id] !== undefined || !answer.plugins.some((each) => each.id === id)) continue;
+        const described = await info(id).catch(() => null);
+        if (mine !== catalogReads) return;
+        if (described !== null && !refused(described) && described.description !== '')
+            descriptions.value = { ...descriptions.value, [id]: described.description };
+    }
 }
 
 /** Runs one act of the page's: one at a time, its refusal said, and what it says after it. */
@@ -139,15 +196,20 @@ async function run(key: string, work: () => Promise<string | null>): Promise<voi
     }
 }
 
-/** What a package act printed, said as the page says it: a refusal is thrown, so it is said as one. */
-function settled(outcome: PackageOutcome, done: string): string {
-    if (outcome.error) throw new Error(outcome.error.message || outcome.error.code || t('plugins.act.refused'));
-    const failed = ('plugins' in outcome ? (outcome.plugins ?? []) : []).filter((each) => each.state === 'failed');
-    if (failed.length > 0)
-        throw new Error(
-            failed.map((each) => t('plugins.update.failed', { id: each.id, reason: each.reason ?? '' })).join(' '),
-        );
-    return 'load' in outcome && outcome.load === 'at_next_start' ? `${done} ${t('plugins.act.atNextStart')}` : done;
+/**
+ * Runs a change of the plugins the runtime answers with the registry. Where it answered, that answer is what the runtime
+ * holds; where it did not (a refused reload is `409 plugin_reload_rejected`, a refusal and no registry), `plugin.list` is
+ * read again before the refusal is said, so the header says what the runtime holds now and each reason it gave.
+ */
+async function changing(work: () => Promise<string | null>): Promise<string | null> {
+    let answered = false;
+    try {
+        const done = await work();
+        answered = true;
+        return done;
+    } finally {
+        if (!answered) await readUnavailable(here().api);
+    }
 }
 
 const page = (id?: string) => here().dock.page({ screen: 'plugins', ...(id === undefined ? {} : { id }) });
@@ -157,6 +219,7 @@ define('plugins.open', ([id]) => {
         history.value = null;
         rewind.value = null;
         removing.value = null;
+        allKinds.value = false;
         page(id);
     }
 });
@@ -164,23 +227,44 @@ define('plugins.back', () => page());
 define(
     'plugins.reload',
     () =>
-        void run('reload', async () => {
-            const answer = await here().api.call<PluginRegistry>('plugin.reload', {}, 'write');
-            pluginRegistry.value = answer;
-            return answer.last_reload?.activated === false ? null : t('plugins.reload.done');
-        }),
+        void run('reload', () =>
+            changing(async () => {
+                pluginRegistry.value = await here().api.call<PluginRegistry>('plugin.reload', {}, 'write');
+                return t('plugins.reload.done');
+            }),
+        ),
 );
 define('plugins.grant', ([id, capability, entry, grant]) => {
     if (typeof id !== 'string' || typeof capability !== 'string' || typeof entry !== 'string') return;
     const body: PluginGrantRequest = { plugin_id: id, capability, entry };
-    void run(`grant:${capability}:${entry}`, async () => {
-        pluginRegistry.value = await here().api.call<PluginRegistry>(
-            grant === true ? 'plugin.grant' : 'plugin.revoke',
-            body,
-            'write',
-        );
-        return null;
-    });
+    void run(`grant:${capability}:${entry}`, () =>
+        changing(async () => {
+            pluginRegistry.value = await here().api.call<PluginRegistry>(
+                grant === true ? 'plugin.grant' : 'plugin.revoke',
+                body,
+                'write',
+            );
+            return null;
+        }),
+    );
+});
+/** Allow all grants every kind by the star; Take back all takes back the star and each kind allowed by itself. */
+define('plugins.kinds', ([id, allow]) => {
+    const plugin = pluginRegistry.value?.plugins.find((each) => each.id === id);
+    const kinds = plugin === undefined ? undefined : askedOf(plugin).find((each) => each.kinds !== undefined)?.kinds;
+    if (typeof id !== 'string' || kinds === undefined) return;
+    const entries = allow === true ? ['*'] : [...(kinds.star ? ['*'] : []), ...kinds.own];
+    void run(`kinds:${id}`, () =>
+        changing(async () => {
+            for (const entry of entries)
+                pluginRegistry.value = await here().api.call<PluginRegistry>(
+                    allow === true ? 'plugin.grant' : 'plugin.revoke',
+                    { plugin_id: id, capability: 'subscriptions', entry } satisfies PluginGrantRequest,
+                    'write',
+                );
+            return null;
+        }),
+    );
 });
 define('plugins.switch', ([id, on]) => {
     if (typeof id !== 'string') return;
@@ -275,8 +359,10 @@ define('plugins.history', ([kind]) => {
             }
         });
 });
-define('plugins.rewindAsk', ([kind]) => {
-    rewind.value = { kind: typeof kind === 'string' ? kind : '', since: '' };
+define('plugins.allKinds', () => (allKinds.value = !allKinds.value));
+define('plugins.wholeCatalog', () => (wholeCatalog.value = !wholeCatalog.value));
+define('plugins.rewindAsk', () => {
+    rewind.value = { kind: '', since: '' };
 });
 define('plugins.rewindCancel', () => (rewind.value = null));
 define('plugins.rewindKind', (_args, element) => {
@@ -285,57 +371,91 @@ define('plugins.rewindKind', (_args, element) => {
 define('plugins.rewindSince', (_args, element) => {
     if (rewind.value && element instanceof HTMLInputElement) rewind.value = { ...rewind.value, since: element.value };
 });
-define('plugins.rewind', ([id]) => {
+/** Sends one kind's earlier lines again, the kind the person chose: never every kind at once. */
+define('plugins.rewind', () => {
     const asked = rewind.value;
-    if (asked === null || typeof id !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(asked.since)) return;
-    const kinds =
-        asked.kind === ''
-            ? subscribedKinds.value.filter((each) => each.chain.includes(id)).map((each) => each.kind)
-            : [asked.kind];
+    if (asked === null || asked.kind === '' || !/^\d{4}-\d{2}-\d{2}$/.test(asked.since)) return;
     const since = startOfDay(asked.since);
     void run('rewind', async () => {
-        const api = here().api;
-        const answers: SubscriptionKind[] = [];
-        for (const kind of kinds)
-            answers.push(await api.call<SubscriptionKind>('subscription.rewind', { kind, since }, 'write'));
-        subscribedKinds.value = subscribedKinds.value.map(
-            (each) => answers.find((answer) => answer.kind === each.kind) ?? each,
+        const answer = await here().api.call<SubscriptionKind>(
+            'subscription.rewind',
+            { kind: asked.kind, since },
+            'write',
         );
+        subscribedKinds.value = subscribedKinds.value.map((each) => (each.kind === answer.kind ? answer : each));
         rewind.value = null;
-        return t('plugins.rewind.done', { kinds: kinds.map(kindWords).join(', ') });
+        return t('plugins.rewind.done', { kinds: kindWords(asked.kind) });
     });
 });
+/** What a package act did, with the word that the runtime was not running and loads it at its next start. */
+const loaded = (load: string | undefined, done: string): string =>
+    load === 'at_next_start' ? `${done} ${t('plugins.act.atNextStart')}` : done;
+
 define('plugins.install', ([id]) => {
     const install = acts().install;
     if (typeof id !== 'string' || install === null) return;
     void run(`install:${id}`, async () => {
-        const done = settled(await install(id), t('plugins.install.done'));
-        await readPlugins();
-        return done;
+        try {
+            const answer = await install(id);
+            if (refused(answer)) throw new Error(answer.error.message);
+            if (answer.error !== undefined) throw new Error(answer.error.message);
+            return loaded(answer.load, t('plugins.install.done'));
+        } finally {
+            await readPlugins({ catalog: true });
+        }
     });
 });
+/** Brings one plugin, or every one, to the release's version: a package that could not be is said as a failure. */
 define('plugins.update', ([id]) => {
     const update = acts().update;
     if (update === null) return;
     void run(`update:${typeof id === 'string' ? id : 'all'}`, async () => {
-        const done = settled(await (typeof id === 'string' ? update(id) : update()), t('plugins.update.done'));
-        await readPlugins();
-        return done;
+        try {
+            const answer = await update(typeof id === 'string' ? id : undefined);
+            if (refused(answer)) throw new Error(answer.error.message);
+            const failed = answer.plugins.filter((each) => each.state === 'failed');
+            const why = [
+                ...(failed.length === 0
+                    ? []
+                    : [
+                          t('plugins.update.failed', {
+                              what: joined(
+                                  failed.map((each) =>
+                                      each.reason === null ? each.id : `${each.id} (${each.reason})`,
+                                  ),
+                              ),
+                          }),
+                      ]),
+                ...(answer.error === undefined ? [] : [answer.error.message]),
+            ];
+            if (why.length > 0) throw new Error(why.join(' '));
+            return loaded(answer.load, t('plugins.update.done'));
+        } finally {
+            await readPlugins({ catalog: true });
+        }
     });
 });
 define('plugins.removeAsk', ([id]) => {
     if (typeof id === 'string') removing.value = id;
 });
 define('plugins.removeCancel', () => (removing.value = null));
+/** Takes a package off: once it is gone, it says so, with the runtime's refusal of the reload beside it where it refused. */
 define('plugins.remove', ([id]) => {
     const remove = acts().remove;
     if (typeof id !== 'string' || remove === null) return;
     void run(`remove:${id}`, async () => {
-        const done = settled(await remove(id), t('plugins.remove.done'));
-        removing.value = null;
-        await readPlugins();
-        page();
-        return done;
+        try {
+            const answer = await remove(id);
+            if (refused(answer)) throw new Error(answer.error.message);
+            if (!answer.removed) throw new Error(answer.error?.message ?? t('plugins.act.refused'));
+            removing.value = null;
+            if (answer.error !== undefined)
+                failure.value = t('plugins.remove.notLoaded', { reason: answer.error.message });
+            page();
+            return loaded(answer.load, t('plugins.remove.done'));
+        } finally {
+            await readPlugins({ catalog: false });
+        }
     });
 });
 
@@ -394,14 +514,36 @@ export const kindWords = (kind: string): string => {
     return key === undefined ? kind : t(key);
 };
 
-const list = (parts: string[]): string => new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
+const starWords: Readonly<Record<Exclude<Capability, 'subscriptions' | 'files'>, MessageKey>> = {
+    http: 'plugins.ask.star.http',
+    exec: 'plugins.ask.star.exec',
+    api: 'plugins.ask.star.api',
+    env: 'plugins.ask.star.env',
+};
 
 function askedWords(asked: Asked): { title: string; hint: string | null } {
+    if (asked.kinds !== undefined)
+        return {
+            title:
+                asked.kinds.requested.length === 1
+                    ? t('plugins.ask.subscription', { fact: kindWords(asked.kinds.requested[0]!) })
+                    : t('plugins.ask.kinds', { n: String(asked.kinds.requested.length) }),
+            hint: null,
+        };
+    if (asked.entry === '*' && asked.capability !== 'files' && asked.capability !== 'subscriptions')
+        return {
+            title: t('plugins.ask.star', { what: t(starWords[asked.capability]) }),
+            hint: t('plugins.ask.starHint'),
+        };
     switch (asked.capability) {
         case 'http':
             return {
                 title: t('plugins.ask.http', { host: asked.entry }),
-                hint: asked.entry === '*' ? t('plugins.ask.httpStar') : null,
+                hint: asked.beyond
+                    ? t('plugins.ask.httpBeyond')
+                    : asked.instead !== undefined
+                      ? t('plugins.ask.httpInstead', { hosts: joined(asked.instead) })
+                      : null,
             };
         case 'exec':
             return { title: t('plugins.ask.exec', { program: asked.entry }), hint: null };
@@ -421,30 +563,42 @@ function askedWords(asked: Asked): { title: string; hint: string | null } {
 }
 
 function missingWords(missing: LeftToDo): string {
-    if (missing.what === 'kinds') return t('plugins.missing.kinds', { n: String(missing.count) });
     if (missing.what === 'more') return t('plugins.missing.more', { n: String(missing.count) });
     if (missing.what === 'setting') return t('plugins.missing.setting', { label: missing.label });
     if (missing.what === 'channel') return t('plugins.missing.channel');
     const asked = missing.asked;
+    if (asked.kinds !== undefined)
+        return asked.kinds.requested.length === 1
+            ? t('plugins.missing.subscription', { fact: kindWords(asked.kinds.requested[0]!) })
+            : t('plugins.missing.kinds', { n: String(asked.kinds.requested.length) });
     switch (asked.capability) {
         case 'http':
             return t('plugins.missing.http', { host: asked.entry });
         case 'exec':
             return t('plugins.missing.exec', { program: asked.entry });
-        case 'subscriptions':
-            return t('plugins.missing.subscription', { fact: kindWords(asked.entry) });
-        case 'files':
-            return t('plugins.missing.files');
         default:
             return t('plugins.missing.api', { family: asked.entry });
     }
+}
+
+const nameOfId = (id: string): string => {
+    const found = pluginRegistry.value?.plugins.find((each) => each.id === id);
+    return found === undefined ? id : nameOf(found);
+};
+
+/** A run tried again for another plugin of the chain, or for one not known, as this plugin's page says it. */
+function sharedWords(shared: NonNullable<Standing['shared']>, now: Date): string {
+    const words = { fact: kindWords(shared.kind), when: shared.at === null ? '' : relative(new Date(shared.at), now) };
+    return shared.by === null
+        ? t('plugins.line.retryingShared', words)
+        : t('plugins.line.retryingOther', { ...words, name: nameOfId(shared.by) });
 }
 
 /** The one line under a plugin's state word on the list. */
 function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
     switch (standing.state) {
         case 'needs_setup':
-            return t('plugins.line.needsSetup', { what: list(leftToDo(standing.missing).map(missingWords)) });
+            return t('plugins.line.needsSetup', { what: joined(leftToDo(standing.missing).map(missingWords)) });
         case 'cannot_deliver': {
             const why = standing.undelivered;
             if (why?.what === 'binding')
@@ -454,15 +608,15 @@ function lineOf(facts: PluginFacts, standing: Standing, now: Date): string {
                     fact: kindWords(why.kind),
                     when: why.at === null ? '' : relative(new Date(why.at), now),
                 });
-            return t('plugins.line.failed', {
-                when: why?.what === 'failed' && why.at !== null ? when(new Date(why.at), now, zone()) : '',
-                reason: why?.what === 'failed' && why.reason !== null ? why.reason : t('plugins.line.noDetail'),
-            });
+            const reason = why?.what === 'failed' && why.reason !== null ? why.reason : t('plugins.line.noDetail');
+            return why?.what === 'failed' && why.at !== null
+                ? t('plugins.line.failed', { when: when(new Date(why.at), now, zone()), reason })
+                : t('plugins.line.failedNoWhen', { reason });
         }
         case 'unavailable':
             return standing.problems[0] ?? t('plugins.line.noDetail');
         case 'off':
-            return t('plugins.line.off');
+            return standing.notificationsOff ? t('plugins.line.notificationsOff') : t('plugins.line.off');
         case 'working':
             return workingLine(facts, now);
     }
@@ -478,8 +632,11 @@ function workingLine(facts: PluginFacts, now: Date): string {
         const told = plugin.capabilities.subscriptions?.requested.length ?? 0;
         const waiting = kinds.reduce((sum, kind) => sum + kind.lag, 0);
         return waiting === 0
-            ? t('plugins.line.writes', { n: String(told) })
-            : t('plugins.line.writesWaiting', { n: String(told), waiting: String(waiting) });
+            ? t(told === 1 ? 'plugins.line.writes.one' : 'plugins.line.writes.many', { n: String(told) })
+            : t(told === 1 ? 'plugins.line.writesWaiting.one' : 'plugins.line.writesWaiting.many', {
+                  n: String(told),
+                  waiting: String(waiting),
+              });
     }
     return t('plugins.line.performs', { n: String(plugin.operations.length) });
 }
@@ -497,14 +654,16 @@ function rowAct(facts: PluginFacts, standing: Standing): Html {
         case 'unavailable':
             return html`<button class="btn" type="button" ${act('plugins.open', id)}>${t('plugins.act.fix')}</button>`;
         case 'off':
-            return html`<button
-                class="btn"
-                type="button"
-                ${pressing ? html`disabled` : null}
-                ${act('plugins.switch', id, true)}
-            >
-                ${t('plugins.act.turnOn')}
-            </button>`;
+            return standing.notificationsOff
+                ? html`<button class="btn" type="button" ${act('plugins.open', id)}>${t('plugins.act.open')}</button>`
+                : html`<button
+                      class="btn"
+                      type="button"
+                      ${pressing ? html`disabled` : null}
+                      ${act('plugins.switch', id, true)}
+                  >
+                      ${t('plugins.act.turnOn')}
+                  </button>`;
         case 'working':
             return standing.update !== null && acts().update !== null
                 ? html`<button
@@ -524,7 +683,7 @@ const pill = (standing: Standing): Html =>
 
 /** The line under the header: how many plugins are loaded and since when, and whether the last reload was accepted. */
 function reloadLine(registry: PluginRegistry, now: Date): Html {
-    const loaded = t('plugins.reload.loaded', {
+    const loaded = t(registry.plugins.length === 1 ? 'plugins.reload.loaded.one' : 'plugins.reload.loaded.many', {
         n: String(registry.plugins.length),
         ago: relative(new Date(registry.snapshot.loaded_at), now),
     });
@@ -606,7 +765,16 @@ export function pluginsView(): Html {
                       <div class="pl-hd">
                           <h2 id="pl-installed">${t('plugins.installed')}</h2>
                           <span
-                              >${waiting.length > 0 ? t('plugins.installed.waiting', { n: String(waiting.length) }) : null}</span
+                              >${
+                                  waiting.length === 0
+                                      ? null
+                                      : t(
+                                            waiting.length === 1
+                                                ? 'plugins.installed.waiting.one'
+                                                : 'plugins.installed.waiting.many',
+                                            { n: String(waiting.length) },
+                                        )
+                              }</span
                           >
                       </div>
                       ${
@@ -617,15 +785,7 @@ export function pluginsView(): Html {
                                         ({ facts, standing }) =>
                                             html`<li class="pl-row" data-state="${standing.state}">
                                                 <div class="pl-who">
-                                                    <div class="pl-name">
-                                                        <button
-                                                            class="pl-link"
-                                                            type="button"
-                                                            ${act('plugins.open', facts.plugin.id)}
-                                                        >
-                                                            ${nameOf(facts.plugin)}
-                                                        </button>
-                                                    </div>
+                                                    <div class="pl-name">${nameOf(facts.plugin)}</div>
                                                     <div class="pl-meta">
                                                         ${t(kindKey(facts.plugin.kind))} · ${facts.plugin.version}
                                                     </div>
@@ -652,33 +812,58 @@ export function pluginsView(): Html {
     </div>`;
 }
 
+/**
+ * The packages the catalog section offers to install: those the running release publishes and this installation has not
+ * installed (`system.info`), the only ones `jason plugin install` places, by the catalog's names where it has read them.
+ */
+function offered(): { id: string; name: string; description: string | null }[] {
+    const read = catalog.value !== null && 'read' in catalog.value ? catalog.value.read : null;
+    return notInstalled(shell.info.value?.released_plugins ?? null).map((each) => ({
+        id: each.id,
+        name: read?.plugins.find((entry) => entry.id === each.id)?.name ?? each.id,
+        description: descriptions.value[each.id] ?? null,
+    }));
+}
+
 function catalogView(): Html | null {
     const install = acts().install;
-    const installed = new Set(pluginRegistry.value?.plugins.map((each) => each.id) ?? []);
     const listed = catalog.value;
-    const offered =
-        listed !== null
-            ? listed.plugins
-                  .filter((each) => each.state === 'ready' && !installed.has(each.id))
-                  .map((each) => ({ id: each.id, name: each.name, kind: each.kind as string | null }))
-            : notInstalled(shell.info.value?.released_plugins ?? null).map((each) => ({
-                  id: each.id,
-                  name: each.id,
-                  kind: null,
-              }));
-    const soon = listed?.plugins.filter((each) => each.state === 'coming_soon').map((each) => each.name) ?? [];
-    if (offered.length === 0 && soon.length === 0) return null;
+    if (listed !== null && 'refused' in listed)
+        return html`<p class="pl-soon" data-catalog="unread">
+            ${t('plugins.catalog.unread', { reason: listed.refused })}
+        </p>`;
+    const read = listed?.read ?? null;
+    const shown = offered();
+    const ids = new Set([
+        ...shown.map((each) => each.id),
+        ...(pluginRegistry.value?.plugins.map((each) => each.id) ?? []),
+    ]);
+    const soon = read?.plugins.filter((each) => each.state === 'coming_soon').map((each) => each.name) ?? [];
+    const others =
+        read?.plugins.filter((each) => each.state === 'ready' && !ids.has(each.id)).map((each) => each.name) ?? [];
+    if (shown.length === 0 && soon.length === 0 && others.length === 0) return null;
+    const whole = wholeCatalog.value;
+    const more = whole ? 0 : Math.max(0, soon.length - fewSoon);
+    const soonWords =
+        soon.length === 0
+            ? null
+            : more === 0
+              ? t('plugins.catalog.soon', { names: joined(soon) })
+              : t('plugins.catalog.soon', {
+                    names: joined([...soon.slice(0, fewSoon), t('plugins.missing.more', { n: String(more) })]),
+                });
+    const canWiden = more > 0 || others.length > 0;
     return html`<section class="pl-card" aria-labelledby="pl-catalog">
         <div class="pl-hd">
             <h2 id="pl-catalog">${t('plugins.catalog')}</h2>
             <span>${t('plugins.catalog.hint')}</span>
         </div>
         <div class="pl-tiles">
-            ${offered.map(
+            ${shown.map(
                 (each) =>
                     html`<div class="pl-tile">
                         <div class="pl-name">${each.name}</div>
-                        ${each.kind === null ? null : html`<div class="pl-meta">${t(kindKey(each.kind))}</div>`}
+                        ${each.description === null ? null : html`<div class="pl-line">${each.description}</div>`}
                         ${
                             install === null
                                 ? html`<div class="pl-line">
@@ -698,7 +883,24 @@ function catalogView(): Html | null {
                     </div>`,
             )}
         </div>
-        ${soon.length === 0 ? null : html`<p class="pl-soon">${t('plugins.catalog.soon', { names: list(soon) })}</p>`}
+        ${soonWords === null ? null : html`<p class="pl-soon">${soonWords}</p>`}
+        ${
+            whole && others.length > 0
+                ? html`<p class="pl-soon">${t('plugins.catalog.others', { names: joined(others) })}</p>`
+                : null
+        }
+        ${
+            canWiden || whole
+                ? html`<button
+                      class="pl-link"
+                      type="button"
+                      aria-expanded="${whole ? 'true' : 'false'}"
+                      ${act('plugins.wholeCatalog')}
+                  >
+                      ${whole ? t('plugins.catalog.less') : t('plugins.catalog.whole')}
+                  </button>`
+                : null
+        }
     </section>`;
 }
 
@@ -726,17 +928,20 @@ function pluginView(id: string): Html {
     const name = nameOf(plugin);
     const remove = acts().remove;
     const steps = standing.state === 'needs_setup';
+    const options = optionsShown(facts) ? [(n: number | null) => optionsView(facts, n)] : [];
+    const settings = settingsShown(facts) ? [(n: number | null) => settingsView(facts, n)] : [];
     const sections: ((n: number | null) => Html)[] =
         plugin.kind === 'subscriber'
-            ? [(n) => writesView(facts, n), (n) => settingsView(facts, n), (n) => accessView(facts, n)]
+            ? [(n) => writesView(facts, n), ...options, ...settings, (n) => accessView(facts, n)]
             : plugin.kind === 'notification'
               ? [
-                    (n) => settingsView(facts, n),
+                    ...settings,
+                    ...options,
                     (n) => accessView(facts, n),
                     (n) => channelView(facts, n),
                     (n) => checkView(facts, n),
                 ]
-              : [(n) => settingsView(facts, n), (n) => accessView(facts, n)];
+              : [...settings, ...options, (n) => accessView(facts, n)];
     return html`<div class="pl-page">
         ${crumb}
         <header class="pl-head">
@@ -801,6 +1006,12 @@ function pluginView(id: string): Html {
                       ${lineOf(facts, { ...standing, state: 'cannot_deliver' }, new Date())}
                   </div>`
         }
+        ${
+            standing.shared === null
+                ? null
+                : html`<div class="note" role="status">${sharedWords(standing.shared, new Date())}</div>`
+        }
+        ${standing.notificationsOff ? html`<div class="note" role="status">${t('plugins.line.notificationsOff')}</div>` : null}
         ${sections.map((section, at) => section(steps ? at + 1 : null))}
         <p class="pl-foot">${footWords(facts)}</p>
     </div>`;
@@ -832,7 +1043,20 @@ function card(key: string, title: string, hint: string | null, n: number | null,
     </section>`;
 }
 
-/** The settings a plugin declares, each with its state and its control; a placeholder from a runtime that says none. */
+/** The declared settings that are no option: an option takes only the texts it declares and stands under Options. */
+const settingsOf = (declared: readonly DeclaredSetting[]): DeclaredSetting[] =>
+    declared.filter((each) => !isOption(each.entry));
+
+/** Whether a plugin's page has Settings: a placeholder until the runtime lists them, then unless every entry is an option. */
+const settingsShown = (facts: PluginFacts): boolean => {
+    const declared = declaredOf(facts.plugin);
+    return declared === null || declared.length === 0 || settingsOf(declared).length > 0;
+};
+
+/**
+ * The settings a plugin declares, from `plugin.list`'s `config` once the runtime gives it: each entry with its state and
+ * its control, Not set in amber where the runtime says a required key it reads is missing. A placeholder until then.
+ */
 function settingsView(facts: PluginFacts, n: number | null): Html {
     const declared = declaredOf(facts.plugin);
     const name = nameOf(facts.plugin);
@@ -860,120 +1084,279 @@ function settingsView(facts: PluginFacts, n: number | null): Html {
                 }
             </p>`,
         );
-    const left = declared.filter((each) => each.missing).length;
+    const settings = settingsOf(declared);
+    const left = settings.filter((each) => each.missing).length;
     return card(
         'settings',
         t('plugins.settings'),
         left === 0 ? t('plugins.settings.complete') : t('plugins.settings.left', { n: String(left) }),
         n,
-        html`${declared.map((each) => settingRow(facts.plugin.id, each))}`,
+        html`${settings.map((each) => settingRow(facts.plugin.id, each))}`,
     );
 }
 
-/**
- * One declared setting: its label and help, the package author's words drawn as text and never as markup or a link;
- * whether a value is in force; and its control. No value is ever shown, a secret's included: none is read.
- */
-function settingRow(id: string, setting: DeclaredSetting): Html {
+/** Clear, for a value the settings file holds: one a granted variable gives is not the page's to clear. */
+function clearOf(id: string, setting: DeclaredSetting, pressing: Html | null): Html | null {
+    return setting.set && !setting.byVariable
+        ? html`<button
+              class="btn"
+              type="button"
+              ${pressing}
+              ${act('plugins.unsetConfig', id, setting.writeKey, setting.entry.label)}
+          >
+              ${t('plugins.settings.clear')}
+          </button>`
+        : null;
+}
+
+/** A setting's label, whether it is required, its help and where its value comes from: the author's words, as text. */
+function labelOf(setting: DeclaredSetting): Html {
     const { entry } = setting;
-    const field = fieldOf(entry);
-    const pressing = busy.value !== null ? html`disabled` : null;
-    const fieldId = `pl-setting-${id}-${entry.key}`;
-    const save = html`<button
-        class="btn p"
-        type="button"
-        ${pressing}
-        ${act('plugins.setConfig', id, setting.writeKey, entry.label)}
-    >
-        ${setting.set ? t('plugins.settings.replace') : t('plugins.settings.save')}
-    </button>`;
-    const control =
-        field === 'switch'
-            ? html`<span class="pl-acts">
-                  <button
-                      class="btn"
-                      type="button"
-                      ${pressing}
-                      ${act('plugins.setValue', id, setting.writeKey, 'true', entry.label)}
-                  >
-                      ${t('plugins.settings.on')}
-                  </button>
-                  <button
-                      class="btn"
-                      type="button"
-                      ${pressing}
-                      ${act('plugins.setValue', id, setting.writeKey, 'false', entry.label)}
-                  >
-                      ${t('plugins.settings.off')}
-                  </button>
-              </span>`
-            : field === 'choice'
-              ? html`<span class="pl-acts">
-                    <select id="${fieldId}" class="sel" data-setting aria-label="${entry.label}">
-                        ${(entry.values ?? []).map((value) => html`<option value="${value}">${value}</option>`)}
-                    </select>
-                    ${save}
-                </span>`
-              : html`<span class="pl-acts">
-                    <input
-                        id="${fieldId}"
-                        class="inp"
-                        type="${field === 'secret' ? 'password' : 'text'}"
-                        autocomplete="off"
-                        spellcheck="false"
-                        data-setting
-                        aria-label="${entry.label}"
-                    />
-                    ${save}
-                </span>`;
-    const state = setting.set
-        ? { words: t('plugins.settings.set'), tone: 'green' }
-        : field === 'switch'
-          ? { words: t('plugins.settings.unsetOff'), tone: 'gray' }
-          : { words: t('plugins.settings.notSet'), tone: setting.missing ? 'amber' : 'gray' };
-    return html`<div class="pl-line-row" role="group" aria-label="${entry.label}">
+    return html`<div>
         <div>
-            <div>
-                ${entry.label}${entry.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}
-            </div>
-            ${entry.help === null ? null : html`<div class="pl-hint">${entry.help}</div>`}
-            ${
-                setting.byVariable && entry.variable !== null
-                    ? html`<div class="pl-hint">${t('plugins.settings.byVariable', { name: entry.variable })}</div>`
-                    : null
-            }
+            ${entry.label}${entry.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}
         </div>
-        <span class="pillc ${state.tone}">${state.words}</span>
-        ${control}
+        ${entry.help === null ? null : html`<div class="pl-hint">${entry.help}</div>`}
         ${
-            setting.set && !setting.byVariable
-                ? html`<button
-                      class="btn"
-                      type="button"
-                      ${pressing}
-                      ${act('plugins.unsetConfig', id, setting.writeKey, entry.label)}
-                  >
-                      ${t('plugins.settings.clear')}
-                  </button>`
+            setting.byVariable && entry.variable !== null
+                ? html`<div class="pl-hint">${t('plugins.settings.byVariable', { name: entry.variable })}</div>`
                 : null
         }
     </div>`;
 }
 
-/** Everything the manifest asks for, as sentences, each with Allow or Take back. */
+/**
+ * One declared setting that is no option: whether a value is in force, and a field to give one. No value is ever shown,
+ * a secret's included: none is read.
+ */
+function settingRow(id: string, setting: DeclaredSetting): Html {
+    const { entry } = setting;
+    const pressing = busy.value !== null ? html`disabled` : null;
+    const fieldId = `pl-setting-${id}-${entry.key}`;
+    const state = setting.set
+        ? { words: t('plugins.settings.set'), tone: 'green' }
+        : { words: t('plugins.settings.notSet'), tone: setting.missing ? 'amber' : 'gray' };
+    return html`<div class="pl-line-row" role="group" aria-label="${entry.label}">
+        ${labelOf(setting)}
+        <span class="pillc ${state.tone}">${state.words}</span>
+        <span class="pl-acts">
+            <input
+                id="${fieldId}"
+                class="inp"
+                type="${fieldOf(entry) === 'secret' ? 'password' : 'text'}"
+                autocomplete="off"
+                spellcheck="false"
+                data-setting
+                aria-label="${entry.label}"
+            />
+            <button
+                class="btn p"
+                type="button"
+                ${pressing}
+                ${act('plugins.setConfig', id, setting.writeKey, entry.label)}
+            >
+                ${setting.set ? t('plugins.settings.replace') : t('plugins.settings.save')}
+            </button>
+        </span>
+        ${clearOf(id, setting, pressing)}
+    </div>`;
+}
+
+/** Whether a plugin's page has Options: a placeholder until the runtime lists settings, then where an entry has values. */
+const optionsShown = (facts: PluginFacts): boolean => {
+    const declared = declaredOf(facts.plugin);
+    return declared === null || declared.some((each) => isOption(each.entry));
+};
+
+/**
+ * The options a plugin offers: its declared settings that take only the texts they list (`values`), `["true","false"]` a
+ * switch and any other list a choice, each where the runtime says it stands. A placeholder until the runtime lists
+ * settings.
+ */
+function optionsView(facts: PluginFacts, n: number | null): Html {
+    const declared = declaredOf(facts.plugin);
+    if (declared === null)
+        return card(
+            'options',
+            t('plugins.options'),
+            null,
+            n,
+            html`<div class="pl-body" data-placeholder="options">
+                <p>${t('plugins.options.placeholder', { name: nameOf(facts.plugin) })}</p>
+            </div>`,
+        );
+    return card(
+        'options',
+        t('plugins.options'),
+        null,
+        n,
+        html`${declared.filter((each) => isOption(each.entry)).map((each) => optionRow(facts.plugin.id, each))}`,
+    );
+}
+
+/**
+ * One option. The switch is on for "true" and off for "false" or for no value; a choice shows the text in force. A value
+ * in force that is none of the declared texts reads "Set to something else", neither on nor off, and offers each text.
+ */
+function optionRow(id: string, setting: DeclaredSetting): Html {
+    const { entry } = setting;
+    const pressing = busy.value !== null ? html`disabled` : null;
+    const stands = optionValueOf(setting);
+    const values = entry.values ?? [];
+    const choose = (value: string, words: string) =>
+        html`<button
+            class="btn"
+            type="button"
+            ${pressing}
+            ${act('plugins.setValue', id, setting.writeKey, value, entry.label)}
+        >
+            ${words}
+        </button>`;
+    const wordsOf = (value: string) =>
+        fieldOf(entry) === 'switch' ? t(value === 'true' ? 'plugins.settings.on' : 'plugins.settings.off') : value;
+    if (stands.at === 'elsewhere')
+        return html`<div class="pl-line-row" role="group" aria-label="${entry.label}" data-option="elsewhere">
+            <div>
+                ${labelOf(setting)}
+                <div class="pl-hint">${t('plugins.settings.elsewhereHint')}</div>
+            </div>
+            <span class="pillc amber">${t('plugins.settings.elsewhere')}</span>
+            <span class="pl-acts">${values.map((value) => choose(value, wordsOf(value)))}</span>
+            ${clearOf(id, setting, pressing)}
+        </div>`;
+    if (fieldOf(entry) === 'switch') {
+        const on = stands.at === 'value' && stands.value === 'true';
+        return html`<div class="pl-line-row" role="group" aria-label="${entry.label}" data-option="switch">
+            ${labelOf(setting)}
+            <button
+                class="btn"
+                type="button"
+                role="switch"
+                aria-checked="${on ? 'true' : 'false'}"
+                aria-label="${entry.label}"
+                ${pressing}
+                ${act('plugins.setValue', id, setting.writeKey, on ? 'false' : 'true', entry.label)}
+            >
+                ${on ? t('plugins.settings.on') : t('plugins.settings.off')}
+            </button>
+        </div>`;
+    }
+    const fieldId = `pl-setting-${id}-${entry.key}`;
+    const current = stands.at === 'value' ? stands.value : null;
+    return html`<div class="pl-line-row" role="group" aria-label="${entry.label}" data-option="choice">
+        ${labelOf(setting)}
+        <span class="pillc ${current !== null ? 'green' : setting.missing ? 'amber' : 'gray'}">
+            ${current ?? t('plugins.settings.notSet')}
+        </span>
+        <span class="pl-acts">
+            <select id="${fieldId}" class="sel" data-setting aria-label="${entry.label}">
+                ${values.map(
+                    (value) =>
+                        html`<option value="${value}" ${value === current ? html`selected` : null}>${value}</option>`,
+                )}
+            </select>
+            <button
+                class="btn p"
+                type="button"
+                ${pressing}
+                ${act('plugins.setConfig', id, setting.writeKey, entry.label)}
+            >
+                ${t('plugins.settings.save')}
+            </button>
+        </span>
+        ${clearOf(id, setting, pressing)}
+    </div>`;
+}
+
+/** The pill of a row of Access: allowed, allowed by the star, allowed for some kinds, or not allowed. */
+function accessPill(each: Asked): Html {
+    const tone = each.granted ? 'green' : each.optional ? 'gray' : 'amber';
+    const words =
+        each.kinds !== undefined && !each.granted && each.kinds.granted.length > 0
+            ? t('plugins.access.some', {
+                  n: String(each.kinds.granted.length),
+                  of: String(each.kinds.requested.length),
+              })
+            : rowActOf(each) === 'by_all'
+              ? t('plugins.access.byAll')
+              : each.granted
+                ? t('plugins.access.allowed')
+                : t('plugins.access.notAllowed');
+    return html`<span class="pillc ${tone}">${words}</span>`;
+}
+
+/** The acts of a row of Access: Allow or Take back, Allow all and Take back all for the kinds, none under a star. */
+function accessActs(id: string, each: Asked): Html | null {
+    const pressing = busy.value !== null ? html`disabled` : null;
+    const key = `grant:${each.capability}:${each.entry}`;
+    if (each.kinds !== undefined) {
+        const all = each.kinds.granted.length === each.kinds.requested.length;
+        return html`<div class="pl-acts">
+            ${
+                all
+                    ? null
+                    : html`<button
+                          class="btn ${each.optional ? '' : 'p'}"
+                          type="button"
+                          ${pressing}
+                          data-key="${key}"
+                          ${act('plugins.kinds', id, true)}
+                      >
+                          ${t('plugins.act.allowAll')}
+                      </button>`
+            }
+            ${
+                each.kinds.granted.length === 0
+                    ? null
+                    : html`<button class="btn" type="button" ${pressing} ${act('plugins.kinds', id, false)}>
+                          ${t('plugins.act.takeBackAll')}
+                      </button>`
+            }
+        </div>`;
+    }
+    switch (rowActOf(each)) {
+        case 'in_settings':
+            return html`<span class="pl-hint">${t('plugins.access.inSettings')}</span>`;
+        case 'by_all':
+            return null;
+        case 'take_back':
+            return html`<button
+                class="btn"
+                type="button"
+                ${pressing}
+                data-key="${key}"
+                ${act('plugins.grant', id, each.capability, each.entry, false)}
+            >
+                ${t('plugins.act.takeBack')}
+            </button>`;
+        case 'allow':
+            return html`<button
+                class="btn ${each.optional ? '' : 'p'}"
+                type="button"
+                ${pressing}
+                data-key="${key}"
+                ${act('plugins.grant', id, each.capability, each.entry, true)}
+            >
+                ${t('plugins.act.allow')}
+            </button>`;
+    }
+}
+
+/**
+ * Everything the manifest asks for, as sentences, each with its act: the kinds a plugin is told about as one row, a star
+ * the person granted as a row of its own, and a host of the person's own beyond the declared ones as a row of its own.
+ */
 function accessView(facts: PluginFacts, n: number | null): Html {
     const asked = askedOf(facts.plugin);
     const id = facts.plugin.id;
+    const needed = asked.filter((each) => !each.optional);
     const notAllowed = asked.filter((each) => !each.granted && !each.optional).length;
     const hint =
         asked.length === 0
             ? null
             : notAllowed === 0
               ? t('plugins.access.complete')
-              : t('plugins.access.left', {
-                    n: String(notAllowed),
-                    of: String(asked.filter((each) => !each.optional).length),
-                });
+              : t('plugins.access.left', { n: String(notAllowed), of: String(needed.length) });
     return card(
         'access',
         t('plugins.access'),
@@ -984,45 +1367,18 @@ function accessView(facts: PluginFacts, n: number | null): Html {
             : html`<p class="pl-body">${t('plugins.access.lede', { name: nameOf(facts.plugin) })}</p>
                   ${asked.map((each) => {
                       const words = askedWords(each);
-                      const key = `grant:${each.capability}:${each.entry}`;
-                      const pressing = busy.value !== null ? html`disabled` : null;
                       return html`<div class="pl-line-row" role="group" aria-label="${words.title}">
                           <div>
                               <div>${words.title}</div>
                               ${words.hint === null ? null : html`<div class="pl-hint">${words.hint}</div>`}
                           </div>
-                          <span class="pillc ${each.granted ? 'green' : each.optional ? 'gray' : 'amber'}">
-                              ${each.granted ? t('plugins.access.allowed') : t('plugins.access.notAllowed')}
-                          </span>
-                          ${
-                              !each.grantable
-                                  ? html`<span class="pl-hint">${t('plugins.access.inSettings')}</span>`
-                                  : each.granted
-                                    ? html`<button
-                                          class="btn"
-                                          type="button"
-                                          ${pressing}
-                                          data-key="${key}"
-                                          ${act('plugins.grant', id, each.capability, each.grantedBy ?? each.entry, false)}
-                                      >
-                                          ${t('plugins.act.takeBack')}
-                                      </button>`
-                                    : html`<button
-                                          class="btn ${each.optional ? '' : 'p'}"
-                                          type="button"
-                                          ${pressing}
-                                          data-key="${key}"
-                                          ${act('plugins.grant', id, each.capability, each.entry, true)}
-                                      >
-                                          ${t('plugins.act.allow')}
-                                      </button>`
-                          }
+                          ${accessPill(each)} ${accessActs(id, each)}
                       </div>`;
                   })}`,
     );
 }
 
-/** A notification plugin's switch, or the placeholder for naming it where no channel names it yet. */
+/** A notification plugin's switch; where no channel names it yet, the form that names it, or its placeholder. */
 function channelView(facts: PluginFacts, n: number | null): Html {
     const name = nameOf(facts.plugin);
     const channel = facts.channel;
@@ -1113,17 +1469,17 @@ function checkView(facts: PluginFacts, n: number | null): Html {
     const channel = facts.channel;
     const now = new Date();
     const last = channel === null ? null : deliveryOf(channel, facts.tested ?? null);
-    const at = last?.at == null ? '' : when(new Date(last.at), now, zone());
+    const at = last?.at == null ? null : when(new Date(last.at), now, zone());
+    const reason = last?.reason ?? last?.code ?? t('plugins.line.noDetail');
     const sentence =
         last === null
             ? t('plugins.check.nothing')
             : last.outcome === 'delivered'
-              ? t(last.test ? 'plugins.check.testDelivered' : 'plugins.check.delivered', { when: at })
+              ? t(last.test ? 'plugins.check.testDelivered' : 'plugins.check.delivered', { when: at ?? '' })
               : last.outcome === 'failed'
-                ? t(last.test ? 'plugins.check.testFailed' : 'plugins.check.failed', {
-                      when: at,
-                      reason: last.reason ?? last.code ?? t('plugins.line.noDetail'),
-                  })
+                ? at === null
+                    ? t('plugins.check.failedNoWhen', { reason })
+                    : t(last.test ? 'plugins.check.testFailed' : 'plugins.check.failed', { when: at, reason })
                 : t(last.test ? 'plugins.check.testNotAttempted' : 'plugins.check.notAttempted', {
                       reason: last.reason ?? last.outcome,
                   });
@@ -1153,7 +1509,10 @@ function checkView(facts: PluginFacts, n: number | null): Html {
     );
 }
 
-/** What a subscriber writes: one row per kind it is told about, its state, its runs, and its earlier facts sent again. */
+/**
+ * What a subscriber writes: one row per kind it is told about, its state and its runs, the first few at once and the
+ * rest behind See all, and its earlier facts sent again, one kind at a time.
+ */
 function writesView(facts: PluginFacts, n: number | null): Html {
     const id = facts.plugin.id;
     const kinds = facts.kinds;
@@ -1161,6 +1520,8 @@ function writesView(facts: PluginFacts, n: number | null): Html {
     const shown = history.value;
     const asked = rewind.value;
     const now = new Date();
+    const all = allKinds.value;
+    const drawn = all ? kinds : kinds.slice(0, fewKinds);
     const stateOf = (kind: SubscriptionKind): { words: string; tone: string } =>
         kind.waiting_on.length > 0
             ? { words: t('plugins.writes.held'), tone: 'red' }
@@ -1173,43 +1534,55 @@ function writesView(facts: PluginFacts, n: number | null): Html {
         kinds.length === 0
             ? html`<p class="pl-body">${t('plugins.writes.none')}</p>`
             : html`<div class="pl-table">
-                  <table class="t">
-                      <thead>
-                          <tr>
-                              <th scope="col">${t('plugins.writes.when')}</th>
-                              <th scope="col">${t('plugins.writes.state')}</th>
-                              <th scope="col"><span class="pl-sr">${t('plugins.writes.acts')}</span></th>
-                          </tr>
-                      </thead>
-                      <tbody>
-                          ${kinds.map((kind) => {
-                              const state = stateOf(kind);
-                              const open = shown?.kind === kind.kind;
-                              return html`<tr>
-                                      <td>${kindWords(kind.kind)}</td>
-                                      <td><span class="pillc ${state.tone}">${state.words}</span></td>
-                                      <td class="acts">
-                                          <button
-                                              class="btn sm"
-                                              type="button"
-                                              aria-expanded="${open ? 'true' : 'false'}"
-                                              ${act('plugins.history', kind.kind)}
-                                          >
-                                              ${t('plugins.writes.history')}
-                                          </button>
-                                      </td>
-                                  </tr>
-                                  ${
-                                      open
-                                          ? html`<tr class="pl-runs">
-                                                <td colspan="3">${runsView(shown.runs, now)}</td>
-                                            </tr>`
-                                          : null
-                                  }`;
-                          })}
-                      </tbody>
-                  </table>
-              </div>`;
+                      <table class="t">
+                          <thead>
+                              <tr>
+                                  <th scope="col">${t('plugins.writes.when')}</th>
+                                  <th scope="col">${t('plugins.writes.state')}</th>
+                                  <th scope="col"><span class="pl-sr">${t('plugins.writes.acts')}</span></th>
+                              </tr>
+                          </thead>
+                          <tbody>
+                              ${drawn.map((kind) => {
+                                  const state = stateOf(kind);
+                                  const open = shown?.kind === kind.kind;
+                                  return html`<tr>
+                                          <td>${kindWords(kind.kind)}</td>
+                                          <td><span class="pillc ${state.tone}">${state.words}</span></td>
+                                          <td class="acts">
+                                              <button
+                                                  class="btn sm"
+                                                  type="button"
+                                                  aria-expanded="${open ? 'true' : 'false'}"
+                                                  ${act('plugins.history', kind.kind)}
+                                              >
+                                                  ${t('plugins.writes.history')}
+                                              </button>
+                                          </td>
+                                      </tr>
+                                      ${
+                                          open
+                                              ? html`<tr class="pl-runs">
+                                                    <td colspan="3">${runsView(shown.runs, now)}</td>
+                                                </tr>`
+                                              : null
+                                      }`;
+                              })}
+                          </tbody>
+                      </table>
+                  </div>
+                  ${
+                      kinds.length <= fewKinds
+                          ? null
+                          : html`<button
+                                class="pl-link"
+                                type="button"
+                                aria-expanded="${all ? 'true' : 'false'}"
+                                ${act('plugins.allKinds')}
+                            >
+                                ${all ? t('plugins.writes.fewer') : t('plugins.writes.all', { n: String(kinds.length) })}
+                            </button>`
+                  }`;
     return card(
         'writes',
         t('plugins.writes'),
@@ -1259,16 +1632,23 @@ const runKey = (status: string): MessageKey =>
             ? 'plugins.runs.running'
             : 'plugins.runs.superseded';
 
+/**
+ * The confirmation of sending earlier facts again: which one kind, chosen by the person (no kind is chosen for them), and
+ * since which day; it names the other plugins the chosen kind's chain holds, which get those facts again too.
+ */
 function rewindView(id: string, kinds: readonly SubscriptionKind[], asked: { kind: string; since: string }): Html {
-    const others = [...new Set(kinds.flatMap((kind) => kind.chain).filter((each) => each !== id))];
-    const ready = /^\d{4}-\d{2}-\d{2}$/.test(asked.since);
+    const chosen = kinds.find((kind) => kind.kind === asked.kind);
+    const others = chosen === undefined ? [] : chosen.chain.filter((each) => each !== id).map(nameOfId);
+    const ready = chosen !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(asked.since);
     return html`<div class="pl-confirm" role="group" aria-label="${t('plugins.rewind.title')}">
         <p>${t('plugins.rewind.ask')}</p>
-        ${others.length === 0 ? null : html`<p class="pl-hint">${t('plugins.rewind.others', { ids: list(others) })}</p>`}
+        ${others.length === 0 ? null : html`<p class="pl-hint">${t('plugins.rewind.others', { ids: joined(others) })}</p>`}
         <div class="pl-fields">
             <label for="pl-rewind-kind">${t('plugins.rewind.which')}</label>
             <select id="pl-rewind-kind" class="sel" data-change="plugins.rewindKind">
-                <option value="" ${asked.kind === '' ? html`selected` : null}>${t('plugins.rewind.every')}</option>
+                <option value="" disabled ${chosen === undefined ? html`selected` : null}>
+                    ${t('plugins.rewind.choose')}
+                </option>
                 ${kinds.map(
                     (kind) =>
                         html`<option value="${kind.kind}" ${asked.kind === kind.kind ? html`selected` : null}>

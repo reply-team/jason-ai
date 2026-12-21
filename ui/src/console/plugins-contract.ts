@@ -90,6 +90,21 @@ export function declaredOf(plugin: ListedPlugin): DeclaredSetting[] | null {
     });
 }
 
+/** Whether a setting is one of the plugin's options: an entry that takes only the texts it declares. */
+export const isOption = (entry: PluginConfigEntry): boolean => (entry.values ?? null) !== null;
+
+/**
+ * Where an option stands: one of its declared texts, as the runtime matched the value in force; `unset` where no value is
+ * in force; `elsewhere` where a value is in force that is none of them. For the switch, unset reads as off.
+ */
+export function optionValueOf(
+    setting: DeclaredSetting,
+): { at: 'value'; value: string } | { at: 'unset' | 'elsewhere' } {
+    const value = setting.entry.value ?? null;
+    if (value !== null && (setting.entry.values ?? []).includes(value)) return { at: 'value', value };
+    return setting.set ? { at: 'elsewhere' } : { at: 'unset' };
+}
+
 /** The labels of the declared settings a plugin still needs: the required ones the runtime says hold nothing. */
 export function settingsMissing(plugin: ListedPlugin): string[] {
     return (declaredOf(plugin) ?? []).filter((each) => each.missing).map((each) => each.entry.label);

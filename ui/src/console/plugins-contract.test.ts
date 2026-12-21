@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedPlugin, NotificationChannel, PluginConfig, PluginConfigEntry } from '../api/types';
-import { bindingFields, declaredOf, deliveryOf, fieldOf, settingsMissing, testedOf } from './plugins-contract';
+import {
+    bindingFields,
+    declaredOf,
+    deliveryOf,
+    fieldOf,
+    isOption,
+    optionValueOf,
+    settingsMissing,
+    testedOf,
+} from './plugins-contract';
 
 const entry = (over: Partial<PluginConfigEntry> & Pick<PluginConfigEntry, 'key'>): PluginConfigEntry => ({
     label: over.key,
@@ -188,5 +197,31 @@ describe('what a channel did last, a test beside the last real notification', ()
         });
         expect(deliveryOf(channel({}), null)).toBeNull();
         expect(deliveryOf(channel({}), failedTest)).toEqual(failedTest);
+    });
+});
+
+describe('an option and where it stands', () => {
+    const create = entry({ key: 'create_contacts', label: 'Create contacts', values: ['true', 'false'] });
+    const stands = (value: string | null | undefined, set: string[]) =>
+        optionValueOf(
+            declaredOf(
+                plugin({
+                    declared: [{ ...create, ...(value === undefined ? {} : { value }) }],
+                    set,
+                    variables: [],
+                    missing: [],
+                }),
+            )![0]!,
+        );
+
+    it('is an entry that takes only the texts it declares', () => {
+        expect(isOption(create)).toBe(true);
+        expect(isOption(token)).toBe(false);
+    });
+
+    it('stands at the declared text the runtime matched, unset with no value, and elsewhere with one it could not match', () => {
+        expect(stands('true', ['create_contacts'])).toEqual({ at: 'value', value: 'true' });
+        expect(stands(undefined, [])).toEqual({ at: 'unset' });
+        expect(stands(null, ['create_contacts'])).toEqual({ at: 'elsewhere' });
     });
 });
