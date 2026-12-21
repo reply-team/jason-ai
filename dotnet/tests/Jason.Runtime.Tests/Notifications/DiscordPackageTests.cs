@@ -195,7 +195,7 @@ public sealed class DiscordPackageTests
             Assert.StartsWith("application/json", request.Headers["Content-Type"], StringComparison.Ordinal);
             Assert.False(request.Headers.ContainsKey("Authorization"));
             // "HTTP clients must provide a valid User Agent": DiscordBot ($url, $versionNumber) (docs.discord.com, "HTTP API").
-            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.0.4)", request.Headers["User-Agent"]);
+            Assert.Equal("DiscordBot (https://github.com/reply-team/jason-ai, 1.1.0)", request.Headers["User-Agent"]);
             var body = JsonNode.Parse(request.Body)!.AsObject();
             Assert.Equal(["content", "allowed_mentions"], body.Select(pair => pair.Key));
             Assert.Equal(Message.Text, body["content"]!.GetValue<string>());
@@ -488,9 +488,9 @@ public sealed class DiscordPackageTests
     }
 
     [Theory]
-    [InlineData("sales_token")]
-    [InlineData("sales_webhook_id")]
-    public async Task A_named_destination_never_falls_back_to_the_default_pair_or_the_variables(string missing)
+    [InlineData("sales_token", "token")]
+    [InlineData("sales_webhook_id", "webhook_id")]
+    public async Task A_named_destination_never_falls_back_to_the_default_pair_or_the_variables(string missing, string entry)
     {
         var config = Config(ConfigToken);
         config["sales_webhook_id"] = OtherWebhook;
@@ -502,7 +502,36 @@ public sealed class DiscordPackageTests
         await using (api)
         {
             Assert.Equal((ChannelResult.Failed, "notification_unauthorized"), (outcome.Result, outcome.Code));
-            Assert.Contains(missing, outcome.Detail, StringComparison.Ordinal);
+            Assert.Contains($"the {entry} setting of the destination this channel is named with", outcome.Detail, StringComparison.Ordinal);
+            Assert.Empty(server.Requests);
+        }
+    }
+
+    /// <summary>
+    /// A failure's message names no value of the binding and no key built from one, since the line that records it reaches
+    /// every subscriber of its kind and a bundle made with <c>--include-journal</c>: a destination whose settings are not
+    /// set is "the destination this channel is named with", its setting is named by the key the manifest declares, and
+    /// <c>jason plugin list</c> is where the key with the destination in place is read.
+    /// </summary>
+    [Theory]
+    [InlineData("webhook_id")]
+    [InlineData("token")]
+    public async Task A_destination_s_name_never_reaches_the_failure_text(string unset)
+    {
+        const string Sentinel = "zq-sentinel-destination";
+        var config = Config(ConfigToken);
+        config[$"{Sentinel}_webhook_id"] = OtherWebhook;
+        config[$"{Sentinel}_token"] = OtherToken;
+        config.Remove($"{Sentinel}_{unset}");
+
+        var (outcome, server, api) = await DeliverAsync(200, Answered, null, EnvToken, config: config, envWebhook: Webhook, binding: new JsonObject { ["destination"] = Sentinel });
+        using (server)
+        await using (api)
+        {
+            Assert.Equal((ChannelResult.Failed, "notification_unauthorized"), (outcome.Result, outcome.Code));
+            Assert.DoesNotContain("sentinel", outcome.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains($"the {unset} setting of the destination this channel is named with is missing", outcome.Detail, StringComparison.Ordinal);
+            Assert.Contains("jason plugin list", outcome.Detail, StringComparison.Ordinal);
             Assert.Empty(server.Requests);
         }
     }
@@ -582,7 +611,7 @@ public sealed class DiscordPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.4", plugin.Manifest.Version);
+        Assert.Equal("1.1.0", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["discord.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);

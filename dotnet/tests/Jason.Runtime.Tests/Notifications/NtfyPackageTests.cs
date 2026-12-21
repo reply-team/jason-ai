@@ -136,9 +136,14 @@ public sealed class NtfyPackageTests
 
         Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
 
-        // What the README says of it: the failure's message is the operating system's wording, and that names the binding's
-        // server by its address, on a line every subscriber of the kind reads.
-        Assert.Contains(host, outcome.Detail, StringComparison.Ordinal);
+        // What the README says of it: the failure's message is the operating system's wording without the address it names,
+        // the binding's server, since a failure's message names no value of the binding and the line reaches every subscriber
+        // of the kind.
+        Assert.StartsWith("the server did not answer: ", outcome.Detail, StringComparison.Ordinal);
+        Assert.True(outcome.Detail!.Length > "the server did not answer: ".Length, outcome.Detail);
+        Assert.DoesNotContain(host, outcome.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(":" + host.Split(':')[1], outcome.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("127.0.0.1", outcome.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -314,7 +319,7 @@ public sealed class NtfyPackageTests
     }
 
     /// <summary>The version of the package as this tree holds it.</summary>
-    private const string PackageVersion = "1.0.6";
+    private const string PackageVersion = "1.1.0";
 
     /// <summary>The list beside the package that records the digest of each of its versions, as Reply's list does for Reply's.</summary>
     private const string DigestList = "plugins/ntfy.digests";

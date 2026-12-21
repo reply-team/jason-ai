@@ -91,8 +91,9 @@ A plugin that performs this contract:
   once more;
 - answers `notification_refused` or `notification_unauthorized` for an answer that will not change by trying again;
 - returns at most a receipt: the service's own identifier for the message, at most 256 characters;
-- writes a failure's message as a diagnostic: the runtime records it on the `notification_sent` line, where people and
-  subscribers read it, so it is never the notification's title or message, nor a credential;
+- writes a failure's message as a diagnostic: the runtime records it on the `notification_sent` line, and a test's on the
+  `notification_tested` line, where people and subscribers read it, so it is never the notification's title or message,
+  nor a credential, nor a binding's value, nor a settings key shaped by one;
 - keeps its credential out of the binding, out of what it logs and out of what it returns: it reads it with `host.env` or `host.config`.
 
 The fixtures under [`../fixtures/notification.send/`](../fixtures/notification.send/) are run by the repository's

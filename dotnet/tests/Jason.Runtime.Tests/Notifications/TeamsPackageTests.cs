@@ -263,7 +263,40 @@ public sealed class TeamsPackageTests
         var outcome = await DeliverAsync(flow, Url(UrlOf(flow)), new JsonObject { ["destination"] = "sales" }, env: UrlOf(flow, EnvSig));
 
         Assert.Equal((ChannelResult.Failed, "notification_unauthorized", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
-        Assert.Contains("Plugins:Config:teams:sales", outcome.Detail, StringComparison.Ordinal);
+        Assert.Contains("the url setting of the destination this channel is named with", outcome.Detail, StringComparison.Ordinal);
+        Assert.Empty(flow.Requests);
+    }
+
+    /// <summary>
+    /// A failure's message names no value of the binding and no key built from one, and a destination's key is its name: the
+    /// line that records the failure reaches every subscriber of its kind and a bundle made with <c>--include-journal</c>.
+    /// A destination whose URL is not set, or holds what is not one, is "the destination this channel is named with", its
+    /// setting is named by the key the manifest declares, and <c>jason plugin list</c> is where its key is read.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not a url")]
+    public async Task A_destination_s_name_never_reaches_the_failure_text(string? value)
+    {
+        const string Sentinel = "zq-sentinel-destination";
+        using var flow = new LoopbackNtfy { Status = 202, Body = string.Empty };
+        var config = Url(UrlOf(flow));
+        if (value is not null)
+        {
+            config[Sentinel] = value;
+        }
+
+        var outcome = await DeliverAsync(flow, config, new JsonObject { ["destination"] = Sentinel }, env: UrlOf(flow, EnvSig));
+
+        Assert.Equal((ChannelResult.Failed, "notification_unauthorized", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
+        Assert.DoesNotContain("sentinel", outcome.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("the url setting of the destination this channel is named with", outcome.Detail, StringComparison.Ordinal);
+        if (value is null)
+        {
+            Assert.Contains("is missing", outcome.Detail, StringComparison.Ordinal);
+            Assert.Contains("jason plugin list", outcome.Detail, StringComparison.Ordinal);
+        }
+
         Assert.Empty(flow.Requests);
     }
 
@@ -615,7 +648,7 @@ public sealed class TeamsPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.3", plugin.Manifest.Version);
+        Assert.Equal("1.1.0", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.True(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);
         Assert.Equal(["default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com"], plugin.Manifest.Capabilities.Http.Hosts);

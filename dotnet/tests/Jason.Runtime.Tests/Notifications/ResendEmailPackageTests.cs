@@ -520,7 +520,29 @@ public sealed class ResendEmailPackageTests
         {
             Assert.Equal((ChannelResult.Failed, "notification_refused", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
             Assert.Empty(server.Requests);
-            Assert.Contains("Plugins:Config:resend-email:sales_to", outcome.Detail, StringComparison.Ordinal);
+            Assert.Contains("the to setting of the destination this channel is named with", outcome.Detail, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A failure's message names no value of the binding and no key built from one, since the line that records it reaches
+    /// every subscriber of its kind and a bundle made with <c>--include-journal</c>: a destination whose recipient is not
+    /// set is "the destination this channel is named with", its setting is named by the key the manifest declares, and
+    /// <c>jason plugin list</c> is where the key with the destination in place is read.
+    /// </summary>
+    [Fact]
+    public async Task A_destination_s_name_never_reaches_the_failure_text()
+    {
+        const string Sentinel = "zq-sentinel-destination";
+        var (outcome, server, api) = await DeliverAsync(200, Answered, Config(), new JsonObject { ["destination"] = Sentinel }, envTo: EnvTo);
+        using (server)
+        await using (api)
+        {
+            Assert.Equal((ChannelResult.Failed, "notification_refused", (FailureClass?)FailureClass.Permanent), (outcome.Result, outcome.Code, outcome.Class));
+            Assert.DoesNotContain("sentinel", outcome.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("the to setting of the destination this channel is named with is missing", outcome.Detail, StringComparison.Ordinal);
+            Assert.Contains("jason plugin list", outcome.Detail, StringComparison.Ordinal);
+            Assert.Empty(server.Requests);
         }
     }
 
@@ -658,7 +680,7 @@ public sealed class ResendEmailPackageTests
         Assert.NotNull(plugin);
         Assert.Equal(PluginStatus.Valid, plugin.Status);
         Assert.Equal(PluginKind.Notification, plugin.Manifest.Kind);
-        Assert.Equal("1.0.2", plugin.Manifest.Version);
+        Assert.Equal("1.1.0", plugin.Manifest.Version);
         Assert.Contains(DeliveryContract.CurrentVersion, plugin.Manifest.Contracts.Operations);
         Assert.Equal(["api.resend.com"], plugin.Manifest.Capabilities.Http!.Hosts);
         Assert.False(plugin.Manifest.Capabilities.Http!.AnyGrantedHost);

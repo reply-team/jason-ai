@@ -14,7 +14,7 @@ const TOKEN = /^[A-Za-z0-9_-]{8,200}$/;
 // What Discord's reference asks every HTTP client to send: DiscordBot ($url, $versionNumber). The version is this package's,
 // the one plugin.yaml names; a bump of one is a bump of the other. Without it Discord's edge may answer a 403, which would
 // read as a token that does not work.
-const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.0.4)";
+const USER_AGENT = "DiscordBot (https://github.com/reply-team/jason-ai, 1.1.0)";
 
 // Discord's own words for a refusal, from the error body it documents (a message and a code), never more than a line;
 // a 429 adds the seconds its retry_after says to wait.
@@ -34,6 +34,15 @@ function describe(response) {
   return said;
 }
 
+// Where a setting that says nothing is set, in words a failure's message may carry. The line that records the failure
+// reaches every subscriber of its kind, so the message names no value of the binding and no key built from one: for a
+// named destination it names the setting the manifest declares, and jason plugin list names the key with the name in place.
+function unset(entry, variable, named) {
+  return named
+    ? "the " + entry + " setting of the destination this channel is named with is missing, and jason plugin list names it"
+    : "set it under Plugins:Config:discord:" + entry + " or in " + variable;
+}
+
 export function invoke(operation, input, context) {
   if (operation !== "notification.send") {
     throw host.fail({ class: "validation", code: "unknown_operation", message: "discord delivers notification.send only" });
@@ -50,13 +59,13 @@ export function invoke(operation, input, context) {
   const webhookId = host.config(idKey) || (named ? null : host.env("DISCORD_WEBHOOK_ID"));
   const token = host.config(tokenKey) || (named ? null : host.env("DISCORD_WEBHOOK_TOKEN"));
   if (!webhookId) {
-    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook id: set it under Plugins:Config:discord:" + idKey + (named ? "" : " or in DISCORD_WEBHOOK_ID") });
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook id: " + unset("webhook_id", "DISCORD_WEBHOOK_ID", named) });
   }
   if (!ID.test(webhookId)) {
     throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "the webhook id is not one: it is the digits between /webhooks/ and the token in the webhook's URL, 17 to 20 of them" });
   }
   if (!token) {
-    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook token: set it under Plugins:Config:discord:" + tokenKey + (named ? "" : " or in DISCORD_WEBHOOK_TOKEN") });
+    throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "no webhook token: " + unset("token", "DISCORD_WEBHOOK_TOKEN", named) });
   }
   if (!TOKEN.test(token)) {
     throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "the webhook token is not one: it is the last part of the webhook's URL alone, after the id and its slash, of letters, digits, - and _" });

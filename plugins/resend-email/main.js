@@ -105,7 +105,12 @@ export function invoke(operation, input, context) {
     throw host.fail({ class: "permanent", code: "notification_refused", message: "the sender is not an address: it is one address, or a name and an address as Name <email@example.com>" });
   }
   if (!to) {
-    throw host.fail({ class: "permanent", code: "notification_refused", message: "no recipient: set it under Plugins:Config:resend-email:" + toKey + (named ? "" : " or in RESEND_TO") });
+    // The line that records the failure reaches every subscriber of its kind, so the message names no value of the binding
+    // and no key built from one: for a named destination it names the setting the manifest declares, and jason plugin list
+    // names the key with the name in place.
+    throw host.fail({ class: "permanent", code: "notification_refused", message: "no recipient: " + (named
+      ? "the to setting of the destination this channel is named with is missing, and jason plugin list names it"
+      : "set it under Plugins:Config:resend-email:to or in RESEND_TO") });
   }
   if (!isAddress(to)) {
     throw host.fail({ class: "permanent", code: "notification_refused", message: "the recipient is not one address: it is a single email address, with no name and no list" });
