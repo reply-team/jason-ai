@@ -147,6 +147,41 @@ public sealed class NtfyPackageTests
     }
 
     /// <summary>
+    /// The operating system names the host it could not reach by its own spelling, which is not always the binding's: a
+    /// number written as one decimal (<c>2130706433</c>) is named as the address it is, and an internationalised name as its
+    /// punycode. And a host of one letter would turn every such letter of the system's words into "the server". Whatever the
+    /// trailing parenthetical holds, it is dropped, and the rest of the wording stays as the system gave it. (A name of
+    /// non-ASCII letters is not granted, so the host refuses it before any request; its punycode, named as such, and a
+    /// letter name are the cases a request can reach.)
+    /// </summary>
+    [Theory]
+    [InlineData("2130706433", true, new[] { "127.0.0.1", ":{port}" })]
+    [InlineData("xn--bcher-jason-probe-22b.invalid", false, new[] { "xn--", "jason-probe", ":443" })]
+    [InlineData("a", false, new[] { ":443" })]
+    public async Task A_server_the_system_spells_otherwise_is_not_in_the_failure(string name, bool numbered, string[] absent)
+    {
+        var port = LoopbackNtfy.FreePort();
+        var grant = numbered ? $"127.0.0.1:{port}" : name;
+        var server = numbered ? $"https://{name}:{port}" : "https://" + name;
+        await using var api = await PluginInvokerTests.StartAsync(paths => Install(paths, grant));
+
+        var outcome = await Channel(api, server).DeliverAsync(Message, "ntf_01K0test", Ct);
+
+        Assert.Equal((ChannelResult.Failed, "notification_unreachable", (FailureClass?)FailureClass.Transient), (outcome.Result, outcome.Code, outcome.Class));
+        const string Prefix = "the server did not answer: ";
+        Assert.StartsWith(Prefix, outcome.Detail, StringComparison.Ordinal);
+        var rest = outcome.Detail![Prefix.Length..];
+        Assert.True(rest.Length > 0, outcome.Detail);
+        foreach (var fragment in absent)
+        {
+            Assert.DoesNotContain(fragment.Replace("{port}", port.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), outcome.ToString(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The words the system gave stay as they came: a one-letter host is not a pattern to replace through them.
+        Assert.DoesNotContain("the server", rest, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A binding that names a server the package was not granted is the host's refusal, recorded, never a send, though the
     /// manifest leaves the host to the grant: a grant of another host does not reach it, neither does the star, which
     /// means the declared host alone, and no grant at all is no capability to call with.

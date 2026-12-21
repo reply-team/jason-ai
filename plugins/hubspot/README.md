@@ -105,8 +105,10 @@ message Jason sent, set `create_contacts` to `true`:
 { "Plugins": { "Config": { "hubspot": { "create_contacts": "true" } } } }
 ```
 
-and run `jason plugin reload`. The boolean `true`, without quotes, works the same: a setting comes to a plugin as text,
-so it arrives as `True`, and the plugin reads the word without regard to case. Any other value leaves creating off.
+and run `jason plugin reload`. Write it as the quoted text `"true"`, as above, or with the command below. The boolean `true`
+without quotes also turns creating on, since a setting comes to a plugin as text and arrives as `True`, which the plugin
+reads without regard to case; but it is not one of the two texts the manifest lists, so `jason plugin list` and the
+Plugins page say the key is set without saying which. Any other value leaves creating off.
 The command line writes the same key and reloads the plugins in the same act:
 
 ```sh

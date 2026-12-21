@@ -61,8 +61,8 @@ chat `100000` and `-0` the chat `0`; a spelling that is not a whole number, such
 **Before the package's 1.0.1, a number did not work in `settings.json`.** That file is read through a string store that
 turns `"-1001234567890"` back into the number `-1001234567890`, and the schema of 1.0.0 took text only, so every
 notification ended `not_attempted` `binding_invalid` with the detail `/chat type`, and `jason runtime status` said
-`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.0.3
-(`jason update apply` says `plugins: telegram 1.0.0 -> 1.0.3`), and so does `jason plugin update telegram` from such a
+`binding_invalid` of the channel. An `@name` was sent. An update to Jason 0.52.5 or later places 1.1.0
+(`jason update apply` says `plugins: telegram 1.0.0 -> 1.1.0`), and so does `jason plugin update telegram` from such a
 Jason; the binding stays as you wrote it.
 
 ## Installing it

@@ -3,18 +3,12 @@
 // about the call names the root and not the topic.
 
 // The operating system's words for a request that never completed, without the address they name. They end by naming the
-// host and the port tried, "(ntfy.example.com:443)", which is the binding's server, and a failure's message names no value
-// of the binding, since the line that records it reaches every subscriber of its kind.
-function reason(error, server) {
-  let text = String(error || "");
-  const authority = /^[a-z]+:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(server);
-  const name = authority ? authority[1] : "";
-  if (name.length > 0) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    text = text.replace(new RegExp("\\s*\\(" + escaped + "(:[0-9]+)?\\)", "gi"), "")
-      .replace(new RegExp(escaped + "(:[0-9]+)?", "gi"), "the server");
-  }
-  return text;
+// host and the port tried, "(ntfy.example.com:443)", in the system's own spelling, which is not always the binding's (an
+// internationalised name reaches it as its punycode, a number as the address it is), and a failure's message names no value
+// of the binding, since the line that records it reaches every subscriber of its kind. So the trailing parenthetical is
+// dropped whatever it holds, and nothing else of the text is touched.
+function reason(error) {
+  return String(error || "").replace(/\s*\([^()]*:[0-9]{1,5}\)\s*$/, "");
 }
 
 export function invoke(operation, input, context) {
@@ -31,7 +25,7 @@ export function invoke(operation, input, context) {
   const response = host.http({ method: "POST", url: server + "/", headers,
     body: JSON.stringify({ topic: String(binding.topic), title: input.title, message: input.message }) });
   if (response.status === 0) {
-    throw host.fail({ class: "transient", code: "notification_unreachable", message: "the server did not answer: " + reason(response.error, server) });
+    throw host.fail({ class: "transient", code: "notification_unreachable", message: "the server did not answer: " + reason(response.error) });
   }
   if (response.status === 401 || response.status === 403) {
     throw host.fail({ class: "permanent", code: "notification_unauthorized", message: "the server refused the credential (" + response.status + ")" });

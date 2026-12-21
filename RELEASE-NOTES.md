@@ -200,7 +200,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
   move, so the message and what it brings may be below the window until you scroll down.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
-- The Telegram plugin 1.0.3 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
-  integer or a string), and the Slack plugin 1.0.1 a channel name of digits as text, which `chat.postMessage` documents
+- The Telegram plugin from 1.0.3 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
+  integer or a string), and the Slack plugin from 1.0.1 a channel name of digits as text, which `chat.postMessage` documents
   `channel` as taking (an id or a name). Both have been proven against a stand-in that answers as that documentation
   says, and have not yet sent to a real chat or channel.

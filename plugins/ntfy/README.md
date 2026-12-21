@@ -66,6 +66,13 @@ Naming it under `Notifications:Plugins` is what makes it a channel; a plugin not
 binding takes `topic` and, for another server, `server` (`https://your.host`). The grant gives the package the host
 its manifest asks for; declaring is not permission.
 
+**The binding can be written from the command line instead**, which checks it as a notification would before it writes
+the `Notifications` entry:
+
+```sh
+jason notification name ntfy --binding '{"topic":"jason-7c1f9a2e5b40d613"}' --actor human:<Your name>
+```
+
 **A topic of digits only works from 1.0.4.** `settings.json` is read through a string store that turns `"1234567890"`
 back into the number `1234567890`, and the schema of every earlier version took text only, so every notification to
 such a topic ended `not_attempted` `binding_invalid` with the detail `/topic type`. 1.0.4 takes the number and sends it
@@ -95,9 +102,10 @@ jason status
 
 It prints JSON; read two checks in it. Under `notifications`, `ntfy` must not be named as a channel that cannot deliver: a
 binding that fails the package's schema shows there as "ntfy is on but cannot deliver: binding_invalid" with the reason, and a
-plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `ntfy`. `Env` may be named when you keep
-a token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
-plugin asks for and is not granted, and it never decides whether Jason is ready.
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `ntfy`. `Env` may be named when your server needs no
+token and you have not granted `NTFY_TOKEN`: that is expected, not a fault, since the check names what a plugin asks
+for and is not granted, and it never decides whether Jason is ready. The package reads no setting, so the token is never
+kept in the settings file.
 
 What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
 that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
