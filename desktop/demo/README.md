@@ -4,8 +4,8 @@
 sample data, as one static file with its script, its styles and its font inline. It is a built page, received as it was
 built and committed as it is: nothing in it is edited by hand, and a new build replaces it whole. One exception stands:
 the page is the build as received with the product's name changed by hand in its two badges, from "AI GTM" to
-"Harness", and the next build received replaces it whole. The file committed here has SHA-256
-`add48a9c8975513fd54bef3427da89535e72f3496c6825e1f17fe1be60ec3e75`, which `../test/demo-page.test.ts` holds it to.
+"Harness", and the next build received replaces it whole. The file committed here has
+SHA-256 `add48a9c8975513fd54bef3427da89535e72f3496c6825e1f17fe1be60ec3e75`, which `../test/demo-page.test.ts` holds it to.
 
 It has nothing to do with the runtime: it reads no installation, asks no runtime anything and sends nothing. It was
 built to be shown in a frame sandboxed to scripts alone, with no same origin: storage, the clipboard and downloads are
