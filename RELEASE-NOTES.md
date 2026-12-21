@@ -19,11 +19,13 @@ While a release's notes are not yet written, the file names its version with `-u
 replaces the title and the body together.
 -->
 
-# Jason 0.52.5-rc.2
+# Jason 0.52.5-rc.4
 
 Jason 0.52.5 brings the first six of the plugins the Reply team planned for the plugin store: Discord, Microsoft Teams,
 Pushover and Resend email carry Jason's notifications to a channel, a phone or an inbox, and HubSpot and Pipedrive write
-what Jason did onto the contact or person it concerns. It also mends Telegram, whose chat id written in `settings.json`
+what Jason did onto the contact or person it concerns. A Plugins page in Jason Desktop and in the browser console takes a
+plugin from its installation to a working channel, and `jason plugin set-config`, `jason notification name` and
+`jason notification test` do the same from a terminal. It also mends Telegram, whose chat id written in `settings.json`
 never reached the chat, and ntfy and Slack, which had the same fault for a topic or a channel of digits only; the command that places a plugin
 now names the right host to grant; the runtime's status says when a notification channel cannot deliver; and a
 subscribing plugin that is tried again runs when its wait ends. Each new plugin is placed by `jason plugin install <id>`.
@@ -109,6 +111,27 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   chain, HubSpot first unless `Subscriptions:Order` says otherwise, so a line the first one fails is withheld from the
   second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
+- **A Plugins page takes a plugin from its installation to a working channel.** The console, in Jason Desktop and in a
+  browser, gains **Plugins**, after Accounts in the sidebar, with the number of installed plugins that wait on you. The
+  list shows each installed plugin with one state word, **Needs setup**, **Cannot deliver**, **Unavailable**, **Off** or
+  **Working**, those that wait on you first, a line saying what is left to do or what happened last, and one act: Set up,
+  Fix, Open, Turn on or Update. A plugin's own page walks through its **Settings** (**Save**, **Replace** and **Clear**; a
+  value is never shown again once saved), the **Access** it asks for (**Allow** and **Take back**, one entry at a time or
+  all the kinds of facts at once), for a notification plugin its switch, **Name it as a channel** and **Send a test**,
+  and **Check**, what its last notification did, and for a subscriber what it writes: each kind with its last run and how
+  it ended, a run's history, and **Send earlier facts**, which sends one kind you choose since a day, after a
+  confirmation that names the other plugins that kind's chain holds. A subscriber whose last run failed reads **Cannot
+  deliver** with the failure's code, and a run the plugin skipped never reads `written`. Where a plugin may reach a host of
+  your own, as Microsoft Teams, ntfy and the journal forwarder may, **Allow a host of your own** grants it from the page.
+  In Jason Desktop, **Install**, **Update**, **Update all** and **Remove** act on the packages this release publishes, and
+  the page offers those not installed yet and names some of the plugins still to come from the catalog; in a browser, each
+  package shows the command `jason plugin install <id>`. Every other act is a command a person or an agent could type, and
+  the page runs it through the runtime in your name. The Connect panel's four plugin cards, for Slack, Telegram, ntfy
+  and the journal forwarder, are replaced by one card with **Open Plugins**; what they had set up, the settings and the
+  access, carries over and shows on the page as set, and only the journal forwarder, whose kinds of facts no card ever
+  allowed, still asks for them there.
+  [Jason Desktop](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/desktop.md#plugins),
+  [the console](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/ui.md#plugins).
 - **A notification plugin is named, and any channel is tested, from the command line.**
   `jason notification name <id> --binding '<json>' --actor human:<Name>` names an installed notification plugin as a
   channel with the binding that says where it delivers, in force at once with no restart; the binding is checked first
@@ -188,6 +211,11 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
 - **A subscribing plugin that is tried again after a failure, the HubSpot, Pipedrive or journal-forwarder plugin say, now
   runs again when its wait ends.** Before, it sometimes waited until a line of another subscribed kind was written, or,
   with no such kind or with `Subscriptions:MaxParallel` at 1, until Jason started again.
+- **`jason update apply` says what to do when Jason Desktop's updater refuses a candidate.** Jason Desktop's updater
+  takes stable releases only, so a pre-release asked for was refused as not offered, with the advice to run
+  `jason update apply` again, which would plan from the latest stable release and not from the candidate. The refusal now
+  says that a candidate is installed by its own installer: on Windows `jason-desktop-windows-x64-setup.exe`, on macOS by
+  replacing Jason.app with the one on its disk image. A refusal of a stable version keeps its advice.
 
 ## Upgrading from 0.52.4
 
