@@ -1,66 +1,45 @@
-import type { JasonDesktop } from '../platform/desktop';
+import type {
+    DesktopCliRefusal,
+    DesktopPluginCatalog,
+    DesktopPluginInfo,
+    DesktopPluginInstalled,
+    DesktopPluginRemoved,
+    DesktopPluginsUpdated,
+    JasonDesktop,
+} from '../platform/desktop';
+import { earlier } from '../platform/window-desktop';
 
 // Placing, updating and removing a plugin package and reading the catalog are the command line's, not the runtime's
-// (`jason plugin install|update|remove|search`), so the page asks the desktop, which runs its own `jason`. The members are
-// named here once, by their place on the desktop's seam: a desktop that carries them gets the acts; one that does not
-// (an earlier version) gets none, and the page says how to do it from a terminal. Each answers what the command prints.
-
-/** Where each act lives on the desktop's seam: its part, then its member. */
-export const packageMembers = {
-    install: ['plugins', 'install'],
-    update: ['plugins', 'update'],
-    remove: ['plugins', 'remove'],
-    catalog: ['plugins', 'catalog'],
-} as const;
-
-export type PackageAct = keyof typeof packageMembers;
-
-/** One entry of the catalog as `jason plugin search` prints it, with a description where the desktop gives one. */
-export interface CatalogEntry {
-    id: string;
-    name: string;
-    /** `ready`, `coming_soon` or `not_installable`. */
-    state: string;
-    kind: string | null;
-    description?: string | null;
-}
-
-/** What `jason plugin search` prints: the catalog's entries. */
-export interface Catalog {
-    plugins: CatalogEntry[];
-}
-
-/** What a placing, an update or a removal printed; the page reads only whether the load took it and what it said. */
-export interface PackageOutcome {
-    load?: string | null;
-    error?: { code?: string; message?: string } | null;
-}
+// (`jason plugin install|update|remove|search|info`), so the page asks the desktop, which runs its own `jason`: the
+// members `setup.installPlugin`, `updatePlugins`, `removePlugin`, `pluginCatalog` and `pluginInfo` of its seam. A desktop
+// of an earlier version carries none of them, and the page then says how to do it from a terminal. Each answers what the
+// command printed, a body or the envelope of its refusal, whatever it exited with.
 
 export interface PackageActs {
-    install: ((id: string) => Promise<PackageOutcome>) | null;
+    install: ((id: string) => Promise<DesktopPluginInstalled | DesktopCliRefusal>) | null;
     /** One plugin by its id, or every installed one the release publishes newer when none is given. */
-    update: ((id?: string) => Promise<PackageOutcome>) | null;
-    remove: ((id: string) => Promise<PackageOutcome>) | null;
-    catalog: (() => Promise<Catalog>) | null;
+    update: ((id?: string) => Promise<DesktopPluginsUpdated | DesktopCliRefusal>) | null;
+    remove: ((id: string) => Promise<DesktopPluginRemoved | DesktopCliRefusal>) | null;
+    catalog: (() => Promise<DesktopPluginCatalog | DesktopCliRefusal>) | null;
+    info: ((id: string) => Promise<DesktopPluginInfo | DesktopCliRefusal>) | null;
 }
 
-function member(
-    desktop: JasonDesktop,
-    [part, name]: readonly [string, string],
-): ((...args: never[]) => unknown) | null {
-    const held = (desktop as unknown as Record<string, unknown>)[part];
-    if (held === null || typeof held !== 'object') return null;
-    const found = (held as Record<string, unknown>)[name];
-    return typeof found === 'function' ? (found as (...args: never[]) => unknown).bind(held) : null;
-}
-
-/** The package acts this desktop carries; each is null where it carries none. */
+/** The package acts and catalog reads this desktop carries; each is null where it carries none. */
 export function packageActs(desktop: JasonDesktop): PackageActs {
-    const of = <T>(act: PackageAct) => member(desktop, packageMembers[act]) as T | null;
+    const setup = earlier(desktop).setup;
+    if (setup === undefined) return { install: null, update: null, remove: null, catalog: null, info: null };
     return {
-        install: of<(id: string) => Promise<PackageOutcome>>('install'),
-        update: of<(id?: string) => Promise<PackageOutcome>>('update'),
-        remove: of<(id: string) => Promise<PackageOutcome>>('remove'),
-        catalog: of<() => Promise<Catalog>>('catalog'),
+        install: typeof setup.installPlugin === 'function' ? (id) => setup.installPlugin(id) : null,
+        update:
+            typeof setup.updatePlugins === 'function'
+                ? (id) => (id === undefined ? setup.updatePlugins() : setup.updatePlugins(id))
+                : null,
+        remove: typeof setup.removePlugin === 'function' ? (id) => setup.removePlugin(id) : null,
+        catalog: typeof setup.pluginCatalog === 'function' ? () => setup.pluginCatalog() : null,
+        info: typeof setup.pluginInfo === 'function' ? (id) => setup.pluginInfo(id) : null,
     };
 }
+
+/** Whether what a command printed is the envelope of its refusal. */
+export const refused = (answer: object): answer is DesktopCliRefusal =>
+    'error' in answer && !('id' in answer) && !('plugins' in answer);

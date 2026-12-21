@@ -228,7 +228,8 @@ export type SubscriptionRun = {
     status: string;
     started_at: string;
     ended_at: string | null;
-    handlers: { plugin_id: string; started_at: string; outcome: string; code?: string | null; duration_ms: number }[];
+    /** Each invocation of a handler; `outcome`, `code` and `duration_ms` once it ended. */
+    handlers: { plugin_id: string; started_at: string; outcome?: string; code?: string | null; duration_ms?: number }[];
     failure: { plugin_id: string; class: string; code: string } | null;
 };
 

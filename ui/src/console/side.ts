@@ -243,7 +243,7 @@ export function sideView(): Html {
             ? null
             : html`<button class="item" type="button" ${marked(id)} ${act('side.page', href)}>
                   ${svg(icon, 15)}<span>${label}</span>
-                  ${waiting > 0 ? html`<span class="count am" aria-label="${t('plugins.count', { n: String(waiting) })}">${waiting}</span>` : null}
+                  ${waiting > 0 ? html`<span class="count am" role="img" aria-label="${t('plugins.count', { n: String(waiting) })}">${waiting}</span>` : null}
               </button>`;
     };
     const full = mode.value === 'demo';

@@ -2,14 +2,16 @@ import type {
     CapabilityGrant,
     ListedPlugin,
     NotificationChannel,
+    NotificationsInfo,
     PluginRegistry,
     ReleasedPlugin,
     SubscriptionKind,
+    SubscriptionRun,
 } from '../api/types';
 
 // The Plugins page's reading of what the runtime says, pure: which state word a plugin takes, what it still needs from the
 // person, and what it asks for, entry by entry. Every fact is the runtime's (`plugin.list`, `system.info`,
-// `subscription.list`); nothing here is kept or asked.
+// `subscription.list`, `subscription.runs`); nothing here is kept or asked.
 
 /** The state words, in the order the first that applies is taken. */
 export const stateOrder = ['needs_setup', 'cannot_deliver', 'unavailable', 'off', 'working'] as const;
@@ -19,26 +21,37 @@ export type PluginState = (typeof stateOrder)[number];
 export const capabilityOrder = ['http', 'exec', 'api', 'subscriptions', 'env', 'files'] as const;
 export type Capability = (typeof capabilityOrder)[number];
 
-/** One thing a plugin asks for: one entry of one capability, and whether the person has granted it. */
+/**
+ * One thing a plugin asks for, and whether the person has granted it: one entry of one capability; the star of a
+ * capability, where the person granted `*`, as a row of its own; or, for the journal kinds it is told about, all of them
+ * as one row (`entry` is `*`), which Allow all and Take back all grant and take back.
+ */
 export interface Asked {
     capability: Capability;
     entry: string;
     granted: boolean;
-    /** The entry a Take back names: the entry itself, or `*` where a star grants it. */
+    /** What grants it: the entry itself, or `*` where a star does; null while nothing does. */
     grantedBy: string | null;
     /**
-     * Whether the plugin works without it. An environment variable is another place for a value its settings hold, so a
-     * variable not granted never makes a plugin wait on the person.
+     * Whether the plugin works without it, so it never makes a plugin wait on the person: an environment variable (another
+     * place for a value its settings hold), a folder to write in, a declared host while a host of the person's own stands
+     * in for it, and the kinds while some of them are allowed.
      */
     optional: boolean;
     /** Whether the page can grant it with one press: a folder to write in is chosen in the settings file, not here. */
     grantable: boolean;
+    /** A host the person granted beyond the ones the manifest names, which it allows (`any_granted_host`). */
+    beyond?: boolean;
+    /** The hosts of the person's own that stand in for this declared one, while it is not granted itself. */
+    instead?: string[];
+    /** The kinds row: every kind the manifest declares, those allowed, whether by a star, and those allowed one by one. */
+    kinds?: { requested: string[]; granted: string[]; star: boolean; own: string[] };
 }
 
 /** What still keeps a plugin from working, said in the page's words by the view. */
 export type Missing = { what: 'grant'; asked: Asked } | { what: 'channel' } | { what: 'setting'; label: string };
 
-/** Why a plugin cannot deliver: the last delivery failed, the channel's binding is refused, or a run is tried again. */
+/** Why a plugin cannot deliver: the last delivery failed, the channel's binding is refused, or its run is tried again. */
 export type Undelivered =
     | { what: 'failed'; reason: string | null; at: string | null }
     | { what: 'binding'; detail: string | null }
@@ -48,6 +61,13 @@ export interface Standing {
     state: PluginState;
     missing: Missing[];
     undelivered: Undelivered | null;
+    /**
+     * A run of a kind it is told about that is tried again for another plugin of the chain, or for one not known: never
+     * counted against this one. `by` is the plugin that failed, null where that is not known.
+     */
+    shared: { kind: string; at: string | null; by: string | null } | null;
+    /** Whether Jason's notifications are turned off as a whole, which makes a notification plugin Off. */
+    notificationsOff: boolean;
     /** The runtime's own words for why it is unavailable, its repair at their end. */
     problems: string[];
     /** The newer version the release publishes; null where it publishes none, or the same. */
@@ -59,32 +79,74 @@ export interface PluginFacts {
     plugin: ListedPlugin;
     /** Its notification channel as `system.info` says it; null for a plugin that is not named as one, or before a read. */
     channel: NotificationChannel | null;
+    /** Whether Jason's notifications are on at all (`Notifications:Enabled`); true before a read. */
+    notificationsOn: boolean;
     released: ReleasedPlugin | null;
     /** The subscribed kinds whose chain holds it; empty before a read. */
     kinds: SubscriptionKind[];
-    /** The declared settings not set yet, by their labels; empty while the runtime says nothing of settings. */
+    /** For a kind whose run is tried again, the plugin whose handler failed, where its runs were read and say it. */
+    failers: Readonly<Record<string, string>>;
+    /** The declared settings the runtime says are missing, by their labels; empty while it says nothing of settings. */
     settingsMissing: string[];
 }
 
-const sameHost = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+const sameEntry = (capability: Capability, a: string, b: string): boolean =>
+    capability === 'http' ? a.toLowerCase() === b.toLowerCase() : a === b;
 
-function grantOf(list: CapabilityGrant | null, capability: Capability): Asked[] {
+function grantOf(list: CapabilityGrant | null, capability: Capability, anyHost = false): Asked[] {
     if (list === null) return [];
     const star = list.granted.includes('*');
-    return list.requested.map((entry) => {
-        const own = list.granted.some((each) => (capability === 'http' ? sameHost(each, entry) : each === entry));
+    const declared = (entry: string) => list.requested.some((each) => sameEntry(capability, each, entry));
+    const beyond = anyHost ? list.granted.filter((each) => each !== '*' && !declared(each)) : [];
+    const rows = list.requested.map((entry): Asked => {
+        const own = list.granted.some((each) => sameEntry(capability, each, entry));
+        const granted = own || star;
         return {
             capability,
             entry,
-            granted: own || star,
+            granted,
             grantedBy: own ? entry : star ? '*' : null,
-            optional: capability === 'env',
+            optional: capability === 'env' || (!granted && beyond.length > 0),
             grantable: true,
+            ...(granted || beyond.length === 0 ? {} : { instead: beyond }),
         };
     });
+    const beyondRows = beyond.map((entry): Asked => ({
+        capability,
+        entry,
+        granted: true,
+        grantedBy: entry,
+        optional: true,
+        grantable: true,
+        beyond: true,
+    }));
+    const starRow: Asked[] =
+        star && !list.requested.includes('*')
+            ? [{ capability, entry: '*', granted: true, grantedBy: '*', optional: true, grantable: true }]
+            : [];
+    return [...rows, ...beyondRows, ...starRow];
 }
 
-/** Everything a plugin's manifest asks for, entry by entry, in the page's order, with what is granted of it. */
+/** The kinds a plugin is told about, as one row: allowed while every one is, and a need only while none is. */
+function kindsOf(list: CapabilityGrant | null): Asked[] {
+    if (list === null || list.requested.length === 0) return [];
+    const star = list.granted.includes('*');
+    const own = list.requested.filter((each) => list.granted.includes(each));
+    const granted = star ? list.requested : own;
+    return [
+        {
+            capability: 'subscriptions',
+            entry: '*',
+            granted: granted.length === list.requested.length,
+            grantedBy: star ? '*' : null,
+            optional: granted.length > 0,
+            grantable: true,
+            kinds: { requested: list.requested, granted, star, own },
+        },
+    ];
+}
+
+/** Everything a plugin's manifest asks for, in the page's order, with what is granted of it. */
 export function askedOf(plugin: ListedPlugin): Asked[] {
     const caps = plugin.capabilities;
     const exec: CapabilityGrant | null =
@@ -99,26 +161,49 @@ export function askedOf(plugin: ListedPlugin): Asked[] {
                       entry: '',
                       granted: caps.files.granted.length > 0,
                       grantedBy: null,
-                      optional: false,
+                      optional: true,
                       grantable: false,
                   },
               ]
             : [];
     const by: Record<Capability, Asked[]> = {
-        http: grantOf(caps.http, 'http'),
+        http: grantOf(caps.http, 'http', caps.any_granted_host === true),
         exec: grantOf(exec, 'exec'),
         api: grantOf(caps.api, 'api'),
-        subscriptions: grantOf(caps.subscriptions, 'subscriptions'),
+        subscriptions: kindsOf(caps.subscriptions),
         env: grantOf(caps.env, 'env'),
         files,
     };
     return capabilityOrder.flatMap((capability) => by[capability]);
 }
 
+/**
+ * The one act a row of Access offers: Allow, Take back (the entry, the star, or every kind), none where a star covers
+ * the entry (the star's own row takes it back), or the settings file for a folder.
+ */
+export function rowActOf(asked: Asked): 'allow' | 'take_back' | 'by_all' | 'in_settings' {
+    if (!asked.grantable) return 'in_settings';
+    if (asked.kinds !== undefined) return asked.kinds.granted.length > 0 ? 'take_back' : 'allow';
+    if (asked.granted && asked.grantedBy === '*' && asked.entry !== '*') return 'by_all';
+    return asked.granted ? 'take_back' : 'allow';
+}
+
 /** A newer version the release publishes for this plugin; null where it publishes none or the same. */
 export function newerOf(released: ReleasedPlugin | null): string | null {
     return released !== null && released.state === 'behind' ? released.released.version : null;
 }
+
+/** The plugin whose handler failed in one run, from that kind's runs: the last handler that ended other than well. */
+export function failerOf(runs: readonly SubscriptionRun[], run: string): string | null {
+    const found = runs.find((each) => each.id === run);
+    if (found === undefined) return null;
+    const failed = found.handlers.filter((each) => each.outcome !== undefined && each.outcome !== 'succeeded').at(-1);
+    return failed?.plugin_id ?? found.failure?.plugin_id ?? null;
+}
+
+/** Who failed a kind's run that is tried again: read from its runs, else the one plugin of its chain, else unknown. */
+const failerOfKind = (kind: SubscriptionKind, failers: Readonly<Record<string, string>>): string | null =>
+    failers[kind.kind] ?? (kind.chain.length === 1 ? kind.chain[0]! : null);
 
 /** The one state word a plugin takes, the first that applies, and what stands behind it. */
 export function standingOf(facts: PluginFacts): Standing {
@@ -130,15 +215,22 @@ export function standingOf(facts: PluginFacts): Standing {
             .map((asked): Missing => ({ what: 'grant', asked })),
         ...(plugin.kind === 'notification' && channel === null ? [{ what: 'channel' } as const] : []),
     ];
-    const retrying = facts.kinds.find((kind) => kind.in_flight?.retry_at != null);
+    const retrying = facts.kinds.filter((kind) => kind.in_flight?.retry_at != null);
+    const mine = retrying.find((kind) => failerOfKind(kind, facts.failers) === plugin.id);
+    const other = mine === undefined ? retrying[0] : undefined;
     const undelivered: Undelivered | null =
         channel?.readiness === 'binding_invalid'
             ? { what: 'binding', detail: channel.readiness_detail ?? null }
             : channel?.outcome === 'failed'
               ? { what: 'failed', reason: channel.reason, at: channel.at }
-              : retrying !== undefined
-                ? { what: 'retrying', kind: retrying.kind, at: retrying.in_flight?.retry_at ?? null }
+              : mine !== undefined
+                ? { what: 'retrying', kind: mine.kind, at: mine.in_flight?.retry_at ?? null }
                 : null;
+    const shared =
+        other === undefined
+            ? null
+            : { kind: other.kind, at: other.in_flight?.retry_at ?? null, by: failerOfKind(other, facts.failers) };
+    const notificationsOff = plugin.kind === 'notification' && !facts.notificationsOn;
     const problems = plugin.status === 'unavailable' ? plugin.problems.map((each) => each.message) : [];
     const state: PluginState =
         missing.length > 0
@@ -147,10 +239,10 @@ export function standingOf(facts: PluginFacts): Standing {
               ? 'cannot_deliver'
               : plugin.status === 'unavailable'
                 ? 'unavailable'
-                : channel !== null && !channel.on
+                : notificationsOff || (channel !== null && !channel.on)
                   ? 'off'
                   : 'working';
-    return { state, missing, undelivered, problems, update: newerOf(facts.released) };
+    return { state, missing, undelivered, shared, notificationsOff, problems, update: newerOf(facts.released) };
 }
 
 /** Whether a state is one that waits on the person: the sidebar counts these. */
@@ -160,17 +252,20 @@ export const needsPerson = (state: PluginState): boolean =>
 /** The facts of every installed plugin, from what was read; a part not read yet is left out of each. */
 export function factsOf(
     registry: PluginRegistry | null,
-    channels: readonly NotificationChannel[] | null,
+    notifications: Pick<NotificationsInfo, 'enabled' | 'channels'> | null,
     released: readonly ReleasedPlugin[] | null,
     kinds: readonly SubscriptionKind[],
+    failers: Readonly<Record<string, string>>,
     settingsMissing: (plugin: ListedPlugin) => string[] = () => [],
 ): PluginFacts[] {
     if (registry === null) return [];
     return registry.plugins.map((plugin) => ({
         plugin,
-        channel: channels?.find((each) => each.kind === 'plugin' && each.channel === plugin.id) ?? null,
+        channel: notifications?.channels.find((each) => each.kind === 'plugin' && each.channel === plugin.id) ?? null,
+        notificationsOn: notifications?.enabled ?? true,
         released: released?.find((each) => each.id === plugin.id) ?? null,
         kinds: kinds.filter((kind) => kind.chain.includes(plugin.id)),
+        failers,
         settingsMissing: settingsMissing(plugin),
     }));
 }
@@ -192,7 +287,7 @@ export function ordered(all: readonly PluginFacts[]): { facts: PluginFacts; stan
 /** A plugin's name as a person reads it: its manifest's name, else its id. */
 export const nameOf = (plugin: { id: string; name: string | null }): string => plugin.name ?? plugin.id;
 
-/** The packages the release publishes that are not installed here: what the catalog section offers by default. */
+/** The packages the release publishes that are not installed here: the only ones the catalog section offers to install. */
 export const notInstalled = (released: readonly ReleasedPlugin[] | null): ReleasedPlugin[] =>
     (released ?? []).filter((each) => each.state === 'not_installed');
 
@@ -201,17 +296,9 @@ export const waitingOnPerson = (all: readonly PluginFacts[]): number =>
     all.filter((facts) => needsPerson(standingOf(facts).state)).length;
 
 /** One thing of the list's line, where a plugin waits on the person. */
-export type LeftToDo = Missing | { what: 'kinds'; count: number } | { what: 'more'; count: number };
+export type LeftToDo = Missing | { what: 'more'; count: number };
 
-/**
- * What the list's one line says is left to do: the facts a plugin is not yet told as one count where there are more than
- * one (a subscriber may ask for every kind of the journal), and at most three things, with the count of the rest.
- */
+/** What the list's one line says is left to do: at most three things, with the count of the rest. */
 export function leftToDo(missing: readonly Missing[]): LeftToDo[] {
-    const told = missing.filter((each) => each.what === 'grant' && each.asked.capability === 'subscriptions');
-    const things: LeftToDo[] =
-        told.length > 1
-            ? [...missing.filter((each) => !told.includes(each)), { what: 'kinds', count: told.length }]
-            : [...missing];
-    return things.length > 3 ? [...things.slice(0, 3), { what: 'more', count: things.length - 3 }] : things;
+    return missing.length > 3 ? [...missing.slice(0, 3), { what: 'more', count: missing.length - 3 }] : [...missing];
 }
