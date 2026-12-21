@@ -143,7 +143,8 @@ Building, testing, migrations, the UI's checks, and running a build of this chec
   the manifest does not request, where one written by hand is only a warning; a manifest's `any_granted_host` lets a person
   grant a host it does not declare, and `*` still means the declared hosts alone. Configuration is `Plugins:Config:<id>`:
   text only, frozen at each load, handed on stdin and read with `host.config`, a secret of the invocation, never in a
-  package. A failure carries one of
+  package; a manifest may declare the settings its code reads, and the runtime answers their keys, and a value only as
+  one of the texts the manifest lists, never a text a person typed. A failure carries one of
   five classes — `transient` is retried, `permanent`, `validation` and `blocked` are final, and `ambiguous` says the
   provider may already have acted, so it is repeated only where the operation's own contract declares
   that repeating it is safe or that a recovery read makes it safe. An activated load journals

@@ -135,6 +135,11 @@ config:                          # optional; the settings host.config reads, in 
     secret: true                 # a page masks it; required where the key reads like a credential
     required: true               # the plugin cannot do its work without it
     variable: FAKE_TOKEN         # optional; a variable capabilities.env requests, read where the settings say nothing
+  - key: url
+    label: API address
+  - key: create_contacts
+    label: Create missing contacts
+    values: ["true", "false"]    # optional; the texts the setting accepts, never on a secret or beside a variable
 ```
 
 | Field | Rule | Problem code |
@@ -176,11 +181,11 @@ config:                          # optional; the settings host.config reads, in 
 | `subscriptions` | optional on a provider and a notification plugin, required on a subscriber; a non-empty list of the journal kinds the plugin handles, each named once. A kind the runtime does not write to its journal, and one it writes that no plugin may subscribe to, are refused. Declaring a kind is not being given it: the grant decides (§9) | `field_required`, `field_invalid`, `subscription_kind_unknown`, `subscription_kind_not_subscribable` |
 | `config` | optional, on any kind of plugin; a list of at most 64 settings, each a mapping of the fields below and no other; `config: []` declares that the plugin reads none. A problem is located at its setting, `config[i].<field>` | `config_invalid` |
 | `config[i].key` | required; `^[a-z][a-z0-9_-]{0,63}$` and never `__`, which a variable of the environment reads as a separator; unique without regard to case, as a configuration key is read | `config_invalid`, `config_key_duplicate` |
-| `config[i].label`, `config[i].help` | `label` required, 1 to 64 characters; `help` optional, 1 to 400; neither holds a control character | `config_invalid` |
+| `config[i].label`, `config[i].help` | `label` required, 1 to 64 characters; `help` optional, 1 to 400; neither holds a control character or a format character (a bidirectional override or isolate, a zero-width space), the zero-width joiner and non-joiner aside, since a page shows them beside its own words | `config_invalid` |
 | `config[i].secret`, `config[i].required` | optional; `true` or `false`, and `false` when absent. `secret` is `true` wherever the key, or the fixed text of its `destination_key`, is named like a credential, by the same fragments `binding` refuses | `config_invalid`, `config_secret_undeclared` |
 | `config[i].variable` | optional; one of the variables `capabilities.env.variables` requests, named by one setting only | `config_invalid`, `config_variable_undeclared` |
-| `config[i].destination_key` | optional, and only on a notification plugin whose `binding` declares `destination` as a string held to a `pattern`; `{destination}` followed by nothing or by `[_-][a-z0-9_-]{0,47}`. No two settings' suffixes end alike, and a bare `{destination}` stands alone | `config_invalid`, `config_destination_invalid` |
-| `config[i].values` | optional; 2 to 16 distinct texts, each 1 to 64 characters with no control character, and never on a `secret` | `config_invalid` |
+| `config[i].destination_key` | optional, and only on a notification plugin whose `binding` declares `destination` as a string held to a `pattern`, with nothing beyond that property holding it: no `allOf`, `anyOf`, `not`, `$ref`, `enum` or `const` at the binding's root, and no `$ref` inside the property, since a key is read against the property alone; `{destination}` followed by nothing or by `[_-][a-z0-9_-]{0,47}`, never holding `__`. No two settings' suffixes end alike, and a bare `{destination}` stands alone | `config_invalid`, `config_destination_invalid` |
+| `config[i].values` | optional; 2 to 16 distinct texts, each 1 to 64 characters with no control or format character, the joiners aside, and never on a `secret` or beside a `variable`, since a text a variable gives is never said (§4) | `config_invalid` |
 
 `binding` says what an installation has to tell this plugin before it can act — which account, which
 workspace, which mailbox. It never carries the credential: the plugin reaches that through the
@@ -596,9 +601,11 @@ sorted without regard to case; a key a `JASON_Plugins__Config__<id>__<key>` vari
 `variables` names the settings' variables that the plugin is granted, `*` included, and that held text in the runtime's
 environment at the load; only that each is there is said. `missing` names the keys of the required settings that the
 plugin will read and that neither gives it, in the manifest's order, and is null where `declared` is. A plugin named as
-a notification channel with a binding whose `destination` is text reads a setting that has a `destination_key` by its
-template with that name in place, and nothing stands in for that key; every other setting is read by its own key, which
-its variable in `variables` also gives; a setting's `value` is read from that same key. What a plugin misses and which
+a notification channel with a binding whose `destination` is text that the binding's own `destination` property admits,
+and that gives no key holding `__` or `:`, reads a setting that has a `destination_key` by its template with that name
+in place, and nothing stands in for that key; every other setting, and every setting where the name is refused, is read
+by its own key, which its variable in `variables` also gives, so no key is ever named that no setting admits; a
+setting's `value` is read from that same key. What a plugin misses and which
 text it holds are worked out at each answer from the load and the channel's binding in force, so a channel named again
 is answered without a reload, and a value set or a variable given is said after the next one. `plugin.reload`,
 `plugin.grant`, `plugin.revoke` and `plugin.validate` answer the same `config`.
@@ -931,10 +938,11 @@ a plugin that is not installed is handed to nothing, and its shape is checked li
 package before installing it. This is settings, read by the runtime for the plugin; it is never a named preference, which
 is what a person states about the client ([`docs/projects.md`](projects.md) §7).
 
-**A value is a secret of the invocation.** It reaches the child on stdin and nowhere else: never its environment, its
-argv or a file of its working directory. The host masks each value wherever it writes, a failure's message and details
+**A value is a secret of the invocation.** It reaches the child on stdin and no other place of the child's: never its
+environment, its argv or a file of its working directory; and no answer holds a text a person typed. The host masks each value wherever it writes, a failure's message and details
 included, and the runtime masks them in the stderr it copies. No value is in the log, the journal, an attempt, the
-provenance, `jason plugin list`, which names the keys that hold one, or the `plugins_reloaded` line, and a `jason doctor`
+provenance, `jason plugin list`, which names the keys that hold one and says a value only as one of the texts its
+manifest lists under `values`, or the `plugins_reloaded` line, and a `jason doctor`
 bundle withholds the whole section, keys and values, with a mark that says so. Two limits are yours to know. A value under 8 characters is not masked, since
 masking text that short would mangle ordinary words. And a successful result is not masked at all: what you return is
 yours to keep clean, so returning a configured value is a conformance failure of your plugin, not something the host
