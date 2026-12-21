@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act as flush, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { session } from '../../api/session';
 import { Console } from '../../console/console';
@@ -11,9 +11,18 @@ import { mode } from '../../platform/mode';
 import { browserPlugins } from '../../plugins';
 import { route } from '../../router';
 import * as classicCampaigns from '../campaigns/store';
-import { chatDesktop, stubCatalog, stubStream, type StubDesktop } from '../../test/desktop';
+import {
+    chatDesktop,
+    journalLine,
+    stubCatalog,
+    stubStream,
+    type StubDesktop,
+    type StubStream,
+} from '../../test/desktop';
 import type { DesktopPluginCatalog } from '../../platform/desktop';
-import { callsBeyondStart, FakeApi, watch } from '../../test/fake-api';
+import { callsBeyondStart, FakeApi, matches, watch } from '../../test/fake-api';
+import { fixtures, type FixtureName } from '../../test/fixtures';
+import { when } from '../../time/format';
 import { agentHeads } from '../../test/agent-head';
 
 // The Plugins page against one recorded story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a
@@ -61,6 +70,14 @@ function inDesktop(
         .answer('subscription.list', `subscription.list/${story}`)
         .answer('journal.list', `journal.list/${story}-tested`)
         .answer('ui.tokens', 'ui.tokens/two');
+    // A subscriber's own page reads each of its kinds' runs as it is drawn: crm-notes's three, none yet.
+    if (story === 'plugins-page')
+        fake.answer(
+            'subscription.runs',
+            'subscription.runs/plugins-page-sent',
+            'subscription.runs/plugins-page-reply',
+            'subscription.runs/plugins-page-suppression',
+        );
     watch(agentHeads(fake));
     activatePlugins(browserPlugins);
     localStorage.clear();
@@ -499,10 +516,7 @@ describe('a plugin that writes facts', () => {
 
     it('lists each kind it is told about, reads a kind’s runs, and sends one chosen kind’s earlier facts again', async () => {
         const { fake } = inDesktop();
-        fake.answer('subscription.runs', 'subscription.runs/plugins-page-sent').answer(
-            'subscription.rewind',
-            'subscription.rewind/plugins-page-sent',
-        );
+        fake.answer('subscription.rewind', 'subscription.rewind/plugins-page-sent');
         await openPlugin('CRM notes', 'crm-notes');
         const writes = section('What it writes');
         const kinds = within(writes)
@@ -546,5 +560,199 @@ describe('a plugin that writes facts', () => {
         );
         expect(callsBeyondStart(fake, 'subscription.rewind')).toHaveLength(1);
         await waitFor(() => expect(words(page())).toContain('Sent again: A message was sent.'));
+    });
+});
+
+describe('a shipped subscriber set up from its own page', () => {
+    // A third story (SubscriberPageExchangesTests): HubSpot, its token given and nothing granted, pointed at a stand-in on
+    // the loopback. The fake answers the kinds and their runs as the runtime stood after the acts it was sent: before the
+    // grants, after each of the three, and, once the test says so, after the run that wrote a note and the one that failed.
+    type Ran = 'written' | 'failed' | null;
+    const before = ['before', 'host', 'read', 'kinds'] as const;
+    const kindCases: Readonly<Record<string, string>> = {
+        message_sent_observed: 'sent',
+        provider_send_observed: 'provider-sent',
+        message_bounce_observed: 'bounce',
+        inbound_reply_observed: 'reply',
+        reply_classified: 'verdict',
+        suppression_added: 'suppression',
+    };
+
+    /**
+     * Renders the console on the story. The plugins are answered as granted once `elsewhere` says the grants were made
+     * outside the page (the command line, say), else as recorded before the grants; the kinds and their runs as the
+     * runtime stood after the acts the fake was sent, or as `ran` says the runs went.
+     */
+    function inSubscriberStory(
+        ran: () => Ran,
+        elsewhere: () => boolean = () => false,
+    ): { fake: FakeApi; stream: StubStream } {
+        mode.value = 'live';
+        const fake = new FakeApi()
+            .answer('system.info', 'system.info/subscriber')
+            .answer('approval.list', 'approval.list/empty')
+            .answer('decision.list', 'decision.list/empty')
+            .answer('campaign.list', 'campaign.list/screen')
+            .answer('campaign.summary', 'campaign.summary/all')
+            .answer('route.list', 'route.list/empty')
+            .answer(
+                'plugin.grant',
+                'plugin.grant/subscriber-host',
+                'plugin.grant/subscriber-read',
+                'plugin.grant/subscriber-kinds',
+            )
+            .answer('ui.tokens', 'ui.tokens/two')
+            .answerAnyRequest('plugin.list', () =>
+                elsewhere() ? 'plugin.list/subscriber-granted' : 'plugin.list/subscriber-before',
+            );
+        const stage = () =>
+            ran() ??
+            (elsewhere() ? 'kinds' : before[fake.calls.filter((each) => each.operation === 'plugin.grant').length]!);
+        const recorded = (name: string, body: object): FixtureName | undefined =>
+            name in fixtures && matches(fixtures[name as FixtureName].request as object, body)
+                ? (name as FixtureName)
+                : undefined;
+        fake.answerAnyRequest('subscription.list', (body) => recorded(`subscription.list/subscriber-${stage()}`, body));
+        fake.answerAnyRequest('subscription.runs', (body) => {
+            const kind = (body as { kind?: string }).kind ?? '';
+            const now = stage();
+            const which =
+                kind === 'suppression_added' && (now === 'written' || now === 'failed') ? now : kindCases[kind];
+            return recorded(`subscription.runs/subscriber-${which}`, body);
+        });
+        watch(agentHeads(fake));
+        activatePlugins(browserPlugins);
+        localStorage.clear();
+        location.hash = '';
+        route.value = { screen: 'attention' };
+        session.clear();
+        localStorage.setItem(
+            'jason.ui.session',
+            JSON.stringify({ token: 'tok', token_id: 'uit_1', actor_id: 'ada', instance_id: 'rt_1' }),
+        );
+        const stream = stubStream();
+        render(<Console api={fake} desktop={chatDesktop()} stream={stream.stream} />);
+        return { fake, stream };
+    }
+
+    const kindRow = (fact: string) =>
+        within(section('What it writes'))
+            .getAllByRole('row')
+            .find((each) => each.querySelector('td')?.textContent === fact);
+    const cells = (fact: string) => [...kindRow(fact)!.querySelectorAll('td')].map((each) => words(each));
+    const recordedAt = when(
+        new Date('2026-10-16T09:00:00.000Z'),
+        new Date(),
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+
+    async function openHubSpot(): Promise<void> {
+        await waitFor(() => expect(pluginsRow().querySelector('.count')).not.toBeNull());
+        fireEvent.click(pluginsRow());
+        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
+        fireEvent.click(within(row('HubSpot')).getByRole('button', { name: /^(Open|Set up|Fix)$/ }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+    }
+
+    /** Back to the list by the page's own link, and HubSpot's page again by its row's Open. */
+    async function leaveAndOpenAgain(): Promise<void> {
+        fireEvent.click(within(page()).getByRole('button', { name: 'Plugins' }));
+        await waitFor(() => expect(row('HubSpot')).toBeTruthy());
+        fireEvent.click(within(row('HubSpot')).getByRole('button', { name: 'Open' }));
+        await waitFor(() => expect(within(page()).getByRole('heading', { name: 'HubSpot', level: 1 })).toBeTruthy());
+    }
+
+    it('reads what it writes after the grants made after the page was drawn, and the run that wrote a note and the one that failed', async () => {
+        let ran: Ran = null;
+        const { fake } = inSubscriberStory(() => ran);
+        await openHubSpot();
+        expect(words(section('What it writes'))).toContain(
+            'It is told about nothing yet: allow it the facts it asks for under Access.',
+        );
+        const ask = (start: string) =>
+            within(section('Access'))
+                .getAllByRole('group')
+                .find((each) => words(each).startsWith(start))!;
+        fireEvent.click(within(ask('Reach the site 127.0.0.1:52766')).getByRole('button', { name: 'Allow' }));
+        await waitFor(() => expect(within(ask('Reach the site 127.0.0.1:52766')).getByText('Allowed')).toBeTruthy());
+        fireEvent.click(within(ask('Read contacts and campaigns from Jason')).getByRole('button', { name: 'Allow' }));
+        await waitFor(() =>
+            expect(within(ask('Read contacts and campaigns from Jason')).getByText('Allowed')).toBeTruthy(),
+        );
+        fireEvent.click(within(ask('Be told about 6 kinds of facts')).getByRole('button', { name: 'Allow all' }));
+        await waitFor(() =>
+            expect(fake.sent('plugin.grant')).toEqual({
+                plugin_id: 'hubspot',
+                capability: 'subscriptions',
+                entry: '*',
+            }),
+        );
+
+        // The page reads the kinds again once the grant answered, and each kind's runs: none yet.
+        await waitFor(() => expect(kindRow('Someone was put on do-not-contact')).toBeTruthy());
+        expect(
+            within(section('What it writes'))
+                .getAllByRole('row')
+                .slice(1)
+                .map((each) => each.querySelector('td')?.textContent),
+        ).toHaveLength(6);
+        await waitFor(() =>
+            expect(cells('Someone was put on do-not-contact').slice(0, 4)).toEqual([
+                'Someone was put on do-not-contact',
+                'Up to date',
+                'Not yet',
+                '',
+            ]),
+        );
+
+        // A person is put on the do-not-contact list and the note is written: the page says so when it is drawn again.
+        ran = 'written';
+        await leaveAndOpenAgain();
+        await waitFor(() =>
+            expect(cells('Someone was put on do-not-contact').slice(0, 4)).toEqual([
+                'Someone was put on do-not-contact',
+                'Up to date',
+                recordedAt,
+                'written',
+            ]),
+        );
+        expect(cells('A message was sent').slice(2, 4)).toEqual(['Not yet', '']);
+        fireEvent.click(within(kindRow('Someone was put on do-not-contact')!).getByRole('button', { name: 'History' }));
+        await waitFor(() => expect(within(section('What it writes')).getAllByRole('listitem')).toHaveLength(1));
+        expect(words(within(section('What it writes')).getByRole('listitem'))).toBe(`${recordedAt} · written`);
+
+        // The next run fails on the token: the row says so, with the code, and History holds both runs.
+        ran = 'failed';
+        await leaveAndOpenAgain();
+        await waitFor(() =>
+            expect(cells('Someone was put on do-not-contact')[3]).toBe('failed · hubspot_unauthorized'),
+        );
+        fireEvent.click(within(kindRow('Someone was put on do-not-contact')!).getByRole('button', { name: 'History' }));
+        await waitFor(() =>
+            expect(
+                within(section('What it writes'))
+                    .getAllByRole('listitem')
+                    .map((each) => words(each)),
+            ).toEqual([`${recordedAt} · failed · hubspot_unauthorized`, `${recordedAt} · written`]),
+        );
+    });
+
+    it('reads what it writes again when the plugins are read again on a reload the journal says, made elsewhere', async () => {
+        let granted = false;
+        const { stream } = inSubscriberStory(
+            () => null,
+            () => granted,
+        );
+        await openHubSpot();
+        expect(words(section('What it writes'))).toContain('It is told about nothing yet');
+        // The three grants are made outside the page; their reload is a line of the journal, and the console reads the
+        // plugins again on it.
+        granted = true;
+        flush(() => {
+            stream.open();
+            stream.send(journalLine({ id: 'jrn_reload', kind: 'plugins_reloaded' }));
+        });
+        await waitFor(() => expect(kindRow('Someone was put on do-not-contact')).toBeTruthy());
+        await waitFor(() => expect(cells('Someone was put on do-not-contact').slice(2, 4)).toEqual(['Not yet', '']));
     });
 });

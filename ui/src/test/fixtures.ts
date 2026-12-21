@@ -665,6 +665,8 @@ import pluginListPluginsPage from '../../../docs/api/fixtures/plugin.list/plugin
 import systemInfoPluginsPage from '../../../docs/api/fixtures/system.info/plugins-page.json';
 import subscriptionListPluginsPage from '../../../docs/api/fixtures/subscription.list/plugins-page.json';
 import subscriptionRunsPluginsPageSent from '../../../docs/api/fixtures/subscription.runs/plugins-page-sent.json';
+import subscriptionRunsPluginsPageReply from '../../../docs/api/fixtures/subscription.runs/plugins-page-reply.json';
+import subscriptionRunsPluginsPageSuppression from '../../../docs/api/fixtures/subscription.runs/plugins-page-suppression.json';
 import subscriptionRewindPluginsPageSent from '../../../docs/api/fixtures/subscription.rewind/plugins-page-sent.json';
 import pluginGrantPluginsPageChatHost from '../../../docs/api/fixtures/plugin.grant/plugins-page-chat-host.json';
 import pluginRevokePluginsPageChatHost from '../../../docs/api/fixtures/plugin.revoke/plugins-page-chat-host.json';
@@ -679,6 +681,29 @@ import pluginListDesktopCards from '../../../docs/api/fixtures/plugin.list/deskt
 import systemInfoDesktopCards from '../../../docs/api/fixtures/system.info/desktop-cards.json';
 import subscriptionListDesktopCards from '../../../docs/api/fixtures/subscription.list/desktop-cards.json';
 import journalListDesktopCardsTested from '../../../docs/api/fixtures/journal.list/desktop-cards-tested.json';
+// A subscriber's own page while a person sets up a shipped one (SubscriberPageExchangesTests): HubSpot, its token given
+// and nothing granted, pointed at a stand-in on the loopback; its host, the read family and every kind allowed, the kinds
+// read after each, a note written for a person put on the do-not-contact list, and the next run failed on the token.
+import pluginListSubscriberBefore from '../../../docs/api/fixtures/plugin.list/subscriber-before.json';
+import systemInfoSubscriber from '../../../docs/api/fixtures/system.info/subscriber.json';
+import subscriptionListSubscriberBefore from '../../../docs/api/fixtures/subscription.list/subscriber-before.json';
+import subscriptionListSubscriberHost from '../../../docs/api/fixtures/subscription.list/subscriber-host.json';
+import subscriptionListSubscriberRead from '../../../docs/api/fixtures/subscription.list/subscriber-read.json';
+import subscriptionListSubscriberKinds from '../../../docs/api/fixtures/subscription.list/subscriber-kinds.json';
+import subscriptionListSubscriberWritten from '../../../docs/api/fixtures/subscription.list/subscriber-written.json';
+import subscriptionListSubscriberFailed from '../../../docs/api/fixtures/subscription.list/subscriber-failed.json';
+import pluginGrantSubscriberHost from '../../../docs/api/fixtures/plugin.grant/subscriber-host.json';
+import pluginGrantSubscriberRead from '../../../docs/api/fixtures/plugin.grant/subscriber-read.json';
+import pluginGrantSubscriberKinds from '../../../docs/api/fixtures/plugin.grant/subscriber-kinds.json';
+import subscriptionRunsSubscriberSent from '../../../docs/api/fixtures/subscription.runs/subscriber-sent.json';
+import subscriptionRunsSubscriberProviderSent from '../../../docs/api/fixtures/subscription.runs/subscriber-provider-sent.json';
+import subscriptionRunsSubscriberBounce from '../../../docs/api/fixtures/subscription.runs/subscriber-bounce.json';
+import subscriptionRunsSubscriberReply from '../../../docs/api/fixtures/subscription.runs/subscriber-reply.json';
+import subscriptionRunsSubscriberVerdict from '../../../docs/api/fixtures/subscription.runs/subscriber-verdict.json';
+import subscriptionRunsSubscriberSuppression from '../../../docs/api/fixtures/subscription.runs/subscriber-suppression.json';
+import subscriptionRunsSubscriberWritten from '../../../docs/api/fixtures/subscription.runs/subscriber-written.json';
+import subscriptionRunsSubscriberFailed from '../../../docs/api/fixtures/subscription.runs/subscriber-failed.json';
+import pluginListSubscriberGranted from '../../../docs/api/fixtures/plugin.list/subscriber-granted.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -2265,6 +2290,14 @@ export const fixtures = {
         { kind: string },
         Page<SubscriptionRun>
     >,
+    'subscription.runs/plugins-page-reply': subscriptionRunsPluginsPageReply satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/plugins-page-suppression': subscriptionRunsPluginsPageSuppression satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
     'subscription.rewind/plugins-page-sent': subscriptionRewindPluginsPageSent satisfies Exchange<
         { kind: string; since: string; actor: ActorRef },
         SubscriptionKind
@@ -2298,6 +2331,77 @@ export const fixtures = {
         JournalListRequest,
         Page<JournalEntry>
     >,
+    'plugin.list/subscriber-before': pluginListSubscriberBefore satisfies Exchange<object, PluginRegistry>,
+    'system.info/subscriber': systemInfoSubscriber satisfies Exchange<object, SystemInfo>,
+    'subscription.list/subscriber-before': subscriptionListSubscriberBefore satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-host': subscriptionListSubscriberHost satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-read': subscriptionListSubscriberRead satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-kinds': subscriptionListSubscriberKinds satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-written': subscriptionListSubscriberWritten satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'subscription.list/subscriber-failed': subscriptionListSubscriberFailed satisfies Exchange<
+        object,
+        Page<SubscriptionKind>
+    >,
+    'plugin.grant/subscriber-host': pluginGrantSubscriberHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/subscriber-read': pluginGrantSubscriberRead satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.grant/subscriber-kinds': pluginGrantSubscriberKinds satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'subscription.runs/subscriber-sent': subscriptionRunsSubscriberSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-provider-sent': subscriptionRunsSubscriberProviderSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-bounce': subscriptionRunsSubscriberBounce satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-reply': subscriptionRunsSubscriberReply satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-verdict': subscriptionRunsSubscriberVerdict satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-suppression': subscriptionRunsSubscriberSuppression satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-written': subscriptionRunsSubscriberWritten satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.runs/subscriber-failed': subscriptionRunsSubscriberFailed satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'plugin.list/subscriber-granted': pluginListSubscriberGranted satisfies Exchange<object, PluginRegistry>,
 } as const;
 
 export type FixtureName = keyof typeof fixtures;

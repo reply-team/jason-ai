@@ -648,7 +648,11 @@ one entry and never one a star grants. A host of your own allowed beyond the one
 too. A notification plugin has **Notifications to** its name, the channel's switch (`notification.enable` and
 `disable`), and **Check**, what its last notification did. A subscriber has **What it writes**: each journal kind it is
 told about, in a person's words, the first six and then **See all**, with its state (up to date, how many lines wait,
-held back, tried again) and **History**, its runs (`subscription.runs`); **Send earlier facts…** asks which one kind and
+held back, tried again), when its last run was and how it ended (written, or failed with the code of the handler that
+failed; Not yet while it has none) and **History**, its runs (`subscription.runs`). The kinds and their runs are read
+each time the page is shown and each time the console reads the plugins again, after a grant, a take back, a reload, or a
+reload the journal says was made elsewhere, so a fact allowed after the page was drawn shows without leaving it;
+**Send earlier facts…** asks which one kind and
 since which day, choosing no kind for you, and only then sends those lines again (`subscription.rewind`, as `jason
 subscription rewind --since` does), saying which other plugins the chosen kind's chain holds, which get them too. The page
 ends with the package's digest and how it stands against the release.

@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals-react';
+import { effect, signal, untracked } from '@preact/signals-react';
 import type {
     JournalEntry,
     NotificationNameRequest,
@@ -77,6 +77,8 @@ const failure = signal<string | null>(null);
 const said = signal<string | null>(null);
 /** The kind whose runs are shown, and what was read of them. */
 const history = signal<{ kind: string; runs: SubscriptionRun[] | null } | null>(null);
+/** On a subscriber's own page, each kind's newest run by the kind, null where it has none; a kind not read is absent. */
+const lastRuns = signal<Readonly<Record<string, SubscriptionRun | null>>>({});
 /** The confirmation of sending earlier facts again, with what the person chose; null while it is not asked. */
 const rewind = signal<{ kind: string; since: string } | null>(null);
 /** The removal asked and not confirmed yet, by the plugin's id. */
@@ -85,6 +87,8 @@ const removing = signal<string | null>(null);
 let reads = 0;
 /** The catalog's reads in order, apart from the page's: an act reads the plugins again without the catalog. */
 let catalogReads = 0;
+/** The reads of what the page draws beside the plugins, in order, apart from the page's (`followPlugins`). */
+let besideReads = 0;
 
 /** How many kinds What it writes shows before See all. */
 const fewKinds = 6;
@@ -95,6 +99,7 @@ const fewSoon = 5;
 export function resetPluginsPage(): void {
     reads++;
     catalogReads++;
+    besideReads++;
     catalog.value = null;
     descriptions.value = {};
     wholeCatalog.value = false;
@@ -103,6 +108,7 @@ export function resetPluginsPage(): void {
     failure.value = null;
     said.value = null;
     history.value = null;
+    lastRuns.value = {};
     rewind.value = null;
     removing.value = null;
     subscribedKinds.value = [];
@@ -113,10 +119,9 @@ export function resetPluginsPage(): void {
 const acts = () => packageActs(here().desktop);
 
 /**
- * Reads what the page draws: the plugins (with the routes the mode strip reads beside them), the runtime's report, the
- * subscribed kinds where a subscriber is installed, and, for a kind whose run is tried again by a chain of more than one
- * plugin, that kind's runs, to know which plugin failed. The desktop's catalog is read beside them, never awaited: once a
- * visit, and again after an install or an update, never after every act.
+ * Reads what the page draws: the plugins (with the routes the mode strip reads beside them) and the runtime's report;
+ * what is read beside the plugins follows each answer of them (`followPlugins`). The desktop's catalog is read beside
+ * them, never awaited: once a visit, and again after an install or an update, never after every act.
  */
 export async function readPlugins(options: { catalog: boolean } = { catalog: true }): Promise<void> {
     const mine = ++reads;
@@ -124,22 +129,51 @@ export async function readPlugins(options: { catalog: boolean } = { catalog: tru
     await Promise.all([readUnavailable(api), shell.load(api)]);
     if (mine !== reads) return;
     if (options.catalog) void readCatalog();
+}
+
+/**
+ * Follows what the page draws beside the plugins while it is shown. Each time the console keeps a new answer of the
+ * plugins — the page's own read, the console's as it starts, on a reload the journal says or when its stream opens
+ * again, or the registry a grant, a revoke, a reload or a setting answered — and each time a plugin's own page is
+ * shown, it reads the channels' tests where a channel sends them, the subscribed kinds where a subscriber is installed,
+ * for a kind whose run is tried again by a chain of more than one plugin that kind's runs, to know which plugin failed,
+ * and, on a subscriber's own page, each of its kinds' runs, for the last of each. Whichever read of the plugins answers
+ * last, these are read after it. The function it returns stops it.
+ */
+export function followPlugins(): () => void {
+    let shown: string | undefined;
+    return effect(() => {
+        const registry = pluginRegistry.value;
+        const at = route.value;
+        if (at.screen !== 'plugins') return;
+        untracked(() => {
+            if (at.id !== shown) lastRuns.value = {};
+            shown = at.id;
+            void readBeside(registry, at.id);
+        });
+    });
+}
+
+/** Reads what the page draws beside the plugins the registry holds, for the plugin's page shown (`id`), if any. */
+async function readBeside(registry: PluginRegistry | null, id: string | undefined): Promise<void> {
+    if (registry === null) return;
+    const mine = ++besideReads;
+    const api = here().api;
     // A channel's tests are read only from a runtime that says a plugin's settings, which is the one that sends them.
-    const testable =
-        pluginRegistry.value?.plugins.some((each) => each.kind === 'notification' && each.config !== undefined) ??
-        false;
+    const testable = registry.plugins.some((each) => each.kind === 'notification' && each.config !== undefined);
     if (testable)
         void api
             .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
             .then((lines) => {
-                if (mine === reads) testedChannels.value = testedOf(lines.items);
+                if (mine === besideReads) testedChannels.value = testedOf(lines.items);
             })
             .catch(() => undefined);
-    const subscriber = pluginRegistry.value?.plugins.some((each) => each.kind === 'subscriber') ?? false;
-    if (!subscriber) return;
+    if (!registry.plugins.some((each) => each.kind === 'subscriber')) return;
     const page = await api.call<Page<SubscriptionKind>>('subscription.list').catch(() => null);
-    if (page === null || mine !== reads) return;
+    if (page === null || mine !== besideReads) return;
     subscribedKinds.value = page.items;
+    const own = registry.plugins.find((each) => each.id === id && each.kind === 'subscriber');
+    if (own !== undefined) void readLastRuns(own.id, page.items, mine);
     const retried = page.items.filter((each) => each.in_flight?.retry_at != null && each.chain.length > 1);
     const failers: Record<string, string> = {};
     for (const kind of retried) {
@@ -147,7 +181,24 @@ export async function readPlugins(options: { catalog: boolean } = { catalog: tru
         const failer = runs === null || kind.in_flight === null ? null : failerOf(runs.items, kind.in_flight.run);
         if (failer !== null) failers[kind.kind] = failer;
     }
-    if (mine === reads) retryFailers.value = failers;
+    if (mine === besideReads) retryFailers.value = failers;
+}
+
+/** Reads the runs of each kind a subscriber is told about, and keeps the newest of each, or that it has none. */
+async function readLastRuns(id: string, kinds: readonly SubscriptionKind[], mine: number): Promise<void> {
+    const api = here().api;
+    const read = await Promise.all(
+        kinds
+            .filter((each) => each.chain.includes(id))
+            .map((each) =>
+                api
+                    .call<Page<SubscriptionRun>>('subscription.runs', { kind: each.kind })
+                    .then((runs) => [each.kind, runs.items[0] ?? null] as const)
+                    .catch(() => null),
+            ),
+    );
+    if (mine !== besideReads) return;
+    lastRuns.value = Object.fromEntries(read.filter((each) => each !== null));
 }
 
 /**
@@ -1539,6 +1590,8 @@ function writesView(facts: PluginFacts, n: number | null): Html {
                               <tr>
                                   <th scope="col">${t('plugins.writes.when')}</th>
                                   <th scope="col">${t('plugins.writes.state')}</th>
+                                  <th scope="col">${t('plugins.writes.last')}</th>
+                                  <th scope="col">${t('plugins.writes.result')}</th>
                                   <th scope="col"><span class="pl-sr">${t('plugins.writes.acts')}</span></th>
                               </tr>
                           </thead>
@@ -1546,9 +1599,20 @@ function writesView(facts: PluginFacts, n: number | null): Html {
                               ${drawn.map((kind) => {
                                   const state = stateOf(kind);
                                   const open = shown?.kind === kind.kind;
+                                  const last = lastRuns.value[kind.kind];
                                   return html`<tr>
                                           <td>${kindWords(kind.kind)}</td>
                                           <td><span class="pillc ${state.tone}">${state.words}</span></td>
+                                          <td>
+                                              ${
+                                                  last === undefined
+                                                      ? null
+                                                      : last === null
+                                                        ? t('plugins.writes.never')
+                                                        : when(new Date(last.ended_at ?? last.started_at), now, zone())
+                                              }
+                                          </td>
+                                          <td>${last === undefined || last === null ? null : runWords(last)}</td>
                                           <td class="acts">
                                               <button
                                                   class="btn sm"
@@ -1563,7 +1627,7 @@ function writesView(facts: PluginFacts, n: number | null): Html {
                                       ${
                                           open
                                               ? html`<tr class="pl-runs">
-                                                    <td colspan="3">${runsView(shown.runs, now)}</td>
+                                                    <td colspan="5">${runsView(shown.runs, now)}</td>
                                                 </tr>`
                                               : null
                                       }`;
@@ -1613,15 +1677,13 @@ function runsView(runs: SubscriptionRun[] | null, now: Date): Html {
     if (runs === null) return html`<p class="pl-hint">${t('plugins.runs.reading')}</p>`;
     if (runs.length === 0) return html`<p class="pl-hint">${t('plugins.runs.none')}</p>`;
     return html`<ul class="pl-runlist">
-        ${runs.map(
-            (each) =>
-                html`<li>
-                    ${when(new Date(each.started_at), now, zone())} · ${t(runKey(each.status))}
-                    ${each.failure === null ? null : html` · ${each.failure.code}`}
-                </li>`,
-        )}
+        ${runs.map((each) => html`<li>${when(new Date(each.started_at), now, zone())} · ${runWords(each)}</li>`)}
     </ul>`;
 }
+
+/** How a run ended, in the page's word, with the failing handler's code where it failed. */
+const runWords = (run: SubscriptionRun): string =>
+    run.failure === null ? t(runKey(run.status)) : `${t(runKey(run.status))} · ${run.failure.code}`;
 
 const runKey = (status: string): MessageKey =>
     status === 'succeeded'
