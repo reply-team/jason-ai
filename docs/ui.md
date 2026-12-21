@@ -691,8 +691,8 @@ name; a provider's channel is set up on the Plugins page, which never changes th
 [Jason Desktop](desktop.md) mounts the build as the console, which starts as the page loads over the object the desktop
 puts on the page, `window.jasonDesktop`. In it a sidebar chooses what one area beside it shows: Start,
 a chat, **Needs you** (this page's Attention), **Agents** and **Activity**, which follow the journal as it is written, and
-**Connect**, where the agent hosts found on the machine, the model keys, the Reply connection and the notification
-channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
+**Connect**, where the agent hosts found on the machine, the model keys and the Reply connection are set up, with a
+pointer to the Plugins page, where the notification channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
 screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area, and every
 screen's facts are the Runtime API's, so anything the console shows is a verb you could type. The console reaches the
 desktop only through the object the desktop puts on the page and the runtime only through the API and the journal stream

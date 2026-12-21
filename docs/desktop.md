@@ -8,8 +8,8 @@ no installation. Nothing in the runtime exists for the desktop.
 
 Its screens are a UI the runtime serves ([ui.md](ui.md)), and it adds three things of its own: a chat that is a session
 with your own agent, started for you on this computer (Claude Code or Codex, each starting a new chat in Full access,
-where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your Slack, Telegram and ntfy
-notification channels and your AI provider's key. The terminal stays open to you at any time:
+where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply and your AI provider's key; your
+Slack, Telegram and ntfy notification channels are set up on the console's Plugins page. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
 Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
@@ -208,8 +208,8 @@ agent's header instead, and the Feed by its own.
   System holds. **Back**, at the left of Settings' head, and the Escape key, where no field, menu or dialog is using
   it, return to the place you opened Settings from, or to Start when the page does not remember one (after a reload,
   say); this is kept by the page alone.
-- **Connect** shows the agent hosts found on the machine, the model keys, the Reply connection and the notification
-  channels (below).
+- **Connect** shows the agent hosts found on the machine, the model keys and the Reply connection, and a pointer to the
+  Plugins page, where the notification channels are set up (below).
 - The other screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area.
   [ui.md](ui.md) describes each.
 
