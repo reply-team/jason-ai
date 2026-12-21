@@ -98,6 +98,12 @@
     text-decoration: underline;
 }
 
+/* A link that widens a section (See all, See the whole catalog), set in from the card's edge. */
+.jc-console .harness .plugins-page .pl-card > .pl-link {
+    display: block;
+    margin: 10px 16px 14px;
+}
+
 /* A section: a framed card, its heading on the quiet ground, numbered where the page is a list of steps. */
 .jc-console .harness .plugins-page .pl-card {
     border: 1px solid var(--line);
