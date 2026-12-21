@@ -150,6 +150,11 @@ test('the preload exposes window.jasonDesktop with exactly the seam, and nothing
             useProgram: 'function',
             configurePlugin: 'function',
             disconnectPlugin: 'function',
+            installPlugin: 'function',
+            updatePlugins: 'function',
+            removePlugin: 'function',
+            pluginCatalog: 'function',
+            pluginInfo: 'function',
             replyConnect: 'function',
             replyReconnect: 'function',
             replyLimits: 'function',
@@ -224,6 +229,11 @@ test('each member of the seam calls the channel ipc.ts checks, with its own argu
         ['setup.useProgram', ['codex']],
         ['setup.configurePlugin', ['slack', { token: 't', target: 'C1' }]],
         ['setup.disconnectPlugin', ['slack']],
+        ['setup.installPlugin', ['hubspot']],
+        ['setup.updatePlugins', []],
+        ['setup.removePlugin', ['slack']],
+        ['setup.pluginCatalog', []],
+        ['setup.pluginInfo', ['hubspot']],
         ['setup.replyConnect', ['email', { provider: 'gmail', copy: true }, outbound]],
         ['setup.replyReconnect', ['linkedin', '34', { copy: false }]],
         ['setup.replyLimits', ['12', 200, outbound]],
@@ -257,4 +267,15 @@ test('each member of the seam calls the channel ipc.ts checks, with its own argu
     void api.mode?.onPreparing?.(() => undefined);
     void api.updates?.onChanged?.(() => undefined);
     assert.deepEqual(recorded.listening, [eventChannels.command, eventChannels['chat.event'], eventChannels['setup.changed'], eventChannels['links.open'], eventChannels['mode.preparing'], eventChannels['updates.changed']]);
+});
+
+test('Update names a plugin on the channel only where the page names one: with none, every package the release publishes', () => {
+    const recorded = runPreload();
+    const api = recorded.exposed.get('jasonDesktop') as { setup: { updatePlugins(pluginId?: string): unknown } };
+    void api.setup.updatePlugins();
+    void api.setup.updatePlugins('slack');
+    assert.deepEqual(recorded.invoked, [
+        { channel: invokeChannels['setup.updatePlugins'], args: [] },
+        { channel: invokeChannels['setup.updatePlugins'], args: ['slack'] },
+    ]);
 });

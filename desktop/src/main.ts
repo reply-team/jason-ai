@@ -208,6 +208,14 @@ function registerSetup(seam: IpcRegistrar, setup: Setup, origin: () => string | 
         ['setup.useProgram', (id) => setup.useProgram(id)],
         ['setup.configurePlugin', (id, values) => setup.configurePlugin(id, values)],
         ['setup.disconnectPlugin', (id) => setup.disconnectPlugin(id)],
+        // The Plugins page: a package the release publishes placed, brought up to date or taken off, and the plugin store's
+        // catalog read, each one verb of the jason the desktop carries, with the id checked before it runs.
+        ['setup.installPlugin', (id) => setup.installPlugin(id)],
+        // No id is every package the release publishes; one named is checked as any other.
+        ['setup.updatePlugins', (id) => setup.updatePlugins(id)],
+        ['setup.removePlugin', (id) => setup.removePlugin(id)],
+        ['setup.pluginCatalog', () => setup.pluginCatalog()],
+        ['setup.pluginInfo', (id) => setup.pluginInfo(id)],
         // The Reply card's acts, each a verb of the Reply CLI on the person's click as the account the page names; a link
         // goes to the browser, never here.
         ['setup.replyConnect', (channel, options, account) => setup.replyConnect(channel, options, account)],

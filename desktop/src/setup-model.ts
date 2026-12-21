@@ -86,6 +86,18 @@ export interface PluginValues {
 
 export class Refused extends Error {}
 
+/** A plugin's id as Jason takes one (`PluginIds` in the contracts): a lowercase letter, then 1 to 63 lowercase letters, digits or dashes. */
+const pluginIdShape = /^[a-z][a-z0-9-]{1,63}$/;
+
+/**
+ * The id the page named, where it is a plain plugin id, else refused before anything runs. Being one is what keeps it a
+ * single argument the CLI reads as an id: never an option, a response file, a path or a word a shell would read.
+ */
+export function pluginIdOf(value: unknown): string {
+    if (typeof value !== 'string' || !pluginIdShape.test(value)) throw new Refused("That is not a plugin's id: a lowercase letter, then lowercase letters, digits or dashes.");
+    return value;
+}
+
 type Json = Record<string, unknown>;
 
 /** The key of an object that equals `name` ignoring case, as the runtime's configuration reads keys. */

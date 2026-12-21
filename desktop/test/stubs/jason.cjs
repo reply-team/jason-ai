@@ -141,6 +141,16 @@ if (args[0] === 'status') {
     const feed = args.includes('--feed') ? args[args.indexOf('--feed') + 1] : 'https://releases.example.test/manifest.json';
     process.stderr.write(`The update feed at ${feed} could not be reached. Nothing was changed.\n`);
     process.exit(1);
+} else if (verb === 'plugin update') {
+    // The packages the release publishes, each already its version: nothing replaced, so no reload asked.
+    print({ release: '0.52.5', plugins: [{ id: args[2] && !args[2].startsWith('--') ? args[2] : 'slack', installed: '1.0.0', published: '1.0.0', state: 'current', reason: null }] });
+} else if (verb === 'plugin remove') {
+    // The real verb moves the package aside and deletes it once the runtime loaded without it; the stub removes nothing.
+    print({ id: args[2], directory: join(data, 'plugins', args[2]), removed: true, load: 'activated' });
+} else if (verb === 'plugin search') {
+    print({ catalog: 'https://plugins.example.test/catalog.json', generated_at: '2026-12-20T10:00:00Z', plugins: [{ id: 'hubspot', name: 'HubSpot', state: 'ready', kind: 'crm', tags: ['crm'] }], skipped: 0 });
+} else if (verb === 'plugin info') {
+    print({ catalog: 'https://plugins.example.test/catalog.json', id: args[2], name: args[2], description: '', state: 'ready', kind: 'crm', author: null, source_type: null, category: null, tags: [], version: '1.0.0', digest: 'sha256:0', license: 'MIT', stars: null, repo: null, path: null, url: null, operations: [], capabilities: null, install_command: `jason plugin install ${args[2]}` });
 } else if (verb === 'ui install' && process.env.STUB_UI_INSTALL_FAILS === 'yes') {
     process.stderr.write('The release could not be reached.\n');
     process.exit(1);

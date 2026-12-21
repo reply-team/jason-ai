@@ -824,6 +824,123 @@ export interface DesktopPlugin {
     binding: boolean | null;
 }
 
+/**
+ * A refusal as the jason CLI prints it on standard output, the Runtime API's own envelope: a code to branch on, a sentence
+ * to show, and the field problems where there are some.
+ */
+export interface DesktopCliRefusal {
+    error: DesktopCliError;
+}
+
+export interface DesktopCliError {
+    code: string;
+    message: string;
+    retryable: boolean;
+    details?: { field: string; code: string; message: string }[];
+}
+
+/** Whether the runtime loaded what a package verb left: it did, it kept the plugins it had, or none answered. */
+export type DesktopPluginLoad = 'activated' | 'rejected' | 'at_next_start';
+
+/**
+ * What `jason plugin install <id>` printed. After a reload that answered, the plugin as the runtime answered it (its
+ * status, problems and capabilities, as `plugin.list` gives them) and the settings file a grant is written to; with no
+ * runtime answering, none of them. `error` is the runtime's refusal of the reload, where it refused.
+ */
+export interface DesktopPluginInstalled {
+    id: string;
+    version: string;
+    directory: string;
+    digest: string;
+    files: number;
+    placed: 'new' | 'replaced' | 'already_in_place';
+    load: DesktopPluginLoad;
+    error?: DesktopCliError;
+    status?: 'valid' | 'unavailable';
+    problems?: { code: string; path: string; message: string }[];
+    capabilities?: Record<string, unknown>;
+    settings_file?: string;
+}
+
+/** What `jason plugin update [<id>]` printed: each package it looked at, and the reload where one was replaced. */
+export interface DesktopPluginsUpdated {
+    release: string;
+    plugins: {
+        id: string;
+        installed: string | null;
+        published: string;
+        state: 'updated' | 'current' | 'left' | 'failed';
+        reason: string | null;
+    }[];
+    load?: DesktopPluginLoad;
+    error?: DesktopCliError;
+}
+
+/**
+ * What `jason plugin remove <id>` printed. `settings_kept` names, by key and never by value, what the settings file
+ * still holds for the id; `routes` and `refused_packages` what kept a refused reload from going without it; `left_at`
+ * where the package is when it is neither deleted nor back in its place.
+ */
+export interface DesktopPluginRemoved {
+    id: string;
+    directory: string;
+    removed: boolean;
+    load: DesktopPluginLoad;
+    error?: DesktopCliError;
+    routes?: string[];
+    settings_kept?: string[];
+    settings_file?: string;
+    refused_packages?: string[];
+    left_at?: string;
+}
+
+/** A catalog entry's state: `ready` has a package; `coming_soon` is planned and not installable. */
+export type DesktopCatalogState = 'ready' | 'coming_soon' | 'not_installable';
+
+/** What `jason plugin search` printed with no words: every entry of the plugin store's catalog, brief. */
+export interface DesktopPluginCatalog {
+    catalog: string;
+    generated_at: string | null;
+    plugins: { id: string; name: string; state: DesktopCatalogState; kind: string; tags: string[] }[];
+    /** How many entries of the file were no entry this Jason reads, and were left out. */
+    skipped: number;
+}
+
+/**
+ * What `jason plugin info <id>` printed: one entry of the catalog. On an entry that is not ready a package's fields
+ * (version, digest, licence, stars) are null; `install_command` is set only for a ready entry of Jason's own.
+ */
+export interface DesktopPluginInfo {
+    catalog: string;
+    id: string;
+    name: string;
+    description: string;
+    state: DesktopCatalogState;
+    kind: string;
+    author: string | null;
+    source_type: string | null;
+    category: string | null;
+    tags: string[];
+    version: string | null;
+    digest: string | null;
+    license: string | null;
+    stars: number | null;
+    repo: string | null;
+    path: string | null;
+    url: string | null;
+    operations: string[];
+    capabilities: {
+        http: string[];
+        http_any_granted_host: boolean;
+        exec: string[];
+        env: string[];
+        api: string[];
+        files: boolean;
+        subscriptions: string[];
+    } | null;
+    install_command: string | null;
+}
+
 /** `setup.status()`: what the Connect cards show. */
 export interface DesktopSetup {
     /** The agent hosts and key providers, found or not. */
@@ -1190,6 +1307,31 @@ export interface JasonDesktop {
          * cannot parse or keep is refused, never overwritten.
          */
         disconnectPlugin(pluginId: string): Promise<void>;
+        /**
+         * The Plugins page's acts on packages and its reads of the plugin store's catalog. Each runs one verb of the jason
+         * the desktop carries, with a file and its arguments and never through a shell, and answers the JSON that verb
+         * printed, a body or the envelope of its refusal, whatever it exited with: the page reads `error` and `load` to
+         * know how it ended. A run that printed no JSON object (a jason that could not be started, say) rejects with what
+         * it said. An id that is not a plain plugin id (a lowercase letter, then 1 to 63 lowercase letters, digits or
+         * dashes) rejects before anything runs.
+         *
+         * `installPlugin` runs `jason plugin install <id>`, from the release feed the desktop's settings name: only a
+         * package the release publishes is placed, and the CLI refuses any other id as `plugin_not_published`. Placing
+         * one writes no setting and grants nothing.
+         */
+        installPlugin(pluginId: string): Promise<DesktopPluginInstalled | DesktopCliRefusal>;
+        /** `jason plugin update`: with no id, every package placed here that the release publishes; with one, that one. */
+        updatePlugins(pluginId?: string): Promise<DesktopPluginsUpdated | DesktopCliRefusal>;
+        /** `jason plugin remove <id>`: its grants, configuration and notification entry stay in the settings file. */
+        removePlugin(pluginId: string): Promise<DesktopPluginRemoved | DesktopCliRefusal>;
+        /**
+         * The acts on packages wait for one another and for every other change of the setup, and `onChanged` is told
+         * after each. The two reads change nothing and tell nothing: `pluginCatalog` is `jason plugin search` with no
+         * words, the whole catalog, and `pluginInfo` is `jason plugin info <id>`. Offline, each answers the CLI's
+         * `plugin_catalog_unreachable`.
+         */
+        pluginCatalog(): Promise<DesktopPluginCatalog | DesktopCliRefusal>;
+        pluginInfo(pluginId: string): Promise<DesktopPluginInfo | DesktopCliRefusal>;
         /**
          * Connects a new sender by a link the Reply CLI makes, which the desktop opens in the person's browser: a
          * LinkedIn account under `name` (one line, 1 to 100 characters), a mailbox for its `provider`. `copy` asks the

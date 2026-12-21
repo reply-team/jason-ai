@@ -561,6 +561,12 @@ test('each act of the Connect cards and a chat turn writes under <data> what it 
     await act('configurePlugin ntfy', () => setup.configurePlugin('ntfy', { target: 'jason-topic', server: 'https://ntfy.example.com' }), ['config/settings.json'], pluginKeys('ntfy'));
     await act('configurePlugin journal-forwarder', () => setup.configurePlugin('journal-forwarder', { token: 'b', target: 'https://hooks.example.com/in' }), ['config/settings.json'], pluginKeys('journal-forwarder'));
     await act('Reload', () => setup.configurePlugin('slack', {}), [], []);
+    // The Plugins page's acts and reads are the CLI's to write, in the plugins directory: the desktop writes nothing itself.
+    await act('installPlugin', () => setup.installPlugin('hubspot'), [], []);
+    await act('updatePlugins', () => setup.updatePlugins(), [], []);
+    await act('removePlugin', () => setup.removePlugin('hubspot'), [], []);
+    await act('pluginCatalog', () => setup.pluginCatalog(), [], []);
+    await act('pluginInfo', () => setup.pluginInfo('hubspot'), [], []);
 
     // A chat turn in Ask first writes two files in desktop/turns/ beside the chat folder, its MCP configuration and its
     // settings, which carry its hook, and removes them when the turn is over; the chat writes the instruction text into the
