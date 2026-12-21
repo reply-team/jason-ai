@@ -592,8 +592,8 @@ describe('a choice’s members', () => {
     // What the reader reaches: the literal words, the string-yielding expressions, the `t()` keys and the literal
     // `aria-label` inside every `<button>` of the files it reads, which paint the chat: its thread and header, the
     // waiting cards and their message editor ("Edit message", which only opens it), the composer's menus, the Reply card,
-    // and the chat bar's moves and their dialog; the access modes' names and the moves' verbs, read from their tables; and
-    // the chips' words, which chips.ts publishes.
+    // and the chat bar's moves and their dialog, and the Plugins page; the access modes' names and the moves' verbs, read
+    // from their tables; and the chips' words, which chips.ts publishes.
     // What it cannot reach is listed by hand below.
     const byHand = [
         // The Reply card's row buttons, whose words are arguments of one helper (connect.ts, `rowActs`).
@@ -636,6 +636,8 @@ describe('a choice’s members', () => {
             ...buttonWords(source('card-accounts.ts')),
             ...buttonWords(source('card-places.ts')),
             ...buttonWords(source('card-own-list.ts')),
+            // The Plugins page, whose acts a choice's label could be taken for as well as the chat's own.
+            ...buttonWords(source('plugins-page.ts')),
             ...modeNames(source('chat-model.ts')),
             ...moveVerbs(source('../screens/campaigns/moves-model.ts')),
             // The chips' words, drawn from the tables of chips.ts.
@@ -655,10 +657,14 @@ describe('a choice’s members', () => {
                 'Open Plugins',
                 'Edit message',
                 'Start',
+                'Reload',
             ]),
         );
         const lists = [controlWords, passiveWords, nameWords].map((list) => list.map(foldLabel));
-        const words = [...new Set(drawn.map((word) => foldLabel(word.replace(/:$/, ''))))];
+        // A count a button draws from a value ("Update all (3)") is no part of its word, as a name drawn from one is not.
+        const words = [
+            ...new Set(drawn.map((word) => foldLabel(word.replace(/:$/, '').replace(/\s*\(?\{\w+\}\)?/g, '')))),
+        ];
         expect(words.filter((word) => lists.filter((list) => list.includes(word)).length !== 1)).toEqual([]);
         expect(lists.flat().filter((word, at, all) => all.indexOf(word) !== at)).toEqual([]);
         // And no list holds a word no button draws.
