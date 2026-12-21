@@ -661,9 +661,14 @@ describe('a choice’s members', () => {
             ]),
         );
         const lists = [controlWords, passiveWords, nameWords].map((list) => list.map(foldLabel));
-        // A count a button draws from a value ("Update all (3)") is no part of its word, as a name drawn from one is not.
+        // A count a button draws from a value ("Update all (3)") is no part of its word, as a name drawn from one is not;
+        // a button that says its state beside its act ("On · turn off") draws two words.
         const words = [
-            ...new Set(drawn.map((word) => foldLabel(word.replace(/:$/, '').replace(/\s*\(?\{\w+\}\)?/g, '')))),
+            ...new Set(
+                drawn
+                    .flatMap((word) => word.split(' · '))
+                    .map((word) => foldLabel(word.replace(/:$/, '').replace(/\s*\(?\{\w+\}\)?/g, ''))),
+            ),
         ];
         expect(words.filter((word) => lists.filter((list) => list.includes(word)).length !== 1)).toEqual([]);
         expect(lists.flat().filter((word, at, all) => all.indexOf(word) !== at)).toEqual([]);
