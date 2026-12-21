@@ -9,7 +9,7 @@ no installation. Nothing in the runtime exists for the desktop.
 Its screens are a UI the runtime serves ([ui.md](ui.md)), and it adds three things of its own: a chat that is a session
 with your own agent, started for you on this computer (Claude Code or Codex, each starting a new chat in Full access,
 where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply and your AI provider's key; your
-Slack, Telegram and ntfy notification channels are set up on the console's Plugins page. The terminal stays open to you at any time:
+plugins, the notification channels among them, are set up on the console's [Plugins](#plugins) page. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
 Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
@@ -900,6 +900,37 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   Slack, Telegram, ntfy and the journal forwarder carry over, since the keys they wrote are the ones those plugins'
   manifests declare: Slack, Telegram and ntfy read as set up there. The journal forwarder's journal kinds, which no card
   granted, are granted on its page; until then it reads as needing them.
+
+## Plugins
+
+**Plugins** is a screen of the console's sidebar, after Accounts, where a plugin is set up from its installation to a
+working channel; [ui.md](ui.md#plugins) says what each part of it shows. It lists the plugins installed here with one
+state word each (**Needs setup**, **Cannot deliver**, **Unavailable**, **Off**, **Working**), those that wait on you
+first, and offers what the release publishes and is not installed yet. A plugin's own page takes a person through its
+**Settings**, the **Access** it asks for, for a notification plugin its channel and a **Check** with a test
+notification, and for a subscriber what it writes.
+
+Every act on it is a command a person or an agent could type, and none is the desktop's own:
+
+| On the page | The command |
+|---|---|
+| **Install**, **Update**, **Update all**, **Remove** | `jason plugin install <id>`, `jason plugin update [<id>]`, `jason plugin remove <id>` |
+| the catalog below the list | `jason plugin search` and `jason plugin info <id>` |
+| **Save**, **Replace**, **Clear** on a setting | `jason plugin set-config <id> <key>` and `jason plugin unset-config <id> <key>` |
+| **Allow**, **Take back** | `jason plugin grant` and `jason plugin revoke` |
+| **Reload** | `jason plugin reload` |
+| **Name it as a channel**, the channel's switch, **Send a test** | `jason notification name`, `enable` or `disable`, and `test` |
+
+Only the package acts and the catalog reads are run by the desktop, since placing a package is the command line's and no
+operation of the runtime's: the page asks it to run its own `jason`, from the release feed its settings name, one at a
+time with every other change it makes to the installation. Every other act is the runtime's, asked over the Runtime API
+in the paired person's name, as the command names who acts. Only a package the release publishes is offered to install,
+and a refusal is said in the command's own words. Removing asks first, and the package's settings, grants and channel
+stay in the settings file, as the command leaves them.
+
+The window writes no plugin's setting itself: a value you type reaches the settings file only through the runtime, which
+writes it and loads the plugins again in the same act, and a secret is never shown again once saved. What you did by
+hand keeps working, since the page and the commands read and write the same file.
 
 ## The chat
 

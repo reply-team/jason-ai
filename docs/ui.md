@@ -615,7 +615,7 @@ here: they are the **Notifications** section of Settings.
 **Plugins** is a place of its own in the console's sidebar, after Accounts, with the number of installed plugins that
 wait on you. Its list shows every installed plugin by its manifest's name, its kind in a person's words (**Outreach** for
 a provider, **Notifications**, **CRM and data** for a subscriber) and its version, with one state word, the first that
-applies: **Needs setup** (it asks for something not allowed yet; or it is a notification plugin no channel names),
+applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
 **Cannot deliver** (its channel's last notification failed, its channel's binding is refused, or a run of a kind it is
 told about failed in it and is tried again), **Unavailable** (the runtime's own word, with its repair), **Off** (its
 channel is switched off, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
@@ -638,24 +638,35 @@ description, and ends with the first few names of what is coming soon and **See 
 rest, and the catalog's ready packages this version of Jason does not publish.
 
 A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide (an `https` address
-its manifest gives, opened outside the window), then its sections, numbered as steps while it needs setup. **Access** is
+its manifest gives, opened outside the window), then its sections, numbered as steps while it needs setup, in the order a
+person does them. **Settings** lists what the manifest declares under `config` ([plugins.md](plugins.md) §3), each with its
+label and help, whether it is required, and whether it is set: **Save** or **Replace** gives it the text typed in its
+field and **Clear** takes it out, as `jason plugin set-config` and `unset-config` do (`plugin.set_config`,
+`plugin.unset_config`), in the paired person's name. A secret's field hides what is typed, and no value is shown back,
+a secret's or any other's, since the runtime says which settings are set and never what they hold; a setting a granted
+variable gives says so and has no Clear. A declared setting that takes only the texts it lists is an option instead, under
+**Options**: a switch where the texts are `true` and `false`, a choice among them otherwise. A plugin that declares no
+settings says so, and one written by an author who left the section out says its guide names the keys to write in the
+settings file, which is still the way for a key no manifest declares. **Access** is
 everything its manifest asks for, one sentence an entry, Allowed or Not allowed, with **Allow** and **Take back**, which
 ask `plugin.grant` and `plugin.revoke` as `jason plugin grant` and `revoke` do, in the paired person's name. The journal
 kinds it asks to be told about are one row, **Allow all** and **Take back all**, which grant and take back `*` (and take
 back each kind allowed by itself). Where you granted `*` for another capability, that grant is a row of its own with
 Take back, and each entry it covers says **Allowed by Allow all** with none of its own, since `jason plugin revoke` takes
 one entry and never one a star grants. A host of your own allowed beyond the ones the manifest names is a row of its own
-too. A notification plugin has **Notifications to** its name, the channel's switch (`notification.enable` and
-`disable`), and **Check**, what its last notification did. A subscriber has **What it writes**: each journal kind it is
+too. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
+schema and **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
+channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
+test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with
+its outcome beside the last delivery: the newer of the two is the one said, and a test is said as a test. A subscriber has **What it writes**: each journal kind it is
 told about, in a person's words, the first six and then **See all**, with its state (up to date, how many lines wait,
 held back, tried again) and **History**, its runs (`subscription.runs`); **Send earlier facts…** asks which one kind and
 since which day, choosing no kind for you, and only then sends those lines again (`subscription.rewind`, as `jason
 subscription rewind --since` does), saying which other plugins the chosen kind's chain holds, which get them too. The page
 ends with the package's digest and how it stands against the release.
 
-Four things the page cannot do in this version, and says so where they would stand: list the settings a plugin takes and
-which are set, or set one (its guide says which keys to write in the settings file); list its options; name a plugin as
-a notification channel (the settings file does); and send a test message. Installing, updating and removing a package,
+Every act on the page is a verb a person or an agent can type, and the page changes nothing the verb would not: the
+page draws what the runtime says and never keeps a setting, a grant or a channel of its own. Installing, updating and removing a package,
 and the catalog, are Jason Desktop's: it runs `jason plugin install`, `update`, `remove`, `search` and `info` for the
 page. A refusal is said in the command's own words, a package placed while Jason was not running is said to load at its
 next start, a package the update could not bring is said as a failure, and a removal that took the package off says so beside
@@ -684,7 +695,7 @@ operating system itself holds off stays words: a toast Windows did not show keep
 it, which say what Windows answered at that notification, never the switch as it is now, since the runtime asks Windows
 only when it sends a toast and asks again at the next one. In the Demo every switch is inert. The section says what the channels are for, that Jason tells the person this way
 when an approval or a question is waiting, and how one channel is switched, there or with the command, in the person's
-name; a provider's channel is set up on the Plugins page, which never changes the desktop toast.
+name; a notification plugin's channel is named and tested on its page under [Plugins](#plugins), which never changes the desktop toast.
 
 ## Inside Jason Desktop
 

@@ -453,6 +453,26 @@ way: [Discord](../plugins/discord/README.md), [Pushover](../plugins/pushover/REA
 [plugins.md](plugins.md) §14; what it is invoked for is the delivery contract
 [`notification.send`](contracts/notifications/notification.send.md).
 
+**From nothing to a working channel.** Five steps, each a command a person types and each a part of the plugin's page
+under Plugins in Jason Desktop ([desktop.md](desktop.md#plugins)); the plugin's own README says which settings and which
+binding it takes:
+
+1. **Install it:** `jason plugin install <id>`, or **Install** under **From the catalog**.
+2. **Give it its settings**, a token or a webhook say: `jason plugin set-config <id> <key>` reads the value from
+   standard input and never from the command line; on the page, **Save** beside the setting. A person types a secret
+   themselves, and `jason plugin list` says which settings are set and never what they hold ([plugins.md](plugins.md) §4).
+3. **Allow it what it asks for:** `jason plugin grant <id> ...`, or **Allow** under **Access**; `jason plugin install
+   --human` prints the grants it still lacks, each as a command.
+4. **Name it as a channel:** `jason notification name <id> --binding <json>`, or **Name it as a channel** with the
+   binding's fields filled in (§9). It is on once it is named.
+5. **Check it:** `jason notification test <id>`, or **Send a test**. A test is tried now, once, and says what the channel
+   did, so a refusal of the service shows here before anything real is sent (§9).
+
+What the commands write is the settings file's own lines (`Plugins:Config:<id>`, `Plugins:Grants:<id>` and
+`Notifications:Plugins:<id>`), which are still yours to write by hand: a value written so is read at the next `jason
+plugin reload`, and a channel named so is read at the next scan (§9). A key the plugin's manifest does not declare is written
+by hand only ([plugins.md](plugins.md) §3).
+
 ## 9. The settings
 
 In `~/.jason/config/settings.json`, read at every scan, so an edit applies at the next one. A live edit never
