@@ -974,7 +974,7 @@ package before installing it. This is settings, read by the runtime for the plug
 is what a person states about the client ([`docs/projects.md`](projects.md) §7).
 
 **A value is a secret of the invocation.** It reaches the child on stdin and no other place of the child's: never its
-environment, its argv or a file of its working directory; and no answer holds a text a person typed. The host masks each value wherever it writes, a failure's message and details
+environment, its argv or a file of its working directory; and no answer holds a value a person typed. The host masks each value wherever it writes, a failure's message and details
 included, and the runtime masks them in the stderr it copies. No value is in the log, the journal, an attempt, the
 provenance, `jason plugin list`, which names the keys that hold one and says a value only as one of the texts its
 manifest lists under `values`, the `plugins_reloaded` line, or the `plugin_config_updated` line a setting given a value or
