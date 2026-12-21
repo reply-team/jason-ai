@@ -171,10 +171,38 @@ public class InsideARunTests
         Assert.Equal(
             [
                 Operations.NotificationDisable, Operations.NotificationEnable, Operations.NotificationName, Operations.PluginGrant, Operations.PluginReload, Operations.PluginRevoke,
-                Operations.ProfileCreate, Operations.ProfileDisable, Operations.ProfileEnable, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault,
+                Operations.PluginSetConfig, Operations.PluginUnsetConfig, Operations.ProfileCreate, Operations.ProfileDisable, Operations.ProfileEnable, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault,
                 Operations.ProfileUpdate, Operations.RoleAdd, Operations.RoleSetProfile, Operations.SystemDrain, Operations.SystemResume, Operations.SystemShutdown,
             ],
             Jason.Runtime.Api.InsideARun.ChangesJason.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// A plugin's setting given a value or taken out changes Jason itself as a grant does: inside a run both verbs are
+    /// refused by the header alone, with the grant's sentence, before the body and the value in it are read, and the
+    /// settings file is not touched.
+    /// </summary>
+    [Theory]
+    [InlineData(Operations.PluginSetConfig)]
+    [InlineData(Operations.PluginUnsetConfig)]
+    public async Task A_setting_given_a_value_or_taken_out_from_inside_a_run_is_refused_and_writes_nothing(string operation)
+    {
+        const string Value = "SENTINEL-SETTING-INSIDE-A-RUN";
+        await using var api = await RuntimeApiFixture.StartAsync(Ct, clock: new FixedClock(Nine));
+        var before = File.ReadAllBytes(api.Paths.UserSettingsFile);
+
+        var (status, text) = await api.PostAsync(operation, new { plugin_id = "fake-provider", key = "token", value = Value, actor = Ada }, Inside, Ct);
+        var (unread, unreadText) = await api.PostRawAsync(operation, "{not json", Inside, Ct);
+
+        Assert.True(status == HttpStatusCode.Forbidden, $"{operation} answered {(int)status}: {text}");
+        var error = JsonSerializer.Deserialize<ErrorResponse>(text, JasonJson.Options)!.Error;
+        Assert.Equal(("decided_inside_a_run", false), (error.Code, error.Retryable));
+        Assert.Equal(
+            $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and what a plugin may use is part of it: leave it to the person, or raise it as a decision.",
+            error.Message);
+        Assert.DoesNotContain(Value, text, StringComparison.Ordinal);
+        Assert.True(unread == HttpStatusCode.Forbidden, $"{operation} answered {(int)unread}: {unreadText}");
+        Assert.Equal(before, File.ReadAllBytes(api.Paths.UserSettingsFile));
     }
 
     /// <summary>

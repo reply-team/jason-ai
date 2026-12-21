@@ -50,6 +50,7 @@ public static class PluginModule
         services.AddScoped<PluginLoader>();
         services.AddScoped<PluginService>();
         services.AddScoped<PluginGrantService>();
+        services.AddScoped<PluginConfigService>();
         services.AddScoped<PluginValidation>();
 
         // Holds nothing of its own: the order is read from the settings at the moment a load asks for it.
@@ -70,6 +71,10 @@ public static class PluginModule
             Operations.PluginGrant, (service, request, cancellationToken) => service.GrantAsync(request, cancellationToken));
         app.MapOperation<PluginGrantService, PluginGrantRequest, PluginRegistryDto>(
             Operations.PluginRevoke, (service, request, cancellationToken) => service.RevokeAsync(request, cancellationToken));
+        app.MapOperation<PluginConfigService, PluginSetConfigRequest, PluginRegistryDto>(
+            Operations.PluginSetConfig, (service, request, cancellationToken) => service.SetAsync(request, cancellationToken));
+        app.MapOperation<PluginConfigService, PluginUnsetConfigRequest, PluginRegistryDto>(
+            Operations.PluginUnsetConfig, (service, request, cancellationToken) => service.UnsetAsync(request, cancellationToken));
         app.MapOperation<PluginValidation, PluginValidateRequest, PluginDto>(
             Operations.PluginValidate, (service, request, cancellationToken) => service.ValidateAsync(request, cancellationToken));
     }
