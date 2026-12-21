@@ -1,6 +1,12 @@
 import { signal } from '@preact/signals-react';
 import type {
+    JournalEntry,
+    NotificationNameRequest,
+    NotificationTestRequest,
+    NotificationTestResponse,
     NotificationsInfo,
+    PluginSetConfigRequest,
+    PluginUnsetConfigRequest,
     PluginGrantRequest,
     PluginRegistry,
     ReloadReport,
@@ -15,7 +21,7 @@ import * as shell from '../shell/shell';
 import { relative, when } from '../time/format';
 import { act, define } from './actions';
 import { html, type Html } from './html';
-import { contract } from './plugins-contract';
+import { bindingFields, declaredOf, deliveryOf, fieldOf, testedOf, type DeclaredSetting } from './plugins-contract';
 import {
     askedOf,
     leftToDo,
@@ -30,7 +36,7 @@ import {
     type Standing,
 } from './plugins-model';
 import { packageActs, type Catalog, type PackageOutcome, type PackageRefusal } from './plugins-seam';
-import { pluginFacts, pluginRegistry, subscribedKinds } from './plugins-state';
+import { pluginFacts, pluginRegistry, subscribedKinds, testedChannels } from './plugins-state';
 import { here, messageOf } from './state';
 import { readUnavailable } from './unavailable';
 
@@ -38,8 +44,9 @@ import { readUnavailable } from './unavailable';
 // and what it waits on, what it asks for with Allow and Take back, a notification plugin's switch and its last delivery,
 // and what a subscriber writes, with its runs and its earlier facts sent again. Every fact is the runtime's or the
 // desktop's; an act is one operation (`plugin.grant`, `plugin.revoke`, `plugin.reload`, `notification.enable` and
-// `disable`, `subscription.runs` and `rewind`) or one member of the desktop's seam (`plugins-seam.ts`). What neither can
-// say or do yet is a named placeholder fed by `plugins-contract.ts`.
+// `disable`, `subscription.runs` and `rewind`, `plugin.set_config` and `unset_config`, `notification.name` and `test`) or
+// one member of the desktop's seam (`plugins-seam.ts`). A runtime that does not yet say a plugin's settings gets a named
+// placeholder where the settings, the naming of a channel and the test stand (`plugins-contract.ts`).
 
 /** The catalog as the desktop read it; null where it carries no catalog or has not answered. */
 const catalog = signal<Catalog | null>(null);
@@ -69,6 +76,7 @@ export function resetPluginsPage(): void {
     rewind.value = null;
     removing.value = null;
     subscribedKinds.value = [];
+    testedChannels.value = new Map();
 }
 
 const acts = () => packageActs(here().desktop);
@@ -83,6 +91,10 @@ export async function readPlugins(): Promise<void> {
     await Promise.all([readUnavailable(api), shell.load(api)]);
     if (mine !== reads) return;
     const subscriber = pluginRegistry.value?.plugins.some((each) => each.kind === 'subscriber') ?? false;
+    // A channel's tests are read only from a runtime that says a plugin's settings, which is the one that sends them.
+    const testable =
+        pluginRegistry.value?.plugins.some((each) => each.kind === 'notification' && each.config !== undefined) ??
+        false;
     const list = acts().catalog;
     await Promise.all([
         subscriber
@@ -90,6 +102,14 @@ export async function readPlugins(): Promise<void> {
                   .call<Page<SubscriptionKind>>('subscription.list')
                   .then((page) => {
                       if (mine === reads) subscribedKinds.value = page.items;
+                  })
+                  .catch(() => undefined)
+            : Promise.resolve(),
+        testable
+            ? api
+                  .call<Page<JournalEntry>>('journal.list', { kind: 'notification_tested', limit: 50 })
+                  .then((page) => {
+                      if (mine === reads) testedChannels.value = testedOf(page.items);
                   })
                   .catch(() => undefined)
             : Promise.resolve(),
@@ -171,6 +191,68 @@ define('plugins.switch', ([id, on]) => {
             'write',
         );
         shell.patchNotifications(answer);
+        return null;
+    });
+});
+/** The group of controls an act's button stands in: the setting's row, or the binding's form. */
+const groupOf = (element: Element, selector: string): HTMLElement | null => element.closest<HTMLElement>(selector);
+
+function setConfig(id: string, key: string, value: string, label: string, field: HTMLInputElement | null): void {
+    const body: PluginSetConfigRequest = { plugin_id: id, key, value };
+    void run(`config:${key}`, async () => {
+        pluginRegistry.value = await here().api.call<PluginRegistry>('plugin.set_config', body, 'write');
+        if (field !== null) field.value = '';
+        return t('plugins.settings.saved', { label });
+    });
+}
+define('plugins.setConfig', ([id, key, label], element) => {
+    if (typeof id !== 'string' || typeof key !== 'string' || typeof label !== 'string') return;
+    // The value is read from its field at the press and never kept by the page: a secret is in no signal.
+    const field = groupOf(element, '[role="group"]')?.querySelector<HTMLInputElement | HTMLSelectElement>(
+        '[data-setting]',
+    );
+    if (!field || field.value === '') return;
+    setConfig(id, key, field.value, label, field instanceof HTMLInputElement ? field : null);
+});
+define('plugins.setValue', ([id, key, value, label]) => {
+    if (typeof id === 'string' && typeof key === 'string' && typeof value === 'string' && typeof label === 'string')
+        setConfig(id, key, value, label, null);
+});
+define('plugins.unsetConfig', ([id, key, label]) => {
+    if (typeof id !== 'string' || typeof key !== 'string' || typeof label !== 'string') return;
+    const body: PluginUnsetConfigRequest = { plugin_id: id, key };
+    void run(`config:${key}`, async () => {
+        pluginRegistry.value = await here().api.call<PluginRegistry>('plugin.unset_config', body, 'write');
+        return t('plugins.settings.cleared', { label });
+    });
+});
+define('plugins.name', ([id], element) => {
+    if (typeof id !== 'string') return;
+    const form = groupOf(element, '[data-binding-form]');
+    const binding: Record<string, string> = {};
+    for (const field of form?.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-binding]') ?? [])
+        if (field.value !== '') binding[field.dataset['binding']!] = field.value;
+    const body: NotificationNameRequest = { channel: id, binding };
+    void run(`name:${id}`, async () => {
+        shell.patchNotifications(await here().api.call<NotificationsInfo>('notification.name', body, 'write'));
+        return t('plugins.channel.named');
+    });
+});
+define('plugins.test', ([id]) => {
+    if (typeof id !== 'string') return;
+    const body: NotificationTestRequest = { channel: id };
+    void run(`test:${id}`, async () => {
+        const answer = await here().api.call<NotificationTestResponse>('notification.test', body, 'write');
+        const outcome = answer.channel;
+        const next = new Map(testedChannels.value);
+        next.set(id, {
+            outcome: outcome.outcome,
+            code: outcome.code ?? null,
+            reason: outcome.reason ?? null,
+            at: new Date().toISOString(),
+            test: true,
+        });
+        testedChannels.value = next;
         return null;
     });
 });
@@ -742,9 +824,10 @@ function card(key: string, title: string, hint: string | null, n: number | null,
     </section>`;
 }
 
-/** The settings a plugin declares: a placeholder until the runtime says which it declares and which are set. */
+/** The settings a plugin declares, each with its state and its control; a placeholder from a runtime that says none. */
 function settingsView(facts: PluginFacts, n: number | null): Html {
-    const declared = contract.settings(facts.plugin);
+    const declared = declaredOf(facts.plugin);
+    const name = nameOf(facts.plugin);
     if (declared === null)
         return card(
             'settings',
@@ -752,27 +835,121 @@ function settingsView(facts: PluginFacts, n: number | null): Html {
             null,
             n,
             html`<div class="pl-body" data-placeholder="settings">
-                <p>${t('plugins.settings.placeholder', { name: nameOf(facts.plugin) })}</p>
+                <p>${t('plugins.settings.placeholder', { name })}</p>
             </div>`,
         );
+    if (declared.length === 0)
+        return card(
+            'settings',
+            t('plugins.settings'),
+            null,
+            n,
+            html`<p class="pl-body">
+                ${
+                    facts.plugin.config?.declared === null
+                        ? t('plugins.settings.undeclared', { name })
+                        : t('plugins.settings.none', { name })
+                }
+            </p>`,
+        );
+    const left = declared.filter((each) => each.missing).length;
     return card(
         'settings',
         t('plugins.settings'),
-        null,
+        left === 0 ? t('plugins.settings.complete') : t('plugins.settings.left', { n: String(left) }),
         n,
-        html`${declared.map(
-            (each) =>
-                html`<div class="pl-line-row" role="group" aria-label="${each.label}">
-                    <div>
-                        <div>${each.label}</div>
-                        ${each.help === null ? null : html`<div class="pl-hint">${each.help}</div>`}
-                    </div>
-                    <span class="pillc ${each.set ? 'green' : 'amber'}">
-                        ${each.set ? t('plugins.settings.set') : t('plugins.settings.notSet')}
-                    </span>
-                </div>`,
-        )}`,
+        html`${declared.map((each) => settingRow(facts.plugin.id, each))}`,
     );
+}
+
+/**
+ * One declared setting: its label and help, the package author's words drawn as text and never as markup or a link;
+ * whether a value is in force; and its control. No value is ever shown, a secret's included: none is read.
+ */
+function settingRow(id: string, setting: DeclaredSetting): Html {
+    const { entry } = setting;
+    const field = fieldOf(entry);
+    const pressing = busy.value !== null ? html`disabled` : null;
+    const fieldId = `pl-setting-${id}-${entry.key}`;
+    const save = html`<button
+        class="btn p"
+        type="button"
+        ${pressing}
+        ${act('plugins.setConfig', id, setting.writeKey, entry.label)}
+    >
+        ${setting.set ? t('plugins.settings.replace') : t('plugins.settings.save')}
+    </button>`;
+    const control =
+        field === 'switch'
+            ? html`<span class="pl-acts">
+                  <button
+                      class="btn"
+                      type="button"
+                      ${pressing}
+                      ${act('plugins.setValue', id, setting.writeKey, 'true', entry.label)}
+                  >
+                      ${t('plugins.settings.on')}
+                  </button>
+                  <button
+                      class="btn"
+                      type="button"
+                      ${pressing}
+                      ${act('plugins.setValue', id, setting.writeKey, 'false', entry.label)}
+                  >
+                      ${t('plugins.settings.off')}
+                  </button>
+              </span>`
+            : field === 'choice'
+              ? html`<span class="pl-acts">
+                    <select id="${fieldId}" class="sel" data-setting aria-label="${entry.label}">
+                        ${(entry.values ?? []).map((value) => html`<option value="${value}">${value}</option>`)}
+                    </select>
+                    ${save}
+                </span>`
+              : html`<span class="pl-acts">
+                    <input
+                        id="${fieldId}"
+                        class="inp"
+                        type="${field === 'secret' ? 'password' : 'text'}"
+                        autocomplete="off"
+                        spellcheck="false"
+                        data-setting
+                        aria-label="${entry.label}"
+                    />
+                    ${save}
+                </span>`;
+    const state = setting.set
+        ? { words: t('plugins.settings.set'), tone: 'green' }
+        : field === 'switch'
+          ? { words: t('plugins.settings.unsetOff'), tone: 'gray' }
+          : { words: t('plugins.settings.notSet'), tone: setting.missing ? 'amber' : 'gray' };
+    return html`<div class="pl-line-row" role="group" aria-label="${entry.label}">
+        <div>
+            <div>
+                ${entry.label}${entry.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}
+            </div>
+            ${entry.help === null ? null : html`<div class="pl-hint">${entry.help}</div>`}
+            ${
+                setting.byVariable && entry.variable !== null
+                    ? html`<div class="pl-hint">${t('plugins.settings.byVariable', { name: entry.variable })}</div>`
+                    : null
+            }
+        </div>
+        <span class="pillc ${state.tone}">${state.words}</span>
+        ${control}
+        ${
+            setting.set && !setting.byVariable
+                ? html`<button
+                      class="btn"
+                      type="button"
+                      ${pressing}
+                      ${act('plugins.unsetConfig', id, setting.writeKey, entry.label)}
+                  >
+                      ${t('plugins.settings.clear')}
+                  </button>`
+                : null
+        }
+    </div>`;
 }
 
 /** Everything the manifest asks for, as sentences, each with Allow or Take back. */
@@ -842,7 +1019,7 @@ function channelView(facts: PluginFacts, n: number | null): Html {
     const name = nameOf(facts.plugin);
     const channel = facts.channel;
     const title = t('plugins.channel', { name });
-    if (channel === null)
+    if (channel === null && facts.plugin.config === undefined)
         return card(
             'channel',
             title,
@@ -852,6 +1029,7 @@ function channelView(facts: PluginFacts, n: number | null): Html {
                 <p>${t('plugins.channel.placeholder', { name })}</p>
             </div>`,
         );
+    if (channel === null) return card('channel', title, t('plugins.channel.notNamed'), n, namingView(facts));
     return card(
         'channel',
         title,
@@ -877,34 +1055,91 @@ function channelView(facts: PluginFacts, n: number | null): Html {
     );
 }
 
-/** The last delivery's result, and the placeholder for the test message no verb sends yet. */
+/** The texts a channel's binding asks for, and the act that names the plugin as a channel with them. */
+function namingView(facts: PluginFacts): Html {
+    const id = facts.plugin.id;
+    const fields = bindingFields(facts.plugin);
+    return html`<div class="pl-body" data-binding-form>
+        <p>${t('plugins.channel.nameLede', { name: nameOf(facts.plugin) })}</p>
+        ${
+            fields.length === 0
+                ? null
+                : html`<div class="pl-fields">
+                      ${fields.map((field) => {
+                          const fieldId = `pl-binding-${id}-${field.name}`;
+                          return html`<label for="${fieldId}"
+                                  >${field.name}${field.required ? html` <span class="pl-hint">${t('plugins.settings.required')}</span>` : null}</label
+                              >
+                              ${
+                                  field.values === null
+                                      ? html`<input
+                                            id="${fieldId}"
+                                            class="inp"
+                                            type="text"
+                                            autocomplete="off"
+                                            data-binding="${field.name}"
+                                        />`
+                                      : html`<select id="${fieldId}" class="sel" data-binding="${field.name}">
+                                            <option value=""></option>
+                                            ${field.values.map((value) => html`<option value="${value}">${value}</option>`)}
+                                        </select>`
+                              }`;
+                      })}
+                  </div>`
+        }
+        <div>
+            <button
+                class="btn p"
+                type="button"
+                ${busy.value !== null ? html`disabled` : null}
+                ${act('plugins.name', id)}
+            >
+                ${t('plugins.channel.name')}
+            </button>
+        </div>
+    </div>`;
+}
+
+/** The last delivery's result, a person's test beside it where it is the newer, and the test's act. */
 function checkView(facts: PluginFacts, n: number | null): Html {
     const channel = facts.channel;
     const now = new Date();
-    const last =
-        channel === null || channel.outcome === null
+    const last = channel === null ? null : deliveryOf(channel, facts.tested ?? null);
+    const at = last?.at == null ? '' : when(new Date(last.at), now, zone());
+    const sentence =
+        last === null
             ? t('plugins.check.nothing')
-            : channel.outcome === 'delivered'
-              ? t('plugins.check.delivered', {
-                    when: channel.at === null ? '' : when(new Date(channel.at), now, zone()),
-                })
-              : channel.outcome === 'failed'
-                ? t('plugins.check.failed', {
-                      when: channel.at === null ? '' : when(new Date(channel.at), now, zone()),
-                      reason: channel.reason ?? t('plugins.line.noDetail'),
+            : last.outcome === 'delivered'
+              ? t(last.test ? 'plugins.check.testDelivered' : 'plugins.check.delivered', { when: at })
+              : last.outcome === 'failed'
+                ? t(last.test ? 'plugins.check.testFailed' : 'plugins.check.failed', {
+                      when: at,
+                      reason: last.reason ?? last.code ?? t('plugins.line.noDetail'),
                   })
-                : t('plugins.check.notAttempted', { reason: channel.reason ?? channel.outcome });
+                : t(last.test ? 'plugins.check.testNotAttempted' : 'plugins.check.notAttempted', {
+                      reason: last.reason ?? last.outcome,
+                  });
+    const testable = facts.plugin.config !== undefined;
     return card(
         'check',
         t('plugins.check'),
         null,
         n,
         html`<div class="pl-body">
-            <p>${last}</p>
+            <p>${sentence}</p>
             ${
-                contract.sendTest === null
-                    ? html`<p class="pl-hint" data-placeholder="test-message">${t('plugins.check.placeholder')}</p>`
-                    : null
+                testable
+                    ? html`<div>
+                          <button
+                              class="btn"
+                              type="button"
+                              ${busy.value !== null || channel === null ? html`disabled` : null}
+                              ${act('plugins.test', facts.plugin.id)}
+                          >
+                              ${t('plugins.check.test')}
+                          </button>
+                      </div>`
+                    : html`<p class="pl-hint" data-placeholder="test-message">${t('plugins.check.placeholder')}</p>`
             }
         </div>`,
     );
