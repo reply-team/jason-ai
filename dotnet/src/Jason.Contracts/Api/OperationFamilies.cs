@@ -91,7 +91,7 @@ public static class OperationFamilies
         Operations.RoleAdd, Operations.RoleSetProfile, Operations.RoleNoteSet,
         Operations.ProfileCreate, Operations.ProfileUpdate, Operations.ProfileDisable, Operations.ProfileEnable,
         Operations.ProfileSetDefault, Operations.ProfileUnsetDefault,
-        Operations.NotificationEnable, Operations.NotificationDisable,
+        Operations.NotificationEnable, Operations.NotificationDisable, Operations.NotificationName, Operations.NotificationTest,
         Operations.PluginReload, Operations.PluginGrant, Operations.PluginRevoke, Operations.PluginValidate,
         Operations.RouteSet, Operations.RouteUnset,
         Operations.EventsBackfill, Operations.EventsSignal,

@@ -1,0 +1,22 @@
+{
+  "operation": "notification.name",
+  "case": "toast",
+  "request": {
+    "channel": "toast"
+  },
+  "status": 400,
+  "response": {
+    "error": {
+      "code": "validation_failed",
+      "message": "Validation failed: channel: invalid.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "channel",
+          "code": "invalid",
+          "message": "channel is a notification plugin's id: the toast takes no binding, and jason notification enable toast turns it on."
+        }
+      ]
+    }
+  }
+}

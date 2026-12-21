@@ -131,16 +131,16 @@ public class InsideARunTests
     /// manager is among them: a run that asked for one would launch a check-in on no person's word, and a check-in that
     /// asked for its own successor would review for ever. The gate is by operation and never reads the body, so it holds a key nobody has
     /// written yet; refusing some keys in the service instead would be a second mechanism the next sensitive key had to
-    /// remember. Of the other verbs that take no default actor, a block's clear and a subscription's rewind are among them:
-    /// each wants a person's name, and a name is what a run would claim, so the header refuses them before the body names
-    /// one (<see cref="RefusedToo"/>). A resume and a report are not: they are a run's to make. Another is a decision of its
+    /// remember. Of the other verbs that take no default actor, a block's clear, a subscription's rewind and a test
+    /// notification are among them: each wants a person's name, and a name is what a run would claim, so the header refuses
+    /// them before the body names one (<see cref="RefusedToo"/>). A resume and a report are not: they are a run's to make. Another is a decision of its
     /// own, made here on purpose.
     /// </summary>
     [Fact]
     public void Exactly_the_verbs_that_are_a_persons_own_word_refuse()
     {
         Assert.Equal(
-            PersonsVerbs.Select(row => row.Data).Concat([Operations.BlockClear, Operations.SubscriptionRewind]).Order(StringComparer.Ordinal),
+            PersonsVerbs.Select(row => row.Data).Concat([Operations.BlockClear, Operations.SubscriptionRewind, Operations.NotificationTest]).Order(StringComparer.Ordinal),
             Jason.Runtime.Api.InsideARun.PersonsWord.Order(StringComparer.Ordinal));
     }
 
@@ -170,7 +170,7 @@ public class InsideARunTests
         Assert.Equal(before, File.ReadAllBytes(api.Paths.UserSettingsFile));
         Assert.Equal(
             [
-                Operations.NotificationDisable, Operations.NotificationEnable, Operations.PluginGrant, Operations.PluginReload, Operations.PluginRevoke,
+                Operations.NotificationDisable, Operations.NotificationEnable, Operations.NotificationName, Operations.PluginGrant, Operations.PluginReload, Operations.PluginRevoke,
                 Operations.ProfileCreate, Operations.ProfileDisable, Operations.ProfileEnable, Operations.ProfileSetDefault, Operations.ProfileUnsetDefault,
                 Operations.ProfileUpdate, Operations.RoleAdd, Operations.RoleSetProfile, Operations.SystemDrain, Operations.SystemResume, Operations.SystemShutdown,
             ],
@@ -233,10 +233,10 @@ public class InsideARunTests
     }
 
     /// <summary>
-    /// The other operations a run does not take. Four change what the runtime starts or what Jason is: a profile taken out
+    /// The other operations a run does not take. Five change what the runtime starts or what Jason is: a profile taken out
     /// of service or put back, a role added or pointed at a profile, the plugins read again, the runtime stopped, drained or
-    /// resumed. Two are a person's own word, whose actor the body names: a provider's block cleared, and a subscription's
-    /// cursor moved back.
+    /// resumed, and a notification plugin named as a channel. Three are a person's own word, whose actor the body names: a
+    /// provider's block cleared, a subscription's cursor moved back, and a test notification.
     /// </summary>
     public static TheoryData<string> RefusedToo =>
     [
@@ -248,8 +248,10 @@ public class InsideARunTests
         Operations.SystemShutdown,
         Operations.SystemDrain,
         Operations.SystemResume,
+        Operations.NotificationName,
         Operations.BlockClear,
         Operations.SubscriptionRewind,
+        Operations.NotificationTest,
     ];
 
     /// <summary>
@@ -281,8 +283,12 @@ public class InsideARunTests
                     $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and what a plugin may use is part of it: leave it to the person, or raise it as a decision.",
                 Operations.SystemShutdown or Operations.SystemDrain or Operations.SystemResume =>
                     $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and whether the runtime runs and claims work is part of it: leave it to the person, or raise it as a decision.",
+                Operations.NotificationName =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. Nothing inside a run changes Jason itself, and which channels tell the person that something waits for them is part of it: leave it to the person, or raise it as a decision.",
                 Operations.BlockClear =>
                     $"This request comes from inside attempt `{HeaderAttempt}`. Clearing a provider's block is a person's own word that its cause is gone, given outside any run: a role leaves it to the person, or raises it as a decision.",
+                Operations.NotificationTest =>
+                    $"This request comes from inside attempt `{HeaderAttempt}`. A test notification is a person's own check of a channel, given outside any run, and it reaches the person: a role leaves it to the person, or raises it as a decision.",
                 _ =>
                     $"This request comes from inside attempt `{HeaderAttempt}`. Moving a subscription's cursor back is a person's own word, given outside any run: a role leaves it to the person, or raises it as a decision.",
             },

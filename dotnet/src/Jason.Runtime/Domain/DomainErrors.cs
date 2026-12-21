@@ -549,13 +549,22 @@ public static class DomainErrors
             $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and which profile agent work runs on by default is part of it: leave it to the person, or raise it as a decision.");
 
     /// <summary>
-    /// A notification channel turned on or off from inside a run, refused by the run's header with the code the run gate
-    /// gives, before the body is read: which channels tell the person is Jason's own setting.
+    /// A notification channel turned on or off, or named with its binding, from inside a run, refused by the run's header
+    /// with the code the run gate gives, before the body is read: which channels tell the person is Jason's own setting.
     /// </summary>
     public static ForbiddenException NotificationInsideARun(string attempt) =>
         new(
             "decided_inside_a_run",
             $"This request comes from inside attempt `{attempt}`. Nothing inside a run changes Jason itself, and which channels tell the person that something waits for them is part of it: leave it to the person, or raise it as a decision.");
+
+    /// <summary>
+    /// A test notification sent from inside a run: the code of a person's word, in a sentence of its own. A test is the
+    /// person's own check of a channel, and a run that sent one would reach the person on no person's word.
+    /// </summary>
+    public static ForbiddenException TestInsideARun(string attempt) =>
+        new(
+            "decided_inside_a_run",
+            $"This request comes from inside attempt `{attempt}`. A test notification is a person's own check of a channel, given outside any run, and it reaches the person: a role leaves it to the person, or raises it as a decision.");
 
     /// <summary>
     /// A channel no switch could turn: neither the toast nor a plugin installed in this data directory. A plugin that is
@@ -567,41 +576,65 @@ public static class DomainErrors
             $"No notification channel is called {channel}: a channel is the toast, or a notification plugin installed in this data directory, by its id. jason runtime status --human says each on its Notify: line.");
 
     /// <summary>
-    /// An installed plugin nothing names under <c>Notifications:Plugins</c>, said by what the plugin is: one that could
-    /// deliver is no channel until it is named with the binding that says where it delivers, which a switch cannot write,
-    /// so there is nothing yet to turn off and turning it on is naming it; one that does not declare the delivery contract
-    /// — a plugin of another kind, or a notification plugin that leaves it out — never is one, so naming it would only be
-    /// refused again; and one that is not loaded cannot be told apart until it is. The word under the field
-    /// <c>channel</c> is <c>not_named</c>, <c>not_declared</c> or <c>unavailable</c>, as the readiness of a named channel
-    /// would say. Not retryable: something else changes first.
+    /// An installed plugin nothing names under <c>Notifications:Plugins</c>, said by what the plugin is and what was asked:
+    /// one that could deliver is no channel until it is named with the binding that says where it delivers, which
+    /// <c>notification.name</c> writes, so there is nothing yet to turn off, and turning it on or testing it starts with
+    /// naming it; one that does not declare the delivery contract — a plugin of another kind, or a notification plugin
+    /// that leaves it out — never is one, so naming it would only be refused again; and one that is not loaded cannot be
+    /// told apart until it is, so it is not named yet either. The word under the field <c>channel</c> is
+    /// <c>not_named</c>, <c>not_declared</c> or <c>unavailable</c>, as the readiness of a named channel would say. Not
+    /// retryable: something else changes first.
     /// </summary>
-    public static DomainException NotificationChannelNotNamed(string channel, string reason, string? detail, bool on)
+    public static DomainException NotificationChannelNotNamed(string channel, string reason, string? detail, Notifications.NotificationAct act)
     {
+        const string NotNamed = "Nothing names the plugin under Notifications:Plugins.";
         var (message, said) = reason switch
         {
             Contracts.Notifications.NotAttemptedReasons.NotDeclared => (
                 $"The plugin {channel} does not declare the delivery contract ({detail}), so it is no notification channel, and naming it in the settings file would not make it one.",
                 detail ?? reason),
+            Contracts.Notifications.NotAttemptedReasons.Unavailable when act == Notifications.NotificationAct.Name => (
+                $"The plugin {channel} is installed but is not loaded, or cannot run on this machine ({detail}), so it cannot be named a notification channel yet; the list of plugins says why. Once it is loaded, try again.",
+                detail ?? reason),
             Contracts.Notifications.NotAttemptedReasons.Unavailable => (
                 $"The plugin {channel} is installed but is not loaded, or cannot run on this machine ({detail}), so it is no notification channel yet; the list of plugins says why. Once it is loaded, a notification plugin becomes a channel when Notifications:Plugins:{channel} in the settings file names it with its binding.",
                 detail ?? reason),
-            _ when on => (
-                $"The plugin {channel} is a notification plugin, but nothing names it under Notifications:Plugins:{channel} in the settings file with the binding that says where it delivers, and a switch does not write one. Name it there with its binding, then try again.",
-                "Nothing names the plugin under Notifications:Plugins."),
-            _ => (
+            _ when act == Notifications.NotificationAct.TurnOff => (
                 $"The plugin {channel} is a notification plugin, but nothing names it under Notifications:Plugins:{channel} in the settings file, so it is no channel yet and there is nothing to turn off.",
-                "Nothing names the plugin under Notifications:Plugins."),
+                NotNamed),
+            _ when act == Notifications.NotificationAct.Test => (
+                $"The plugin {channel} is a notification plugin, but nothing names it under Notifications:Plugins:{channel} in the settings file with the binding that says where it delivers, so it cannot be tested. Name it with jason notification name {channel} --binding <json>, then try again.",
+                NotNamed),
+            _ => (
+                $"The plugin {channel} is a notification plugin, but nothing names it under Notifications:Plugins:{channel} in the settings file with the binding that says where it delivers. Name it with jason notification name {channel} --binding <json>, then try again.",
+                NotNamed),
         };
         return new(StatusCodes.Status409Conflict, "notification_channel_not_configured", message, details: [new ErrorDetail("channel", reason, said)]);
     }
 
     /// <summary>
+    /// A binding <c>notification.name</c> was given that a notification would not be tried with, as the settings file would
+    /// hand it to the plugin — one that holds a property named like a credential, is too large, or does not satisfy the
+    /// plugin's own schema — said by the place and the reason, under the field <c>channel</c> with the word a notification's
+    /// line would carry, <c>binding_invalid</c>. Nothing is written. Not retryable: the binding changes first.
+    /// </summary>
+    public static DomainException NotificationBindingRefused(string channel, string? detail)
+    {
+        var said = detail ?? Contracts.Notifications.NotAttemptedReasons.BindingInvalid;
+        return new DomainException(
+            StatusCodes.Status409Conflict,
+            "notification_channel_not_configured",
+            $"{channel} is not named with this binding: a notification would not be tried with it, as the settings file would hand it to the plugin ({said}). Nothing is written; give a binding the plugin takes, then try again.",
+            details: [new ErrorDetail("channel", Contracts.Notifications.NotAttemptedReasons.BindingInvalid, said)]);
+    }
+
+    /// <summary>
     /// A channel named in the settings that a notification would not be tried on, for a reason decided before anything is
     /// launched: the plugin is not loaded or cannot run here, does not declare the delivery contract, or its binding does not
-    /// satisfy the plugin's own schema. The reason is the word a notification's line would carry, under the field
-    /// <c>channel</c>, and the message says what is missing.
+    /// satisfy the plugin's own schema. So it is not turned on, nor tested, as <paramref name="act"/> says. The reason is the
+    /// word a notification's line would carry, under the field <c>channel</c>, and the message says what is missing.
     /// </summary>
-    public static DomainException NotificationChannelNotConfigured(string channel, string reason, string? detail)
+    public static DomainException NotificationChannelNotConfigured(string channel, string reason, string? detail, Notifications.NotificationAct act = Notifications.NotificationAct.TurnOn)
     {
         var (why, remedy) = reason switch
         {
@@ -613,25 +646,28 @@ public static class DomainErrors
                 $"No setting of the channel changes that: Notifications:Plugins:{channel} in the settings file names a plugin that cannot deliver a notification."),
             _ => (
                 "its binding does not satisfy the plugin's own schema",
-                $"Mend Notifications:Plugins:{channel}:Binding in the settings file, then try again."),
+                $"Name it again with jason notification name {channel} --binding <json>, then try again."),
         };
         var said = detail is null ? why : $"{why} ({detail})";
         return new DomainException(
             StatusCodes.Status409Conflict,
             "notification_channel_not_configured",
-            $"The notification channel {channel} cannot be turned on: {said}. {remedy}",
+            $"The notification channel {channel} cannot be {(act == Notifications.NotificationAct.Test ? "tested" : "turned on")}: {said}. {remedy}",
             details: [new ErrorDetail("channel", reason, said)]);
     }
 
     /// <summary>
-    /// A channel turned on while every notification is held off by <c>Notifications:Enabled</c>, which no channel's switch
-    /// overrides and which is no switch of this API's: the one line to change is named. Not retryable.
+    /// A channel turned on, or tested, while every notification is held off by <c>Notifications:Enabled</c>, which no
+    /// channel's switch overrides and which is no switch of this API's: off means nothing is sent, a test included. The one
+    /// line to change is named. Not retryable.
     /// </summary>
-    public static DomainException NotificationsOff() =>
+    public static DomainException NotificationsOff(Notifications.NotificationAct act = Notifications.NotificationAct.TurnOn) =>
         new(
             StatusCodes.Status409Conflict,
             "notifications_off",
-            "Every notification is off: Notifications:Enabled is false in the settings file, and no channel is turned on while it is. Take that line out of the settings file to turn notifications back on as a whole.");
+            act == Notifications.NotificationAct.Test
+                ? "Every notification is off: Notifications:Enabled is false in the settings file, and nothing is sent while it is, a test included. Take that line out of the settings file to turn notifications back on as a whole."
+                : "Every notification is off: Notifications:Enabled is false in the settings file, and no channel is turned on while it is. Take that line out of the settings file to turn notifications back on as a whole.");
 
     /// <summary>
     /// The configured default execution profile could not be put in force: the Roles section of the settings file does not

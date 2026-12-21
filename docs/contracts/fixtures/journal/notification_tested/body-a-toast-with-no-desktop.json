@@ -1,0 +1,14 @@
+{
+  "kind": "notification_tested",
+  "version": 1,
+  "case": "a toast tested on a runtime with no desktop was not tried",
+  "body": {
+    "key": "toast",
+    "old": null,
+    "new": {
+      "notification_id": "ntf_01JC000000000000000000000U",
+      "channel": { "channel": "toast", "kind": "toast", "outcome": "not_attempted", "reason": "no_desktop", "detail": "no session bus" }
+    }
+  },
+  "expect": "valid"
+}

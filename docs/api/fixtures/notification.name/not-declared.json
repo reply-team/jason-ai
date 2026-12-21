@@ -1,0 +1,22 @@
+{
+  "operation": "notification.name",
+  "case": "not-declared",
+  "request": {
+    "channel": "crm"
+  },
+  "status": 409,
+  "response": {
+    "error": {
+      "code": "notification_channel_not_configured",
+      "message": "The plugin crm does not declare the delivery contract (a provider plugin declaring no version 1 of the delivery contract), so it is no notification channel, and naming it in the settings file would not make it one.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "channel",
+          "code": "not_declared",
+          "message": "a provider plugin declaring no version 1 of the delivery contract"
+        }
+      ]
+    }
+  }
+}

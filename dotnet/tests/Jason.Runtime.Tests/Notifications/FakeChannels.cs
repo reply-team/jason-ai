@@ -13,11 +13,14 @@ namespace Jason.Runtime.Tests.Notifications;
 
 /// <summary>
 /// A channel whose answers the test writes, one per attempt, and which remembers every message it was given. It
-/// can be told to wait until it is cancelled, which is what a channel looks like to a runtime that is stopping.
+/// can be told to wait until it is cancelled, which is what a channel looks like to a runtime that is stopping, or to hold
+/// each delivery at a gate the test opens, giving up only if its token is cancelled first, as a plugin's child is killed.
 /// </summary>
 internal sealed class FakeChannel(string name, string kind, params ChannelOutcome[] answers) : INotificationChannel
 {
     private readonly ConcurrentQueue<NotificationMessage> _messages = new();
+    private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private int _calls;
 
     public string Name => name;
@@ -31,6 +34,12 @@ internal sealed class FakeChannel(string name, string kind, params ChannelOutcom
     public bool WaitUntilCancelled { get; init; }
 
     public bool Throws { get; init; }
+
+    /// <summary>Where given, each delivery waits for it to complete, and ends as cancelled where its token is cancelled first.</summary>
+    public TaskCompletionSource? Gate { get; init; }
+
+    /// <summary>Completes once a delivery has begun, so a test knows the channel holds the message.</summary>
+    public Task Entered => _entered.Task;
 
     public static FakeChannel Delivering(string name = "toast", string kind = ChannelKinds.Toast) =>
         new(name, kind, ChannelOutcome.Delivered(name, kind));
@@ -50,6 +59,12 @@ internal sealed class FakeChannel(string name, string kind, params ChannelOutcom
             throw new InvalidOperationException("A channel that throws is a defect in that channel.");
         }
 
+        _entered.TrySetResult();
+        if (Gate is not null)
+        {
+            await Gate.Task.WaitAsync(cancellationToken);
+        }
+
         if (WaitUntilCancelled)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -63,6 +78,9 @@ internal sealed class FakeChannel(string name, string kind, params ChannelOutcom
 internal sealed class FakeChannels(params INotificationChannel[] channels) : INotificationChannels
 {
     public IReadOnlyList<INotificationChannel> Resolve(NotificationsOptions options) => channels;
+
+    /// <summary>The channel of that name the test handed over: a test asked for one it did not hand over has a defect.</summary>
+    public INotificationChannel Alone(NotificationsOptions options, string channel) => channels.Single(candidate => candidate.Name == channel);
 }
 
 /// <summary>Things that wait for a person, written the way the runtime writes them, with the lines that say so.</summary>

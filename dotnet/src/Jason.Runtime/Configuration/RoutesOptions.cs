@@ -196,7 +196,16 @@ public sealed partial class RoutesOptions
     /// an empty object or list, keys that differ only in case, or a key holding a colon — the settings writer refuses
     /// those rather than freeze a binding the caller did not send.
     /// </summary>
-    internal static bool Carries(JsonObject binding)
+    internal static bool Carries(JsonObject binding) =>
+        TryCarry(binding, out var carried) && JsonNode.DeepEquals(carried, binding);
+
+    /// <summary>
+    /// The binding as the settings file hands it back: written under a key and read the way a reload reads it
+    /// (<see cref="Json"/>) — a string spelled like a number or a boolean read as one, an empty object or list as nothing,
+    /// a key holding a colon as a path. False where the file could not be read back at all, for keys that differ only in
+    /// case, which the configuration system holds to be one key written twice.
+    /// </summary>
+    internal static bool TryCarry(JsonObject binding, out JsonNode? carried)
     {
         ArgumentNullException.ThrowIfNull(binding);
         try
@@ -204,10 +213,12 @@ public sealed partial class RoutesOptions
             var document = new JsonObject { [nameof(RouteEntry.Binding)] = binding.DeepClone() }.ToJsonString();
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document), writable: false);
             var read = new ConfigurationBuilder().Add(new Microsoft.Extensions.Configuration.Json.JsonStreamConfigurationSource { Stream = stream }).Build();
-            return JsonNode.DeepEquals(Json(read.GetSection(nameof(RouteEntry.Binding))), binding);
+            carried = Json(read.GetSection(nameof(RouteEntry.Binding)));
+            return true;
         }
         catch (Exception unread) when (unread is FormatException or InvalidOperationException)
         {
+            carried = null;
             return false;
         }
     }

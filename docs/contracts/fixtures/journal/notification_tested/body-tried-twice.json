@@ -1,0 +1,14 @@
+{
+  "kind": "notification_tested",
+  "version": 1,
+  "case": "a test is tried once and never again, so a second try is no line of this kind",
+  "body": {
+    "key": "ntfy",
+    "old": null,
+    "new": {
+      "notification_id": "ntf_01JC000000000000000000000V",
+      "channel": { "channel": "ntfy", "kind": "plugin", "outcome": "failed", "code": "notification_unreachable", "class": "transient", "attempts": 2 }
+    }
+  },
+  "expect": { "invalid": [{ "pointer": "/new/channel/attempts", "reason": "const" }] }
+}
