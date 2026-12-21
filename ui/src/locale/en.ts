@@ -137,6 +137,12 @@ export const en = {
     'connect.using': "Putting your agents' roles on {host}…",
     'connect.used':
         "Work already running finishes on the program it started on, and open chats are unchanged: each chat's program is chosen in its own model menu.",
+    // The Connect panel's Plugins card, a pointer to the Plugins page (`console/connect.ts`).
+    'connect.plugins.title': 'Plugins',
+    'connect.plugins.lede': 'Where Jason tells you something waits, and the services it works through.',
+    'connect.plugins.where':
+        "Each plugin's settings, its access and its notification channel are set on the Plugins page. The settings and the access you gave a plugin here before carry over; the journal forwarder's kinds of facts, which were never given here, are allowed on its page.",
+    'connect.plugins.open': 'Open Plugins',
     'mode.unopened': 'Demo not opened',
     'mode.unopened.close': 'Close',
     'plugin.unavailable.one': '{name} is unavailable, so its work does not run: {problem}',

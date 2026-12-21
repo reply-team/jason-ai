@@ -684,16 +684,15 @@ operating system itself holds off stays words: a toast Windows did not show keep
 it, which say what Windows answered at that notification, never the switch as it is now, since the runtime asks Windows
 only when it sends a toast and asks again at the next one. In the Demo every switch is inert. The section says what the channels are for, that Jason tells the person this way
 when an approval or a question is waiting, and how one channel is switched, there or with the command, in the person's
-name; a provider's channel is connected or disconnected on the desktop's Connect panel, which never changes the desktop
-toast.
+name; a provider's channel is set up on the Plugins page, which never changes the desktop toast.
 
 ## Inside Jason Desktop
 
 [Jason Desktop](desktop.md) mounts the build as the console, which starts as the page loads over the object the desktop
 puts on the page, `window.jasonDesktop`. In it a sidebar chooses what one area beside it shows: Start,
 a chat, **Needs you** (this page's Attention), **Agents** and **Activity**, which follow the journal as it is written, and
-**Connect**, where the agent hosts found on the machine, the model keys, the Reply connection and the notification
-channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
+**Connect**, where the agent hosts found on the machine, the model keys and the Reply connection are set up, with a
+pointer to the Plugins page, where the notification channels are set up. An empty Needs you card says you are caught up and offers **Open your agents**. The other
 screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area, and every
 screen's facts are the Runtime API's, so anything the console shows is a verb you could type. The console reaches the
 desktop only through the object the desktop puts on the page and the runtime only through the API and the journal stream

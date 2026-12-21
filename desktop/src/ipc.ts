@@ -12,8 +12,6 @@ export const invokeChannels = {
     'setup.setProviderKey': 'jason:setup.setProviderKey',
     'setup.installProgram': 'jason:setup.installProgram',
     'setup.useProgram': 'jason:setup.useProgram',
-    'setup.configurePlugin': 'jason:setup.configurePlugin',
-    'setup.disconnectPlugin': 'jason:setup.disconnectPlugin',
     'setup.installPlugin': 'jason:setup.installPlugin',
     'setup.updatePlugins': 'jason:setup.updatePlugins',
     'setup.removePlugin': 'jason:setup.removePlugin',

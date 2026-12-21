@@ -209,7 +209,7 @@ describe('Notifications in Settings in a browser', () => {
         expect(text).toContain(
             'This is how Jason tells you that an approval or a question is waiting for you. Turn one channel on or off with its switch, or with jason notification enable or disable. A switch is made in your name. Every notification at once is switched in the settings file.',
         );
-        expect(text).not.toContain('Connect panel');
+        expect(text).not.toContain('Plugins page');
         const switches = within(notifications()).getAllByRole('switch');
         expect(switches.map((each) => [each.getAttribute('aria-label'), each.getAttribute('aria-checked')])).toEqual([
             ['Desktop toast', 'true'],
@@ -481,7 +481,7 @@ describe('Notifications in Settings in a browser', () => {
 });
 
 describe('Notifications in Settings inside the desktop', () => {
-    it('is a section of its own, listed before Models, with the Connect panel clause in its caption', async () => {
+    it('is a section of its own, listed before Models, with the Plugins page clause in its caption', async () => {
         mode.value = 'live';
         const fake = new Reporting(
             report([channel({ channel: 'ntfy', outcome: 'delivered', at: new Date().toISOString() })]),
@@ -513,7 +513,7 @@ describe('Notifications in Settings inside the desktop', () => {
         fireEvent.click(list.getByRole('button', { name: 'Notifications' }));
         await waitFor(() => expect(words(notifications())).toContain('Delivered just now.'));
         expect(words(notifications())).toContain(
-            'Turn one channel on or off with its switch, or with jason notification enable or disable; a provider’s channel is connected or disconnected on the Connect panel. A switch is made in your name. Every notification at once is switched in the settings file.',
+            'Turn one channel on or off with its switch, or with jason notification enable or disable; a provider’s channel is set up on the Plugins page. A switch is made in your name. Every notification at once is switched in the settings file.',
         );
     });
 

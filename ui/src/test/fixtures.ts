@@ -673,6 +673,12 @@ import pluginReloadPluginsPageRefused from '../../../docs/api/fixtures/plugin.re
 import pluginListPluginsPageRefused from '../../../docs/api/fixtures/plugin.list/plugins-page-refused.json';
 import notificationDisablePluginsPageChat from '../../../docs/api/fixtures/notification.disable/plugins-page-chat.json';
 import notificationEnablePluginsPageChat from '../../../docs/api/fixtures/notification.enable/plugins-page-chat.json';
+// What the Plugins page reads of an installation Jason Desktop's old setup cards set up (DesktopCardSettingsTests): the
+// settings file they wrote for Slack, Telegram, ntfy and the journal forwarder, beside the four packages the release ships.
+import pluginListDesktopCards from '../../../docs/api/fixtures/plugin.list/desktop-cards.json';
+import systemInfoDesktopCards from '../../../docs/api/fixtures/system.info/desktop-cards.json';
+import subscriptionListDesktopCards from '../../../docs/api/fixtures/subscription.list/desktop-cards.json';
+import journalListDesktopCardsTested from '../../../docs/api/fixtures/journal.list/desktop-cards-tested.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -2284,6 +2290,13 @@ export const fixtures = {
     'notification.enable/plugins-page-chat': notificationEnablePluginsPageChat satisfies Exchange<
         NotificationSwitchRequest & { actor: ActorRef },
         NotificationsInfo
+    >,
+    'plugin.list/desktop-cards': pluginListDesktopCards satisfies Exchange<object, PluginRegistry>,
+    'system.info/desktop-cards': systemInfoDesktopCards satisfies Exchange<object, SystemInfo>,
+    'subscription.list/desktop-cards': subscriptionListDesktopCards satisfies Exchange<object, Page<SubscriptionKind>>,
+    'journal.list/desktop-cards-tested': journalListDesktopCardsTested satisfies Exchange<
+        JournalListRequest,
+        Page<JournalEntry>
     >,
 } as const;
 

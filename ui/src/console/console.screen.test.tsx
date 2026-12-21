@@ -1427,7 +1427,7 @@ describe('the console', () => {
         });
     });
 
-    it('connects: lists the hosts found or not, installs one, and configures a plugin through the desktop', async () => {
+    it('connects: lists the hosts found or not, installs one, and points to the Plugins page for the plugins', async () => {
         const fake = pending(new FakeApi());
         const desktop = chatDesktop();
         renderConsole(fake, desktop);
@@ -1443,32 +1443,12 @@ describe('the console', () => {
         fireEvent.click(within(connect).getByRole('button', { name: 'Install' }));
         await waitFor(() => expect(desktop.calls.some((each) => each.name === 'setup.installProgram')).toBe(true));
         expect(desktop.calls.find((each) => each.name === 'setup.installProgram')!.args).toEqual(['codex']);
-        await waitFor(() => within(panel('Connect')).getByLabelText('Bot token'));
-        const plugins = within(panel('Connect'));
-        expect(plugins.getByText('Plugins')).toBeTruthy();
-        expect(plugins.getAllByText('Configured')).toHaveLength(2);
-        expect(plugins.getByText('Not configured')).toBeTruthy();
-        expect(panel('Connect').textContent).toContain('The runtime reads it as valid, with 1 grant.');
-        expect(panel('Connect').textContent).toContain(
-            'The runtime does not take its package or configuration as they stand.',
-        );
-        expect(panel('Connect').textContent).toContain('It has no binding yet: set its chat id.');
-        expect(panel('Connect').textContent).toContain(setupFound.plugins[1]!.note!);
-        // A plugin is configured, never said to be connected; the word is the Reply card's, for the state Reply reports.
-        const pluginsCard = plugins.getByText('Plugins', { selector: 'b' }).closest<HTMLElement>('.card')!;
-        expect(pluginsCard.textContent).not.toMatch(/connected/i);
-        expect(plugins.queryByRole('button', { name: /test/i })).toBeNull();
-        fireEvent.input(plugins.getByLabelText('Bot token'), { target: { value: ' 123:abc ' } });
-        fireEvent.input(plugins.getByLabelText('Chat id'), { target: { value: ' -1001 ' } });
-        const telegram = panel('Connect').querySelector<HTMLElement>('.plugin[data-id="telegram"]')!;
-        const read = desktop.calls.filter((each) => each.name === 'setup.status').length;
-        fireEvent.click(within(telegram).getByRole('button', { name: 'Configure' }));
-        await waitFor(() => expect(desktop.calls.some((each) => each.name === 'setup.configurePlugin')).toBe(true));
-        expect(desktop.calls.find((each) => each.name === 'setup.configurePlugin')!.args).toEqual([
-            'telegram',
-            { token: '123:abc', target: '-1001' },
-        ]);
-        await waitFor(() => expect(desktop.calls.filter((each) => each.name === 'setup.status').length).toBe(read + 1));
+        // The plugins are set up on the Plugins page: the Connect panel's card only points there.
+        const pluginsCard = await waitFor(() => panel('Connect').querySelector<HTMLElement>('.plugins-pointer')!);
+        expect(within(pluginsCard).getByText('Plugins', { selector: 'b' })).toBeTruthy();
+        expect(pluginsCard.querySelector('input')).toBeNull();
+        expect(within(pluginsCard).getByRole('button', { name: 'Open Plugins' })).toBeTruthy();
+        expect(within(panel('Connect')).queryByRole('button', { name: 'Configure' })).toBeNull();
     });
 
     describe('the person’s own MCP servers', () => {
@@ -1651,68 +1631,6 @@ describe('the console', () => {
         const connect = await waitFor(() => panel('Connect'));
         await waitFor(() => connect.querySelector('.versions')!);
         expect(connect.querySelector('.versions-differ')).toBeNull();
-    });
-
-    it('refuses to configure a plugin over a settings file it cannot read, and reloads with no values on Reload', async () => {
-        const fake = pending(new FakeApi());
-        const reason = `The settings file is not valid JSON at line 3. ${hostile}`;
-        const desktop = chatDesktop({ ...setupFound, settingsRefused: reason });
-        renderConsole(fake, desktop);
-        await waitFor(() => screen.getByRole('textbox', { name: 'Your message' }));
-        show('Connect');
-        const connect = await waitFor(() => panel('Connect'));
-        await waitFor(() => within(connect).getByRole('alert'));
-        const alert = within(connect).getByRole('alert');
-        expect(alert.textContent).toContain(`${reason} Edit it by hand, then press Reload.`);
-        expect(alert.querySelector('img')).toBeNull();
-        expect(within(connect).queryByRole('button', { name: 'Configure' })).toBeNull();
-        expect(within(connect).queryByLabelText('Bot token')).toBeNull();
-        fireEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
-        await waitFor(() => expect(desktop.calls.filter((each) => each.name === 'setup.status').length).toBe(2));
-        expect(desktop.calls.filter((each) => each.name === 'setup.configurePlugin').map((each) => each.args)).toEqual([
-            ['telegram', {}],
-        ]);
-    });
-
-    it('draws a server field for ntfy alone, sends it only when filled, and removes it by an act of its own', async () => {
-        const fake = pending(new FakeApi());
-        const desktop = chatDesktop();
-        renderConsole(fake, desktop);
-        await waitFor(() => screen.getByRole('textbox', { name: 'Your message' }));
-        show('Connect');
-        await waitFor(() => within(panel('Connect')).getByLabelText('Topic'));
-        const card = (id: string) => panel('Connect').querySelector<HTMLElement>(`.plugin[data-id="${id}"]`)!;
-        expect(within(card('ntfy')).getByLabelText('Server (optional)')).toBeTruthy();
-        expect(within(card('ntfy')).queryByLabelText(/token/i)).toBeNull();
-        expect(card('ntfy').textContent).toContain('A server that needs a token takes it as the plugin README says.');
-        for (const other of ['telegram', 'journal-forwarder']) {
-            expect(within(card(other)).queryByLabelText(/server/i)).toBeNull();
-            expect(within(card(other)).queryByRole('button', { name: 'Use the public server' })).toBeNull();
-        }
-        const configured = () =>
-            desktop.calls.filter((each) => each.name === 'setup.configurePlugin').map((each) => each.args);
-
-        fireEvent.input(within(card('ntfy')).getByLabelText('Topic'), { target: { value: 'alerts' } });
-        fireEvent.input(within(card('ntfy')).getByLabelText('Server (optional)'), {
-            target: { value: ' https://ntfy.example.test ' },
-        });
-        fireEvent.click(within(card('ntfy')).getByRole('button', { name: 'Configure' }));
-        await waitFor(() => expect(configured()).toHaveLength(1));
-        await waitFor(() => expect(card('ntfy').querySelector('button[disabled]')).toBeNull());
-
-        fireEvent.input(within(card('ntfy')).getByLabelText('Topic'), { target: { value: 'alerts' } });
-        fireEvent.input(within(card('ntfy')).getByLabelText('Server (optional)'), { target: { value: '  ' } });
-        fireEvent.click(within(card('ntfy')).getByRole('button', { name: 'Configure' }));
-        await waitFor(() => expect(configured()).toHaveLength(2));
-        await waitFor(() => expect(card('ntfy').querySelector('button[disabled]')).toBeNull());
-
-        fireEvent.click(within(card('ntfy')).getByRole('button', { name: 'Use the public server' }));
-        await waitFor(() => expect(configured()).toHaveLength(3));
-        expect(configured()).toEqual([
-            ['ntfy', { target: 'alerts', server: 'https://ntfy.example.test' }],
-            ['ntfy', { target: 'alerts' }],
-            ['ntfy', { server: '' }],
-        ]);
     });
 
     it('sends each screen command to the address its registered screen gives', async () => {
@@ -1938,14 +1856,16 @@ describe('the console', () => {
         }
     });
 
-    it('keeps what is typed into a plugin card through a repaint and a refusal, and forgets it once accepted', async () => {
+    it('keeps what is typed into a key field through a repaint and a refusal, and forgets it once accepted', async () => {
         const { desktop } = renderConsole(pending(new FakeApi()));
         await waitFor(() => screen.getByRole('textbox', { name: 'Your message' }));
         show('Connect');
-        await waitFor(() => within(panel('Connect')).getByLabelText('Chat id'));
-        const input = (label: string) => within(panel('Connect')).getByLabelText<HTMLInputElement>(label);
-        fireEvent.input(input('Chat id'), { target: { value: '-1001' } });
-        fireEvent.input(input('Bot token'), { target: { value: '123:abc' } });
+        await waitFor(() => within(panel('Connect')).getByLabelText('API key'));
+        const input = () => within(panel('Connect')).getByLabelText<HTMLInputElement>('API key');
+        const save = () => within(panel('Connect')).getByRole<HTMLButtonElement>('button', { name: 'Save key' });
+        const stored = () =>
+            desktop.calls.filter((each) => each.name === 'setup.setProviderKey').map((each) => each.args);
+        fireEvent.input(input(), { target: { value: 'typed-key' } });
 
         flush(() => {
             setupBusy.value = 'Installing codex…';
@@ -1955,27 +1875,21 @@ describe('the console', () => {
         });
         flush(() => desktop.changed());
         await waitFor(() => expect(desktop.calls.filter((each) => each.name === 'setup.status').length).toBe(2));
-        expect(input('Chat id').value).toBe('-1001');
-        expect(input('Bot token').value).toBe('123:abc');
+        expect(input().value).toBe('typed-key');
 
-        desktop.refuse.set('setup.configurePlugin', 'The chat id is not one Telegram takes.');
-        const telegram = () => panel('Connect').querySelector<HTMLElement>('.plugin[data-id="telegram"]')!;
-        fireEvent.click(within(telegram()).getByRole('button', { name: 'Configure' }));
-        await waitFor(() => expect(panel('Connect').textContent).toContain('The chat id is not one Telegram takes.'));
-        expect(input('Chat id').value).toBe('-1001');
-        expect(input('Bot token').value).toBe('123:abc');
+        desktop.refuse.set('setup.setProviderKey', 'The key was not kept.');
+        fireEvent.click(save());
+        await waitFor(() => expect(panel('Connect').textContent).toContain('The key was not kept.'));
+        expect(input().value).toBe('typed-key');
 
-        desktop.refuse.delete('setup.configurePlugin');
-        await waitFor(() => expect(telegram().querySelector('button[disabled]')).toBeNull());
-        fireEvent.click(within(telegram()).getByRole('button', { name: 'Configure' }));
-        await waitFor(() =>
-            expect(desktop.calls.filter((each) => each.name === 'setup.configurePlugin')).toHaveLength(2),
-        );
-        await waitFor(() => expect(input('Chat id').value).toBe(''));
-        expect(input('Bot token').value).toBe('');
-        expect(desktop.calls.filter((each) => each.name === 'setup.configurePlugin').map((each) => each.args)).toEqual([
-            ['telegram', { token: '123:abc', target: '-1001' }],
-            ['telegram', { token: '123:abc', target: '-1001' }],
+        desktop.refuse.delete('setup.setProviderKey');
+        await waitFor(() => expect(save().disabled).toBe(false));
+        fireEvent.click(save());
+        await waitFor(() => expect(stored()).toHaveLength(2));
+        await waitFor(() => expect(input().value).toBe(''));
+        expect(stored()).toEqual([
+            ['deepseek', 'typed-key'],
+            ['deepseek', 'typed-key'],
         ]);
     });
 

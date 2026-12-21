@@ -20,8 +20,8 @@ public sealed partial class ShippedPluginConfigTests
 
     /// <summary>
     /// What each package declares, in the order its manifest lists the settings. The keys the desktop's old setup cards
-    /// wrote, <c>token</c> for Slack, Telegram and the journal forwarder and the forwarder's <c>url</c>, are among them, so an
-    /// installation those cards set up reads as set up.
+    /// wrote, <c>token</c> for Slack, Telegram and the journal forwarder and the forwarder's <c>url</c>, are among them, so the
+    /// settings of an installation those cards set up read as set.
     /// </summary>
     private static readonly Dictionary<string, Setting[]> Declared = new(StringComparer.Ordinal)
     {

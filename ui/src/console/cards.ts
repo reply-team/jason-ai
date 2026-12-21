@@ -47,12 +47,13 @@ export const depthLimit = 4;
 const campaignShape = /^cmp_[0-9A-Za-z]{1,64}$/;
 
 /**
- * The words of the chat's controls that act: a button that approves, rejects, allows or refuses a permission, starts,
- * resumes, pauses, stops, sends, saves, removes, renames, answers, connects, sets or changes the chat's mode or what it
- * runs on, or approves and runs a plan. A choice's label that is one of them, folded as `foldLabel` folds, is refused: a
- * click on it could be taken for that act. The chat's instructions name every one of them. A test reads the chat's
- * buttons and fails while a word of theirs is in none of this list, `passiveWords` and `nameWords`, so a new button is
- * classed by a person. Names a control draws from a value (a host's, a model's, a campaign's) are not held.
+ * The words of the controls that act, the chat's and the Plugins page's: a button that approves, rejects, allows or
+ * refuses a permission, starts, resumes, pauses, stops, sends, saves, removes, renames, answers, connects, sets or
+ * changes the chat's mode or what it runs on, approves and runs a plan, or reloads, updates, allows or tests a plugin. A
+ * choice's label that is one of them, folded as `foldLabel` folds, is refused: a click on it could be taken for that
+ * act. The chat's instructions name every one of them. A test reads the buttons of the chat and of the Plugins page and
+ * fails while a word of theirs is in none of this list, `passiveWords` and `nameWords`, so a new button is classed by a
+ * person. Names and counts a control draws from a value (a host's, a model's, a campaign's) are not held.
  */
 export const controlWords: readonly string[] = [
     'Approve',
@@ -80,7 +81,6 @@ export const controlWords: readonly string[] = [
     'Take back',
     'Connect',
     'Reconnect',
-    'Disconnect',
     'Sign in with Reply',
     'Connect a mailbox or LinkedIn',
     'Make default',
@@ -96,9 +96,7 @@ export const controlWords: readonly string[] = [
     'Install',
     'Update',
     'Remove the key',
-    'Use the public server',
     'Use',
-    'Configure',
     'Reload',
     'Unblock',
     'Delete',
@@ -109,6 +107,20 @@ export const controlWords: readonly string[] = [
     'Full access',
     'Default effort',
     'Add to this agent',
+    // The Plugins page's: a plugin turned on or updated, a setting given, replaced, cleared or switched, what it asks for
+    // allowed or taken back, its channel named, switched or tested, and its earlier facts sent again.
+    'Turn on',
+    'Update all',
+    'Replace',
+    'Clear',
+    'On',
+    'Off',
+    'Allow all',
+    'Take back all',
+    'Turn off',
+    'Name it as a channel',
+    'Send a test',
+    'Send again',
 ];
 
 /**
@@ -144,6 +156,7 @@ export const passiveWords: readonly string[] = [
     'More in Needs you',
     'Open Accounts',
     'Open Connect',
+    'Open Plugins',
     'People',
     'Inbox',
     'Results',
@@ -151,6 +164,17 @@ export const passiveWords: readonly string[] = [
     // The plan card's: a draft opened or folded in place.
     'Show the draft',
     'Hide the draft',
+    // The Plugins page's: a plugin's own page opened, the list's back link, the catalog and a kind's runs shown or folded,
+    // and the question of which earlier facts to send again opened.
+    'Set up',
+    'Fix',
+    'Plugins',
+    'See the whole catalog',
+    'Show less of the catalog',
+    'History',
+    'See all',
+    'Show fewer',
+    'Send earlier facts',
 ];
 
 /**

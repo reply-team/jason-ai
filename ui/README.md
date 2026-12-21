@@ -34,7 +34,7 @@ one's agent how to build one (`src/own-place.ts`), and nothing else: it reads no
 console (`src/console/`) is a sidebar and one area that shows exactly one
 thing at a time, chosen from the sidebar's menu, its two sections, Agents and Chats, or the palette: Start, one chat, what needs the person
 (approvals and questions), the agents, the journal's activity, Connect, which shows the AI hosts found on the computer,
-the model keys, the Reply connection and the notification channels, or one of the screens under `src/screens/`. Nothing
+the model keys, the Reply connection and a pointer to the Plugins page, where the notification channels are set up, or one of the screens under `src/screens/`. Nothing
 in it is closed, only chosen. A chat chosen again has the words typed and not sent, what arrived meanwhile and the
 message that waits: they are held in the chat's record (`chats` in `src/console/state.ts`), not by keeping it drawn, and
 only the chat shown and the two shown before it stay drawn out of sight.

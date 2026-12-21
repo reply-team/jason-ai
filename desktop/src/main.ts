@@ -206,8 +206,6 @@ function registerSetup(seam: IpcRegistrar, setup: Setup, origin: () => string | 
         ['setup.setProviderKey', (id, key) => setup.setProviderKey(id, key)],
         ['setup.installProgram', (id) => setup.installProgram(id)],
         ['setup.useProgram', (id) => setup.useProgram(id)],
-        ['setup.configurePlugin', (id, values) => setup.configurePlugin(id, values)],
-        ['setup.disconnectPlugin', (id) => setup.disconnectPlugin(id)],
         // The Plugins page: a package the release publishes placed, brought up to date or taken off, and the plugin store's
         // catalog read, each one verb of the jason the desktop carries, with the id checked before it runs.
         ['setup.installPlugin', (id) => setup.installPlugin(id)],

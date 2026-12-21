@@ -8,8 +8,8 @@ no installation. Nothing in the runtime exists for the desktop.
 
 Its screens are a UI the runtime serves ([ui.md](ui.md)), and it adds three things of its own: a chat that is a session
 with your own agent, started for you on this computer (Claude Code or Codex, each starting a new chat in Full access,
-where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply, your Slack, Telegram and ntfy
-notification channels and your AI provider's key. The terminal stays open to you at any time:
+where it acts without asking), a tray that counts what waits for you, and the one-step setup of Reply and your AI provider's key; your
+Slack, Telegram and ntfy notification channels are set up on the console's Plugins page. The terminal stays open to you at any time:
 on macOS, Windows and Linux the first start of each version puts `jason` where a new terminal finds it and gives your agents
 Jason's skills, and Claude Code its plugin `jason` for Jason's cards once an installation is there (a plugin of Claude Code's, not one of Jason's: `jason plugin list` never shows it and `jason plugin install` never places it), by the `jason install` the application carries, and the Command Line item of its menu says what that
 placed and puts it back ([The command line, and the login items](#the-command-line-and-the-login-items)).
@@ -208,8 +208,8 @@ agent's header instead, and the Feed by its own.
   System holds. **Back**, at the left of Settings' head, and the Escape key, where no field, menu or dialog is using
   it, return to the place you opened Settings from, or to Start when the page does not remember one (after a reload,
   say); this is kept by the page alone.
-- **Connect** shows the agent hosts found on the machine, the model keys, the Reply connection and the notification
-  channels (below).
+- **Connect** shows the agent hosts found on the machine, the model keys and the Reply connection, and a pointer to the
+  Plugins page, where the notification channels are set up (below).
 - The other screens, People, Performance, Work items, System, Accounts, Plugins and Settings, open in the same area.
   [ui.md](ui.md) describes each.
 
@@ -320,12 +320,10 @@ runtime's start at logon is the machine set-up's, and no item of the menu's.
 conversation or of a keyed folder, and `jason uninstall --purge-data` removes `<data>/desktop/` with the rest of the data
 directory.
 
-A Connect card writes, into `<data>/config/settings.json`, the keys of the plugin it configures and no other, as a person
-would write them (`Plugins:Config:<id>`, `Plugins:Grants:<id>:Http`, `Notifications:Plugins:<id>:Binding`), and then runs
-`jason plugin reload`. A file it cannot parse is refused and left as it is. [desktop/README.md](../desktop/README.md)
-lists each key and each card's grant. A Reply account's card writes one key, Jason's Reply plugin's grant of the
+Of `<data>/config/settings.json`, a Reply account's card writes one key, Jason's Reply plugin's grant of the
 `reply` program (`Plugins:Grants:reply:Exec`), where it does not hold `reply`, and has the runtime write the global
-default (`jason route set --global`). The desktop writes no key there of its own: `Roles:DefaultExecutionProfile` is
+default (`jason route set --global`); a file it cannot parse is refused and left as it is. No other plugin's key is the
+desktop's to write: plugins are set up on the Plugins page, through the runtime. The desktop writes no key there of its own: `Roles:DefaultExecutionProfile` is
 written by the runtime, which the desktop asks to name the default ([What it does at a start](#what-it-does-at-a-start)).
 
 ## A plugin your routes name that cannot run
@@ -897,9 +895,11 @@ nothing else reads them, and they can be deleted by hand once nothing runs from 
   The chat's own **Accounts** card shows the default Reply account's mailboxes and LinkedIn accounts ([Cards in the
   chat](#cards-in-the-chat)). The notification channels as the runtime reports them are in Settings, under
   Notifications; see [ui.md](ui.md#notifications-in-settings).
-- **Notification channels** (Slack, Telegram, ntfy, the journal forwarder). One act configures a plugin, and Disconnect, on the Slack, Telegram
-  and ntfy cards, removes what it wrote. Discord, Pushover, Microsoft Teams and Resend email have no card here: each one's
-  README is its whole set-up, by the command line and the settings file.
+- **Plugins.** The card points to the Plugins page, where every plugin is set up, the notification channels among them;
+  Connect writes no plugin's settings. The settings and grants the cards of Jason Desktop 0.52 and earlier wrote for
+  Slack, Telegram, ntfy and the journal forwarder carry over, since the keys they wrote are the ones those plugins'
+  manifests declare: Slack, Telegram and ntfy read as set up there. The journal forwarder's journal kinds, which no card
+  granted, are granted on its page; until then it reads as needing them.
 
 ## The chat
 

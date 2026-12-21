@@ -794,37 +794,6 @@ export interface DesktopReplyDone {
 }
 
 /**
- * A plugin the release carries that the desktop can configure: the three notification channels (slack, telegram, ntfy)
- * and the journal forwarder. The desktop knows these four from a table of its own and reads no manifest.
- */
-export interface DesktopPlugin {
-    id: string;
-    label: string;
-    description: string;
-    /**
-     * The one value `configurePlugin`'s `target` sets, by the key the plugin reads it under: slack `channel`, telegram
-     * `chat` and ntfy `topic` in its notification binding, the forwarder's `url` in its configuration. `label` names
-     * the field.
-     */
-    target: { key: 'channel' | 'chat' | 'topic' | 'url'; label: string };
-    /** What the token is called on the plugin's side, for the field's label; null where the desktop sets no token. */
-    tokenLabel: string | null;
-    /** The label of the server field for the one plugin that takes a server of its own (ntfy); null for the others. */
-    serverLabel: string | null;
-    /** A sentence for under the fields: what the desktop does not set for this plugin, and where that is set instead. */
-    note: string | null;
-    /** Whether the settings file holds the desktop's keys for this plugin. Neither the token nor the target comes back. */
-    configured: boolean;
-    /**
-     * What the runtime answered for the plugin when it last read its plugins: whether its package and configuration
-     * are valid, and how many grants it holds. Null while the runtime is not running or does not list the plugin.
-     */
-    runtime: { valid: boolean; grants: number } | null;
-    /** Whether the plugin's notification binding is in the settings file; null for the forwarder, which has none. */
-    binding: boolean | null;
-}
-
-/**
  * A refusal as the jason CLI prints it on standard output, the Runtime API's own envelope: a code to branch on, a sentence
  * to show, and the field problems where there are some.
  */
@@ -957,14 +926,6 @@ export interface DesktopSetup {
      * the way to bring them together; null otherwise.
      */
     versionsDiffer: string | null;
-    /** The plugins the release carries that the desktop can configure. */
-    plugins: DesktopPlugin[];
-    /**
-     * Why the settings file could not be read, in the words of the desktop's parse or of the runtime's reload
-     * (`settings_file_unreadable`); null when it could. While it cannot, no plugin is configured from here: the person
-     * edits the file by hand and presses Reload.
-     */
-    settingsRefused: string | null;
 }
 
 /**
@@ -1274,39 +1235,6 @@ export interface JasonDesktop {
          * shows afterwards is read again from `status()`.
          */
         useProgram(programId: string): Promise<void>;
-        /**
-         * Configures one of `status().plugins` in one edit of the settings file. It writes `Plugins:Config:<id>` (the
-         * token where the plugin reads one from there; the forwarder's `url` from `target`), `Plugins:Grants:<id>:Http`,
-         * and for the three notification plugins `Notifications:Plugins:<id>:Binding` with `target` under the plugin's
-         * own key. Every key the desktop does not own is kept and the file is written whole beside itself and renamed
-         * over; a file the desktop cannot parse is refused, never overwritten.
-         *
-         * A value absent keeps what the file holds; an empty one removes it: `token: ""` removes the token key and
-         * `server: ""` the binding's server, putting the grant back to `["*"]`. `target: ""` is refused, since every
-         * plugin's binding requires its target. `server` is ntfy's alone (the plugin whose `serverLabel` is set; any
-         * other is refused as validation), checked before anything is written against the binding's own pattern and
-         * the host rule, `https`, or `http` only to localhost, 127.0.0.1 or ::1; it goes into the binding beside the
-         * topic, and the grant becomes the URL's host, with its port when that is not the scheme's default.
-         *
-         * Then the runtime reads its plugins again and the desktop reads them back. With no values at all the call
-         * opens the file for nothing and only does that, which is what Reload is; a refusal the reload answers is what
-         * `status().settingsRefused` then says. `status()` says what the runtime answered, which is "configured", never
-         * that anything was delivered. No token ever comes back.
-         */
-        configurePlugin(
-            pluginId: string,
-            settings: { token?: string; target?: string; server?: string },
-        ): Promise<void>;
-        /**
-         * Disconnects one of the three notification plugins (slack, telegram, ntfy; the journal forwarder and any other
-         * id are refused), so that it is no longer a channel that is on: `Plugins:Config:<id>` and the entry under
-         * `Notifications:Plugins:<id>` are removed whole, except that an entry whose `Enabled` is false keeps it and loses
-         * only its `Binding`, and a section left empty is dropped. Its grant, `Plugins:Grants:<id>`, stays, except the
-         * Http grant derived from a server of the plugin's own, which goes with the server; every other key and its
-         * package stay. Then the runtime reads its plugins again, as after `configurePlugin`; a settings file the desktop
-         * cannot parse or keep is refused, never overwritten.
-         */
-        disconnectPlugin(pluginId: string): Promise<void>;
         /**
          * The Plugins page's acts on packages and its reads of the plugin store's catalog. Each runs one verb of the jason
          * the desktop carries, with a file and its arguments and never through a shell, and answers the JSON that verb

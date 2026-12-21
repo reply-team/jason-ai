@@ -85,8 +85,6 @@ const desktop = {
         setProviderKey: (providerId: string, key: string) => ipcRenderer.invoke('jason:setup.setProviderKey', providerId, key),
         installProgram: (programId: string) => ipcRenderer.invoke('jason:setup.installProgram', programId),
         useProgram: (programId: string) => ipcRenderer.invoke('jason:setup.useProgram', programId),
-        configurePlugin: (pluginId: string, values: unknown) => ipcRenderer.invoke('jason:setup.configurePlugin', pluginId, values),
-        disconnectPlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.disconnectPlugin', pluginId),
         installPlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.installPlugin', pluginId),
         // An id goes on the channel only where the page names one: none is every package the release publishes.
         updatePlugins: (pluginId?: string) => (pluginId === undefined ? ipcRenderer.invoke('jason:setup.updatePlugins') : ipcRenderer.invoke('jason:setup.updatePlugins', pluginId)),
