@@ -1029,11 +1029,21 @@ public static class DomainErrors
 
     public static ValidationException Required(string field) => new([new ErrorDetail(field, "required", $"{field} is required.")]);
 
-    /// <summary>A grant names a plugin the active snapshot does not hold, so there is no manifest to hold it to.</summary>
-    public static NotFoundException PluginNotFound(string id) =>
+    /// <summary>
+    /// A grant or a setting names a plugin the active snapshot does not hold, so there is no manifest to hold it to;
+    /// <paramref name="unchanged"/> says what was therefore not done.
+    /// </summary>
+    public static NotFoundException PluginNotFound(string id, string unchanged = "nothing was granted") =>
         new(
             "plugin_not_found",
-            $"No plugin '{id}' is loaded, so nothing was granted; jason plugin list names the ones that are, and a package copied in loads at jason plugin reload.");
+            $"No plugin '{id}' is loaded, so {unchanged}; jason plugin list names the ones that are, and a package copied in loads at jason plugin reload.");
+
+    /// <summary>
+    /// <c>plugin.set_config</c> or <c>plugin.unset_config</c> named a key the plugin's manifest declares no setting for:
+    /// stricter than a key written into the settings file by hand, which still reaches the plugin, since a verb that
+    /// writes what no declared setting reads misleads whoever ran it.
+    /// </summary>
+    public static ConflictException ConfigKeyUndeclared(string message) => new("config_key_undeclared", message);
 
     /// <summary>
     /// <c>plugin.grant</c> asked for what the plugin's manifest does not request: stricter than a grant written by hand,

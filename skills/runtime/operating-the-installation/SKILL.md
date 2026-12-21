@@ -324,16 +324,20 @@ A provider on a fresh installation is connected by four acts, in this order, and
 4. Reload: `jason plugin reload`, which reads the grant and the route together.
 
 `jason plugin install --human` and `jason plugin list --human` name each capability a plugin asks for and is granted
-nothing of, with the `jason plugin grant` command that grants it: that sentence is what to ask the person to allow. The
+nothing of, with the `jason plugin grant` command that grants it: that sentence is what to ask the person to allow.
+`jason plugin list --human` also says which of a plugin's settings are set and which are missing, never a value:
+`jason plugin set-config <id> <key> --actor human:<Name>` gives one its value, read from standard input and in force at
+once, and a secret is the person's to type, in a terminal of their own, where the verb asks for it without showing it
+(`customising-jason`). The
 program a package runs comes first, the Reply CLI section of `docs/golden-path.md`. Where `npm install -g` is refused
 with `EACCES`, npm's global prefix is a directory this account does not own: install it under a prefix of the
 account's own, `npm install -g --prefix ~/.local reply-cli`, and put `~/.local/bin` on the search path the runtime
 sees.
 
-`search`, `info`, `install`, `update`, `remove`, `list`, `reload`, `grant` and `revoke`, with `validate`, `new` and
-`submit` for an author, are the whole plugin vocabulary, and **there is no `jason plugin get`**. One plugin by name is
-that listing read down to its row — `--human` for a person, or the default JSON for a session that is going to pick the
-row out itself. `jason plugin search` and `jason plugin info <id>` read the plugin store's catalog, not this
+`search`, `info`, `install`, `update`, `remove`, `list`, `reload`, `grant`, `revoke`, `set-config` and `unset-config`,
+with `validate`, `new` and `submit` for an author, are the whole plugin vocabulary, and **there is no `jason plugin get`**.
+One plugin by name is that listing read down to its row — `--human` for a person, or the default JSON for a session
+that is going to pick the row out itself. `jason plugin search` and `jason plugin info <id>` read the plugin store's catalog, not this
 installation: what the store lists, and whether an entry is ready or coming soon; `info --human` alone also says whether
 it is placed here, with the version, and names `jason plugin update <id>` where the catalog lists a newer one. `jason plugin update [<id>]` brings the
 packages placed here that this release publishes to the version it publishes, leaves one edited here as it is, and says

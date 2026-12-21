@@ -1,0 +1,75 @@
+{
+  "kind": "plugin_config_updated",
+  "version": 1,
+  "since": "0.52.5",
+  "summary": "A setting a plugin's manifest declares was given a value or taken out by plugin.set_config or plugin.unset_config: which setting, whether a destination shaped the key written, and whether it held a value before and after, as the reload froze it; never the value, its size or its hash, and never a key a destination shaped.",
+  "subscribable": true,
+  "entities": {
+    "plugin": {
+      "at": "/new/plugin",
+      "presence": "always"
+    }
+  },
+  "field_since": {},
+  "body": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "key",
+      "old",
+      "new"
+    ],
+    "properties": {
+      "key": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Which setting the line is about: the plugin's id and the declared setting's own key, as `example-provider/token`. For a key a destination shaped, it is still the declared setting's own key."
+      },
+      "old": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "set"
+        ],
+        "properties": {
+          "set": {
+            "type": "boolean",
+            "description": "Whether the key the act wrote held a value in force before it: text that is not empty."
+          }
+        },
+        "description": "The setting before the act, as the snapshot then in force held it."
+      },
+      "new": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plugin",
+          "entry",
+          "destination",
+          "set"
+        ],
+        "properties": {
+          "plugin": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The plugin's id."
+          },
+          "entry": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The declared setting's own key, as the manifest spells it under `config`: a word of the manifest's, never a key a person shaped."
+          },
+          "destination": {
+            "type": "boolean",
+            "description": "Whether the key the act wrote is the one the setting's `destination_key` template makes for a destination the plugin's binding admits, rather than the setting's own key. That key holds the destination's name, a person's text, and is in no line."
+          },
+          "set": {
+            "type": "boolean",
+            "description": "Whether the key holds a value in force now, as the reload froze it from the settings file: text that is not empty."
+          }
+        },
+        "description": "The setting now. Never its value, the value's size or a hash of it."
+      }
+    }
+  }
+}

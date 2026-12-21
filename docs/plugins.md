@@ -325,8 +325,10 @@ declares none.
 `config` says which settings your code reads with `host.config` (§6), so that `jason plugin list` can say which are set
 and which are missing before anything runs (§4). It is your word about your own code: it grants nothing, gives no
 setting a value, and a value stays the person's, under `Plugins:Config:<id>`, never in the package. `config: []` says
-the plugin reads no setting, and a manifest without the key says nothing either way. A key written by hand that no
-setting declares still reaches the plugin. There are no defaults and no types: every value is text, a switch is the text
+the plugin reads no setting, and a manifest without the key says nothing either way. A person gives a declared setting
+its value with `jason plugin set-config` and takes it out with `jason plugin unset-config` (§4), which refuse a key no
+setting declares; a key written by hand that no setting declares still reaches the plugin. There are no defaults and no
+types: every value is text, a switch is the text
 `true` or `false`, and `values` lists the texts a setting accepts, for a page to offer and for `jason plugin list` to
 say which one is in force, written quoted, `["true", "false"]`, because YAML reads a bare `true` as a boolean. A setting
 your code also reads from a variable of the environment names it as `variable`, so a person who keeps the secret there
@@ -607,8 +609,42 @@ in place, and nothing stands in for that key; every other setting, and every set
 by its own key, which its variable in `variables` also gives, so no key is ever named that no setting admits; a
 setting's `value` is read from that same key. What a plugin misses and which
 text it holds are worked out at each answer from the load and the channel's binding in force, so a channel named again
-is answered without a reload, and a value set or a variable given is said after the next one. `plugin.reload`,
-`plugin.grant`, `plugin.revoke` and `plugin.validate` answer the same `config`.
+is answered without a reload, a value written by hand or a variable given is said after the next one, and a value
+`jason plugin set-config` gives is said in its own answer. `plugin.reload`, `plugin.grant`, `plugin.revoke`,
+`plugin.set_config`, `plugin.unset_config` and `plugin.validate` answer the same `config`.
+
+**Giving a setting its value.** `jason plugin set-config <id> <key>` gives one setting the plugin's manifest declares its
+value, and `jason plugin unset-config <id> <key>` takes it out, the sections it leaves empty with it. The value is read
+from standard input, the whole of it less one final line break, and never from the command line, where a shell's
+history and the machine's list of processes would keep it; at a terminal the verb asks for it and reads it without
+showing it. In a terminal whose input is not the console, such as mintty without a pseudo console or `ssh` without `-t`,
+the verb cannot hide what is typed and asks nothing: pipe the value in, as the second line below does, or use another
+terminal. A word after the key is refused as a usage error before anything is asked or sent, and the refusal repeats no
+word of the command line, since that word may be the value:
+
+```sh
+jason plugin set-config fake-provider token --actor human:<Name>
+printf '%s' "$REGION" | jason plugin set-config fake-provider region --actor human:<Name>
+jason plugin unset-config fake-provider region --actor human:<Name>
+```
+
+Both name a person with `--actor human:<Name>`, write the one key under `Plugins:Config:<id>` through the runtime's one
+writer of the settings file, which keeps every other byte of it, and run the reload in the same act, so what they change
+is in force when they answer; a reload that refuses puts the file back as it was, and the refusal says so. The key is
+read in the two steps above, without regard to case, and the file keeps the spelling it already holds: the setting's own
+key, or the key a template makes for a destination the binding admits, `sales_token` under `{destination}_token`. The
+verb is stricter than the file, on purpose: a key no setting declares is refused with `config_key_undeclared` and nothing
+is written, where the same key written by hand still reaches the plugin, and the refusal names the keys the manifest
+declares. A value is at most 4,000 characters, holds no control character, a line break or a tab among them, and no half
+of a surrogate pair, does not begin or end with white space, and is one of the setting's `values` exactly where it lists
+them; each is refused with `validation_failed` naming the rule it breaks, never the text. A setting a
+`JASON_Plugins__Config__<id>__<key>` variable gives is refused with `setting_shadowed`, since the file's value is not the
+one in force. A value the settings already hold, and the unset of a key that holds none, write nothing and answer with
+`activated` false. Each change is journaled as `plugin_config_updated`: the plugin, the setting its manifest declares,
+whether a destination shaped the key written, and whether a value was held before and after, as the reload froze them;
+never the value, its size or its hash, and never the key a destination shaped, which holds a person's word. The answer
+is the plugins' list, which names keys and never a value, and nothing the CLI prints holds the value. Work already running
+keeps what it was started with. From inside a run both are refused with `decided_inside_a_run`.
 
 Your own AI can write, load and grant a plugin for you: choose Open in › Change Jason itself in the desktop, or run `jason session open --setup`; [Changing Jason](customising.md) says what it does and when each change takes effect.
 
@@ -910,8 +946,8 @@ is visible. A variable's value never travels in the envelope; it reaches the chi
 const url = host.config("url");   // a string, or null
 ```
 
-What the person wrote for this plugin under `Plugins:Config:<id>` in `~/.jason/config/settings.json`, as the last load
-froze it:
+What the person set for this plugin under `Plugins:Config:<id>` in `~/.jason/config/settings.json`, with
+`jason plugin set-config` or by hand, as the last load froze it:
 
 ```json
 { "Plugins": { "Config": { "fake-provider": { "url": "https://api.example.com/v2", "token": "a-token-of-yours" } } } }
@@ -933,17 +969,24 @@ the last good settings, and a reload keeps the previous snapshot. A value left `
 `null`. An empty list arrives as the empty text, and a key written with a colon is read as a key with children and
 refused like one.
 
-**A load freezes it**, as it freezes a grant, so a change takes effect at the next `jason plugin reload`. A section for
+**A load freezes it**, as it freezes a grant: `jason plugin set-config` and `jason plugin unset-config` write the file and
+run that load in the same act, so what they change is in force when they answer, and a change made by hand takes effect
+at the next `jason plugin reload`. A section for
 a plugin that is not installed is handed to nothing, and its shape is checked like any other, so a person may configure a
 package before installing it. This is settings, read by the runtime for the plugin; it is never a named preference, which
 is what a person states about the client ([`docs/projects.md`](projects.md) §7).
 
 **A value is a secret of the invocation.** It reaches the child on stdin and no other place of the child's: never its
-environment, its argv or a file of its working directory; and no answer holds a text a person typed. The host masks each value wherever it writes, a failure's message and details
+environment, its argv or a file of its working directory; and no answer holds a value a person typed. The host masks each value wherever it writes, a failure's message and details
 included, and the runtime masks them in the stderr it copies. No value is in the log, the journal, an attempt, the
 provenance, `jason plugin list`, which names the keys that hold one and says a value only as one of the texts its
-manifest lists under `values`, or the `plugins_reloaded` line, and a `jason doctor`
-bundle withholds the whole section, keys and values, with a mark that says so. Two limits are yours to know. A value under 8 characters is not masked, since
+manifest lists under `values`, the `plugins_reloaded` line, or the `plugin_config_updated` line a setting given a value or
+taken out writes, which names the setting your manifest declares and never the key a destination shaped. Among what a
+`jason doctor` bundle never carries, its help and the bundle list a plugin's configuration: `Plugins:Config` of the
+settings file, and a `JASON_` variable that sets it, travel under no flag, keys and values; the journal names the
+declared setting a person set or unset, never its value and never a key a destination shaped; a channel's failure text
+travels under `--include-journal`, as the list already says. The bundle marks the section's place as withheld. Two limits
+are yours to know. A value under 8 characters is not masked, since
 masking text that short would mangle ordinary words. And a successful result is not masked at all: what you return is
 yours to keep clean, so returning a configured value is a conformance failure of your plugin, not something the host
 catches.
@@ -953,7 +996,8 @@ Codex chat can read, on every system, as any program you run can ([desktop.md](d
 of the runtime's environment instead, `JASON_Plugins__Config__<id>__<field>`: that keeps it out of `settings.json` and
 out of the environment of a chat turn and of an AI role's agent. It does not keep it out of the place where you set the
 variable: a shell profile, a launchd or a systemd unit is a file a Codex command can read on macOS and Linux, and on
-Linux the runtime process's environment (`/proc/<pid>/environ`) is readable by your account.
+Linux the runtime process's environment (`/proc/<pid>/environ`) is readable by your account. `jason plugin set-config`
+writes `settings.json`, and refuses a setting such a variable gives, which the variable would go on overriding.
 
 ### `host.log`
 
@@ -1686,10 +1730,11 @@ by its line and byte, never by what the file holds; the previous snapshot stays 
 journaled, and `plugin reload` exits 1. A file that is not there rejects nothing: the reload resolves
 the settings in force, and the runtime's log says by the failure's type that the file could not be
 read. Where no setting has come from the file, as on an installation that has never had one, those
-are the defaults and nothing is said. The runtime itself writes this file in two places only: `jason route set --global` and
-`jason route unset --global` edit the `Routes` section ([docs/routing.md](routing.md), §3), and `jason plugin grant` and
-`jason plugin revoke` one list under `Plugins:Grants:<id>`, each keeping every other byte of the file and running this
-reload in the same act.
+are the defaults and nothing is said. The runtime itself writes this file only through a verb, which keeps every other
+byte of it, and three pairs of verbs run this reload in the same act: `jason route set --global` and
+`jason route unset --global` edit the `Routes` section ([docs/routing.md](routing.md), §3), `jason plugin grant` and
+`jason plugin revoke` one list under `Plugins:Grants:<id>`, and `jason plugin set-config` and `jason plugin unset-config`
+one setting under `Plugins:Config:<id>` (§4).
 
 **From the command line.** `jason plugin grant <id>` takes one grant, named by its flag: `--exec <program>`,
 `--http <host>`, `--env <name>`, `--api <family>`, `--files <path>` or `--subscription <kind>`, with `*` for everything
@@ -1754,7 +1799,8 @@ family, or in none:
 | `journal.append` | `journal.append` |
 
 No grant opens the rest: the installation's and the UI's own doors (every `system.` and `ui.` operation,
-`plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.validate`, which reads a folder of the machine, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
+`plugin.reload`, `plugin.grant`, `plugin.revoke`, `plugin.set_config`, `plugin.unset_config`, `plugin.validate`, which
+reads a folder of the machine, `route.set`, `route.unset`, `project.create`, `project.update`, `project.link`, `preference.set`,
 `preference.unset`, `role.add`, `role.set_profile`, `rolenote.set`, the profiles' writes, `notification.enable`,
 `notification.disable`, `notification.name`, `notification.test`, `events.backfill`, `events.signal`, `subscription.rewind`), a person's decisions (`approval.approve`, `approval.reject`, `approval.set_standing`,
 `approval.unset_standing`, `decision.raise`, `decision.answer`, `block.clear`, `reply.record`, `workitem.resume`,

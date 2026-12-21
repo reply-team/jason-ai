@@ -12,7 +12,7 @@
 # The verbs that are a person's own word: an approval approved or rejected, a standing approval, a decision answered, a
 # preference, a campaign's send mode, an ended line reopened, a block cleared, work resumed, today's launch limits
 # lifted, a send reviewed, a report and a subscription rewound. The CLI gives them no default actor, and gives none to
-# ten verbs further down either.
+# twelve verbs further down either.
 approval approve
 approval reject
 approval set-standing
@@ -50,13 +50,15 @@ import
 #
 # The verbs the CLI gives no default actor that change who is reached or what runs: taking someone off the
 # do-not-contact register, changing which plugin performs an operation, granting a plugin something or taking a
-# grant back, changing which profile a role runs on, turning a notification channel on or off, naming one with where
-# it delivers, and sending one a test.
+# grant back, giving a plugin's setting a value or taking it out, changing which profile a role runs on, turning a
+# notification channel on or off, naming one with where it delivers, and sending one a test.
 suppression remove
 route set
 route unset
 plugin grant
 plugin revoke
+plugin set-config
+plugin unset-config
 role set-profile
 notification enable
 notification disable
@@ -101,6 +103,8 @@ route.set
 route.unset
 plugin.grant
 plugin.revoke
+plugin.set_config
+plugin.unset_config
 role.set_profile
 role.add
 project.link

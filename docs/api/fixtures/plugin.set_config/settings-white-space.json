@@ -1,0 +1,28 @@
+{
+  "operation": "plugin.set_config",
+  "case": "settings-white-space",
+  "request": {
+    "plugin_id": "crm-sync",
+    "key": "region",
+    "value": "eu-west ",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 400,
+  "response": {
+    "error": {
+      "code": "validation_failed",
+      "message": "Validation failed: value: invalid.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "value",
+          "code": "invalid",
+          "message": "value must not begin or end with white space, which a paste often carries and no setting's text holds."
+        }
+      ]
+    }
+  }
+}

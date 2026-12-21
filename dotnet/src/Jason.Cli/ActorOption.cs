@@ -11,8 +11,8 @@ namespace Jason.Cli;
 /// that take no default actor, which name who acts or are refused: somebody's own word (an approval or a rejection, a
 /// standing approval set or unset, an answer, a preference set or unset, an ended line reopened, a block's clear, a resume,
 /// a review of a send, a report, a subscription's rewind and a test notification), and the acts the runtime takes from any caller but the CLI will not put this account's name on
-/// by itself (a suppression lifted, a route set or unset, a plugin's grant given or taken back, a role's execution profile
-/// set, a notification channel turned on or off or named). Whatever it claims, a CLI
+/// by itself (a suppression lifted, a route set or unset, a plugin's grant given or taken back, a plugin's setting given a
+/// value or taken out, a role's execution profile set, a notification channel turned on or off or named). Whatever it claims, a CLI
 /// the environment says runs inside an attempt names that attempt on every request beside it, in the Jason-Attempt
 /// header (see <see cref="Http.RuntimeClient"/>).
 /// </summary>
@@ -32,8 +32,8 @@ public static class ActorOption
 
     /// <summary>
     /// The help of an act the CLI will not put this account's name on by itself: lifting a suppression, setting or
-    /// unsetting a route, granting a plugin something or taking a grant back, setting a role's execution profile, and
-    /// turning a notification channel on or off or naming one.
+    /// unsetting a route, granting a plugin something or taking a grant back, giving a plugin's setting a value or taking it
+    /// out, setting a role's execution profile, and turning a notification channel on or off or naming one.
     /// </summary>
     public const string NoDefaultForAnAct = "The CLI's default actor does not apply here: it will not put this account's name on this act by itself; name who does it, e.g. --actor human:<Name>.";
 
@@ -48,9 +48,10 @@ public static class ActorOption
     public const string RefusedInsideARun = "From inside a run (the environment names an attempt) this is refused: it is a person's word.";
 
     /// <summary>
-    /// The help of the verbs that change Jason itself: what a plugin may use and which plugins are in force, the execution
-    /// profiles and the default, the roles and their profiles, when the runtime works, the channels, and the verbs that write
-    /// this installation's files. Outside a run they are taken as ever; a request that names an attempt is refused.
+    /// The help of the verbs that change Jason itself: what a plugin may use, what it is configured with and which plugins
+    /// are in force, the execution profiles and the default, the roles and their profiles, when the runtime works, the
+    /// channels, and the verbs that write this installation's files. Outside a run they are taken as ever; a request that
+    /// names an attempt is refused.
     /// </summary>
     public const string ChangesJasonInsideARun = "From inside a run (the environment names an attempt) this is refused: nothing inside a run changes Jason itself.";
 
@@ -63,11 +64,12 @@ public static class ActorOption
             + "setting a campaign's send mode, reopening a campaign's ended lines, "
             + "clearing a block, resuming a work item, reviewing a send, rewinding a subscription, submitting a report, "
             + "lifting a suppression, setting or unsetting a route, granting a plugin something or taking a grant back, "
+            + "setting or unsetting a plugin's setting, "
             + "setting a role's execution profile, turning a notification channel on or off, naming one and sending one a test take no default. "
             + "Inside a run every request also names its attempt in the Jason-Attempt header, whatever actor is named, "
             + "and approving, rejecting, setting or unsetting a standing approval, answering, setting or unsetting a preference, "
             + "setting a campaign's send mode, starting a campaign, asking its manager for a review, clearing a block, rewinding a subscription and sending a test notification are refused there, "
-            + "and so are granting or taking back a plugin's grant, reloading the plugins, making, changing, disabling or enabling an execution profile, "
+            + "and so are granting or taking back a plugin's grant, setting or unsetting a plugin's setting, reloading the plugins, making, changing, disabling or enabling an execution profile, "
             + "adding a role or setting its execution profile, stopping, draining or resuming the runtime, turning a notification channel on or off or naming one, "
             + "and setting or unsetting a route for every campaign, since nothing inside a run changes Jason itself. "
             + "Reopening an ended line is refused there too unless it names, with --decision, the question the person answered.",

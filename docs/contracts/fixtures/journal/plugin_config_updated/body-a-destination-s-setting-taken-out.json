@@ -1,0 +1,7 @@
+{
+  "kind": "plugin_config_updated",
+  "version": 1,
+  "case": "the setting a destination's key was made for, taken out, named by the setting and never by that key",
+  "body": { "key": "example-channel/token", "old": { "set": true }, "new": { "plugin": "example-channel", "entry": "token", "destination": true, "set": false } },
+  "expect": "valid"
+}

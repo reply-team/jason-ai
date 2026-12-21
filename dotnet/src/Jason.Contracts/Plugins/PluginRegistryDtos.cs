@@ -234,3 +234,19 @@ public static class PluginGrantEntries
 /// the settings file and in force when the request answers, which answers as <c>plugin.reload</c> does.
 /// </summary>
 public sealed record PluginGrantRequest(string? PluginId, PluginGrantCapability? Capability, string? Entry, ActorRef? Actor, string? Reason);
+
+/// <summary>
+/// One setting a plugin's manifest declares, given a value by <c>plugin.set_config</c>: the key <c>host.config</c> reads, its
+/// own or the one its template makes for a destination the plugin's binding admits, and the text it holds, written under
+/// <c>Plugins:Config:&lt;id&gt;</c> in the settings file and in force when the request answers, which answers as
+/// <c>plugin.reload</c> does. A key the manifest does not declare is refused. The value is a secret of the invocation: no
+/// answer, refusal, journal line or log holds it, and the line the act writes names the declared setting, never the key a
+/// destination shaped.
+/// </summary>
+public sealed record PluginSetConfigRequest(string? PluginId, string? Key, string? Value, ActorRef? Actor, string? Reason);
+
+/// <summary>
+/// One setting a plugin's manifest declares, taken out of <c>Plugins:Config:&lt;id&gt;</c> by <c>plugin.unset_config</c>, by
+/// the key <c>plugin.set_config</c> takes, and out of force when the request answers.
+/// </summary>
+public sealed record PluginUnsetConfigRequest(string? PluginId, string? Key, ActorRef? Actor, string? Reason);
