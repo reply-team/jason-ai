@@ -85,7 +85,13 @@
         "binding_schema": null,
         "status": "valid",
         "problems": [],
-        "audience_definition": null
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
       },
       {
         "id": "team-chat",
@@ -145,7 +151,13 @@
         },
         "status": "valid",
         "problems": [],
-        "audience_definition": null
+        "audience_definition": null,
+        "config": {
+          "declared": null,
+          "set": [],
+          "variables": [],
+          "missing": null
+        }
       }
     ],
     "last_reload": {
