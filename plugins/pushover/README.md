@@ -84,6 +84,19 @@ key, which the plugin reads with `host.config`.
 LaunchAgent or a `systemd --user` unit, has the account's logon environment, not your shell's profile, so set them as
 user environment variables there. Each is read on its own, and the setting wins over the variable.
 
+**The two can be set from the command line instead**, which writes the same keys under `Plugins:Config:pushover` and
+reloads the plugins in the same act:
+
+```sh
+jason plugin set-config pushover token --actor human:<Your name>
+jason plugin set-config pushover user --actor human:<Your name>
+```
+
+Each asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so a
+secret stays out of your shell's history. `jason notification name pushover --actor human:<Your name>` names the channel
+as the `Notifications` entry does, with no binding. `jason plugin list --human` says which of the two are set and which
+are missing.
+
 **3. Reload:**
 
 ```sh
@@ -106,10 +119,14 @@ plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `
 the token and the user key in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
 plugin asks for and is not granted, and it never decides whether Jason is ready.
 
-What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
-that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
+shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is
+missing is named by `jason plugin list --human`. A clean check does not prove a delivery. To try one now, send the
+channel a test, which says what it did, delivered, or failed with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test pushover --actor human:<Your name>
+```
 
 ## What it reports
 

@@ -2,6 +2,21 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the settings the plugin reads, under `config`: `api_key`, a secret, `from` and `to`, all three
+needed to send, for which `RESEND_API_KEY`, `RESEND_FROM` and `RESEND_TO` stand in, and `to` read for a named destination
+as `{destination}_to`. `jason plugin list` says which are set and which are missing, for the destination the channel is
+named with, and `jason plugin set-config resend-email <key>` writes one.
+
+A destination whose recipient is not set fails naming the setting, `to`, as the destination's, and saying that `jason
+plugin list` names it. 1.0.2 named the key built from the destination's name, which put the name in the line every
+subscriber of the kind reads. The README names `jason plugin set-config` beside the settings file, `jason notification
+name` for the channel, and `jason notification test` where it said that no verb sends a test.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.2
 
 Words only. The README names the recipient with `"Enabled": true`, as the notifications page does for a plugin that needs

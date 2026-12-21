@@ -119,7 +119,9 @@ trace, the key and the moment included.
   reference, their state and the codes they end with — and reads the list at the claim, so a template goes only on a
   channel the package lists. Among those arguments is `follows` on an email, the earlier email a message follows,
   which a runtime admits only where its `message.send` document names it: an older one refuses it at the reload,
-  `argument_invalid`, and with it the whole reload, as it refuses any package problem. Update Jason before the package;
+  `argument_invalid`, and with it the whole reload, as it refuses any package problem. The manifest says too that the
+  package reads no setting (`config: []`), so `jason plugin list` names none as missing; a runtime older than 0.52.5
+  does not know the section and refuses the package at the reload, `unknown_field`. Update Jason before the package;
   `jason update apply` brings the two together. The package keys a LinkedIn profile with the plugin SDK's `host.channelKey`, and the
   runtime hands `message.send`, `social_invitation.send` and `contact.update` the person's own fields — their names,
   company, title and time zone — to create a person Reply holds nobody for. Given an input without those fields at

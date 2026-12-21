@@ -2,6 +2,22 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the setting the plugin reads, under `config`: `url`, the whole URL the flow gave, a secret it
+cannot post without, for which `TEAMS_WEBHOOK_URL` stands in, and read for a named destination by the destination's
+name alone, `{destination}`. `jason plugin list` says whether it is set, for the destination the channel is named with,
+and `jason plugin set-config teams <key>` writes it.
+
+A destination whose URL is not set, or holds what is not one, fails naming the setting, `url`, as the destination's,
+and, where it is not set, saying that `jason plugin list` names it. 1.0.3 named the key, which for a named destination
+is the destination's name, in the line every subscriber of the kind reads. The README names `jason plugin set-config`
+beside the settings file, `jason notification name` for the channel, and `jason notification test` where it said that no
+verb sends a test.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.3
 
 Any 2xx from the flow's host is delivered. Only a 202 was before, and every other 2xx was `notification_unreachable` and

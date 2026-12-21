@@ -2,6 +2,16 @@
 
 This package versions independently of the Jason runtime, under SemVer.
 
+## 1.1.0
+
+The manifest declares the setting the plugin reads, under `config`: `token`, the bot token, a secret it cannot send
+without, for which `TELEGRAM_BOT_TOKEN` stands in. `jason plugin list` says whether it is set, and `jason plugin
+set-config telegram token` writes it. The README names that verb beside the settings file, `jason notification name` for
+the channel, and `jason notification test` where it said that no verb sends a test. Nothing the plugin does changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over the manifest's new
+section (`unknown_field`).
+
 ## 1.0.3
 
 Words only. The README says a chat id needs the package's 1.0.1 or later, where it named 1.0.1 alone as the version Jason

@@ -25,8 +25,9 @@ The topic travels in the body rather than in the path, so the line the plugin ho
   Choose a name nobody would guess — `jason-` followed by a long random string, not your name — or run your own server
   with an access token.
 - **The ntfy app, or anything else that follows the topic**, on the device you want the pointer on.
-- **Jason 0.31.0 or newer for this version**; an older runtime takes the package from its own release's tree, and every
-  release carries the copy that works with it. **Jason 0.32.0 or newer for the install verb.**
+- **Jason 0.52.5 or newer for this version**, 1.1.0, whose manifest says it reads no setting (`config: []`), a section
+  an older runtime refuses; an older runtime takes the package from its own release's tree, and every release carries
+  the copy that works with it. **Jason 0.32.0 or newer for the install verb.**
 
 ## Installing it
 
@@ -65,6 +66,13 @@ Naming it under `Notifications:Plugins` is what makes it a channel; a plugin not
 binding takes `topic` and, for another server, `server` (`https://your.host`). The grant gives the package the host
 its manifest asks for; declaring is not permission.
 
+**The binding can be written from the command line instead**, which checks it as a notification would before it writes
+the `Notifications` entry:
+
+```sh
+jason notification name ntfy --binding '{"topic":"jason-7c1f9a2e5b40d613"}' --actor human:<Your name>
+```
+
 **A topic of digits only works from 1.0.4.** `settings.json` is read through a string store that turns `"1234567890"`
 back into the number `1234567890`, and the schema of every earlier version took text only, so every notification to
 such a topic ended `not_attempted` `binding_invalid` with the detail `/topic type`. 1.0.4 takes the number and sends it
@@ -94,14 +102,19 @@ jason status
 
 It prints JSON; read two checks in it. Under `notifications`, `ntfy` must not be named as a channel that cannot deliver: a
 binding that fails the package's schema shows there as "ntfy is on but cannot deliver: binding_invalid" with the reason, and a
-plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `ntfy`. `Env` may be named when you keep
-a token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
-plugin asks for and is not granted, and it never decides whether Jason is ready.
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `ntfy`. `Env` may be named when your server needs no
+token and you have not granted `NTFY_TOKEN`: that is expected, not a fault, since the check names what a plugin asks
+for and is not granted, and it never decides whether Jason is ready. The package reads no setting, so the token is never
+kept in the settings file.
 
 What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
 that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+check does not prove a delivery. To try one now, send the channel a test, which says what it did, delivered, or failed
+with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test ntfy --actor human:<Your name>
+```
 
 ## A server that needs a token
 
@@ -144,8 +157,10 @@ Every outcome is a line in the journal (`jason journal list --kind notification_
 
 A failure never fails the approval or the question the pointer was about: nothing waits on a notification.
 
-A server that did not answer is named by its address in the line's `detail`: the binding's `server`, in the operating
-system's wording. That is no secret, but the line reaches every subscriber of the kind `notification_sent`.
+A server that did not answer is said as such in the line's `detail`, with the operating system's reason and without the
+address it names, the binding's `server`: the line reaches every subscriber of its kind, and a failure's message names
+no value of the binding. The plugin host's own refusal `http_host_not_allowed` is the host's words, not the plugin's,
+and names the host it refused.
 
 ## What it cannot do
 

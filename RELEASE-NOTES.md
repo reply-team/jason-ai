@@ -114,8 +114,21 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `jason notification test <channel> --actor human:<Name>` sends one channel, the toast or a named plugin, a test now
   and says what it did: delivered, or failed with the code and the detail. A test counts toward nothing. The journal records
   each act by a kind of its own, `notification_channel_named`, by the names of the binding's properties the plugin
-  declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder 1.10.0 declares both, so a person can grant them.
+  declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder declares both, so a person can grant them.
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
+- **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
+  missing.** All eleven packages this release publishes move to a new version for that: Slack, Telegram, ntfy, Pushover,
+  Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.0, the journal forwarder to 1.11.0 and
+  Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
+  whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
+  `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
+  runtime older than 0.52.5 refuses a manifest with that section, so a package of this release does not go back with an
+  older runtime: [Updating](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/release-and-update.md) says
+  how to put the older one back. Discord, Microsoft Teams and the Resend email plugin no longer write the name of a
+  destination a channel is named with into a failure, whose line every subscriber of its kind reads: they name the
+  setting that is missing and say that `jason plugin list` names it. For the same reason ntfy no longer writes its
+  server's address into the failure of a server that did not answer. Nothing else the plugins do changes, and no setting
+  is entered again.
 
 ## Fixed since 0.52.4
 
@@ -127,12 +140,12 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `binding_invalid` with the detail `/chat type`, nothing was sent, and `jason runtime status` said `binding_invalid` of
   the channel. A chat named by its `@name` was sent. The ntfy plugin had the same fault for a topic of digits only, and
   the Slack plugin for a channel name of digits only (`/channel type`), whether written by hand or by Jason Desktop's
-  Slack setup. The Telegram plugin 1.0.3, the ntfy plugin 1.0.6 and the Slack plugin 1.0.1 take the number and send it
-  as text. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
+  Slack setup. The Telegram plugin from 1.0.3, the ntfy plugin from 1.0.6 and the Slack plugin from 1.0.1 take the
+  number and send it as text, and this release publishes 1.1.0 of each. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
   channel of that number's digits (`100000`, `2`); the Slack plugin's README says to write such a channel by its id.
   What brings them depends on how you update Jason. Jason Desktop's update item places them when the new version first
   starts, with nothing to type. In a terminal, `jason update apply` replaces them and prints lines such as
-  `plugins: telegram 1.0.0 -> 1.0.3`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
+  `plugins: telegram 1.0.0 -> 1.1.0`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
   `jason update apply`, run `jason plugin update`, or `jason plugin update telegram`, `jason plugin update ntfy` or
   `jason plugin update slack` for one of the three. A package edited on this machine is left as it is, and
   `jason plugin install <id> --replace` brings this release's, dropping the edit. A package that was never placed here
@@ -160,7 +173,8 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   places them when the new version first starts, with nothing to type, and in a terminal `jason update apply` does. After
   a package manager's upgrade (Homebrew, winget or apt), which runs no `jason update apply`, run `jason plugin update`, or
   `jason plugin update telegram`, `jason plugin update ntfy` or `jason plugin update slack` for one of the three whose fix
-  this release brings. A package edited on this machine, such as an ntfy package changed for your own server, is left as
+  this release brings. Every package of Jason's own moves in this release, since each now declares its settings, so
+  `jason plugin update` replaces every one you placed, the journal forwarder and Reply included. A package edited on this machine, such as an ntfy package changed for your own server, is left as
   it is by every one of these, and an edited Telegram, ntfy or Slack keeps the fault this release mends;
   `jason update apply` and `jason plugin update` say so of it. `jason plugin install <id> --replace` puts this release's
   package in its place and drops your edit. No setting is entered again, and your settings stay as they are.
@@ -186,7 +200,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   Install or the agents strip's Refresh, the conversation may not move to the new message: the app refuses the plugin's
   move, so the message and what it brings may be below the window until you scroll down.
   [Cards](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/cards.md).
-- The Telegram plugin 1.0.3 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
-  integer or a string), and the Slack plugin 1.0.1 a channel name of digits as text, which `chat.postMessage` documents
+- The Telegram plugin from 1.0.3 sends a numeric chat id as text, which Telegram's Bot API documents `chat_id` as taking (an
+  integer or a string), and the Slack plugin from 1.0.1 a channel name of digits as text, which `chat.postMessage` documents
   `channel` as taking (an id or a name). Both have been proven against a stand-in that answers as that documentation
   says, and have not yet sent to a real chat or channel.

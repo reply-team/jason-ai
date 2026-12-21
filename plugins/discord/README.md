@@ -88,6 +88,19 @@ the package the one host its manifest asks for; declaring is not permission. `Pl
 token, which the plugin reads with `host.config`. An id that is not 17 to 20 digits, or a token that is not the last part
 of the URL alone, is refused before any request, and what was written is not repeated in the failure.
 
+**The id and the token can be set from the command line instead**, which writes the same two keys under
+`Plugins:Config:discord` and reloads the plugins in the same act:
+
+```sh
+jason plugin set-config discord webhook_id --actor human:<Your name>
+jason plugin set-config discord token --actor human:<Your name>
+```
+
+Each asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so it
+stays out of your shell's history. `jason notification name discord --actor human:<Your name>` names the channel as the
+`Notifications` entry does, with no binding. `jason plugin list --human` says which of the two settings are set and which
+are missing.
+
 **The id and the token can instead come from the environment.** Grant the variables as well —
 `"discord": { "Http": ["discord.com"], "Env": ["DISCORD_WEBHOOK_ID", "DISCORD_WEBHOOK_TOKEN"] }` — and put both in the
 environment of the runtime, not of your shell. A runtime started at logon, by a logon task, a LaunchAgent or a
@@ -116,23 +129,30 @@ plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `
 the id and the token in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
 plugin asks for and is not granted, and it never decides whether Jason is ready.
 
-What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
-that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
+shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is
+missing is named by `jason plugin list --human`. A clean check does not prove a delivery. To try one now, send the
+channel a test, which says what it did, delivered, or failed with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test discord --actor human:<Your name>
+```
 
 ## A second channel
 
 Make a second webhook, and put its id and token beside the first under a name of your choosing — lower-case letters,
 digits, `-` and `_`, starting with a letter, such as `sales` — as `<name>_webhook_id` and `<name>_token` under
-`Plugins:Config:discord` (`"sales_webhook_id": "…"`, `"sales_token": "…"`), and name it in the binding:
+`Plugins:Config:discord` (`"sales_webhook_id": "…"`, `"sales_token": "…"`, or `jason plugin set-config discord
+sales_webhook_id` and `sales_token`), and name it in the binding:
 `"Binding": { "destination": "sales" }`. The name must start with a letter because a settings file reads a string of
 digits back as a number, so a name of digits alone would never reach the plugin as the string it asks for; for the same
 reason the two names `true` and `false` are not usable, since a settings file reads them back as booleans. A name that is
 not one is `binding_invalid`. The binding holds that name and nothing else. The installation still has one `discord`
 channel, which posts to the one destination its binding names: to post to two at once, a second package under another id
 is needed, as for any notification plugin. The variables stand in for the default destination only, the one a binding
-without a `destination` reads, and a named destination never falls back to the default's id or token.
+without a `destination` reads, and a named destination never falls back to the default's id or token. Where one of its
+two is not set, the failure names the setting, `webhook_id` or `token`, as the destination's, never the name itself, since
+the failure's line reaches every subscriber of its kind; `jason plugin list` names the key that is missing.
 
 ## What it reports
 

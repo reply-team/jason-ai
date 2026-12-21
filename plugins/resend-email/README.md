@@ -99,6 +99,20 @@ environment of the runtime, not of your shell. A runtime started at logon, by a 
 `systemd --user` unit, has the account's logon environment, not your shell's profile, so set them as user environment
 variables there. Each is read from the settings first and from its variable where the settings say nothing.
 
+**The three can be set from the command line instead**, which writes the same keys under `Plugins:Config:resend-email`
+and reloads the plugins in the same act:
+
+```sh
+jason plugin set-config resend-email api_key --actor human:<Your name>
+jason plugin set-config resend-email from --actor human:<Your name>
+jason plugin set-config resend-email to --actor human:<Your name>
+```
+
+Each asks for the value without showing it, or reads it from standard input, and never takes it as an argument, so the
+key stays out of your shell's history. `jason notification name resend-email --actor human:<Your name>` names the channel
+as the `Notifications` entry does, with no binding. `jason plugin list --human` says which of the three are set and which
+are missing.
+
 **3. Reload:**
 
 ```sh
@@ -121,10 +135,14 @@ plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `
 the key and the addresses in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
 plugin asks for and is not granted, and it never decides whether Jason is ready.
 
-What the check cannot see is a secret or an address that is missing or wrong, such as a revoked webhook or a mistyped key:
-that shows only at the first delivery, in the same command, as the `notifications` check `failed` with its reason. A clean
-check does not prove a delivery. The first notification goes out when something first waits for you; there is no verb that
-sends a test one.
+What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
+shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is
+missing is named by `jason plugin list --human`. A clean check does not prove a delivery. To try one now, send the
+channel a test, which says what it did, delivered, or failed with the code and the detail, and counts toward nothing:
+
+```sh
+jason notification test resend-email --actor human:<Your name>
+```
 
 ## A second recipient
 
@@ -138,7 +156,10 @@ are the same for every destination. The installation still has one `resend-email
 recipient its binding names: to send to two at once, a second package under another id is needed, as for any notification
 plugin. Each package, and each destination, sends under a key of its own (see What it reports), so one
 notification reaches both recipients. The variable `RESEND_TO` stands in for the default recipient only, and a named destination never falls back to the
-default's address or to the variable.
+default's address or to the variable. `jason plugin set-config resend-email sales_to` sets the second address as the
+first. Where a named destination's address is not set, the failure names the setting, `to`, as the destination's, never
+the name itself, since the failure's line reaches every subscriber of its kind; `jason plugin list` names the key that
+is missing.
 
 ## What it reports
 
