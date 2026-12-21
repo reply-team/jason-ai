@@ -87,6 +87,12 @@ const desktop = {
         useProgram: (programId: string) => ipcRenderer.invoke('jason:setup.useProgram', programId),
         configurePlugin: (pluginId: string, values: unknown) => ipcRenderer.invoke('jason:setup.configurePlugin', pluginId, values),
         disconnectPlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.disconnectPlugin', pluginId),
+        installPlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.installPlugin', pluginId),
+        // An id goes on the channel only where the page names one: none is every package the release publishes.
+        updatePlugins: (pluginId?: string) => (pluginId === undefined ? ipcRenderer.invoke('jason:setup.updatePlugins') : ipcRenderer.invoke('jason:setup.updatePlugins', pluginId)),
+        removePlugin: (pluginId: string) => ipcRenderer.invoke('jason:setup.removePlugin', pluginId),
+        pluginCatalog: () => ipcRenderer.invoke('jason:setup.pluginCatalog'),
+        pluginInfo: (pluginId: string) => ipcRenderer.invoke('jason:setup.pluginInfo', pluginId),
         replyConnect: (channel: 'email' | 'linkedin', options: unknown, account?: unknown) =>
             account === undefined ? ipcRenderer.invoke('jason:setup.replyConnect', channel, options) : ipcRenderer.invoke('jason:setup.replyConnect', channel, options, account),
         replyReconnect: (channel: 'email' | 'linkedin', senderId: string, options?: unknown, account?: unknown) =>

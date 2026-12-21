@@ -134,6 +134,7 @@ import {
     isConfigured,
     parseInstallationSettings,
     parseReplySenders,
+    pluginIdOf,
     readReplyAuth,
     readReplyChannel,
     type ReplyAuth,
@@ -608,6 +609,23 @@ const editByHand = 'Edit it by hand, then press Reload.';
 
 function words(result: RunResult, otherwise: string): string {
     return (result.stderr.trim() || result.stdout.trim() || otherwise).slice(-1000);
+}
+
+/**
+ * What a verb of the CLI printed, where it printed one JSON object: its body, or its envelope of a refusal, whatever it
+ * exited with, since a body (a reload refused after a package was placed, say) says more than the exit. Anything else (a
+ * usage error, a start that failed, a body that is no object) is refused with what the CLI said, or that `verb` did not
+ * answer.
+ */
+function cliAnswer(result: CliResult, verb: string): Record<string, unknown> {
+    const printed = result.stdout.trim();
+    try {
+        const value: unknown = JSON.parse(printed);
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+    } catch {
+        // Said below.
+    }
+    throw new Refused(words(result, `${verb} did not answer.`));
 }
 
 /**
@@ -2618,6 +2636,56 @@ export class Setup {
             });
             this.#changed();
             if (reload.exit !== 0) throw this.#reloadRefused(reload);
+        });
+    }
+
+    /**
+     * Places one plugin package the release publishes with `jason plugin install <id>`, from the feed the desktop's
+     * settings name, as Connect's install does; the CLI refuses an id the release does not publish. Answers what the CLI
+     * printed. Like every act on packages it waits for any other change of the setup, and tells the page a change after.
+     */
+    async installPlugin(pluginId: unknown): Promise<Record<string, unknown>> {
+        const id = pluginIdOf(pluginId);
+        return this.#onPackages(['plugin', 'install', id, ...feedArguments(this.#deps.settings())], `jason plugin install ${id}`, installLimit);
+    }
+
+    /**
+     * Brings the packages placed here to the release's version with `jason plugin update`: every one the release publishes
+     * where no id is named, else the one named. Answers what the CLI printed.
+     */
+    async updatePlugins(pluginId?: unknown): Promise<Record<string, unknown>> {
+        const id = pluginId === undefined ? [] : [pluginIdOf(pluginId)];
+        return this.#onPackages(['plugin', 'update', ...id, ...feedArguments(this.#deps.settings())], ['jason plugin update', ...id].join(' '), installLimit);
+    }
+
+    /**
+     * Takes one placed package off with `jason plugin remove <id>`, which keeps its settings and puts the package back when
+     * the runtime refuses to load the plugins without it. Answers what the CLI printed.
+     */
+    async removePlugin(pluginId: unknown): Promise<Record<string, unknown>> {
+        const id = pluginIdOf(pluginId);
+        return this.#onPackages(['plugin', 'remove', id], `jason plugin remove ${id}`);
+    }
+
+    /** The plugin store's catalog, every entry as `jason plugin search` lists it with no words. Changes nothing. */
+    async pluginCatalog(): Promise<Record<string, unknown>> {
+        return cliAnswer(await this.#deps.cli.run(['plugin', 'search']), 'jason plugin search');
+    }
+
+    /** One entry of the catalog as `jason plugin info <id>` says it. Changes nothing. */
+    async pluginInfo(pluginId: unknown): Promise<Record<string, unknown>> {
+        const id = pluginIdOf(pluginId);
+        return cliAnswer(await this.#deps.cli.run(['plugin', 'info', id]), `jason plugin info ${id}`);
+    }
+
+    /** One verb that changes the plugins directory: one at a time with every other change, and said as a change however it ended. */
+    #onPackages(args: string[], verb: string, timeoutMs?: number): Promise<Record<string, unknown>> {
+        return this.#serial(async () => {
+            try {
+                return cliAnswer(await this.#deps.cli.run(args, timeoutMs === undefined ? undefined : { timeoutMs }), verb);
+            } finally {
+                this.#changed();
+            }
         });
     }
 
