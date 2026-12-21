@@ -157,7 +157,13 @@ public sealed class RuntimeApiFixture : IAsyncDisposable
     /// </summary>
     public bool ScrubCursors { get; set; }
 
-    private FixtureScrubber Scrubber => _scrubber ??= new FixtureScrubber(Paths.Root, _dir.Home, ScrubCursors);
+    /// <summary>
+    /// Set before the first recording by a test whose handlers ran as real children: each <c>duration_ms</c> it records is
+    /// then one fixed number, since what a child took is measured by the machine's own clock and never by the test's.
+    /// </summary>
+    public bool ScrubDurations { get; set; }
+
+    private FixtureScrubber Scrubber => _scrubber ??= new FixtureScrubber(Paths.Root, _dir.Home, ScrubCursors, ScrubDurations);
 
     /// <summary>A recorded call that must succeed: the exchange is held to its file under docs/api/fixtures, and the answer comes back for the test's own assertions.</summary>
     public async Task<T> RecordAsync<T>(string operation, string @case, object? body, CancellationToken cancellationToken)

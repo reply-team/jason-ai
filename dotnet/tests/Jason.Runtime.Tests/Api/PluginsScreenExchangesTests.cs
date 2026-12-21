@@ -14,7 +14,7 @@ namespace Jason.Runtime.Tests.Api;
 /// What the console's Plugins page reads and does, recorded as one story: an installation with a notification plugin
 /// that is named as a channel and granted nothing yet, and a subscriber granted what it asks for, beside a release that
 /// publishes one of them newer and a third it has not installed. The page reads the plugins, the runtime's report and
-/// the subscribed kinds and the channels' tests (none yet), a kind's runs, and sends a kind's earlier lines again; then a
+/// the subscribed kinds and the channels' tests (none yet), each kind's runs, and sends a kind's earlier lines again; then a
 /// person allows the notification
 /// plugin its host and takes it back, reloads, and switches its channel off and on; last, a package whose manifest the
 /// runtime refuses is placed beside them, a reload is refused, and the plugins are read again. Both packages are stand-ins whose
@@ -162,6 +162,11 @@ public class PluginsScreenExchangesTests
             Operations.JournalList, "plugins-page-tested", new { kind = "notification_tested", limit = 50 }, Ct);
         Assert.Empty(tested.Items);
 
+        // The page and the list read the newest run of each kind, for the last run of each and whether it failed.
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-sent-latest", new { kind = "message_sent_observed", limit = 1 }, Ct)).Items);
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-reply", new { kind = "inbound_reply_observed", limit = 1 }, Ct)).Items);
+        Assert.Empty((await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-suppression", new { kind = "suppression_added", limit = 1 }, Ct)).Items);
+        // A kind's History reads its runs whole.
         var runs = await api.RecordAsync<Page<SubscriptionRunDto>>(Operations.SubscriptionRuns, "plugins-page-sent", new { kind = "message_sent_observed" }, Ct);
         Assert.Empty(runs.Items);
 

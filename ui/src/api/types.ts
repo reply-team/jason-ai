@@ -294,6 +294,8 @@ export type SubscriptionRun = {
     /** Each invocation of a handler; `outcome`, `code` and `duration_ms` once it ended. */
     handlers: { plugin_id: string; started_at: string; outcome?: string; code?: string | null; duration_ms?: number }[];
     failure: { plugin_id: string; class: string; code: string } | null;
+    /** What the chain's handlers said they did, by plugin id (a HubSpot handler's `outcome` and `reason`, say). */
+    envelope?: Readonly<Record<string, unknown>> | null;
 };
 
 /** What `system.info` says of the notification channels: whether they are on, and what each did with the last one. */

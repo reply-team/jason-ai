@@ -616,14 +616,17 @@ here: they are the **Notifications** section of Settings.
 wait on you. Its list shows every installed plugin by its manifest's name, its kind in a person's words (**Outreach** for
 a provider, **Notifications**, **CRM and data** for a subscriber) and its version, with one state word, the first that
 applies: **Needs setup** (it asks for something not allowed yet; a setting it requires is not set; or it is a notification plugin no channel names),
-**Cannot deliver** (its channel's last notification or last test failed, the newer of the two, its channel's binding is refused, or a run of a kind it is
-told about failed in it and is tried again), **Unavailable** (the runtime's own word, with its repair), **Off** (its
+**Cannot deliver** (its channel's last notification or last test failed, the newer of the two, its channel's binding is refused, a run of a kind it is
+told about failed in it and is tried again, or the last run of such a kind that ended failed in it, until a later run of
+that kind wrote, or had already written, as the plugin's own part of the run's envelope says (a run it skipped ends
+nothing), said with the failure's code), **Unavailable** (the runtime's own word, with its repair), **Off** (its
 channel is switched off, or Jason's notifications are turned off as a whole) and **Working**. What it asks for and is
 not yet allowed makes it wait on you, with four exceptions, each of which it works without: an environment variable,
-which is only another place for a value; a folder to write in; a host its manifest names where a host of your own is
-allowed instead (a manifest that says `any_granted_host`, as ntfy and journal-forwarder do); and the journal kinds it
-asks to be told about, once any of them is allowed. Where a run is tried again for a kind several plugins are told about,
-the page reads that kind's runs to find the plugin that failed, and only that one is Cannot deliver; the others, and
+which is only another place for a value; a folder to write in; a host its manifest names, where the manifest says
+`any_granted_host` (as ntfy, Microsoft Teams and journal-forwarder do), for which any one host allowed, the manifest's or
+one of your own, is enough, and none allowed is the one thing asked; and the journal kinds it asks to be told about,
+once any of them is allowed. The list reads each subscribed kind's newest run, as a subscriber's page does; where a run is
+tried again for a kind several plugins are told about, those runs say which plugin failed, and only that one is Cannot deliver; the others, and
 every one while that is not known, say on their own page that a plugin told the same facts failed. Those that wait on
 you come first. A line under the word says what is left to do or what happened last, and a mark says **Update x.y.z**
 where the running release publishes a newer package. Each row has one act: **Set up**, **Fix** or **Open** opens the
@@ -637,8 +640,12 @@ installed (`system.info`), the only packages `jason plugin install` places, by t
 description, and ends with the first few names of what is coming soon and **See the whole catalog**, which shows the
 rest, and the catalog's ready packages this version of Jason does not publish.
 
-A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide (an `https` address
-its manifest gives, opened outside the window), then its sections, numbered as steps while it needs setup, in the order its
+A plugin's own page, at `#/plugins/<id>`, shows its description, its version and a link to its guide, opened outside the
+window: for a package the running release publishes, the README it carries in the repository's `plugins/` folder, in
+the tree of that release's own tag (`v<version>`, a candidate's included), and in `main` only for a build that is no
+release, such as one from a checkout; with the manifest's homepage beside it as **Website** where that is another place
+(Reply's is reply.io); for any other
+package, the `https` address its manifest gives. Then its sections, numbered as steps while it needs setup, in the order its
 kind draws them: a provider's are Settings, Options and Access; a notification plugin's are Settings, Options, Access,
 Notifications to and Check; a subscriber's are What it writes, Options, Settings and Access. **Settings** lists what the manifest declares under `config` ([plugins.md](plugins.md) §3), each with its
 label and help, whether it is required, and whether it is set: **Save** or **Replace** gives it the text typed in its
@@ -647,7 +654,7 @@ field and **Clear** takes it out, as `jason plugin set-config` and `unset-config
 a secret's or any other's, since the runtime says which settings are set and never what they hold; a setting a granted
 variable gives says so and has no Clear. A declared setting that takes only the texts it lists is an option instead, under
 **Options**: a switch where the texts are `true` and `false`, a choice among them otherwise. A plugin that declares no
-settings says so, and one written by an author who left the section out says its guide names the keys to write in the
+settings says so, with a link to the same guide, and one written by an author who left the section out says its guide names the keys to write in the
 settings file, which is still the way for a key no manifest declares. **Access** is
 everything its manifest asks for, one sentence an entry, Allowed or Not allowed, with **Allow** and **Take back**, which
 ask `plugin.grant` and `plugin.revoke` as `jason plugin grant` and `revoke` do, in the paired person's name. The journal
@@ -655,13 +662,33 @@ kinds it asks to be told about are one row, **Allow all** and **Take back all**,
 back each kind allowed by itself). Where you granted `*` for another capability, that grant is a row of its own with
 Take back, and each entry it covers says **Allowed by Allow all** with none of its own, since `jason plugin revoke` takes
 one entry and never one a star grants. A host of your own allowed beyond the ones the manifest names is a row of its own
-too. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
+too. Where the manifest says `any_granted_host`, Access ends with **Allow a host of your own**, a field and Allow, which
+asks `plugin.grant` for the host as typed, as `jason plugin grant <id> --http <host>` does; the page holds no rule of its
+own about what a host is, and a host the verb refuses is said in its words. The page never reads back a value it saved,
+so the field is empty when the page is shown, and its help says to type the host of the address you saved, or, for a
+plugin that takes no settings (ntfy, whose server its channel names), the host of your own server; after you save an
+address on that page, the field holds that address's host, and what you type in it stays there while the page is drawn
+again, until the page shown changes: another plugin's page, the list or another screen. A notification plugin has **Notifications to** its name: while nothing names it a channel, the fields of its binding
 schema and **Name it as a channel** (`notification.name`, as `jason notification name` does), and afterwards the
 channel's switch (`notification.enable` and `disable`). Its **Check** says what its last notification did, and **Send a
 test** sends one test now through the channel, on or off (`notification.test`, as `jason notification test` does), with
 its outcome beside the last delivery: the newer of the two is the one said, and a test is said as a test. A subscriber has **What it writes**: each journal kind it is
 told about, in a person's words, the first six and then **See all**, with its state (up to date, how many lines wait,
-held back, tried again) and **History**, its runs (`subscription.runs`); **Send earlier facts…** asks which one kind and
+held back, tried again), when its last run was and how it ended (written, already written or skipped, with its reason,
+as the plugin's own part of the run's envelope says, or failed with the code of the handler that failed; Not yet while
+it has none) and **History**, its runs (`subscription.runs`). The kinds and the channels' tests are read each time the
+list or a plugin's page is shown and each time the console reads the plugins again, whichever screen is shown, so the
+count beside Plugins in the sidebar holds the same facts: as it starts, after a grant, a take back, a reload, a reload
+the journal says was made elsewhere, or the stream opening again after a first read that went unanswered, so a fact
+allowed after the page was drawn, or a window opened afresh, shows without leaving it. Of each kind's runs only the
+newest is read (`subscription.runs` with `limit` 1), and the one before it while what was read decides nothing (a run
+still running, one the plugin skipped), up to five; and only for a kind that moved since its runs were last read, so
+a subscriber told about every kind costs one read of its kinds, not one of each, when nothing happened. A read of the
+runs that fails keeps what was known of them until the next. History alone reads a kind's runs whole, for the kind it
+opens. What the last act said, or refused, belongs to the page it was made on: it is gone when the page shown changes,
+and an act that answers after the person went to another page, or Back to the list, says nothing there; the list says
+what an act made on it said, and what a removal said, which takes you there;
+**Send earlier facts…** asks which one kind and
 since which day, choosing no kind for you, and only then sends those lines again (`subscription.rewind`, as `jason
 subscription rewind --since` does), saying which other plugins the chosen kind's chain holds, which get them too. The page
 ends with the package's digest and how it stands against the release.

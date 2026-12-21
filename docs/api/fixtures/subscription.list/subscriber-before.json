@@ -1,0 +1,10 @@
+{
+  "operation": "subscription.list",
+  "case": "subscriber-before",
+  "request": {},
+  "status": 200,
+  "response": {
+    "items": [],
+    "next_cursor": null
+  }
+}

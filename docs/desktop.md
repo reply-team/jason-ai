@@ -919,6 +919,7 @@ ones, and a subscriber's history and re-sending are in [ui.md](ui.md#plugins):
 | the catalog below the list | `jason plugin search` and `jason plugin info <id>` |
 | **Save**, **Replace**, **Clear** on a setting | `jason plugin set-config <id> <key>` and `jason plugin unset-config <id> <key>` |
 | **Allow**, **Take back**, **Allow all**, **Take back all** | `jason plugin grant` and `jason plugin revoke`, the last two for `*` and for each kind allowed by itself |
+| **Allow a host of your own**, where the manifest says `any_granted_host` | `jason plugin grant <id> --http <host>`, the host as typed |
 | **History**, **Send earlier facts** on a subscriber | `jason subscription runs` and `jason subscription rewind --since` |
 | **Reload** | `jason plugin reload` |
 | **Name it as a channel**, the channel's switch, **Send a test** | `jason notification name`, `enable` or `disable`, and `test` |

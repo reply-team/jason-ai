@@ -1,0 +1,21 @@
+{
+  "operation": "plugin.grant",
+  "case": "subscriber-teams-bad-host",
+  "request": {
+    "plugin_id": "teams",
+    "capability": "http",
+    "entry": "https://not a host/",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 409,
+  "response": {
+    "error": {
+      "code": "grant_unrequested",
+      "message": "'https://not a host/' is not a host name, so it was not granted and nothing was written.",
+      "retryable": false
+    }
+  }
+}

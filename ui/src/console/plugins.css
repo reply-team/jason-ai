@@ -234,6 +234,24 @@
     flex: 1 1 320px;
     min-width: 0;
 }
+/* A cell of words that may hold one long one, a host or a key: it breaks anywhere rather than run past its column and
+   under the row's button, which keeps its own width. */
+.jc-console .harness .plugins-page .pl-wrap {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.jc-console .harness .plugins-page .pl-row > .btn {
+    flex: none;
+}
+/* The field for a host of the person's own takes the room it is given and no more. */
+.jc-console .harness .plugins-page .pl-line-row > .pl-own {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+.jc-console .harness .plugins-page .pl-own .inp {
+    flex: 1 1 auto;
+    min-width: 0;
+}
 .jc-console .harness .plugins-page .pl-table {
     border-top: 1px solid var(--line2);
     overflow-x: auto;

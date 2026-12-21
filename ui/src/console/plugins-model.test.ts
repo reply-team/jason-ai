@@ -11,6 +11,8 @@ import {
     comingSoon,
     factsOf,
     failerOf,
+    guideOf,
+    knownEnough,
     leftToDo,
     ordered,
     rowActOf,
@@ -197,6 +199,7 @@ describe('a host of the person’s own, where the manifest says any_granted_host
         ).toEqual([
             ['ntfy.sh', false, true, null, false],
             ['ntfy.example.com', true, true, 'ntfy.example.com', true],
+            ['', true, false, null, false],
         ]);
         expect(http[0]!.instead).toEqual(['ntfy.example.com']);
         expect(rowActOf(http[1]!)).toBe('take_back');
@@ -394,5 +397,215 @@ describe('the names the catalog says are coming soon', () => {
         expect(comingSoon(read, new Set([...installed, ...offered]))).toEqual(['SALESFORCE']);
         expect(comingSoon(read, new Set())).toEqual(['DISCORD', 'PUSHOVER', 'SALESFORCE']);
         expect(comingSoon([], new Set(['discord']))).toEqual([]);
+    });
+});
+
+describe('a subscriber whose last run of a kind failed', () => {
+    const hubspot = plugin({ id: 'hubspot', kind: 'subscriber' });
+    const told = kind({ kind: 'suppression_added', chain: ['hubspot'] });
+    const run = (over: Partial<SubscriptionRun> & Pick<SubscriptionRun, 'id' | 'status'>): SubscriptionRun => ({
+        kind: 'suppression_added',
+        line: 'jrn_1',
+        started_at: '2026-10-16T09:00:00.000Z',
+        ended_at: '2026-10-16T09:00:01.000Z',
+        handlers: [],
+        failure: null,
+        ...over,
+    });
+    const written = run({ id: 'sbr_2', status: 'succeeded' });
+    const refused = run({
+        id: 'sbr_1',
+        status: 'failed',
+        ended_at: '2026-10-16T09:00:02.000Z',
+        failure: { plugin_id: 'hubspot', class: 'permanent', code: 'hubspot_unauthorized' },
+    });
+    const of = (runs: SubscriptionRun[], over: Partial<SubscriptionKind> = {}) =>
+        standingOf(facts({ plugin: hubspot, kinds: [{ ...told, ...over }], runs: { suppression_added: runs } }));
+
+    it('works while its last run succeeded', () => {
+        expect([of([written]).state, of([written]).undelivered]).toEqual(['working', null]);
+    });
+
+    it('cannot deliver once its last run failed permanently, with the failure’s code as the reason', () => {
+        expect(of([refused, written]).state).toBe('cannot_deliver');
+        expect(of([refused, written]).undelivered).toEqual({
+            what: 'run_failed',
+            kind: 'suppression_added',
+            reason: 'hubspot_unauthorized',
+            at: '2026-10-16T09:00:02.000Z',
+        });
+    });
+
+    it('works again once a later run of that kind succeeded, and stays undelivered while a later one only runs', () => {
+        expect(of([run({ id: 'sbr_3', status: 'succeeded' }), refused, written]).state).toBe('working');
+        expect(of([run({ id: 'sbr_3', status: 'running', ended_at: null }), refused]).state).toBe('cannot_deliver');
+    });
+
+    it('says the run tried again while it waits on its retry, failed before or not', () => {
+        const retried = of([run({ id: 'sbr_3', status: 'running', ended_at: null }), refused], {
+            in_flight: { run: 'sbr_3', line: 'jrn_3', started_at: 'a', retry_at: 'b' },
+        });
+        expect([retried.state, retried.undelivered]).toEqual([
+            'cannot_deliver',
+            { what: 'retrying', kind: 'suppression_added', at: 'b' },
+        ]);
+    });
+
+    it('stays undelivered after a later run it skipped, and works again once a later one wrote or had already written', () => {
+        const said = (id: string, outcome: string) =>
+            run({ id, status: 'succeeded', envelope: { hubspot: { outcome, reason: 'channel_not_email' } } });
+        expect(of([said('sbr_3', 'skipped'), refused]).state).toBe('cannot_deliver');
+        expect(of([said('sbr_4', 'skipped'), said('sbr_3', 'skipped'), refused]).undelivered).toEqual({
+            what: 'run_failed',
+            kind: 'suppression_added',
+            reason: 'hubspot_unauthorized',
+            at: '2026-10-16T09:00:02.000Z',
+        });
+        expect(of([said('sbr_3', 'written'), refused]).state).toBe('working');
+        expect(of([said('sbr_3', 'already_written'), refused]).state).toBe('working');
+        expect(of([said('sbr_4', 'skipped'), said('sbr_3', 'written'), refused]).state).toBe('working');
+    });
+
+    it('knows enough of a kind once each plugin of its chain has a run that decides its state', () => {
+        const skipped = run({ id: 'sbr_3', status: 'succeeded', envelope: { hubspot: { outcome: 'skipped' } } });
+        const running = run({ id: 'sbr_4', status: 'running', ended_at: null });
+        expect(knownEnough([], ['hubspot'])).toBe(true);
+        expect(knownEnough([written], ['hubspot'])).toBe(true);
+        expect(knownEnough([refused], ['hubspot'])).toBe(true);
+        expect(knownEnough([skipped], ['hubspot'])).toBe(false);
+        expect(knownEnough([running], ['hubspot'])).toBe(false);
+        expect(knownEnough([running, skipped, refused], ['hubspot'])).toBe(true);
+        // A run another plugin skipped decides nothing for it, and one this plugin wrote decides it alone.
+        const mixed = run({
+            id: 'sbr_5',
+            status: 'succeeded',
+            envelope: { hubspot: { outcome: 'written' }, pipedrive: { outcome: 'skipped' } },
+        });
+        expect(knownEnough([mixed], ['hubspot', 'pipedrive'])).toBe(false);
+        expect(knownEnough([mixed, written], ['hubspot', 'pipedrive'])).toBe(true);
+    });
+
+    it('is not blamed for a run another plugin of the chain failed', () => {
+        const other = run({
+            id: 'sbr_1',
+            status: 'failed',
+            failure: { plugin_id: 'journal-forwarder', class: 'permanent', code: 'forwarder_refused' },
+        });
+        expect(of([other]).state).toBe('working');
+    });
+});
+
+describe('a host of the person’s own, as Access counts it', () => {
+    const example = 'default0a1b2c3d4e5f60718293a4b5c6d7e8.f9.environment.api.powerplatform.com';
+    const teams = (granted: string[]) =>
+        plugin({
+            id: 'teams',
+            kind: 'notification',
+            capabilities: {
+                exec: null,
+                http: { requested: [example], granted },
+                any_granted_host: true,
+                env: { requested: ['TEAMS_WEBHOOK_URL'], granted: [] },
+                api: null,
+                subscriptions: null,
+            },
+        });
+    const http = (granted: string[]) =>
+        askedOf(teams(granted))
+            .filter((each) => each.capability === 'http')
+            .map((each) => [each.entry, each.granted, each.optional, each.own ?? false]);
+    const state = (granted: string[]) =>
+        standingOf(facts({ plugin: teams(granted), channel: channel({ channel: 'teams' }) }));
+
+    it('with no host granted, needs a host, and the need is the field for one of the person’s own', () => {
+        expect(state([]).state).toBe('needs_setup');
+        expect(state([]).missing).toEqual([
+            {
+                what: 'grant',
+                asked: {
+                    capability: 'http',
+                    entry: '',
+                    granted: false,
+                    grantedBy: null,
+                    optional: false,
+                    grantable: true,
+                    own: true,
+                },
+            },
+        ]);
+        expect(http([])).toEqual([
+            [example, false, true, false],
+            ['', false, false, true],
+        ]);
+    });
+
+    it('with the declared example alone granted, is complete', () => {
+        expect(state([example]).state).toBe('working');
+        expect(http([example])).toEqual([
+            [example, true, true, false],
+            ['', true, false, true],
+        ]);
+    });
+
+    it('with a host of the person’s own granted, is complete, and the declared host is optional', () => {
+        expect(state(['prod-12.westus.logic.azure.com']).state).toBe('working');
+        expect(http(['prod-12.westus.logic.azure.com'])).toEqual([
+            [example, false, true, false],
+            ['prod-12.westus.logic.azure.com', true, true, false],
+            ['', true, false, true],
+        ]);
+    });
+});
+
+describe('the guide a plugin’s page links to', () => {
+    const released = (id: string): ReleasedPlugin => ({
+        id,
+        state: 'current',
+        released: { version: '1.0.0', digest: 'sha256:x' },
+        installed: { version: '1.0.0', digest: 'sha256:x' },
+    });
+    const folder = 'https://github.com/reply-team/jason-ai/tree/main/plugins/';
+
+    it('is the README of a package the release publishes, and a homepage elsewhere is a link of its own', () => {
+        const reply = plugin({ id: 'reply', kind: 'provider', homepage: 'https://reply.io' });
+        expect(guideOf(facts({ plugin: reply, released: released('reply') }))).toEqual({
+            guide: `${folder}reply`,
+            site: 'https://reply.io',
+        });
+        const ntfy = plugin({ id: 'ntfy', kind: 'notification', homepage: `${folder}ntfy` });
+        expect(guideOf(facts({ plugin: ntfy, released: released('ntfy') }))).toEqual({
+            guide: `${folder}ntfy`,
+            site: null,
+        });
+    });
+
+    it('links a published release’s own tag, and main only from a build that is no release', () => {
+        const tag = (version: string) => `https://github.com/reply-team/jason-ai/tree/v${version}/plugins/`;
+        const ntfy = plugin({ id: 'ntfy', kind: 'notification', homepage: `${folder}ntfy` });
+        const reply = plugin({ id: 'reply', kind: 'provider', homepage: 'https://reply.io' });
+        for (const version of ['0.52.5', '0.53.0-rc.1']) {
+            expect(guideOf(facts({ plugin: ntfy, released: released('ntfy') }), version), version).toEqual({
+                guide: `${tag(version)}ntfy`,
+                site: null,
+            });
+            expect(guideOf(facts({ plugin: reply, released: released('reply') }), version), version).toEqual({
+                guide: `${tag(version)}reply`,
+                site: 'https://reply.io',
+            });
+        }
+        for (const version of ['0.52.5-dev', '0.0.0-recorded', '0.52.5+abc', null])
+            expect(guideOf(facts({ plugin: ntfy, released: released('ntfy') }), version), String(version)).toEqual({
+                guide: `${folder}ntfy`,
+                site: null,
+            });
+    });
+
+    it('is the homepage of a package the release does not publish, and nothing where it names none', () => {
+        const own = plugin({ id: 'crm-notes', kind: 'subscriber', homepage: 'https://example.org/crm-notes' });
+        expect(guideOf(facts({ plugin: own }))).toEqual({ guide: 'https://example.org/crm-notes', site: null });
+        expect(guideOf(facts({ plugin: plugin({ id: 'bare', kind: 'subscriber' }) }))).toEqual({
+            guide: null,
+            site: null,
+        });
     });
 });
