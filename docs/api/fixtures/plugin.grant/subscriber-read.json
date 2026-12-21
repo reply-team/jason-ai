@@ -22,7 +22,7 @@
     "plugins": [
       {
         "id": "hubspot",
-        "version": "1.1.1",
+        "version": "1.1.2",
         "kind": "subscriber",
         "name": "HubSpot",
         "description": "Adds a note to the HubSpot contact for each message Jason sent, each reply and Jason's verdict on it, each bounce and each opt-out - facts and classification, never a reply's text. It changes no field a person set and deletes nothing, and creates a contact only for a message Jason sent, where you turn that on.",
@@ -122,7 +122,7 @@
       },
       {
         "id": "teams",
-        "version": "1.1.1",
+        "version": "1.1.2",
         "kind": "notification",
         "name": "Microsoft Teams",
         "description": "Delivers Jason's notifications to a Microsoft Teams channel or chat through a Workflows webhook - the pointer the runtime composes, and nothing else.",
