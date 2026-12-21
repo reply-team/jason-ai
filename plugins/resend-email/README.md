@@ -131,9 +131,10 @@ jason status
 
 It prints JSON; read two checks in it. Under `notifications`, `resend-email` must not be named as a channel that cannot deliver: a
 binding that fails the package's schema shows there as "resend-email is on but cannot deliver: binding_invalid" with the reason, and a
-plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `resend-email`. `Env` may be named when you keep
-the key and the addresses in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
-plugin asks for and is not granted, and it never decides whether Jason is ready.
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `resend-email`. `Env` is not named for `resend-email`
+while the keys `api_key`, `from` and `to` hold the key and the addresses, in the settings file or `JASON_` variables: the
+plugin reads each key first, so its variable needs no grant then. It is named while a key holds nothing and none of the
+three variables is granted, and the check never decides whether Jason is ready.
 
 What the check cannot see is a secret or an address that is wrong, such as a revoked webhook or a mistyped key: that
 shows only at a delivery, in the same command, as the `notifications` check `failed` with its reason. A setting that is

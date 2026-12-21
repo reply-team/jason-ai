@@ -117,9 +117,10 @@ jason status
 
 It prints JSON; read two checks in it. Under `notifications`, `teams` must not be named as a channel that cannot deliver: a
 binding that fails the package's schema shows there as "teams is on but cannot deliver: binding_invalid" with the reason, and a
-plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `teams`: the grant is the host of your flow's URL, written in step 3. `Env` may be named when you keep
-the flow's URL in the settings file rather than in the environment: that is expected, not a fault, since the check names what a
-plugin asks for and is not granted, and it never decides whether Jason is ready.
+plugin that is not loaded as "unavailable: not loaded". Under `plugin_grants`, `Http` must not be named for `teams`: the grant is the host of your flow's URL, written in step 3. `Env` is not named for `teams`
+while the key `url` holds the flow's URL, in the settings file or a `JASON_` variable: the plugin reads the key first, so
+`TEAMS_WEBHOOK_URL` needs no grant then. It is named while the key holds nothing and the variable is not granted, and
+the check never decides whether Jason is ready.
 
 A granted host that is not your flow's is not shown here either; compare the two by eye.
 

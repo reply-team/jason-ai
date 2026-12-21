@@ -61,7 +61,9 @@ public partial class PageClaimsTests
     /// packages 0.48.7 never had (Discord, HubSpot, Pushover, Microsoft Teams, the Resend email plugin and Pipedrive), and
     /// each later version of a package an earlier release published (ntfy's 1.0.4 and Telegram's 1.0.1 first, for a topic
     /// or a chat id written in the settings file), and last a version of every one of the eleven, for the settings each
-    /// manifest declares under <c>config</c>. A package a later release placed is data in the data directory that no
+    /// manifest declares under <c>config</c>, then a words-only version of seven of them (Telegram, Pushover, Discord,
+    /// Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive), for what is asked of a variable that stands in for
+    /// a setting, and for the two CRM plugins the read family and the chain they share. A package a later release placed is data in the data directory that no
     /// release after 0.49 has opened, as the section's steps say of every such data, and a package that moves in a later
     /// release, or that a later release first publishes, is appended here.
     /// </summary>
@@ -115,6 +117,13 @@ public partial class PageClaimsTests
         ("hubspot", "1.1.0 sha256:d1713c767ddf7c947caf1eb245431b373d265da9a219f0e6592ac0c2b2610a5c"),
         ("pipedrive", "1.1.0 sha256:7023b7aa0a2818346cb2755b6d1e7ff68da5bfaedd7beb8c0fe5f47e797b185e"),
         ("reply", "0.21.0 sha256:727a5ae2f01ac4b339cc104c8f118ab639805f6694eb7fac4a1a67799c7172ca"),
+        ("telegram", "1.1.1 sha256:3e969c7b2b75cdca91da1c9852d9a7fbc99a7a4785f83a2c964bd4eab07d5ee1"),
+        ("pushover", "1.1.1 sha256:2015313ce8d09c0d473d49e3b9053f83972abca454876fa511a7a7f3110849e7"),
+        ("discord", "1.1.1 sha256:4627221493e22045c70b9fddc11a47322c184be6d75ac0cc58fa129a7c417d28"),
+        ("teams", "1.1.1 sha256:4cc9976ad6e4c4f1c098d56eb05749de873b9499a1a197bec9ac2d05f2bccf72"),
+        ("resend-email", "1.1.1 sha256:caab7d12d947bae57a34c09d4be6b813827660beba531bb71a6ff085aebe04d8"),
+        ("hubspot", "1.1.1 sha256:0d7000ad9be905c068afa075dcc02d92ad58078e1f75bb5c6fa9728003cca1f1"),
+        ("pipedrive", "1.1.1 sha256:9573635df7393d576f338298979d70be15ed091e91515ce2b6601bbb5c28c504"),
     ];
 
     /// <summary>

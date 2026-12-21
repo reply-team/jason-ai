@@ -105,7 +105,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   `jason plugin install pipedrive` places it; it takes one Pipedrive user's API token, given in the runtime's environment
   rather than in `settings.json`. The plugin is proven against Pipedrive's documentation only, by tests against a
   stand-in that answers as that documentation says; it has not yet written to a real Pipedrive account, and its README
-  lists what that leaves open.
+  lists what that leaves open. Where the HubSpot and the Pipedrive plugins are both granted a kind, they share its one
+  chain, HubSpot first unless `Subscriptions:Order` says otherwise, so a line the first one fails is withheld from the
+  second until the kind is rewound; both READMEs say so.
   [The Pipedrive plugin](https://github.com/reply-team/jason-ai/blob/v{{version}}/plugins/pipedrive/README.md).
 - **A notification plugin is named, and any channel is tested, from the command line.**
   `jason notification name <id> --binding '<json>' --actor human:<Name>` names an installed notification plugin as a
@@ -117,9 +119,9 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   declares and a count of any others, never their values, and `notification_tested`, and the journal forwarder declares both, so a person can grant them.
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
-  missing.** All eleven packages this release publishes move to a new version for that: Slack, Telegram, ntfy, Pushover,
-  Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.0, the journal forwarder to 1.11.0 and
-  Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
+  missing.** All eleven packages this release publishes move to a new version for that: Slack and ntfy to 1.1.0,
+  Telegram, Pushover, Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.1, the journal
+  forwarder to 1.11.0 and Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
   runtime older than 0.52.5 refuses a manifest with that section, so a package of this release does not go back with an
@@ -128,7 +130,10 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   destination a channel is named with into a failure, whose line every subscriber of its kind reads: they name the
   setting that is missing and say that `jason plugin list` names it. For the same reason ntfy no longer writes its
   server's address into the failure of a server that did not answer. Nothing else the plugins do changes, and no setting
-  is entered again.
+  is entered again. `jason plugin list --human` and the `plugin_grants` check of `jason status` no longer ask you to
+  grant a variable that stands in for a setting holding a value, such as a token kept in the settings file or in a
+  `JASON_` variable: the plugin reads the setting first, so the grant would add nothing. The Plugins page never counted
+  such a variable as setup left to do.
 
 ## Fixed since 0.52.4
 
@@ -141,11 +146,11 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   the channel. A chat named by its `@name` was sent. The ntfy plugin had the same fault for a topic of digits only, and
   the Slack plugin for a channel name of digits only (`/channel type`), whether written by hand or by Jason Desktop's
   Slack setup. The Telegram plugin from 1.0.3, the ntfy plugin from 1.0.6 and the Slack plugin from 1.0.1 take the
-  number and send it as text, and this release publishes 1.1.0 of each. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
+  number and send it as text, and this release publishes 1.1.1 of the Telegram plugin and 1.1.0 of the other two. A Slack channel whose name the settings file reads as another number, such as `1e5` or `2.0`, reaches the
   channel of that number's digits (`100000`, `2`); the Slack plugin's README says to write such a channel by its id.
   What brings them depends on how you update Jason. Jason Desktop's update item places them when the new version first
   starts, with nothing to type. In a terminal, `jason update apply` replaces them and prints lines such as
-  `plugins: telegram 1.0.0 -> 1.1.0`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
+  `plugins: telegram 1.0.0 -> 1.1.1`. After a package manager's upgrade (Homebrew, winget or apt), which runs no
   `jason update apply`, run `jason plugin update`, or `jason plugin update telegram`, `jason plugin update ntfy` or
   `jason plugin update slack` for one of the three. A package edited on this machine is left as it is, and
   `jason plugin install <id> --replace` brings this release's, dropping the edit. A package that was never placed here
