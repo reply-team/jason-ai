@@ -118,7 +118,7 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   [Notifications](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/notifications.md).
 - **Every plugin of Jason's own says which settings it reads, and `jason plugin list` says which are set and which are
   missing.** All eleven packages this release publishes move to a new version for that: Slack, Telegram, ntfy, Pushover,
-  Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.0, the journal forwarder to 1.11.0 and
+  Discord, Microsoft Teams, the Resend email plugin, HubSpot and Pipedrive to 1.1.0, the journal forwarder to 1.12.0 and
   Reply to 0.21.0. Each manifest lists its settings under `config`: the key, what it is called, whether it is a secret,
   whether the plugin cannot work without it, and the variable of the environment that stands in for it; HubSpot's
   `create_contacts` and Pipedrive's `create_persons` take `true` or `false`, and ntfy and Reply say they read none. A
@@ -129,6 +129,16 @@ subscribing plugin that is tried again runs when its wait ends. Each new plugin 
   setting that is missing and say that `jason plugin list` names it. For the same reason ntfy no longer writes its
   server's address into the failure of a server that did not answer. Nothing else the plugins do changes, and no setting
   is entered again.
+- **A plugin's settings are given from the command line.** `jason plugin set-config <id> <key> --actor human:<Name>`
+  gives one setting the plugin's manifest declares its value, and `jason plugin unset-config` takes it out, in force at
+  once with no reload to run. The value is read from standard input and never from the command line, and at a terminal
+  it is asked for and not shown as you type, so a token stays out of your shell's history and off the screen; in a
+  terminal whose input is not the console, such as mintty or `ssh` without `-t`, pipe the value in. A key the
+  manifest does not declare is refused with nothing written, and so are a value with a line break or white space at an
+  end, a text a switch does not list and a setting a `JASON_` variable gives. `jason plugin list` says which settings are
+  set and which are missing, never a value. The journal records each change as `plugin_config_updated`, by the setting
+  the manifest declares and never its value, and the journal forwarder 1.12.0 declares it, so a person can grant it.
+  [Plugins](https://github.com/reply-team/jason-ai/blob/v{{version}}/docs/plugins.md#4-installing-reloading-and-listing).
 
 ## Fixed since 0.52.4
 

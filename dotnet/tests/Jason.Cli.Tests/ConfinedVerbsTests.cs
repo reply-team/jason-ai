@@ -53,6 +53,8 @@ public class ConfinedVerbsTests
         ["route unset"] = ["route", "unset", "--campaign", "cmp_A", "--operation", "campaign.get"],
         ["plugin grant"] = ["plugin", "grant", "fake-provider", "--http", "api.example.com"],
         ["plugin revoke"] = ["plugin", "revoke", "fake-provider", "--env", "FAKE_TOKEN"],
+        ["plugin set-config"] = ["plugin", "set-config", "fake-provider", "region"],
+        ["plugin unset-config"] = ["plugin", "unset-config", "fake-provider", "region"],
         ["role set-profile"] = ["role", "set-profile", "researcher", "--execution-profile", "local-claude"],
         ["notification enable"] = ["notification", "enable", "toast"],
         ["notification disable"] = ["notification", "disable", "toast"],

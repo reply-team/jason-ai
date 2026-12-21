@@ -189,6 +189,14 @@ public static partial class JournalKinds
     /// </summary>
     public const string PluginGrantsUpdated = "plugin_grants_updated";
 
+    /// <summary>
+    /// One setting a plugin's manifest declares was given a value or taken out by <c>plugin.set_config</c> or
+    /// <c>plugin.unset_config</c> through the settings writer, and the reload that froze it activated: the declared
+    /// setting's key, whether a destination shaped the key the act wrote, and whether the setting held a value before and
+    /// after. Never the value, its size or its hash, and never the key a destination shaped, which holds a person's text.
+    /// </summary>
+    public const string PluginConfigUpdated = "plugin_config_updated";
+
     /// <summary>A plugin's own identifier for one of our entities was learned and written down for good.</summary>
     public const string ExternalIdPinned = "external_id_pinned";
 
@@ -484,6 +492,7 @@ public static partial class JournalKinds
         RoutesUpdated,
         GlobalRoutesUpdated,
         PluginGrantsUpdated,
+        PluginConfigUpdated,
         ExternalIdPinned,
         ExternalIdDiverged,
         ExternalIdOrigin,

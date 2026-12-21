@@ -92,7 +92,7 @@ public static class OperationFamilies
         Operations.ProfileCreate, Operations.ProfileUpdate, Operations.ProfileDisable, Operations.ProfileEnable,
         Operations.ProfileSetDefault, Operations.ProfileUnsetDefault,
         Operations.NotificationEnable, Operations.NotificationDisable, Operations.NotificationName, Operations.NotificationTest,
-        Operations.PluginReload, Operations.PluginGrant, Operations.PluginRevoke, Operations.PluginValidate,
+        Operations.PluginReload, Operations.PluginGrant, Operations.PluginRevoke, Operations.PluginSetConfig, Operations.PluginUnsetConfig, Operations.PluginValidate,
         Operations.RouteSet, Operations.RouteUnset,
         Operations.EventsBackfill, Operations.EventsSignal,
         Operations.SubscriptionRuns, Operations.SubscriptionRewind,

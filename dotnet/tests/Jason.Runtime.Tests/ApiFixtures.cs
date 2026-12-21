@@ -106,6 +106,16 @@ public static class ApiFixtures
     // plugin.reload|list plugins-page-refused (a package the runtime refuses placed beside them: the reload refused, then
     // the plugins read again, with the last reload's reasons).
     //
+    // The "settings" files are a person giving a plugin's settings their values, recorded as one story
+    // (PluginSettingsExchangesTests): two stand-in packages, crm-sync (a subscriber that declares a secret token, a region
+    // and a switch, its region already in the settings file) and team-room (a notification plugin whose one setting is
+    // read, for a destination, by the key its template makes). plugin.list settings, plugin.set_config settings-token (the
+    // token given a value), settings-switch (the switch one of its own texts) and settings-destination (the key the
+    // template makes for the destination sales), then three refused: settings-undeclared (a key the manifest does not
+    // declare), settings-not-allowed (a text the switch does not list) and settings-white-space (a value with white space
+    // at an end); last plugin.unset_config settings-token (the token taken out). The value given is placeholder-value,
+    // and no answer holds it.
+    //
     // What a file holds, the runtime's own or a stand-in's. Every state, count, id, status, error and the claim, the
     // approvals and the questions are the runtime's own answers. A stand-in stands where a provider would answer, and
     // its content is invented: (1) the test plugin of the message, invitation, status and no-route stories is a bare
@@ -578,9 +588,17 @@ public static class ApiFixtures
         "plugin.list/plugins-page",
         "plugin.list/plugins-page-refused",
         "plugin.list/reply-unavailable",
+        "plugin.list/settings",
         "plugin.reload/plugins-page",
         "plugin.reload/plugins-page-refused",
         "plugin.revoke/plugins-page-chat-host",
+        "plugin.set_config/settings-destination",
+        "plugin.set_config/settings-not-allowed",
+        "plugin.set_config/settings-switch",
+        "plugin.set_config/settings-token",
+        "plugin.set_config/settings-undeclared",
+        "plugin.set_config/settings-white-space",
+        "plugin.unset_config/settings-token",
         "preference.list/mode-automatic-voice-unset",
         "preference.list/modes-every-message",
         "preference.list/none",

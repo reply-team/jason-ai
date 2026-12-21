@@ -342,14 +342,14 @@ public class DesktopDenyListTests
             "#\n# The verbs that are a person's own word: an approval approved or rejected, a standing approval, a decision answered, a\n" +
             "# preference, a campaign's send mode, an ended line reopened, a block cleared, work resumed, today's launch limits\n" +
             "# lifted, a send reviewed, a report and a subscription rewound. The CLI gives them no default actor, and gives none to\n" +
-            "# ten verbs further down either.\n",
+            "# twelve verbs further down either.\n",
         [ConfinedVerbs.Kind.Installation] =
             "#\n# The verbs that change the installation, follow it without end, or carry it off the machine:\n",
         [ConfinedVerbs.Kind.Acts] =
             "#\n# The verbs the CLI gives no default actor that change who is reached or what runs: taking someone off the\n" +
             "# do-not-contact register, changing which plugin performs an operation, granting a plugin something or taking a\n" +
-            "# grant back, changing which profile a role runs on, turning a notification channel on or off, naming one with where\n" +
-            "# it delivers, and sending one a test.\n",
+            "# grant back, giving a plugin's setting a value or taking it out, changing which profile a role runs on, turning a\n" +
+            "# notification channel on or off, naming one with where it delivers, and sending one a test.\n",
         [ConfinedVerbs.Kind.ChatsOwn] =
             "#\n# The verbs the chat refuses beyond the CLI's own table: adding a role, whose entry command the dispatcher starts when\n" +
             "# work names the role, linking a project's folder, which then becomes a working folder of every chat on the\n" +

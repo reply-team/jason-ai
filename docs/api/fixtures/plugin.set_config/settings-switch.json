@@ -1,0 +1,219 @@
+{
+  "operation": "plugin.set_config",
+  "case": "settings-switch",
+  "request": {
+    "plugin_id": "crm-sync",
+    "key": "create_contacts",
+    "value": "false",
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 200,
+  "response": {
+    "snapshot": {
+      "id": "snp_3",
+      "loaded_at": "2026-10-16T09:00:00.000Z",
+      "source": "reload",
+      "plugin_count": 2
+    },
+    "routing_snapshot_id": "rts_3",
+    "plugins": [
+      {
+        "id": "crm-sync",
+        "version": "1.1.0",
+        "kind": "subscriber",
+        "name": "CRM sync",
+        "description": "Copies what Jason did and saw onto the matching contact of a CRM.",
+        "homepage": "https://example.org/crm-sync",
+        "root": "<data>/plugins/crm-sync",
+        "digest": "sha256:recorded-1",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "api.crm.example.org"
+            ],
+            "granted": []
+          },
+          "env": {
+            "requested": [
+              "CRM_SYNC_TOKEN"
+            ],
+            "granted": []
+          },
+          "api": null,
+          "subscriptions": {
+            "requested": [
+              "message_sent_observed"
+            ],
+            "granted": []
+          }
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": null,
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": [
+            {
+              "key": "token",
+              "label": "API token",
+              "secret": true,
+              "required": true,
+              "help": "The token the CRM issues under its settings, for an integration.",
+              "variable": "CRM_SYNC_TOKEN",
+              "destination_key": null,
+              "values": null,
+              "value": null
+            },
+            {
+              "key": "region",
+              "label": "Region",
+              "secret": false,
+              "required": true,
+              "help": "Where the CRM account is hosted, as eu-west.",
+              "variable": null,
+              "destination_key": null,
+              "values": null,
+              "value": null
+            },
+            {
+              "key": "create_contacts",
+              "label": "Create a contact where none matches",
+              "secret": false,
+              "required": false,
+              "help": null,
+              "variable": null,
+              "destination_key": null,
+              "values": [
+                "true",
+                "false"
+              ],
+              "value": "false"
+            }
+          ],
+          "set": [
+            "create_contacts",
+            "region",
+            "token"
+          ],
+          "variables": [],
+          "missing": []
+        }
+      },
+      {
+        "id": "team-room",
+        "version": "1.1.0",
+        "kind": "notification",
+        "name": "Team room",
+        "description": "Posts Jason's notifications to one room of a team chat through its incoming webhook.",
+        "homepage": "https://example.org/team-room",
+        "root": "<data>/plugins/team-room",
+        "digest": "sha256:recorded-2",
+        "contracts": {
+          "protocol": [
+            1
+          ],
+          "operations": [
+            1
+          ],
+          "events": []
+        },
+        "operations": [],
+        "entry": {
+          "module": "main.js",
+          "function": "invoke"
+        },
+        "capabilities": {
+          "exec": null,
+          "http": {
+            "requested": [
+              "chat.example.org"
+            ],
+            "granted": []
+          },
+          "env": null,
+          "api": null,
+          "subscriptions": null
+        },
+        "limits": {
+          "timeout_ms": 300000,
+          "memory_mb": 64
+        },
+        "binding_schema": {
+          "type": "object",
+          "properties": {
+            "destination": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "status": "valid",
+        "problems": [],
+        "audience_definition": null,
+        "config": {
+          "declared": [
+            {
+              "key": "webhook_url",
+              "label": "Webhook address",
+              "secret": true,
+              "required": true,
+              "help": "The address the chat gives a room's incoming webhook.",
+              "variable": null,
+              "destination_key": "{destination}_webhook_url",
+              "values": null,
+              "value": null
+            }
+          ],
+          "set": [],
+          "variables": [],
+          "missing": [
+            "webhook_url"
+          ]
+        }
+      }
+    ],
+    "last_reload": {
+      "at": "2026-12-21T09:00:00.000Z",
+      "source": "reload",
+      "activated": true,
+      "candidates": [
+        {
+          "directory": "crm-sync",
+          "id": "crm-sync",
+          "status": "valid",
+          "problems": []
+        },
+        {
+          "directory": "team-room",
+          "id": "team-room",
+          "status": "valid",
+          "problems": []
+        }
+      ],
+      "routes": [],
+      "subscriptions": []
+    },
+    "activated": true
+  }
+}

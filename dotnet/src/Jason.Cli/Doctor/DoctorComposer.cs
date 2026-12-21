@@ -351,6 +351,17 @@ public static partial class DoctorComposer
     };
 
     /// <summary>
+    /// What a bundle carries of a plugin's configuration, an item of <see cref="NeverCarried"/> that CLAUDE.md and
+    /// <c>docs/plugins.md</c> say in these words too: the settings section and a variable that sets it never travel, the
+    /// journal's line on a setting names the declared setting alone, and a channel's failure text is a journal value as the
+    /// list says.
+    /// </summary>
+    public const string PluginConfiguration =
+        "a plugin's configuration: Plugins:Config of the settings file, and a JASON_ variable that sets it, travel under no flag, keys and values; "
+        + "the journal names the declared setting a person set or unset, never its value and never a key a destination shaped; "
+        + "a channel's failure text travels under --include-journal, as the list already says";
+
+    /// <summary>
     /// What no bundle carries — the fixed list a bundle writes into itself and the verb prints. The harness root is the
     /// person's: it reaches a bundle as the runtime reports it in <c>system.info</c>, its path and its state, and nothing
     /// here reads under it. A folder under it travels only as the journal recorded it: a <c>project_linked</c> entry holds
@@ -377,7 +388,7 @@ public static partial class DoctorComposer
         "the directory the executable is in, outside the home directory and the package managers' prefixes: it is written as " + IdentityRewriter.MarkWords["install_dir_written_as"],
         "a skill source given with --source other than the public repository's own address — a fork's address or a folder — wherever it stands, and the ref it was taken at, unless that is a release tag, where a fact quotes a deployment or a check's details name it: each is written as " + IdentityRewriter.MarkWords["skill_source_written_as"],
         "any setting or JASON_* value off the list",
-        "a plugin's configuration under Plugins:Config: the section is withheld whole, keys and values, in the settings file and in a JASON_* variable",
+        PluginConfiguration,
         "journal values unless --include-journal: " + JournalCarries,
     ];
 

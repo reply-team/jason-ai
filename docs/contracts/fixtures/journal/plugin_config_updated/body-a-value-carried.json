@@ -1,0 +1,7 @@
+{
+  "kind": "plugin_config_updated",
+  "version": 1,
+  "case": "the line never carries the value",
+  "body": { "key": "example-provider/token", "old": { "set": false }, "new": { "plugin": "example-provider", "entry": "token", "destination": false, "set": true, "value": "placeholder-value" } },
+  "expect": { "invalid": [{ "pointer": "/new/value", "reason": "additional_properties" }] }
+}

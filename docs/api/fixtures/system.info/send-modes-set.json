@@ -197,7 +197,7 @@
         "id": "journal-forwarder",
         "state": "not_installed",
         "released": {
-          "version": "1.11.0",
+          "version": "1.12.0",
           "digest": "sha256:recorded-3"
         },
         "installed": null
