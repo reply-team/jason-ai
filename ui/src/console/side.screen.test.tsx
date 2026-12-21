@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 
 describe('the sidebar in Live', () => {
-    it('draws the brand, Search, Needs you with its count, the Feed, Accounts, AGENTS, CHATS and Settings, and nothing else', async () => {
+    it('draws the brand, Search, Needs you with its count, the Feed, Accounts, Plugins, AGENTS, CHATS and Settings, and nothing else', async () => {
         renderConsole(stubDesktop(), 'live');
         await screen.findByRole('heading', { name: 'Who do you want to reach?' });
         await waitFor(() => expect(attention.loaded.value).toBe(true));
@@ -104,7 +104,7 @@ describe('the sidebar in Live', () => {
                     .querySelector('.count')?.textContent,
             ).toBe('4'),
         );
-        await waitFor(() => expect(names()).toEqual(['SearchCtrl K', 'Needs you', 'Feed', 'Accounts']));
+        await waitFor(() => expect(names()).toEqual(['SearchCtrl K', 'Needs you', 'Feed', 'Accounts', 'Plugins']));
         for (const gone of ['More to create', 'Dashboard', 'People', 'Agents', 'More'])
             expect(side().queryByRole('button', { name: gone }), gone).toBeNull();
         expect(sections().chats).toBeTruthy();
@@ -157,7 +157,7 @@ describe('the sidebar in Live', () => {
 });
 
 describe('the sidebar', () => {
-    it('lists Search, Dashboard, Needs you, Feed, People, Agents, Accounts and More in that order, then AGENTS and CHATS, with Settings in the foot', async () => {
+    it('lists Search, Dashboard, Needs you, Feed, People, Agents, Accounts, Plugins and More in that order, then AGENTS and CHATS, with Settings in the foot', async () => {
         renderConsole();
         await waitFor(() => within(menu()).getByRole('button', { name: /^Feed/ }));
         const names = within(menu())
@@ -172,6 +172,7 @@ describe('the sidebar', () => {
             'People',
             'Agents',
             'Accounts',
+            'Plugins',
             'More',
         ]);
         // The two groups are gone; the demo draws the same two sections as Live, AGENTS above CHATS, each under its

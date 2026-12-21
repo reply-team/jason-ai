@@ -1,0 +1,25 @@
+{
+  "operation": "plugin.reload",
+  "case": "plugins-page-refused",
+  "request": {
+    "actor": {
+      "type": "human",
+      "id": "ada"
+    }
+  },
+  "status": 409,
+  "response": {
+    "error": {
+      "code": "plugin_reload_rejected",
+      "message": "The plugin reload was rejected: 1 problem(s) in the candidate set; the previous snapshot stays active.",
+      "retryable": false,
+      "details": [
+        {
+          "field": "half-written/plugin.yaml#colour",
+          "code": "unknown_field",
+          "message": "'colour' is not a field a manifest of this version declares."
+        }
+      ]
+    }
+  }
+}

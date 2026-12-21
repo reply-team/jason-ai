@@ -4,6 +4,7 @@ import { attentionPlugin } from './attention';
 import { campaignsPlugin } from './campaigns';
 import { chatPlugin } from './chat';
 import { peoplePlugin } from './people';
+import { pluginsPlugin } from './plugins';
 import { performancePlugin } from './performance';
 import { settingsPlugin } from './settings';
 import { systemPlugin } from './system';
@@ -18,6 +19,7 @@ export const screenPlugins: readonly UiPlugin[] = [
     peoplePlugin,
     systemPlugin,
     accountsPlugin,
+    pluginsPlugin,
     settingsPlugin,
 ];
 

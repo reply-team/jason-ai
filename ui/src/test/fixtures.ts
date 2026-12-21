@@ -14,6 +14,10 @@ import type {
     NotificationSwitchRequest,
     NotificationsInfo,
     Page,
+    PluginGrantRequest,
+    PluginRegistry,
+    SubscriptionKind,
+    SubscriptionRun,
     Project,
     RouteResolution,
     RouteResolveRequest,
@@ -653,6 +657,21 @@ import launchesListLimits from '../../../docs/api/fixtures/launches.list/limits.
 import launchesListLifted from '../../../docs/api/fixtures/launches.list/lifted.json';
 import launchesLiftFromNeedsYou from '../../../docs/api/fixtures/launches.lift/from-needs-you.json';
 import launchesLiftNotHuman from '../../../docs/api/fixtures/launches.lift/not-human.json';
+// The Plugins page's story (PluginsScreenExchangesTests): team-chat, a notification plugin named as a channel and granted
+// nothing, beside crm-notes, a subscriber granted what it asks for; its host allowed and taken back, a reload, its channel
+// switched off and on, and one of crm-notes's kinds sent again since a day.
+import pluginListPluginsPage from '../../../docs/api/fixtures/plugin.list/plugins-page.json';
+import systemInfoPluginsPage from '../../../docs/api/fixtures/system.info/plugins-page.json';
+import subscriptionListPluginsPage from '../../../docs/api/fixtures/subscription.list/plugins-page.json';
+import subscriptionRunsPluginsPageSent from '../../../docs/api/fixtures/subscription.runs/plugins-page-sent.json';
+import subscriptionRewindPluginsPageSent from '../../../docs/api/fixtures/subscription.rewind/plugins-page-sent.json';
+import pluginGrantPluginsPageChatHost from '../../../docs/api/fixtures/plugin.grant/plugins-page-chat-host.json';
+import pluginRevokePluginsPageChatHost from '../../../docs/api/fixtures/plugin.revoke/plugins-page-chat-host.json';
+import pluginReloadPluginsPage from '../../../docs/api/fixtures/plugin.reload/plugins-page.json';
+import pluginReloadPluginsPageRefused from '../../../docs/api/fixtures/plugin.reload/plugins-page-refused.json';
+import pluginListPluginsPageRefused from '../../../docs/api/fixtures/plugin.list/plugins-page-refused.json';
+import notificationDisablePluginsPageChat from '../../../docs/api/fixtures/notification.disable/plugins-page-chat.json';
+import notificationEnablePluginsPageChat from '../../../docs/api/fixtures/notification.enable/plugins-page-chat.json';
 
 import type { PreferenceItem, PreferenceSetRequest, PreferenceUnsetRequest } from '../screens/settings/voice-model';
 
@@ -2228,6 +2247,39 @@ export const fixtures = {
     'launches.list/lifted': launchesListLifted satisfies Exchange<LaunchesListRequest, LaunchesList>,
     'launches.lift/from-needs-you': launchesLiftFromNeedsYou satisfies Exchange<LaunchesLiftRequest, LaunchesLift>,
     'launches.lift/not-human': launchesLiftNotHuman satisfies Exchange<{ actor: ActorRef }, ErrorEnvelope>,
+    'plugin.list/plugins-page': pluginListPluginsPage satisfies Exchange<object, PluginRegistry>,
+    'system.info/plugins-page': systemInfoPluginsPage satisfies Exchange<object, SystemInfo>,
+    'subscription.list/plugins-page': subscriptionListPluginsPage satisfies Exchange<object, Page<SubscriptionKind>>,
+    'subscription.runs/plugins-page-sent': subscriptionRunsPluginsPageSent satisfies Exchange<
+        { kind: string },
+        Page<SubscriptionRun>
+    >,
+    'subscription.rewind/plugins-page-sent': subscriptionRewindPluginsPageSent satisfies Exchange<
+        { kind: string; since: string; actor: ActorRef },
+        SubscriptionKind
+    >,
+    'plugin.grant/plugins-page-chat-host': pluginGrantPluginsPageChatHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.revoke/plugins-page-chat-host': pluginRevokePluginsPageChatHost satisfies Exchange<
+        PluginGrantRequest & { actor: ActorRef },
+        PluginRegistry
+    >,
+    'plugin.reload/plugins-page': pluginReloadPluginsPage satisfies Exchange<{ actor: ActorRef }, PluginRegistry>,
+    'plugin.reload/plugins-page-refused': pluginReloadPluginsPageRefused satisfies Exchange<
+        { actor: ActorRef },
+        ErrorEnvelope
+    >,
+    'plugin.list/plugins-page-refused': pluginListPluginsPageRefused satisfies Exchange<object, PluginRegistry>,
+    'notification.disable/plugins-page-chat': notificationDisablePluginsPageChat satisfies Exchange<
+        NotificationSwitchRequest & { actor: ActorRef },
+        NotificationsInfo
+    >,
+    'notification.enable/plugins-page-chat': notificationEnablePluginsPageChat satisfies Exchange<
+        NotificationSwitchRequest & { actor: ActorRef },
+        NotificationsInfo
+    >,
 } as const;
 
 export type FixtureName = keyof typeof fixtures;
