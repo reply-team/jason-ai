@@ -1,6 +1,6 @@
 manifest_version: 1
 id: journal-forwarder
-version: 1.10.0
+version: 1.11.0
 kind: subscriber
 name: Journal forwarder
 description: Pushes each journal line of a kind it was granted, as JSON, to one URL the person names, a file in a directory they grant, or both - the smallest complete subscriber.
@@ -73,6 +73,7 @@ subscriptions:
   - notification_channel_updated
   - notification_sent
   - notification_tested
+  - plugin_config_updated
   - plugin_grants_updated
   - plugins_reloaded
   - preference_set

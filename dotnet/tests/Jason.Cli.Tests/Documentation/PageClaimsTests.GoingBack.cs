@@ -103,6 +103,7 @@ public partial class PageClaimsTests
         ("ntfy", "1.0.6 sha256:95948f60aa683503c0eeab9e22efd86929aa96ff9c1dd98769a94d5db7e1cc84"),
         ("resend-email", "1.0.2 sha256:6f2bfedc7e065aaf89e43e11808043b42f52c825b533b22ed80823f75696aa5c"),
         ("journal-forwarder", "1.10.0 sha256:5d31056df65b03bd0c08e5c1b458117302485891761135c35611e40e67db9dc4"),
+        ("journal-forwarder", "1.11.0 sha256:db5c7c33b585aaee8221b1eaa6daac94a609b840c8637b903f5f9706d62a1132"),
     ];
 
     /// <summary>

@@ -3,6 +3,14 @@
 This package versions independently of the Jason runtime, under SemVer. It declares every journal kind a plugin may
 subscribe to, so a version that adds a kind to its manifest is a new version of the package.
 
+## 1.11.0
+
+The manifest declares `plugin_config_updated`, which Jason 0.52.5 writes when `jason plugin set-config` gives a setting a
+plugin's manifest declares a value or `jason plugin unset-config` takes it out, so a person can grant it. Nothing else
+changes.
+
+Jason 0.52.5 or newer: an earlier runtime rejects the reload, as every package problem does, over a kind it does not write.
+
 ## 1.10.0
 
 The manifest declares `notification_channel_named` and `notification_tested`, which Jason 0.52.5 writes when a
